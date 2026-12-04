@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "run | test-email | test-ai"
+        description: "run | test-email | test-ai | analyze Gold"
         default: "run"
         required: true
 

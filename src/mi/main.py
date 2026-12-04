@@ -353,7 +353,8 @@ def opp_mail(a: analysis.Assessment, cfg: dict, st: dict) -> Mail:
         ("3. Datenquelle", srcs + [n for n in a.data_notes]),
         ("4. Technische Marktsituation", [s.text for s in a.signals if s.direction == a.direction] +
          [f"Gegensignal: {s.text}" for s in a.signals if s.direction == -a.direction] +
-         [f"Signalstärke {a.score:.1f} aus {len(a.categories)} unabhängigen Kategorien: {', '.join(a.categories)}"]),
+         ([f"Signalstärke {a.score:.1f} aus {len(a.categories)} unabhängigen Kategorien: {', '.join(a.categories)}"]
+          if a.signals else ["Aktuell keine frischen technischen Signale (kein Ausbruch, keine Kreuzung, kein Extrem)."])),
         ("5. RSI, MACD und gleitende Durchschnitte", rows),
         ("6. Unterstützungen und Widerstände", lv),
         ("7. Bullisches Szenario", sc.get("bull", "n/v")),
@@ -581,6 +582,88 @@ def cmd_test_ai(args) -> int:
     return 0
 
 
+def find_asset(cfg: dict, query: str) -> tuple[str, dict] | None:
+    q = query.strip().lower()
+    for grp in ("macro_assets", "stocks", "crypto"):
+        for a in cfg.get(grp, []):
+            keys = [a["symbol"], a["name"], a.get("td", ""), a.get("coinbase", "")] + list(a.get("aliases", []))
+            if q in {k.lower() for k in keys if k}:
+                return grp, a
+    return None
+
+
+def cmd_analyze(args) -> int:
+    """Analysiert einen einzelnen Markt sofort und schickt das Ergebnis per E-Mail (unabhängig von Alert-Schwellen)."""
+    cfg = load_cfg()
+    sender = emailer.Sender()
+    query = " ".join(args.asset) or "Gold"
+    found = find_asset(cfg, query)
+    if not found:
+        names = [a["name"] for g in ("stocks", "crypto", "macro_assets") for a in cfg.get(g, [])]
+        sender.send(Mail(f"[SYSTEM] – Analyse: Markt „{query}“ nicht gefunden", [
+            ("Verfügbare Märkte", ", ".join(names))], kind="system"))
+        return 1
+    grp, cfg_a = found
+    now = datetime.now(timezone.utc)
+    if grp == "crypto":
+        ser, q, errs = prices.load_crypto_asset(cfg_a["coinbase"], cfg_a.get("yahoo"))
+    elif cfg_a.get("fred"):
+        ser, q, errs = equities.load_fred_asset(cfg_a["fred"])
+    elif equities.td_enabled():
+        ser, q, errs = equities.load_td_asset(cfg_a.get("td", cfg_a["symbol"]), cfg_a.get("td_note", ""), now)
+    else:
+        ser, q, errs = prices.load_yahoo_asset(cfg_a["symbol"])
+    bench = None
+    if cfg_a["symbol"] != cfg.get("benchmark") and grp != "crypto" and equities.td_enabled():
+        b = find_asset(cfg, cfg.get("benchmark", ""))
+        if b:
+            bser, _, _ = equities.load_td_asset(b[1].get("td", b[1]["symbol"]), "", now)
+            bench = bser["1d"].df if "1d" in bser else None
+    if not ser:
+        sender.send(Mail(f"[SYSTEM] – Analyse {cfg_a['name']} fehlgeschlagen", [
+            ("Fehler", errs[:5] or ["keine Daten"])], kind="system"))
+        return 1
+    a = analysis.assess(cfg_a["symbol"], cfg_a["name"], ser, q, now, bench)
+    st = state.load()
+    st.setdefault("stories", [])
+    m = opp_mail(a, cfg, st)
+    dir_txt = {1: "BULLISCH", -1: "BÄRISCH"}.get(a.direction, "NEUTRAL")
+    m.subject = f"[MARKT-ANALYSE AUF ANFRAGE] – {a.name} – {dir_txt}"
+    tfs = [(analysis.TF_LABEL[tf], s.trend) for tf, s in a.snaps.items() if s.fresh]
+    up = [l for l, t in tfs if "aufwärts" in t]
+    down = [l for l, t in tfs if "abwärts" in t]
+    verdict = ("Die Signale überwiegen bullisch" if a.direction > 0 else
+               "Die Signale überwiegen bärisch" if a.direction < 0 else
+               "Kein eindeutiges Übergewicht – die Signale sind gemischt oder zu schwach")
+    alert = ("Die Lage würde auch einen automatischen Alert auslösen."
+             if analysis.is_alert_worthy(a, cfg["settings"].get("opportunity_min_score", 5))
+             else "Die Lage ist NICHT stark genug für einen automatischen Alert (mind. 2 unabhängige "
+                  "Signal-Kategorien und Punktzahl 5 nötig).")
+    summary = [f"{verdict} (Signalstärke {a.score:.1f}). {alert}",
+               f"Aufwärtstrend in: {', '.join(up) or 'keinem Zeitrahmen'}",
+               f"Abwärtstrend in: {', '.join(down) or 'keinem Zeitrahmen'}",
+               "Dies ist KEINE Kursprognose: Niemand kann den Goldpreis verlässlich vorhersagen. Die Szenarien "
+               "unten beschreiben, was bei welchem Kursverhalten technisch passieren würde, und woran man "
+               "erkennt, welches Szenario eintritt." if "Gold" in a.name else
+               "Dies ist KEINE Kursprognose. Die Szenarien unten beschreiben, was bei welchem Kursverhalten "
+               "technisch passieren würde, und woran man erkennt, welches Szenario eintritt."]
+    if a.direction == 0:
+        d = a.snaps.get("1d")
+        if d:
+            s_ = d.supports[0] if d.supports else None
+            r_ = d.resistances[0] if d.resistances else None
+            f = analysis.fmt
+            m.sections = [(t, v) for t, v in m.sections if not t.startswith(("9.", "11."))]
+            m.sections.append(("Entscheidende Marken", [
+                f"Bullisch erst bei einem Tagesschluss über {f(r_)}" if r_ else "Kein Widerstand im Zeitraum",
+                f"Bärisch erst bei einem Tagesschluss unter {f(s_)}" if s_ else "Keine Unterstützung im Zeitraum"]))
+    m.sections.insert(0, ("Gesamtbild", summary))
+    m.sections.insert(0, ("Hinweis", "Diese Analyse wurde manuell angefordert (Befehl „analyze“). Kein Handelssignal, "
+                                     "keine Anlageberatung."))
+    m.kind = "briefing"
+    return 0 if sender.send(m) else 1
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="mi")
@@ -591,9 +674,11 @@ def main(argv=None) -> int:
     r.add_argument("--force-market", action="store_true")
     sub.add_parser("test-email")
     sub.add_parser("test-ai")
+    an = sub.add_parser("analyze")
+    an.add_argument("asset", nargs="*")
     args = p.parse_args(argv)
     try:
-        rc = {"run": cmd_run, "test-email": cmd_test_email, "test-ai": cmd_test_ai}[args.cmd](args)
+        rc = {"run": cmd_run, "test-email": cmd_test_email, "test-ai": cmd_test_ai, "analyze": cmd_analyze}[args.cmd](args)
         ping_healthcheck("" if rc == 0 else "/fail")
         return rc
     except Exception:
