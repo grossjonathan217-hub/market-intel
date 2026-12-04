@@ -4,6 +4,9 @@ name: market-intel-monitor
 # (GitHub startet geplante Workflows oft nur sporadisch). Startet der Zeitplan erneut, während
 # noch ein Lauf aktiv ist, wartet der neue und übernimmt direkt danach – so entsteht keine Lücke.
 # Der Zustand (Duplikatkontrolle usw.) wird nach jedem Abschnitt gesichert.
+# Am Ende startet jeder Überwachungslauf den nächsten selbst (Kette), denn GitHub lässt geplante
+# Starts oft stundenlang aus. Der Zeitplan bleibt als Reserve, falls die Kette einmal abreißt.
+# Stoppen: Actions → market-intel-monitor → „…“ → Disable workflow.
 
 on:
   schedule:
@@ -22,6 +25,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write   # nur um am Ende den nächsten Überwachungslauf dieses Workflows zu starten
 
 jobs:
   monitor:
@@ -69,7 +73,7 @@ jobs:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Überwachung Abschnitt 1/6 (alle 5 Minuten, ca. 54 Min)
+      - name: Überwachung Abschnitt 1/6 (alle 5 Minuten, ca. 56 Min)
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 60
@@ -86,7 +90,7 @@ jobs:
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python -m mi loop --minutes 54
+        run: python -m mi loop --minutes 56
 
       - name: Zustand sichern 1/6
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && always() }}
@@ -95,7 +99,7 @@ jobs:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}-1
 
-      - name: Überwachung Abschnitt 2/6 (alle 5 Minuten, ca. 54 Min)
+      - name: Überwachung Abschnitt 2/6 (alle 5 Minuten, ca. 56 Min)
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 60
@@ -112,7 +116,7 @@ jobs:
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python -m mi loop --minutes 54
+        run: python -m mi loop --minutes 56
 
       - name: Zustand sichern 2/6
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && always() }}
@@ -121,7 +125,7 @@ jobs:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}-2
 
-      - name: Überwachung Abschnitt 3/6 (alle 5 Minuten, ca. 54 Min)
+      - name: Überwachung Abschnitt 3/6 (alle 5 Minuten, ca. 56 Min)
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 60
@@ -138,7 +142,7 @@ jobs:
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python -m mi loop --minutes 54
+        run: python -m mi loop --minutes 56
 
       - name: Zustand sichern 3/6
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && always() }}
@@ -147,7 +151,7 @@ jobs:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}-3
 
-      - name: Überwachung Abschnitt 4/6 (alle 5 Minuten, ca. 54 Min)
+      - name: Überwachung Abschnitt 4/6 (alle 5 Minuten, ca. 56 Min)
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 60
@@ -164,7 +168,7 @@ jobs:
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python -m mi loop --minutes 54
+        run: python -m mi loop --minutes 56
 
       - name: Zustand sichern 4/6
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && always() }}
@@ -173,7 +177,7 @@ jobs:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}-4
 
-      - name: Überwachung Abschnitt 5/6 (alle 5 Minuten, ca. 54 Min)
+      - name: Überwachung Abschnitt 5/6 (alle 5 Minuten, ca. 56 Min)
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 60
@@ -190,7 +194,7 @@ jobs:
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python -m mi loop --minutes 54
+        run: python -m mi loop --minutes 56
 
       - name: Zustand sichern 5/6
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && always() }}
@@ -199,7 +203,7 @@ jobs:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}-5
 
-      - name: Überwachung Abschnitt 6/6 (alle 5 Minuten, ca. 54 Min)
+      - name: Überwachung Abschnitt 6/6 (alle 5 Minuten, ca. 56 Min)
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 60
@@ -216,7 +220,7 @@ jobs:
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python -m mi loop --minutes 54
+        run: python -m mi loop --minutes 56
 
       - name: Zustand sichern 6/6
         if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && always() }}
@@ -224,3 +228,9 @@ jobs:
         with:
           path: state
           key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}-6
+
+      - name: Nächsten Überwachungslauf starten (Kette)
+        if: ${{ (github.event_name == 'schedule' || github.event.inputs.command == 'loop') && !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run monitor.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f command=loop

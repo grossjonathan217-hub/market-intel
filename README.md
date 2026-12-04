@@ -174,5 +174,7 @@ Einzelanalyse auf Anfrage: Workflow manuell starten mit `analyze Gold` (oder `an
 ## Zuverlässiger Takt
 GitHub startet geplante Workflows oft nur sporadisch (teils nur alle 30–60 Minuten). Darum läuft jeder geplante
 Start ca. 5,5 Stunden und prüft darin selbst alle 5 Minuten (`python -m mi loop`). Kommt währenddessen ein neuer
-geplanter Start, wartet er und übernimmt direkt danach. Der Zustand wird etwa stündlich gesichert.
+geplanter Start, wartet er und übernimmt direkt danach. Zusätzlich startet jeder Überwachungslauf am Ende den
+nächsten selbst (Kette); der Zeitplan ist nur noch Reserve. Der Zustand wird etwa stündlich gesichert.
+Stoppen: Actions → market-intel-monitor → „…“ → *Disable workflow*.
 Manuelle Befehle (`test-email`, `test-ai`, `analyze …`) laufen sofort, ohne auf die Überwachung zu warten.
