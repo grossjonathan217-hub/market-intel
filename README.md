@@ -1,1 +1,146 @@
-# market-intel
+# Market Intelligence – 24/7 News- und Markt-Alerts per E-Mail
+
+Überwacht Nachrichten und Märkte rund um die Uhr in der Cloud (GitHub Actions) und sendet
+**jede relevante Meldung bzw. Marktkonstellation als einzelne E-Mail**. Dein Computer muss dafür
+nicht laufen. Es werden **keine Handelsaufträge** ausgeführt.
+
+```
+Datenquellen (RSS, SEC EDGAR, Coinbase, Yahoo, CoinGecko)
+   ↓  alle 5 Min (GitHub Actions, kostenlos)
+News-Scan  +  technische Analyse (alle 15 Min, 6 Zeiteinheiten)
+   ↓
+Bewertung: Regeln (immer)  →  optional Claude-KI (nur mit API-Schlüssel)
+   ↓
+Relevanzfilter (ab MITTEL)  →  Duplikat-/Story-Kontrolle (72 h)  →  Cooldown
+   ↓
+Einzel-E-Mail (SMTP, z. B. Gmail)      +  System-Alert bei Quellenausfall
+```
+
+## Was getestet wurde (04.12.2026)
+
+| Bereich | Ergebnis |
+|---|---|
+| 24 automatische Tests (Indikatoren, Signale, Bewertung, Duplikate, Erstlauf-Schutz, E-Mail-Limit, Ausfall-Alert/Erholung, KI-Pfad, E-Mail-Aufbau) | alle bestanden |
+| News-Quellen live: Fed, EZB, SEC, BLS (CPI, Arbeitsmarkt, PPI, JOLTS), BEA, NVIDIA Newsroom, Cointelegraph, 17 Google-News-Suchen, SEC-8-K für alle 10 Aktien | alle funktionieren |
+| Krypto-Kurse live (Coinbase): BTC/ETH/SOL in 5m/15m/1h/4h/1d/1w inkl. aller Indikatoren | funktioniert, Echtzeit |
+| End-to-End-Lauf mit Live-Daten (Testmodus) | 143 Meldungen aus 6 h → 6 E-Mails; 1 echte Marktkonstellation erkannt (BTC −10,4 % bei 5,6× Volumen, Bruch des 20-Tage-Tiefs) |
+| Yahoo Finance / CoinGecko aus der Test-Cloud | **Rate-Limit (429)** von der geteilten Test-IP – muss im ersten echten GitHub-Lauf geprüft werden (siehe unten) |
+| Echter E-Mail-Versand | **noch nicht getestet** – braucht deine Zugangsdaten (Schritt 3) |
+
+## Datenquellen
+
+| Quelle | Daten | Echtzeit? | Kosten / Limits | Hinweis |
+|---|---|---|---|---|
+| Coinbase Exchange API | BTC, ETH, SOL Kerzen | **Echtzeit** | kostenlos, öffentlich, kein Schlüssel | offizielle API |
+| Yahoo Finance (Chart-Endpunkt) | Aktien, Indizes, Gold, Silber, Öl, Dollar, Anleihen | US-Aktien nahezu Echtzeit; Verzögerung wird **je Kurs aus den Anbieterdaten gelesen und in jeder E-Mail angegeben** | kostenlos, inoffiziell, keine Garantie; drosselt Rechenzentrums-IPs | private Nutzung; Ausfall löst System-Alert aus |
+| Stooq | Tageskerzen (Ausweichquelle) | verzögert | kostenlos | nur Fallback |
+| CoinGecko | Top-50-Krypto, außergewöhnliche 24-h-Bewegungen | ca. 1–5 Min | kostenlos, ~5–15 Abrufe/Min | nur Breitenmessung |
+| Fed, EZB, SEC, BLS, BEA, NVIDIA (RSS) | Primärquellen | Veröffentlichung sofort im Feed | kostenlos | bevorzugte Quellen |
+| SEC EDGAR 8-K | Pflichtmitteilungen der 10 Aktien (Zahlen, Übernahmen, Vorstandswechsel, Cybervorfälle …) | Minuten nach Einreichung | kostenlos, max. 10 Abrufe/s | verlangt Kontakt-E-Mail im Abruf (Secret `SEC_CONTACT_EMAIL`) |
+| Google News RSS | Reuters, Bloomberg, WSJ, CNBC, Handelsblatt … (Schlagzeilen) | Minuten | kostenlos | nur Schlagzeile + Link, kein Volltext |
+
+Nicht verwendet: TradingView (keine kostenlose API), CoinMarketCap (Schlüssel nötig, kein Mehrwert),
+CoinDesk-RSS (sperrt automatisierte Abrufe, daher über Google News eingebunden).
+
+**Grenzen, ehrlich:** GitHub startet geplante Läufe oft 3–15 Minuten verspätet. Realistisch kommen
+Alerts also **5–20 Minuten nach Veröffentlichung**, nicht sekundengenau.
+
+## Einrichtung (ca. 15 Minuten)
+
+### 1. GitHub-Repository
+1. Kostenloses Konto auf github.com, dann **New repository** → Name z. B. `market-intel`.
+2. **Öffentlich (public)** wählen: Nur dann sind Läufe alle 5 Minuten unbegrenzt kostenlos.
+   Deine Secrets (Passwörter, Schlüssel) bleiben auch in öffentlichen Repos verborgen.
+   *Privat* geht auch, dann reichen die 2.000 Freiminuten nur für ca. einen Lauf alle 30 Minuten:
+   in `.github/workflows/monitor.yml` `*/5` durch `*/30` ersetzen.
+3. Alle Dateien dieses Ordners hochladen (oder mich per GitHub-Verknüpfung pushen lassen).
+
+### 2. Gmail-App-Passwort (sicherer als dein echtes Passwort)
+1. Google-Konto → Sicherheit → **Bestätigung in zwei Schritten** aktivieren (falls noch nicht).
+2. https://myaccount.google.com/apppasswords → App-Name „Market Intel“ → 16-stelliges Passwort kopieren.
+   Es kann nur E-Mails senden/lesen und ist jederzeit dort widerrufbar.
+
+### 3. Secrets im Repository eintragen
+Repository → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Name | Wert |
+|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | deine Gmail-Adresse |
+| `SMTP_PASSWORD` | das 16-stellige App-Passwort |
+| `ALERT_TO` | Empfängeradresse der Alerts |
+| `SEC_CONTACT_EMAIL` | eine Kontaktadresse (SEC-Pflicht) |
+| `ANTHROPIC_API_KEY` | *optional*, für die KI-Bewertung (siehe unten) |
+| `HEALTHCHECK_URL` | *optional*, siehe „Ausfallsicherheit“ |
+
+Passwörter **nie** in den Chat oder in Dateien schreiben, nur in die GitHub-Secrets.
+
+### 4. Testen und starten
+1. Reiter **Actions** → Workflows aktivieren, falls nachgefragt.
+2. **market-intel-monitor → Run workflow** mit `test-email` → Test-E-Mail muss ankommen.
+3. **Run workflow** mit `run` → Erstlauf: Du erhältst „Market Intelligence gestartet“ mit einer
+   Liste funktionierender und fehlerhafter Quellen. Alte Meldungen werden dabei nur registriert,
+   nicht verschickt (keine E-Mail-Flut).
+4. Ab dann läuft alles automatisch alle 5 Minuten.
+
+## KI-Bewertung mit Claude (optional, kostenpflichtig)
+
+Ohne Schlüssel bewertet das System per Regelwerk (Schlagworte, Quellenqualität, betroffene Märkte,
+Story-Bündelung). Das ist kostenlos, liefert aber keine inhaltliche Einordnung („Positiv/Negativ“,
+Hintergrund) und ist weniger treffsicher.
+
+Mit `ANTHROPIC_API_KEY` (Konto unter console.anthropic.com, Abrechnung nach Verbrauch) bewertet
+Claude jede vorgefilterte Meldung (ca. 130 pro Tag): Relevanz, Hintergrund, Marktauswirkung,
+Zeithorizont, Faktenprüfung (bestätigt/unklar/Gerücht) und ob es ein wesentliches Update zu einer
+bereits gemeldeten Story ist. Claude darf dabei **nur Fakten aus der Meldung** verwenden.
+
+Geschätzte Kosten (Modell in `config/watchlist.yaml` → `llm_model`):
+
+| Modell | ca. pro Monat |
+|---|---|
+| `claude-haiku-5-5` | ~2 $ |
+| `claude-sonnet-5-5` | ~30 $ |
+| `claude-opus-5-5` (Voreinstellung) | ~60 $ |
+
+Schätzung aus realem Meldungsaufkommen; tatsächlicher Verbrauch steht in `state.json` → `llm_usage`.
+Lege in der Anthropic Console ein Ausgabenlimit fest.
+
+## Ausfallsicherheit
+
+- **Wiederholungsversuche** bei Netzfehlern; ausgefallene Quelle wird im Lauf übersprungen (Schutzschalter).
+- **Quellenüberwachung:** Ist eine Quelle 6 Läufe in Folge (~30 Min) fehlerhaft →
+  `[SYSTEM ALERT]`-E-Mail; bei Erholung → `[SYSTEM] wieder verfügbar`.
+- **Veraltete Kurse:** Kurse älter als 30 Min (+ Anbieterverzögerung) bei offenem Markt → Alert;
+  Intraday-Signale aus nicht aktuellen Daten werden ignoriert und gekennzeichnet.
+- **Komplettausfall:** GitHub schickt bei fehlgeschlagenen Läufen automatisch eine E-Mail.
+  Gegen „läuft gar nicht mehr“ (z. B. deaktivierter Zeitplan) empfiehlt sich ein kostenloser
+  Totmannschalter: Konto auf healthchecks.io, Check mit Periode 10 Min/Grace 30 Min anlegen,
+  Ping-URL als Secret `HEALTHCHECK_URL` eintragen. Bleiben Pings aus, mailt healthchecks.io dich.
+- **Keepalive:** monatlicher Mini-Commit, damit GitHub den Zeitplan nicht nach 60 Tagen pausiert.
+- **Duplikate:** Link + Titel werden 7 Tage gespeichert; gleiche Storys aus anderen Medien werden
+  72 h gebündelt; erneute Meldung nur bei wesentlicher Änderung (`[MARKET ALERT – UPDATE]`).
+- Höchstens 12 E-Mails pro Lauf; der Rest folgt im nächsten Lauf (nichts geht verloren).
+
+## Anpassen
+
+Alles in `config/watchlist.yaml`: Aktien/Coins/Indizes hinzufügen, Feeds und Google-News-Suchen
+ändern, Mindestrelevanz (`min_news_relevance`), Analyse-Intervall, Cooldown, Signalschwelle.
+
+## Technische Analyse – Regeln
+
+- Zeiteinheiten 5 Min, 15 Min, 1 Std, 4 Std, Tag, Woche; Indikatoren RSI, MACD, EMA20/50,
+  SMA50/200, VWAP, ATR, Bollinger, relatives Volumen, relative Stärke zum Nasdaq 100,
+  Unterstützungen/Widerstände (nur tatsächliche historische Wendepunkte), Divergenzen.
+- Ein Alert erfordert **mindestens zwei unabhängige Signalkategorien** in dieselbe Richtung
+  (z. B. Ausbruch + Volumen) und eine Mindeststärke; der Wochen-/Tagestrend fließt ein.
+- Nur abgeschlossene Kerzen; keine erfundenen Kursziele oder Wahrscheinlichkeiten;
+  Entry-Bereiche sind ausdrücklich analytische Szenarien, keine Handelssignale.
+
+## Lokal ausführen (optional)
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest -q                               # Tests
+DRY_RUN=1 PYTHONPATH=src python -m mi run         # Testlauf, E-Mails landen in outbox/
+```

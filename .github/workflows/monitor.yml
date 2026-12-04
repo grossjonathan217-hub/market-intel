@@ -1,0 +1,62 @@
+name: market-intel-monitor
+
+on:
+  schedule:
+    # Alle 5 Minuten (GitHub startet geplante Läufe teils mit einigen Minuten Verzögerung)
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "run | test-email"
+        default: "run"
+        required: true
+
+concurrency:
+  group: market-intel-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Abhängigkeiten installieren
+        run: pip install -r requirements.txt
+
+      - name: Zustand laden (Duplikatkontrolle, Cooldowns, Quellenstatus)
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: mi-state-${{ github.run_id }}
+          restore-keys: mi-state-
+
+      - name: Überwachung ausführen
+        env:
+          PYTHONPATH: src
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
+          ALERT_FROM: ${{ secrets.ALERT_FROM }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+        run: python -m mi ${{ github.event.inputs.command || 'run' }}
+
+      - name: Zustand speichern
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: mi-state-${{ github.run_id }}-${{ github.run_attempt }}

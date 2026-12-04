@@ -1,0 +1,437 @@
+"""Ablaufsteuerung: News-Scan, Marktanalyse, Ausfallüberwachung, E-Mail-Versand."""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import yaml
+
+from . import analysis, emailer, llm, news, prices, scoring, state
+from .emailer import Mail, fmt_time
+
+log = logging.getLogger("mi")
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_cfg() -> dict:
+    p = Path(os.environ.get("MI_CONFIG", ROOT / "config" / "watchlist.yaml"))
+    return yaml.safe_load(p.read_text())
+
+
+def jaccard(a: set, b: set) -> float:
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+GENERIC_CATS = {"Großvolumen", "Auftrag", "Analysten", "Produkt", "Kooperation"}
+
+
+def same_topic(rs, other) -> bool:
+    """Gleicher beobachteter Markt + gleiches inhaltliches Thema = vermutlich gleiche Story."""
+    a = set(rs.assets)
+    b = set(other.assets if hasattr(other, "assets") else other.get("assets", []))
+    ca = set(rs.categories) - GENERIC_CATS
+    cb = set(other.categories if hasattr(other, "categories") else other.get("categories", [])) - GENERIC_CATS
+    return bool(a & b) and bool(ca & cb)
+
+
+def numbers(t: str) -> set[str]:
+    return set(re.findall(r"\d+(?:[.,]\d+)?%?", t))
+
+
+# ======================================================================= Gesundheit
+def health_update(st: dict, name: str, err: str | None) -> None:
+    h = st["health"].setdefault(name, {"fail": 0, "last_ok": None, "alerted": False, "last_err": None})
+    if err is None:
+        h["fail"] = 0
+        h["last_ok"] = state.now_iso()
+    else:
+        h["fail"] += 1
+        h["last_err"] = err[:300]
+
+
+def health_mails(st: dict, threshold: int) -> list[Mail]:
+    down, recovered = [], []
+    for name, h in st["health"].items():
+        if h["fail"] >= threshold and not h["alerted"]:
+            down.append(f"{name}: seit {h['fail']} Läufen fehlerhaft – letzter Erfolg: "
+                        f"{fmt_time(state.parse(h['last_ok'])) if h['last_ok'] else 'nie'} – Fehler: {h['last_err']}")
+            h["alerted"] = True
+        elif h["fail"] == 0 and h["alerted"]:
+            recovered.append(name)
+            h["alerted"] = False
+    mails = []
+    if down:
+        mails.append(Mail("[SYSTEM ALERT] – Datenquelle(n) ausgefallen", [
+            ("Betroffene Quellen", down),
+            ("Auswirkung", "Für diese Quellen werden aktuell keine Nachrichten bzw. Kurse ausgewertet. "
+                           "Alle anderen Quellen laufen weiter. Das System versucht es bei jedem Lauf erneut."),
+            ("Zeitpunkt", fmt_time(datetime.now(timezone.utc))),
+        ], kind="system"))
+    if recovered:
+        mails.append(Mail("[SYSTEM] – Datenquelle(n) wieder verfügbar", [
+            ("Wieder erreichbar", recovered), ("Zeitpunkt", fmt_time(datetime.now(timezone.utc)))], kind="system"))
+    return mails
+
+
+# ======================================================================= News
+def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict | None,
+              update_of: str | None) -> Mail:
+    asset = (ai or {}).get("asset_label") or ", ".join(rule.assets) or (rule.categories[0] if rule.categories else "Markt")
+    prefix = "[MARKET ALERT – UPDATE]" if update_of else "[MARKET ALERT]"
+    subject = f"{prefix} – {asset} – {level}"
+    pub = fmt_time(it.published)
+    origin = it.publisher or it.source
+    srcline = [f"Medium/Quelle: {origin} ({'offizielle Primärquelle' if it.source_type in ('primary', 'filing') else 'Medienbericht' if it.source_type == 'media' else 'über Nachrichten-Aggregator'})",
+               f"Link: {it.link}", f"Veröffentlicht: {pub}", f"Erkannt: {fmt_time(datetime.now(timezone.utc))}"]
+    if ai:
+        rumor = " ⚠ Unbestätigt / Gerücht." if ai.get("is_rumor") else ""
+        sections = [
+            ("1. Nachricht", f"{ai['what_happened']}{rumor}\nOriginal-Schlagzeile: „{it.title}“"),
+            ("2. Hintergrund (Einordnung, keine Quellenaussage)", ai["background"]),
+            ("3. Mögliche Marktauswirkung", f"{ai['impact']} – {ai['impact_explanation']}"),
+            ("4. Relevanz", level),
+            ("5. Zeithorizont", ai["horizon"]),
+            ("6. Quelle", srcline),
+            ("7. Faktenprüfung", [f"Bestätigt (laut Quelle): {c}" for c in ai.get("confirmed", [])] +
+             [f"Unklar: {u}" for u in ai.get("unclear", [])] or ["Keine Angaben"]),
+        ]
+        if update_of:
+            sections.insert(1, ("Update zu früherer Meldung", f"Bisher gemeldet: „{update_of}“\nNeu: {ai.get('update_note', '')}"))
+    else:
+        sections = [
+            ("1. Nachricht", f"„{it.title}“" + (f"\n{it.summary[:500]}" if it.summary and
+                                                news.norm_title(it.summary)[:40] not in news.norm_title(it.title) else "")),
+            ("2. Hintergrund", "Automatisch erkannte Themen: " + (", ".join(rule.categories) or "–")
+             + ". Betroffene beobachtete Märkte: " + (", ".join(rule.assets) or "keine direkt") + "."),
+            ("3. Mögliche Marktauswirkung", "Noch unklar – ohne KI-Analyse erfolgt keine inhaltliche Bewertung der Richtung."),
+            ("4. Relevanz", f"{level} (regelbasiert, Punktzahl {rule.score})"),
+            ("5. Zeithorizont", "Kurzfristig (Neuigkeit) – Einordnung bitte anhand der Quelle prüfen."),
+            ("6. Quelle", srcline),
+            ("7. Faktenprüfung", ["Bestätigt ist nur die oben zitierte Schlagzeile der genannten Quelle.",
+                                  "Inhaltliche Details wurden nicht automatisch geprüft."]),
+        ]
+        if update_of:
+            sections.insert(1, ("Update zu früherer Meldung", f"Bisher gemeldet: „{update_of}“"))
+    return Mail(subject, sections, kind="news")
+
+
+def run_news(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run: bool) -> int:
+    s = cfg["settings"]
+    items, status = news.collect(cfg)
+    for name, err in status.items():
+        health_update(st, name, err)
+    now = datetime.now(timezone.utc)
+    max_age = timedelta(hours=s.get("news_max_age_hours", 6))
+    fresh: list[tuple[news.NewsItem, scoring.RuleScore]] = []
+    for it in items:
+        if it.uid in st["seen"] or it.title_uid in st["seen_titles"]:
+            continue
+        if first_run or (it.published and now - it.published > max_age) or (it.published and it.published > now + timedelta(hours=1)):
+            st["seen"][it.uid] = state.now_iso()
+            st["seen_titles"][it.title_uid] = state.now_iso()
+            continue
+        fresh.append((it, scoring.score_item(it, cfg)))
+    log.info("News: %d Meldungen gesamt, %d neu", len(items), len(fresh))
+
+    # Gleiches Ereignis aus mehreren Quellen im selben Lauf: beste Quelle behalten
+    pref = {"primary": 3, "filing": 3, "media": 2, "aggregator": 1}
+    fresh.sort(key=lambda x: (x[1].score, pref.get(x[0].source_type, 0)), reverse=True)
+    clusters: list[tuple[news.NewsItem, scoring.RuleScore, set]] = []
+    for it, rs in fresh:
+        tok = news.title_tokens(it.title)
+        if any(jaccard(tok, c[2]) >= 0.5 or same_topic(rs, c[1]) for c in clusters):
+            st["seen"][it.uid] = state.now_iso()
+            st["seen_titles"][it.title_uid] = state.now_iso()
+            continue
+        clusters.append((it, rs, tok))
+
+    min_rank = scoring.level_rank(s.get("min_news_relevance", "MITTEL"))
+    use_llm = llm.enabled()
+    sent = 0
+    for it, rs, tok in clusters:
+        recent = [x for x in st["stories"] if now - state.parse(x["ts"]) < timedelta(hours=72)]
+        ranked = sorted(((jaccard(tok, set(x["tokens"])), x) for x in recent), key=lambda p: p[0], reverse=True)
+        similar = [x for sc, x in ranked if sc >= 0.35 or (
+            now - state.parse(x["ts"]) < timedelta(hours=24) and same_topic(rs, x))][:5]
+        ai = None
+        if use_llm and (rs.score >= s.get("llm_prefilter_score", 2) or it.source_type in ("primary", "filing")) and not rs.noise:
+            try:
+                ai = llm.analyze(it, rs, [x["title"] for x in similar], s.get("llm_model", "claude-opus-5-5"))
+            except Exception as e:  # noqa: BLE001 – z. B. ungültiger Schlüssel
+                health_update(st, "Claude API", f"{type(e).__name__}: {e}")
+                use_llm = False
+            else:
+                health_update(st, "Claude API", None)
+            if ai:
+                u = st["llm_usage"].setdefault(now.strftime("%Y-%m-%d"), {"in": 0, "out": 0, "calls": 0})
+                u["in"] += ai["_usage"]["in"]; u["out"] += ai["_usage"]["out"]; u["calls"] += 1
+        update_of = None
+        if ai:
+            level = ai["relevance"]
+            if ai["same_story_as_previous"] and similar:
+                if not ai["material_update"]:
+                    level = "NIEDRIG"
+                else:
+                    update_of = similar[0]["title"]
+        else:
+            level = rs.level
+            if similar:
+                strong = [x for x in similar if jaccard(tok, set(x["tokens"])) >= 0.5]
+                if strong and numbers(it.title) - numbers(strong[0]["title"]) and not rs.noise:
+                    update_of = strong[0]["title"]
+                elif it.source_type in ("primary", "filing") and not any(
+                        x.get("primary") for x in similar):
+                    update_of = similar[0]["title"]  # offizielle Bestätigung eines Medienberichts
+                else:
+                    level = "NIEDRIG"
+        if scoring.level_rank(level) < min_rank:
+            st["seen"][it.uid] = state.now_iso()
+            st["seen_titles"][it.title_uid] = state.now_iso()
+            continue
+        if sent >= budget:
+            log.info("E-Mail-Limit für diesen Lauf erreicht – Rest folgt im nächsten Lauf")
+            break  # nicht als gesehen markieren -> nächster Lauf
+        if sender.send(news_mail(it, level, rs, ai, update_of)):
+            sent += 1
+            st["seen"][it.uid] = state.now_iso()
+            st["seen_titles"][it.title_uid] = state.now_iso()
+            st["stories"].append({"title": it.title, "tokens": sorted(tok), "ts": state.now_iso(),
+                                  "assets": rs.assets, "level": level, "categories": rs.categories,
+                                  "primary": it.source_type in ("primary", "filing"),
+                                  "impact": (ai or {}).get("impact", "Noch unklar"), "link": it.link})
+    return sent
+
+
+# ======================================================================= Markt
+def opp_mail(a: analysis.Assessment, cfg: dict, st: dict) -> Mail:
+    f = analysis.fmt
+    dir_txt = "BULLISCH" if a.direction > 0 else "BÄRISCH"
+    q = a.quote
+    d = a.snaps.get("1d")
+    if q:
+        delay = "Echtzeit" if q.realtime else f"laut Anbieter ca. {q.delay_min} Min verzögert"
+        price_txt = (f"{f(q.price)} – Stand {fmt_time(q.ts)} ({delay}; Alter beim Abruf "
+                     f"{q.age_min():.0f} Min; Markt: {q.market_state})")
+    else:
+        price_txt = f"{f(d.close)} (letzter Tagesschluss {d.ts:%d.%m.%Y}) – kein aktueller Kurs verfügbar" if d else "n/v"
+    srcs = sorted({f"{v}" for v in a.sources.values()})
+    rows = []
+    for tf in ("1w", "1d", "4h", "1h", "15m"):
+        s = a.snaps.get(tf)
+        if not s:
+            continue
+        stale = "" if s.fresh else " [nicht aktuell]"
+        rows.append(f"{analysis.TF_LABEL[tf]}{stale}: Trend {s.trend}, RSI {s.rsi:.0f}, MACD {f(s.macd)} / Signal "
+                    f"{f(s.macd_signal)}, EMA20 {f(s.ema20)}, EMA50 {f(s.ema50)}"
+                    + (f", SMA200 {f(s.sma200)}" if tf == "1d" else "")
+                    + (f", VWAP {f(s.vwap)}" if tf in ("1h", "15m") else "")
+                    + (f", ATR {f(s.atr)}" if tf == "1d" else "")
+                    + (f", Rel. Volumen {s.relvol:.1f}×" if s.relvol == s.relvol else ""))
+    sc = analysis.scenarios(a)
+    lv = [f"Unterstützungen (historische Wendepunkte): {', '.join(f(x) for x in d.supports) or 'keine im Zeitraum'}",
+          f"Widerstände (historische Wendepunkte): {', '.join(f(x) for x in d.resistances) or 'keine im Zeitraum'}",
+          f"Bollinger-Bänder (Tag): {f(d.bb_lower)} – {f(d.bb_upper)}"] if d else ["Keine Tagesdaten"]
+    now = datetime.now(timezone.utc)
+    related = [x for x in st["stories"] if a.symbol in x.get("assets", [])
+               and now - state.parse(x["ts"]) < timedelta(hours=24)]
+    triggers = [f"Nachricht ({x['impact']}): {x['title']}" for x in related[-3:]] or [
+        "Keine als relevant gemeldete Nachricht zu diesem Markt in den letzten 24 h – Bewegung primär technisch."]
+    sections = [
+        ("1. Markt", f"{a.name} ({a.symbol})"),
+        ("2. Aktueller Kurs und Zeitstempel", price_txt),
+        ("3. Datenquelle", srcs + [n for n in a.data_notes]),
+        ("4. Technische Marktsituation", [s.text for s in a.signals if s.direction == a.direction] +
+         [f"Gegensignal: {s.text}" for s in a.signals if s.direction == -a.direction] +
+         [f"Signalstärke {a.score:.1f} aus {len(a.categories)} unabhängigen Kategorien: {', '.join(a.categories)}"]),
+        ("5. RSI, MACD und gleitende Durchschnitte", rows),
+        ("6. Unterstützungen und Widerstände", lv),
+        ("7. Bullisches Szenario", sc.get("bull", "n/v")),
+        ("8. Bärisches Szenario", sc.get("bear", "n/v")),
+        ("Neutrales Szenario", sc.get("neutral", "n/v")),
+        ("9. Mögliche analytische Entry-Bereiche", sc.get("entry", "Kein klar abgrenzbarer Bereich.")),
+        ("Mögliche Auslöser", triggers),
+        ("10. Risiken und Unsicherheiten", sc.get("risks", "")),
+        ("11. Ungültig, wenn …", sc.get("invalid", "n/v")),
+    ]
+    return Mail(f"[MARKET OPPORTUNITY] – {a.name} ({a.symbol}) – {dir_txt}", sections, kind="opportunity")
+
+
+def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run: bool) -> int:
+    s = cfg["settings"]
+    now = datetime.now(timezone.utc)
+    bench_df = None
+    assets: list[tuple[str, str, dict, prices.Quote | None]] = []
+    ok_yahoo = ok_cb = False
+    err_yahoo, err_cb = [], []
+    for grp in ("macro_assets", "stocks"):
+        for a in cfg.get(grp, []):
+            ser, q, errs = prices.load_yahoo_asset(a["symbol"])
+            if ser:
+                ok_yahoo = True
+            err_yahoo += errs
+            assets.append((a["symbol"], a["name"], ser, q))
+            if a["symbol"] == cfg.get("benchmark") and "1d" in ser:
+                bench_df = ser["1d"].df
+            time.sleep(0.4)
+    for a in cfg.get("crypto", []):
+        ser, q, errs = prices.load_crypto_asset(a["coinbase"], a.get("yahoo"))
+        if "5m" in ser:
+            ok_cb = True
+        err_cb += [e for e in errs if "-USD 5m" in e or "-USD 1h" in e]
+        assets.append((a["symbol"], a["name"], ser, q))
+    health_update(st, "Kurse: Yahoo Finance", None if ok_yahoo else ("; ".join(err_yahoo[:3]) or "keine Daten"))
+    health_update(st, "Kurse: Coinbase", None if ok_cb else ("; ".join(err_cb[:3]) or "keine Daten"))
+    # veraltete Kurse erkennen (US-Aktien während der Handelszeit)
+    stale = [sym for sym, _, _, q in assets if q and q.market_state == "geöffnet" and q.age_min() > 30 + q.delay_min]
+    health_update(st, "Kurse: Aktualität", None if not stale else f"Veraltete Kurse trotz offenem Markt: {', '.join(stale)}")
+
+    sent = 0
+    cooldown = timedelta(hours=s.get("opportunity_cooldown_hours", 12))
+    for sym, name, ser, q in assets:
+        if not ser:
+            continue
+        try:
+            a = analysis.assess(sym, name, ser, q, now, None if sym == cfg.get("benchmark") else bench_df)
+        except Exception as e:  # noqa: BLE001
+            log.exception("Analyse %s fehlgeschlagen: %s", sym, e)
+            continue
+        log.info("Analyse %-9s Richtung %+d Score %.1f Kategorien %s", sym, a.direction, a.score, a.categories)
+        if not analysis.is_alert_worthy(a, s.get("opportunity_min_score", 5)):
+            continue
+        key = a.summary_key()
+        prev = st["opp_cooldown"].get(key)
+        if prev and now - state.parse(prev["ts"]) < cooldown and a.score < prev["score"] + 3:
+            continue
+        if first_run:
+            st["opp_cooldown"][key] = {"ts": state.now_iso(), "score": a.score}
+            continue
+        if sent >= budget:
+            break
+        if sender.send(opp_mail(a, cfg, st)):
+            sent += 1
+            st["opp_cooldown"][key] = {"ts": state.now_iso(), "score": a.score}
+
+    # Krypto-Marktbreite (außergewöhnliche Bewegungen außerhalb der Watchlist)
+    cm = cfg.get("crypto_movers", {})
+    if cm.get("enabled"):
+        try:
+            coins = prices.coingecko_top(cm.get("top_n", 50))
+            health_update(st, "Kurse: CoinGecko", None)
+            watched = {c["symbol"].upper() for c in cfg.get("crypto", [])}
+            for c in coins:
+                ch = c.get("price_change_percentage_24h") or 0
+                sym = (c.get("symbol") or "").upper()
+                if abs(ch) < cm.get("min_abs_change_24h_pct", 20) or sym in watched:
+                    continue
+                if c["id"] in st["crypto_movers"] or c.get("stablecoin"):
+                    continue
+                st["crypto_movers"][c["id"]] = state.now_iso()
+                if first_run or sent >= budget:
+                    continue
+                d = "BULLISCH" if ch > 0 else "BÄRISCH"
+                upd = c.get("last_updated", "")
+                sender.send(Mail(f"[MARKET OPPORTUNITY] – {c['name']} ({sym}) – {d}", [
+                    ("1. Markt", f"{c['name']} ({sym}), Rang {c.get('market_cap_rank')} nach Marktkapitalisierung"),
+                    ("2. Aktueller Kurs und Zeitstempel", f"{analysis.fmt(c['current_price'])} USD – Stand {upd} (UTC)"),
+                    ("3. Datenquelle", "CoinGecko (kostenlose öffentliche API, aggregierter Kurs, Aktualisierung ca. 1–5 Min)"),
+                    ("4. Technische Marktsituation", f"Außergewöhnliche Bewegung: {ch:+.1f} % in 24 Stunden. "
+                     f"24h-Spanne: {analysis.fmt(c.get('low_24h') or float('nan'))} – {analysis.fmt(c.get('high_24h') or float('nan'))}."),
+                    ("Hinweis", "Dieser Coin ist nicht auf der Beobachtungsliste; es liegt nur eine Breitenmessung vor. "
+                                "Für RSI/MACD/Szenarien den Coin bei Interesse in config/watchlist.yaml aufnehmen."),
+                    ("Risiken", "Extreme Tagesbewegungen bei Kryptowährungen kehren sich oft schnell um; Ursache "
+                                "(Listing, Hack, Nachricht) ist nicht automatisch geprüft."),
+                ], kind="opportunity"))
+                sent += 1
+        except Exception as e:  # noqa: BLE001
+            health_update(st, "Kurse: CoinGecko", f"{type(e).__name__}: {e}")
+    return sent
+
+
+# ======================================================================= Einstieg
+def ping_healthcheck(suffix: str = "") -> None:
+    url = os.environ.get("HEALTHCHECK_URL", "").strip()
+    if not url:
+        return
+    try:
+        import requests
+        requests.get(url.rstrip("/") + suffix, timeout=10)
+    except Exception:  # noqa: BLE001
+        log.warning("Healthcheck-Ping fehlgeschlagen")
+
+
+def cmd_run(args) -> int:
+    cfg = load_cfg()
+    s = cfg["settings"]
+    st = state.load()
+    first_run = not st.get("initialized")
+    sender = emailer.Sender()
+    budget = s.get("max_emails_per_run", 12)
+    st["runs"] = st.get("runs", 0) + 1
+    if first_run:
+        log.info("Erster Lauf: aktuelle Meldungen werden nur registriert (keine Flut alter Nachrichten)")
+
+    n_news = 0
+    if not args.market_only:
+        n_news = run_news(cfg, st, sender, budget, first_run)
+    n_mkt = 0
+    last = st.get("last_market_run")
+    due = args.market_only or args.force_market or not last or \
+        datetime.now(timezone.utc) - state.parse(last) >= timedelta(minutes=s.get("market_interval_min", 15) - 1)
+    if due and not args.news_only:
+        n_mkt = run_market(cfg, st, sender, max(budget - n_news, 2), first_run)
+        st["last_market_run"] = state.now_iso()
+
+    for m in health_mails(st, s.get("source_failure_threshold", 6)):
+        sender.send(m)
+    if first_run:
+        ok = sorted(k for k, v in st["health"].items() if v["fail"] == 0)
+        bad = sorted(f"{k}: {v['last_err']}" for k, v in st["health"].items() if v["fail"] > 0)
+        sender.send(Mail("[SYSTEM] – Market Intelligence gestartet", [
+            ("Status", "Erster Lauf abgeschlossen. Bereits vorhandene Meldungen wurden registriert, aber nicht "
+                       "versendet. Ab jetzt erhältst du jede neue relevante Meldung als einzelne E-Mail."),
+            ("KI-Analyse", "aktiv (" + s.get("llm_model", "") + ")" if llm.enabled() else
+             "nicht aktiv – regelbasierte Bewertung (kein ANTHROPIC_API_KEY hinterlegt)"),
+            ("Funktionierende Quellen", ok or ["keine"]),
+            ("Quellen mit Fehlern", bad or ["keine"]),
+        ], kind="system"))
+        st["initialized"] = True
+    state.save(st)
+    log.info("Fertig: %d News-, %d Markt-E-Mails, %d gesamt (Dry-Run: %s)", n_news, n_mkt, sender.sent, sender.dry)
+    return 0
+
+
+def cmd_test_email(args) -> int:
+    sender = emailer.Sender()
+    ok = sender.send(Mail("[SYSTEM] – Test-E-Mail Market Intelligence", [
+        ("Test", "Wenn du diese E-Mail liest, funktioniert der E-Mail-Versand."),
+        ("Zeitpunkt", fmt_time(datetime.now(timezone.utc)))], kind="system"))
+    return 0 if ok else 1
+
+
+def main(argv=None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    p = argparse.ArgumentParser(prog="mi")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--news-only", action="store_true")
+    r.add_argument("--market-only", action="store_true")
+    r.add_argument("--force-market", action="store_true")
+    sub.add_parser("test-email")
+    args = p.parse_args(argv)
+    try:
+        rc = cmd_run(args) if args.cmd == "run" else cmd_test_email(args)
+        ping_healthcheck("" if rc == 0 else "/fail")
+        return rc
+    except Exception:
+        ping_healthcheck("/fail")
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

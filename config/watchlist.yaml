@@ -1,0 +1,101 @@
+# ---------------------------------------------------------------
+# Market-Intel – Beobachtungsliste und Einstellungen
+# Änderungen hier wirken beim nächsten Lauf (kein Code nötig).
+# ---------------------------------------------------------------
+
+settings:
+  # Wie oft die technische Analyse läuft (Minuten). News laufen bei jedem Lauf.
+  market_interval_min: 15
+  # Mindest-Relevanz für News-E-Mails: KRITISCH | HOCH | MITTEL | NIEDRIG
+  min_news_relevance: MITTEL
+  # Nur Nachrichten verarbeiten, die höchstens so alt sind (Stunden)
+  news_max_age_hours: 6
+  # Höchstens so viele E-Mails pro Lauf (Rest folgt im nächsten Lauf)
+  max_emails_per_run: 12
+  # Gleicher Markt + gleiche Richtung: frühestens nach X Stunden erneut melden
+  opportunity_cooldown_hours: 12
+  # Mindest-Punktzahl einer technischen Konstellation für einen Alert
+  opportunity_min_score: 5
+  # Ab wie vielen Fehlversuchen in Folge eine Datenquelle als ausgefallen gilt
+  source_failure_threshold: 6
+  # KI-Analyse (nur aktiv, wenn das Secret ANTHROPIC_API_KEY gesetzt ist)
+  llm_model: claude-opus-5-5
+  # Regel-Vorfilter: nur Meldungen ab dieser Regel-Punktzahl gehen an die KI (spart Kosten)
+  llm_prefilter_score: 2
+
+# ---------------- Aktien ----------------
+stocks:
+  - {symbol: NVDA, name: NVIDIA,    cik: "0001045810", aliases: [NVIDIA, Nvidia, Jensen Huang, Blackwell, Rubin]}
+  - {symbol: AMD,  name: AMD,       cik: "0000002488", aliases: [AMD, Advanced Micro Devices, Lisa Su]}
+  - {symbol: TSLA, name: Tesla,     cik: "0001318605", aliases: [Tesla, Elon Musk, Cybertruck, Robotaxi]}
+  - {symbol: MSFT, name: Microsoft, cik: "0000789019", aliases: [Microsoft, Satya Nadella, Azure]}
+  - {symbol: AAPL, name: Apple,     cik: "0000320193", aliases: [Apple, Tim Cook, iPhone]}
+  - {symbol: AMZN, name: Amazon,    cik: "0001018724", aliases: [Amazon, AWS, Andy Jassy]}
+  - {symbol: GOOGL, name: Alphabet, cik: "0001652044", aliases: [Alphabet, Google, Gemini, Sundar Pichai, Waymo]}
+  - {symbol: META, name: Meta,      cik: "0001326801", aliases: [Meta Platforms, Zuckerberg, Facebook, Instagram]}
+  - {symbol: AVGO, name: Broadcom,  cik: "0001730168", aliases: [Broadcom, Hock Tan]}
+  - {symbol: PLTR, name: Palantir,  cik: "0001321655", aliases: [Palantir, Alex Karp]}
+
+# ---------------- Krypto ----------------
+# coinbase = offizielle öffentliche Coinbase-Exchange-API (Echtzeit), yahoo = Tages-/Wochenhistorie
+crypto:
+  - {symbol: BTC, name: Bitcoin,  coinbase: BTC-USD, yahoo: BTC-USD, aliases: [Bitcoin, BTC]}
+  - {symbol: ETH, name: Ethereum, coinbase: ETH-USD, yahoo: ETH-USD, aliases: [Ethereum, Ether, ETH]}
+  - {symbol: SOL, name: Solana,   coinbase: SOL-USD, yahoo: SOL-USD, aliases: [Solana]}
+
+# ---------------- Indizes, Rohstoffe, Dollar, Anleihen ----------------
+macro_assets:
+  - {symbol: "^NDX",     name: Nasdaq 100,          aliases: [Nasdaq]}
+  - {symbol: "^GSPC",    name: S&P 500,             aliases: ["S&P 500", "S&P500"]}
+  - {symbol: "^DJI",     name: Dow Jones,           aliases: [Dow Jones]}
+  - {symbol: "^GDAXI",   name: DAX,                 aliases: [DAX]}
+  - {symbol: "GC=F",     name: Gold,                aliases: [Gold]}
+  - {symbol: "SI=F",     name: Silber,              aliases: [Silver, Silber]}
+  - {symbol: "CL=F",     name: Öl (WTI),            aliases: [Oil, Crude, OPEC, Brent]}
+  - {symbol: "DX-Y.NYB", name: US-Dollar-Index,     aliases: [Dollar index, DXY]}
+  - {symbol: "^TNX",     name: US-10J-Rendite,      aliases: [Treasury, Treasuries, bond yields]}
+
+# Benchmark für relative Stärke
+benchmark: "^NDX"
+
+# ---------------- Nachrichtenquellen ----------------
+# type: primary = offizielle Primärquelle, aggregator = Nachrichten-Aggregator, media = Fachmedium
+feeds:
+  - {name: Federal Reserve – Pressemitteilungen, type: primary, url: "https://www.federalreserve.gov/feeds/press_all.xml"}
+  - {name: EZB – Pressemitteilungen,              type: primary, url: "https://www.ecb.europa.eu/rss/press.html"}
+  - {name: SEC – Pressemitteilungen,              type: primary, url: "https://www.sec.gov/news/pressreleases.rss"}
+  - {name: BLS – Arbeitsmarktbericht,             type: primary, url: "https://www.bls.gov/feed/empsit.rss"}
+  - {name: BLS – Verbraucherpreise (CPI),         type: primary, url: "https://www.bls.gov/feed/cpi.rss"}
+  - {name: BLS – Erzeugerpreise (PPI),            type: primary, url: "https://www.bls.gov/feed/ppi.rss"}
+  - {name: BLS – Offene Stellen (JOLTS),          type: primary, url: "https://www.bls.gov/feed/jolts.rss"}
+  - {name: US Bureau of Economic Analysis,        type: primary, url: "https://apps.bea.gov/rss/rss.xml"}
+  - {name: NVIDIA Newsroom,                       type: primary, url: "https://nvidianews.nvidia.com/releases.xml"}
+  - {name: Cointelegraph,                         type: media,   url: "https://cointelegraph.com/rss"}
+
+# Google-News-Suchen (Aggregator für Reuters, Bloomberg, CNBC, Handelsblatt u. a.)
+# when:1d = nur letzte 24 h
+google_news_queries:
+  - "NVIDIA OR Nvidia when:1d"
+  - "AMD chip when:1d"
+  - "Tesla stock when:1d"
+  - "Microsoft OR Apple OR Amazon stock when:1d"
+  - "Alphabet OR Google OR Meta stock when:1d"
+  - "Broadcom OR Palantir when:1d"
+  - "AI chips export OR semiconductor tariffs when:1d"
+  - "Federal Reserve rate decision OR Powell when:1d"
+  - "ECB rate decision OR Lagarde when:1d"
+  - "CPI inflation report OR jobs report payrolls when:1d"
+  - "Bitcoin ETF OR crypto regulation OR SEC crypto when:1d"
+  - "crypto hack OR exploit stolen when:1d"
+  - "stock market plunge OR stocks soar OR market selloff when:1d"
+  - "acquisition billion deal tech when:1d"
+  - "tariffs OR sanctions OR trade war markets when:1d"
+  - "DAX Börse when:1d"
+  # CoinDesk sperrt seinen RSS-Feed für automatisierte Abrufe (403) – daher über Google News
+  - "site:coindesk.com when:1d"
+
+# Krypto-Marktbreite: außergewöhnliche Bewegungen in den Top-N nach Marktkapitalisierung (CoinGecko)
+crypto_movers:
+  enabled: true
+  top_n: 50
+  min_abs_change_24h_pct: 20

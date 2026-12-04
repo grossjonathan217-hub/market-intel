@@ -1,0 +1,334 @@
+"""Offline-Tests mit synthetischen Daten (kein Netz nötig)."""
+from __future__ import annotations
+
+import email
+import email.policy
+import math
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from mi import analysis, emailer, indicators as ind, main, news, prices, scoring, state
+
+CFG = main.load_cfg()
+NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+
+
+# ------------------------------------------------------------------ Hilfen
+def make_daily(closes, vol=None, end=NOW - timedelta(days=1)) -> pd.DataFrame:
+    n = len(closes)
+    idx = pd.date_range(end=pd.Timestamp(end).floor("D"), periods=n, freq="D", tz="UTC")
+    c = pd.Series(closes, index=idx, dtype=float)
+    o = c.shift(1).fillna(c.iloc[0])
+    df = pd.DataFrame({"open": o, "close": c})
+    df["high"] = df[["open", "close"]].max(axis=1) * 1.005
+    df["low"] = df[["open", "close"]].min(axis=1) * 0.995
+    df["volume"] = vol if vol is not None else 1_000_000.0
+    return df[["open", "high", "low", "close", "volume"]]
+
+
+@pytest.fixture(autouse=True)
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("STATE_FILE", str(tmp_path / "state.json"))
+    monkeypatch.setenv("OUTBOX_DIR", str(tmp_path / "outbox"))
+    monkeypatch.setenv("DRY_RUN", "1")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    yield tmp_path
+
+
+def outbox(tmp: Path) -> list[email.message.Message]:
+    d = tmp / "outbox"
+    if not d.exists():
+        return []
+    return [email.message_from_bytes(p.read_bytes(), policy=email.policy.default) for p in sorted(d.iterdir())]
+
+
+# ------------------------------------------------------------------ Indikatoren
+def test_rsi_bounds_and_trend():
+    up = pd.Series(np.linspace(100, 200, 100))
+    dn = pd.Series(np.linspace(200, 100, 100))
+    assert ind.rsi(up).iloc[-1] > 95
+    assert ind.rsi(dn).iloc[-1] < 5
+    rnd = pd.Series(100 + np.random.default_rng(1).normal(0, 1, 300).cumsum())
+    r = ind.rsi(rnd).dropna()
+    assert ((r >= 0) & (r <= 100)).all()
+
+
+def test_macd_atr_bollinger_vwap():
+    df = make_daily(100 + np.random.default_rng(2).normal(0, 1, 200).cumsum())
+    m = ind.macd(df["close"])
+    assert math.isclose(m["hist"].iloc[-1], m["macd"].iloc[-1] - m["signal"].iloc[-1])
+    assert (ind.atr(df).dropna() > 0).all()
+    bb = ind.bollinger(df["close"]).dropna()
+    assert (bb["upper"] >= bb["lower"]).all()
+    v = ind.vwap_session(df)
+    assert v.notna().all()
+
+
+def test_support_resistance_are_real_pivots():
+    closes = [100, 105, 110, 105, 100, 95, 90, 95, 100, 105, 110, 105, 100] * 5
+    df = make_daily(closes)
+    s, r = ind.support_resistance(df, 100, 2.0)
+    assert r and r[0] > 100 and s and s[0] < 100
+    # alle Niveaus liegen innerhalb der tatsächlich gehandelten Spanne
+    assert all(df["low"].min() - 1e-9 <= x <= df["high"].max() + 1e-9 for x in s + r)
+
+
+# ------------------------------------------------------------------ Signale
+def breakout_series():
+    rng = np.random.default_rng(3)
+    base = list(100 + rng.normal(0, 0.6, 230))  # Seitwärts um 100
+    base = [min(x, 103.0) for x in base]
+    for i in range(20, 230, 40):  # mehrfach Widerstand bei ~104
+        base[i] = 104.0
+    base += [103.5, 109.0]  # Ausbruch mit großer Kerze
+    vol = [1e6] * (len(base) - 1) + [4e6]
+    return make_daily(base, vol=vol)
+
+
+def test_breakout_detected_with_multiple_categories():
+    df = breakout_series()
+    ser = {"1d": prices.Series(df, "1d", "Test", True)}
+    a = analysis.assess("TEST", "Test AG", ser, None, NOW)
+    cats = {s.category for s in a.signals if s.direction > 0}
+    assert "ausbruch" in cats and "volumen" in cats
+    assert a.direction == 1 and analysis.is_alert_worthy(a, 5)
+    sc = analysis.scenarios(a)
+    assert {"bull", "bear", "neutral", "entry", "invalid", "risks"} <= set(sc)
+    assert "kein Handelssignal" in sc["entry"]
+
+
+def test_no_alert_on_quiet_market():
+    rng = np.random.default_rng(4)
+    df = make_daily(100 + rng.normal(0, 0.3, 300))
+    a = analysis.assess("Q", "Ruhig", {"1d": prices.Series(df, "1d", "Test", True)}, None, NOW)
+    assert not analysis.is_alert_worthy(a, 5)
+
+
+def test_incomplete_bar_dropped_and_stale_intraday_ignored():
+    idx = pd.date_range(end=NOW - timedelta(minutes=2), periods=100, freq="5min", tz="UTC")
+    df = pd.DataFrame({"open": 1.0, "high": 1.1, "low": 0.9, "close": 1.0, "volume": 1.0}, index=idx)
+    assert len(analysis.completed(df, "5m", NOW)) == 99
+    old = df.copy()
+    old.index = old.index - timedelta(hours=10)
+    sn = analysis.snapshot(prices.Series(old, "5m", "T", True), NOW, True)
+    assert sn is not None and not sn.fresh
+
+
+# ------------------------------------------------------------------ News-Bewertung
+def item(title, kind="aggregator", publisher="Reuters", summary="", mins_ago=10, link=None):
+    return news.NewsItem(title=title, link=link or f"https://x.test/{abs(hash(title))}",
+                         published=datetime.now(timezone.utc) - timedelta(minutes=mins_ago),
+                         source="Test", source_type=kind, summary=summary, publisher=publisher)
+
+
+@pytest.mark.parametrize("title,kind,pub,min_level", [
+    ("Federal Reserve issues FOMC statement", "primary", "", "HOCH"),
+    ("Nvidia cuts guidance as US imposes new export controls on AI chips to China", "aggregator", "Reuters", "KRITISCH"),
+    ("Microsoft to acquire cybersecurity firm for $20 billion", "aggregator", "Bloomberg", "HOCH"),
+    ("SEC approves spot Solana ETF applications", "aggregator", "CoinDesk", "HOCH"),
+    ("Consumer Price Index – November 2026", "primary", "", "HOCH"),
+])
+def test_important_news_scores_high(title, kind, pub, min_level):
+    rs = scoring.score_item(item(title, kind, pub), CFG)
+    assert scoring.level_rank(rs.level) >= scoring.level_rank(min_level), (title, rs)
+
+
+@pytest.mark.parametrize("title,pub", [
+    ("3 AI Stocks to Buy Before They Soar in 2027", "The Motley Fool"),
+    ("Is It Too Late to Buy Palantir Stock?", "Yahoo Finance"),
+    ("Local bakery opens new store downtown", "Some Blog"),
+])
+def test_noise_scores_low(title, pub):
+    rs = scoring.score_item(item(title, publisher=pub), CFG)
+    assert rs.level == "NIEDRIG", (title, rs)
+
+
+def test_asset_matching_ticker_case_sensitive():
+    assert "AMD" in scoring.match_assets("AMD unveils new MI400 accelerator", CFG)
+    assert "AMD" not in scoring.match_assets("Researchers made a breakthrough", CFG)
+    assert "NVDA" in scoring.match_assets("Nvidia shares jump", CFG)
+
+
+def test_edgar_items():
+    it = item("8-K - Current report", kind="filing", publisher="SEC EDGAR",
+              summary="Filed: 2026-12-04 Items 2.02 and 9.01")
+    it.tags = ["NVDA"]
+    rs = scoring.score_item(it, CFG)
+    assert "NVDA" in rs.assets and any("2.02" in c for c in rs.categories)
+    assert scoring.level_rank(rs.level) >= 1
+
+
+# ------------------------------------------------------------------ Ablauf News
+class Args:
+    news_only = True
+    market_only = False
+    force_market = False
+
+
+def run_with(monkeypatch, items, status=None):
+    monkeypatch.setattr(news, "collect", lambda cfg: (list(items), status or {"Test": None}))
+    return main.cmd_run(Args())
+
+
+def test_first_run_seeds_without_flood_then_sends_individually(monkeypatch, env):
+    old = [item("Nvidia cuts guidance on China export ban", link="https://x.test/a")]
+    run_with(monkeypatch, old)
+    mails = outbox(env)
+    assert len(mails) == 1 and "gestartet" in mails[0]["Subject"]
+
+    new = old + [
+        item("Federal Reserve holds rates steady, FOMC statement says", kind="primary", publisher="", link="https://x.test/b"),
+        item("Tesla to acquire battery maker in $5 billion deal", link="https://x.test/c"),
+        item("5 Dividend Stocks to Buy Forever", publisher="The Motley Fool", link="https://x.test/d"),
+    ]
+    run_with(monkeypatch, new)
+    mails = outbox(env)[1:]
+    subjects = [m["Subject"] for m in mails]
+    assert len(mails) == 2, subjects  # je Nachricht eine E-Mail, Rauschen gefiltert, alte nicht erneut
+    assert all(s.startswith("[MARKET ALERT]") for s in subjects)
+    assert any("TSLA" in s for s in subjects)
+    body = mails[0].get_body(("plain",)).get_content()
+    for h in ("1. NACHRICHT", "2. HINTERGRUND", "3. MÖGLICHE MARKTAUSWIRKUNG", "4. RELEVANZ",
+              "5. ZEITHORIZONT", "6. QUELLE", "7. FAKTENPRÜFUNG"):
+        assert h in body
+
+    # gleicher Lauf nochmal -> keine Duplikate
+    run_with(monkeypatch, new)
+    assert len(outbox(env)) == 3
+
+    # gleiche Story aus anderem Medium -> unterdrückt
+    run_with(monkeypatch, new + [item("Tesla to acquire battery maker in $5 billion deal - CNBC",
+                                       publisher="CNBC", link="https://y.test/zz")])
+    assert len(outbox(env)) == 3
+
+    # wesentliches Update (neue Zahl) -> UPDATE-Mail
+    run_with(monkeypatch, new + [item("Tesla to acquire battery maker in $7.5 billion deal after rival bid",
+                                       publisher="Reuters", link="https://z.test/upd")])
+    m = outbox(env)
+    assert len(m) == 4 and "UPDATE" in m[-1]["Subject"]
+
+
+def test_email_cap_defers_rest(monkeypatch, env):
+    run_with(monkeypatch, [])  # Initialisierung
+    titles = [
+        "Nvidia to acquire chip designer Arteris", "Apple faces EU antitrust fine over App Store",
+        "Tesla recalls Cybertruck units after steering defect", "Microsoft announces layoffs in gaming unit",
+        "Amazon AWS outage hits banks", "Meta unveils new AI model Llama successor",
+        "Broadcom raises its outlook on AI demand", "Palantir wins Army contract worth $1 billion",
+        "AMD launches MI500 GPU", "Alphabet Waymo expands robotaxi to Berlin",
+        "Bitcoin ETF inflows record", "Ethereum exploit drains bridge", "Solana ETF filing amended",
+        "Fed Powell signals patience", "ECB Lagarde warns on tariffs", "Gold record high on dollar slump",
+        "Oil surges after OPEC cut", "DAX tumbles on trade war fears", "Treasury yields jump after CPI",
+        "Nvidia CFO steps down",
+    ]
+    many = [item(t, link=f"https://x.test/m{i}") for i, t in enumerate(titles)]
+    run_with(monkeypatch, many)
+    first = len(outbox(env)) - 1
+    assert first == CFG["settings"]["max_emails_per_run"]
+    run_with(monkeypatch, many)
+    assert len(outbox(env)) - 1 > first  # Rest im nächsten Lauf
+
+
+def test_source_failure_alert_and_recovery(monkeypatch, env):
+    th = CFG["settings"]["source_failure_threshold"]
+    for _ in range(th):
+        run_with(monkeypatch, [], {"Fed": "ConnectionError: down"})
+    subj = [m["Subject"] for m in outbox(env)]
+    assert sum("SYSTEM ALERT" in s for s in subj) == 1
+    run_with(monkeypatch, [], {"Fed": "ConnectionError: down"})
+    assert sum("SYSTEM ALERT" in m["Subject"] for m in outbox(env)) == 1  # nicht wiederholt
+    run_with(monkeypatch, [], {"Fed": None})
+    assert any("wieder verfügbar" in m["Subject"] for m in outbox(env))
+
+
+def test_old_news_ignored(monkeypatch, env):
+    run_with(monkeypatch, [])
+    run_with(monkeypatch, [item("Nvidia cuts guidance after export ban", mins_ago=60 * 30)])
+    assert len(outbox(env)) == 1
+
+
+# ------------------------------------------------------------------ Ablauf Markt
+def test_market_opportunity_mail(monkeypatch, env):
+    df = breakout_series()
+    df.index = df.index + (pd.Timestamp(datetime.now(timezone.utc)).floor("D") - df.index[-1] - pd.Timedelta(days=1))
+    q = prices.Quote(float(df["close"].iloc[-1]), datetime.now(timezone.utc) - timedelta(minutes=3),
+                     "Testquelle", True, 0, "geöffnet")
+
+    def fake_yahoo(sym):
+        if sym == "NVDA":
+            return {"1d": prices.Series(df, "1d", "Testquelle Tag", True)}, q, []
+        flat = make_daily(100 + np.random.default_rng(5).normal(0, 0.2, 300), end=datetime.now(timezone.utc) - timedelta(days=1))
+        return {"1d": prices.Series(flat, "1d", "Testquelle Tag", True)}, None, []
+
+    monkeypatch.setattr(prices, "load_yahoo_asset", fake_yahoo)
+    monkeypatch.setattr(prices, "load_crypto_asset", lambda p, y: ({}, None, ["blocked"]))
+    monkeypatch.setattr(prices, "coingecko_top", lambda n: [])
+
+    class MArgs(Args):
+        news_only = False
+        market_only = True
+
+    monkeypatch.setattr(news, "collect", lambda cfg: ([], {}))
+    main.cmd_run(MArgs())  # Erstlauf: registriert, kein Alert
+    st = state.load()
+    st["opp_cooldown"] = {}
+    state.save(st)
+    main.cmd_run(MArgs())
+    opp = [m for m in outbox(env) if "MARKET OPPORTUNITY" in m["Subject"]]
+    assert len(opp) == 1 and "NVIDIA" in opp[0]["Subject"] and "BULLISCH" in opp[0]["Subject"]
+    body = opp[0].get_body(("plain",)).get_content()
+    for h in ("1. MARKT", "2. AKTUELLER KURS", "3. DATENQUELLE", "4. TECHNISCHE", "5. RSI, MACD",
+              "6. UNTERSTÜTZUNGEN", "7. BULLISCHES", "8. BÄRISCHES", "9. MÖGLICHE ANALYTISCHE",
+              "10. RISIKEN", "11. UNGÜLTIG"):
+        assert h in body, h
+    assert "Echtzeit" in body
+    main.cmd_run(MArgs())  # Cooldown -> keine zweite Mail
+    assert len([m for m in outbox(env) if "MARKET OPPORTUNITY" in m["Subject"]]) == 1
+
+
+def test_html_render_escapes():
+    m = emailer.Mail("[X] <b>", [("A", "x < y https://example.com/a?b=1"), ("L", ["<i>"])])
+    h = m.html()
+    assert "&lt;b&gt;" in h and "<a href='https://example.com/a?b=1'>" in h and "&lt;i&gt;" in h
+
+
+def test_llm_path_rendering_and_update_suppression(monkeypatch, env):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    calls = []
+
+    def fake(it, rs, prev, model):
+        calls.append(prev)
+        same = bool(prev)
+        return {"relevance": "HOCH", "asset_label": "NVIDIA", "what_happened": "NVIDIA meldet X.",
+                "background": "Einordnung Y.", "impact": "Positiv", "impact_explanation": "Weil Z.",
+                "horizon": "Kurzfristig", "confirmed": ["X laut Quelle"], "unclear": ["Details"],
+                "is_rumor": False, "same_story_as_previous": same, "material_update": False,
+                "update_note": "", "_usage": {"in": 500, "out": 200, "model": model}}
+
+    monkeypatch.setattr(main.llm, "analyze", fake)
+    run_with(monkeypatch, [])
+    run_with(monkeypatch, [item("Nvidia wins $10 billion AI chip order from Saudi fund", link="https://x.test/l1")])
+    m = outbox(env)
+    assert len(m) == 2 and m[-1]["Subject"] == "[MARKET ALERT] – NVIDIA – HOCH"
+    body = m[-1].get_body(("plain",)).get_content()
+    assert "Positiv – Weil Z." in body and "Bestätigt (laut Quelle): X laut Quelle" in body
+    # gleiche Story, KI sagt: keine wesentliche Änderung -> keine Mail
+    run_with(monkeypatch, [item("Nvidia wins $10 billion AI chip order from Saudi fund, sources say",
+                                link="https://x.test/l2")])
+    assert len(outbox(env)) == 2 and calls[-1]
+    assert state.load()["llm_usage"]
+
+
+def test_same_story_different_headlines_bundled(monkeypatch, env):
+    run_with(monkeypatch, [])
+    run_with(monkeypatch, [
+        item("Nvidia's Huang says chips were smuggled to China in Senate hearing", publisher="BBC", link="https://x.test/h1"),
+        item("Takeaways from Nvidia CEO Jensen Huang's grilling by US senators", publisher="Reuters", link="https://x.test/h2"),
+    ])
+    run_with(monkeypatch, [item("Congress embraces oversight of Nvidia after Huang testifies", publisher="Reuters",
+                                link="https://x.test/h3")])
+    assert len(outbox(env)) == 2  # Start-Mail + genau eine Story-Mail
