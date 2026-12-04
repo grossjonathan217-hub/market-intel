@@ -1,8 +1,11 @@
-fastapi>=0.110
-uvicorn[standard]>=0.29
-httpx>=0.27
-apscheduler>=3.10,<4
-caldav>=1.3
-icalendar>=5.0
-holidays>=0.50
-tzdata
+# Feste Versionen, mit denen alles getestet wurde (neuere Versionen können Fehler enthalten)
+fastapi==0.165.1
+starlette==1.7.0
+pydantic==2.13.5
+uvicorn[standard]==0.54.0
+httpx==0.29.0
+APScheduler==3.11.3
+caldav==3.7.0
+icalendar==7.3.2
+holidays==0.109
+tzdata==2026.6
