@@ -126,8 +126,19 @@ def build(ev: dict, cfg: dict, st: dict, market: list, now: datetime) -> Mail:
     # Nachrichten und Konstellationen seit dem letzten Briefing
     news = [x for x in st.get("stories", []) if state.parse(x["ts"]) > since]
     news.sort(key=lambda x: (-scoring.level_rank(x.get("level", "NIEDRIG")), x["ts"]))
-    news_lines = [f"[{x.get('level', '?')}] {x['title']} – {x.get('impact', 'Noch unklar')} – "
-                  f"{fmt_time(state.parse(x['ts']))}" + (f"\n{x['link']}" if x.get("link") else "") for x in news[:15]]
+    from .main import asset_names, measured_reaction
+    names = asset_names(cfg)
+    news_lines = []
+    for x in news[:15]:
+        line = (f"[{x.get('level', '?')}] {x['title']} – Einschätzung: {x.get('impact', 'Noch unklar')} – "
+                f"{fmt_time(state.parse(x['ts']))}")
+        pub = state.parse(x["published"]) if x.get("published") else None
+        react = measured_reaction(st, x.get("effect_symbols") or x.get("assets", []), pub, names)
+        if react:
+            line += "\n   Gemessene Reaktion: " + "; ".join(react)
+        if x.get("link"):
+            line += f"\n   {x['link']}"
+        news_lines.append(line)
     sections.append((f"Gemeldete Nachrichten seit {fmt_time(since)}",
                      news_lines or ["Keine Meldung ab Relevanz MITTEL in diesem Zeitraum."]))
     if len(news) > 15:

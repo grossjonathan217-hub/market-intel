@@ -80,8 +80,96 @@ def health_mails(st: dict, threshold: int) -> list[Mail]:
 
 
 # ======================================================================= News
+# Typische Wirkungsmuster je Thema (kostenloser Fallback ohne KI; allgemeine Erfahrungswerte,
+# ausdrücklich keine Analyse der konkreten Meldung)
+TYPICAL_EFFECTS = {
+    "Gewinnwarnung": "Negativ für das betroffene Unternehmen; oft auch Druck auf Branchenwerte.",
+    "Prognose": "Eine angehobene Prognose wirkt meist positiv auf das Unternehmen.",
+    "Quartalszahlen": "Richtung hängt vom Vergleich mit den Erwartungen und vom Ausblick ab – noch unklar.",
+    "Übernahme": "Für das Übernahmeziel meist positiv; für den Käufer gemischt (Preis, Finanzierung).",
+    "Zinsentscheid": "Höhere/unerwartet straffe Zinsen belasten meist Technologieaktien und Krypto und stützen den "
+                     "Dollar; Zinssenkungen wirken umgekehrt. Entscheidend ist die Abweichung von den Erwartungen.",
+    "Notenbank": "Aussagen der Notenbank verschieben Zinserwartungen: straffer = Belastung für Tech/Krypto, "
+                 "lockerer = Unterstützung.",
+    "Inflation": "Höher als erwartet belastet meist Anleihen, Tech und Krypto und stützt den Dollar; niedriger umgekehrt.",
+    "Arbeitsmarkt": "Sehr starke Daten senken Zinssenkungshoffnungen (Belastung für Tech/Anleihen); schwache Daten umgekehrt, "
+                    "sofern keine Rezessionssorgen entstehen.",
+    "Exportkontrolle": "Meist negativ für betroffene Chipkonzerne (z. B. NVIDIA, AMD, Broadcom).",
+    "Handelskonflikt": "Meist Belastung für Aktien und Export-/Technologiewerte; Gold oft gesucht.",
+    "Geopolitik": "Risikoscheu: Gold und Öl oft fester, Aktien und Krypto eher schwächer.",
+    "Sicherheitsvorfall": "Negativ für die betroffene Kryptowährung/Plattform, teils für den Gesamtmarkt.",
+    "ETF": "Zulassungen und Zuflüsse sind meist positiv für die betroffene Kryptowährung.",
+    "Krypto-Regulierung": "Klare, freundliche Regeln wirken positiv; Verbote/Klagen negativ.",
+    "Institutionelle Investition": "Käufe wirken meist stützend, Verkäufe belastend für die Kryptowährung.",
+    "Entlassungen": "Gemischt: Kostensenkung kann positiv gesehen werden, kann aber auf Schwäche hinweisen.",
+    "Management": "Richtung meist unklar; abrupte Abgänge werden eher negativ aufgenommen.",
+    "Regulierung/Recht": "Tendenziell belastend für das betroffene Unternehmen; Ausmaß hängt vom Verfahren ab.",
+    "Politik/Anhörung": "Tendenziell belastend (Regulierungsrisiko), Ausmaß meist unklar.",
+    "Reputation": "Tendenziell belastend, häufig nur kurzfristig.",
+    "Kritisches Ereignis": "Deutlich negativ für das betroffene Unternehmen.",
+    "Andere Notenbank": "Für die beobachteten Märkte meist nur indirekt relevant.",
+}
+
+
+def typical_effects(rule: scoring.RuleScore) -> list[str]:
+    out = []
+    for c in rule.categories:
+        base = c.split(":")[0] if not c.startswith("8-K") else None
+        if base and base in TYPICAL_EFFECTS:
+            out.append(f"{c}: {TYPICAL_EFFECTS[base]}")
+    return out
+
+
+def record_prices(st: dict, assets: list, now: datetime) -> None:
+    """Merkt sich bei jedem Marktlauf den Kurs je Markt (48 h), um Reaktionen auf Nachrichten zu messen."""
+    px = st.setdefault("px", {})
+    cut = now - timedelta(hours=48)
+    for sym, _name, _ser, q, *_ in assets:
+        if q is None or not (q.realtime or q.market_state == "24/7"):
+            continue
+        hist = [x for x in px.get(sym, []) if state.parse(x[0]) > cut]
+        ts = q.ts.isoformat(timespec="seconds")
+        if not hist or hist[-1][0] != ts:
+            hist.append([ts, round(q.price, 6)])
+        px[sym] = hist
+
+
+def measured_reaction(st: dict, symbols: list[str], published: datetime | None, names: dict) -> list[str]:
+    """Kursveränderung seit Veröffentlichung, gemessen aus gespeicherten Kursen (keine Prognose)."""
+    if not published:
+        return []
+    out = []
+    for sym in symbols:
+        hist = st.get("px", {}).get(sym, [])
+        before = [x for x in hist if state.parse(x[0]) <= published]
+        after = [x for x in hist if state.parse(x[0]) > published]
+        label = names.get(sym, sym)
+        if not before or not after:
+            out.append(f"{label}: noch nicht messbar (Meldung zu frisch oder Markt seitdem geschlossen)")
+            continue
+        p0, p1 = before[-1][1], after[-1][1]
+        mins = (state.parse(after[-1][0]) - published).total_seconds() / 60
+        span = f"{mins / 60:.1f} Std".replace(".", ",") if mins >= 90 else f"{mins:.0f} Min"
+        out.append(f"{label}: {(p1 / p0 - 1) * 100:+.2f} % in {span} seit Veröffentlichung".replace(".", ",", 1)
+                   + f" ({analysis.fmt(p0)} → {analysis.fmt(p1)})")
+    return out
+
+
+def asset_names(cfg: dict) -> dict:
+    return {a["symbol"]: a["name"] for g in ("stocks", "crypto", "macro_assets") for a in cfg.get(g, [])}
+
+
+def effect_symbols(ai: dict | None, rule: scoring.RuleScore, cfg: dict) -> list[str]:
+    syms = list(rule.assets)
+    for e in (ai or {}).get("market_effects", []):
+        for s_ in scoring.match_assets(e.get("market", ""), cfg):
+            if s_ not in syms:
+                syms.append(s_)
+    return syms[:5]
+
+
 def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict | None,
-              update_of: str | None) -> Mail:
+              update_of: str | None, reaction: list[str] | None = None) -> Mail:
     asset = (ai or {}).get("asset_label") or ", ".join(rule.assets) or (rule.categories[0] if rule.categories else "Markt")
     prefix = "[MARKET ALERT – UPDATE]" if update_of else "[MARKET ALERT]"
     subject = f"{prefix} – {asset} – {level}"
@@ -94,7 +182,9 @@ def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict |
         sections = [
             ("1. Nachricht", f"{ai['what_happened']}{rumor}\nOriginal-Schlagzeile: „{it.title}“"),
             ("2. Hintergrund (Einordnung, keine Quellenaussage)", ai["background"]),
-            ("3. Mögliche Marktauswirkung", f"{ai['impact']} – {ai['impact_explanation']}"),
+            ("3. Mögliche Marktauswirkung (KI-Einschätzung, keine Prognose)",
+             [f"Gesamt: {ai['impact']} – {ai['impact_explanation']}"] +
+             [f"{e['market']}: {e['direction']} – {e['reason']}" for e in ai.get("market_effects", [])]),
             ("4. Relevanz", level),
             ("5. Zeithorizont", ai["horizon"]),
             ("6. Quelle", srcline),
@@ -109,7 +199,9 @@ def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict |
                                                 news.norm_title(it.summary)[:40] not in news.norm_title(it.title) else "")),
             ("2. Hintergrund", "Automatisch erkannte Themen: " + (", ".join(rule.categories) or "–")
              + ". Betroffene beobachtete Märkte: " + (", ".join(rule.assets) or "keine direkt") + "."),
-            ("3. Mögliche Marktauswirkung", "Noch unklar – ohne KI-Analyse erfolgt keine inhaltliche Bewertung der Richtung."),
+            ("3. Mögliche Marktauswirkung (typische Muster, keine Analyse dieser Meldung)",
+             typical_effects(rule) or ["Noch unklar – für dieses Thema gibt es kein typisches Muster; "
+                                       "ohne KI-Analyse keine inhaltliche Bewertung."]),
             ("4. Relevanz", f"{level} (regelbasiert, Punktzahl {rule.score})"),
             ("5. Zeithorizont", "Kurzfristig (Neuigkeit) – Einordnung bitte anhand der Quelle prüfen."),
             ("6. Quelle", srcline),
@@ -118,6 +210,8 @@ def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict |
         ]
         if update_of:
             sections.insert(1, ("Update zu früherer Meldung", f"Bisher gemeldet: „{update_of}“"))
+    if reaction:
+        sections.insert(4, ("Bisherige Kursreaktion (gemessen)", reaction))
     return Mail(subject, sections, kind="news")
 
 
@@ -162,12 +256,16 @@ def run_news(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run
         ai = None
         if use_llm and (rs.score >= s.get("llm_prefilter_score", 2) or it.source_type in ("primary", "filing")) and not rs.noise:
             try:
-                ai = llm.analyze(it, rs, [x["title"] for x in similar], s.get("llm_model", "claude-opus-5-5"))
+                today = st["llm_usage"].get(now.strftime("%Y-%m-%d"), {})
+                if today.get("calls", 0) >= s.get("llm_max_per_day", 800):
+                    ai = None  # Tageslimit des kostenlosen Plans schonen
+                else:
+                    ai = llm.analyze(it, rs, [x["title"] for x in similar], s.get("llm_model", "claude-opus-5-5"), s)
             except Exception as e:  # noqa: BLE001 – z. B. ungültiger Schlüssel
-                health_update(st, "Claude API", f"{type(e).__name__}: {e}")
+                health_update(st, "KI-Bewertung", f"{type(e).__name__}: {e}")
                 use_llm = False
             else:
-                health_update(st, "Claude API", None)
+                health_update(st, "KI-Bewertung", None)
             if ai:
                 u = st["llm_usage"].setdefault(now.strftime("%Y-%m-%d"), {"in": 0, "out": 0, "calls": 0})
                 u["in"] += ai["_usage"]["in"]; u["out"] += ai["_usage"]["out"]; u["calls"] += 1
@@ -197,14 +295,20 @@ def run_news(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run
         if sent >= budget:
             log.info("E-Mail-Limit für diesen Lauf erreicht – Rest folgt im nächsten Lauf")
             break  # nicht als gesehen markieren -> nächster Lauf
-        if sender.send(news_mail(it, level, rs, ai, update_of)):
+        syms = effect_symbols(ai, rs, cfg)
+        reaction = None
+        if it.published and now - it.published > timedelta(minutes=20):
+            reaction = measured_reaction(st, syms, it.published, asset_names(cfg))
+        if sender.send(news_mail(it, level, rs, ai, update_of, reaction)):
             sent += 1
             st["seen"][it.uid] = state.now_iso()
             st["seen_titles"][it.title_uid] = state.now_iso()
             st["stories"].append({"title": it.title, "tokens": sorted(tok), "ts": state.now_iso(),
                                   "assets": rs.assets, "level": level, "categories": rs.categories,
                                   "primary": it.source_type in ("primary", "filing"),
-                                  "impact": (ai or {}).get("impact", "Noch unklar"), "link": it.link})
+                                  "impact": (ai or {}).get("impact", "Noch unklar"), "link": it.link,
+                                  "effect_symbols": syms,
+                                  "published": it.published.isoformat() if it.published else state.now_iso()})
     return sent
 
 
@@ -298,6 +402,7 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
         assets.append((a["symbol"], a["name"], ser, q))
     for name, p in providers.items():
         health_update(st, name, None if p["ok"] else ("; ".join(p["errs"][:3]) or "keine Daten"))
+    record_prices(st, assets, now)
     if use_td:
         st["health"].pop("Kurse: Yahoo Finance", None)  # nicht mehr verwendet
     if not use_td and "TWELVEDATA_API_KEY" not in os.environ:
@@ -428,8 +533,7 @@ def cmd_run(args) -> int:
         sender.send(Mail("[SYSTEM] – Market Intelligence gestartet", [
             ("Status", "Erster Lauf abgeschlossen. Bereits vorhandene Meldungen wurden registriert, aber nicht "
                        "versendet. Ab jetzt erhältst du jede neue relevante Meldung als einzelne E-Mail."),
-            ("KI-Analyse", "aktiv (" + s.get("llm_model", "") + ")" if llm.enabled() else
-             "nicht aktiv – regelbasierte Bewertung (kein ANTHROPIC_API_KEY hinterlegt)"),
+            ("KI-Analyse", llm.describe(s)),
             ("Funktionierende Quellen", ok or ["keine"]),
             ("Quellen mit Fehlern", bad or ["keine"]),
         ], kind="system"))
@@ -447,6 +551,36 @@ def cmd_test_email(args) -> int:
     return 0 if ok else 1
 
 
+def cmd_test_ai(args) -> int:
+    """Bewertet eine Beispielmeldung mit der KI und schickt das Ergebnis per E-Mail."""
+    cfg = load_cfg()
+    s = cfg["settings"]
+    sender = emailer.Sender()
+    if not llm.enabled():
+        sender.send(Mail("[SYSTEM] – KI-Test: kein Schlüssel", [
+            ("Ergebnis", "Weder GROQ_API_KEY noch ANTHROPIC_API_KEY ist als Secret hinterlegt.")], kind="system"))
+        return 1
+    it = news.NewsItem(title="Nvidia shares fall after US tightens export controls on AI chips to China",
+                       link="https://example.invalid/test", published=datetime.now(timezone.utc),
+                       source="KI-Test", source_type="aggregator", publisher="Testmeldung (nicht echt)")
+    rs = scoring.score_item(it, cfg)
+    try:
+        ai = llm.analyze(it, rs, [], s.get("llm_model", "claude-opus-5-5"), s)
+    except Exception as e:  # noqa: BLE001
+        sender.send(Mail("[SYSTEM] – KI-Test fehlgeschlagen", [("Fehler", f"{type(e).__name__}: {e}")], kind="system"))
+        return 1
+    if not ai:
+        sender.send(Mail("[SYSTEM] – KI-Test ohne Ergebnis", [
+            ("Ergebnis", "Die KI hat keine verwertbare Antwort geliefert (Limit, Störung oder Format). "
+                         "Details im GitHub-Protokoll.")], kind="system"))
+        return 1
+    m = news_mail(it, ai["relevance"], rs, ai, None)
+    m.subject = f"[SYSTEM] – KI-Test erfolgreich ({llm.describe(s)}) – Beispiel: " + m.subject
+    m.sections.insert(0, ("Hinweis", "Dies ist eine erfundene Testmeldung, um die KI-Bewertung zu prüfen."))
+    sender.send(m)
+    return 0
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="mi")
@@ -456,9 +590,10 @@ def main(argv=None) -> int:
     r.add_argument("--market-only", action="store_true")
     r.add_argument("--force-market", action="store_true")
     sub.add_parser("test-email")
+    sub.add_parser("test-ai")
     args = p.parse_args(argv)
     try:
-        rc = cmd_run(args) if args.cmd == "run" else cmd_test_email(args)
+        rc = {"run": cmd_run, "test-email": cmd_test_email, "test-ai": cmd_test_ai}[args.cmd](args)
         ping_healthcheck("" if rc == 0 else "/fail")
         return rc
     except Exception:

@@ -73,7 +73,8 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `ALERT_TO` | Empfängeradresse der Alerts |
 | `SEC_CONTACT_EMAIL` | eine Kontaktadresse (SEC-Pflicht) |
 | `TWELVEDATA_API_KEY` | kostenloser Schlüssel von twelvedata.com (für Aktien/Indizes/Rohstoffe) |
-| `ANTHROPIC_API_KEY` | *optional*, für die KI-Bewertung (siehe unten) |
+| `GROQ_API_KEY` | *optional, kostenlos*: KI-Einschätzung der Marktauswirkung (siehe unten) |
+| `ANTHROPIC_API_KEY` | *optional, kostenpflichtig*: KI-Bewertung mit Claude (hat Vorrang vor Groq) |
 | `HEALTHCHECK_URL` | *optional*, siehe „Ausfallsicherheit“ |
 
 Passwörter **nie** in den Chat oder in Dateien schreiben, nur in die GitHub-Secrets.
@@ -85,6 +86,22 @@ Passwörter **nie** in den Chat oder in Dateien schreiben, nur in die GitHub-Sec
    Liste funktionierender und fehlerhafter Quellen. Alte Meldungen werden dabei nur registriert,
    nicht verschickt (keine E-Mail-Flut).
 4. Ab dann läuft alles automatisch alle 5 Minuten.
+
+## Marktauswirkung in jeder Nachrichten-E-Mail
+
+Abschnitt 3 jeder News-E-Mail beschreibt die mögliche Auswirkung, je nach Ausbaustufe:
+
+| Stufe | Kosten | Inhalt |
+|---|---|---|
+| Ohne Schlüssel | 0 € | typische Wirkungsmuster des erkannten Themas (z. B. „Exportkontrolle: meist negativ für Chipkonzerne“) |
+| **Groq** (Secret `GROQ_API_KEY`, empfohlen) | **0 €** (kostenloser Plan, ~1000 Anfragen/Tag, keine Kreditkarte) | KI-Einschätzung je betroffenem Markt mit Richtung und Begründung, Hintergrund, Faktenprüfung |
+| Claude API (Secret `ANTHROPIC_API_KEY`) | ab ca. 2 $/Monat | wie Groq, in der Regel genauer |
+
+Zusätzlich wird die **tatsächliche Kursreaktion gemessen** (Kurs vor der Meldung → aktueller Kurs) und
+in den Markt-Briefings zu jeder Meldung angezeigt – echte Zahlen statt Prognose.
+
+Groq einrichten: auf console.groq.com kostenlos registrieren → „API Keys“ → „Create API Key“ →
+als Secret `GROQ_API_KEY` eintragen → unter Actions „Run workflow“ mit `test-ai` prüfen.
 
 ## KI-Bewertung mit Claude (optional, kostenpflichtig)
 

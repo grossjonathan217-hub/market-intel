@@ -20,6 +20,10 @@ settings:
   source_failure_threshold: 6
   # KI-Analyse (nur aktiv, wenn das Secret ANTHROPIC_API_KEY gesetzt ist)
   llm_model: claude-opus-5-5
+  # Kostenlose KI über Groq (Secret GROQ_API_KEY). Leer = bestes verfügbares Modell automatisch
+  groq_model: ""
+  # Höchstens so viele KI-Bewertungen pro Tag (Groq kostenlos: ca. 1000/Tag)
+  llm_max_per_day: 800
   # Regel-Vorfilter: nur Meldungen ab dieser Regel-Punktzahl gehen an die KI (spart Kosten)
   llm_prefilter_score: 2
 

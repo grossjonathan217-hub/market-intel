@@ -300,12 +300,13 @@ def test_llm_path_rendering_and_update_suppression(monkeypatch, env):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     calls = []
 
-    def fake(it, rs, prev, model):
+    def fake(it, rs, prev, model, settings=None):
         calls.append(prev)
         same = bool(prev)
         return {"relevance": "HOCH", "asset_label": "NVIDIA", "what_happened": "NVIDIA meldet X.",
                 "background": "Einordnung Y.", "impact": "Positiv", "impact_explanation": "Weil Z.",
-                "horizon": "Kurzfristig", "confirmed": ["X laut Quelle"], "unclear": ["Details"],
+                "horizon": "Kurzfristig", "market_effects": [{"market": "NVIDIA", "direction": "Positiv", "reason": "Mehr Umsatz."}],
+                "confirmed": ["X laut Quelle"], "unclear": ["Details"],
                 "is_rumor": False, "same_story_as_previous": same, "material_update": False,
                 "update_note": "", "_usage": {"in": 500, "out": 200, "model": model}}
 
@@ -315,7 +316,8 @@ def test_llm_path_rendering_and_update_suppression(monkeypatch, env):
     m = outbox(env)
     assert len(m) == 2 and m[-1]["Subject"] == "[MARKET ALERT] – NVIDIA – HOCH"
     body = m[-1].get_body(("plain",)).get_content()
-    assert "Positiv – Weil Z." in body and "Bestätigt (laut Quelle): X laut Quelle" in body
+    assert "Gesamt: Positiv – Weil Z." in body and "NVIDIA: Positiv – Mehr Umsatz." in body
+    assert "Bestätigt (laut Quelle): X laut Quelle" in body
     # gleiche Story, KI sagt: keine wesentliche Änderung -> keine Mail
     run_with(monkeypatch, [item("Nvidia wins $10 billion AI chip order from Saudi fund, sources say",
                                 link="https://x.test/l2")])
@@ -472,7 +474,7 @@ def test_briefing_sent_once_and_content(monkeypatch, env):
     assert m.subject.startswith("[MARKT-BRIEFING] – New York schließt in 30 Minuten – Fr 04.12.2026")
     t = m.text()
     assert "Nasdaq 100 (ETF QQQ): 123,00 +2,50 % ggü. Vortagesschluss" in t and "ggü. Vortagesschluss" in t
-    assert "[HOCH] Nvidia wins big order – Positiv" in t and "Bitcoin (BTC) – BÄRISCH" in t
+    assert "[HOCH] Nvidia wins big order – Einschätzung: Positiv" in t and "Bitcoin (BTC) – BÄRISCH" in t
     assert "GRÖSSTE BEWEGUNGEN" in t
 
 
@@ -502,3 +504,75 @@ def test_briefing_triggers_market_run(monkeypatch, env):
     main.cmd_run(RArgs())
     br = [m for m in outbox(env) if "BRIEFING" in m["Subject"]]
     assert len(br) == 1 and "London eröffnet" in br[0]["Subject"]
+
+
+
+# ------------------------------------------------------------------ Groq / Auswirkungen / Reaktion
+from mi import llm  # noqa: E402
+
+
+class GResp:
+    def __init__(self, code, payload):
+        self.status_code, self._p, self.text = code, payload, str(payload)
+
+    def json(self):
+        return self._p
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(self.status_code)
+
+
+GOOD = {"relevance": "hoch", "asset_label": "NVIDIA", "what_happened": "Die USA verschärfen Exportregeln.",
+        "background": "B.", "impact": "negativ", "impact_explanation": "E.",
+        "market_effects": [{"market": "NVIDIA", "direction": "Negativ", "reason": "Weniger China-Umsatz."},
+                           {"market": "AMD", "direction": "seltsam", "reason": "R."}],
+        "horizon": "kurzfristig", "confirmed": ["Exportregeln"], "unclear": [], "is_rumor": "false",
+        "same_story_as_previous": False, "material_update": False, "update_note": ""}
+
+
+def test_groq_analysis_and_validation(monkeypatch):
+    import requests
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    monkeypatch.setattr(llm, "_groq_model_cache", None)
+    sent = {}
+    monkeypatch.setattr(requests, "get", lambda url, headers=None, timeout=0: GResp(200, {"data": [
+        {"id": "llama-3.3-70b-versatile", "active": True}, {"id": "llama-3.1-8b-instant", "active": True}]}))
+
+    def post(url, headers=None, json=None, timeout=0):
+        sent.update(json)
+        assert headers["Authorization"] == "Bearer gsk_test"
+        import json as js
+        return GResp(200, {"choices": [{"message": {"content": "```json\n" + js.dumps(GOOD) + "\n```"}}],
+                           "usage": {"prompt_tokens": 900, "completion_tokens": 300}})
+
+    monkeypatch.setattr(requests, "post", post)
+    it = item("Nvidia falls after export controls tightened")
+    out = llm.analyze(it, scoring.score_item(it, CFG), [], "x", {})
+    assert sent["model"] == "llama-3.3-70b-versatile"  # bestes verfügbares Modell der Vorzugsliste
+    assert out["relevance"] == "HOCH" and out["impact"] == "Negativ" and out["horizon"] == "Kurzfristig"
+    assert out["market_effects"][1]["direction"] == "Noch unklar" and out["is_rumor"] is False
+    assert out["_usage"]["model"] == "groq:llama-3.3-70b-versatile"
+    # Rate-Limit -> None (regelbasierter Fallback), ungültiger Schlüssel -> Fehler
+    monkeypatch.setattr(requests, "post", lambda *a, **k: GResp(429, {}))
+    assert llm.analyze(it, scoring.score_item(it, CFG), [], "x", {}) is None
+    monkeypatch.setattr(requests, "post", lambda *a, **k: GResp(401, {}))
+    with pytest.raises(llm.GroqAuthError):
+        llm.analyze(it, scoring.score_item(it, CFG), [], "x", {})
+
+
+def test_rule_mail_has_typical_effects():
+    it = item("Nvidia cuts guidance after new export controls")
+    rs = scoring.score_item(it, CFG)
+    t = main.news_mail(it, rs.level, rs, None, None).text()
+    assert "TYPISCHE MUSTER" in t and "Exportkontrolle: Meist negativ" in t and "Gewinnwarnung: Negativ" in t
+
+
+def test_measured_reaction():
+    pub = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+    st = {"px": {"NVDA": [["2026-12-04T14:55:00+00:00", 100.0], ["2026-12-04T15:30:00+00:00", 98.0],
+                          ["2026-12-04T17:10:00+00:00", 97.0]]}}
+    r = main.measured_reaction(st, ["NVDA", "AMD"], pub, {"NVDA": "NVIDIA", "AMD": "AMD"})
+    assert r[0].startswith("NVIDIA: -3,00 % in 2,2 Std seit Veröffentlichung") and "100,00 → 97,00" in r[0]
+    assert "noch nicht messbar" in r[1]
