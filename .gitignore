@@ -3,3 +3,4 @@ __pycache__/
 state/
 outbox/
 .pytest_cache/
+market-intel.zip
