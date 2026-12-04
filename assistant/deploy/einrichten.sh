@@ -35,7 +35,13 @@ ask() {
   echo "▶ $question"
   [ -n "$hint" ] && echo "  $hint"
   [ -n "$cur" ] && echo "  Aktuell: $shown   (Enter = behalten)"
-  read -r -p "  > " new </dev/tty || true
+  case "$key" in
+    *TOKEN*|*PASSWORD*|*SECRET*|*KEY*)
+      echo "  (Eingabe wird aus Sicherheitsgründen nicht angezeigt – einfach einfügen und Enter)"
+      read -r -s -p "  > " new </dev/tty || true
+      echo; [ -n "$new" ] && echo "  ✓ gespeichert (${#new} Zeichen)" ;;
+    *) read -r -p "  > " new </dev/tty || true ;;
+  esac
   new="$(echo "$new" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
   if [ -n "$new" ]; then set_kv "$key" "$new"; fi
 }
