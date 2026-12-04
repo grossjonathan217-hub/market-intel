@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import analysis, emailer, llm, news, prices, scoring, state
+from . import analysis, emailer, equities, llm, news, prices, scoring, state
 from .emailer import Mail, fmt_time
 
 log = logging.getLogger("mi")
@@ -215,7 +215,8 @@ def opp_mail(a: analysis.Assessment, cfg: dict, st: dict) -> Mail:
     q = a.quote
     d = a.snaps.get("1d")
     if q:
-        delay = "Echtzeit" if q.realtime else f"laut Anbieter ca. {q.delay_min} Min verzögert"
+        delay = ("Echtzeit" if q.realtime else
+                 f"verzögert, ca. {q.delay_min} Min" if q.delay_min else "Schluss-/Tageswert")
         price_txt = (f"{f(q.price)} – Stand {fmt_time(q.ts)} ({delay}; Alter beim Abruf "
                      f"{q.age_min():.0f} Min; Markt: {q.market_state})")
     else:
@@ -267,28 +268,42 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
     now = datetime.now(timezone.utc)
     bench_df = None
     assets: list[tuple[str, str, dict, prices.Quote | None]] = []
-    ok_yahoo = ok_cb = False
-    err_yahoo, err_cb = [], []
+    providers: dict[str, dict] = {}
+
+    def track(name: str, ok: bool, errs: list[str]) -> None:
+        p = providers.setdefault(name, {"ok": False, "errs": []})
+        p["ok"] |= ok
+        p["errs"] += errs
+
+    use_td = equities.td_enabled()
     for grp in ("macro_assets", "stocks"):
         for a in cfg.get(grp, []):
-            ser, q, errs = prices.load_yahoo_asset(a["symbol"])
-            if ser:
-                ok_yahoo = True
-            err_yahoo += errs
+            if a.get("fred"):
+                ser, q, errs = equities.load_fred_asset(a["fred"])
+                track("Kurse: FRED (Anleihen)", bool(ser), errs)
+            elif use_td:
+                ser, q, errs = equities.load_td_asset(a.get("td", a["symbol"]), a.get("td_note", ""), now)
+                track("Kurse: Twelve Data (Aktien/ETFs)", "1d" in ser, errs)
+            else:
+                ser, q, errs = prices.load_yahoo_asset(a["symbol"])
+                track("Kurse: Yahoo Finance", bool(ser), errs)
+                time.sleep(0.4)
             assets.append((a["symbol"], a["name"], ser, q))
             if a["symbol"] == cfg.get("benchmark") and "1d" in ser:
                 bench_df = ser["1d"].df
-            time.sleep(0.4)
     for a in cfg.get("crypto", []):
         ser, q, errs = prices.load_crypto_asset(a["coinbase"], a.get("yahoo"))
-        if "5m" in ser:
-            ok_cb = True
-        err_cb += [e for e in errs if "-USD 5m" in e or "-USD 1h" in e]
+        track("Kurse: Coinbase (Krypto)", "5m" in ser, [e for e in errs if "-USD 5m" in e or "-USD 1h" in e])
         assets.append((a["symbol"], a["name"], ser, q))
-    health_update(st, "Kurse: Yahoo Finance", None if ok_yahoo else ("; ".join(err_yahoo[:3]) or "keine Daten"))
-    health_update(st, "Kurse: Coinbase", None if ok_cb else ("; ".join(err_cb[:3]) or "keine Daten"))
-    # veraltete Kurse erkennen (US-Aktien während der Handelszeit)
-    stale = [sym for sym, _, _, q in assets if q and q.market_state == "geöffnet" and q.age_min() > 30 + q.delay_min]
+    for name, p in providers.items():
+        health_update(st, name, None if p["ok"] else ("; ".join(p["errs"][:3]) or "keine Daten"))
+    if use_td:
+        st["health"].pop("Kurse: Yahoo Finance", None)  # nicht mehr verwendet
+    if not use_td and "TWELVEDATA_API_KEY" not in os.environ:
+        log.warning("Kein TWELVEDATA_API_KEY – Aktien/ETFs über Yahoo (wird von Cloud-Servern oft gesperrt)")
+    # veraltete Kurse erkennen (Aktien während der Handelszeit)
+    stale = [sym for sym, _, _, q in assets if q and q.market_state == "geöffnet"
+             and q.age_min() > 30 + (q.delay_min if "Yahoo" in q.source else 0)]
     health_update(st, "Kurse: Aktualität", None if not stale else f"Veraltete Kurse trotz offenem Markt: {', '.join(stale)}")
 
     sent = 0

@@ -341,3 +341,86 @@ def test_run_skipped_without_email_config(monkeypatch, env):
     monkeypatch.setattr(news, "collect", lambda cfg: (_ for _ in ()).throw(AssertionError("darf nicht laufen")))
     assert main.cmd_run(Args()) == 0
     assert not (env / "state.json").exists() and not outbox(env)
+
+
+# ------------------------------------------------------------------ Twelve Data / FRED
+from mi import equities  # noqa: E402
+
+
+class FakeResp:
+    def __init__(self, payload=None, text=""):
+        self._p, self.text = payload, text
+
+    def json(self):
+        return self._p
+
+
+def td_values(start, n, minutes):
+    rng = np.random.default_rng(7)
+    px = 100 + rng.normal(0, 0.2, n).cumsum()
+    return [{"datetime": (start + timedelta(minutes=minutes * i)).strftime("%Y-%m-%d %H:%M:%S"),
+             "open": f"{p:.2f}", "high": f"{p + 0.3:.2f}", "low": f"{p - 0.3:.2f}", "close": f"{p:.2f}",
+             "volume": "1000"} for i, p in enumerate(px)]
+
+
+def test_twelvedata_loader_uses_header_key_and_cache(monkeypatch, env):
+    monkeypatch.setenv("TWELVEDATA_API_KEY", "SECRET123")
+    monkeypatch.setattr(equities, "TD_MIN_GAP", 0)
+    prices.reset_breakers()
+    now = datetime(2026, 12, 3, 17, 0, tzinfo=timezone.utc)  # Donnerstag 12:00 New York
+    calls = []
+
+    def fake_get(url, params=None, timeout=20, extra_headers=None):
+        calls.append(params["interval"])
+        assert "SECRET123" not in url and "SECRET123" not in str(params)
+        assert extra_headers == {"Authorization": "apikey SECRET123"}
+        if params["interval"] == "5min":
+            n = 600
+            return FakeResp({"status": "ok", "values": td_values(now - timedelta(minutes=5 * n), n, 5)})
+        return FakeResp({"status": "ok", "values": td_values(now - timedelta(days=600), 600, 1440)})
+
+    monkeypatch.setattr(equities.net, "get", fake_get)
+    ser, q, errs = equities.load_td_asset("QQQ", "ETF QQQ als Näherung", now)
+    assert not errs and {"5m", "15m", "1h", "4h", "1d", "1w"} <= set(ser)
+    assert q.realtime and q.market_state == "geöffnet" and "Näherung" in q.source
+    assert calls == ["5min", "1day"]
+    equities.load_td_asset("QQQ", "", now + timedelta(minutes=15))
+    assert calls == ["5min", "1day", "5min"]  # Tageskerzen aus dem Cache
+    # Markt geschlossen: kein Intraday-Abruf
+    sat = datetime(2026, 12, 5, 17, 0, tzinfo=timezone.utc)
+    ser, q, _ = equities.load_td_asset("QQQ", "", sat)
+    assert "5m" not in ser and q.market_state == "geschlossen" and not q.realtime
+
+
+def test_twelvedata_error_message_has_no_key(monkeypatch, env):
+    monkeypatch.setenv("TWELVEDATA_API_KEY", "SECRET123")
+    monkeypatch.setattr(equities, "TD_MIN_GAP", 0)
+    prices.reset_breakers()
+
+    def boom(url, params=None, timeout=20, extra_headers=None):
+        raise ConnectionError(f"failed for {url}?apikey=SECRET123")
+
+    monkeypatch.setattr(equities.net, "get", boom)
+    _, _, errs = equities.load_td_asset("NVDA", "", datetime(2026, 12, 3, 17, 0, tzinfo=timezone.utc))
+    assert errs and all("SECRET123" not in e for e in errs)
+    monkeypatch.setattr(equities.net, "get", lambda *a, **k: FakeResp({"status": "error", "code": 429,
+                                                                      "message": "run out of API credits"}))
+    prices.reset_breakers()
+    _, _, errs = equities.load_td_asset("NVDA", "", datetime(2026, 12, 3, 17, 0, tzinfo=timezone.utc))
+    assert any("429" in e for e in errs)
+
+
+def test_market_hours():
+    assert equities.us_market_open(datetime(2026, 12, 3, 15, 0, tzinfo=timezone.utc))      # 10:00 NY
+    assert not equities.us_market_open(datetime(2026, 12, 3, 13, 0, tzinfo=timezone.utc))  # 8:00 NY
+    assert not equities.us_market_open(datetime(2026, 12, 5, 16, 0, tzinfo=timezone.utc))  # Samstag
+
+
+def test_fred_loader(monkeypatch):
+    prices.reset_breakers()
+    csv = "observation_date,DGS10\n" + "\n".join(
+        f"{(datetime(2025, 1, 1) + timedelta(days=i)):%Y-%m-%d},{4 + (i % 7) / 100 if i % 50 else '.'}" for i in range(400))
+    monkeypatch.setattr(equities.net, "get", lambda *a, **k: FakeResp(text=csv))
+    ser, q, errs = equities.load_fred_asset("DGS10")
+    assert not errs and "1d" in ser and "FRED" in q.source
+    assert ser["1d"].df["close"].notna().all() and len(ser["1d"].df) == 392

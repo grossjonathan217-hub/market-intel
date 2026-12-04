@@ -39,21 +39,24 @@ stocks:
 # ---------------- Krypto ----------------
 # coinbase = offizielle öffentliche Coinbase-Exchange-API (Echtzeit), yahoo = Tages-/Wochenhistorie
 crypto:
-  - {symbol: BTC, name: Bitcoin,  coinbase: BTC-USD, yahoo: BTC-USD, aliases: [Bitcoin, BTC]}
-  - {symbol: ETH, name: Ethereum, coinbase: ETH-USD, yahoo: ETH-USD, aliases: [Ethereum, Ether, ETH]}
-  - {symbol: SOL, name: Solana,   coinbase: SOL-USD, yahoo: SOL-USD, aliases: [Solana]}
+  - {symbol: BTC, name: Bitcoin,  coinbase: BTC-USD, aliases: [Bitcoin, BTC]}
+  - {symbol: ETH, name: Ethereum, coinbase: ETH-USD, aliases: [Ethereum, Ether, ETH]}
+  - {symbol: SOL, name: Solana,   coinbase: SOL-USD, aliases: [Solana]}
 
 # ---------------- Indizes, Rohstoffe, Dollar, Anleihen ----------------
+# td = Abruf über Twelve Data. Der kostenlose Plan enthält keine Indizes/Rohstoffe, daher
+#      Näherung über börsengehandelte Fonds (ETF), die dem jeweiligen Markt folgen.
+# fred = offizielle Tagesdaten der US-Notenbank St. Louis (kostenlos, ohne Schlüssel, 1 Tag verzögert)
 macro_assets:
-  - {symbol: "^NDX",     name: Nasdaq 100,          aliases: [Nasdaq]}
-  - {symbol: "^GSPC",    name: S&P 500,             aliases: ["S&P 500", "S&P500"]}
-  - {symbol: "^DJI",     name: Dow Jones,           aliases: [Dow Jones]}
-  - {symbol: "^GDAXI",   name: DAX,                 aliases: [DAX]}
-  - {symbol: "GC=F",     name: Gold,                aliases: [Gold]}
-  - {symbol: "SI=F",     name: Silber,              aliases: [Silver, Silber]}
-  - {symbol: "CL=F",     name: Öl (WTI),            aliases: [Oil, Crude, OPEC, Brent]}
-  - {symbol: "DX-Y.NYB", name: US-Dollar-Index,     aliases: [Dollar index, DXY]}
-  - {symbol: "^TNX",     name: US-10J-Rendite,      aliases: [Treasury, Treasuries, bond yields]}
+  - {symbol: "^NDX",     name: Nasdaq 100,      td: QQQ, td_note: "ETF QQQ als Näherung",                aliases: [Nasdaq]}
+  - {symbol: "^GSPC",    name: S&P 500,         td: SPY, td_note: "ETF SPY als Näherung",                aliases: ["S&P 500", "S&P500"]}
+  - {symbol: "^DJI",     name: Dow Jones,       td: DIA, td_note: "ETF DIA als Näherung",                aliases: [Dow Jones]}
+  - {symbol: "^GDAXI",   name: DAX,             td: EWG, td_note: "ETF EWG (MSCI Deutschland, in USD) als grobe Näherung", aliases: [DAX]}
+  - {symbol: "GC=F",     name: Gold,            td: GLD, td_note: "ETF GLD als Näherung",                aliases: [Gold]}
+  - {symbol: "SI=F",     name: Silber,          td: SLV, td_note: "ETF SLV als Näherung",                aliases: [Silver, Silber]}
+  - {symbol: "CL=F",     name: Öl (WTI),        td: USO, td_note: "ETF USO als Näherung",                aliases: [Oil, Crude, OPEC, Brent]}
+  - {symbol: "DX-Y.NYB", name: US-Dollar-Index, td: UUP, td_note: "ETF UUP als Näherung",                aliases: [Dollar index, DXY]}
+  - {symbol: "^TNX",     name: US-10J-Rendite,  fred: DGS10,                                             aliases: [Treasury, Treasuries, bond yields]}
 
 # Benchmark für relative Stärke
 benchmark: "^NDX"

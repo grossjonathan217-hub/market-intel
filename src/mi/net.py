@@ -48,9 +48,10 @@ _last_sec_call = 0.0
 _sec_lock = threading.Lock()
 
 
-def get(url: str, *, params: dict | None = None, timeout: float = 20) -> requests.Response:
-    headers = {"User-Agent": BROWSER_UA, "Accept": "*/*"}
-    if "sec.gov" in url or "bls.gov" in url:
+def get(url: str, *, params: dict | None = None, timeout: float = 20,
+        extra_headers: dict | None = None) -> requests.Response:
+    headers = {"User-Agent": BROWSER_UA, "Accept": "*/*", **(extra_headers or {})}
+    if any(h in url for h in ("sec.gov", "bls.gov", "stlouisfed.org", "twelvedata.com")):
         global _last_sec_call
         headers["User-Agent"] = _sec_ua()
         # SEC: max. 10 Anfragen/Sekunde – wir bleiben weit darunter

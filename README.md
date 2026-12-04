@@ -24,7 +24,7 @@ Einzel-E-Mail (SMTP, z. B. Gmail)      +  System-Alert bei Quellenausfall
 | News-Quellen live: Fed, EZB, SEC, BLS (CPI, Arbeitsmarkt, PPI, JOLTS), BEA, NVIDIA Newsroom, Cointelegraph, 17 Google-News-Suchen, SEC-8-K für alle 10 Aktien | alle funktionieren |
 | Krypto-Kurse live (Coinbase): BTC/ETH/SOL in 5m/15m/1h/4h/1d/1w inkl. aller Indikatoren | funktioniert, Echtzeit |
 | End-to-End-Lauf mit Live-Daten (Testmodus) | 143 Meldungen aus 6 h → 6 E-Mails; 1 echte Marktkonstellation erkannt (BTC −10,4 % bei 5,6× Volumen, Bruch des 20-Tage-Tiefs) |
-| Yahoo Finance / CoinGecko aus der Test-Cloud | **Rate-Limit (429)** von der geteilten Test-IP – muss im ersten echten GitHub-Lauf geprüft werden (siehe unten) |
+| Yahoo Finance | **von GitHub-Servern gesperrt (429)** – ersetzt durch Twelve Data (live getestet: 5-Min- und Tageskerzen, alle Indikatoren) und FRED (live getestet) |
 | Echter E-Mail-Versand | **noch nicht getestet** – braucht deine Zugangsdaten (Schritt 3) |
 
 ## Datenquellen
@@ -32,8 +32,9 @@ Einzel-E-Mail (SMTP, z. B. Gmail)      +  System-Alert bei Quellenausfall
 | Quelle | Daten | Echtzeit? | Kosten / Limits | Hinweis |
 |---|---|---|---|---|
 | Coinbase Exchange API | BTC, ETH, SOL Kerzen | **Echtzeit** | kostenlos, öffentlich, kein Schlüssel | offizielle API |
-| Yahoo Finance (Chart-Endpunkt) | Aktien, Indizes, Gold, Silber, Öl, Dollar, Anleihen | US-Aktien nahezu Echtzeit; Verzögerung wird **je Kurs aus den Anbieterdaten gelesen und in jeder E-Mail angegeben** | kostenlos, inoffiziell, keine Garantie; drosselt Rechenzentrums-IPs | private Nutzung; Ausfall löst System-Alert aus |
-| Stooq | Tageskerzen (Ausweichquelle) | verzögert | kostenlos | nur Fallback |
+| Twelve Data (offizielle API) | 10 Aktien; Nasdaq 100, S&P 500, Dow, DAX, Gold, Silber, Öl, Dollar **über ETFs als Näherung** (QQQ, SPY, DIA, EWG, GLD, SLV, USO, UUP) | US-Börsenzeit: Echtzeit laut Anbieter; die tatsächliche Verzögerung wird je Kurs **gemessen** und angegeben | kostenlos: 800 Abrufe/Tag, 8/Min, nur private Nutzung; Schlüssel nötig | System braucht ca. 520 Abrufe/Tag (nur zu Börsenzeiten, Tageskerzen zwischengespeichert) |
+| FRED (US-Notenbank St. Louis) | 10-jährige US-Rendite | Tageswert, ca. 1 Handelstag verzögert | kostenlos, ohne Schlüssel | offizielle Quelle |
+| Yahoo Finance | nur Ausweichquelle, falls kein Twelve-Data-Schlüssel hinterlegt ist | – | inoffiziell | **sperrt GitHub-Server (429)** – getestet am 04.12.2026 |
 | CoinGecko | Top-50-Krypto, außergewöhnliche 24-h-Bewegungen | ca. 1–5 Min | kostenlos, ~5–15 Abrufe/Min | nur Breitenmessung |
 | Fed, EZB, SEC, BLS, BEA, NVIDIA (RSS) | Primärquellen | Veröffentlichung sofort im Feed | kostenlos | bevorzugte Quellen |
 | SEC EDGAR 8-K | Pflichtmitteilungen der 10 Aktien (Zahlen, Übernahmen, Vorstandswechsel, Cybervorfälle …) | Minuten nach Einreichung | kostenlos, max. 10 Abrufe/s | verlangt Kontakt-E-Mail im Abruf (Secret `SEC_CONTACT_EMAIL`) |
@@ -71,6 +72,7 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `SMTP_PASSWORD` | das 16-stellige App-Passwort |
 | `ALERT_TO` | Empfängeradresse der Alerts |
 | `SEC_CONTACT_EMAIL` | eine Kontaktadresse (SEC-Pflicht) |
+| `TWELVEDATA_API_KEY` | kostenloser Schlüssel von twelvedata.com (für Aktien/Indizes/Rohstoffe) |
 | `ANTHROPIC_API_KEY` | *optional*, für die KI-Bewertung (siehe unten) |
 | `HEALTHCHECK_URL` | *optional*, siehe „Ausfallsicherheit“ |
 
