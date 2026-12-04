@@ -578,25 +578,46 @@ def test_measured_reaction():
     assert "noch nicht messbar" in r[1]
 
 
-def test_digest_due_only_in_us_session():
+def test_digest_due_window_berlin():
     from datetime import datetime, timezone
     from mi import digest, main
     cfg = main.load_cfg()
-    assert digest.due(cfg, {}, datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc))      # Fr 10:00 NY
-    assert not digest.due(cfg, {}, datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc))  # vor Eröffnung
+    assert digest.due(cfg, {}, datetime(2026, 12, 4, 14, 0, tzinfo=timezone.utc))       # 15:00 Berlin
+    assert digest.due(cfg, {}, datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc))       # 21:00 Berlin
+    assert not digest.due(cfg, {}, datetime(2026, 12, 4, 13, 55, tzinfo=timezone.utc))  # 14:55
+    assert not digest.due(cfg, {}, datetime(2026, 12, 4, 20, 5, tzinfo=timezone.utc))   # 21:05
     assert not digest.due(cfg, {}, datetime(2026, 12, 25, 15, 0, tzinfo=timezone.utc))  # Feiertag
-    assert not digest.due(cfg, {}, datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc))  # Samstag
+    assert not digest.due(cfg, {}, datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc))   # Samstag
     st = {"last_digest": "2026-12-04T14:55:00+00:00"}
     assert not digest.due(cfg, st, datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc))
     assert digest.due(cfg, st, datetime(2026, 12, 4, 15, 9, tzinfo=timezone.utc))
 
 
-def test_digest_build_handles_missing_data():
+def _fake_assessment(direction, score, price, prev_close):
+    import pandas as pd
+    from datetime import datetime, timezone
+    from mi import analysis, prices
+    d = analysis.Snapshot("1d", pd.Timestamp("2026-12-03"), prev_close, True, rsi=60, atr=2.0, trend="aufwärts",
+                          supports=[price - 5], resistances=[price + 5])
+    q = prices.Quote(price, datetime.now(timezone.utc), "Twelve Data", True, 0, "geöffnet")
+    sig = [analysis.Signal("ausbruch", direction, score, "Ausbruch über 20-Tage-Hoch", "1d")] if score else []
+    a = analysis.Assessment("X", "X", q, {}, {"1d": d}, sig, [], direction, score, ["ausbruch"] if score else [])
+    return a, q
+
+
+def test_digest_only_relevant_and_no_repeat():
     from datetime import datetime, timezone
     from mi import digest, main
     cfg = main.load_cfg()
+    now = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+    strong, qs = _fake_assessment(+1, 6.0, 100.0, 99.0)
+    quiet, qq = _fake_assessment(0, 0.0, 50.0, 50.1)
+    market = [("NVDA", "NVIDIA", {"1d": 1}, qs, strong), ("AAPL", "Apple", {"1d": 1}, qq, quiet),
+              ("TSLA", "Tesla", {}, None, None)]
     st = {"stories": []}
-    m = digest.build(cfg, st, [("NVDA", "NVIDIA", {}, None, None)], datetime.now(timezone.utc))
-    assert "MARKTÜBERBLICK" in m.subject and "keine aktuellen Daten" in m.text()
-    digest.mark_sent(st)
-    assert "last_digest" in st
+    m = digest.build(cfg, st, market, now)
+    assert m is not None and "NVIDIA" in m.subject and "Apple" not in m.text()
+    assert "Warum relevant" in m.text() and "Tesla" in m.text()  # fehlende Daten erwähnt
+    digest.mark_sent(st, now)
+    # gleiche Lage 15 Minuten später: keine Wiederholung, keine E-Mail
+    assert digest.build(cfg, st, market, datetime(2026, 12, 4, 15, 15, tzinfo=timezone.utc)) is None

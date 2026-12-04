@@ -529,7 +529,10 @@ def cmd_run(args) -> int:
             sender.send(briefing.build(ev, cfg, st, market, datetime.now(timezone.utc)))
         briefing.mark_sent(st, ev)
     if dig and market and not briefs and not first_run:
-        if sender.send(digest.build(cfg, st, market, now)):
+        dm = digest.build(cfg, st, market, now)
+        if dm is None:
+            log.info("Marktüberblick: keine neue relevante Lage – keine E-Mail")
+        if dm is None or sender.send(dm):
             digest.mark_sent(st, now)
     st.pop("_digest_px_new", None)
 

@@ -1,4 +1,4 @@
-"""Regelmäßiger Marktüberblick (Standard: alle 15 Minuten während der US-Handelszeit).
+"""Regelmäßiger Marktüberblick (alle 15 Minuten im eingestellten Zeitfenster, nur die relevantesten Lagen).
 
 Eine E-Mail mit allen Aktien und ETFs der Beobachtungsliste: Kurs, Veränderung seit dem letzten
 Überblick, Trend je Zeitrahmen, technische Tendenz und die Marken, die über das nächste Szenario
@@ -6,32 +6,41 @@ entscheiden. Bewusst keine erfundenen Kursziele oder Wahrscheinlichkeiten.
 """
 from __future__ import annotations
 
-import math
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from . import analysis, equities, state
+from . import analysis, state
 from .emailer import Mail, fmt_time
 
 NY = ZoneInfo("America/New_York")
 
 
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def _window(spec: str) -> tuple[int, int]:
+    a, b = spec.split("-")
+    return tuple(int(x.split(":")[0]) * 60 + int(x.split(":")[1]) for x in (a, b))  # type: ignore[return-value]
+
+
 def due(cfg: dict, st: dict, now: datetime) -> bool:
+    """Fällig im eingestellten Zeitfenster (deutsche Zeit), Mo–Fr, nicht an US-Börsenfeiertagen."""
     d = cfg.get("digest", {})
     if not d.get("enabled"):
         return False
-    if d.get("hours", "us_market") == "us_market":
-        holidays = {str(h) for ev in cfg.get("briefings", {}).get("events", [])
-                    if ev.get("market") == "New York" for h in ev.get("holidays", [])}
-        local = now.astimezone(NY)
-        if local.date().isoformat() in holidays or not equities.us_market_open(now):
-            return False
-        # erste Kerze abwarten; nach Handelsschluss nicht mehr
-        mins = local.hour * 60 + local.minute
-        if mins < 9 * 60 + 36 or mins >= 16 * 60 + 5:
-            return False
+    local = now.astimezone(BERLIN)
+    if local.weekday() >= 5:
+        return False
+    holidays = {str(h) for ev in cfg.get("briefings", {}).get("events", [])
+                if ev.get("market") == "New York" for h in ev.get("holidays", [])}
+    if now.astimezone(NY).date().isoformat() in holidays:
+        return False
+    lo, hi = _window(d.get("window", "15:00-21:00"))
+    mins = local.hour * 60 + local.minute
+    if not lo <= mins <= hi:
+        return False
     last = st.get("last_digest")
     return not last or now - state.parse(last) >= timedelta(minutes=d.get("interval_min", 15) - 2)
 
@@ -95,51 +104,93 @@ def _block(sym, name, q, a, last_px: dict, f) -> tuple[float, str]:
     return rank, "\n".join(lines)
 
 
-def build(cfg: dict, st: dict, market: list, now: datetime) -> Mail:
+def relevance(a: analysis.Assessment | None, q, prev_px: float | None) -> tuple[float, list[str]]:
+    """Wie wichtig ist die Lage gerade? Punkte aus Signalstärke, Tagesbewegung und Nähe zu einer Entscheidungsmarke."""
+    if a is None or q is None:
+        return 0.0, []
+    why, pts = [], 0.0
+    if a.direction != 0 and a.score > 0:
+        pts += a.score
+        why.append(f"{len(a.categories)} Signal-Kategorie(n), Stärke {a.score:.1f}".replace(".", ","))
+    d = a.snaps.get("1d")
+    if d is not None and q.market_state != "Tageswert" and np.isfinite(d.close) and d.close:
+        day = (q.price / d.close - 1) * 100
+        if abs(day) >= 3:
+            pts += 3
+            why.append(f"starke Tagesbewegung {day:+.1f} %".replace(".", ","))
+        elif abs(day) >= 1.5:
+            pts += 1.5
+            why.append(f"deutliche Tagesbewegung {day:+.1f} %".replace(".", ","))
+        if np.isfinite(d.atr) and d.atr > 0:
+            near = [x for x in d.supports + d.resistances if abs(x - q.price) <= 0.3 * d.atr]
+            if near:
+                pts += 1
+                why.append(f"Kurs direkt an Entscheidungsmarke {analysis.fmt(near[0])}")
+    if prev_px and q.market_state != "Tageswert":
+        mv = (q.price / prev_px - 1) * 100
+        if abs(mv) >= 1:
+            pts += 1.5
+            why.append(f"{mv:+.1f} % seit letzter Prüfung".replace(".", ","))
+    return pts, why
+
+
+def build(cfg: dict, st: dict, market: list, now: datetime) -> Mail | None:
+    """Nur die relevantesten Lagen; None, wenn nichts Neues und Wichtiges vorliegt."""
     f = analysis.fmt
+    dcfg = cfg.get("digest", {})
     last_px = st.get("digest_px", {})
-    groups = [("Aktien", {s["symbol"] for s in cfg.get("stocks", [])}),
-              ("ETFs (Indizes, Rohstoffe, Dollar) und Anleihen", {s["symbol"] for s in cfg.get("macro_assets", [])})]
-    if cfg.get("digest", {}).get("include_crypto"):
-        groups.append(("Krypto", {s["symbol"] for s in cfg.get("crypto", [])}))
-    sections: list = []
-    bull, bear, new_px = [], [], {}
-    for title, syms in groups:
-        rows = []
-        for sym, name, ser, q, a in market:
-            if sym not in syms:
-                continue
-            rank, txt = _block(sym, name, q, a, last_px, f)
-            rows.append((-abs(rank), txt))
-            if q is not None:
-                new_px[sym] = q.price
-            if rank == 2:
-                bull.append(name)
-            elif rank == -2:
-                bear.append(name)
-        if rows:
-            sections.append((title, [t for _, t in sorted(rows, key=lambda r: r[0])]))
-    summary = [f"Stand {fmt_time(now)}. Sortiert nach Stärke der technischen Tendenz.",
-               f"Deutlich bullische Lage: {', '.join(bull) or 'keine'}",
-               f"Deutlich bärische Lage: {', '.join(bear) or 'keine'}"]
+    seen = st.setdefault("digest_seen", {})
+    syms = {s["symbol"] for s in cfg.get("stocks", [])} | {s["symbol"] for s in cfg.get("macro_assets", [])}
+    if dcfg.get("include_crypto"):
+        syms |= {s["symbol"] for s in cfg.get("crypto", [])}
+    cands, new_px, missing = [], {}, []
+    for sym, name, ser, q, a in market:
+        if sym not in syms:
+            continue
+        if q is None or a is None:
+            missing.append(name)
+            continue
+        new_px[sym] = q.price
+        pts, why = relevance(a, q, last_px.get(sym))
+        if pts < dcfg.get("min_relevance", 3):
+            continue
+        key = f"{a.direction}|" + "|".join(sorted(x.text for x in a.signals))
+        old = seen.get(sym)
+        if old and old["key"] == key and now - state.parse(old["ts"]) < timedelta(hours=dcfg.get("repeat_hours", 3)) \
+                and abs(q.price / old["px"] - 1) < 0.01:
+            continue  # unveränderte Lage – nicht wiederholen
+        cands.append((pts, sym, name, q, a, why, key))
+    cands.sort(key=lambda c: -c[0])
+    cands = cands[:dcfg.get("max_items", 5)]
+    st["_digest_px_new"] = new_px
+    if not cands:
+        return None
+    items = []
+    for pts, sym, name, q, a, why, key in cands:
+        _, txt = _block(sym, name, q, a, last_px, f)
+        items.append(txt + "\n   Warum relevant: " + "; ".join(why))
+        seen[sym] = {"key": key, "ts": now.isoformat(), "px": q.price}
+    local = now.astimezone(BERLIN)
+    head = "Die relevanteste Lage" if len(items) == 1 else f"Die {len(items)} relevantesten Lagen, nach Wichtigkeit sortiert"
+    summary = [f"Stand {fmt_time(now)}. {head}. Unveränderte Lagen werden nicht wiederholt."]
+    if local.hour * 60 + local.minute < 15 * 60 + 30:
+        summary.append("Vor US-Börseneröffnung (15:30 Uhr): Aktien- und ETF-Kurse sind Schlusskurse vom Vortag.")
+    if missing:
+        summary.append(f"Ohne aktuelle Daten: {', '.join(missing)}")
     recent = [x for x in st.get("stories", []) if now - state.parse(x["ts"]) < timedelta(minutes=30)]
     if recent:
-        summary.append("Neue Meldungen seit dem letzten Überblick: " +
-                       "; ".join(f"[{x.get('level')}] {x['title']}" for x in recent[-5:]))
-    sections.insert(0, ("Überblick", summary))
-    sections.append(("So ist die Tendenz zu lesen", [
-        "„Tendenz“ ist eine Zusammenfassung der technischen Indikatoren (Trend, RSI, MACD, Ausbrüche, Volumen) – "
-        "KEINE Kursprognose. Kurse können sich jederzeit gegen die Tendenz bewegen, besonders bei Nachrichten.",
-        "„Entscheidende Marken“: Erst ein Tagesschluss über dem Widerstand bzw. unter der Unterstützung bestätigt "
-        "das jeweilige Szenario. Die Marken sind historische Wendepunkte, keine Kursziele.",
-        "Indizes, Gold, Silber, Öl und Dollar werden über ETFs angenähert; die Kurse sind ETF-Preise, nicht "
-        "Indexpunkte oder Preise pro Unze/Barrel. Die US-10J-Rendite ist ein Tageswert (FRED, 1 Tag verzögert).",
-        "Kein Handelssignal, keine Anlageberatung. Häufigkeit und Umfang: Abschnitt „digest“ in config/watchlist.yaml.",
-    ]))
-    st["_digest_px_new"] = new_px
-    berlin = now.astimezone(ZoneInfo("Europe/Berlin"))
-    tag = f"{len(bull)}× bullisch, {len(bear)}× bärisch"
-    return Mail(f"[MARKTÜBERBLICK] – {berlin:%H:%M} Uhr – {tag}", sections, kind="briefing")
+        summary.append("Neue Meldungen der letzten 30 Min: " +
+                       "; ".join(f"[{x.get('level')}] {x['title']}" for x in recent[-3:]))
+    sections = [("Überblick", summary), ("Relevanteste Lagen", items), ("So ist die Tendenz zu lesen", [
+        "„Tendenz“ fasst die technischen Indikatoren zusammen – KEINE Kursprognose. Kurse können sich jederzeit "
+        "gegen die Tendenz bewegen, besonders bei Nachrichten.",
+        "„Entscheidende Marken“ sind historische Wendepunkte, keine Kursziele: erst ein Tagesschluss darüber bzw. "
+        "darunter bestätigt das Szenario.",
+        "Indizes und Rohstoffe über ETFs angenähert (ETF-Preise, keine Indexpunkte/Unzenpreise). "
+        "Kein Handelssignal, keine Anlageberatung. Einstellungen: Abschnitt „digest“ in config/watchlist.yaml.",
+    ])]
+    names = ", ".join(c[2] for c in cands)
+    return Mail(f"[MARKTÜBERBLICK] – {local:%H:%M} Uhr – {names}", sections, kind="briefing")
 
 
 def mark_sent(st: dict, now: datetime | None = None) -> None:

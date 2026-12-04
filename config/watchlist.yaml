@@ -67,12 +67,15 @@ briefings:
       early_close: {2026-11-27: "13:00", 2026-12-24: "13:00", 2027-11-26: "13:00"}
 
 # ---------------- Regelmäßiger Marktüberblick ----------------
-# Eine E-Mail mit allen Aktien und ETFs: Kurs, Veränderung, Trend, technische Tendenz, entscheidende Marken.
+# Alle 15 Minuten wird geprüft; eine E-Mail kommt nur, wenn es relevante NEUE Lagen gibt (höchstens max_items).
 digest:
   enabled: true
-  interval_min: 15          # Abstand in Minuten (GitHub startet Läufe teils einige Minuten verspätet)
-  hours: us_market          # us_market = nur Mo–Fr 15:30–22:00 Uhr dt. Zeit (US-Handel) | always = rund um die Uhr
-  include_crypto: false     # true = Bitcoin, Ethereum, Solana zusätzlich aufnehmen
+  interval_min: 15          # Prüfabstand in Minuten (GitHub kann einige Minuten verzögern)
+  window: "15:00-21:00"     # Zeitfenster in deutscher Zeit, Mo–Fr (US-Börse: 15:30–22:00)
+  max_items: 5              # höchstens so viele Märkte pro E-Mail
+  min_relevance: 3          # Mindestpunktzahl: Signalstärke + Tagesbewegung + Nähe zu Entscheidungsmarke
+  repeat_hours: 3           # unveränderte Lage frühestens nach so vielen Stunden erneut zeigen
+  include_crypto: false     # true = Bitcoin, Ethereum, Solana zusätzlich berücksichtigen
 
 # ---------------- Aktien ----------------
 stocks:
