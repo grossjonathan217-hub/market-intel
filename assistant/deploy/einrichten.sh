@@ -153,7 +153,10 @@ restart() {
 
 ALL="server telegram gemini icloud gmail govee untis bus"
 if [ $# -gt 0 ]; then
-  for s in "$@"; do "section_$s"; done
+  for s in "$@"; do
+    if declare -F "section_$s" >/dev/null; then "section_$s"
+    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus)"; fi
+  done
 else
   echo "Was möchtest du einrichten?"
   echo "  1) alles nacheinander   2) Telegram   3) Gemini   4) iCloud   5) Gmail"
