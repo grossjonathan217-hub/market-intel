@@ -84,7 +84,16 @@ DECLARATIONS = [
      "parameters": _obj({"done": B}, ["done"])},
     {"name": "get_news", "description": "Aktuelle wichtige Nachrichten (Tagesschau)."},
     {"name": "market_status", "description": "Ist die New Yorker Börse heute/gerade offen?"},
+    {"name": "remember", "description": "Etwas dauerhaft merken: Fakten über mich, Personen, Vorlieben, Gewohnheiten, "
+                                        "Korrekturen. Kurz und eindeutig formulieren.",
+     "parameters": _obj({"fact": S}, ["fact"])},
+    {"name": "forget", "description": "Eine gemerkte Sache löschen (ID aus der Gedächtnis-Liste).",
+     "parameters": _obj({"memory_id": I}, ["memory_id"])},
+    {"name": "list_memories", "description": "Alles auflisten, was du dir über mich gemerkt hast."},
 ]
+
+
+WEEKDAYS_DE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
 
 def _parse_date(value: str | None, default: date) -> date:
@@ -166,7 +175,7 @@ class ToolRunner:
         else:
             start, end = d, None
         cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar)
-        return {"ok": True, "calendar": cal_name, "date": d.isoformat(),
+        return {"ok": True, "calendar": cal_name, "date": d.isoformat(), "weekday": WEEKDAYS_DE[d.weekday()],
                 "time": start_time or "ganztägig", "reminders": "1 Woche und 2 Tage vorher"}
 
     # --- To-dos -----------------------------------------------------------
@@ -255,6 +264,15 @@ class ToolRunner:
 
     async def t_get_news(self) -> dict:
         return {"headlines": await news.headlines()}
+
+    async def t_remember(self, fact: str) -> dict:
+        return {"ok": True, "id": self.svc.store.add_memory(fact)}
+
+    async def t_forget(self, memory_id: int) -> dict:
+        return {"ok": self.svc.store.delete_memory(int(memory_id))}
+
+    async def t_list_memories(self) -> dict:
+        return {"memories": self.svc.store.memories()}
 
     async def t_market_status(self) -> dict:
         return {"status": market.status(self.svc.now())}

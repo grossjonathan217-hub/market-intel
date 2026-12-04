@@ -1,4 +1,4 @@
-"""Kleine SQLite-Ablage: Chatverlauf, Zustände, To-dos, Noten."""
+"""Kleine SQLite-Ablage: Chatverlauf, Zustände, To-dos, Noten, Gedächtnis."""
 from __future__ import annotations
 
 import json
@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS grades (
     kind TEXT,
     date TEXT,
     note TEXT
+);
+CREATE TABLE IF NOT EXISTS memories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    created TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS seen_ids (
     id TEXT PRIMARY KEY,
@@ -132,5 +137,22 @@ class Store:
     def delete_grade(self, grade_id: int) -> bool:
         with self._lock:
             cur = self._conn.execute("DELETE FROM grades WHERE id = ?", (grade_id,))
+            self._conn.commit()
+            return cur.rowcount == 1
+
+    # --- Gedächtnis (Dinge, die sich der Assistent dauerhaft merkt) ---------
+    def add_memory(self, text: str) -> int:
+        text = " ".join(text.split())
+        for m in self.memories():
+            if m["text"].lower() == text.lower():
+                return m["id"]
+        return self._insert("INSERT INTO memories(text, created) VALUES(?, ?)", (text, _now()))
+
+    def memories(self) -> list[dict]:
+        return [dict(r) for r in self._exec("SELECT id, text FROM memories ORDER BY id")]
+
+    def delete_memory(self, memory_id: int) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
             self._conn.commit()
             return cur.rowcount == 1

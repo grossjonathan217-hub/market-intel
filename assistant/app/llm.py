@@ -16,7 +16,8 @@ WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"
 MAX_STEPS = 6
 
 
-def system_prompt(now: datetime, calendars: list[str] | None = None) -> str:
+def system_prompt(now: datetime, calendars: list[str] | None = None,
+                  memories: list[dict] | None = None) -> str:
     return (
         "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz, freundlich und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
@@ -31,8 +32,28 @@ def system_prompt(now: datetime, calendars: list[str] | None = None) -> str:
         "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will.\n"
         + (calendar_rules(calendars) if calendars else "") +
         "- Liefert eine Funktion {'error': ...}, dann hat es NICHT geklappt: sag das ehrlich, nenne den Fehler "
-        "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert."
+        "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert.\n"
+        "Lernen und Gedächtnis:\n"
+        "- Du lernst aus jedem Gespräch. Erfährst du etwas Dauerhaftes über mich (Personen und Spitznamen, "
+        "Vorlieben, Gewohnheiten, Fächer, Orte, wie ich Dinge haben will) oder korrigiere ich dich, speichere es "
+        "sofort mit remember – ohne nachzufragen. Keine Passwörter oder Zugangsdaten speichern.\n"
+        "- Berücksichtige alles Gemerkte bei jeder Antwort und jeder Aktion.\n"
+        "Sorgfalt:\n"
+        "- Prüfe dich vor jeder Antwort selbst: Stimmen Datum, Wochentag, Uhrzeit, Kalender und Inhalt? Vergleiche "
+        "die Rückgabe der Funktion (z. B. 'date' und 'weekday') mit dem, was ich gemeint habe.\n"
+        "- Wirkt etwas unplausibel (z. B. Klassenarbeit am Wochenende oder in den Ferien, Datum in der "
+        "Vergangenheit), weise darauf hin.\n"
+        "- Bist du unsicher, was ich meine (unklares Datum, Uhrzeit, Person, Kalender), stell eine kurze Rückfrage, "
+        "bevor du etwas einträgst oder änderst. Bei eindeutigen Dingen nicht unnötig nachfragen.\n"
+        + memory_block(memories)
     )
+
+
+def memory_block(memories: list[dict] | None) -> str:
+    if not memories:
+        return "Was du dir über mich gemerkt hast: noch nichts."
+    lines = "\n".join(f"- [{m['id']}] {m['text']}" for m in memories[-150:])
+    return "Was du dir über mich gemerkt hast (ID in Klammern):\n" + lines
 
 
 def calendar_rules(calendars: list[str]) -> str:
@@ -40,8 +61,8 @@ def calendar_rules(calendars: list[str]) -> str:
         f"- Verfügbare Kalender: {', '.join(calendars)}. Wähle bei add_calendar_event IMMER den passendsten "
         "Kalender (Parameter calendar), z. B. Klassenarbeiten, Tests, Referate, Abfragen -> Schul-/"
         "Überprüfungskalender; Sport/Training -> Training; Geburtstage -> Geburtstage; Ferien/Urlaub -> Ferien; "
-        "Familie -> Familie; Treffen mit Freunden -> Freunde; ist ein Kalender nach einer Person benannt und es "
-        "geht um sie -> diesen. Passt nichts, nimm den allgemeinen Kalender (z. B. 'Termine'). Nenne in der "
+        "Familie -> Familie; Treffen mit Freunden -> Freunde; ist ein Kalender nach einer Person benannt "
+        "(auch unter einem gemerkten Spitznamen) und es geht um sie -> diesen. Passt nichts, nimm den allgemeinen Kalender (z. B. 'Termine'). Nenne in der "
         "Antwort den Kalender, in den du eingetragen hast.\n"
     )
 
@@ -98,7 +119,7 @@ class Gemini:
             contents[-1]["parts"][0]["text"] += "\n\n" + message
         else:
             contents.append({"role": "user", "parts": [{"text": message}]})
-        system = system_prompt(now, await self.tools.calendar_names())
+        system = system_prompt(now, await self.tools.calendar_names(), self.tools.svc.store.memories())
         for _ in range(MAX_STEPS):
             data = await self._generate(contents, system)
             cands = data.get("candidates") or []

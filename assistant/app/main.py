@@ -32,7 +32,8 @@ HELP = (
     "• _Wann fährt der nächste Bus zum Hauptbahnhof?_\n"
     "• _Mach das Licht blau_ / _Licht aus_\n"
     "• _Was hab ich morgen in der Schule?_\n"
-    "• _Wie ist mein Notenschnitt?_ / _Trag eine 2 in Englisch ein_"
+    "• _Wie ist mein Notenschnitt?_ / _Trag eine 2 in Englisch ein_\n"
+    "• _Merk dir: …_ / _Was weißt du über mich?_"
 )
 
 
@@ -54,7 +55,7 @@ class Assistant:
             if decision is not None:
                 return kitchen.answer(svc, now, decision)
         try:
-            reply = await svc.llm.chat(svc.store.history(16), text, now)
+            reply = await svc.llm.chat(svc.store.history(30), text, now)
         except Exception as e:  # noqa: BLE001
             log.exception("Gemini-Fehler")
             return f"⚠️ Da ist etwas schiefgelaufen: {e}"
@@ -89,6 +90,21 @@ Mit Zustimmung des Besitzers greift der Assistent auf dessen Kalender, E-Mails, 
 </body></html>"""
 
 
+SEED_MEMORIES = [
+    "Joey wird auch Joana genannt – beide Namen meinen dieselbe Person (Kalender 'Joey').",
+]
+
+
+def seed_memories(svc: Services) -> None:
+    """Vorab bekannte Fakten einmalig ins Gedächtnis legen (danach frei änder-/löschbar)."""
+    done = set(svc.store.get("seeded_memories", []))
+    for fact in SEED_MEMORIES:
+        if fact not in done:
+            svc.store.add_memory(fact)
+            done.add(fact)
+    svc.store.set("seeded_memories", sorted(done))
+
+
 def create_app(svc: Services | None = None, start_scheduler: bool = True) -> FastAPI:
     svc = svc or build_services(settings)
     if svc.llm is None:
@@ -113,6 +129,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             sch.shutdown(wait=False)
 
     app = FastAPI(title="Persönlicher Assistent", lifespan=lifespan)
+    seed_memories(svc)
     app.state.svc = svc
     app.state.assistant = assistant
 

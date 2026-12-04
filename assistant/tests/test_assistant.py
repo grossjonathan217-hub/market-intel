@@ -463,3 +463,26 @@ async def test_calendar_names_in_prompt_and_passed_to_tool(svc):
                                               "calendar": "Schulische Überprüfungen"})
     assert res["calendar"] == "Schulische Überprüfungen"
     assert svc.calendar.added[-1]["calendar"] == "Schulische Überprüfungen"
+
+
+async def test_memory_remember_forget_and_prompt(svc):
+    from app.llm import system_prompt
+    from app.tools import ToolRunner
+    tr = ToolRunner(svc)
+    r = await tr.run("remember", {"fact": "Mag keine Termine vor 8 Uhr"})
+    again = await tr.run("remember", {"fact": "mag keine  Termine vor 8 Uhr"})
+    assert r["id"] == again["id"]  # keine Doppelungen
+    prompt = system_prompt(svc.now(), [], svc.store.memories())
+    assert "Mag keine Termine vor 8 Uhr" in prompt and "Rückfrage" in prompt
+    assert (await tr.run("forget", {"memory_id": r["id"]}))["ok"]
+    assert (await tr.run("list_memories", {}))["memories"] == []
+
+
+def test_seed_memories_only_once(svc):
+    from app.main import seed_memories
+    seed_memories(svc)
+    mems = svc.store.memories()
+    assert any("Joana" in m["text"] for m in mems)
+    svc.store.delete_memory(mems[0]["id"])
+    seed_memories(svc)  # gelöschte Fakten kommen nicht zurück
+    assert not any("Joana" in m["text"] for m in svc.store.memories())
