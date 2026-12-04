@@ -1,4 +1,4 @@
-# Persönlicher WhatsApp-Assistent
+# Persönlicher Assistent (Telegram oder WhatsApp)
 
 Ein Assistent, mit dem du per WhatsApp schreibst. Er läuft rund um die Uhr auf einem kostenlosen
 Oracle-Cloud-Server und nutzt Google Gemini, um deine Nachrichten zu verstehen.
@@ -102,7 +102,22 @@ nur Leserechte für dieses Projekt).
 Nach jeder Änderung an `.env`: `docker compose up -d`.
 Updates holen: `git pull && docker compose up -d --build`.
 
-### 4. WhatsApp (offizielle Meta-Schnittstelle)
+### 4. Telegram (empfohlen)
+
+Meta verlangt für WhatsApp inzwischen eine **Unternehmensverifizierung** (Firmenunterlagen),
+sogar für die Testnummer. Telegram ist kostenlos, braucht keine Verifizierung und kennt keine
+24-Stunden-Regel – der Assistent darf dir jederzeit schreiben.
+
+1. Telegram installieren, Chat mit **@BotFather** öffnen, `/newbot` senden, Namen und
+   Benutzernamen (muss auf `bot` enden) vergeben. BotFather schickt einen **Token**.
+2. Auf dem Server: `~/market-intel/assistant/deploy/einrichten.sh telegram` → Token einfügen
+   (die Eingabe bleibt unsichtbar).
+3. Das Skript zeigt am Ende einen Link `https://t.me/<dein_bot>?start=<code>`. Auf dem Handy
+   öffnen und **Starten** tippen. Damit ist der Bot mit dir gekoppelt und antwortet nur noch dir.
+
+Ist `TELEGRAM_BOT_TOKEN` gesetzt, wird Telegram benutzt, sonst WhatsApp.
+
+### 4b. WhatsApp (offizielle Meta-Schnittstelle, braucht Unternehmensverifizierung)
 
 1. Auf <https://developers.facebook.com> → **Meine Apps → App erstellen** → Anwendungsfall
    **„Mit Kunden über WhatsApp in Kontakt treten“** (Typ *Business*).

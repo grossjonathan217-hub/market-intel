@@ -320,3 +320,73 @@ def test_parse_failed_status():
     payload = {"entry": [{"changes": [{"value": {"statuses": [
         {"status": "failed", "errors": [{"code": 131030, "title": "Recipient not in allowed list"}]}]}}]}]}
     assert parse_statuses(payload) == [{"status": "failed", "errors": ["131030 Recipient not in allowed list"]}]
+
+
+# ---------------------------------------------------------------- Telegram
+def _tg_svc(svc, settings, handler):
+    from app.telegram import Telegram
+    settings.telegram_token = "123:abc"
+    settings.telegram_webhook_secret = "geheim"
+    settings.telegram_pair_code = "koppel42"
+    svc.wa = Telegram(settings, svc.store, httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    return svc
+
+
+def _tg_update(uid, chat_id, text):
+    return {"update_id": uid, "message": {"message_id": uid, "chat": {"id": chat_id, "type": "private"},
+                                           "from": {"id": chat_id}, "text": text}}
+
+
+def test_telegram_pairing_and_owner_filter(svc, settings):
+    import httpx as _h
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    sent = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        sent.append((req.url.path.rsplit("/", 1)[-1], body))
+        return _h.Response(200, json={"ok": True, "result": {}})
+
+    _tg_svc(svc, settings, handler)
+    client = TestClient(create_app(svc, start_scheduler=False))
+    hdr = {"X-Telegram-Bot-Api-Secret-Token": "geheim"}
+
+    assert client.post("/telegram/webhook", json=_tg_update(1, 555, "hi")).status_code == 401
+    # falscher Code -> keine Kopplung
+    client.post("/telegram/webhook", json=_tg_update(2, 999, "/start falsch"), headers=hdr)
+    assert svc.wa.owner_chat_id is None
+    # richtiger Code -> gekoppelt + Begrüßung
+    client.post("/telegram/webhook", json=_tg_update(3, 555, "/start koppel42"), headers=hdr)
+    assert svc.wa.owner_chat_id == 555
+    assert any(m == "sendMessage" and "Gekoppelt" in b["text"] for m, b in sent)
+    # Fremder Chat wird ignoriert, auch mit Code
+    sent.clear()
+    client.post("/telegram/webhook", json=_tg_update(4, 999, "/start koppel42"), headers=hdr)
+    client.post("/telegram/webhook", json=_tg_update(5, 999, "hilfe"), headers=hdr)
+    assert not [b for m, b in sent if m == "sendMessage"]
+    # Besitzer bekommt Hilfe
+    client.post("/telegram/webhook", json=_tg_update(6, 555, "hilfe"), headers=hdr)
+    texts = [b["text"] for m, b in sent if m == "sendMessage"]
+    assert texts and "Ich bin dein Assistent" in texts[-1]
+    assert all(b["chat_id"] == 555 for m, b in sent)
+
+
+async def test_telegram_markdown_fallback_and_buttons(svc, settings):
+    import httpx as _h
+    calls = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        calls.append(body)
+        if body.get("parse_mode") == "Markdown" and "kaputt" in body["text"]:
+            return _h.Response(400, json={"ok": False, "description": "can't parse entities"})
+        return _h.Response(200, json={"ok": True, "result": {}})
+
+    _tg_svc(svc, settings, handler)
+    svc.wa.store.set("telegram_owner_chat_id", 77)
+    assert await svc.wa.send("ein *kaputt_ formatierter Text")
+    assert calls[-1].get("parse_mode") is None and calls[-1]["chat_id"] == 77
+    assert await svc.wa.send_buttons("Küchendienst erledigt?", ["Ja", "Nein"])
+    kb = calls[-1]["reply_markup"]["keyboard"][0]
+    assert [b["text"] for b in kb] == ["Ja", "Nein"]

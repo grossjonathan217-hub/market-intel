@@ -28,6 +28,14 @@ class Settings:
     data_dir: str = field(default_factory=lambda: _env("DATA_DIR", "./data"))
     public_base_url: str = field(default_factory=lambda: _env("PUBLIC_BASE_URL"))
 
+    domain: str = field(default_factory=lambda: _env("DOMAIN"))
+
+    # Telegram (wenn TELEGRAM_BOT_TOKEN gesetzt ist, wird Telegram statt WhatsApp benutzt)
+    telegram_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
+    telegram_webhook_secret: str = field(default_factory=lambda: _env("TELEGRAM_WEBHOOK_SECRET"))
+    telegram_pair_code: str = field(default_factory=lambda: _env("TELEGRAM_PAIR_CODE"))
+    telegram_owner_id: str = field(default_factory=lambda: _env("TELEGRAM_OWNER_ID"))
+
     # WhatsApp Cloud API (Meta)
     wa_token: str = field(default_factory=lambda: _env("WHATSAPP_TOKEN"))
     wa_phone_number_id: str = field(default_factory=lambda: _env("WHATSAPP_PHONE_NUMBER_ID"))
@@ -81,6 +89,12 @@ class Settings:
     kitchen_stop: str = field(default_factory=lambda: _env("KITCHEN_STOP", "22:30"))
     event_reminder_minutes: int = field(default_factory=lambda: int(_env("EVENT_REMINDER_MINUTES", "60")))
     market_reminder_minutes_before: int = field(default_factory=lambda: int(_env("MARKET_REMINDER_MINUTES_BEFORE", "0")))
+
+    @property
+    def base_url(self) -> str:
+        if self.public_base_url:
+            return self.public_base_url.rstrip("/")
+        return f"https://{self.domain}" if self.domain else ""
 
     @property
     def tz(self) -> ZoneInfo:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fragt Zugangsdaten nacheinander ab, schreibt sie in .env und startet den Assistenten neu.
 #   einrichten.sh            -> Auswahlmenü
-#   einrichten.sh whatsapp   -> nur einen Bereich (server|whatsapp|gemini|icloud|gmail|govee|untis|bus)
+#   einrichten.sh telegram   -> nur einen Bereich (server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -69,6 +69,35 @@ section_whatsapp() {
   echo "     Verifizierungstoken: $(get WHATSAPP_VERIFY_TOKEN)"
 }
 
+SHOW_TG_LINK=""
+section_telegram() {
+  echo; echo "━━ Telegram ━━"
+  echo "  In Telegram den Chat mit @BotFather öffnen → /newbot → Namen vergeben."
+  echo "  BotFather schickt dir danach einen Token (Zahlen:Buchstaben)."
+  ask TELEGRAM_BOT_TOKEN "Telegram-Bot-Token"
+  random_if_empty TELEGRAM_WEBHOOK_SECRET
+  random_if_empty TELEGRAM_PAIR_CODE
+  SHOW_TG_LINK=1
+}
+
+telegram_link() {
+  local token code user
+  token="$(get TELEGRAM_BOT_TOKEN)"; code="$(get TELEGRAM_PAIR_CODE)"
+  [ -n "$token" ] || return 0
+  user="$(curl -fsS -m 15 "https://api.telegram.org/bot$token/getMe" 2>/dev/null \
+    | python3 -c "import sys,json; print(json.load(sys.stdin)['result']['username'])" 2>/dev/null || true)"
+  echo
+  if [ -z "$user" ]; then
+    echo "❌ Telegram kennt diesen Token nicht. Bitte noch einmal prüfen: einrichten.sh telegram"
+    return 0
+  fi
+  echo "📱 Öffne auf deinem Handy diesen Link und tippe in Telegram auf „Starten“:"
+  echo
+  echo "     https://t.me/$user?start=$code"
+  echo
+  echo "   Damit koppelst du den Bot mit dir. Danach antwortet er nur noch dir."
+}
+
 section_gemini() {
   echo; echo "━━ Gemini ━━"
   ask GEMINI_API_KEY "Gemini-API-Schlüssel" "aistudio.google.com/apikey → API-Schlüssel erstellen"
@@ -122,19 +151,21 @@ restart() {
   fi
 }
 
-ALL="server whatsapp gemini icloud gmail govee untis bus"
+ALL="server telegram gemini icloud gmail govee untis bus"
 if [ $# -gt 0 ]; then
   for s in "$@"; do "section_$s"; done
 else
   echo "Was möchtest du einrichten?"
-  echo "  1) alles nacheinander   2) WhatsApp   3) Gemini   4) iCloud   5) Gmail"
-  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse"
+  echo "  1) alles nacheinander   2) Telegram   3) Gemini   4) iCloud   5) Gmail"
+  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp"
   read -r -p "> " choice </dev/tty
   case "$choice" in
     1) for s in $ALL; do "section_$s"; done ;;
-    2) section_whatsapp ;; 3) section_gemini ;; 4) section_icloud ;; 5) section_gmail ;;
-    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;;
+    2) section_telegram ;; 3) section_gemini ;; 4) section_icloud ;; 5) section_gmail ;;
+    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;;
     *) echo "Unbekannte Auswahl"; exit 1 ;;
   esac
 fi
 restart
+[ -n "$SHOW_TG_LINK" ] && telegram_link
+exit 0

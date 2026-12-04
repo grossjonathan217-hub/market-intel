@@ -14,6 +14,7 @@ from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini
 from .services import Services, build_services
+from .telegram import Telegram, parse_update
 from .tools import ToolRunner
 from .whatsapp import parse_incoming, parse_statuses, verify_signature
 
@@ -101,11 +102,17 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             sch = setup_scheduler(svc)
             sch.start()
             log.info("Zeitplan gestartet: %s", [j.id for j in sch.get_jobs()])
+            if isinstance(svc.wa, Telegram) and svc.settings.base_url and svc.settings.telegram_webhook_secret:
+                try:
+                    await svc.wa.set_webhook(f"{svc.settings.base_url}/telegram/webhook",
+                                             svc.settings.telegram_webhook_secret)
+                except Exception:  # noqa: BLE001
+                    log.exception("Telegram-Webhook konnte nicht gesetzt werden")
         yield
         if sch:
             sch.shutdown(wait=False)
 
-    app = FastAPI(title="WhatsApp-Assistent", lifespan=lifespan)
+    app = FastAPI(title="Persönlicher Assistent", lifespan=lifespan)
     app.state.svc = svc
     app.state.assistant = assistant
 
@@ -144,6 +151,35 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             svc.wa.mark_inbound()
             log.info("Nachricht empfangen (%s)", msg.get("type"))
             background.add_task(assistant.process, msg)
+        return {"ok": True}
+
+    @app.post("/telegram/webhook")
+    async def telegram_incoming(request: Request, background: BackgroundTasks):
+        secret = svc.settings.telegram_webhook_secret
+        got = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not secret or not hmac.compare_digest(got, secret):
+            raise HTTPException(401, "Falsches Telegram-Geheimnis")
+        if not isinstance(svc.wa, Telegram):
+            return {"ok": True}
+        msg = parse_update(await request.json())
+        if not msg or not svc.store.first_time_seen(msg["id"]):
+            return {"ok": True}
+        text = (msg.get("text") or "").strip()
+        owner = svc.wa.owner_chat_id
+        if owner is None:
+            if text.startswith("/start ") and msg["chat_type"] == "private" and svc.wa.pair(msg["chat_id"], text[7:]):
+                log.info("Telegram-Chat gekoppelt")
+                background.add_task(svc.wa.send, "✅ Gekoppelt! Ab jetzt antworte ich nur noch dir.\n\n" + HELP)
+            else:
+                log.warning("Nachricht von ungekoppeltem Telegram-Chat ignoriert")
+            return {"ok": True}
+        if msg["chat_id"] != owner:
+            log.warning("Nachricht von fremdem Telegram-Chat ignoriert")
+            return {"ok": True}
+        if text.startswith("/start") or text == "/help":
+            msg["text"] = "hilfe"
+        log.info("Nachricht empfangen (%s)", msg["type"])
+        background.add_task(assistant.process, msg)
         return {"ok": True}
 
     def _check_token(token: str) -> None:

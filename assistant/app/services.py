@@ -12,6 +12,7 @@ from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
 from .integrations.untis import Untis
+from .telegram import Telegram
 from .whatsapp import WhatsApp
 
 
@@ -19,7 +20,7 @@ from .whatsapp import WhatsApp
 class Services:
     settings: Settings
     store: Store
-    wa: WhatsApp
+    wa: WhatsApp | Telegram  # der Messenger (Name aus historischen Gründen)
     calendar: ICloudCalendar
     gmail: Gmail
     govee: Govee
@@ -69,7 +70,7 @@ def build_services(settings: Settings) -> Services:
     return Services(
         settings=settings,
         store=store,
-        wa=WhatsApp(settings, store),
+        wa=Telegram(settings, store) if settings.telegram_token else WhatsApp(settings, store),
         calendar=ICloudCalendar(settings.icloud_user, settings.icloud_app_password, settings.icloud_calendar, settings.tz),
         gmail=Gmail(settings.gmail_user, settings.gmail_app_password),
         govee=Govee(settings.govee_api_key),
