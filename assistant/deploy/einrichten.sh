@@ -116,6 +116,17 @@ section_icloud() {
   ask ICLOUD_USER "Apple-ID (E-Mail)"
   ask ICLOUD_APP_PASSWORD "App-spezifisches Passwort" "account.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter"
   ask ICLOUD_CALENDAR "Kalendername für neue Termine" "z. B. Privat oder Kalender (leer = erster Kalender)"
+  local user pw code
+  user="$(get ICLOUD_USER)"; pw="$(get ICLOUD_APP_PASSWORD)"
+  [ -n "$user" ] && [ -n "$pw" ] || return 0
+  echo "  Passwort: ${#pw} Zeichen (normal: 19, Format xxxx-xxxx-xxxx-xxxx)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X PROPFIND -H 'Depth: 0' \
+    -u "$user:$pw" https://caldav.icloud.com/ || true)"
+  case "$code" in
+    207|200) echo "  ✅ iCloud akzeptiert die Anmeldung" ;;
+    401) echo "  ❌ iCloud lehnt die Anmeldung ab – Apple-ID oder app-spezifisches Passwort falsch. Nochmal: einrichten.sh icloud" ;;
+    *) echo "  ⚠️  iCloud-Prüfung nicht eindeutig (Code $code)" ;;
+  esac
 }
 
 section_gmail() {
