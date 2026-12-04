@@ -566,7 +566,7 @@ def test_rule_mail_has_typical_effects():
     it = item("Nvidia cuts guidance after new export controls")
     rs = scoring.score_item(it, CFG)
     t = main.news_mail(it, rs.level, rs, None, None).text()
-    assert "TYPISCHE MUSTER" in t and "Exportkontrolle: Meist negativ" in t and "Gewinnwarnung: Negativ" in t
+    assert "Richtung: NEGATIV" in t and "Exportkontrolle: Meist negativ" in t and "Gewinnwarnung: Negativ" in t
 
 
 def test_measured_reaction():
@@ -621,3 +621,20 @@ def test_digest_only_relevant_and_no_repeat():
     digest.mark_sent(st, now)
     # gleiche Lage 15 Minuten später: keine Wiederholung, keine E-Mail
     assert digest.build(cfg, st, market, datetime(2026, 12, 4, 15, 15, tzinfo=timezone.utc)) is None
+
+
+def test_chance_rate_counts_history(tmp_path, monkeypatch):
+    import numpy as np
+    import pandas as pd
+    from mi import chance
+    monkeypatch.setenv("STATE_FILE", str(tmp_path / "state.json"))
+    idx = pd.date_range("2024-01-01", periods=400, freq="B")
+    closes = pd.Series(100 * np.cumprod(1 + np.random.default_rng(1).normal(0.001, 0.01, 400)), index=idx)
+    chance.save_closes("NVDA", closes.to_frame("close"))
+    res = chance.compute(chance.load_closes("NVDA"))
+    assert [r.horizon for r in res] == [1, 5]
+    for r in res:
+        assert 0 <= r.p_up <= 1 and r.n >= chance.MIN_CASES and 0 <= r.base <= 1
+    txt = "\n".join(chance.lines("NVIDIA", res))
+    assert "steigend" in txt and "vergleichbare" in txt and "Normalwert" in txt
+    assert "noch keine gespeicherte" in chance.for_symbols(["AMD"], {"AMD": "AMD"})[0]

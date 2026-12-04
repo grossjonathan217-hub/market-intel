@@ -178,3 +178,11 @@ geplanter Start, wartet er und übernimmt direkt danach. Zusätzlich startet jed
 nächsten selbst (Kette); der Zeitplan ist nur noch Reserve. Der Zustand wird etwa stündlich gesichert.
 Stoppen: Actions → market-intel-monitor → „…“ → *Disable workflow*.
 Manuelle Befehle (`test-email`, `test-ai`, `analyze …`) laufen sofort, ohne auf die Überwachung zu warten.
+
+## Richtung und Chancenrate
+Jede Nachrichten-E-Mail nennt eine **Richtung** (POSITIV / NEGATIV / UNKLAR – mit KI aus der Analyse, ohne KI aus
+Signalwörtern der Schlagzeile) und für die betroffenen Märkte eine **Chancenrate**: wie oft der Kurs dieses Marktes
+in den letzten ca. 2 Jahren bei vergleichbarer technischer Lage (Trend, RSI, Tagesbewegung) am nächsten Handelstag
+bzw. nach 5 Handelstagen höher stand – mit Fallzahl und Normalwert. Das ist eine gemessene Häufigkeit, keine
+sichere Vorhersage; die Nachricht selbst ist darin nicht enthalten. Auch Marktüberblick, Konstellations-E-Mails und
+`analyze` zeigen die Chancenrate.

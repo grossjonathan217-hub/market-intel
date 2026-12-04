@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import analysis, briefing, digest, emailer, equities, llm, news, prices, scoring, state
+from . import analysis, briefing, chance, digest, emailer, equities, llm, news, prices, scoring, state
 from .emailer import Mail, fmt_time
 
 log = logging.getLogger("mi")
@@ -165,11 +165,30 @@ def effect_symbols(ai: dict | None, rule: scoring.RuleScore, cfg: dict) -> list[
         for s_ in scoring.match_assets(e.get("market", ""), cfg):
             if s_ not in syms:
                 syms.append(s_)
+    if not syms:
+        cats = " ".join(rule.categories)
+        if re.search(r"Krypto|ETF|Sicherheitsvorfall|Institutionelle", cats):
+            syms = ["BTC"]
+        elif re.search(r"Zins|Notenbank|Inflation|Arbeitsmarkt|Konjunktur|Anleihen|Handel|Geopolitik|Markt", cats):
+            syms = ["^GSPC", "^NDX"]
     return syms[:5]
 
 
+def live_prices(st: dict) -> dict:
+    """Letzter gespeicherter Echtzeit-Kurs je Markt (nur wenn jünger als 30 Min)."""
+    out, now = {}, datetime.now(timezone.utc)
+    for sym, hist in st.get("px", {}).items():
+        if hist and now - state.parse(hist[-1][0]) < timedelta(minutes=30):
+            out[sym] = hist[-1][1]
+    return out
+
+
+DIR_TXT = {1: "POSITIV", -1: "NEGATIV", 0: "UNKLAR"}
+
+
 def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict | None,
-              update_of: str | None, reaction: list[str] | None = None) -> Mail:
+              update_of: str | None, reaction: list[str] | None = None,
+              chances: list[str] | None = None) -> Mail:
     asset = (ai or {}).get("asset_label") or ", ".join(rule.assets) or (rule.categories[0] if rule.categories else "Markt")
     prefix = "[MARKET ALERT – UPDATE]" if update_of else "[MARKET ALERT]"
     subject = f"{prefix} – {asset} – {level}"
@@ -199,9 +218,7 @@ def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict |
                                                 news.norm_title(it.summary)[:40] not in news.norm_title(it.title) else "")),
             ("2. Hintergrund", "Automatisch erkannte Themen: " + (", ".join(rule.categories) or "–")
              + ". Betroffene beobachtete Märkte: " + (", ".join(rule.assets) or "keine direkt") + "."),
-            ("3. Mögliche Marktauswirkung (typische Muster, keine Analyse dieser Meldung)",
-             typical_effects(rule) or ["Noch unklar – für dieses Thema gibt es kein typisches Muster; "
-                                       "ohne KI-Analyse keine inhaltliche Bewertung."]),
+            ("3. Mögliche Marktauswirkung", [_headline_dir_line(it.title)] + typical_effects(rule)),
             ("4. Relevanz", f"{level} (regelbasiert, Punktzahl {rule.score})"),
             ("5. Zeithorizont", "Kurzfristig (Neuigkeit) – Einordnung bitte anhand der Quelle prüfen."),
             ("6. Quelle", srcline),
@@ -210,9 +227,21 @@ def news_mail(it: news.NewsItem, level: str, rule: scoring.RuleScore, ai: dict |
         ]
         if update_of:
             sections.insert(1, ("Update zu früherer Meldung", f"Bisher gemeldet: „{update_of}“"))
+    if chances:
+        sections.insert(3, ("Chancenrate der betroffenen Märkte (aus der Kursgeschichte gemessen)",
+                            chances + [chance.NOTE]))
     if reaction:
         sections.insert(4, ("Bisherige Kursreaktion (gemessen)", reaction))
     return Mail(subject, sections, kind="news")
+
+
+def _headline_dir_line(title: str) -> str:
+    d, words = scoring.headline_direction(title)
+    if d == 0:
+        return ("Richtung: UNKLAR – die Schlagzeile enthält keine eindeutig positiven oder negativen Signalwörter"
+                + (f" (gemischt: {', '.join(words)})" if words else "") + ". Orientierung bietet die Chancenrate unten.")
+    return (f"Richtung: {DIR_TXT[d]} – laut Schlagzeile (Signalwörter: {', '.join(words[:3])}). "
+            "Automatische Wortauswertung, keine inhaltliche Analyse.")
 
 
 def run_news(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run: bool) -> int:
@@ -299,7 +328,12 @@ def run_news(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run
         reaction = None
         if it.published and now - it.published > timedelta(minutes=20):
             reaction = measured_reaction(st, syms, it.published, asset_names(cfg))
-        if sender.send(news_mail(it, level, rs, ai, update_of, reaction)):
+        try:
+            chances = chance.for_symbols(syms[:3], asset_names(cfg), live_prices(st))
+        except Exception as e:  # noqa: BLE001
+            log.warning("Chancenrate fehlgeschlagen: %s", e)
+            chances = None
+        if sender.send(news_mail(it, level, rs, ai, update_of, reaction, chances)):
             sent += 1
             st["seen"][it.uid] = state.now_iso()
             st["seen_titles"][it.title_uid] = state.now_iso()
@@ -361,11 +395,20 @@ def opp_mail(a: analysis.Assessment, cfg: dict, st: dict) -> Mail:
         ("8. Bärisches Szenario", sc.get("bear", "n/v")),
         ("Neutrales Szenario", sc.get("neutral", "n/v")),
         ("9. Mögliche analytische Entry-Bereiche", sc.get("entry", "Kein klar abgrenzbarer Bereich.")),
+        ("Chancenrate (aus der Kursgeschichte gemessen)", _chance_lines(a) + [chance.NOTE]),
         ("Mögliche Auslöser", triggers),
         ("10. Risiken und Unsicherheiten", sc.get("risks", "")),
         ("11. Ungültig, wenn …", sc.get("invalid", "n/v")),
     ]
     return Mail(f"[MARKET OPPORTUNITY] – {a.name} ({a.symbol}) – {dir_txt}", sections, kind="opportunity")
+
+
+def _chance_lines(a: analysis.Assessment) -> list[str]:
+    c = chance.load_closes(a.symbol)
+    if c is None:
+        return ["Noch keine gespeicherte Kurshistorie."]
+    live = a.quote.price if a.quote and a.quote.market_state in ("geöffnet", "24/7") else None
+    return chance.lines(a.name, chance.compute(c, live))
 
 
 def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run: bool,
@@ -404,6 +447,9 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
     for name, p in providers.items():
         health_update(st, name, None if p["ok"] else ("; ".join(p["errs"][:3]) or "keine Daten"))
     record_prices(st, assets, now)
+    for sym, _n, ser, _q in assets:
+        if "1d" in ser:
+            chance.save_closes(sym, analysis.completed(ser["1d"].df, "1d", now))
     if use_td:
         st["health"].pop("Kurse: Yahoo Finance", None)  # nicht mehr verwendet
     if not use_td and "TWELVEDATA_API_KEY" not in os.environ:
@@ -634,6 +680,8 @@ def cmd_analyze(args) -> int:
             ("Fehler", errs[:5] or ["keine Daten"])], kind="system"))
         return 1
     a = analysis.assess(cfg_a["symbol"], cfg_a["name"], ser, q, now, bench)
+    if "1d" in ser:
+        chance.save_closes(cfg_a["symbol"], analysis.completed(ser["1d"].df, "1d", now))
     st = state.load()
     st.setdefault("stories", [])
     m = opp_mail(a, cfg, st)

@@ -179,3 +179,27 @@ def score_item(it: NewsItem, cfg: dict) -> RuleScore:
     # Primärquellen ohne Schlagwort (z. B. Fed-Personalien) bleiben niedrig
     level = ("KRITISCH" if score >= 10 else "HOCH" if score >= 7 else "MITTEL" if score >= 4.5 else "NIEDRIG")
     return RuleScore(round(score, 1), level, cats, assets, noise)
+
+
+# ---------------------------------------------------------------- Richtung aus der Schlagzeile
+POS_WORDS = [r"beats?", r"tops?", r"surges?", r"soars?", r"jumps?", r"rall(y|ies)", r"climbs?", r"gains?", r"rises?",
+             r"record (high|revenue|profit|sales)", r"raises? (guidance|forecast|outlook)", r"upgrades?", r"approv(es|ed|al)",
+             r"wins?", r"partnership", r"buyback", r"cuts? (rates?|interest)", r"rate cut", r"inflows?",
+             r"steigt", r"legt zu", r"rekord", r"erholt"]
+NEG_WORDS = [r"miss(es|ed)?", r"plunges?", r"plummets?", r"tumbles?", r"sinks?", r"slumps?", r"falls?", r"drops?",
+             r"slides?", r"crash(es)?", r"sell-?off", r"downgrades?", r"cuts? (guidance|forecast|outlook)",
+             r"warns?", r"lawsuit", r"sues?", r"probe", r"investigation", r"fine[sd]?", r"ban(s|ned)?", r"tariffs?",
+             r"sanctions?", r"recall", r"hack(ed)?", r"exploit", r"stolen", r"outflows?", r"layoffs?", r"delay(s|ed)?",
+             r"raises? (rates?|interest)", r"rate hike", r"hotter", r"fällt", r"bricht ein", r"verlust", r"warnung"]
+
+
+def headline_direction(title: str) -> tuple[int, list[str]]:
+    """+1 positiv / −1 negativ / 0 unklar, anhand typischer Schlüsselwörter der Schlagzeile."""
+    t = title.lower()
+    pos = [m.group(0) for w in POS_WORDS if (m := re.search(rf"\b{w}\b", t))]
+    neg = [m.group(0) for w in NEG_WORDS if (m := re.search(rf"\b{w}\b", t))]
+    if len(pos) > len(neg):
+        return 1, pos
+    if len(neg) > len(pos):
+        return -1, neg
+    return 0, pos + neg

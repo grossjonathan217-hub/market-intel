@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from . import analysis, state
+from . import analysis, chance, state
 from .emailer import Mail, fmt_time
 
 NY = ZoneInfo("America/New_York")
@@ -168,7 +168,13 @@ def build(cfg: dict, st: dict, market: list, now: datetime) -> Mail | None:
     items = []
     for pts, sym, name, q, a, why, key in cands:
         _, txt = _block(sym, name, q, a, last_px, f)
-        items.append(txt + "\n   Warum relevant: " + "; ".join(why))
+        cl = chance.load_closes(sym)
+        live = q.price if q.market_state in ("geöffnet", "24/7") else None
+        cr = chance.compute(cl, live) if cl is not None else []
+        ctxt = ("\n   Chancenrate: " + " · ".join(
+            f"{'morgen' if r.horizon == 1 else f'{r.horizon} Tage'} steigend {chance.pct(r.p_up)} ({chance.label(r.p_up)})"
+            for r in cr) + f" – {cr[-1].n} vergleichbare Fälle, Normalwert {chance.pct(cr[-1].base)}") if cr else ""
+        items.append(txt + ctxt + "\n   Warum relevant: " + "; ".join(why))
         seen[sym] = {"key": key, "ts": now.isoformat(), "px": q.price}
     local = now.astimezone(BERLIN)
     head = "Die relevanteste Lage" if len(items) == 1 else f"Die {len(items)} relevantesten Lagen, nach Wichtigkeit sortiert"
@@ -184,6 +190,8 @@ def build(cfg: dict, st: dict, market: list, now: datetime) -> Mail | None:
     sections = [("Überblick", summary), ("Relevanteste Lagen", items), ("So ist die Tendenz zu lesen", [
         "„Tendenz“ fasst die technischen Indikatoren zusammen – KEINE Kursprognose. Kurse können sich jederzeit "
         "gegen die Tendenz bewegen, besonders bei Nachrichten.",
+        "„Chancenrate“: wie oft der Kurs in der Vergangenheit bei vergleichbarer Lage danach höher stand – gemessene "
+        "Häufigkeit, keine sichere Vorhersage; Nachrichten sind darin nicht enthalten.",
         "„Entscheidende Marken“ sind historische Wendepunkte, keine Kursziele: erst ein Tagesschluss darüber bzw. "
         "darunter bestätigt das Szenario.",
         "Indizes und Rohstoffe über ETFs angenähert (ETF-Preise, keine Indexpunkte/Unzenpreise). "
