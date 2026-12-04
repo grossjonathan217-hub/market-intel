@@ -1,0 +1,200 @@
+# Persönlicher WhatsApp-Assistent
+
+Ein Assistent, mit dem du per WhatsApp schreibst. Er läuft rund um die Uhr auf einem kostenlosen
+Oracle-Cloud-Server und nutzt Google Gemini, um deine Nachrichten zu verstehen.
+
+## Was er kann
+
+| Funktion | Wie |
+|---|---|
+| Fragen beantworten | einfach schreiben |
+| Termine eintragen, z. B. *„Am 20.12. schreibe ich eine Mathe-Arbeit“* | landet im **iCloud-Kalender**, automatisch mit Erinnerungen **1 Woche und 2 Tage vorher** |
+| Termine abfragen | *„Was steht diese Woche an?“* |
+| **Jeden Morgen (06:45)** | Termine der nächsten 3 Tage, Stundenplan heute, Küchendienst-Hinweis, Anzahl offener To-dos |
+| Erinnerung vor Terminen | ca. 60 Minuten vorher per WhatsApp |
+| **Küchendienst Mo + Di** | 15:00 Frage „Schon erledigt?“ → **Ja**: Ruhe bis 20:00, dann Abend-Erinnerung · **Nein** (oder keine Antwort): Erinnerung alle 45 Min., bis du Ja sagst · ab 22:30 ist Ruhe |
+| To-dos | *„Neues To-do: Buch zurückgeben“*, *„Welche To-dos sind offen?“*, *„To-do 3 ist erledigt“* |
+| Gmail | *„Hab ich neue Mails?“*, *„Mails von der Schule diese Woche“* (nur lesen) |
+| Bus/Bahn (Fahrplan der Deutschen Bahn) | *„Wann fährt der nächste Bus zum Hauptbahnhof?“*, *„Ich muss um 8 in der Schule sein“* |
+| **Börsenstart New York** | jeden Handelstag zur Öffnung (15:30 Uhr deutscher Zeit, bei Zeitumstellung automatisch richtig, US-Feiertage werden übersprungen) |
+| Noten | *„Trag eine 2 in Englisch ein“*, *„Wie ist mein Schnitt?“* (gewichtet) |
+| Govee-Licht | **jeden Tag 08:00 aus**, *„Licht an“*, *„Mach das Licht blau“*, *„Bett-Lampe 30 %“* |
+| Untis-Stundenplan | *„Was hab ich morgen?“*; im Morgen-Überblick inkl. Ausfällen |
+| **GW-Tage** | wenn du laut Untis GW hast, erzählt er dir morgens die 5 wichtigsten Nachrichten (Tagesschau) |
+| Nicht-stören-Modus | während der Schulzeit (laut Untis) an, sonst aus, über einen iPhone-Kurzbefehl (Anleitung unten) |
+
+Schreib **„hilfe“**, um Beispiele zu sehen.
+
+## Kosten
+
+| Teil | Kosten |
+|---|---|
+| Oracle-Cloud-Server („Always Free“) | 0 € |
+| DuckDNS-Adresse + HTTPS-Zertifikat | 0 € |
+| Gemini (Gratis-Kontingent) | 0 €. Hinweis: Im Gratis-Tarif darf Google die Nachrichten zur Verbesserung nutzen |
+| WhatsApp: Antworten, nachdem du geschrieben hast (24-Stunden-Fenster) | 0 € |
+| WhatsApp: Nachrichten, die der Bot von sich aus schickt, wenn du seit über 24 h nichts geschrieben hast | ca. 2–5 Cent pro Stück (Vorlage nötig, siehe Schritt 4) |
+
+**Spartipp:** Einmal am Tag antworten (z. B. auf die Morgennachricht oder die Küchendienst-Frage). Dann
+bleibt alles kostenlos.
+
+---
+
+## Einrichtung Schritt für Schritt
+
+Zeitbedarf: ca. 1–2 Stunden. Alle Passwörter kommen am Ende in die Datei `.env` auf dem Server.
+
+### 1. Oracle-Cloud-Server (kostenlos)
+
+1. Auf <https://www.oracle.com/cloud/free/> ein Konto anlegen. Eine Kreditkarte wird nur zur
+   Prüfung verlangt; „Always Free“-Ressourcen werden nicht berechnet. Als Region (Home Region) eine
+   in Deutschland wählen, z. B. **Germany Central (Frankfurt)**.
+2. **Compute → Instances → Create instance**
+   - Image: **Ubuntu 24.04**
+   - Shape: **VM.Standard.A1.Flex** (1 OCPU, 6 GB), falls „Out of capacity“: **VM.Standard.E2.1.Micro**
+     (beide „Always Free“)
+   - SSH-Schlüssel herunterladen und gut aufheben
+3. Netzwerk öffnen: Instanz → Subnetz → **Security List → Add Ingress Rules**:
+   Quelle `0.0.0.0/0`, TCP, Zielport **80** und noch einmal für **443**.
+4. Per SSH verbinden (`ssh -i schluessel.key ubuntu@<öffentliche-IP>`) und einrichten:
+   ```bash
+   # Ubuntu-Images bei Oracle blockieren Ports zusätzlich per Firewall:
+   sudo iptables -I INPUT 6 -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT 6 -p tcp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   # Docker installieren
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker ubuntu && exit   # danach neu verbinden
+   ```
+
+### 2. Kostenlose Internet-Adresse (DuckDNS)
+
+WhatsApp braucht eine HTTPS-Adresse. Auf <https://www.duckdns.org> anmelden, eine Subdomain anlegen
+(z. B. `meinassistent.duckdns.org`) und bei **current ip** die öffentliche IP deines Oracle-Servers
+eintragen. Das HTTPS-Zertifikat holt sich der Server später automatisch.
+
+### 3. Assistent auf den Server bringen
+
+```bash
+git clone https://github.com/grossjonathan217-hub/market-intel.git
+cd market-intel/assistant
+cp .env.example .env
+nano .env          # Werte aus den folgenden Schritten eintragen (DOMAIN=meinassistent.duckdns.org)
+docker compose up -d --build
+docker compose logs -f assistant   # Protokoll ansehen (Strg+C beendet nur die Anzeige)
+```
+Ist dein GitHub-Projekt privat, fragt `git clone` nach Benutzername und Passwort. Als Passwort dann
+einen GitHub-Zugangsschlüssel verwenden (GitHub → Settings → Developer settings → Personal access tokens,
+nur Leserechte für dieses Projekt).
+
+Nach jeder Änderung an `.env`: `docker compose up -d`.
+Updates holen: `git pull && docker compose up -d --build`.
+
+### 4. WhatsApp (offizielle Meta-Schnittstelle)
+
+1. Auf <https://developers.facebook.com> → **Meine Apps → App erstellen** → Anwendungsfall
+   **„Mit Kunden über WhatsApp in Kontakt treten“** (Typ *Business*).
+2. **WhatsApp → API-Setup**: Meta gibt dir eine kostenlose **Testnummer**. Unter „An“ deine eigene
+   Handynummer hinzufügen und mit dem Code bestätigen. Die Testnummer darf an bis zu 5 Nummern schreiben,
+   für dich allein reicht das.
+   - **Phone number ID** → `WHATSAPP_PHONE_NUMBER_ID`
+   - Deine Nummer (z. B. `4917612345678`) → `OWNER_WHATSAPP_NUMBER`
+3. **Dauerhafter Zugangsschlüssel** (der Test-Schlüssel läuft nach 24 h ab):
+   <https://business.facebook.com/settings> → **Systembenutzer** → Hinzufügen (Rolle Admin) →
+   **Assets zuweisen**: deine App (volle Kontrolle) → **Token generieren** mit den Berechtigungen
+   `whatsapp_business_messaging` und `whatsapp_business_management`, Ablauf **nie** → `WHATSAPP_TOKEN`
+4. **App-Einstellungen → Allgemein → App-Geheimcode** → `WHATSAPP_APP_SECRET`
+5. **WhatsApp → Konfiguration → Webhook**:
+   - Callback-URL: `https://meinassistent.duckdns.org/webhook`
+   - Verifizierungstoken: dasselbe Passwort wie `WHATSAPP_VERIFY_TOKEN` (selbst ausdenken)
+   - **Verifizieren und speichern** (der Server muss dafür schon laufen), danach beim Feld
+     **messages** auf **Abonnieren** klicken.
+6. **Vorlage für Erinnerungen** anlegen (für Nachrichten außerhalb der 24 Stunden):
+   WhatsApp Manager → **Nachrichtenvorlagen → Vorlage erstellen**
+   - Kategorie: **Dienstprogramm (Utility)**, Name: `erinnerung`, Sprache: **Deutsch**
+   - Text: `Hallo! Hier ist deine Erinnerung: {{1}}`
+   - Beispiel für {{1}}: `Heute hast du Küchendienst. Hast du ihn schon erledigt?`
+   - Absenden; die Freigabe dauert meist nur Minuten.
+7. Bei der Testnummer muss unter Umständen eine Zahlungsmethode hinterlegt sein, damit Vorlagen
+   versendet werden können (WhatsApp Manager → Abrechnung).
+8. **Wichtig:** Schreib dem Bot zum Start einmal „hallo“, damit das kostenlose 24-Stunden-Fenster
+   geöffnet wird.
+
+### 5. Gemini
+
+<https://aistudio.google.com/apikey> → **API-Schlüssel erstellen** → `GEMINI_API_KEY`.
+Falls Google das Modell `gemini-2.5-flash` irgendwann abschaltet, in `GEMINI_MODEL` das aktuelle
+„Flash“-Modell eintragen (Liste in AI Studio).
+
+### 6. iCloud-Kalender
+
+<https://account.apple.com> → **Anmeldung und Sicherheit → App-spezifische Passwörter** → neues
+Passwort „Assistent“ → `ICLOUD_APP_PASSWORD`. `ICLOUD_USER` = deine Apple-ID-E-Mail.
+In `ICLOUD_CALENDAR` den Namen des Kalenders eintragen, in den neue Termine sollen (z. B. `Privat`).
+
+### 7. Gmail
+
+Voraussetzung: Bestätigung in zwei Schritten ist aktiv.
+<https://myaccount.google.com/apppasswords> → App-Passwort „Assistent“ erstellen →
+`GMAIL_APP_PASSWORD` (ohne Leerzeichen), `GMAIL_USER` = deine Gmail-Adresse.
+Der Assistent liest nur und markiert nichts als gelesen.
+
+### 8. Govee
+
+Govee-Home-App → **Profil → Einstellungen (Zahnrad) → Apply for API Key** → der Schlüssel kommt per
+E-Mail → `GOVEE_API_KEY`. Die Lampennamen sind die Namen aus der Govee-App.
+
+### 9. Untis
+
+WebUntis im Browser öffnen und einloggen. Die Adresse sieht z. B. so aus:
+`https://nessa.webuntis.com/WebUntis/?school=gym-musterstadt#/basic/login`
+→ `UNTIS_SERVER=nessa.webuntis.com`, `UNTIS_SCHOOL=gym-musterstadt`, dazu Benutzername und Passwort.
+Das Fach-Kürzel für GW (wie im Stundenplan angezeigt) in `GW_SUBJECTS` eintragen.
+
+### 10. Nicht-stören-Modus auf dem iPhone
+
+Apple erlaubt keinem Server, den Fokus direkt zu schalten. Das erledigt ein Kurzbefehl auf dem iPhone,
+der beim Server nachfragt, ob gerade Schulzeit ist.
+
+1. In `.env` ein langes Zufallspasswort für `FOCUS_TOKEN` setzen (z. B. Ausgabe von `openssl rand -hex 16`).
+2. App **Kurzbefehle → +** → Name **„Fokus-Sync“**:
+   1. Aktion **„Inhalte von URL abrufen“**:
+      `https://meinassistent.duckdns.org/api/focus/state?token=DEIN_FOCUS_TOKEN`
+   2. Aktion **„Wenn“**: *Inhalte der URL* **ist** `an`
+      → darin **„Fokus festlegen“**: *Nicht stören* **einschalten**
+   3. **„Sonst“** → **„Fokus festlegen“**: *Nicht stören* **ausschalten**
+3. Welche Uhrzeiten du brauchst, zeigt dir:
+   `https://meinassistent.duckdns.org/api/focus/times?token=DEIN_FOCUS_TOKEN`
+   (z. B. `an_um: ["07:50"]`, `aus_um: ["11:15","13:00","15:20"]`)
+4. Kurzbefehle → **Automation → + → Tageszeit** → für **jede** dieser Uhrzeiten eine Automation:
+   Wochentage Mo–Fr, **„Sofort ausführen“**, Aktion: Kurzbefehl **Fokus-Sync** ausführen.
+   Es schadet nicht, wenn sie zu einer Zeit läuft, in der nichts umgeschaltet werden muss. Fällt eine
+   Stunde aus, schaltet sie den Fokus richtig.
+
+### 11. Testen
+
+Schreib dem Bot auf WhatsApp:
+- `hilfe`
+- `Am 20.12. schreibe ich eine Mathe-Arbeit` → im iPhone-Kalender prüfen (mit 2 Erinnerungen)
+- `Was hab ich morgen in der Schule?`
+- `Licht blau`
+
+---
+
+## Noch offen
+
+- **Notan:** Noten speichert der Assistent vorerst selbst (Schnitt-Berechnung inklusive). Sobald klar
+  ist, wie man Notan erreicht (Webseite, Export, Schnittstelle), wird `app/integrations/notan.py`
+  ergänzt.
+- **Bus/Bahn:** nutzt die kostenlose Schnittstelle `db.transport.rest` (gleiche Fahrplandaten wie der
+  DB Navigator). Es ist kein offizieller DB-Dienst. Fällt er aus, lässt sich `DB_API_BASE` umstellen.
+
+## Für Entwickler
+
+```bash
+cd assistant
+pip install -r requirements.txt pytest pytest-asyncio
+python -m pytest -q
+```
+Aufbau: `app/main.py` (Webhook), `app/llm.py` (Gemini + Function Calling), `app/tools.py` (alle
+Funktionen), `app/jobs.py` (Zeitplan), `app/kitchen.py` (Küchendienst), `app/integrations/*`.

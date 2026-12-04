@@ -1,0 +1,95 @@
+"""Gemini als „Gehirn“: versteht deine Nachricht und ruft bei Bedarf Funktionen auf."""
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+
+import httpx
+
+from .tools import DECLARATIONS, ToolRunner
+
+log = logging.getLogger(__name__)
+
+API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+MAX_STEPS = 6
+
+
+def system_prompt(now: datetime) -> str:
+    return (
+        "Du bist mein persönlicher Assistent auf WhatsApp. Antworte auf Deutsch, kurz, freundlich und "
+        "WhatsApp-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
+        f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
+        "Regeln:\n"
+        "- Nutze die Funktionen, statt Daten zu erfinden. Wenn eine Funktion einen Fehler meldet, sag das ehrlich.\n"
+        "- Wenn ich einen Termin, eine Arbeit, Prüfung o. Ä. mit Datum erwähne, trage ihn mit add_calendar_event ein. "
+        "Rechne Angaben wie '20.12.' oder 'nächsten Freitag' selbst in YYYY-MM-DD um (liegt das Datum dieses "
+        "Jahr schon in der Vergangenheit, nimm das nächste Jahr).\n"
+        "- Bestätige eingetragene Termine mit Datum, Uhrzeit und dem Hinweis auf die Erinnerungen.\n"
+        "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
+        "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will."
+    )
+
+
+class Gemini:
+    def __init__(self, api_key: str, model: str, tools: ToolRunner, client: httpx.AsyncClient | None = None):
+        self.api_key, self.model, self.tools = api_key, model, tools
+        self.client = client or httpx.AsyncClient(timeout=60)
+
+    async def _generate(self, contents: list[dict], system: str, with_tools: bool = True) -> dict:
+        body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
+                      "generationConfig": {"temperature": 0.4}}
+        if with_tools:
+            body["tools"] = [{"functionDeclarations": DECLARATIONS}]
+        r = await self.client.post(API.format(model=self.model), json=body,
+                                   headers={"x-goog-api-key": self.api_key})
+        if r.status_code == 429:
+            raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
+        r.raise_for_status()
+        return r.json()
+
+    async def chat(self, history: list[dict], message: str, now: datetime) -> str:
+        if not self.api_key:
+            return "⚠️ Gemini ist noch nicht eingerichtet (GEMINI_API_KEY fehlt)."
+        contents = []
+        for h in history:  # gleiche Rollen zusammenfassen, Verlauf muss mit 'user' beginnen
+            if contents and contents[-1]["role"] == h["role"]:
+                contents[-1]["parts"][0]["text"] += "\n\n" + h["text"]
+            else:
+                if not contents and h["role"] == "model":
+                    contents.append({"role": "user", "parts": [{"text": "(Beginn des Chats)"}]})
+                contents.append({"role": h["role"], "parts": [{"text": h["text"]}]})
+        if contents and contents[-1]["role"] == "user":
+            contents[-1]["parts"][0]["text"] += "\n\n" + message
+        else:
+            contents.append({"role": "user", "parts": [{"text": message}]})
+        system = system_prompt(now)
+        for _ in range(MAX_STEPS):
+            data = await self._generate(contents, system)
+            cands = data.get("candidates") or []
+            if not cands:
+                return "Darauf kann ich gerade nicht antworten (keine Antwort von Gemini)."
+            content = cands[0].get("content") or {"role": "model", "parts": []}
+            content.setdefault("role", "model")
+            parts = content.get("parts", [])
+            calls = [p["functionCall"] for p in parts if "functionCall" in p]
+            if not calls:
+                text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                return text or "👍"
+            contents.append(content)  # unverändert zurückgeben (enthält ggf. Gedanken-Signaturen)
+            responses = []
+            for call in calls:
+                result = await self.tools.run(call["name"], call.get("args") or {})
+                log.info("Tool %s(%s) -> %s", call["name"], call.get("args"), str(result)[:300])
+                responses.append({"functionResponse": {"name": call["name"], "response": result}})
+            contents.append({"role": "user", "parts": responses})
+        return "Das war mir zu kompliziert – kannst du es anders formulieren?"
+
+    async def summarize(self, instruction: str, material: str, now: datetime) -> str:
+        """Einfacher Text-Auftrag ohne Funktionen (z. B. Nachrichten für GW zusammenfassen)."""
+        if not self.api_key:
+            return material[:1500]
+        data = await self._generate([{"role": "user", "parts": [{"text": f"{instruction}\n\n{material}"}]}],
+                                    system_prompt(now), with_tools=False)
+        parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip() or material[:1500]

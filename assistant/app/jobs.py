@@ -1,0 +1,176 @@
+"""Alles, was zu festen Zeiten von selbst passiert."""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, time, timedelta
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from . import kitchen, market
+from .integrations import news
+from .integrations.icloud_calendar import format_event
+from .integrations.untis import format_day, school_span
+from .services import Services
+
+log = logging.getLogger(__name__)
+WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+
+
+def has_gw(svc: Services, lessons: list[dict] | None) -> bool:
+    if not lessons:
+        return False
+    wanted = svc.settings.gw_subjects
+    return any(not x["cancelled"] and (x["subject"].lower() in wanted or x["subject_long"].lower() in wanted)
+               for x in lessons)
+
+
+async def morning_brief(svc: Services, now: datetime | None = None) -> str:
+    now = now or svc.now()
+    lines = [f"☀️ *Guten Morgen!* Heute ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}."]
+
+    # Termine der nächsten 3 Tage (heute + 2)
+    start = datetime.combine(now.date(), time(0), svc.settings.tz)
+    try:
+        events = await svc.calendar.list_events(start, start + timedelta(days=3))
+        lines.append("\n📅 *Termine (nächste 3 Tage):*")
+        lines += [f"• {format_event(e)}" for e in events] or ["• keine"]
+    except Exception as e:  # noqa: BLE001
+        lines.append(f"\n📅 Kalender nicht erreichbar: {e}")
+
+    lessons = await svc.lessons(now.date(), use_cache=False)
+    if lessons is not None:
+        lines.append("\n🏫 *Stundenplan heute:*")
+        lines.append(format_day(lessons))
+
+    if kitchen.is_kitchen_day(svc, now):
+        lines.append(f"\n🍽️ Heute hast du *Küchendienst*. Ich frage um {svc.settings.kitchen_first_ask} Uhr nach.")
+
+    if market.is_trading_day(now.astimezone(market.NY).date()):
+        lines.append("📈 NYSE öffnet heute um 15:30 Uhr.")
+
+    todos = svc.store.open_todos()
+    if todos:
+        lines.append(f"✅ Du hast {len(todos)} offene To-do{'s' if len(todos) != 1 else ''} – frag mich danach.")
+    return "\n".join(lines)
+
+
+async def gw_news(svc: Services, now: datetime | None = None) -> str | None:
+    now = now or svc.now()
+    items = await news.headlines()
+    if not items:
+        return None
+    material = "\n".join(f"- [{i['topic']}] {i['title']}: {i['summary']}" for i in items)
+    instruction = ("Heute habe ich GW (Geschichte/Geografie/Wirtschaft) in der Schule. Erzähle mir aus diesen "
+                   "Schlagzeilen die 5 wichtigsten aktuellen Geschehnisse in Deutschland und der Welt – je 1–2 "
+                   "Sätze, verständlich für einen Schüler, mit kurzem Hintergrund. Beginne mit '🌍 *GW heute – "
+                   "das ist gerade wichtig:*'.")
+    return await svc.llm.summarize(instruction, material, now) if svc.llm else material
+
+
+async def job_morning(svc: Services) -> None:
+    now = svc.now()
+    await svc.wa.send(await morning_brief(svc, now))
+    lessons = await svc.lessons(now.date())
+    if has_gw(svc, lessons):
+        text = await gw_news(svc, now)
+        if text:
+            await svc.wa.send(text)
+
+
+async def job_lights_off(svc: Services) -> None:
+    if svc.govee.configured:
+        try:
+            await svc.govee.control(None, power=False)
+        except Exception as e:  # noqa: BLE001
+            log.exception("Licht aus fehlgeschlagen")
+            await svc.wa.send(f"⚠️ Konnte das Licht um {svc.settings.lights_off_time} nicht ausschalten: {e}")
+
+
+async def job_market_open(svc: Services) -> None:
+    now_ny = datetime.now(market.NY)
+    if market.is_trading_day(now_ny.date()):
+        await svc.wa.send(market.open_message(now_ny, svc.settings.tz, svc.settings.market_reminder_minutes_before))
+
+
+async def job_event_reminders(svc: Services, now: datetime | None = None) -> None:
+    """Erinnert ca. EVENT_REMINDER_MINUTES vor jedem Termin mit Uhrzeit (einmal pro Termin)."""
+    if not svc.calendar.configured or svc.settings.event_reminder_minutes <= 0:
+        return
+    now = now or svc.now()
+    horizon = now + timedelta(minutes=svc.settings.event_reminder_minutes)
+    events = await svc.calendar.list_events(now, horizon)
+    sent = set(svc.store.get("reminded_events", []))
+    for ev in events:
+        if ev["all_day"] or ev["start"] < now:
+            continue
+        key = f"{ev['uid']}@{ev['start'].isoformat()}"
+        if key in sent:
+            continue
+        mins = int((ev["start"] - now).total_seconds() // 60)
+        loc = f" – {ev['location']}" if ev.get("location") else ""
+        await svc.wa.send(f"⏰ In {mins} Minuten: *{ev['summary']}* ({ev['start']:%H:%M} Uhr){loc}")
+        sent.add(key)
+    svc.store.set("reminded_events", sorted(sent)[-300:])
+
+
+async def job_refresh_untis(svc: Services) -> None:
+    today = svc.now().date()
+    for i in range(2):
+        await svc.lessons(today + timedelta(days=i), use_cache=False)
+
+
+async def focus_state(svc: Services, now: datetime | None = None) -> dict:
+    """Soll gerade 'Nicht stören' an sein? (Schulzeit laut Untis ± Puffer)"""
+    now = now or svc.now()
+    lessons = await svc.lessons(now.date())
+    if lessons is None:
+        return {"dnd": False, "reason": "Untis nicht eingerichtet", "school_today": None}
+    span = school_span(lessons)
+    if not span:
+        return {"dnd": False, "reason": "heute keine Schule", "school_today": False}
+    buf = timedelta(minutes=svc.settings.focus_buffer_min)
+    start, end = span[0] - buf, span[1]
+    return {"dnd": start <= now < end, "school_today": True,
+            "school_start": f"{span[0]:%H:%M}", "school_end": f"{span[1]:%H:%M}",
+            "reason": "Schulzeit" if start <= now < end else "außerhalb der Schulzeit"}
+
+
+async def focus_switch_times(svc: Services, days: int = 14) -> dict:
+    """Alle Uhrzeiten, zu denen der Kurzbefehl laufen sollte (Schulbeginn - Puffer, Schulende)."""
+    today = svc.now().date()
+    buf = timedelta(minutes=svc.settings.focus_buffer_min)
+    starts, ends = set(), set()
+    for i in range(days):
+        lessons = await svc.lessons(today + timedelta(days=i), use_cache=False)
+        if lessons is None:
+            return {"error": "Untis nicht eingerichtet oder nicht erreichbar"}
+        span = school_span(lessons)
+        if span:
+            starts.add(f"{span[0] - buf:%H:%M}")
+            ends.add(f"{span[1]:%H:%M}")
+    return {"an_um": sorted(starts), "aus_um": sorted(ends)}
+
+
+def setup_scheduler(svc: Services) -> AsyncIOScheduler:
+    s = svc.settings
+    tz = s.tz
+    sch = AsyncIOScheduler(timezone=tz)
+    mb, lo = s.t(s.morning_brief_time), s.t(s.lights_off_time)
+    common = {"args": [svc], "misfire_grace_time": 300, "coalesce": True, "max_instances": 1}
+
+    sch.add_job(job_morning, CronTrigger(hour=mb.hour, minute=mb.minute, timezone=tz), id="morning", **common)
+    sch.add_job(job_lights_off, CronTrigger(hour=lo.hour, minute=lo.minute, timezone=tz), id="lights_off", **common)
+
+    open_ny = datetime.combine(datetime.now(market.NY).date(), market.OPEN) - timedelta(
+        minutes=s.market_reminder_minutes_before)
+    sch.add_job(job_market_open, CronTrigger(day_of_week="mon-fri", hour=open_ny.hour, minute=open_ny.minute,
+                                             timezone=market.NY), id="market", **common)
+
+    async def kitchen_tick(svc_: Services) -> None:
+        await kitchen.tick(svc_, svc_.now())
+
+    sch.add_job(kitchen_tick, CronTrigger(minute="*", timezone=tz), id="kitchen", **common)
+    sch.add_job(job_event_reminders, CronTrigger(minute="*/5", timezone=tz), id="event_reminders", **common)
+    sch.add_job(job_refresh_untis, CronTrigger(hour="5-18", minute="10,40", timezone=tz), id="untis", **common)
+    return sch

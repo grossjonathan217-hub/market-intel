@@ -1,0 +1,81 @@
+"""Bündelt alle Dienste, damit Tools, Zeitplan und Webserver dieselben Objekte nutzen."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from .config import Settings
+from .db import Store
+from .integrations.db_transport import Transit
+from .integrations.gmail import Gmail
+from .integrations.govee import Govee
+from .integrations.icloud_calendar import ICloudCalendar
+from .integrations.notan import Notan
+from .integrations.untis import Untis
+from .whatsapp import WhatsApp
+
+
+@dataclass
+class Services:
+    settings: Settings
+    store: Store
+    wa: WhatsApp
+    calendar: ICloudCalendar
+    gmail: Gmail
+    govee: Govee
+    untis: Untis
+    transit: Transit
+    notan: Notan
+    llm: object = None  # wird in main gesetzt (Gemini)
+
+    def now(self) -> datetime:
+        return datetime.now(self.settings.tz)
+
+    async def lessons(self, day: date, use_cache: bool = True) -> list[dict] | None:
+        """Stundenplan eines Tages; None, wenn Untis nicht eingerichtet/erreichbar ist."""
+        key = f"untis:{day.isoformat()}"
+        if use_cache:
+            cached = self.store.get(key)
+            if cached is not None:
+                return [_from_json(x) for x in cached]
+        if not self.untis.configured:
+            return None
+        try:
+            lessons = await self.untis.timetable(day)
+        except Exception:  # noqa: BLE001
+            cached = self.store.get(key)
+            return [_from_json(x) for x in cached] if cached is not None else None
+        self.store.set(key, [_to_json(x) for x in lessons])
+        return lessons
+
+
+def _to_json(lesson: dict) -> dict:
+    d = dict(lesson)
+    d["date"] = lesson["date"].isoformat()
+    d["start"] = lesson["start"].isoformat()
+    d["end"] = lesson["end"].isoformat()
+    return d
+
+
+def _from_json(d: dict) -> dict:
+    x = dict(d)
+    x["date"] = date.fromisoformat(d["date"])
+    x["start"] = datetime.fromisoformat(d["start"])
+    x["end"] = datetime.fromisoformat(d["end"])
+    return x
+
+
+def build_services(settings: Settings) -> Services:
+    store = Store(os.path.join(settings.data_dir, "assistant.sqlite3"))
+    return Services(
+        settings=settings,
+        store=store,
+        wa=WhatsApp(settings, store),
+        calendar=ICloudCalendar(settings.icloud_user, settings.icloud_app_password, settings.icloud_calendar, settings.tz),
+        gmail=Gmail(settings.gmail_user, settings.gmail_app_password),
+        govee=Govee(settings.govee_api_key),
+        untis=Untis(settings.untis_server, settings.untis_school, settings.untis_user, settings.untis_password, settings.tz),
+        transit=Transit(settings.db_api_base),
+        notan=Notan(),
+    )

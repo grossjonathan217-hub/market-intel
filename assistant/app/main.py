@@ -1,0 +1,141 @@
+"""Webserver: empfängt WhatsApp-Nachrichten und startet den Zeitplan."""
+from __future__ import annotations
+
+import asyncio
+import hmac
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
+
+from . import kitchen
+from .config import settings
+from .jobs import focus_state, focus_switch_times, setup_scheduler
+from .llm import Gemini
+from .services import Services, build_services
+from .tools import ToolRunner
+from .whatsapp import parse_incoming, verify_signature
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("assistant")
+logging.getLogger("apscheduler").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)  # keine Schlüssel/URLs im Log
+
+HELP = (
+    "👋 Ich bin dein Assistent. Beispiele:\n"
+    "• _Was steht diese Woche an?_\n"
+    "• _Am 20.12. schreibe ich eine Mathe-Arbeit_\n"
+    "• _Neues To-do: Buch zurückgeben_ / _Welche To-dos sind offen?_\n"
+    "• _Hab ich neue Mails?_\n"
+    "• _Wann fährt der nächste Bus zum Hauptbahnhof?_\n"
+    "• _Mach das Licht blau_ / _Licht aus_\n"
+    "• _Was hab ich morgen in der Schule?_\n"
+    "• _Wie ist mein Notenschnitt?_ / _Trag eine 2 in Englisch ein_"
+)
+
+
+class Assistant:
+    def __init__(self, svc: Services):
+        self.svc = svc
+        self.lock = asyncio.Lock()
+
+    async def handle(self, text: str | None) -> str:
+        svc = self.svc
+        if not text:
+            return "Ich verstehe bisher nur Textnachrichten 🙂"
+        if text.strip().lower() in ("hilfe", "/hilfe", "help", "?"):
+            return HELP
+        now = svc.now()
+        # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
+        if kitchen.awaiting_answer(svc, now):
+            decision = kitchen.classify(text)
+            if decision is not None:
+                return kitchen.answer(svc, now, decision)
+        try:
+            reply = await svc.llm.chat(svc.store.history(16), text, now)
+        except Exception as e:  # noqa: BLE001
+            log.exception("Gemini-Fehler")
+            return f"⚠️ Da ist etwas schiefgelaufen: {e}"
+        return reply
+
+    async def process(self, msg: dict) -> None:
+        async with self.lock:
+            svc = self.svc
+            await svc.wa.mark_read(msg["id"])
+            reply = await self.handle(msg.get("text"))
+            if msg.get("text"):
+                svc.store.add_message("user", msg["text"])
+            await svc.wa.send(reply)  # speichert die Antwort selbst im Verlauf
+
+
+def create_app(svc: Services | None = None, start_scheduler: bool = True) -> FastAPI:
+    svc = svc or build_services(settings)
+    if svc.llm is None:
+        svc.llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(svc))
+    assistant = Assistant(svc)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        sch = None
+        if start_scheduler:
+            sch = setup_scheduler(svc)
+            sch.start()
+            log.info("Zeitplan gestartet: %s", [j.id for j in sch.get_jobs()])
+        yield
+        if sch:
+            sch.shutdown(wait=False)
+
+    app = FastAPI(title="WhatsApp-Assistent", lifespan=lifespan)
+    app.state.svc = svc
+    app.state.assistant = assistant
+
+    @app.get("/health")
+    async def health():
+        return {"ok": True}
+
+    @app.get("/webhook")
+    async def verify(mode: str = Query("", alias="hub.mode"), token: str = Query("", alias="hub.verify_token"),
+                     challenge: str = Query("", alias="hub.challenge")):
+        if mode == "subscribe" and svc.settings.wa_verify_token and hmac.compare_digest(token, svc.settings.wa_verify_token):
+            return PlainTextResponse(challenge)
+        raise HTTPException(403, "Falscher Verify-Token")
+
+    @app.post("/webhook")
+    async def incoming(request: Request, background: BackgroundTasks):
+        body = await request.body()
+        if not verify_signature(svc.settings.wa_app_secret, body, request.headers.get("X-Hub-Signature-256")):
+            raise HTTPException(401, "Ungültige Signatur")
+        for msg in parse_incoming(await request.json()):
+            if msg["from"].lstrip("+") != svc.settings.wa_owner_number:
+                log.warning("Nachricht von fremder Nummer ignoriert")
+                continue
+            if not svc.store.first_time_seen(msg["id"]):
+                continue  # Meta stellt manchmal doppelt zu
+            svc.wa.mark_inbound()
+            background.add_task(assistant.process, msg)
+        return {"ok": True}
+
+    def _check_token(token: str) -> None:
+        if not svc.settings.focus_token or not hmac.compare_digest(token, svc.settings.focus_token):
+            raise HTTPException(403, "Falscher Token")
+
+    @app.get("/api/focus")
+    async def focus(token: str = ""):
+        _check_token(token)
+        return await focus_state(svc)
+
+    @app.get("/api/focus/state", response_class=PlainTextResponse)
+    async def focus_plain(token: str = ""):
+        """Für den iPhone-Kurzbefehl: liefert nur 'an' oder 'aus'."""
+        _check_token(token)
+        return "an" if (await focus_state(svc))["dnd"] else "aus"
+
+    @app.get("/api/focus/times")
+    async def focus_times(token: str = ""):
+        """Zeigt, für welche Uhrzeiten du iPhone-Automationen anlegen solltest."""
+        _check_token(token)
+        return await focus_switch_times(svc)
+
+    return app
+
