@@ -15,7 +15,7 @@ from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini
 from .services import Services, build_services
 from .tools import ToolRunner
-from .whatsapp import parse_incoming, verify_signature
+from .whatsapp import parse_incoming, parse_statuses, verify_signature
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("assistant")
@@ -129,13 +129,20 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         body = await request.body()
         if not verify_signature(svc.settings.wa_app_secret, body, request.headers.get("X-Hub-Signature-256")):
             raise HTTPException(401, "Ungültige Signatur")
-        for msg in parse_incoming(await request.json()):
+        payload = await request.json()
+        for st in parse_statuses(payload):
+            if st["status"] == "failed":
+                log.error("WhatsApp konnte Nachricht nicht zustellen: %s", "; ".join(st["errors"]) or "unbekannt")
+            else:
+                log.info("Zustellstatus: %s", st["status"])
+        for msg in parse_incoming(payload):
             if msg["from"].lstrip("+") != svc.settings.wa_owner_number:
                 log.warning("Nachricht von fremder Nummer ignoriert")
                 continue
             if not svc.store.first_time_seen(msg["id"]):
                 continue  # Meta stellt manchmal doppelt zu
             svc.wa.mark_inbound()
+            log.info("Nachricht empfangen (%s)", msg.get("type"))
             background.add_task(assistant.process, msg)
         return {"ok": True}
 

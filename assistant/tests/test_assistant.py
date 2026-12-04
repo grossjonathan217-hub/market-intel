@@ -313,3 +313,10 @@ def test_privacy_page(svc):
     client = TestClient(create_app(svc, start_scheduler=False))
     r = client.get("/datenschutz")
     assert r.status_code == 200 and "Datenschutz" in r.text
+
+
+def test_parse_failed_status():
+    from app.whatsapp import parse_statuses
+    payload = {"entry": [{"changes": [{"value": {"statuses": [
+        {"status": "failed", "errors": [{"code": 131030, "title": "Recipient not in allowed list"}]}]}}]}]}
+    assert parse_statuses(payload) == [{"status": "failed", "errors": ["131030 Recipient not in allowed list"]}]

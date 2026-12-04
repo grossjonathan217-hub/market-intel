@@ -55,6 +55,20 @@ def parse_incoming(payload: dict) -> list[dict]:
     return out
 
 
+def parse_statuses(payload: dict) -> list[dict]:
+    """Zustellberichte (sent/delivered/read/failed) aus dem Webhook."""
+    out = []
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            for st in change.get("value", {}).get("statuses", []) or []:
+                errs = st.get("errors") or []
+                out.append({
+                    "status": st.get("status", ""),
+                    "errors": [f"{e.get('code')} {e.get('title') or e.get('message') or ''}".strip() for e in errs],
+                })
+    return out
+
+
 def _template_safe(text: str) -> str:
     """Vorlagen-Parameter dürfen keine Zeilenumbrüche/Tabs und keine langen Leerzeichenketten haben."""
     flat = re.sub(r"\s*\n\s*", " · ", text.strip())
@@ -146,9 +160,12 @@ class WhatsApp:
         self.store.add_message("model", text)  # damit Gemini weiß, worauf du antwortest
         if self.window_open():
             if await self._send_text(text):
+                log.info("Antwort an Meta übergeben (Text)")
                 return True
             log.info("Freitext abgelehnt – versuche Vorlage")
-        return await self._send_template(text)
+        ok = await self._send_template(text)
+        log.info("Antwort an Meta übergeben (Vorlage): %s", "ok" if ok else "fehlgeschlagen")
+        return ok
 
     async def send_buttons(self, text: str, buttons: list[str]) -> bool:
         """Nachricht mit Antwort-Knöpfen (z. B. Ja/Nein). Außerhalb der 24 h -> Vorlage ohne Knöpfe."""
