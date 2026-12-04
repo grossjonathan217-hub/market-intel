@@ -37,8 +37,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: state
-          key: mi-state-${{ github.run_id }}
-          restore-keys: mi-state-
+          key: mi-state-v2-${{ github.run_id }}
+          restore-keys: mi-state-v2-
 
       - name: Überwachung ausführen
         env:
@@ -59,4 +59,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: state
-          key: mi-state-${{ github.run_id }}-${{ github.run_attempt }}
+          key: mi-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
