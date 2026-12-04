@@ -104,7 +104,7 @@ section_gemini() {
   local key code
   key="$(get GEMINI_API_KEY)"
   [ -n "$key" ] || return 0
-  echo "  Schlüssel: ${#key} Zeichen, beginnt mit „${key:0:4}…“ (normal: 39 Zeichen, beginnt mit „AIza“)"
+  echo "  Schlüssel: ${#key} Zeichen, beginnt mit „${key:0:4}…“"
   code="$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H "x-goog-api-key: $key" \
     https://generativelanguage.googleapis.com/v1beta/models || true)"
   if [ "$code" = "200" ]; then echo "  ✅ Google akzeptiert den Schlüssel"
