@@ -28,7 +28,9 @@ def system_prompt(now: datetime) -> str:
         "Jahr schon in der Vergangenheit, nimm das nächste Jahr).\n"
         "- Bestätige eingetragene Termine mit Datum, Uhrzeit und dem Hinweis auf die Erinnerungen.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
-        "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will."
+        "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will.\n"
+        "- Liefert eine Funktion {'error': ...}, dann hat es NICHT geklappt: sag das ehrlich, nenne den Fehler "
+        "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert."
     )
 
 

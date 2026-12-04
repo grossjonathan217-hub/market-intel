@@ -421,3 +421,17 @@ async def test_gemini_switches_deprecated_model(svc):
     assert await llm.chat([], "hi", svc.now()) == "Hallo!"
     assert llm.model == "gemini-3.5-flash-lite"
     assert "gemini-3.5-flash-lite:generateContent" in seen[-1]
+
+
+def test_icloud_target_falls_back_to_first_calendar(settings):
+    from app.integrations.icloud_calendar import ICloudCalendar
+
+    class C:
+        def __init__(self, name):
+            self.name = name
+
+    cal = ICloudCalendar("u", "p", "kalender", settings.tz)
+    cal._calendars = lambda: [C("Privat"), C("Arbeit")]
+    assert cal._target().name == "Privat"
+    cal.calendar_name = "ARBEIT"
+    assert cal._target().name == "Arbeit"

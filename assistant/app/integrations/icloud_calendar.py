@@ -107,22 +107,28 @@ class ICloudCalendar:
         result = []
         for c in cals:
             try:
-                comps = c.get_supported_components()
+                comps = [str(x).upper() for x in (c.get_supported_components() or [])]
             except Exception:  # noqa: BLE001 – manche Server liefern das nicht
-                comps = ["VEVENT"]
-            if "VEVENT" in comps:
+                comps = []
+            if not comps or any("VEVENT" in x for x in comps):
                 result.append(c)
+        if not result and cals:
+            log.warning("Kein Kalender meldet VEVENT – nutze alle %d Kalender", len(cals))
+            result = list(cals)
         return result
 
     def _target(self):
         cals = self._calendars()
-        if self.calendar_name:
-            for c in cals:
-                if (c.name or "").strip().lower() == self.calendar_name.strip().lower():
-                    return c
-            raise RuntimeError(f"Kalender '{self.calendar_name}' nicht gefunden. Vorhanden: {[c.name for c in cals]}")
         if not cals:
-            raise RuntimeError("Kein iCloud-Kalender gefunden")
+            raise RuntimeError("In deinem iCloud-Konto wurde kein Kalender gefunden")
+        names = [c.name or "" for c in cals]
+        if self.calendar_name:
+            want = self.calendar_name.strip().lower()
+            for c in cals:
+                if (c.name or "").strip().lower() == want:
+                    return c
+            log.warning("Kalender '%s' nicht gefunden (vorhanden: %s) – nutze '%s'",
+                        self.calendar_name, names, names[0])
         return cals[0]
 
     def _list_sync(self, start: datetime, end: datetime) -> list[dict]:
