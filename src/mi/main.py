@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import analysis, briefing, emailer, equities, llm, news, prices, scoring, state
+from . import analysis, briefing, digest, emailer, equities, llm, news, prices, scoring, state
 from .emailer import Mail, fmt_time
 
 log = logging.getLogger("mi")
@@ -515,7 +515,8 @@ def cmd_run(args) -> int:
     now = datetime.now(timezone.utc)
     briefs = [] if args.news_only else briefing.due(cfg, st, now)
     last = st.get("last_market_run")
-    due = args.market_only or args.force_market or bool(briefs) or not last or \
+    dig = not args.news_only and digest.due(cfg, st, now)
+    due = args.market_only or args.force_market or bool(briefs) or dig or not last or \
         now - state.parse(last) >= timedelta(minutes=s.get("market_interval_min", 15) - 1)
     market: list = []
     if due and not args.news_only:
@@ -525,6 +526,10 @@ def cmd_run(args) -> int:
         if not first_run:
             sender.send(briefing.build(ev, cfg, st, market, datetime.now(timezone.utc)))
         briefing.mark_sent(st, ev)
+    if dig and market and not briefs and not first_run:
+        sender.send(digest.build(cfg, st, market, datetime.now(timezone.utc)))
+        digest.mark_sent(st)
+    st.pop("_digest_px_new", None)
 
     for m in health_mails(st, s.get("source_failure_threshold", 6)):
         sender.send(m)

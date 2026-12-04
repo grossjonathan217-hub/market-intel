@@ -66,6 +66,14 @@ briefings:
       holidays: [2026-12-25, 2027-01-01, 2027-01-18, 2027-02-15, 2027-03-26, 2027-05-31, 2027-06-18, 2027-07-05, 2027-09-06, 2027-11-25, 2027-12-24]
       early_close: {2026-11-27: "13:00", 2026-12-24: "13:00", 2027-11-26: "13:00"}
 
+# ---------------- Regelmäßiger Marktüberblick ----------------
+# Eine E-Mail mit allen Aktien und ETFs: Kurs, Veränderung, Trend, technische Tendenz, entscheidende Marken.
+digest:
+  enabled: true
+  interval_min: 15          # Abstand in Minuten (GitHub startet Läufe teils einige Minuten verspätet)
+  hours: us_market          # us_market = nur Mo–Fr 15:30–22:00 Uhr dt. Zeit (US-Handel) | always = rund um die Uhr
+  include_crypto: false     # true = Bitcoin, Ethereum, Solana zusätzlich aufnehmen
+
 # ---------------- Aktien ----------------
 stocks:
   - {symbol: NVDA, name: NVIDIA,    cik: "0001045810", aliases: [NVIDIA, Nvidia, Jensen Huang, Blackwell, Rubin]}

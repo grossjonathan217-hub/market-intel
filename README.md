@@ -163,3 +163,11 @@ pip install -r requirements.txt pytest
 python -m pytest -q                               # Tests
 DRY_RUN=1 PYTHONPATH=src python -m mi run         # Testlauf, E-Mails landen in outbox/
 ```
+
+## Marktüberblick alle 15 Minuten
+Während der US-Handelszeit (Mo–Fr 15:30–22:00 Uhr deutscher Zeit) kommt etwa alle 15 Minuten eine E-Mail
+**[MARKTÜBERBLICK]** mit allen Aktien und ETFs: Kurs mit Zeitstempel, Veränderung, Trend je Zeitrahmen,
+technische Tendenz (keine Prognose) und die Marken, die das bullische bzw. bärische Szenario bestätigen würden.
+Einstellbar im Abschnitt `digest` in `config/watchlist.yaml` (Abstand, `hours: always`, Krypto dazu, `enabled: false`).
+Zusätzliche Twelve-Data-Abrufe entstehen dadurch nicht: der Überblick nutzt die Daten der ohnehin laufenden Analyse.
+Einzelanalyse auf Anfrage: Workflow manuell starten mit `analyze Gold` (oder `analyze NVIDIA` usw.).

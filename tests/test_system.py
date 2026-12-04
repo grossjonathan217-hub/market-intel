@@ -576,3 +576,27 @@ def test_measured_reaction():
     r = main.measured_reaction(st, ["NVDA", "AMD"], pub, {"NVDA": "NVIDIA", "AMD": "AMD"})
     assert r[0].startswith("NVIDIA: -3,00 % in 2,2 Std seit Veröffentlichung") and "100,00 → 97,00" in r[0]
     assert "noch nicht messbar" in r[1]
+
+
+def test_digest_due_only_in_us_session():
+    from datetime import datetime, timezone
+    from mi import digest, main
+    cfg = main.load_cfg()
+    assert digest.due(cfg, {}, datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc))      # Fr 10:00 NY
+    assert not digest.due(cfg, {}, datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc))  # vor Eröffnung
+    assert not digest.due(cfg, {}, datetime(2026, 12, 25, 15, 0, tzinfo=timezone.utc))  # Feiertag
+    assert not digest.due(cfg, {}, datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc))  # Samstag
+    st = {"last_digest": "2026-12-04T14:55:00+00:00"}
+    assert not digest.due(cfg, st, datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc))
+    assert digest.due(cfg, st, datetime(2026, 12, 4, 15, 9, tzinfo=timezone.utc))
+
+
+def test_digest_build_handles_missing_data():
+    from datetime import datetime, timezone
+    from mi import digest, main
+    cfg = main.load_cfg()
+    st = {"stories": []}
+    m = digest.build(cfg, st, [("NVDA", "NVIDIA", {}, None, None)], datetime.now(timezone.utc))
+    assert "MARKTÜBERBLICK" in m.subject and "keine aktuellen Daten" in m.text()
+    digest.mark_sent(st)
+    assert "last_digest" in st
