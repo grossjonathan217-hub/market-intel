@@ -401,3 +401,23 @@ def test_declarations_valid_for_gemini():
             assert p.get("properties"), d["name"]
             for r in p.get("required", []):
                 assert r in p["properties"], (d["name"], r)
+
+
+async def test_gemini_switches_deprecated_model(svc):
+    import httpx as _h
+    from app.llm import Gemini
+    from app.tools import ToolRunner
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.path)
+        if "gemini-2.5-flash:" in req.url.path:
+            return _h.Response(404, json={"error": {"message": (
+                "This model models/gemini-2.5-flash is no longer available to new users. Please update your code "
+                "to use models/gemini-3.5-flash-lite for the latest features and improvements.")}})
+        return _h.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [{"text": "Hallo!"}]}}]})
+
+    llm = Gemini("k", "gemini-2.5-flash", ToolRunner(svc), _h.AsyncClient(transport=_h.MockTransport(handler)))
+    assert await llm.chat([], "hi", svc.now()) == "Hallo!"
+    assert llm.model == "gemini-3.5-flash-lite"
+    assert "gemini-3.5-flash-lite:generateContent" in seen[-1]

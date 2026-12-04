@@ -150,7 +150,7 @@ Ist `TELEGRAM_BOT_TOKEN` gesetzt, wird Telegram benutzt, sonst WhatsApp.
 ### 5. Gemini
 
 <https://aistudio.google.com/apikey> → **API-Schlüssel erstellen** → `GEMINI_API_KEY`.
-Falls Google das Modell `gemini-2.5-flash` irgendwann abschaltet, in `GEMINI_MODEL` das aktuelle
+Falls Google das Modell `gemini-3.5-flash-lite` irgendwann abschaltet, in `GEMINI_MODEL` das aktuelle
 „Flash“-Modell eintragen (Liste in AI Studio).
 
 ### 6. iCloud-Kalender

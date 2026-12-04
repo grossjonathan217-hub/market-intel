@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 
 import httpx
@@ -17,8 +18,8 @@ MAX_STEPS = 6
 
 def system_prompt(now: datetime) -> str:
     return (
-        "Du bist mein persönlicher Assistent auf WhatsApp. Antworte auf Deutsch, kurz, freundlich und "
-        "WhatsApp-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
+        "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz, freundlich und "
+        "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
         f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
         "Regeln:\n"
         "- Nutze die Funktionen, statt Daten zu erfinden. Wenn eine Funktion einen Fehler meldet, sag das ehrlich.\n"
@@ -43,6 +44,18 @@ class Gemini:
             body["tools"] = [{"functionDeclarations": DECLARATIONS}]
         r = await self.client.post(API.format(model=self.model), json=body,
                                    headers={"x-goog-api-key": self.api_key})
+        if r.status_code == 404:
+            # Google schaltet alte Modelle ab und nennt in der Meldung den Nachfolger -> automatisch wechseln
+            try:
+                msg = r.json().get("error", {}).get("message", "")
+            except ValueError:
+                msg = ""
+            m = re.search(r"use (?:models/)?([\w.\-]+?)(?:\s| for|\.$|$)", msg)
+            if m and m.group(1) != self.model:
+                log.warning("Gemini-Modell %s abgeschaltet – wechsle zu %s", self.model, m.group(1))
+                self.model = m.group(1)
+                r = await self.client.post(API.format(model=self.model), json=body,
+                                           headers={"x-goog-api-key": self.api_key})
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
         if r.status_code >= 400:
