@@ -9,7 +9,6 @@ from app.db import Store
 from app.integrations.db_transport import Transit
 from app.integrations.gmail import Gmail
 from app.integrations.govee import Govee
-from app.integrations.notan import Notan
 from app.integrations.untis import Untis
 from app.services import Services
 from app.whatsapp import WhatsApp
@@ -89,7 +88,7 @@ def svc(settings, recorder):
     return Services(
         settings=settings, store=store, wa=wa, calendar=FakeCalendar(),
         gmail=Gmail("", ""), govee=Govee(""), untis=Untis("", "", "", "", settings.tz),
-        transit=Transit("https://example.invalid"), notan=Notan(),
+        transit=Transit("https://example.invalid"),
     )
 
 

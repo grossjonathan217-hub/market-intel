@@ -11,7 +11,6 @@ from .integrations.db_transport import Transit
 from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
-from .integrations.notan import Notan
 from .integrations.untis import Untis
 from .whatsapp import WhatsApp
 
@@ -26,7 +25,6 @@ class Services:
     govee: Govee
     untis: Untis
     transit: Transit
-    notan: Notan
     llm: object = None  # wird in main gesetzt (Gemini)
 
     def now(self) -> datetime:
@@ -77,5 +75,4 @@ def build_services(settings: Settings) -> Services:
         govee=Govee(settings.govee_api_key),
         untis=Untis(settings.untis_server, settings.untis_school, settings.untis_user, settings.untis_password, settings.tz),
         transit=Transit(settings.db_api_base),
-        notan=Notan(),
     )

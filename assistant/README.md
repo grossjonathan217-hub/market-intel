@@ -183,9 +183,6 @@ Schreib dem Bot auf WhatsApp:
 
 ## Noch offen
 
-- **Notan:** Noten speichert der Assistent vorerst selbst (Schnitt-Berechnung inklusive). Sobald klar
-  ist, wie man Notan erreicht (Webseite, Export, Schnittstelle), wird `app/integrations/notan.py`
-  ergänzt.
 - **Bus/Bahn:** nutzt die kostenlose Schnittstelle `db.transport.rest` (gleiche Fahrplandaten wie der
   DB Navigator). Es ist kein offizieller DB-Dienst. Fällt er aus, lässt sich `DB_API_BASE` umstellen.
 

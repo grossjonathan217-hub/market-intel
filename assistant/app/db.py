@@ -33,8 +33,7 @@ CREATE TABLE IF NOT EXISTS grades (
     weight REAL NOT NULL DEFAULT 1,
     kind TEXT,
     date TEXT,
-    note TEXT,
-    synced_notan INTEGER NOT NULL DEFAULT 0
+    note TEXT
 );
 CREATE TABLE IF NOT EXISTS seen_ids (
     id TEXT PRIMARY KEY,

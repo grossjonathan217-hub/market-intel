@@ -226,12 +226,8 @@ class ToolRunner:
         if not 1 <= g <= 6:
             return {"error": "Note muss zwischen 1 und 6 liegen"}
         gid = self.svc.store.add_grade(subject, g, float(weight or 1), kind, date or self.svc.now().date().isoformat())
-        synced = False
-        if self.svc.notan.configured:
-            synced = await self.svc.notan.sync_grade({"subject": subject, "grade": g, "weight": weight, "kind": kind})
         report = grade_report(self.svc.store.grades(subject))
-        return {"ok": True, "id": gid, "new_average": report["subjects"].get(subject.strip(), {}).get("average"),
-                "notan": "übertragen" if synced else "Notan-Anbindung noch nicht eingerichtet – nur im Assistenten gespeichert"}
+        return {"ok": True, "id": gid, "new_average": report["subjects"].get(subject.strip(), {}).get("average")}
 
     async def t_delete_grade(self, grade_id: int) -> dict:
         return {"ok": self.svc.store.delete_grade(int(grade_id))}
