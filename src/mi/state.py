@@ -41,6 +41,8 @@ def prune(st: dict) -> None:
         st[k] = {u: t for u, t in st[k].items() if parse(t) > cut}
     st["stories"] = [s for s in st["stories"] if parse(s["ts"]) > cut]
     st["opp_cooldown"] = {k: v for k, v in st["opp_cooldown"].items() if parse(v["ts"]) > cut}
+    st["opp_log"] = [x for x in st.get("opp_log", []) if parse(x["ts"]) > cut]
+    st["briefings_sent"] = {k: v for k, v in st.get("briefings_sent", {}).items() if parse(v) > cut}
 
 
 def save(st: dict) -> None:

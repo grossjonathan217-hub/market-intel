@@ -424,3 +424,81 @@ def test_fred_loader(monkeypatch):
     ser, q, errs = equities.load_fred_asset("DGS10")
     assert not errs and "1d" in ser and "FRED" in q.source
     assert ser["1d"].df["close"].notna().all() and len(ser["1d"].df) == 392
+
+
+# ------------------------------------------------------------------ Markt-Briefings
+from mi import briefing  # noqa: E402
+
+
+def ids(evs):
+    return sorted(e["id"] for e in evs)
+
+
+def test_briefing_times_winter_summer_holidays():
+    st = {}
+    # Winter: London 08:00 = 08:00 UTC, NY 09:30 = 14:30 UTC (+6 Min Wartezeit)
+    assert ids(briefing.due(CFG, st, datetime(2026, 12, 4, 8, 3, tzinfo=timezone.utc))) == ["london_open"]
+    assert briefing.due(CFG, st, datetime(2026, 12, 4, 7, 58, tzinfo=timezone.utc)) == []
+    assert briefing.due(CFG, st, datetime(2026, 12, 4, 14, 33, tzinfo=timezone.utc)) == []
+    assert ids(briefing.due(CFG, st, datetime(2026, 12, 4, 14, 37, tzinfo=timezone.utc))) == ["ny_open"]
+    assert ids(briefing.due(CFG, st, datetime(2026, 12, 4, 16, 2, tzinfo=timezone.utc))) == ["london_preclose"]
+    assert ids(briefing.due(CFG, st, datetime(2026, 12, 4, 20, 31, tzinfo=timezone.utc))) == ["ny_preclose"]
+    # Sommer (BST/EDT): London 08:00 = 07:00 UTC, NY 15:30 = 19:30 UTC
+    assert ids(briefing.due(CFG, st, datetime(2027, 6, 2, 7, 2, tzinfo=timezone.utc))) == ["london_open"]
+    assert ids(briefing.due(CFG, st, datetime(2027, 6, 2, 19, 31, tzinfo=timezone.utc))) == ["ny_preclose"]
+    # Wochenende, Feiertag, zu spät
+    assert briefing.due(CFG, st, datetime(2026, 12, 5, 8, 3, tzinfo=timezone.utc)) == []
+    assert briefing.due(CFG, st, datetime(2026, 12, 25, 8, 3, tzinfo=timezone.utc)) == []
+    assert briefing.due(CFG, st, datetime(2026, 12, 4, 8, 55, tzinfo=timezone.utc)) == []
+    # verkürzter Tag: NY schließt 24.12.2026 um 13:00 -> Briefing 12:30 NY = 17:30 UTC
+    assert ids(briefing.due(CFG, st, datetime(2026, 12, 24, 17, 32, tzinfo=timezone.utc))) == ["ny_preclose"]
+
+
+def test_briefing_sent_once_and_content(monkeypatch, env):
+    now = datetime(2026, 12, 4, 20, 32, tzinfo=timezone.utc)
+    st = {"stories": [{"title": "Nvidia wins big order", "ts": (now - timedelta(hours=2)).isoformat(),
+                       "level": "HOCH", "impact": "Positiv", "link": "https://x.test/n", "assets": ["NVDA"]}],
+          "opp_log": [{"title": "[MARKET OPPORTUNITY] – Bitcoin (BTC) – BÄRISCH",
+                       "ts": (now - timedelta(hours=1)).isoformat()}]}
+    df = make_daily(list(np.linspace(100, 120, 260)), end=now - timedelta(days=1))
+    q = prices.Quote(123.0, now - timedelta(minutes=2), "Twelve Data – ETF QQQ als Näherung", True, 2, "geöffnet")
+    ser = {"1d": prices.Series(df, "1d", "T", False)}
+    a = analysis.assess("^NDX", "Nasdaq 100", ser, q, now)
+    evs = briefing.due(CFG, st, now)
+    assert ids(evs) == ["ny_preclose"]
+    m = briefing.build(evs[0], CFG, st, [("^NDX", "Nasdaq 100", ser, q, a)], now)
+    briefing.mark_sent(st, evs[0])
+    assert briefing.due(CFG, st, now + timedelta(minutes=5)) == []
+    assert m.subject.startswith("[MARKT-BRIEFING] – New York schließt in 30 Minuten – Fr 04.12.2026")
+    t = m.text()
+    assert "Nasdaq 100 (ETF QQQ): 123,00 +2,50 % ggü. Vortagesschluss" in t and "ggü. Vortagesschluss" in t
+    assert "[HOCH] Nvidia wins big order – Positiv" in t and "Bitcoin (BTC) – BÄRISCH" in t
+    assert "GRÖSSTE BEWEGUNGEN" in t
+
+
+def test_briefing_triggers_market_run(monkeypatch, env):
+    run_with(monkeypatch, [])  # initialisieren
+    fixed = datetime(2026, 12, 4, 8, 3, tzinfo=timezone.utc)
+
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed
+
+    monkeypatch.setattr(main, "datetime", FakeDT)
+    flat = make_daily(100 + np.random.default_rng(5).normal(0, 0.2, 300), end=fixed - timedelta(days=1))
+    monkeypatch.setattr(main.equities, "td_enabled", lambda: False)
+    monkeypatch.setattr(prices, "load_yahoo_asset", lambda s: ({"1d": prices.Series(flat, "1d", "T", False)}, None, []))
+    monkeypatch.setattr(main.equities, "load_fred_asset", lambda s: ({"1d": prices.Series(flat, "1d", "T", False)}, None, []))
+    monkeypatch.setattr(prices, "load_crypto_asset", lambda p, y: ({}, None, []))
+    monkeypatch.setattr(prices, "coingecko_top", lambda n: [])
+    main.cmd_run(Args())  # news_only=True -> kein Briefing
+    assert not any("BRIEFING" in m["Subject"] for m in outbox(env))
+
+    class RArgs(Args):
+        news_only = False
+
+    main.cmd_run(RArgs())
+    main.cmd_run(RArgs())
+    br = [m for m in outbox(env) if "BRIEFING" in m["Subject"]]
+    assert len(br) == 1 and "London eröffnet" in br[0]["Subject"]

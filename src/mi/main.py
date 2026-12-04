@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import analysis, emailer, equities, llm, news, prices, scoring, state
+from . import analysis, briefing, emailer, equities, llm, news, prices, scoring, state
 from .emailer import Mail, fmt_time
 
 log = logging.getLogger("mi")
@@ -263,7 +263,8 @@ def opp_mail(a: analysis.Assessment, cfg: dict, st: dict) -> Mail:
     return Mail(f"[MARKET OPPORTUNITY] – {a.name} ({a.symbol}) – {dir_txt}", sections, kind="opportunity")
 
 
-def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run: bool) -> int:
+def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run: bool,
+               collect: list | None = None) -> int:
     s = cfg["settings"]
     now = datetime.now(timezone.utc)
     bench_df = None
@@ -315,7 +316,11 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
             a = analysis.assess(sym, name, ser, q, now, None if sym == cfg.get("benchmark") else bench_df)
         except Exception as e:  # noqa: BLE001
             log.exception("Analyse %s fehlgeschlagen: %s", sym, e)
+            if collect is not None:
+                collect.append((sym, name, ser, q, None))
             continue
+        if collect is not None:
+            collect.append((sym, name, ser, q, a))
         log.info("Analyse %-9s Richtung %+d Score %.1f Kategorien %s", sym, a.direction, a.score, a.categories)
         if not analysis.is_alert_worthy(a, s.get("opportunity_min_score", 5)):
             continue
@@ -328,8 +333,10 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
             continue
         if sent >= budget:
             break
-        if sender.send(opp_mail(a, cfg, st)):
+        m = opp_mail(a, cfg, st)
+        if sender.send(m):
             sent += 1
+            st.setdefault("opp_log", []).append({"title": m.subject, "ts": state.now_iso()})
             st["opp_cooldown"][key] = {"ts": state.now_iso(), "score": a.score}
 
     # Krypto-Marktbreite (außergewöhnliche Bewegungen außerhalb der Watchlist)
@@ -399,12 +406,19 @@ def cmd_run(args) -> int:
     if not args.market_only:
         n_news = run_news(cfg, st, sender, budget, first_run)
     n_mkt = 0
+    now = datetime.now(timezone.utc)
+    briefs = [] if args.news_only else briefing.due(cfg, st, now)
     last = st.get("last_market_run")
-    due = args.market_only or args.force_market or not last or \
-        datetime.now(timezone.utc) - state.parse(last) >= timedelta(minutes=s.get("market_interval_min", 15) - 1)
+    due = args.market_only or args.force_market or bool(briefs) or not last or \
+        now - state.parse(last) >= timedelta(minutes=s.get("market_interval_min", 15) - 1)
+    market: list = []
     if due and not args.news_only:
-        n_mkt = run_market(cfg, st, sender, max(budget - n_news, 2), first_run)
+        n_mkt = run_market(cfg, st, sender, max(budget - n_news, 2), first_run, market)
         st["last_market_run"] = state.now_iso()
+    for ev in briefs:
+        if not first_run:
+            sender.send(briefing.build(ev, cfg, st, market, datetime.now(timezone.utc)))
+        briefing.mark_sent(st, ev)
 
     for m in health_mails(st, s.get("source_failure_threshold", 6)):
         sender.send(m)

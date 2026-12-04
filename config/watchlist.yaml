@@ -23,6 +23,45 @@ settings:
   # Regel-Vorfilter: nur Meldungen ab dieser Regel-Punktzahl gehen an die KI (spart Kosten)
   llm_prefilter_score: 2
 
+# ---------------- Markt-Briefings ----------------
+# Feste Zusammenfassungen zur Eröffnung und 30 Min vor Schluss. Zeiten in Ortszeit der Börse
+# (Sommer-/Winterzeit wird automatisch berücksichtigt). Feiertage und verkürzte Tage bitte jährlich prüfen.
+briefings:
+  enabled: true
+  max_late_min: 40   # verspätete Läufe: Briefing höchstens so viele Minuten nach Termin nachholen
+  events:
+    - id: london_open
+      name: Londoner Börse (LSE) eröffnet um 08:00 Ortszeit
+      market: London
+      kind: open
+      tz: Europe/London
+      time: "08:00"
+      holidays: [2026-12-25, 2026-12-28, 2027-01-01, 2027-03-26, 2027-03-29, 2027-05-03, 2027-05-31, 2027-08-30, 2027-12-27, 2027-12-28]
+    - id: london_preclose
+      name: Londoner Börse schließt um 16:30 Ortszeit
+      market: London
+      kind: preclose
+      tz: Europe/London
+      time: "16:00"
+      holidays: [2026-12-25, 2026-12-28, 2027-01-01, 2027-03-26, 2027-03-29, 2027-05-03, 2027-05-31, 2027-08-30, 2027-12-27, 2027-12-28]
+      early_close: {2026-12-24: "12:30", 2026-12-31: "12:30", 2027-12-24: "12:30", 2027-12-31: "12:30"}
+    - id: ny_open
+      name: New Yorker Börse (NYSE/Nasdaq) eröffnet um 09:30 Ortszeit
+      market: New York
+      kind: open
+      tz: America/New_York
+      time: "09:30"
+      wait_min: 6   # erste 5-Minuten-Kerze abwarten, damit Eröffnungskurse enthalten sind
+      holidays: [2026-12-25, 2027-01-01, 2027-01-18, 2027-02-15, 2027-03-26, 2027-05-31, 2027-06-18, 2027-07-05, 2027-09-06, 2027-11-25, 2027-12-24]
+    - id: ny_preclose
+      name: New Yorker Börse schließt um 16:00 Ortszeit
+      market: New York
+      kind: preclose
+      tz: America/New_York
+      time: "15:30"
+      holidays: [2026-12-25, 2027-01-01, 2027-01-18, 2027-02-15, 2027-03-26, 2027-05-31, 2027-06-18, 2027-07-05, 2027-09-06, 2027-11-25, 2027-12-24]
+      early_close: {2026-11-27: "13:00", 2026-12-24: "13:00", 2027-11-26: "13:00"}
+
 # ---------------- Aktien ----------------
 stocks:
   - {symbol: NVDA, name: NVIDIA,    cik: "0001045810", aliases: [NVIDIA, Nvidia, Jensen Huang, Blackwell, Rubin]}

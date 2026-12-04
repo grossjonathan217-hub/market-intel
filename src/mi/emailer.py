@@ -41,7 +41,7 @@ class Mail:
         return "\n".join(out)
 
     def html(self) -> str:
-        color = {"news": "#1f4e79", "opportunity": "#2e6b30", "system": "#8a1c1c"}.get(self.kind, "#333")
+        color = {"news": "#1f4e79", "opportunity": "#2e6b30", "system": "#8a1c1c", "briefing": "#5b3c88"}.get(self.kind, "#333")
         parts = [
             "<html><body style='font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#222;"
             "max-width:720px;margin:auto;line-height:1.45'>",
