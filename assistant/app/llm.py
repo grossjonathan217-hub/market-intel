@@ -36,8 +36,16 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "Lernen und Gedächtnis:\n"
         "- Du lernst aus jedem Gespräch. Erfährst du etwas Dauerhaftes über mich (Personen und Spitznamen, "
         "Vorlieben, Gewohnheiten, Fächer, Orte, wie ich Dinge haben will) oder korrigiere ich dich, speichere es "
-        "sofort mit remember – ohne nachzufragen. Keine Passwörter oder Zugangsdaten speichern.\n"
+        "sofort mit remember – ohne nachzufragen (Tatsachen über die Welt vorher prüfen, siehe unten). "
+        "Keine Passwörter oder Zugangsdaten speichern.\n"
         "- Berücksichtige alles Gemerkte bei jeder Antwort und jeder Aktion.\n"
+        "Wissen und Recherche:\n"
+        "- Für aktuelle Ereignisse, Fakten, die sich ändern können, oder wenn du dir nicht sicher bist: "
+        "nutze web_search, statt zu raten. Nenne bei recherchierten Fakten kurz die Quelle.\n"
+        "- Korrigiere ich dich bei einer Tatsache über die Welt (Daten, Ereignisse, Zahlen, Wissen), übernimm "
+        "das NICHT einfach: prüfe es zuerst mit web_search. Stimmt meine Korrektur, bestätige sie und merke sie "
+        "dir. Stimmt sie nicht, sag mir freundlich, was die Quellen sagen. Nur bei Dingen über mich persönlich "
+        "(Namen, Vorlieben, Pläne), die man nicht nachschlagen kann, glaubst du mir direkt.\n"
         "Sorgfalt:\n"
         "- Prüfe dich vor jeder Antwort selbst: Stimmen Datum, Wochentag, Uhrzeit, Kalender und Inhalt? Vergleiche "
         "die Rückgabe der Funktion (z. B. 'date' und 'weekday') mit dem, was ich gemeint habe.\n"
@@ -72,11 +80,7 @@ class Gemini:
         self.api_key, self.model, self.tools = api_key, model, tools
         self.client = client or httpx.AsyncClient(timeout=60)
 
-    async def _generate(self, contents: list[dict], system: str, with_tools: bool = True) -> dict:
-        body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
-                      "generationConfig": {"temperature": 0.4}}
-        if with_tools:
-            body["tools"] = [{"functionDeclarations": DECLARATIONS}]
+    async def _post(self, body: dict) -> dict:
         r = await self.client.post(API.format(model=self.model), json=body,
                                    headers={"x-goog-api-key": self.api_key})
         if r.status_code == 404:
@@ -103,6 +107,34 @@ class Gemini:
                                    "Bitte neu eintragen: einrichten.sh gemini")
             raise RuntimeError(f"Gemini-Fehler {r.status_code}: {msg}")
         return r.json()
+
+    async def _generate(self, contents: list[dict], system: str, with_tools: bool = True) -> dict:
+        body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
+                      "generationConfig": {"temperature": 0.4}}
+        if with_tools:
+            body["tools"] = [{"functionDeclarations": DECLARATIONS}]
+        return await self._post(body)
+
+    async def search(self, query: str) -> dict:
+        """Websuche über Google (Gemini-Grounding). Liefert Antwort + Quellen."""
+        if not self.api_key:
+            raise RuntimeError("Gemini ist noch nicht eingerichtet")
+        data = await self._post({
+            "contents": [{"role": "user", "parts": [{"text": (
+                "Recherchiere im Internet und antworte sachlich auf Deutsch. Nenne nur, was die Quellen belegen; "
+                "wenn sich Quellen widersprechen oder nichts zu finden ist, sag das.\n\nFrage: " + query)}]}],
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"temperature": 0.2},
+        })
+        cand = (data.get("candidates") or [{}])[0]
+        parts = cand.get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        sources = []
+        for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) or []:
+            web = ch.get("web") or {}
+            if web.get("uri"):
+                sources.append({"title": web.get("title", ""), "url": web["uri"]})
+        return {"answer": text or "Keine Ergebnisse gefunden.", "sources": sources[:5]}
 
     async def chat(self, history: list[dict], message: str, now: datetime) -> str:
         if not self.api_key:

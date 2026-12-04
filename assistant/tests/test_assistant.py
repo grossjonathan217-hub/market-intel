@@ -494,3 +494,29 @@ def test_seed_memories_owner_name(svc):
     seed_memories(svc)
     texts = " ".join(m["text"] for m in svc.store.memories())
     assert "Jonathan" in texts and "Jonny" in texts and "ANDERE Person" in texts
+
+
+async def test_web_search_tool_returns_answer_and_sources(svc):
+    import httpx as _h
+    from app.llm import Gemini
+    from app.tools import ToolRunner
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return _h.Response(200, json={"candidates": [{
+            "content": {"parts": [{"text": "Berlin ist die Hauptstadt."}]},
+            "groundingMetadata": {"groundingChunks": [{"web": {"uri": "https://de.wikipedia.org/wiki/Berlin",
+                                                               "title": "wikipedia.org"}}]}}]})
+
+    tr = ToolRunner(svc)
+    svc.llm = Gemini("k", "m", tr, _h.AsyncClient(transport=_h.MockTransport(handler)))
+    res = await tr.run("web_search", {"query": "Hauptstadt Deutschland"})
+    assert res["answer"].startswith("Berlin") and res["sources"][0]["url"].startswith("https://de.wikipedia")
+    assert bodies[-1]["tools"] == [{"google_search": {}}]
+
+
+def test_prompt_requires_checking_corrections(svc):
+    from app.llm import system_prompt
+    p = system_prompt(svc.now())
+    assert "web_search" in p and "NICHT einfach" in p

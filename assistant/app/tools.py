@@ -84,6 +84,9 @@ DECLARATIONS = [
      "parameters": _obj({"done": B}, ["done"])},
     {"name": "get_news", "description": "Aktuelle wichtige Nachrichten (Tagesschau)."},
     {"name": "market_status", "description": "Ist die New Yorker Börse heute/gerade offen?"},
+    {"name": "web_search", "description": "Im Internet recherchieren (Google). Für aktuelle Infos und um Fakten "
+                                          "oder Korrekturen zu überprüfen. Liefert Antwort und Quellen.",
+     "parameters": _obj({"query": {**S, "description": "Suchfrage, möglichst konkret"}}, ["query"])},
     {"name": "remember", "description": "Etwas dauerhaft merken: Fakten über mich, Personen, Vorlieben, Gewohnheiten, "
                                         "Korrekturen. Kurz und eindeutig formulieren.",
      "parameters": _obj({"fact": S}, ["fact"])},
@@ -264,6 +267,11 @@ class ToolRunner:
 
     async def t_get_news(self) -> dict:
         return {"headlines": await news.headlines()}
+
+    async def t_web_search(self, query: str) -> dict:
+        if self.svc.llm is None:
+            return {"error": "Websuche nicht verfügbar"}
+        return await self.svc.llm.search(query)
 
     async def t_remember(self, fact: str) -> dict:
         return {"ok": True, "id": self.svc.store.add_memory(fact)}
