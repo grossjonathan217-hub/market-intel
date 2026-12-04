@@ -486,3 +486,10 @@ def test_seed_memories_only_once(svc):
     svc.store.delete_memory(mems[0]["id"])
     seed_memories(svc)  # gelöschte Fakten kommen nicht zurück
     assert not any("Joana" in m["text"] for m in svc.store.memories())
+
+
+def test_seed_memories_owner_name(svc):
+    from app.main import seed_memories
+    seed_memories(svc)
+    texts = " ".join(m["text"] for m in svc.store.memories())
+    assert "Jonathan" in texts and "Jonny" in texts and "ANDERE Person" in texts

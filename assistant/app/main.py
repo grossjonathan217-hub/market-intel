@@ -92,6 +92,8 @@ Mit Zustimmung des Besitzers greift der Assistent auf dessen Kalender, E-Mails, 
 
 SEED_MEMORIES = [
     "Joey wird auch Joana genannt – beide Namen meinen dieselbe Person (Kalender 'Joey').",
+    "Ich selbst (dein Besitzer, mit dem du chattest) heiße Jonathan, Spitzname Jonny. "
+    "Joey/Joana ist eine ANDERE Person, nicht ich – nie verwechseln.",
 ]
 
 
