@@ -671,6 +671,30 @@ def cmd_analyze(args) -> int:
     return 0 if sender.send(m) else 1
 
 
+def cmd_loop(args) -> int:
+    """Läuft args.minutes lang und startet alle args.every Minuten einen normalen Lauf.
+
+    GitHub startet geplante Workflows oft nur sporadisch; ein länger laufender Job mit eigenem
+    Takt ist deutlich zuverlässiger. Der Zustand wird nach jedem Durchgang gespeichert."""
+    every = args.every * 60
+    end = time.time() + args.minutes * 60
+    rc = 0
+    while True:
+        prices.reset_breakers()
+        try:
+            r = cmd_run(argparse.Namespace(news_only=False, market_only=False, force_market=False))
+            ping_healthcheck("" if r == 0 else "/fail")
+        except Exception:  # noqa: BLE001
+            log.exception("Durchgang fehlgeschlagen – nächster Versuch im nächsten Takt")
+            ping_healthcheck("/fail")
+            rc = 1
+        nxt = (time.time() // every + 1) * every  # nächste volle 5 Minuten
+        if nxt + 4 * 60 > end:  # ein Durchgang dauert bis ca. 4 Minuten
+            log.info("Schleife beendet (Zeitfenster erreicht)")
+            return rc
+        time.sleep(nxt - time.time())
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="mi")
@@ -679,14 +703,19 @@ def main(argv=None) -> int:
     r.add_argument("--news-only", action="store_true")
     r.add_argument("--market-only", action="store_true")
     r.add_argument("--force-market", action="store_true")
+    lp = sub.add_parser("loop")
+    lp.add_argument("--minutes", type=float, default=55)
+    lp.add_argument("--every", type=float, default=5)
     sub.add_parser("test-email")
     sub.add_parser("test-ai")
     an = sub.add_parser("analyze")
     an.add_argument("asset", nargs="*")
     args = p.parse_args(argv)
     try:
-        rc = {"run": cmd_run, "test-email": cmd_test_email, "test-ai": cmd_test_ai, "analyze": cmd_analyze}[args.cmd](args)
-        ping_healthcheck("" if rc == 0 else "/fail")
+        rc = {"run": cmd_run, "test-email": cmd_test_email, "test-ai": cmd_test_ai, "analyze": cmd_analyze,
+              "loop": cmd_loop}[args.cmd](args)
+        if args.cmd != "loop":
+            ping_healthcheck("" if rc == 0 else "/fail")
         return rc
     except Exception:
         ping_healthcheck("/fail")

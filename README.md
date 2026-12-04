@@ -171,3 +171,9 @@ technische Tendenz (keine Prognose) und die Marken, die das bullische bzw. bäri
 Einstellbar im Abschnitt `digest` in `config/watchlist.yaml` (Abstand, `hours: always`, Krypto dazu, `enabled: false`).
 Zusätzliche Twelve-Data-Abrufe entstehen dadurch nicht: der Überblick nutzt die Daten der ohnehin laufenden Analyse.
 Einzelanalyse auf Anfrage: Workflow manuell starten mit `analyze Gold` (oder `analyze NVIDIA` usw.).
+
+## Zuverlässiger Takt
+GitHub startet geplante Workflows oft nur sporadisch (teils nur alle 30–60 Minuten). Darum läuft jeder geplante
+Start ca. 5,5 Stunden und prüft darin selbst alle 5 Minuten (`python -m mi loop`). Kommt währenddessen ein neuer
+geplanter Start, wartet er und übernimmt direkt danach. Der Zustand wird etwa stündlich gesichert.
+Manuelle Befehle (`test-email`, `test-ai`, `analyze …`) laufen sofort, ohne auf die Überwachung zu warten.
