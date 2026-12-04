@@ -332,3 +332,12 @@ def test_same_story_different_headlines_bundled(monkeypatch, env):
     run_with(monkeypatch, [item("Congress embraces oversight of Nvidia after Huang testifies", publisher="Reuters",
                                 link="https://x.test/h3")])
     assert len(outbox(env)) == 2  # Start-Mail + genau eine Story-Mail
+
+
+def test_run_skipped_without_email_config(monkeypatch, env):
+    monkeypatch.delenv("DRY_RUN")
+    for k in ("SMTP_HOST", "SMTP_USER", "ALERT_TO"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(news, "collect", lambda cfg: (_ for _ in ()).throw(AssertionError("darf nicht laufen")))
+    assert main.cmd_run(Args()) == 0
+    assert not (env / "state.json").exists() and not outbox(env)

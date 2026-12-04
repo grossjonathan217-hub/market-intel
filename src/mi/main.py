@@ -368,9 +368,13 @@ def ping_healthcheck(suffix: str = "") -> None:
 def cmd_run(args) -> int:
     cfg = load_cfg()
     s = cfg["settings"]
+    sender = emailer.Sender()
+    if sender.dry and os.environ.get("DRY_RUN", "") != "1":
+        # Noch keine Zugangsdaten hinterlegt: nichts tun, damit kein Zustand ohne Versand entsteht
+        log.warning("E-Mail nicht konfiguriert (Secrets SMTP_HOST/SMTP_USER/ALERT_TO fehlen) – Lauf übersprungen")
+        return 0
     st = state.load()
     first_run = not st.get("initialized")
-    sender = emailer.Sender()
     budget = s.get("max_emails_per_run", 12)
     st["runs"] = st.get("runs", 0) + 1
     if first_run:
