@@ -45,7 +45,15 @@ class Gemini:
                                    headers={"x-goog-api-key": self.api_key})
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
-        r.raise_for_status()
+        if r.status_code >= 400:
+            try:
+                msg = r.json().get("error", {}).get("message", "")
+            except ValueError:
+                msg = r.text[:300]
+            if "API key" in msg or r.status_code in (401, 403):
+                raise RuntimeError(f"Gemini lehnt den API-Schlüssel ab ({msg or r.status_code}). "
+                                   "Bitte neu eintragen: einrichten.sh gemini")
+            raise RuntimeError(f"Gemini-Fehler {r.status_code}: {msg}")
         return r.json()
 
     async def chat(self, history: list[dict], message: str, now: datetime) -> str:

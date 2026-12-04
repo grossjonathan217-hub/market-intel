@@ -45,7 +45,7 @@ DECLARATIONS = [
                          "location": S, "notes": S}, ["title", "date"])},
     {"name": "add_todo", "description": "Neues To-do speichern.",
      "parameters": _obj({"text": S, "due": {**S, "description": "YYYY-MM-DD optional"}}, ["text"])},
-    {"name": "list_todos", "description": "Offene To-dos auflisten.", "parameters": _obj({})},
+    {"name": "list_todos", "description": "Offene To-dos auflisten."},
     {"name": "complete_todo", "description": "To-do als erledigt markieren (ID aus list_todos).",
      "parameters": _obj({"todo_id": I}, ["todo_id"])},
     {"name": "get_emails", "description": "Gmail lesen: ungelesene Mails oder Suche im Gmail-Suchformat.",
@@ -60,7 +60,7 @@ DECLARATIONS = [
                          "time": {**S, "description": "HH:MM, Standard jetzt"},
                          "arrive_by": {**B, "description": "true = Ankunftszeit statt Abfahrtszeit"}},
                         ["destination"])},
-    {"name": "list_lights", "description": "Govee-Lampen auflisten.", "parameters": _obj({})},
+    {"name": "list_lights", "description": "Govee-Lampen auflisten."},
     {"name": "control_lights", "description": "Govee-Licht steuern: an/aus, Helligkeit, Farbe.",
      "parameters": _obj({"device": {**S, "description": "Lampenname oder leer für alle"},
                          "power": {**B, "description": "true = an, false = aus"},
@@ -80,8 +80,8 @@ DECLARATIONS = [
      "parameters": _obj({"grade_id": I}, ["grade_id"])},
     {"name": "kitchen_duty_answer", "description": "Antwort auf Küchendienst-Frage: erledigt ja/nein.",
      "parameters": _obj({"done": B}, ["done"])},
-    {"name": "get_news", "description": "Aktuelle wichtige Nachrichten (Tagesschau).", "parameters": _obj({})},
-    {"name": "market_status", "description": "Ist die New Yorker Börse heute/gerade offen?", "parameters": _obj({})},
+    {"name": "get_news", "description": "Aktuelle wichtige Nachrichten (Tagesschau)."},
+    {"name": "market_status", "description": "Ist die New Yorker Börse heute/gerade offen?"},
 ]
 
 

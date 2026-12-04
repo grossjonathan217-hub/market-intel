@@ -390,3 +390,14 @@ async def test_telegram_markdown_fallback_and_buttons(svc, settings):
     assert await svc.wa.send_buttons("Küchendienst erledigt?", ["Ja", "Nein"])
     kb = calls[-1]["reply_markup"]["keyboard"][0]
     assert [b["text"] for b in kb] == ["Ja", "Nein"]
+
+
+def test_declarations_valid_for_gemini():
+    """Gemini lehnt OBJECT-Parameter mit leeren 'properties' ab (400 Bad Request)."""
+    from app.tools import DECLARATIONS
+    for d in DECLARATIONS:
+        p = d.get("parameters")
+        if p is not None:
+            assert p.get("properties"), d["name"]
+            for r in p.get("required", []):
+                assert r in p["properties"], (d["name"], r)
