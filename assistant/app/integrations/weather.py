@@ -1,0 +1,113 @@
+"""Wetter von Open-Meteo (kostenlos, ohne Anmeldung, ohne Schlüssel)."""
+from __future__ import annotations
+
+from datetime import date
+
+import httpx
+
+GEO = "https://geocoding-api.open-meteo.com/v1/search"
+FORECAST = "https://api.open-meteo.com/v1/forecast"
+
+WMO = {
+    0: ("klar", "☀️"), 1: ("überwiegend klar", "🌤️"), 2: ("teils bewölkt", "⛅"), 3: ("bedeckt", "☁️"),
+    45: ("Nebel", "🌫️"), 48: ("Reifnebel", "🌫️"),
+    51: ("leichter Nieselregen", "🌦️"), 53: ("Nieselregen", "🌦️"), 55: ("starker Nieselregen", "🌧️"),
+    56: ("gefrierender Niesel", "🧊"), 57: ("gefrierender Niesel", "🧊"),
+    61: ("leichter Regen", "🌦️"), 63: ("Regen", "🌧️"), 65: ("starker Regen", "🌧️"),
+    66: ("gefrierender Regen", "🧊"), 67: ("gefrierender Regen", "🧊"),
+    71: ("leichter Schneefall", "🌨️"), 73: ("Schneefall", "🌨️"), 75: ("starker Schneefall", "❄️"),
+    77: ("Schneegriesel", "🌨️"), 80: ("Regenschauer", "🌦️"), 81: ("Regenschauer", "🌧️"),
+    82: ("heftige Schauer", "⛈️"), 85: ("Schneeschauer", "🌨️"), 86: ("starke Schneeschauer", "❄️"),
+    95: ("Gewitter", "⛈️"), 96: ("Gewitter mit Hagel", "⛈️"), 99: ("Gewitter mit Hagel", "⛈️"),
+}
+SNOW = {71, 73, 75, 77, 85, 86}
+ICE = {56, 57, 66, 67}
+
+
+def tips(day: dict) -> list[str]:
+    """Praktische Tipps für einen Tag (Schirm, Jacke, Glätte …)."""
+    out = []
+    prob, rain, code = day.get("rain_prob") or 0, day.get("rain_mm") or 0, day.get("code")
+    tmin, tmax = day.get("tmin"), day.get("tmax")
+    if code in SNOW:
+        out.append("Schnee ❄️ – warme, rutschfeste Schuhe")
+    elif prob >= 60 or rain >= 2:
+        out.append("Nimm einen Schirm mit ☔")
+    elif prob >= 30:
+        out.append("Vielleicht einen Schirm einpacken 🌂")
+    if code in ICE or (tmin is not None and tmin <= 0 and (prob >= 40 or rain > 0)):
+        out.append("Glättegefahr – vorsichtig auf dem Weg 🧊")
+    if tmax is not None:
+        if tmax <= 2:
+            out.append("Richtig kalt – Mütze, Schal & Handschuhe 🧤")
+        elif tmax < 8:
+            out.append("Warme Jacke anziehen 🧥")
+        elif tmax < 15:
+            out.append("Jacke mitnehmen")
+        elif tmax >= 28:
+            out.append("Heiß – viel trinken 💧")
+    if (day.get("uv") or 0) >= 6:
+        out.append("Sonnencreme nicht vergessen 🧴")
+    if (day.get("wind") or 0) >= 50:
+        out.append("Starker Wind 💨")
+    return out
+
+
+def format_day(day: dict, label: str = "Heute", with_tips: bool = True) -> str:
+    text, icon = WMO.get(day.get("code"), ("", "🌡️"))
+    line = (f"{icon} *{label}:* {text}, {round(day['tmin'])}° bis {round(day['tmax'])}°C, "
+            f"Regen {day.get('rain_prob') or 0} %")
+    t = tips(day) if with_tips else []
+    return line + (("\n💡 " + " · ".join(t)) if t else "")
+
+
+def parse_forecast(data: dict) -> list[dict]:
+    d = data.get("daily", {})
+    days = []
+    for i, day in enumerate(d.get("time", [])):
+        def g(k):
+            v = d.get(k)
+            return v[i] if v and i < len(v) else None
+        days.append({"date": date.fromisoformat(day), "code": g("weather_code"), "tmin": g("temperature_2m_min"),
+                     "tmax": g("temperature_2m_max"), "rain_prob": g("precipitation_probability_max"),
+                     "rain_mm": g("precipitation_sum"), "wind": g("wind_speed_10m_max"), "uv": g("uv_index_max"),
+                     "sunrise": g("sunrise"), "sunset": g("sunset")})
+    return days
+
+
+class Weather:
+    def __init__(self, city: str, tz_name: str, store=None, client: httpx.AsyncClient | None = None):
+        self.city, self.tz_name, self.store = city, tz_name, store
+        self.client = client or httpx.AsyncClient(timeout=15)
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.city)
+
+    async def locate(self, city: str | None = None) -> dict:
+        city = (city or self.city).strip()
+        if not city:
+            raise RuntimeError("Kein Ort eingerichtet (HOME_CITY) – nenn mir eine Stadt.")
+        key = f"geo:{city.lower()}"
+        if self.store is not None and (cached := self.store.get(key)):
+            return cached
+        r = await self.client.get(GEO, params={"name": city, "count": 1, "language": "de"})
+        r.raise_for_status()
+        res = (r.json().get("results") or [])
+        if not res:
+            raise ValueError(f"Ort '{city}' nicht gefunden")
+        loc = {"lat": res[0]["latitude"], "lon": res[0]["longitude"], "name": res[0].get("name", city)}
+        if self.store is not None:
+            self.store.set(key, loc)
+        return loc
+
+    async def forecast(self, city: str | None = None, days: int = 3) -> tuple[str, list[dict]]:
+        loc = await self.locate(city)
+        r = await self.client.get(FORECAST, params={
+            "latitude": loc["lat"], "longitude": loc["lon"], "timezone": self.tz_name,
+            "forecast_days": max(1, min(int(days), 7)),
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
+                     "precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
+        })
+        r.raise_for_status()
+        return loc["name"], parse_forecast(r.json())

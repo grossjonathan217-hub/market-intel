@@ -49,6 +49,8 @@ class Settings:
     # Gemini
     gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+    gemini_tts_model: str = field(default_factory=lambda: _env("GEMINI_TTS_MODEL", "gemini-3.1-flash-tts-preview"))
+    gemini_tts_voice: str = field(default_factory=lambda: _env("GEMINI_TTS_VOICE", "Kore"))
 
     # iCloud-Kalender (CalDAV, app-spezifisches Passwort)
     icloud_user: str = field(default_factory=lambda: _env("ICLOUD_USER"))
@@ -79,6 +81,13 @@ class Settings:
     # DB / Busverbindungen
     db_api_base: str = field(default_factory=lambda: _env("DB_API_BASE", "https://v6.db.transport.rest"))
     home_stop: str = field(default_factory=lambda: _env("HOME_STOP"))
+    school_stop: str = field(default_factory=lambda: _env("SCHOOL_STOP"))
+    bus_buffer_min: int = field(default_factory=lambda: int(_env("BUS_BUFFER_MIN", "10")))
+    bus_delay_alert_min: int = field(default_factory=lambda: int(_env("BUS_DELAY_ALERT_MIN", "3")))
+    leave_notice_min: int = field(default_factory=lambda: int(_env("LEAVE_NOTICE_MIN", "10")))
+
+    # Wetter (Open-Meteo, kostenlos, ohne Schlüssel)
+    home_city: str = field(default_factory=lambda: _env("HOME_CITY"))
 
     # Zeitplan
     morning_brief_time: str = field(default_factory=lambda: _env("MORNING_BRIEF_TIME", "06:45"))
@@ -89,6 +98,17 @@ class Settings:
     kitchen_stop: str = field(default_factory=lambda: _env("KITCHEN_STOP", "22:30"))
     event_reminder_minutes: int = field(default_factory=lambda: int(_env("EVENT_REMINDER_MINUTES", "60")))
     market_reminder_minutes_before: int = field(default_factory=lambda: int(_env("MARKET_REMINDER_MINUTES_BEFORE", "0")))
+    market_report: bool = field(default_factory=lambda: _env("MARKET_REPORT", "true").lower() in ("1", "true", "ja"))
+    evening_brief_time: str = field(default_factory=lambda: _env("EVENING_BRIEF_TIME", "21:00"))
+    weekly_preview_time: str = field(default_factory=lambda: _env("WEEKLY_PREVIEW_TIME", "18:00"))
+    health_check_time: str = field(default_factory=lambda: _env("HEALTH_CHECK_TIME", "06:15"))
+    study_time: str = field(default_factory=lambda: _env("STUDY_TIME", "16:00"))
+
+    # To-do-Erinnerungen: alle X Minuten nachhaken, bis du „erledigt“ sagst
+    todo_nag_minutes: int = field(default_factory=lambda: int(_env("TODO_NAG_MINUTES", "30")))
+    todo_snooze_minutes: int = field(default_factory=lambda: int(_env("TODO_SNOOZE_MINUTES", "60")))
+    todo_nag_start: str = field(default_factory=lambda: _env("TODO_NAG_START", "07:00"))
+    todo_nag_end: str = field(default_factory=lambda: _env("TODO_NAG_END", "22:00"))
 
     @property
     def base_url(self) -> str:

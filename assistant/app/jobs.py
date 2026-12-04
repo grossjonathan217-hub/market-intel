@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import kitchen, market
+from . import kitchen, lights, market, reminders, routines, voice
 from .integrations import news
 from .integrations.icloud_calendar import format_event
 from .integrations.untis import format_day, school_span
@@ -43,6 +43,17 @@ async def morning_brief(svc: Services, now: datetime | None = None) -> str:
         lines.append("\n🏫 *Stundenplan heute:*")
         lines.append(format_day(lessons))
 
+    try:
+        plan = await routines.plan_bus(svc, now.date())
+        if plan:
+            lines.append(routines.bus_text(plan))
+    except Exception:  # noqa: BLE001
+        log.exception("Busplanung fehlgeschlagen")
+
+    w = await routines.weather_line(svc, now.date(), "Wetter heute")
+    if w:
+        lines.append("\n" + w)
+
     if kitchen.is_kitchen_day(svc, now):
         lines.append(f"\n🍽️ Heute hast du *Küchendienst*. Ich frage um {svc.settings.kitchen_first_ask} Uhr nach.")
 
@@ -50,8 +61,18 @@ async def morning_brief(svc: Services, now: datetime | None = None) -> str:
         lines.append("📈 NYSE öffnet heute um 15:30 Uhr.")
 
     todos = svc.store.open_todos()
-    if todos:
-        lines.append(f"✅ Du hast {len(todos)} offene To-do{'s' if len(todos) != 1 else ''} – frag mich danach.")
+    today_iso = now.date().isoformat()
+    due = [t for t in todos if t.get("remind_date") and t["remind_date"] <= today_iso]
+    if due:
+        lines.append("\n✅ *Heute zu erledigen:*")
+        lines += [f"• {t['text']}" + (f" ({t['due_time']})" if t.get("due_time") else "") for t in due]
+    rest = len(todos) - len(due)
+    if rest > 0:
+        lines.append(f"📋 Dazu {rest} weitere{'s' if rest == 1 else ''} To-do{'s' if rest != 1 else ''} ohne Termin.")
+
+    cds = await routines.countdown_lines(svc, now.date())
+    if cds:
+        lines.append("\n" + "\n".join(cds))
     return "\n".join(lines)
 
 
@@ -70,7 +91,10 @@ async def gw_news(svc: Services, now: datetime | None = None) -> str | None:
 
 async def job_morning(svc: Services) -> None:
     now = svc.now()
-    await svc.wa.send(await morning_brief(svc, now))
+    text = await morning_brief(svc, now)
+    await svc.wa.send(text)
+    if voice.settings(svc).get("morning"):
+        await voice.send_spoken(svc, text)
     lessons = await svc.lessons(now.date())
     if has_gw(svc, lessons):
         text = await gw_news(svc, now)
@@ -115,14 +139,15 @@ async def job_event_reminders(svc: Services, now: datetime | None = None) -> Non
 
 
 async def job_refresh_untis(svc: Services) -> None:
-    today = svc.now().date()
-    for i in range(2):
-        await svc.lessons(today + timedelta(days=i), use_cache=False)
+    """Holt den Stundenplan neu und meldet Ausfälle/Vertretungen/Raumänderungen."""
+    await routines.job_untis_changes(svc)
 
 
 async def focus_state(svc: Services, now: datetime | None = None) -> dict:
     """Soll gerade 'Nicht stören' an sein? (Schulzeit laut Untis ± Puffer)"""
     now = now or svc.now()
+    if lights.pomodoro_focus_active(svc, now):
+        return {"dnd": True, "reason": "Fokus-Timer läuft", "school_today": None}
     lessons = await svc.lessons(now.date())
     if lessons is None:
         return {"dnd": False, "reason": "Untis nicht eingerichtet", "school_today": None}
@@ -167,10 +192,44 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     sch.add_job(job_market_open, CronTrigger(day_of_week="mon-fri", hour=open_ny.hour, minute=open_ny.minute,
                                              timezone=market.NY), id="market", **common)
 
-    async def kitchen_tick(svc_: Services) -> None:
-        await kitchen.tick(svc_, svc_.now())
-
-    sch.add_job(kitchen_tick, CronTrigger(minute="*", timezone=tz), id="kitchen", **common)
+    sch.add_job(minute_tick, CronTrigger(minute="*", timezone=tz), id="minute", **common)
     sch.add_job(job_event_reminders, CronTrigger(minute="*/5", timezone=tz), id="event_reminders", **common)
-    sch.add_job(job_refresh_untis, CronTrigger(hour="5-18", minute="10,40", timezone=tz), id="untis", **common)
+    sch.add_job(job_refresh_untis, CronTrigger(hour="5-21", minute="10,40", timezone=tz), id="untis", **common)
+
+    def at(value: str):
+        t_ = s.t(value)
+        return {"hour": t_.hour, "minute": t_.minute, "timezone": tz}
+
+    sch.add_job(send_job(routines.evening_brief), CronTrigger(**at(s.evening_brief_time)), id="evening", **common)
+    sch.add_job(send_job(routines.weekly_preview), CronTrigger(day_of_week="sun", **at(s.weekly_preview_time)),
+                id="weekly", **common)
+    sch.add_job(routines.job_health, CronTrigger(**at(s.health_check_time)), id="health", **common)
+    sch.add_job(routines.job_birthdays, CronTrigger(hour=9, minute=0, timezone=tz), id="birthdays", **common)
+    sch.add_job(routines.job_bus_watch, CronTrigger(hour="5-9", minute="*/5", timezone=tz), id="bus", **common)
+    sch.add_job(routines.job_leave_reminders, CronTrigger(minute="*/15", timezone=tz), id="leave", **common)
+    sch.add_job(routines.job_training_followup, CronTrigger(minute="*/10", timezone=tz), id="training", **common)
+    sch.add_job(routines.job_price_alerts, CronTrigger(day_of_week="mon-fri", hour="8-22", minute="*/10",
+                                                       timezone=tz), id="price_alerts", **common)
+    sch.add_job(routines.job_market_report, CronTrigger(day_of_week="mon-fri", hour=16, minute=10,
+                                                        timezone=market.NY), id="market_report", **common)
+    sch.add_job(routines.job_wishlist_prices, CronTrigger(hour=11, minute=20, timezone=tz), id="wishlist", **common)
     return sch
+
+
+def send_job(builder):
+    """Macht aus einer Text-Funktion (svc -> str) einen Job, der den Text schickt."""
+    async def job(svc: Services) -> None:
+        text = await builder(svc)
+        if text:
+            await svc.wa.send(text)
+    job.__name__ = f"send_{builder.__name__}"
+    return job
+
+
+async def minute_tick(svc: Services) -> None:
+    now = svc.now()
+    for name, fn in (("Küchendienst", kitchen.tick), ("Erinnerungen", reminders.tick), ("Licht", lights.tick)):
+        try:
+            await fn(svc, now)
+        except Exception:  # noqa: BLE001
+            log.exception("%s-Takt fehlgeschlagen", name)

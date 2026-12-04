@@ -5,15 +5,17 @@ import asyncio
 import hmac
 import logging
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
-from . import kitchen
+from . import kitchen, lights, reminders, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini
 from .services import Services, build_services
+from .status import check_all, format_status
 from .telegram import Telegram, parse_update
 from .tools import ToolRunner
 from .whatsapp import parse_incoming, parse_statuses, verify_signature
@@ -24,16 +26,17 @@ logging.getLogger("apscheduler").setLevel(logging.WARNING)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # keine Schlüssel/URLs im Log
 
 HELP = (
-    "👋 Ich bin dein Assistent. Beispiele:\n"
-    "• _Was steht diese Woche an?_\n"
-    "• _Am 20.12. schreibe ich eine Mathe-Arbeit_\n"
-    "• _Neues To-do: Buch zurückgeben_ / _Welche To-dos sind offen?_\n"
-    "• _Hab ich neue Mails?_\n"
-    "• _Wann fährt der nächste Bus zum Hauptbahnhof?_\n"
-    "• _Mach das Licht blau_ / _Licht aus_\n"
-    "• _Was hab ich morgen in der Schule?_\n"
-    "• _Wie ist mein Notenschnitt?_ / _Trag eine 2 in Englisch ein_\n"
-    "• _Merk dir: …_ / _Was weißt du über mich?_"
+    "👋 Ich bin dein Assistent. Du kannst mir schreiben, *Sprachnachrichten* oder *Fotos* schicken. Beispiele:\n"
+    "📅 _Was steht diese Woche an?_ · _Am 20.12. schreibe ich eine Mathe-Arbeit_ (inkl. Lernplan)\n"
+    "✅ _Neues To-do: Buch zurückgeben um 17 Uhr_ (ich hake alle 30 Min nach – „keine Zeit“ = 1 Std Ruhe)\n"
+    "⏰ _Erinnere mich in 2 Stunden an die Wäsche_ · _Jeden Sonntag 18 Uhr: Tasche packen_\n"
+    "📝 _Hausaufgabe Mathe S. 45 Nr. 3_ · _Frag mich Englisch Unit 3 ab_ · _Was brauche ich in Mathe für eine 2?_\n"
+    "📸 Foto vom Klausurplan → ich trage alles ein\n"
+    "🌦️ _Wie wird das Wetter?_ · 🚌 _Wann muss ich los, um 15 Uhr am Bahnhof zu sein?_\n"
+    "💡 _Lernmodus_ · _Gute Nacht_ · _Wecklicht um 6:30_ · _Starte einen Fokus-Timer_\n"
+    "📈 _Sag Bescheid, wenn Apple unter 200 fällt_ · _Wie lief die Börse?_\n"
+    "🔥 _Neue Gewohnheit: Lesen, Erinnerung 20 Uhr_ · _Notiz: Filmidee …_ · _Milch auf die Einkaufsliste_\n"
+    "🧠 _Merk dir: …_ / _Was weißt du über mich?_ · 🩺 /status"
 )
 
 
@@ -42,33 +45,73 @@ class Assistant:
         self.svc = svc
         self.lock = asyncio.Lock()
 
-    async def handle(self, text: str | None) -> str:
+    async def handle(self, text: str | None, attachments: list[dict] | None = None) -> str:
         svc = self.svc
-        if not text:
-            return "Ich verstehe bisher nur Textnachrichten 🙂"
-        if text.strip().lower() in ("hilfe", "/hilfe", "help", "?"):
+        if not text and not attachments:
+            return "Diese Art Nachricht kann ich leider noch nicht lesen 🙂 (Text, Sprachnachrichten, Fotos und PDFs gehen.)"
+        cmd = (text or "").strip().lower()
+        if cmd in ("hilfe", "/hilfe", "help", "?"):
             return HELP
+        if cmd in ("/status", "status", "selbsttest"):
+            return format_status(await check_all(svc))
         now = svc.now()
-        # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
-        if kitchen.awaiting_answer(svc, now):
-            decision = kitchen.classify(text)
-            if decision is not None:
-                return kitchen.answer(svc, now, decision)
+        if text and not attachments:
+            # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
+            if kitchen.awaiting_answer(svc, now):
+                decision = kitchen.classify(text)
+                if decision is not None:
+                    return kitchen.answer(svc, now, decision)
+            quick = reminders.quick_answer(svc, text, now)
+            if quick:
+                return quick
         try:
-            reply = await svc.llm.chat(svc.store.history(30), text, now)
+            history = svc.store.history(30)
+            if attachments:
+                reply = await svc.llm.chat(history, text or "", now, attachments)
+            else:
+                reply = await svc.llm.chat(history, text, now)
         except Exception as e:  # noqa: BLE001
             log.exception("Gemini-Fehler")
             return f"⚠️ Da ist etwas schiefgelaufen: {e}"
         return reply
 
+    async def _media(self, msg: dict) -> tuple[str | None, list[dict], bool, str | None]:
+        """Lädt Sprachnachricht/Foto/PDF. Gibt (Text, Anhänge, war_sprache, Fehlertext) zurück."""
+        svc, kind = self.svc, msg.get("type")
+        if kind not in ("voice", "photo", "document") or not hasattr(svc.wa, "download"):
+            return msg.get("text"), [], False, None
+        try:
+            data = await svc.wa.download(msg["file_id"])
+        except Exception as e:  # noqa: BLE001
+            return None, [], False, f"⚠️ Konnte die Datei nicht laden: {e}"
+        if kind == "voice":
+            try:
+                spoken = await svc.llm.transcribe(data, msg.get("mime") or "audio/ogg")
+            except Exception as e:  # noqa: BLE001
+                log.exception("Transkription fehlgeschlagen")
+                return None, [], True, f"⚠️ Konnte die Sprachnachricht nicht verstehen: {e}"
+            if not spoken:
+                return None, [], True, "🎤 Ich habe leider nichts verstanden – sag's nochmal?"
+            return "🎤 " + spoken, [], True, None
+        return msg.get("text"), [{"mime": msg.get("mime") or "image/jpeg", "data": data}], False, None
+
     async def process(self, msg: dict) -> None:
         async with self.lock:
             svc = self.svc
             await svc.wa.mark_read(msg["id"])
-            reply = await self.handle(msg.get("text"))
-            if msg.get("text"):
-                svc.store.add_message("user", msg["text"])
+            text, attachments, was_voice, error = await self._media(msg)
+            if error:
+                await svc.wa.send(error)
+                return
+            reply = await self.handle(text, attachments)
+            if attachments:
+                label = "📄 PDF" if attachments[0]["mime"] == "application/pdf" else "📸 Foto"
+                svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip())
+            elif text:
+                svc.store.add_message("user", text)
             await svc.wa.send(reply)  # speichert die Antwort selbst im Verlauf
+            if voice.wants_voice(svc, was_voice):
+                await voice.send_spoken(svc, reply)
 
 
 PRIVACY_HTML = """<!DOCTYPE html>
@@ -107,10 +150,37 @@ def seed_memories(svc: Services) -> None:
     svc.store.set("seeded_memories", sorted(done))
 
 
+async def welcome_home(svc: Services) -> None:
+    now = svc.now()
+    lamp = ""
+    if svc.govee.configured and (now.hour >= 16 or now.hour < 7):
+        try:
+            await lights.apply_scene(svc, "chillen")
+            lamp = " Licht ist an 💡"
+        except Exception:  # noqa: BLE001
+            log.exception("Licht beim Heimkommen fehlgeschlagen")
+    lines = [f"🏠 Willkommen zuhause!{lamp}"]
+    todos = [t for t in svc.store.open_todos() if t.get("remind_date") and t["remind_date"] <= now.date().isoformat()]
+    if todos:
+        lines.append("\n✅ *Heute noch offen:*")
+        lines += [f"• {t['text']}" for t in todos[:8]]
+    try:
+        events = await svc.calendar.list_events(now, now + timedelta(hours=8)) if svc.calendar.configured else []
+        timed = [e for e in events if not e["all_day"]]
+        if timed:
+            lines.append(f"\n📅 Nächster Termin: *{timed[0]['summary']}* um {timed[0]['start']:%H:%M}")
+    except Exception:  # noqa: BLE001
+        pass
+    if len(lines) == 1:
+        lines.append("Nichts offen – genieß den Feierabend 😎")
+    await svc.wa.send("\n".join(lines))
+
+
 def create_app(svc: Services | None = None, start_scheduler: bool = True) -> FastAPI:
     svc = svc or build_services(settings)
     if svc.llm is None:
-        svc.llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(svc))
+        svc.llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(svc),
+                         tts_model=svc.settings.gemini_tts_model)
     assistant = Assistant(svc)
 
     @asynccontextmanager
@@ -215,6 +285,13 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         """Für den iPhone-Kurzbefehl: liefert nur 'an' oder 'aus'."""
         _check_token(token)
         return "an" if (await focus_state(svc))["dnd"] else "aus"
+
+    @app.get("/api/arrived", response_class=PlainTextResponse)
+    async def arrived(background: BackgroundTasks, token: str = ""):
+        """Für die iPhone-Automation „Wenn ich zuhause ankomme“: Licht an + Begrüßung mit offenen Sachen."""
+        _check_token(token)
+        background.add_task(welcome_home, svc)
+        return "ok"
 
     @app.get("/api/focus/times")
     async def focus_times(token: str = ""):

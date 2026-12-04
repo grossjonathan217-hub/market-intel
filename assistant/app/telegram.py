@@ -113,6 +113,35 @@ class Telegram:
         }
         return await self._send_one(chat, text[:MAX_TEXT], {"reply_markup": keyboard})
 
+    async def download(self, file_id: str, max_bytes: int = 19_000_000) -> bytes:
+        """Lädt eine Datei (Sprachnachricht, Foto, PDF) von Telegram herunter."""
+        ok, data = await self.call("getFile", {"file_id": file_id})
+        path = (data.get("result") or {}).get("file_path") if ok else None
+        if not path:
+            raise RuntimeError("Telegram hat die Datei nicht herausgegeben (zu groß?)")
+        if (data["result"].get("file_size") or 0) > max_bytes:
+            raise RuntimeError("Die Datei ist zu groß (max. ca. 19 MB)")
+        r = await self.client.get(f"https://api.telegram.org/file/bot{self.s.telegram_token}/{path}")
+        r.raise_for_status()
+        return r.content
+
+    async def send_voice(self, audio: bytes, filename: str = "antwort.ogg", mime: str = "audio/ogg") -> bool:
+        chat = self.owner_chat_id
+        if chat is None or not self.s.telegram_token:
+            return False
+        method, field = ("sendVoice", "voice") if mime == "audio/ogg" else ("sendDocument", "document")
+        r = await self.client.post(f"{self._api}/{method}", data={"chat_id": str(chat)},
+                                   files={field: (filename, audio, mime)}, timeout=60)
+        if r.status_code >= 400:
+            log.error("Telegram-Fehler bei %s (%s): %s", method, r.status_code, r.text[:300])
+            return False
+        return True
+
+    async def chat_action(self, action: str) -> None:
+        chat = self.owner_chat_id
+        if chat is not None:
+            await self.call("sendChatAction", {"chat_id": chat, "action": action})
+
     async def set_webhook(self, url: str, secret: str) -> bool:
         ok, data = await self.call("setWebhook", {
             "url": url, "secret_token": secret, "allowed_updates": ["message"], "drop_pending_updates": False,
@@ -123,12 +152,15 @@ class Telegram:
 
 
 def parse_update(update: dict) -> dict | None:
-    """Holt aus einem Telegram-Update {'id','chat_id','from_id','type','text'}."""
+    """Holt aus einem Telegram-Update {'id','chat_id','from_id','type','text', ggf. 'file_id','mime'}.
+
+    type: text | voice (Sprachnachricht/Audio) | photo | document (Bild/PDF) | other
+    """
     msg = update.get("message") or update.get("edited_message")
     if not msg:
         return None
     text = msg.get("text")
-    return {
+    out = {
         "id": f"tg-{update.get('update_id', '')}",
         "chat_id": msg.get("chat", {}).get("id"),
         "chat_type": msg.get("chat", {}).get("type", ""),
@@ -136,3 +168,14 @@ def parse_update(update: dict) -> dict | None:
         "type": "text" if text is not None else "other",
         "text": text,
     }
+    if text is None:
+        voice = msg.get("voice") or msg.get("audio")
+        doc = msg.get("document") or {}
+        if voice:
+            out.update(type="voice", file_id=voice["file_id"], mime=voice.get("mime_type") or "audio/ogg")
+        elif msg.get("photo"):
+            out.update(type="photo", file_id=msg["photo"][-1]["file_id"], mime="image/jpeg")
+        elif doc and (str(doc.get("mime_type", "")).startswith("image/") or doc.get("mime_type") == "application/pdf"):
+            out.update(type="document", file_id=doc["file_id"], mime=doc["mime_type"])
+        out["text"] = msg.get("caption")
+    return out

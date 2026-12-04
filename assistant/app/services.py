@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from .config import Settings
@@ -11,7 +11,9 @@ from .integrations.db_transport import Transit
 from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
+from .integrations.stocks import Stocks
 from .integrations.untis import Untis
+from .integrations.weather import Weather
 from .telegram import Telegram
 from .whatsapp import WhatsApp
 
@@ -27,6 +29,8 @@ class Services:
     untis: Untis
     transit: Transit
     llm: object = None  # wird in main gesetzt (Gemini)
+    weather: Weather = field(default_factory=lambda: Weather("", "Europe/Berlin"))
+    stocks: Stocks = field(default_factory=Stocks)
 
     def now(self) -> datetime:
         return datetime.now(self.settings.tz)
@@ -76,4 +80,6 @@ def build_services(settings: Settings) -> Services:
         govee=Govee(settings.govee_api_key),
         untis=Untis(settings.untis_server, settings.untis_school, settings.untis_user, settings.untis_password, settings.tz),
         transit=Transit(settings.db_api_base),
+        weather=Weather(settings.home_city, settings.tz_name, store),
+        stocks=Stocks(),
     )

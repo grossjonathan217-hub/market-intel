@@ -1,0 +1,89 @@
+"""Selbsttest: Welche Verbindungen funktionieren gerade? (/status und tägliche Prüfung)"""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from .services import Services
+
+log = logging.getLogger(__name__)
+TIMEOUT = 25
+
+
+async def _check(name: str, configured: bool, coro_fn) -> dict:
+    if not configured:
+        return {"name": name, "ok": None, "detail": "nicht eingerichtet"}
+    try:
+        detail = await asyncio.wait_for(coro_fn(), TIMEOUT)
+        return {"name": name, "ok": True, "detail": detail or "ok"}
+    except Exception as e:  # noqa: BLE001
+        return {"name": name, "ok": False, "detail": str(e)[:200] or type(e).__name__}
+
+
+async def check_all(svc: Services) -> list[dict]:
+    s = svc.settings
+    today = svc.now().date()
+
+    async def messenger():
+        if hasattr(svc.wa, "call"):
+            ok, data = await svc.wa.call("getMe", {})
+            if not ok:
+                raise RuntimeError(data.get("description") or "Telegram antwortet nicht")
+            return "@" + (data.get("result") or {}).get("username", "?")
+        return "WhatsApp"
+
+    async def gemini():
+        return await svc.llm.ping()
+
+    async def icloud():
+        names = await svc.calendar.calendar_names()
+        if not names:
+            raise RuntimeError("keine Kalender gefunden")
+        return f"{len(names)} Kalender"
+
+    async def gmail():
+        mails = await svc.gmail.unread(1)
+        return "ok" if mails is not None else "ok"
+
+    async def govee():
+        devs = await svc.govee.devices(refresh=True)
+        return f"{len(devs)} Lampe(n)"
+
+    async def untis():
+        lessons = await svc.untis.timetable(today)
+        return f"{len(lessons)} Stunden heute"
+
+    async def bus():
+        stop = await svc.transit.find_stop(s.home_stop)
+        return stop.get("name", "ok")
+
+    async def weather():
+        place, days = await svc.weather.forecast(days=1)
+        return f"{place}, {round(days[0]['tmax'])}°C" if days else place
+
+    async def stocks():
+        q = await svc.stocks.quote("^GSPC")
+        return f"S&P 500 {q['price']:,.0f}"
+
+    checks = [
+        ("Telegram" if hasattr(svc.wa, "call") else "WhatsApp", True, messenger),
+        ("Gemini (KI)", bool(svc.llm and getattr(svc.llm, "api_key", "")), gemini),
+        ("iCloud-Kalender", svc.calendar.configured, icloud),
+        ("Gmail", svc.gmail.configured, gmail),
+        ("Govee-Licht", svc.govee.configured, govee),
+        ("Untis", svc.untis.configured, untis),
+        ("Bus/Bahn", bool(s.home_stop), bus),
+        ("Wetter", svc.weather.configured, weather),
+        ("Börsenkurse", True, stocks),
+    ]
+    return list(await asyncio.gather(*[_check(n, c, f) for n, c, f in checks]))
+
+
+def format_status(results: list[dict]) -> str:
+    icon = {True: "✅", False: "❌", None: "⚪"}
+    lines = ["🩺 *Selbsttest*"]
+    for r in results:
+        lines.append(f"{icon[r['ok']]} {r['name']}: {r['detail']}")
+    broken = [r for r in results if r["ok"] is False]
+    lines.append("\nAlles läuft 👍" if not broken else f"\n⚠️ {len(broken)} Verbindung(en) mit Problemen.")
+    return "\n".join(lines)

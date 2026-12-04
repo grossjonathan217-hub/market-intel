@@ -85,3 +85,28 @@ class Govee:
             if brightness is not None:
                 await self._control(d, "devices.capabilities.range", "brightness", max(1, min(100, int(brightness))))
         return [d.get("deviceName", d["device"]) for d in devs]
+
+    async def dynamic_scene(self, name: str | None, wanted: list[str]) -> list[str]:
+        """Startet eine eingebaute Govee-Szene, deren Name einen der Begriffe enthält (z. B. 'Party').
+
+        Gibt die Lampen zurück, bei denen es geklappt hat (leer = keine passende Szene gefunden)."""
+        done = []
+        for dev in await self._select(name):
+            body = {"requestId": str(uuid.uuid4()), "payload": {"sku": dev["sku"], "device": dev["device"]}}
+            try:
+                r = await self.client.post(f"{BASE}/device/scenes", json=body, headers=self._headers)
+                r.raise_for_status()
+                caps = (r.json().get("payload") or {}).get("capabilities") or []
+            except Exception:  # noqa: BLE001 – nicht jede Lampe kann Szenen
+                continue
+            for cap in caps:
+                for opt in (cap.get("parameters") or {}).get("options") or []:
+                    if any(w in str(opt.get("name", "")).lower() for w in wanted):
+                        await self._control(dev, cap.get("type", "devices.capabilities.dynamic_scene"),
+                                            cap.get("instance", "lightScene"), opt.get("value"))
+                        done.append(dev.get("deviceName", dev["device"]))
+                        break
+                else:
+                    continue
+                break
+        return done

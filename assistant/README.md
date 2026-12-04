@@ -23,6 +23,42 @@ Oracle-Cloud-Server und nutzt Google Gemini, um deine Nachrichten zu verstehen.
 | **GW-Tage** | wenn du laut Untis GW hast, erzählt er dir morgens die 5 wichtigsten Nachrichten (Tagesschau) |
 | Nicht-stören-Modus | während der Schulzeit (laut Untis) an, sonst aus, über einen iPhone-Kurzbefehl (Anleitung unten) |
 
+### Neu dazugekommen
+
+| Funktion | Wie |
+|---|---|
+| 🎤 Sprachnachrichten | einfach eine Sprachnachricht schicken – er versteht sie wie Text |
+| 🔊 Antwort als Sprachnachricht | Standard: auf Sprachnachrichten antwortet er zusätzlich per Sprache. *„Antworte immer per Sprache“*, *„Lies mir den Morgenbrief vor“*, *„Keine Sprachantworten mehr“* |
+| 📸 Fotos & PDFs | Klausurplan, Elternbrief, Arbeitsblatt → Termine werden eingetragen, Inhalte erklärt, Vokabeln als Abfrage-Set gespeichert |
+| 🧑 Persönlichkeit | sachlich, aber locker. *„Du heißt ab jetzt Max“* |
+| ✅ To-dos mit Nachhaken | To-dos ohne Datum gelten für heute. Ab der Uhrzeit (sonst 30 Min nach dem Anlegen) erinnert er **alle 30 Min**, bis du *„erledigt“* sagst. *„Keine Zeit“* → **1 Stunde** Ruhe. Nicht während der Schule, eines Fokus-Timers und zwischen 22 und 7 Uhr |
+| 🩺 `/status` | zeigt, welche Verbindungen laufen. Jeden Morgen 06:15 Selbsttest, bei Problemen schreibt er dir |
+| ⏰ Erinnerungen | *„Erinnere mich in 2 Stunden …“*, *„Morgen 15 Uhr: Mama anrufen“*, *„Jeden Sonntag 18 Uhr: Tasche packen“* |
+| ⚠️ Terminkonflikte | überschneidet sich ein neuer Termin mit einem anderen oder mit der Schule, sagt er es sofort |
+| 🗓️ Wochenvorschau | sonntags 18:00 |
+| 🌙 Abendcheck | täglich 21:00: Termine morgen, Stundenplan, Einpack-Liste, Bus, offene Hausaufgaben, Wetter |
+| ⏳ Countdowns | *„Countdown bis zu meinem Geburtstag am 3.5.“*; die nächsten Ferien aus dem Kalender automatisch |
+| 📚 Lernplan | bei jeder eingetragenen Arbeit: Lerneinheiten an den Tagen davor (16:00, mit Nachhaken) |
+| 🧠 Abfrage-Modus | *„Frag mich Englisch Unit 3 ab“* – unsichere Karten kommen öfter dran |
+| 📝 Hausaufgaben | *„Hausaufgabe Mathe S. 45 Nr. 3“* – Abgabe = nächste Mathestunde (Untis), Erinnerung am Vortag |
+| 🏫 Untis-Alarm | Nachricht bei Ausfall, Vertretung, Raumänderung (heute + morgen) |
+| 💡 Erklär-Modus | erklärt Aufgaben Schritt für Schritt, statt die Lösung vorzusagen |
+| 🧮 Notenrechner | *„Was brauche ich in Mathe für eine 2?“* |
+| 🌦️ Wetter | im Morgenbrief + Tipps (Schirm, Jacke, Glätte …), braucht `HOME_CITY` |
+| 🚌 Bus-Alarm | morgens wird dein Schulbus überwacht (braucht `HOME_STOP` + `SCHOOL_STOP`): Ausfall/Verspätung → Nachricht mit Alternative |
+| 🚶 Wann muss ich los? | für Termine mit Ort automatisch, sonst *„Wann muss ich los, um 15 Uhr am Bahnhof zu sein?“* |
+| 🌅 Wecklicht | *„Wecklicht um 6:30“* oder *„Wecklicht automatisch 75 Min vor der ersten Stunde“* |
+| 🎨 Licht-Szenen | *Lernmodus, Lesen, Chillen, Film, Party, Gute Nacht* (Gute Nacht: nach 15 Min aus) |
+| 🍅 Fokus-Timer | *„Starte einen Fokus-Timer“* – 4× 25 Min mit Pausen, Lernlicht, Nicht-stören |
+| 🏠 Zuhause ankommen | iPhone-Automation (Anleitung unten): Licht an + offene To-dos |
+| 📈 Watchlist & Kursalarm | *„Sag Bescheid, wenn Apple unter 200 fällt“* |
+| 📊 Börsenbericht | jeden Handelstag ca. 22:10: Indizes, deine Aktien, Nachrichten |
+| 🎂 Geburtstage | 3 Tage vorher Geschenkideen, am Tag ein Glückwunsch-Vorschlag |
+| 🔥 Gewohnheiten | *„Neue Gewohnheit: Lesen, Erinnerung 20 Uhr“*, *„Hab heute gelesen“* |
+| 💪 Trainings-Tagebuch | nach jedem Training im Kalender fragt er, wie es war |
+| 🗒️ Notizen | *„Notiz: …“*, *„Was hatte ich mir zu Filmen notiert?“* |
+| 🛒 Einkaufs- & Wunschliste | *„Milch auf die Einkaufsliste“*, *„Kopfhörer auf die Wunschliste, Preisalarm bei 80 €“* |
+
 Schreib **„hilfe“**, um Beispiele zu sehen.
 
 ## Kosten
@@ -197,6 +233,14 @@ der beim Server nachfragt, ob gerade Schulzeit ist.
    Wochentage Mo–Fr, **„Sofort ausführen“**, Aktion: Kurzbefehl **Fokus-Sync** ausführen.
    Es schadet nicht, wenn sie zu einer Zeit läuft, in der nichts umgeschaltet werden muss. Fällt eine
    Stunde aus, schaltet sie den Fokus richtig.
+
+### 10b. „Zuhause angekommen“ auf dem iPhone
+
+Kurzbefehle → **Automation → + → Ankommen** → Ort: dein Zuhause → **„Sofort ausführen“** →
+Aktion **„Inhalte von URL abrufen“**:
+`https://meinassistent.duckdns.org/api/arrived?token=DEIN_FOCUS_TOKEN`
+
+Abends schaltet er dann das Licht warm an und schickt dir deine offenen Sachen.
 
 ### 11. Testen
 

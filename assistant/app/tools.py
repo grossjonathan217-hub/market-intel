@@ -10,11 +10,13 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import kitchen, market
+from . import kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
+from .integrations import weather as wx
 from .integrations.icloud_calendar import format_event
-from .integrations.untis import format_day
+from .integrations.stocks import format_quote
+from .integrations.untis import format_day, school_span
 from .services import Services
 
 log = logging.getLogger(__name__)
@@ -45,11 +47,54 @@ DECLARATIONS = [
                          "location": S, "notes": S,
                          "calendar": {**S, "description": "Name des passenden Kalenders aus der Liste 'Verfügbare "
                                                           "Kalender' im Systemprompt"}}, ["title", "date"])},
-    {"name": "add_todo", "description": "Neues To-do speichern.",
-     "parameters": _obj({"text": S, "due": {**S, "description": "YYYY-MM-DD optional"}}, ["text"])},
-    {"name": "list_todos", "description": "Offene To-dos auflisten."},
+    {"name": "add_todo", "description": "Neues To-do speichern. Ohne Datum = heute. Fällige To-dos werden alle 30 Min "
+                                        "erinnert, bis sie als erledigt gemeldet werden.",
+     "parameters": _obj({"text": S, "due": {**S, "description": "YYYY-MM-DD; leer = heute"},
+                         "time": {**S, "description": "HH:MM, ab wann erinnert wird (optional)"},
+                         "longterm": {**B, "description": "true = langfristig/irgendwann, ohne Datum und ohne "
+                                                          "Nachhaken"}}, ["text"])},
+    {"name": "list_todos", "description": "Offene To-dos auflisten (inkl. Hausaufgaben und Lerneinheiten)."},
     {"name": "complete_todo", "description": "To-do als erledigt markieren (ID aus list_todos).",
      "parameters": _obj({"todo_id": I}, ["todo_id"])},
+    {"name": "snooze_todo", "description": "Erinnerung an ein To-do verschieben, z. B. bei 'keine Zeit'. Ohne ID: alle "
+                                           "gerade erinnerten To-dos.",
+     "parameters": _obj({"todo_id": I, "minutes": {**I, "description": "Standard 60"}})},
+    {"name": "add_reminder", "description": "Erinnerung zu einem Zeitpunkt anlegen, auch wiederkehrend.",
+     "parameters": _obj({"text": S, "date": {**S, "description": "YYYY-MM-DD, Standard heute"},
+                         "time": {**S, "description": "HH:MM"},
+                         "in_minutes": {**I, "description": "Alternativ: in X Minuten"},
+                         "repeat": {**S, "enum": ["none", "daily", "weekdays", "weekly", "monthly"]},
+                         "weekdays": {**S, "description": "bei weekly, z. B. 'mo,mi' oder 'so'"}}, ["text"])},
+    {"name": "list_reminders", "description": "Alle aktiven Erinnerungen auflisten."},
+    {"name": "delete_reminder", "description": "Erinnerung löschen (ID aus list_reminders).",
+     "parameters": _obj({"reminder_id": I}, ["reminder_id"])},
+    {"name": "add_homework", "description": "Hausaufgabe eintragen. Erinnerung am Vortag der Abgabe (alle 30 Min bis "
+                                            "erledigt). Ohne due wird die nächste Stunde des Fachs gesucht.",
+     "parameters": _obj({"subject": S, "task": S, "due": {**S, "description": "YYYY-MM-DD optional"}},
+                        ["subject", "task"])},
+    {"name": "create_study_plan", "description": "Lernplan für eine Arbeit/Prüfung: verteilt Lerneinheiten auf die Tage "
+                                                 "davor (als To-dos mit Erinnerung).",
+     "parameters": _obj({"exam_title": S, "exam_date": {**S, "description": "YYYY-MM-DD"},
+                         "topics": {"type": "array", "items": S, "description": "Themen je Lerneinheit, optional"},
+                         "sessions": {**I, "description": "Anzahl Einheiten, Standard bis 4"}},
+                        ["exam_title", "exam_date"])},
+    {"name": "grade_needed", "description": "Notenrechner: welche Note brauche ich in der nächsten Arbeit für einen "
+                                            "Ziel-Schnitt?",
+     "parameters": _obj({"subject": S, "target_average": N,
+                         "weight": {**N, "description": "Gewicht der nächsten Note, Standard 1"}},
+                        ["subject", "target_average"])},
+    {"name": "add_learning_items", "description": "Lernkarten (Vokabeln/Fragen) in einem Abfrage-Set speichern.",
+     "parameters": _obj({"set_name": {**S, "description": "z. B. 'Englisch Unit 3'"},
+                         "items": {"type": "array", "items": _obj({"question": S, "answer": S},
+                                                                  ["question", "answer"])}},
+                        ["set_name", "items"])},
+    {"name": "list_learning_sets", "description": "Gespeicherte Abfrage-Sets mit Lernstand auflisten."},
+    {"name": "quiz_next", "description": "Nächste Abfrage-Frage holen (unsichere Karten zuerst).",
+     "parameters": _obj({"set_name": S}, ["set_name"])},
+    {"name": "quiz_record", "description": "Ergebnis einer Abfrage-Frage speichern.",
+     "parameters": _obj({"item_id": I, "correct": B}, ["item_id", "correct"])},
+    {"name": "delete_learning_set", "description": "Ein Abfrage-Set löschen.",
+     "parameters": _obj({"set_name": S}, ["set_name"])},
     {"name": "get_emails", "description": "Gmail lesen: ungelesene Mails oder Suche im Gmail-Suchformat.",
      "parameters": _obj({"query": {**S, "description": "z. B. 'from:schule newer_than:3d'; leer = ungelesene"},
                          "limit": I})},
@@ -62,12 +107,40 @@ DECLARATIONS = [
                          "time": {**S, "description": "HH:MM, Standard jetzt"},
                          "arrive_by": {**B, "description": "true = Ankunftszeit statt Abfahrtszeit"}},
                         ["destination"])},
+    {"name": "plan_departure", "description": "Wann muss ich los? Sucht die passende Verbindung, um pünktlich anzukommen, "
+                                              "und legt eine Los-geh-Erinnerung an.",
+     "parameters": _obj({"destination": S, "arrival_time": {**S, "description": "HH:MM"},
+                         "date": {**S, "description": "YYYY-MM-DD, Standard heute"},
+                         "origin": {**S, "description": "leer = Heimathaltestelle"}, "title": S},
+                        ["destination", "arrival_time"])},
+    {"name": "get_weather", "description": "Wettervorhersage mit Tipps (Schirm, Jacke …).",
+     "parameters": _obj({"city": {**S, "description": "leer = Heimatort"}, "days": {**I, "description": "1-7"}})},
+    {"name": "add_countdown", "description": "Countdown anlegen (erscheint im Morgenbrief).",
+     "parameters": _obj({"title": S, "date": {**S, "description": "YYYY-MM-DD"}}, ["title", "date"])},
+    {"name": "list_countdowns", "description": "Countdowns auflisten (inkl. nächste Ferien)."},
+    {"name": "delete_countdown", "description": "Countdown löschen.", "parameters": _obj({"countdown_id": I},
+                                                                                         ["countdown_id"])},
     {"name": "list_lights", "description": "Govee-Lampen auflisten."},
     {"name": "control_lights", "description": "Govee-Licht steuern: an/aus, Helligkeit, Farbe.",
      "parameters": _obj({"device": {**S, "description": "Lampenname oder leer für alle"},
                          "power": {**B, "description": "true = an, false = aus"},
                          "brightness": {**I, "description": "1-100"},
                          "color": {**S, "description": "z. B. rot, blau, warmweiß oder #RRGGBB"}})},
+    {"name": "light_scene", "description": "Licht-Szene: lernen, lesen, chillen, film, party, gute nacht.",
+     "parameters": _obj({"scene": S, "device": {**S, "description": "Lampe, leer = alle"}}, ["scene"])},
+    {"name": "set_wake_light", "description": "Sonnenaufgangs-Wecklicht einstellen (Licht wird vor dem Aufstehen langsam "
+                                              "heller). mode 'auto' = an Schultagen erste Stunde minus offset.",
+     "parameters": _obj({"enabled": B, "mode": {**S, "enum": ["auto", "fixed"]},
+                         "time": {**S, "description": "HH:MM bei mode fixed"},
+                         "offset_minutes": {**I, "description": "bei auto: Minuten vor der 1. Stunde, Standard 75"},
+                         "duration_minutes": {**I, "description": "Dauer des Hellerwerdens, Standard 20"},
+                         "days": {**S, "description": "bei fixed, z. B. 'mo,di,mi,do,fr'"},
+                         "device": S}, ["enabled"])},
+    {"name": "start_focus_timer", "description": "Pomodoro-Fokus-Timer starten (Lernlicht, Pausen-Nachrichten, "
+                                                 "Nicht-stören).",
+     "parameters": _obj({"minutes": {**I, "description": "Standard 25"}, "pause": {**I, "description": "Standard 5"},
+                         "rounds": {**I, "description": "Standard 4"}, "lights": B})},
+    {"name": "stop_focus_timer", "description": "Fokus-Timer beenden.", "parameters": _obj({"reason": S})},
     {"name": "get_timetable", "description": "Untis-Stundenplan abrufen.",
      "parameters": _obj({"date": {**S, "description": "YYYY-MM-DD, Standard heute"},
                          "days": {**I, "description": "Anzahl Tage, Standard 1"}})},
@@ -84,6 +157,47 @@ DECLARATIONS = [
      "parameters": _obj({"done": B}, ["done"])},
     {"name": "get_news", "description": "Aktuelle wichtige Nachrichten (Tagesschau)."},
     {"name": "market_status", "description": "Ist die New Yorker Börse heute/gerade offen?"},
+    {"name": "get_stock_quote", "description": "Aktueller Aktien-/Indexkurs.",
+     "parameters": _obj({"stock": {**S, "description": "Name oder Kürzel, z. B. Apple oder AAPL"}}, ["stock"])},
+    {"name": "add_watch", "description": "Aktie zur Watchlist hinzufügen, optional mit Kursalarm.",
+     "parameters": _obj({"stock": S, "above": {**N, "description": "Alarm, wenn Kurs darüber steigt"},
+                         "below": {**N, "description": "Alarm, wenn Kurs darunter fällt"}}, ["stock"])},
+    {"name": "list_watchlist", "description": "Watchlist mit aktuellen Kursen und Alarmen."},
+    {"name": "remove_watch", "description": "Aktie von der Watchlist nehmen.", "parameters": _obj({"stock": S},
+                                                                                                  ["stock"])},
+    {"name": "get_market_report", "description": "Börsen-Tagesbericht (Indizes, Watchlist, Nachrichten)."},
+    {"name": "add_habit", "description": "Gewohnheit anlegen, die getrackt wird (Serien 🔥).",
+     "parameters": _obj({"name": S, "remind_time": {**S, "description": "HH:MM tägliche Erinnerung, optional"}},
+                        ["name"])},
+    {"name": "log_habit", "description": "Gewohnheit als erledigt eintragen.",
+     "parameters": _obj({"name": S, "date": {**S, "description": "YYYY-MM-DD, Standard heute"}}, ["name"])},
+    {"name": "habit_stats", "description": "Gewohnheiten mit Serien und Wochenbilanz."},
+    {"name": "delete_habit", "description": "Gewohnheit löschen.", "parameters": _obj({"name": S}, ["name"])},
+    {"name": "log_training", "description": "Training ins Trainings-Tagebuch eintragen.",
+     "parameters": _obj({"title": S, "rating": {**I, "description": "1-10"}, "duration_min": I, "notes": S,
+                         "date": {**S, "description": "YYYY-MM-DD, Standard heute"}})},
+    {"name": "training_stats", "description": "Trainings-Tagebuch: Fortschritt und letzte Einträge.",
+     "parameters": _obj({"days": {**I, "description": "Zeitraum, Standard 30"}})},
+    {"name": "add_note", "description": "Notiz/Idee speichern.", "parameters": _obj({"text": S}, ["text"])},
+    {"name": "search_notes", "description": "Notizen durchsuchen (leer = neueste).", "parameters": _obj({"query": S})},
+    {"name": "delete_note", "description": "Notiz löschen.", "parameters": _obj({"note_id": I}, ["note_id"])},
+    {"name": "add_list_item", "description": "Etwas auf die Einkaufs- oder Wunschliste setzen (Wunschliste optional "
+                                             "mit Wunschpreis für Preisalarm).",
+     "parameters": _obj({"list": {**S, "enum": ["einkauf", "wunsch"]}, "item": S,
+                         "target_price": {**N, "description": "Euro, nur Wunschliste"}}, ["list", "item"])},
+    {"name": "get_list", "description": "Einkaufs- oder Wunschliste anzeigen.",
+     "parameters": _obj({"list": {**S, "enum": ["einkauf", "wunsch"]}}, ["list"])},
+    {"name": "remove_list_item", "description": "Eintrag von einer Liste nehmen/abhaken (ID aus get_list).",
+     "parameters": _obj({"item_id": I}, ["item_id"])},
+    {"name": "set_persona", "description": "Meinen Namen oder Stil als Assistent ändern.",
+     "parameters": _obj({"name": S, "style": S})},
+    {"name": "set_voice_replies", "description": "Sprachantworten einstellen: aus, auto (nur auf Sprachnachrichten), "
+                                                 "immer. Optional Morgenbrief vorlesen und Stimme.",
+     "parameters": _obj({"mode": {**S, "enum": ["aus", "auto", "immer"]}, "morning_brief": B,
+                         "voice": {**S, "description": "Gemini-Stimme, z. B. Kore, Puck, Charon, Aoede"}})},
+    {"name": "system_status", "description": "Selbsttest: welche Verbindungen funktionieren."},
+    {"name": "get_briefing", "description": "Morgenbrief, Abendcheck oder Wochenvorschau jetzt anzeigen.",
+     "parameters": _obj({"kind": {**S, "enum": ["morgen", "abend", "woche"]}}, ["kind"])},
     {"name": "web_search", "description": "Im Internet recherchieren (Google). Für aktuelle Infos und um Fakten "
                                           "oder Korrekturen zu überprüfen. Liefert Antwort und Quellen.",
      "parameters": _obj({"query": {**S, "description": "Suchfrage, möglichst konkret"}}, ["query"])},
@@ -177,13 +291,124 @@ class ToolRunner:
                 end += timedelta(days=1)
         else:
             start, end = d, None
+        conflicts = await self._conflicts(d, start, end) if st else []
         cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar)
-        return {"ok": True, "calendar": cal_name, "date": d.isoformat(), "weekday": WEEKDAYS_DE[d.weekday()],
-                "time": start_time or "ganztägig", "reminders": "1 Woche und 2 Tage vorher"}
+        res = {"ok": True, "calendar": cal_name, "date": d.isoformat(), "weekday": WEEKDAYS_DE[d.weekday()],
+               "time": start_time or "ganztägig", "reminders": "1 Woche und 2 Tage vorher"}
+        if conflicts:
+            res["conflicts"] = conflicts
+        return res
+
+    async def _conflicts(self, d, start: datetime, end: datetime) -> list[str]:
+        """Überschneidungen mit anderen Terminen oder der Schulzeit."""
+        out = []
+        try:
+            day0 = datetime.combine(d, time(0), self.svc.settings.tz)
+            for e in await self.svc.calendar.list_events(day0, day0 + timedelta(days=1)):
+                if not e["all_day"] and e["start"] < end and e["end"] > start:
+                    out.append(format_event(e) + (f" [{e['calendar']}]" if e.get("calendar") else ""))
+        except Exception:  # noqa: BLE001
+            log.exception("Konfliktprüfung (Kalender) fehlgeschlagen")
+        try:
+            lessons = await self.svc.lessons(d)
+            span = school_span(lessons) if lessons else None
+            if span and span[0] < end and span[1] > start:
+                out.append(f"Schule ({span[0]:%H:%M}–{span[1]:%H:%M} laut Stundenplan)")
+        except Exception:  # noqa: BLE001
+            pass
+        return out
 
     # --- To-dos -----------------------------------------------------------
-    async def t_add_todo(self, text: str, due: str | None = None) -> dict:
-        return {"ok": True, "id": self.svc.store.add_todo(text, due)}
+    async def t_add_todo(self, text: str, due: str | None = None, time: str | None = None,
+                         longterm: bool = False) -> dict:
+        if longterm and not due:
+            return {"ok": True, "id": self.svc.store.add_todo(text), "reminders": "keine (langfristig)"}
+        due = due or self.svc.now().date().isoformat()
+        tm = f"{_parse_time(time):%H:%M}" if time else None
+        nag = reminders.initial_nag(self.svc, due, tm, due)
+        tid = self.svc.store.add_todo(text, due, tm, None, None, due, nag)
+        return {"ok": True, "id": tid, "due": due, "first_reminder": f"{datetime.fromisoformat(nag):%d.%m. %H:%M}",
+                "then": f"alle {self.svc.settings.todo_nag_minutes} Min, bis erledigt"}
+
+    async def t_snooze_todo(self, todo_id: int | None = None, minutes: int | None = None) -> dict:
+        ids = reminders.snooze_todos(self.svc, [int(todo_id)] if todo_id else None, minutes)
+        return {"ok": bool(ids), "snoozed_ids": ids,
+                "minutes": int(minutes or self.svc.settings.todo_snooze_minutes)}
+
+    # --- Erinnerungen -------------------------------------------------------
+    async def t_add_reminder(self, text: str, date: str | None = None, time: str | None = None,
+                             in_minutes: int | None = None, repeat: str = "none",
+                             weekdays: str | None = None) -> dict:
+        now = self.svc.now()
+        if in_minutes:
+            due = now + timedelta(minutes=int(in_minutes))
+        else:
+            t = _parse_time(time)
+            if t is None:
+                return {"error": "Bitte eine Uhrzeit (oder 'in X Minuten') angeben."}
+            due = datetime.combine(_parse_date(date, now.date()), t, self.svc.settings.tz)
+            if due <= now and not date and (repeat or "none") == "none":
+                due += timedelta(days=1)
+        days = reminders.parse_weekdays(weekdays)
+        if due <= now and (repeat or "none") == "none":
+            return {"error": "Der Zeitpunkt liegt in der Vergangenheit."}
+        rid = reminders.add_reminder(self.svc, text, due, repeat or "none", days)
+        first = self.svc.store.query("SELECT due_at FROM reminders WHERE id = ?", (rid,))[0]["due_at"]
+        dt = datetime.fromisoformat(first)
+        return {"ok": True, "id": rid, "first": f"{WEEKDAYS_DE[dt.weekday()]}, {dt:%d.%m.%Y %H:%M}",
+                "repeat": reminders.REPEAT_DE.get(repeat or "none")}
+
+    async def t_list_reminders(self) -> dict:
+        return {"reminders": reminders.list_reminders(self.svc)}
+
+    async def t_delete_reminder(self, reminder_id: int) -> dict:
+        return {"ok": bool(self.svc.store.execute("UPDATE reminders SET active = 0 WHERE id = ?", (int(reminder_id),)))}
+
+    # --- Schule -------------------------------------------------------------
+    async def t_add_homework(self, subject: str, task: str, due: str | None = None) -> dict:
+        return await school.add_homework(self.svc, subject, task, due)
+
+    async def t_create_study_plan(self, exam_title: str, exam_date: str, topics: list[str] | None = None,
+                                  sessions: int | None = None) -> dict:
+        return school.create_study_plan(self.svc, exam_title, exam_date, topics, int(sessions) if sessions else None)
+
+    async def t_grade_needed(self, subject: str, target_average: float, weight: float = 1) -> dict:
+        rows = self.svc.store.grades(subject)
+        if not rows:
+            return {"error": f"Für {subject} sind noch keine Noten eingetragen."}
+        return school.grade_needed(rows, float(target_average), float(weight or 1))
+
+    async def t_add_learning_items(self, set_name: str, items: list[dict]) -> dict:
+        n = 0
+        for it in items or []:
+            q, a = str(it.get("question", "")).strip(), str(it.get("answer", "")).strip()
+            if q and a:
+                self.svc.store.insert("INSERT INTO learn_items(set_name, question, answer) VALUES(?, ?, ?)",
+                                      (set_name.strip(), q, a))
+                n += 1
+        return {"ok": n > 0, "added": n, "set": set_name}
+
+    async def t_list_learning_sets(self) -> dict:
+        rows = self.svc.store.query(
+            "SELECT set_name, COUNT(*) AS cards, SUM(right_count > wrong_count) AS sicher "
+            "FROM learn_items GROUP BY lower(set_name) ORDER BY set_name")
+        return {"sets": rows}
+
+    async def t_quiz_next(self, set_name: str) -> dict:
+        item = school.quiz_pick(self.svc, set_name)
+        if not item:
+            return {"error": f"Kein Abfrage-Set '{set_name}' gefunden."}
+        return {"item_id": item["id"], "question": item["question"], "answer_NICHT_VERRATEN": item["answer"],
+                "right": item["right_count"], "wrong": item["wrong_count"]}
+
+    async def t_quiz_record(self, item_id: int, correct: bool) -> dict:
+        col = "right_count" if correct else "wrong_count"
+        return {"ok": bool(self.svc.store.execute(f"UPDATE learn_items SET {col} = {col} + 1 WHERE id = ?",
+                                                  (int(item_id),)))}
+
+    async def t_delete_learning_set(self, set_name: str) -> dict:
+        n = self.svc.store.execute("DELETE FROM learn_items WHERE lower(set_name) = lower(?)", (set_name.strip(),))
+        return {"ok": n > 0, "deleted_cards": n}
 
     async def t_list_todos(self) -> dict:
         return {"todos": self.svc.store.open_todos()}
@@ -218,7 +443,76 @@ class ToolRunner:
         journeys = await self.svc.transit.journeys(origin, destination, when, bool(arrive_by))
         return {"connections": format_journeys(journeys)}
 
+    async def t_plan_departure(self, destination: str, arrival_time: str, date: str | None = None,
+                               origin: str | None = None, title: str | None = None) -> dict:
+        d = _parse_date(date, self.svc.now().date())
+        arrival = datetime.combine(d, _parse_time(arrival_time), self.svc.settings.tz)
+        return await routines.plan_departure(self.svc, destination, arrival, origin, title)
+
+    # --- Wetter & Countdowns -------------------------------------------------
+    async def t_get_weather(self, city: str | None = None, days: int = 3) -> dict:
+        if not city and not self.svc.weather.configured:
+            return {"error": "Kein Heimatort eingerichtet (HOME_CITY) – nenn mir eine Stadt."}
+        place, fc = await self.svc.weather.forecast(city, int(days or 3))
+        labels = ["Heute", "Morgen"]
+        return {"place": place, "forecast": [
+            wx.format_day(d, labels[i] if i < 2 else f"{WEEKDAYS_DE[d['date'].weekday()]} {d['date']:%d.%m.}")
+            for i, d in enumerate(fc)]}
+
+    async def t_add_countdown(self, title: str, date: str) -> dict:
+        cid = self.svc.store.insert("INSERT INTO countdowns(title, date) VALUES(?, ?)",
+                                    (title, _parse_date(date, self.svc.now().date()).isoformat()))
+        days = (_parse_date(date, self.svc.now().date()) - self.svc.now().date()).days
+        return {"ok": True, "id": cid, "days_left": days}
+
+    async def t_list_countdowns(self) -> dict:
+        return {"countdowns": self.svc.store.query("SELECT id, title, date FROM countdowns ORDER BY date"),
+                "overview": await routines.countdown_lines(self.svc, self.svc.now().date())}
+
+    async def t_delete_countdown(self, countdown_id: int) -> dict:
+        return {"ok": bool(self.svc.store.execute("DELETE FROM countdowns WHERE id = ?", (int(countdown_id),)))}
+
     # --- Licht ------------------------------------------------------------
+    async def t_light_scene(self, scene: str, device: str | None = None) -> dict:
+        return await lights.apply_scene(self.svc, scene, device)
+
+    async def t_set_wake_light(self, enabled: bool, mode: str | None = None, time: str | None = None,
+                               offset_minutes: int | None = None, duration_minutes: int | None = None,
+                               days: str | None = None, device: str | None = None) -> dict:
+        cfg = lights.wake_config(self.svc)
+        cfg["enabled"] = bool(enabled)
+        if mode:
+            cfg["mode"] = mode
+        if time:
+            cfg["time"] = f"{_parse_time(time):%H:%M}"
+            if not mode:
+                cfg["mode"] = "fixed"
+        if offset_minutes:
+            cfg["offset"] = int(offset_minutes)
+        if duration_minutes:
+            cfg["duration"] = max(5, min(60, int(duration_minutes)))
+        if days:
+            cfg["days"] = reminders.parse_weekdays(days) or cfg["days"]
+        if device is not None:
+            cfg["device"] = device or None
+        self.svc.store.set(lights.WAKE_KEY, cfg)
+        res = {"ok": True, "config": cfg}
+        if not self.svc.govee.configured:
+            res["hinweis"] = "Govee ist noch nicht eingerichtet – das Wecklicht startet, sobald GOVEE_API_KEY da ist."
+        nxt = await lights.wake_time(self.svc, self.svc.now().date() + timedelta(days=1))
+        if nxt:
+            res["next_wake_tomorrow"] = f"{nxt:%H:%M}"
+        return res
+
+    async def t_start_focus_timer(self, minutes: int = 25, pause: int = 5, rounds: int = 4,
+                                  lights: bool = True) -> dict:
+        from . import lights as lights_mod
+        return await lights_mod.start_pomodoro(self.svc, minutes or 25, pause or 5, rounds or 4,
+                                               lights and self.svc.govee.configured)
+
+    async def t_stop_focus_timer(self, reason: str | None = None) -> dict:
+        return lights.stop_pomodoro(self.svc)
+
     async def t_list_lights(self) -> dict:
         if not self.svc.govee.configured:
             return {"error": "Govee ist noch nicht eingerichtet (GOVEE_API_KEY)"}
@@ -284,3 +578,176 @@ class ToolRunner:
 
     async def t_market_status(self) -> dict:
         return {"status": market.status(self.svc.now())}
+
+    # --- Börse ----------------------------------------------------------------
+    async def t_get_stock_quote(self, stock: str) -> dict:
+        sym = await self.svc.stocks.resolve(stock)
+        q = await self.svc.stocks.quote(sym)
+        return {**q, "text": format_quote(q)}
+
+    async def t_add_watch(self, stock: str, above: float | None = None, below: float | None = None) -> dict:
+        sym = await self.svc.stocks.resolve(stock)
+        q = await self.svc.stocks.quote(sym)
+        store = self.svc.store
+        if store.query("SELECT 1 FROM watchlist WHERE symbol = ?", (sym,)):
+            store.execute("UPDATE watchlist SET above = COALESCE(?, above), below = COALESCE(?, below) "
+                          "WHERE symbol = ?", (above, below, sym))
+        else:
+            store.insert("INSERT INTO watchlist(symbol, name, above, below, created) VALUES(?, ?, ?, ?, ?)",
+                         (sym, q["name"], above, below, datetime.now().isoformat()))
+        return {"ok": True, "symbol": sym, "name": q["name"], "price": q["price"], "currency": q["currency"],
+                "alarm_above": above, "alarm_below": below}
+
+    async def t_list_watchlist(self) -> dict:
+        out = []
+        for w in self.svc.store.query("SELECT * FROM watchlist ORDER BY symbol"):
+            try:
+                text = format_quote(await self.svc.stocks.quote(w["symbol"]))
+            except Exception as e:  # noqa: BLE001
+                text = f"{w['symbol']}: Kurs nicht abrufbar ({e})"
+            alarms = [f"über {w['above']}" for _ in [0] if w["above"] is not None] + \
+                     [f"unter {w['below']}" for _ in [0] if w["below"] is not None]
+            out.append(text + (f" – Alarm {' / '.join(alarms)}" if alarms else ""))
+        return {"watchlist": out}
+
+    async def t_remove_watch(self, stock: str) -> dict:
+        n = self.svc.store.execute("DELETE FROM watchlist WHERE symbol = ? OR lower(name) LIKE lower(?)",
+                                   (stock.strip().upper(), f"%{stock.strip()}%"))
+        return {"ok": n > 0}
+
+    async def t_get_market_report(self) -> dict:
+        return {"report": await routines.market_report(self.svc)}
+
+    # --- Gewohnheiten & Training -------------------------------------------------
+    def _habit(self, name: str) -> dict | None:
+        rows = self.svc.store.query("SELECT * FROM habits WHERE lower(name) = lower(?)", (name.strip(),)) or \
+            self.svc.store.query("SELECT * FROM habits WHERE lower(name) LIKE lower(?)", (f"%{name.strip()}%",))
+        return rows[0] if rows else None
+
+    async def t_add_habit(self, name: str, remind_time: str | None = None) -> dict:
+        rt = f"{_parse_time(remind_time):%H:%M}" if remind_time else None
+        if h := self._habit(name):
+            self.svc.store.execute("UPDATE habits SET remind_time = ? WHERE id = ?", (rt, h["id"]))
+            return {"ok": True, "id": h["id"], "updated": True}
+        hid = self.svc.store.insert("INSERT INTO habits(name, remind_time, created) VALUES(?, ?, ?)",
+                                    (name.strip(), rt, datetime.now().isoformat()))
+        return {"ok": True, "id": hid, "remind_time": rt}
+
+    async def t_log_habit(self, name: str, date: str | None = None) -> dict:
+        h = self._habit(name)
+        if not h:
+            return {"error": f"Gewohnheit '{name}' gibt es noch nicht – soll ich sie anlegen?"}
+        d = _parse_date(date, self.svc.now().date())
+        self.svc.store.execute("INSERT OR IGNORE INTO habit_log(habit_id, date) VALUES(?, ?)", (h["id"], d.isoformat()))
+        return {"ok": True, "habit": h["name"], "streak": reminders.habit_streak(self.svc, h["id"], self.svc.now().date())}
+
+    async def t_habit_stats(self) -> dict:
+        return {"habits": reminders.habits_overview(self.svc, self.svc.now().date())}
+
+    async def t_delete_habit(self, name: str) -> dict:
+        h = self._habit(name)
+        if not h:
+            return {"ok": False}
+        self.svc.store.execute("DELETE FROM habit_log WHERE habit_id = ?", (h["id"],))
+        self.svc.store.execute("DELETE FROM habits WHERE id = ?", (h["id"],))
+        return {"ok": True}
+
+    async def t_log_training(self, title: str | None = None, rating: int | None = None,
+                             duration_min: int | None = None, notes: str | None = None,
+                             date: str | None = None) -> dict:
+        d = _parse_date(date, self.svc.now().date())
+        r = max(1, min(10, int(rating))) if rating else None
+        tid = self.svc.store.insert(
+            "INSERT INTO trainings(date, title, rating, duration_min, notes) VALUES(?, ?, ?, ?, ?)",
+            (d.isoformat(), title or "Training", r, int(duration_min) if duration_min else None, notes))
+        return {"ok": True, "id": tid, **(await self.t_training_stats(30))["summary"]}
+
+    async def t_training_stats(self, days: int = 30) -> dict:
+        since = (self.svc.now().date() - timedelta(days=int(days or 30))).isoformat()
+        rows = self.svc.store.query("SELECT * FROM trainings WHERE date >= ? ORDER BY date", (since,))
+        ratings = [r["rating"] for r in rows if r["rating"]]
+        half = len(ratings) // 2
+        trend = None
+        if half >= 2:
+            a, b = sum(ratings[:half]) / half, sum(ratings[half:]) / (len(ratings) - half)
+            trend = "besser" if b > a + 0.3 else "schlechter" if b < a - 0.3 else "gleich"
+        return {"summary": {"trainings": len(rows), "avg_rating": round(sum(ratings) / len(ratings), 1) if ratings else None,
+                            "minutes_total": sum(r["duration_min"] or 0 for r in rows), "trend": trend,
+                            "days": int(days or 30)},
+                "last": rows[-5:]}
+
+    # --- Notizen & Listen -----------------------------------------------------------
+    async def t_add_note(self, text: str) -> dict:
+        return {"ok": True, "id": self.svc.store.insert("INSERT INTO notes(text, created) VALUES(?, ?)",
+                                                        (text.strip(), self.svc.now().isoformat()))}
+
+    async def t_search_notes(self, query: str | None = None) -> dict:
+        store = self.svc.store
+        words = [w for w in (query or "").lower().split() if len(w) > 2]
+        hits = []
+        if words:
+            for n in store.query("SELECT id, text, created FROM notes ORDER BY id DESC"):
+                if any(w in n["text"].lower() for w in words):
+                    hits.append(n)
+        if hits:
+            return {"notes": hits[:30]}
+        return {"notes": store.query("SELECT id, text, created FROM notes ORDER BY id DESC LIMIT 50"),
+                "hinweis": "Kein wörtlicher Treffer – das sind die neuesten Notizen, prüfe sie inhaltlich."}
+
+    async def t_delete_note(self, note_id: int) -> dict:
+        return {"ok": bool(self.svc.store.execute("DELETE FROM notes WHERE id = ?", (int(note_id),)))}
+
+    async def t_add_list_item(self, list: str, item: str, target_price: float | None = None) -> dict:
+        name = "wunsch" if "wunsch" in (list or "").lower() else "einkauf"
+        iid = self.svc.store.insert(
+            "INSERT INTO list_items(list_name, text, target_price, created) VALUES(?, ?, ?, ?)",
+            (name, item.strip(), float(target_price) if target_price and name == "wunsch" else None,
+             datetime.now().isoformat()))
+        res = {"ok": True, "id": iid, "list": name}
+        if name == "wunsch" and target_price:
+            res["preisalarm"] = "Ich prüfe täglich per Google-Suche, ob der Preis darunter liegt."
+        return res
+
+    async def t_get_list(self, list: str) -> dict:
+        name = "wunsch" if "wunsch" in (list or "").lower() else "einkauf"
+        return {"list": name, "items": self.svc.store.query(
+            "SELECT id, text, target_price, last_price FROM list_items WHERE list_name = ? AND done = 0 ORDER BY id",
+            (name,))}
+
+    async def t_remove_list_item(self, item_id: int) -> dict:
+        return {"ok": bool(self.svc.store.execute("UPDATE list_items SET done = 1 WHERE id = ?", (int(item_id),)))}
+
+    # --- Persönlichkeit, Sprache, Status ----------------------------------------------
+    async def t_set_persona(self, name: str | None = None, style: str | None = None) -> dict:
+        p = self.svc.store.get("persona") or {}
+        if name is not None:
+            p["name"] = name.strip()
+        if style:
+            p["style"] = style.strip()
+        self.svc.store.set("persona", p)
+        return {"ok": True, "persona": p}
+
+    async def t_set_voice_replies(self, mode: str | None = None, morning_brief: bool | None = None,
+                                  voice: str | None = None) -> dict:
+        v = dict(voice.settings(self.svc))
+        if mode in voice.MODES:
+            v["mode"] = mode
+        if morning_brief is not None:
+            v["morning"] = bool(morning_brief)
+        if voice:
+            v["voice"] = voice.strip()
+        self.svc.store.set("voice", v)
+        return {"ok": True, "voice": v}
+
+    async def t_system_status(self) -> dict:
+        from .status import check_all, format_status
+        return {"status": format_status(await check_all(self.svc))}
+
+    async def t_get_briefing(self, kind: str) -> dict:
+        from .jobs import morning_brief
+        if kind == "abend":
+            return {"text": await routines.evening_brief(self.svc)}
+        if kind == "woche":
+            return {"text": await routines.weekly_preview(self.svc)}
+        return {"text": await morning_brief(self.svc)}
+

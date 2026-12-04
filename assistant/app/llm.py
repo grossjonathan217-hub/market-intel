@@ -1,6 +1,7 @@
 """Gemini als „Gehirn“: versteht deine Nachricht und ruft bei Bedarf Funktionen auf."""
 from __future__ import annotations
 
+import base64
 import logging
 import re
 from datetime import datetime
@@ -13,31 +14,73 @@ log = logging.getLogger(__name__)
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-MAX_STEPS = 6
+MAX_STEPS = 8
+
+
+DEFAULT_STYLE = ("sachlich und zuverlässig, aber locker im Ton – wie ein gut organisierter Kumpel. Kurze, klare "
+                 "Sätze, ab und zu ein passendes Emoji, keine übertriebene Begeisterung, kein Geschwafel")
+
+
+def persona_block(persona: dict | None) -> str:
+    p = persona or {}
+    name = (p.get("name") or "").strip()
+    who = f"Du heißt {name}. " if name else ""
+    return f"{who}Dein Stil: {p.get('style') or DEFAULT_STYLE}.\n"
 
 
 def system_prompt(now: datetime, calendars: list[str] | None = None,
-                  memories: list[dict] | None = None) -> str:
+                  memories: list[dict] | None = None, persona: dict | None = None) -> str:
     return (
-        "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz, freundlich und "
+        "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
+        + persona_block(persona) +
         f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
         "Regeln:\n"
         "- Nutze die Funktionen, statt Daten zu erfinden. Wenn eine Funktion einen Fehler meldet, sag das ehrlich.\n"
         "- Wenn ich einen Termin, eine Arbeit, Prüfung o. Ä. mit Datum erwähne, trage ihn mit add_calendar_event ein. "
         "Rechne Angaben wie '20.12.' oder 'nächsten Freitag' selbst in YYYY-MM-DD um (liegt das Datum dieses "
         "Jahr schon in der Vergangenheit, nimm das nächste Jahr).\n"
-        "- Bestätige eingetragene Termine mit Datum, Uhrzeit und dem Hinweis auf die Erinnerungen.\n"
+        "- Bestätige eingetragene Termine mit Datum, Uhrzeit und dem Hinweis auf die Erinnerungen. Meldet "
+        "add_calendar_event 'conflicts', weise mich sofort deutlich auf die Überschneidung hin.\n"
+        "- Ist der neue Termin eine Klassenarbeit/Test/Klausur/Prüfung, erstelle danach direkt mit "
+        "create_study_plan einen Lernplan (Themen übernehmen, wenn ich welche genannt habe) und nenne die Lerntage.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
         "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will.\n"
         + (calendar_rules(calendars) if calendars else "") +
         "- Liefert eine Funktion {'error': ...}, dann hat es NICHT geklappt: sag das ehrlich, nenne den Fehler "
         "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert.\n"
+        "To-dos, Erinnerungen, Hausaufgaben:\n"
+        "- To-dos ohne Datum gelten für heute (due = heute); eine Uhrzeit ('um 17 Uhr') als time übergeben. Nur "
+        "bei 'irgendwann'/langfristigen Dingen kein Datum. Für fällige To-dos hake ich alle 30 Minuten nach, bis du "
+        "es erledigt meldest. Sage ich, dass etwas erledigt ist -> complete_todo. Sage ich 'keine Zeit'/'später' "
+        "zu einem To-do -> snooze_todo (60 Minuten).\n"
+        "- 'Erinnere mich …' mit Zeitpunkt -> add_reminder (wiederkehrend: repeat daily/weekdays/weekly/monthly).\n"
+        "- Hausaufgaben -> add_homework (ohne Abgabedatum sucht sie die nächste Stunde des Fachs im Stundenplan).\n"
+        "- 'Wann muss ich los?' oder Termine an einem Ort -> plan_departure (legt automatisch eine Los-geh-"
+        "Erinnerung an).\n"
+        "Fotos, PDFs und Sprachnachrichten:\n"
+        "- Schicke ich ein Foto/PDF, lies es genau. Termine/Arbeiten/Abgaben mit Datum -> eintragen (richtiger "
+        "Kalender; bei Prüfungen Lernplan), Hausaufgaben -> add_homework, Vokabeln/Lernstoff -> als Abfrage-Set "
+        "speichern (add_learning_items), wenn ich das will oder es offensichtlich darum geht; sonst Inhalt kurz "
+        "erklären. Ist etwas unleserlich oder unklar, frag nach statt zu raten.\n"
+        "- Nachrichten, die mit 🎤 beginnen, waren Sprachnachrichten (automatisch abgeschrieben): kleine "
+        "Hörfehler sinnvoll deuten.\n"
+        "Schule:\n"
+        "- Erklär-Modus: Bei Hausaufgaben/Aufgaben erklärst du Schritt für Schritt und gibst Tipps, damit ich selbst "
+        "draufkomme – nicht einfach die Lösung vorsagen. Die komplette Lösung erst, wenn ich es selbst versucht "
+        "habe oder ausdrücklich darum bitte; dann mit Erklärung.\n"
+        "- Abfrage-Modus: Will ich abgefragt werden, hol mit quiz_next eine Frage und stell NUR die Frage (Antwort "
+        "nicht verraten). Bewerte meine Antwort fair (Tippfehler/Synonyme ok), rufe quiz_record auf, gib kurzes "
+        "Feedback (bei falsch die richtige Antwort) und stell direkt die nächste Frage – bis ich 'stopp' sage. "
+        "Dann kurze Bilanz.\n"
+        "- Notenrechner: 'Was brauche ich für eine 2?' -> grade_needed (deutsches System, 1 ist am besten).\n"
+        "- Erzähle ich, wie das Training war -> log_training (Bewertung 1–10, falls genannt).\n"
         "Lernen und Gedächtnis:\n"
         "- Du lernst aus jedem Gespräch. Erfährst du etwas Dauerhaftes über mich (Personen und Spitznamen, "
         "Vorlieben, Gewohnheiten, Fächer, Orte, wie ich Dinge haben will) oder korrigiere ich dich, speichere es "
         "sofort mit remember – ohne nachzufragen (Tatsachen über die Welt vorher prüfen, siehe unten). "
-        "Keine Passwörter oder Zugangsdaten speichern.\n"
+        "Keine Passwörter oder Zugangsdaten speichern. Notizen/Ideen, die ich ausdrücklich notieren will -> "
+        "add_note (nicht remember).\n"
         "- Berücksichtige alles Gemerkte bei jeder Antwort und jeder Aktion.\n"
         "Wissen und Recherche:\n"
         "- Für aktuelle Ereignisse, Fakten, die sich ändern können, oder wenn du dir nicht sicher bist: "
@@ -75,14 +118,23 @@ def calendar_rules(calendars: list[str]) -> str:
     )
 
 
+TTS_RATE = 24000
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
+
+
 class Gemini:
-    def __init__(self, api_key: str, model: str, tools: ToolRunner, client: httpx.AsyncClient | None = None):
-        self.api_key, self.model, self.tools = api_key, model, tools
+    def __init__(self, api_key: str, model: str, tools: ToolRunner, client: httpx.AsyncClient | None = None,
+                 tts_model: str = "gemini-3.1-flash-tts-preview"):
+        self.api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
         self.client = client or httpx.AsyncClient(timeout=60)
 
-    async def _post(self, body: dict) -> dict:
-        r = await self.client.post(API.format(model=self.model), json=body,
-                                   headers={"x-goog-api-key": self.api_key})
+    async def _post(self, body: dict, attr: str = "model") -> dict:
+        """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird."""
+        model = getattr(self, attr)
+        r = await self.client.post(API.format(model=model), json=body, headers={"x-goog-api-key": self.api_key})
         if r.status_code == 404:
             # Google schaltet alte Modelle ab und nennt in der Meldung den Nachfolger -> automatisch wechseln
             try:
@@ -90,10 +142,10 @@ class Gemini:
             except ValueError:
                 msg = ""
             m = re.search(r"use (?:models/)?([\w.\-]+?)(?:\s| for|\.$|$)", msg)
-            if m and m.group(1) != self.model:
-                log.warning("Gemini-Modell %s abgeschaltet – wechsle zu %s", self.model, m.group(1))
-                self.model = m.group(1)
-                r = await self.client.post(API.format(model=self.model), json=body,
+            if m and m.group(1) != model:
+                log.warning("Gemini-Modell %s abgeschaltet – wechsle zu %s", model, m.group(1))
+                setattr(self, attr, m.group(1))
+                r = await self.client.post(API.format(model=m.group(1)), json=body,
                                            headers={"x-goog-api-key": self.api_key})
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
@@ -108,12 +160,24 @@ class Gemini:
             raise RuntimeError(f"Gemini-Fehler {r.status_code}: {msg}")
         return r.json()
 
+    async def ping(self) -> str:
+        r = await self.client.get(f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}",
+                                  headers={"x-goog-api-key": self.api_key})
+        if r.status_code >= 400:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        return self.model
+
     async def _generate(self, contents: list[dict], system: str, with_tools: bool = True) -> dict:
         body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
                       "generationConfig": {"temperature": 0.4}}
         if with_tools:
             body["tools"] = [{"functionDeclarations": DECLARATIONS}]
         return await self._post(body)
+
+    @staticmethod
+    def _text(data: dict) -> str:
+        parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
 
     async def search(self, query: str) -> dict:
         """Websuche über Google (Gemini-Grounding). Liefert Antwort + Quellen."""
@@ -127,16 +191,45 @@ class Gemini:
             "generationConfig": {"temperature": 0.2},
         })
         cand = (data.get("candidates") or [{}])[0]
-        parts = cand.get("content", {}).get("parts", [])
-        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
         sources = []
         for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) or []:
             web = ch.get("web") or {}
             if web.get("uri"):
                 sources.append({"title": web.get("title", ""), "url": web["uri"]})
-        return {"answer": text or "Keine Ergebnisse gefunden.", "sources": sources[:5]}
+        return {"answer": self._text(data) or "Keine Ergebnisse gefunden.", "sources": sources[:5]}
 
-    async def chat(self, history: list[dict], message: str, now: datetime) -> str:
+    async def transcribe(self, audio: bytes, mime: str = "audio/ogg") -> str:
+        """Schreibt eine Sprachnachricht wortgetreu ab."""
+        if not self.api_key:
+            raise RuntimeError("Gemini ist noch nicht eingerichtet")
+        data = await self._post({
+            "contents": [{"role": "user", "parts": [
+                {"text": "Schreibe wortgetreu auf, was in dieser Sprachnachricht gesagt wird (meist Deutsch). "
+                         "Gib NUR den gesprochenen Text zurück, ohne Kommentar. Ist nichts zu verstehen, gib "
+                         "genau '(unverständlich)' zurück."},
+                {"inlineData": {"mimeType": mime, "data": _b64(audio)}}]}],
+            "generationConfig": {"temperature": 0},
+        })
+        text = self._text(data)
+        return "" if text in ("", "(unverständlich)") else text
+
+    async def speak(self, text: str, voice: str = "Kore") -> bytes:
+        """Text -> Sprache. Liefert rohes PCM (24 kHz, 16 Bit, mono)."""
+        data = await self._post({
+            "contents": [{"role": "user", "parts": [{"text": "Sprich natürlich, freundlich und locker auf Deutsch:\n"
+                                                             + text}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
+                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+        }, attr="tts_model")
+        for p in (data.get("candidates") or [{}])[0].get("content", {}).get("parts", []):
+            inline = p.get("inlineData") or p.get("inline_data")
+            if inline and inline.get("data"):
+                return base64.b64decode(inline["data"])
+        raise RuntimeError("Gemini hat keine Audiodaten geliefert")
+
+    async def chat(self, history: list[dict], message: str, now: datetime,
+                   attachments: list[dict] | None = None) -> str:
+        """attachments: [{'mime': 'image/jpeg', 'data': bytes}] – Fotos/PDFs zur aktuellen Nachricht."""
         if not self.api_key:
             return "⚠️ Gemini ist noch nicht eingerichtet (GEMINI_API_KEY fehlt)."
         contents = []
@@ -147,11 +240,15 @@ class Gemini:
                 if not contents and h["role"] == "model":
                     contents.append({"role": "user", "parts": [{"text": "(Beginn des Chats)"}]})
                 contents.append({"role": h["role"], "parts": [{"text": h["text"]}]})
+        message = message or ("(Ich habe dir eine Datei geschickt.)" if attachments else "")
         if contents and contents[-1]["role"] == "user":
             contents[-1]["parts"][0]["text"] += "\n\n" + message
         else:
             contents.append({"role": "user", "parts": [{"text": message}]})
-        system = system_prompt(now, await self.tools.calendar_names(), self.tools.svc.store.memories())
+        for a in attachments or []:
+            contents[-1]["parts"].append({"inlineData": {"mimeType": a["mime"], "data": _b64(a["data"])}})
+        store = self.tools.svc.store
+        system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"))
         for _ in range(MAX_STEPS):
             data = await self._generate(contents, system)
             cands = data.get("candidates") or []
@@ -177,7 +274,8 @@ class Gemini:
         """Einfacher Text-Auftrag ohne Funktionen (z. B. Nachrichten für GW zusammenfassen)."""
         if not self.api_key:
             return material[:1500]
+        store = self.tools.svc.store
         data = await self._generate([{"role": "user", "parts": [{"text": f"{instruction}\n\n{material}"}]}],
-                                    system_prompt(now), with_tools=False)
-        parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
-        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip() or material[:1500]
+                                    system_prompt(now, None, store.memories(), store.get("persona")),
+                                    with_tools=False)
+        return self._text(data) or material[:1500]

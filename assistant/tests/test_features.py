@@ -1,0 +1,559 @@
+"""Tests für die Zusatzfunktionen (Erinnerungen, To-do-Nachhaken, Schule, Licht, Wetter, Börse …)."""
+import json
+import sqlite3
+from datetime import date, datetime, timedelta
+
+import httpx
+import pytest
+
+from app import jobs, lights, reminders, routines, school, voice
+from app.db import Store
+from app.integrations import weather as wx
+from app.integrations.govee import Govee
+from app.integrations.stocks import Stocks
+from app.integrations.untis import parse_timetable
+from app.integrations.weather import Weather
+from app.llm import system_prompt
+from app.services import _to_json
+from app.status import format_status
+from app.telegram import parse_update
+from app.tools import DECLARATIONS, ToolRunner
+
+MON = (2026, 12, 7)  # Montag
+
+
+class Sink:
+    """Fängt alles ab, was der Bot verschicken würde."""
+
+    def __init__(self):
+        self.texts, self.voices = [], []
+
+    async def send(self, text, chat_id=None):
+        self.texts.append(text)
+        return True
+
+    async def send_buttons(self, text, buttons):
+        self.texts.append(text)
+        return True
+
+    async def mark_read(self, _id):
+        return None
+
+    def mark_inbound(self, *_a):
+        return None
+
+    async def send_voice(self, audio, filename="antwort.ogg", mime="audio/ogg"):
+        self.voices.append((audio, mime))
+        return True
+
+    async def chat_action(self, _a):
+        return None
+
+
+@pytest.fixture
+def out(svc):
+    sink = Sink()
+    svc.wa = sink
+    return sink
+
+
+@pytest.fixture
+def at(svc, monkeypatch, berlin):
+    def set_now(*args):
+        t = berlin(*args)
+        monkeypatch.setattr(svc, "now", lambda: t)
+        return t
+    return set_now
+
+
+def test_every_declaration_has_implementation(svc):
+    tr = ToolRunner(svc)
+    names = [d["name"] for d in DECLARATIONS]
+    assert len(names) == len(set(names))
+    for n in names:
+        assert hasattr(tr, f"t_{n}"), n
+
+
+# --- To-dos: alle 30 Min nachhaken, "keine Zeit" = 1 Stunde -------------------------
+async def test_todo_nags_every_30_min_until_done(svc, out, at):
+    tr = ToolRunner(svc)
+    at(*MON, 16, 0)
+    res = await tr.run("add_todo", {"text": "Buch zurückgeben", "time": "17:00"})
+    assert res["first_reminder"].endswith("17:00")
+    await reminders.todo_tick(svc, at(*MON, 16, 59))
+    assert out.texts == []
+    await reminders.todo_tick(svc, at(*MON, 17, 0))
+    assert "Buch zurückgeben" in out.texts[-1]
+    await reminders.todo_tick(svc, at(*MON, 17, 20))
+    assert len(out.texts) == 1
+    await reminders.todo_tick(svc, at(*MON, 17, 30))
+    assert len(out.texts) == 2
+    # "keine Zeit" -> eine Stunde Ruhe
+    assert "60 Minuten" in reminders.quick_answer(svc, "Hab gerade keine Zeit", at(*MON, 17, 31))
+    await reminders.todo_tick(svc, at(*MON, 18, 0))
+    assert len(out.texts) == 2
+    await reminders.todo_tick(svc, at(*MON, 18, 31))
+    assert len(out.texts) == 3
+    # "erledigt" -> abgehakt, keine Erinnerung mehr
+    assert "abgehakt" in reminders.quick_answer(svc, "erledigt!", at(*MON, 18, 32))
+    await reminders.todo_tick(svc, at(*MON, 19, 30))
+    assert len(out.texts) == 3
+
+
+async def test_todo_without_time_starts_after_30_min_and_quiet_at_night(svc, out, at):
+    tr = ToolRunner(svc)
+    at(*MON, 21, 40)
+    await tr.run("add_todo", {"text": "Sporttasche packen"})
+    await reminders.todo_tick(svc, at(*MON, 22, 15))  # nach 22 Uhr: Ruhe
+    assert out.texts == []
+    await reminders.todo_tick(svc, at(2026, 12, 8, 7, 0))  # morgens geht's weiter (überfällig)
+    assert "überfällig" in out.texts[-1]
+
+
+async def test_longterm_todo_never_nags(svc, out, at):
+    at(*MON, 10, 0)
+    await ToolRunner(svc).run("add_todo", {"text": "Irgendwann Keller aufräumen", "longterm": True})
+    await reminders.todo_tick(svc, at(*MON, 15, 0))
+    assert out.texts == []
+
+
+async def test_todo_quiet_during_school(svc, out, at):
+    lessons = parse_timetable([{"date": 20261207, "startTime": 800, "endTime": 1300, "su": [{"name": "M"}]}],
+                              svc.settings.tz)
+    svc.store.set("untis:2026-12-07", [_to_json(x) for x in lessons])
+    at(*MON, 7, 0)
+    svc.store.add_todo("Unterschrift", "2026-12-07", None, None, None, "2026-12-07",
+                       at(*MON, 9, 0).isoformat())
+    await reminders.todo_tick(svc, at(*MON, 10, 0))
+    assert out.texts == []
+    await reminders.todo_tick(svc, at(*MON, 13, 5))
+    assert "Unterschrift" in out.texts[-1]
+
+
+# --- Erinnerungen -----------------------------------------------------------------
+async def test_one_shot_and_weekly_reminder(svc, out, at):
+    tr = ToolRunner(svc)
+    at(*MON, 10, 0)
+    assert (await tr.run("add_reminder", {"text": "Wäsche aufhängen", "in_minutes": 120}))["ok"]
+    r = await tr.run("add_reminder", {"text": "Tasche packen", "time": "18:00", "repeat": "weekly", "weekdays": "so"})
+    assert r["first"].startswith("Sonntag, 13.12.2026 18:00")
+    await reminders.reminders_tick(svc, at(*MON, 12, 0))
+    assert out.texts == ["⏰ *Erinnerung:* Wäsche aufhängen"]
+    await reminders.reminders_tick(svc, at(*MON, 12, 5))
+    assert len(out.texts) == 1
+    await reminders.reminders_tick(svc, at(2026, 12, 13, 18, 0))
+    assert "Tasche packen" in out.texts[-1]
+    nxt = (await tr.run("list_reminders", {}))["reminders"][0]
+    assert nxt["next"] == "20.12.2026 18:00" and "wöchentlich" in nxt["repeat"]
+
+
+def test_next_occurrence(settings):
+    tz = settings.tz
+    assert reminders.next_occurrence(datetime(2026, 1, 31, 9, tzinfo=tz), "monthly").day == 28
+    assert reminders.next_occurrence(datetime(2026, 12, 11, 9, tzinfo=tz), "weekdays").weekday() == 0
+    assert reminders.parse_weekdays("Mo, Mittwoch, so") == [0, 2, 6]
+
+
+# --- Schule -----------------------------------------------------------------------
+def test_study_plan_spreads_sessions(svc, at):
+    at(2026, 12, 4, 12)
+    res = school.create_study_plan(svc, "Mathe-Arbeit", "2026-12-14", ["Brüche", "Gleichungen", "Textaufgaben"])
+    days = [s["date"] for s in res["sessions"]]
+    assert days[0] == "2026-12-07" and days[-1] == "2026-12-13" and len(days) == 3
+    todos = svc.store.open_todos()
+    assert all(t["kind"] == "lernen" and t["due_time"] == "16:00" for t in todos)
+    assert "error" in school.create_study_plan(svc, "Mathe-Arbeit", "2026-12-14")  # nicht doppelt
+
+
+async def test_homework_reminds_day_before(svc, at):
+    at(*MON, 14)
+    tr = ToolRunner(svc)
+    assert "error" in await tr.run("add_homework", {"subject": "Mathe", "task": "S. 45"})  # ohne Untis/Datum
+    res = await tr.run("add_homework", {"subject": "Mathe", "task": "S. 45 Nr. 3", "due": "2026-12-10"})
+    assert res["reminder_from"] == "2026-12-09"
+
+
+async def test_grade_needed(svc):
+    tr = ToolRunner(svc)
+    await tr.run("add_grade", {"subject": "Mathe", "grade": 3})
+    await tr.run("add_grade", {"subject": "Mathe", "grade": 3})
+    res = await tr.run("grade_needed", {"subject": "Mathe", "target_average": 2.5})
+    assert res["needed_grade"] == 1.5
+
+
+async def test_quiz_prefers_wrong_cards(svc):
+    tr = ToolRunner(svc)
+    await tr.run("add_learning_items", {"set_name": "Englisch", "items": [
+        {"question": "Hund", "answer": "dog"}, {"question": "Katze", "answer": "cat"}]})
+    q1 = await tr.run("quiz_next", {"set_name": "englisch"})
+    await tr.run("quiz_record", {"item_id": q1["item_id"], "correct": False})
+    q2 = await tr.run("quiz_next", {"set_name": "Englisch"})
+    assert q2["item_id"] != q1["item_id"]  # nicht zweimal hintereinander
+    await tr.run("quiz_record", {"item_id": q2["item_id"], "correct": True})
+    q3 = await tr.run("quiz_next", {"set_name": "Englisch"})
+    assert q3["item_id"] == q1["item_id"]  # die falsche kommt wieder
+    sets = (await tr.run("list_learning_sets", {}))["sets"]
+    assert sets[0]["cards"] == 2
+
+
+def test_untis_changes(settings, berlin):
+    base = {"date": 20261208, "startTime": 800, "endTime": 845, "su": [{"name": "M"}], "ro": [{"name": "101"}]}
+    old = parse_timetable([base, {**base, "startTime": 850, "endTime": 935, "su": [{"name": "D"}]}], settings.tz)
+    new = parse_timetable([{**base, "code": "cancelled"},
+                           {**base, "startTime": 850, "endTime": 935, "su": [{"name": "D"}], "ro": [{"name": "204"}]}],
+                          settings.tz)
+    ch = school.lesson_changes(old, new, berlin(*MON, 18))
+    assert any("M* fällt aus" in c for c in ch) and any("101 → 204" in c for c in ch)
+
+
+async def test_calendar_conflict_detected(svc, berlin):
+    svc.calendar.events = [{"uid": "t", "summary": "Training", "start": berlin(2026, 12, 9, 17),
+                            "end": berlin(2026, 12, 9, 19), "all_day": False, "location": None,
+                            "calendar": "Training"}]
+    res = await ToolRunner(svc).run("add_calendar_event", {"title": "Kino", "date": "2026-12-09",
+                                                           "start_time": "18:00"})
+    assert "Training" in res["conflicts"][0]
+
+
+# --- Licht ------------------------------------------------------------------------
+def _govee(sent):
+    def handler(req):
+        if req.url.path.endswith("/user/devices"):
+            return httpx.Response(200, json={"data": [{"sku": "H1", "device": "AA", "deviceName": "Zimmer",
+                                                       "type": "devices.types.light"}]})
+        if req.url.path.endswith("/device/scenes"):
+            return httpx.Response(200, json={"payload": {"capabilities": [{
+                "type": "devices.capabilities.dynamic_scene", "instance": "lightScene",
+                "parameters": {"options": [{"name": "Sunrise", "value": 1}, {"name": "Party", "value": 7}]}}]}})
+        sent.append(json.loads(req.content)["payload"]["capability"])
+        return httpx.Response(200, json={"code": 200})
+    return Govee("k", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+async def test_scenes(svc, at):
+    sent = []
+    svc.govee = _govee(sent)
+    at(*MON, 22, 0)
+    res = await ToolRunner(svc).run("light_scene", {"scene": "Lernmodus"})
+    assert res["ok"] and {"instance": "colorTemperatureK", "type": "devices.capabilities.color_setting",
+                          "value": 6000} in sent
+    sent.clear()
+    await ToolRunner(svc).run("light_scene", {"scene": "party"})
+    assert sent[-1]["value"] == 7  # eingebaute Party-Szene
+    await ToolRunner(svc).run("light_scene", {"scene": "gute nacht"})
+    sent.clear()
+    await lights.goodnight_tick(svc, at(*MON, 22, 16))
+    assert sent[-1]["value"] == 0  # nach 15 Min aus
+
+
+async def test_wake_light_ramps_up(svc, at):
+    sent = []
+    svc.govee = _govee(sent)
+    at(*MON, 5)
+    await ToolRunner(svc).run("set_wake_light", {"enabled": True, "time": "06:30", "duration_minutes": 20})
+    await lights.wake_tick(svc, at(*MON, 6, 9))
+    assert sent == []
+    await lights.wake_tick(svc, at(*MON, 6, 20))
+    b1 = [c["value"] for c in sent if c["instance"] == "brightness"][-1]
+    await lights.wake_tick(svc, at(*MON, 6, 30))
+    b2 = [c["value"] for c in sent if c["instance"] == "brightness"][-1]
+    assert 40 <= b1 <= 60 and b2 == 100
+    n = len(sent)
+    await lights.wake_tick(svc, at(2026, 12, 12, 6, 20))  # Samstag: aus
+    assert len(sent) == n
+
+
+async def test_pomodoro_cycle(svc, out, at):
+    at(*MON, 15, 0)
+    await ToolRunner(svc).run("start_focus_timer", {"minutes": 25, "pause": 5, "rounds": 2})
+    assert (await jobs.focus_state(svc, at(*MON, 15, 10)))["dnd"] is True
+    await lights.pomodoro_tick(svc, at(*MON, 15, 25))
+    assert "Pause" in out.texts[-1]
+    await lights.pomodoro_tick(svc, at(*MON, 15, 30))
+    assert "Runde 2/2" in out.texts[-1]
+    await lights.pomodoro_tick(svc, at(*MON, 15, 55))
+    assert "fertig" in out.texts[-1] and lights.pomodoro_state(svc) is None
+
+
+# --- Wetter -------------------------------------------------------------------------
+async def test_weather_forecast_and_tips():
+    def handler(req):
+        if "geocoding" in req.url.host:
+            return httpx.Response(200, json={"results": [{"latitude": 48.4, "longitude": 10.9, "name": "Augsburg"}]})
+        return httpx.Response(200, json={"daily": {
+            "time": ["2026-12-07"], "weather_code": [63], "temperature_2m_max": [4.2], "temperature_2m_min": [-1.0],
+            "precipitation_probability_max": [80], "precipitation_sum": [5.0], "wind_speed_10m_max": [20],
+            "uv_index_max": [1], "sunrise": ["x"], "sunset": ["y"]}})
+
+    w = Weather("Augsburg", "Europe/Berlin", Store(":memory:"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    place, days = await w.forecast()
+    text = wx.format_day(days[0], "Heute")
+    assert place == "Augsburg" and "Schirm" in text and "Glätte" in text and "Jacke" in text
+
+
+# --- Börse --------------------------------------------------------------------------
+def _stocks(price):
+    def handler(req):
+        if "search" in req.url.path:
+            return httpx.Response(200, json={"quotes": [{"symbol": "AAPL"}]})
+        return httpx.Response(200, json={"chart": {"result": [{"meta": {
+            "regularMarketPrice": price["v"], "chartPreviousClose": 200, "currency": "USD", "shortName": "Apple"},
+            "indicators": {"quote": [{"close": [200, price["v"]]}]}}]}})
+    return Stocks(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+async def test_watchlist_price_alert_fires_once(svc, out):
+    price = {"v": 210.0}
+    svc.stocks = _stocks(price)
+    tr = ToolRunner(svc)
+    res = await tr.run("add_watch", {"stock": "Apple", "below": 200})
+    assert res["symbol"] == "AAPL"
+    await routines.job_price_alerts(svc)
+    assert out.texts == []
+    price["v"] = 195.5
+    await routines.job_price_alerts(svc)
+    assert "unter 200" in out.texts[-1]
+    await routines.job_price_alerts(svc)
+    assert len(out.texts) == 1
+    assert "Apple" in (await tr.run("list_watchlist", {}))["watchlist"][0]
+
+
+def test_parse_price():
+    assert routines.parse_price("49.99\nAmazon") == 49.99
+    assert routines.parse_price("1.299,00 € bei X") == 1299.0
+    assert routines.parse_price("Preis: 89,90 Euro") == 89.9
+
+
+# --- Briefings ------------------------------------------------------------------------
+async def test_evening_brief(svc, at, berlin):
+    at(*MON, 21)
+    lessons = parse_timetable([{"date": 20261208, "startTime": 755, "endTime": 1300,
+                                "su": [{"name": "M", "longname": "Mathe"}]}], svc.settings.tz)
+
+    async def fake_lessons(day, use_cache=True):
+        return lessons if day == date(2026, 12, 8) else []
+    svc.lessons = fake_lessons
+    svc.calendar.events = [{"uid": "x", "summary": "Englisch-Test", "start": berlin(2026, 12, 8, 0),
+                            "end": berlin(2026, 12, 9, 0), "all_day": True, "location": None,
+                            "calendar": "Schulische Überprüfungen"}]
+    await ToolRunner(svc).run("add_homework", {"subject": "Mathe", "task": "S. 45", "due": "2026-12-08"})
+    text = await routines.evening_brief(svc)
+    assert "Schule 07:55" in text and "Mathe" in text and "S. 45" in text and "Englisch-Test" in text
+
+
+async def test_weekly_preview_and_countdown(svc, at, berlin):
+    at(2026, 12, 6, 18)
+    svc.calendar.events = [
+        {"uid": "1", "summary": "Mathe-Arbeit", "start": berlin(2026, 12, 9, 0), "end": berlin(2026, 12, 10, 0),
+         "all_day": True, "location": None, "calendar": "Schulische Überprüfungen"},
+        {"uid": "2", "summary": "Weihnachtsferien", "start": berlin(2026, 12, 23, 0),
+         "end": berlin(2026, 12, 24, 0), "all_day": True, "location": None, "calendar": "Ferien"}]
+    text = await routines.weekly_preview(svc)
+    assert "📝 Mathe-Arbeit" in text and "Mittwoch 09.12." in text
+    cds = await routines.countdown_lines(svc, date(2026, 12, 6))
+    assert cds == ["⏳ Noch 17 Tage bis Weihnachtsferien"]
+
+
+async def test_birthday_ideas_three_days_before(svc, out, at, berlin):
+    class LLM:
+        async def summarize(self, instruction, material, now):
+            return "1. Buch" if "Geschenk" in instruction else "Alles Gute!"
+    svc.llm = LLM()
+    svc.calendar.events = [{"uid": "b", "summary": "Geburtstag Joey", "start": berlin(2026, 12, 10, 0),
+                            "end": berlin(2026, 12, 11, 0), "all_day": True, "location": None,
+                            "calendar": "Geburtstage"}]
+    await routines.job_birthdays(svc, at(*MON, 9))
+    await routines.job_birthdays(svc, at(*MON, 9))
+    assert len(out.texts) == 1 and "Joey" in out.texts[0] and "Buch" in out.texts[0]
+    await routines.job_birthdays(svc, at(2026, 12, 10, 9))
+    assert "Heute" in out.texts[-1] and "Alles Gute" in out.texts[-1]
+
+
+async def test_training_followup_once(svc, out, at, berlin):
+    svc.calendar.events = [{"uid": "t", "summary": "Fußballtraining", "start": berlin(*MON, 17),
+                            "end": berlin(*MON, 18, 30), "all_day": False, "location": None, "calendar": "Training"}]
+    await routines.job_training_followup(svc, at(*MON, 19, 0))
+    await routines.job_training_followup(svc, at(*MON, 19, 10))
+    assert len(out.texts) == 1 and "Fußballtraining" in out.texts[0]
+    res = await ToolRunner(svc).run("log_training", {"rating": 8, "notes": "Ausdauer", "duration_min": 90})
+    assert res["trainings"] == 1 and res["avg_rating"] == 8
+
+
+async def test_bus_alert_on_delay(svc, out, at, berlin):
+    svc.settings.home_stop, svc.settings.school_stop = "Rathaus", "Gymnasium"
+    lessons = parse_timetable([{"date": 20261207, "startTime": 800, "endTime": 1300, "su": [{"name": "M"}]}],
+                              svc.settings.tz)
+    svc.store.set("untis:2026-12-07", [_to_json(x) for x in lessons])
+    delay = {"v": 0}
+
+    def journey(dep, arr, line):
+        return {"legs": [{"origin": {"name": "Rathaus"}, "destination": {"name": "Gymnasium"},
+                          "plannedDeparture": dep, "departure": dep, "plannedArrival": arr, "arrival": arr,
+                          "departureDelay": delay["v"] if line == "Bus 5" else 0, "line": {"name": line}}]}
+
+    async def journeys(origin, dest, when=None, arrive_by=False, results=3):
+        return [journey("2026-12-07T07:00:00+01:00", "2026-12-07T07:30:00+01:00", "Bus 3"),
+                journey("2026-12-07T07:15:00+01:00", "2026-12-07T07:45:00+01:00", "Bus 5")]
+    svc.transit.journeys = journeys
+    await routines.job_bus_watch(svc, at(*MON, 6, 40))
+    plan = svc.store.get("bus:2026-12-07")
+    assert plan["line"] == "Bus 5" and out.texts == []  # späteste pünktliche Verbindung, pünktlich
+    delay["v"] = 300
+    await routines.job_bus_watch(svc, at(*MON, 6, 45))
+    assert "5 Min Verspätung" in out.texts[-1] and "Bus 3" in out.texts[-1]
+    await routines.job_bus_watch(svc, at(*MON, 6, 50))
+    assert len(out.texts) == 1
+
+
+# --- Gewohnheiten, Notizen, Listen ---------------------------------------------------------
+async def test_habit_streak_and_reminder(svc, out, at):
+    tr = ToolRunner(svc)
+    at(*MON, 8)
+    await tr.run("add_habit", {"name": "Lesen", "remind_time": "20:00"})
+    for d in ("2026-12-05", "2026-12-06"):
+        await tr.run("log_habit", {"name": "lesen", "date": d})
+    await reminders.habit_tick(svc, at(*MON, 20, 0))
+    assert "2 Tage" in out.texts[-1]
+    res = await tr.run("log_habit", {"name": "Lesen"})
+    assert res["streak"] == 3
+
+
+async def test_notes_and_lists(svc):
+    tr = ToolRunner(svc)
+    await tr.run("add_note", {"text": "Filmidee: Zeitreise im Schulbus"})
+    await tr.run("add_note", {"text": "Geschenk für Mama: Schal"})
+    assert len((await tr.run("search_notes", {"query": "film"}))["notes"]) == 1
+    assert "hinweis" in await tr.run("search_notes", {"query": "Kino"})
+    await tr.run("add_list_item", {"list": "einkauf", "item": "Milch"})
+    w = await tr.run("add_list_item", {"list": "wunsch", "item": "Kopfhörer", "target_price": 80})
+    assert "preisalarm" in w
+    items = (await tr.run("get_list", {"list": "einkauf"}))["items"]
+    await tr.run("remove_list_item", {"item_id": items[0]["id"]})
+    assert (await tr.run("get_list", {"list": "einkauf"}))["items"] == []
+
+
+async def test_wishlist_price_alert(svc, out):
+    class LLM:
+        async def search(self, q):
+            return {"answer": "74.99\nShop X", "sources": [{"url": "https://shop.example"}]}
+    svc.llm = LLM()
+    await ToolRunner(svc).run("add_list_item", {"list": "wunsch", "item": "Kopfhörer", "target_price": 80})
+    await routines.job_wishlist_prices(svc)
+    await routines.job_wishlist_prices(svc)
+    assert len(out.texts) == 1 and "74.99" in out.texts[0]
+
+
+# --- Persönlichkeit, Sprache, Status, Medien ---------------------------------------------------
+async def test_persona_in_prompt(svc):
+    p = system_prompt(svc.now())
+    assert "sachlich" in p and "locker" in p
+    await ToolRunner(svc).run("set_persona", {"name": "Max"})
+    assert "Du heißt Max" in system_prompt(svc.now(), persona=svc.store.get("persona"))
+
+
+def test_voice_modes_and_text_cleanup(svc):
+    assert voice.wants_voice(svc, True) and not voice.wants_voice(svc, False)
+    svc.store.set("voice", {"mode": "immer"})
+    assert voice.wants_voice(svc, False)
+    assert voice.speakable("☀️ *Guten Morgen!* https://x.de") == "Guten Morgen!"
+    assert voice.pcm_to_wav(b"\0\0" * 10)[:4] == b"RIFF"
+
+
+def test_parse_update_media():
+    v = parse_update({"update_id": 1, "message": {"chat": {"id": 5, "type": "private"}, "from": {"id": 5},
+                                                  "voice": {"file_id": "F1", "mime_type": "audio/ogg"}}})
+    assert v["type"] == "voice" and v["file_id"] == "F1"
+    p = parse_update({"update_id": 2, "message": {"chat": {"id": 5}, "caption": "Klausurplan",
+                                                  "photo": [{"file_id": "small"}, {"file_id": "big"}]}})
+    assert p["type"] == "photo" and p["file_id"] == "big" and p["text"] == "Klausurplan"
+
+
+async def test_voice_message_is_transcribed_and_answered_by_voice(svc, out):
+    from app.main import Assistant
+
+    class LLM:
+        def __init__(self):
+            self.seen = None
+
+        async def transcribe(self, data, mime):
+            return "Wie wird das Wetter?"
+
+        async def chat(self, history, message, now):
+            self.seen = message
+            return "Sonnig ☀️"
+
+        async def speak(self, text, voice_name):
+            return b"\0\0" * 100
+
+    async def download(file_id):
+        return b"OGG"
+    svc.llm = LLM()
+    out.download = download
+    await Assistant(svc).process({"id": "1", "type": "voice", "file_id": "F", "mime": "audio/ogg", "text": None})
+    assert svc.llm.seen == "🎤 Wie wird das Wetter?"
+    assert out.texts == ["Sonnig ☀️"] and len(out.voices) == 1
+
+
+async def test_photo_goes_to_gemini_as_image(svc, out):
+    seen = {}
+
+    def handler(req):
+        seen["parts"] = json.loads(req.content)["contents"][-1]["parts"]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Hab's gelesen"}]}}]})
+
+    from app.llm import Gemini
+    from app.main import Assistant
+    svc.llm = Gemini("k", "m", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+    async def download(file_id):
+        return b"\xff\xd8JPEG"
+    out.download = download
+    await Assistant(svc).process({"id": "2", "type": "photo", "file_id": "F", "mime": "image/jpeg",
+                                  "text": "Trag die Termine ein"})
+    assert seen["parts"][0]["text"].endswith("Trag die Termine ein")
+    assert seen["parts"][1]["inlineData"]["mimeType"] == "image/jpeg"
+    assert svc.store.history(5)[0]["text"].startswith("[📸 Foto gesendet]")
+
+
+def test_status_format():
+    text = format_status([{"name": "Gemini", "ok": True, "detail": "m"},
+                          {"name": "Untis", "ok": False, "detail": "401"},
+                          {"name": "Gmail", "ok": None, "detail": "nicht eingerichtet"}])
+    assert "✅ Gemini" in text and "❌ Untis: 401" in text and "⚪ Gmail" in text and "1 Verbindung" in text
+
+
+async def test_status_command(svc):
+    from app.main import Assistant
+
+    class LLM:
+        api_key = "k"
+
+        async def ping(self):
+            return "gemini-x"
+    svc.llm = LLM()
+    text = await Assistant(svc).handle("/status")
+    assert "Selbsttest" in text and "✅ Gemini (KI): gemini-x" in text
+
+
+def test_arrived_endpoint(svc, out):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    svc.store.add_todo("Müll rausbringen", svc.now().date().isoformat())
+    with TestClient(create_app(svc, start_scheduler=False)) as c:
+        assert c.get("/api/arrived", params={"token": "falsch"}).status_code == 403
+        assert c.get("/api/arrived", params={"token": "focus-secret"}).text == "ok"
+    assert "Willkommen" in out.texts[-1] and "Müll" in out.texts[-1]
+
+
+def test_old_database_is_migrated(tmp_path):
+    path = tmp_path / "alt.sqlite3"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, due TEXT, "
+                "done INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL)")
+    con.execute("INSERT INTO todos(text, created) VALUES('alt', 'x')")
+    con.commit()
+    con.close()
+    store = Store(str(path))
+    assert store.open_todos()[0]["text"] == "alt"
+    store.add_todo("neu", "2026-12-07", "17:00")
+    assert store.open_todos()[0]["due_time"] == "17:00"
