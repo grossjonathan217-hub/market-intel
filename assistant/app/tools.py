@@ -42,7 +42,9 @@ DECLARATIONS = [
      "parameters": _obj({"title": S, "date": {**S, "description": "YYYY-MM-DD"},
                          "start_time": {**S, "description": "HH:MM, leer = ganztägig"},
                          "end_time": {**S, "description": "HH:MM, optional"},
-                         "location": S, "notes": S}, ["title", "date"])},
+                         "location": S, "notes": S,
+                         "calendar": {**S, "description": "Name des passenden Kalenders aus der Liste 'Verfügbare "
+                                                          "Kalender' im Systemprompt"}}, ["title", "date"])},
     {"name": "add_todo", "description": "Neues To-do speichern.",
      "parameters": _obj({"text": S, "due": {**S, "description": "YYYY-MM-DD optional"}}, ["text"])},
     {"name": "list_todos", "description": "Offene To-dos auflisten."},
@@ -117,6 +119,21 @@ class ToolRunner:
     def __init__(self, svc: Services):
         self.svc = svc
 
+    async def calendar_names(self) -> list[str]:
+        """Kalendernamen aus iCloud, 6 Stunden zwischengespeichert."""
+        store = self.svc.store
+        cached = store.get("icloud_calendars")
+        now = self.svc.now().timestamp()
+        if cached and now - cached.get("ts", 0) < 6 * 3600:
+            return cached["names"]
+        try:
+            names = await self.svc.calendar.calendar_names()
+        except Exception:  # noqa: BLE001
+            log.exception("Kalenderliste nicht abrufbar")
+            return cached["names"] if cached else []
+        store.set("icloud_calendars", {"ts": now, "names": names})
+        return names
+
     async def run(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"t_{name}", None)
         if fn is None:
@@ -137,7 +154,7 @@ class ToolRunner:
 
     async def t_add_calendar_event(self, title: str, date: str, start_time: str | None = None,
                                    end_time: str | None = None, location: str | None = None,
-                                   notes: str | None = None) -> dict:
+                                   notes: str | None = None, calendar: str | None = None) -> dict:
         d = _parse_date(date, self.svc.now().date())
         st, et = _parse_time(start_time), _parse_time(end_time)
         tz = self.svc.settings.tz
@@ -148,7 +165,7 @@ class ToolRunner:
                 end += timedelta(days=1)
         else:
             start, end = d, None
-        cal_name = await self.svc.calendar.add_event(title, start, end, location, notes)
+        cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar)
         return {"ok": True, "calendar": cal_name, "date": d.isoformat(),
                 "time": start_time or "ganztägig", "reminders": "1 Woche und 2 Tage vorher"}
 

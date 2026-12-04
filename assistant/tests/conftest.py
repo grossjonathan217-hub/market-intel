@@ -24,9 +24,13 @@ class FakeCalendar:
     async def list_events(self, start, end):
         return [e for e in self.events if start <= e["start"] < end]
 
-    async def add_event(self, summary, start, end=None, location=None, description=None):
-        self.added.append({"summary": summary, "start": start, "end": end, "location": location})
-        return "Privat"
+    async def add_event(self, summary, start, end=None, location=None, description=None, calendar=None):
+        self.added.append({"summary": summary, "start": start, "end": end, "location": location,
+                           "calendar": calendar})
+        return calendar or "Privat"
+
+    async def calendar_names(self):
+        return ["Termine", "Schulische Überprüfungen", "Training"]
 
 
 class Recorder:

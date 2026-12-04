@@ -16,7 +16,7 @@ WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"
 MAX_STEPS = 6
 
 
-def system_prompt(now: datetime) -> str:
+def system_prompt(now: datetime, calendars: list[str] | None = None) -> str:
     return (
         "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz, freundlich und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
@@ -29,8 +29,20 @@ def system_prompt(now: datetime) -> str:
         "- Bestätige eingetragene Termine mit Datum, Uhrzeit und dem Hinweis auf die Erinnerungen.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
         "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will.\n"
+        + (calendar_rules(calendars) if calendars else "") +
         "- Liefert eine Funktion {'error': ...}, dann hat es NICHT geklappt: sag das ehrlich, nenne den Fehler "
         "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert."
+    )
+
+
+def calendar_rules(calendars: list[str]) -> str:
+    return (
+        f"- Verfügbare Kalender: {', '.join(calendars)}. Wähle bei add_calendar_event IMMER den passendsten "
+        "Kalender (Parameter calendar), z. B. Klassenarbeiten, Tests, Referate, Abfragen -> Schul-/"
+        "Überprüfungskalender; Sport/Training -> Training; Geburtstage -> Geburtstage; Ferien/Urlaub -> Ferien; "
+        "Familie -> Familie; Treffen mit Freunden -> Freunde; ist ein Kalender nach einer Person benannt und es "
+        "geht um sie -> diesen. Passt nichts, nimm den allgemeinen Kalender (z. B. 'Termine'). Nenne in der "
+        "Antwort den Kalender, in den du eingetragen hast.\n"
     )
 
 
@@ -86,7 +98,7 @@ class Gemini:
             contents[-1]["parts"][0]["text"] += "\n\n" + message
         else:
             contents.append({"role": "user", "parts": [{"text": message}]})
-        system = system_prompt(now)
+        system = system_prompt(now, await self.tools.calendar_names())
         for _ in range(MAX_STEPS):
             data = await self._generate(contents, system)
             cands = data.get("candidates") or []

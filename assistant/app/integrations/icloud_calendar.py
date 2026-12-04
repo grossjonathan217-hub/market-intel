@@ -11,6 +11,9 @@ from icalendar import Alarm, Calendar, Event
 
 log = logging.getLogger(__name__)
 
+# Wenn kein passender Kalender gewählt wurde, diese allgemeinen Namen bevorzugen
+DEFAULT_CALENDARS = ["termine", "kalender", "calendar", "privat", "home", "persönlich"]
+
 ICLOUD_URL = "https://caldav.icloud.com"
 # Erinnerungen an jedem neuen Termin: 1 Woche und 2 Tage vorher
 DEFAULT_ALARMS = (timedelta(days=7), timedelta(days=2))
@@ -117,19 +120,29 @@ class ICloudCalendar:
             result = list(cals)
         return result
 
-    def _target(self):
+    def _target(self, name: str | None = None):
         cals = self._calendars()
         if not cals:
             raise RuntimeError("In deinem iCloud-Konto wurde kein Kalender gefunden")
-        names = [c.name or "" for c in cals]
-        if self.calendar_name:
-            want = self.calendar_name.strip().lower()
-            for c in cals:
-                if (c.name or "").strip().lower() == want:
-                    return c
-            log.warning("Kalender '%s' nicht gefunden (vorhanden: %s) – nutze '%s'",
-                        self.calendar_name, names, names[0])
+        names = [(c.name or "").strip() for c in cals]
+        lower = [n.lower() for n in names]
+        for want in [name, self.calendar_name]:
+            w = (want or "").strip().lower()
+            if not w:
+                continue
+            if w in lower:
+                return cals[lower.index(w)]
+            for i, n in enumerate(lower):  # Teiltreffer, z. B. "Schule" -> "Schulische Überprüfungen"
+                if n and (w in n or n in w):
+                    return cals[i]
+            log.warning("Kalender '%s' nicht gefunden (vorhanden: %s)", want, names)
+        for pref in DEFAULT_CALENDARS:
+            if pref in lower:
+                return cals[lower.index(pref)]
         return cals[0]
+
+    def _names_sync(self) -> list[str]:
+        return [(c.name or "").strip() for c in self._calendars()]
 
     def _list_sync(self, start: datetime, end: datetime) -> list[dict]:
         out = []
@@ -141,8 +154,8 @@ class ICloudCalendar:
         out.sort(key=lambda e: e["start"])
         return out
 
-    def _add_sync(self, ical: str) -> str:
-        cal = self._target()
+    def _add_sync(self, ical: str, calendar: str | None = None) -> str:
+        cal = self._target(calendar)
         cal.save_event(ical)
         return cal.name or ""
 
@@ -152,8 +165,14 @@ class ICloudCalendar:
         return await asyncio.to_thread(self._list_sync, start, end)
 
     async def add_event(self, summary: str, start: datetime | date, end: datetime | date | None = None,
-                        location: str | None = None, description: str | None = None) -> str:
+                        location: str | None = None, description: str | None = None,
+                        calendar: str | None = None) -> str:
         if not self.configured:
             raise RuntimeError("iCloud ist noch nicht eingerichtet (ICLOUD_USER / ICLOUD_APP_PASSWORD)")
         ical = build_event_ical(summary, start, end, location, description)
-        return await asyncio.to_thread(self._add_sync, ical)
+        return await asyncio.to_thread(self._add_sync, ical, calendar)
+
+    async def calendar_names(self) -> list[str]:
+        if not self.configured:
+            return []
+        return await asyncio.to_thread(self._names_sync)

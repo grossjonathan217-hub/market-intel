@@ -435,3 +435,31 @@ def test_icloud_target_falls_back_to_first_calendar(settings):
     assert cal._target().name == "Privat"
     cal.calendar_name = "ARBEIT"
     assert cal._target().name == "Arbeit"
+
+
+def test_icloud_picks_named_and_default_calendar(settings):
+    from app.integrations.icloud_calendar import ICloudCalendar
+
+    class C:
+        def __init__(self, name):
+            self.name = name
+
+    names = ["Freunde", "Schulische Überprüfungen", "Geburtstage", "Termine", "Training"]
+    cal = ICloudCalendar("u", "p", "kalender", settings.tz)
+    cal._calendars = lambda: [C(n) for n in names]
+    assert cal._target().name == "Termine"                       # 'kalender' fehlt -> allgemeiner Kalender
+    assert cal._target("Schulische Überprüfungen").name == "Schulische Überprüfungen"
+    assert cal._target("training").name == "Training"
+    assert cal._target("Schulisch").name == "Schulische Überprüfungen"  # Teiltreffer
+
+
+async def test_calendar_names_in_prompt_and_passed_to_tool(svc):
+    from app.llm import system_prompt
+    from app.tools import ToolRunner
+    tr = ToolRunner(svc)
+    names = await tr.calendar_names()
+    assert "Schulische Überprüfungen" in system_prompt(svc.now(), names)
+    res = await tr.run("add_calendar_event", {"title": "Mathe-Arbeit", "date": "2026-12-20",
+                                              "calendar": "Schulische Überprüfungen"})
+    assert res["calendar"] == "Schulische Überprüfungen"
+    assert svc.calendar.added[-1]["calendar"] == "Schulische Überprüfungen"
