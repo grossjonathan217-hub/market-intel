@@ -62,12 +62,13 @@ def _block(sym, name, q, a, last_px: dict, f) -> tuple[float, str]:
     note = ""
     if "Näherung" in q.source:
         note = " (" + q.source.split("–")[-1].strip().replace(" als Näherung", "") + ")"
-    prev = last_px.get(sym)
+    daily_only = q.market_state == "Tageswert"
+    prev = None if daily_only else last_px.get(sym)
     pct = lambda v: f"{v:+.2f} %".replace(".", ",")  # noqa: E731
     ch15 = f", seit letztem Überblick {pct((q.price / prev - 1) * 100)}" if prev else ""
     d = a.snaps.get("1d")
     day = ""
-    if d is not None:
+    if d is not None and not daily_only:
         df_close = d.close
         if np.isfinite(df_close) and df_close:
             day = f", ggü. letztem Tagesschluss {pct((q.price / df_close - 1) * 100)}"
@@ -141,6 +142,6 @@ def build(cfg: dict, st: dict, market: list, now: datetime) -> Mail:
     return Mail(f"[MARKTÜBERBLICK] – {berlin:%H:%M} Uhr – {tag}", sections, kind="briefing")
 
 
-def mark_sent(st: dict) -> None:
-    st["last_digest"] = state.now_iso()
+def mark_sent(st: dict, now: datetime | None = None) -> None:
+    st["last_digest"] = now.isoformat() if now else state.now_iso()
     st["digest_px"] = st.pop("_digest_px_new", {})

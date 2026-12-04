@@ -417,6 +417,8 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
     cooldown = timedelta(hours=s.get("opportunity_cooldown_hours", 12))
     for sym, name, ser, q in assets:
         if not ser:
+            if collect is not None:
+                collect.append((sym, name, ser, q, None))
             continue
         try:
             a = analysis.assess(sym, name, ser, q, now, None if sym == cfg.get("benchmark") else bench_df)
@@ -527,8 +529,8 @@ def cmd_run(args) -> int:
             sender.send(briefing.build(ev, cfg, st, market, datetime.now(timezone.utc)))
         briefing.mark_sent(st, ev)
     if dig and market and not briefs and not first_run:
-        sender.send(digest.build(cfg, st, market, datetime.now(timezone.utc)))
-        digest.mark_sent(st)
+        if sender.send(digest.build(cfg, st, market, now)):
+            digest.mark_sent(st, now)
     st.pop("_digest_px_new", None)
 
     for m in health_mails(st, s.get("source_failure_threshold", 6)):
