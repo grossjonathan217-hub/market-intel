@@ -722,6 +722,24 @@ def cmd_analyze(args) -> int:
     return 0 if sender.send(m) else 1
 
 
+def _git(*a: str) -> str | None:
+    import subprocess
+    try:
+        r = subprocess.run(["git", *a], capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() or None if r.returncode == 0 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _git_head() -> str | None:
+    return _git("rev-parse", "HEAD") if os.environ.get("GITHUB_ACTIONS") else None
+
+
+def _git_remote_head() -> str | None:
+    out = _git("ls-remote", "origin", "HEAD")
+    return out.split()[0] if out else None
+
+
 def cmd_loop(args) -> int:
     """Läuft args.minutes lang und startet alle args.every Minuten einen normalen Lauf.
 
@@ -729,6 +747,7 @@ def cmd_loop(args) -> int:
     Takt ist deutlich zuverlässiger. Der Zustand wird nach jedem Durchgang gespeichert."""
     every = args.every * 60
     end = time.time() + args.minutes * 60
+    head = _git_head()
     rc = 0
     while True:
         prices.reset_breakers()
@@ -739,6 +758,9 @@ def cmd_loop(args) -> int:
             log.exception("Durchgang fehlgeschlagen – nächster Versuch im nächsten Takt")
             ping_healthcheck("/fail")
             rc = 1
+        if head and _git_remote_head() not in (None, head):
+            log.info("Neuer Programmstand auf GitHub – Abschnitt endet, der nächste lädt das Update")
+            return rc
         nxt = (time.time() // every + 1) * every  # nächste volle 5 Minuten
         if nxt + 4 * 60 > end:  # ein Durchgang dauert bis ca. 4 Minuten
             log.info("Schleife beendet (Zeitfenster erreicht)")
