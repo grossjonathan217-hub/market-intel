@@ -75,6 +75,18 @@ eintragen. Das HTTPS-Zertifikat holt sich der Server später automatisch.
 
 ### 3. Assistent auf den Server bringen
 
+**Einfachster Weg:** Auf dem Server diesen einen Befehl einfügen. Er richtet alles automatisch ein
+(Firewall, Speicher, Docker, Assistent) und fragt nach deiner DuckDNS-Adresse:
+```bash
+curl -fsSL https://raw.githubusercontent.com/grossjonathan217-hub/market-intel/claude/busy-feynman-xxgifi/assistant/deploy/install.sh | bash
+```
+Zugangsdaten (WhatsApp, Gemini, iCloud …) trägst du danach bequem per Frage-Antwort ein:
+```bash
+~/market-intel/assistant/deploy/einrichten.sh
+```
+
+**Oder von Hand:**
+
 ```bash
 git clone https://github.com/grossjonathan217-hub/market-intel.git
 cd market-intel/assistant
