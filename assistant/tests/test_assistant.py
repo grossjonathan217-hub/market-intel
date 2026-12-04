@@ -305,3 +305,11 @@ async def test_history_merging_starts_with_user(svc, berlin):
     assert roles == ["user", "model", "user", "model", "user"]
     assert "Morgenübersicht" in seen["contents"][1]["parts"][0]["text"]
     assert "Küchendienst?" in seen["contents"][3]["parts"][0]["text"]
+
+
+def test_privacy_page(svc):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    client = TestClient(create_app(svc, start_scheduler=False))
+    r = client.get("/datenschutz")
+    assert r.status_code == 200 and "Datenschutz" in r.text

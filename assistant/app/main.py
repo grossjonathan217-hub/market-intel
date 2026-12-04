@@ -7,7 +7,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from . import kitchen
 from .config import settings
@@ -69,6 +69,25 @@ class Assistant:
             await svc.wa.send(reply)  # speichert die Antwort selbst im Verlauf
 
 
+PRIVACY_HTML = """<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Datenschutz – Persönlicher Assistent</title>
+<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.5}</style>
+</head><body>
+<h1>Datenschutzerklärung</h1>
+<p>Dieser WhatsApp-Assistent ist ein privates, nicht kommerzielles Projekt für eine einzelne Person.
+Er beantwortet ausschließlich Nachrichten seines Besitzers; Nachrichten anderer Nummern werden verworfen.</p>
+<h2>Welche Daten verarbeitet werden</h2>
+<p>Nachrichten des Besitzers werden auf dem eigenen Server gespeichert, um den Gesprächsverlauf, Erinnerungen,
+To-dos und Noten zu verwalten. Zur Beantwortung werden Nachrichteninhalte an Google Gemini übermittelt.
+Mit Zustimmung des Besitzers greift der Assistent auf dessen Kalender, E-Mails, Stundenplan und Smart-Home-Geräte zu.</p>
+<h2>Weitergabe</h2>
+<p>Es findet keine Weitergabe an Dritte zu Werbe- oder sonstigen Zwecken statt.</p>
+<h2>Löschung</h2>
+<p>Der Besitzer kann alle gespeicherten Daten jederzeit löschen lassen, indem er den Server bzw. die Datenbank löscht.</p>
+</body></html>"""
+
+
 def create_app(svc: Services | None = None, start_scheduler: bool = True) -> FastAPI:
     svc = svc or build_services(settings)
     if svc.llm is None:
@@ -93,6 +112,10 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     @app.get("/health")
     async def health():
         return {"ok": True}
+
+    @app.get("/datenschutz", response_class=HTMLResponse)
+    async def datenschutz():
+        return PRIVACY_HTML
 
     @app.get("/webhook")
     async def verify(mode: str = Query("", alias="hub.mode"), token: str = Query("", alias="hub.verify_token"),
