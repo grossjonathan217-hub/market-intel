@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Automatisches Update: holt neue Versionen von GitHub und startet den Assistenten neu.
-# Läuft nachts per Zeitplan (cron), eingerichtet mit:  deploy/einrichten.sh autoupdate
+# Läuft nachts per Zeitplan (systemd-Timer), eingerichtet mit:  deploy/einrichten.sh autoupdate
 # Nach einem Update meldet sich der Bot im Chat und sagt, was neu ist.
 set -euo pipefail
 cd "$(dirname "$0")/.."

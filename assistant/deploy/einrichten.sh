@@ -158,14 +158,65 @@ section_bus() {
 
 section_autoupdate() {
   echo; echo "━━ Automatische Updates ━━"
-  local script; script="$(pwd)/deploy/auto_update.sh"
-  local tmp; tmp="$(mktemp)"
-  crontab -l 2>/dev/null | grep -v "auto_update.sh" > "$tmp" || true
-  # jede Nacht 04:30 nach neuen Versionen schauen, sonntags zusätzlich Sicherheits-Updates einspielen
-  echo "30 4 * * * $script >> $HOME/assistent_update.log 2>&1" >> "$tmp"
-  echo "45 4 * * 0 $script --rebuild >> $HOME/assistent_update.log 2>&1" >> "$tmp"
-  crontab "$tmp"; rm -f "$tmp"
-  echo "✅ Eingerichtet: Jede Nacht um 4:30 holt sich der Assistent neue Versionen und meldet sich, wenn es was Neues gibt."
+  local script user
+  script="$(pwd)/deploy/auto_update.sh"
+  user="$(id -un)"
+  # Zeitplan über systemd (auf jedem Ubuntu-Server vorhanden, anders als cron)
+  sudo tee /etc/systemd/system/assistent-update.service >/dev/null <<UNIT
+[Unit]
+Description=Assistent: neue Version holen und neu starten
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=$user
+WorkingDirectory=$(pwd)
+ExecStart=$script
+UNIT
+  sudo tee /etc/systemd/system/assistent-update.timer >/dev/null <<UNIT
+[Unit]
+Description=Assistent: jede Nacht nach Updates schauen
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
+UNIT
+  sudo tee /etc/systemd/system/assistent-rebuild.service >/dev/null <<UNIT
+[Unit]
+Description=Assistent: Sicherheits-Updates im Container einspielen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=$user
+WorkingDirectory=$(pwd)
+ExecStart=$script --rebuild
+UNIT
+  sudo tee /etc/systemd/system/assistent-rebuild.timer >/dev/null <<UNIT
+[Unit]
+Description=Assistent: sonntags Sicherheits-Updates
+
+[Timer]
+OnCalendar=Sun *-*-* 04:50:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now assistent-update.timer assistent-rebuild.timer >/dev/null 2>&1
+  if systemctl is-active --quiet assistent-update.timer; then
+    echo "✅ Eingerichtet: Jede Nacht um 4:30 holt sich der Assistent neue Versionen und meldet sich, wenn es was Neues gibt."
+    echo "   Nächster Lauf: $(systemctl show assistent-update.timer -p NextElapseUSecRealtime --value 2>/dev/null)"
+  else
+    echo "❌ Zeitplan konnte nicht gestartet werden:"; systemctl status assistent-update.timer --no-pager | tail -5
+  fi
 }
 
 section_wetter() {
