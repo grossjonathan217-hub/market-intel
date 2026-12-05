@@ -79,9 +79,56 @@ def parse_events(ical_texts: list[str], tz: ZoneInfo, calendar_name: str = "") -
                 "all_day": all_day,
                 "location": str(comp.get("location", "")) or None,
                 "calendar": calendar_name,
+                "recurring": comp.get("rrule") is not None or comp.get("recurrence-id") is not None,
             })
     events.sort(key=lambda e: e["start"])
     return events
+
+
+_KEEP = object()
+
+
+def edit_event_ical(text: str, summary=None, start=None, end=None, location=_KEEP, description=_KEEP) -> str:
+    """Ändert einen Termin im iCal-Text. Wird nur der Beginn geändert, bleibt die Dauer gleich.
+    Erinnerungen und alle anderen Angaben bleiben erhalten."""
+    cal = Calendar.from_ical(text)
+    events = [c for c in cal.walk("VEVENT") if c.get("recurrence-id") is None] or list(cal.walk("VEVENT"))
+    if not events:
+        raise RuntimeError("Termin hat keinen Inhalt")
+    ev = events[0]
+    old_start = ev.get("dtstart").dt if ev.get("dtstart") is not None else None
+    old_end = ev.get("dtend").dt if ev.get("dtend") is not None else None
+    if summary:
+        ev.pop("summary", None)
+        ev.add("summary", summary)
+        for al in ev.walk("VALARM"):
+            al.pop("description", None)
+            al.add("description", summary)
+    if start is not None:
+        all_day = not isinstance(start, datetime)
+        if end is None:
+            if old_start is not None and old_end is not None and \
+                    isinstance(old_start, datetime) == isinstance(start, datetime):
+                end = start + (old_end - old_start)
+            else:
+                end = start + (timedelta(days=1) if all_day else timedelta(hours=1))
+        ev.pop("dtstart", None)
+        ev.add("dtstart", start)
+    if end is not None:
+        ev.pop("dtend", None)
+        ev.pop("duration", None)
+        ev.add("dtend", end)
+    for key, val in (("location", location), ("description", description)):
+        if val is not _KEEP:
+            ev.pop(key, None)
+            if val:
+                ev.add(key, val)
+    ev.pop("dtstamp", None)
+    ev.add("dtstamp", datetime.now(ZoneInfo("UTC")))
+    seq = int(ev.get("sequence", 0)) + 1
+    ev.pop("sequence", None)
+    ev.add("sequence", seq)
+    return cal.to_ical().decode()
 
 
 def format_event(ev: dict) -> str:
@@ -159,6 +206,41 @@ class ICloudCalendar:
         cal.save_event(ical)
         return cal.name or ""
 
+    def _find_sync(self, uid: str):
+        for c in self._calendars():
+            try:
+                return c, c.event_by_uid(uid)
+            except Exception:  # noqa: BLE001 – nicht in diesem Kalender
+                continue
+        raise RuntimeError("Diesen Termin habe ich im Kalender nicht gefunden (schon gelöscht?)")
+
+    def _delete_sync(self, uid: str) -> str:
+        cal, obj = self._find_sync(uid)
+        obj.delete()
+        return cal.name or ""
+
+    def _update_sync(self, uid: str, changes: dict, calendar: str | None) -> str:
+        cal, obj = self._find_sync(uid)
+        new_ical = edit_event_ical(obj.data, **changes)
+        target = self._target(calendar) if calendar else cal
+        if target.url != cal.url:  # in einen anderen Kalender verschieben
+            target.save_event(new_ical)
+            obj.delete()
+        else:
+            obj.data = new_ical
+            obj.save()
+        return target.name or ""
+
+    async def delete_event(self, uid: str) -> str:
+        if not self.configured:
+            raise RuntimeError("iCloud ist noch nicht eingerichtet")
+        return await asyncio.to_thread(self._delete_sync, uid)
+
+    async def update_event(self, uid: str, changes: dict, calendar: str | None = None) -> str:
+        if not self.configured:
+            raise RuntimeError("iCloud ist noch nicht eingerichtet")
+        return await asyncio.to_thread(self._update_sync, uid, changes, calendar)
+
     async def list_events(self, start: datetime, end: datetime) -> list[dict]:
         if not self.configured:
             raise RuntimeError("iCloud ist noch nicht eingerichtet (ICLOUD_USER / ICLOUD_APP_PASSWORD)")
@@ -166,10 +248,10 @@ class ICloudCalendar:
 
     async def add_event(self, summary: str, start: datetime | date, end: datetime | date | None = None,
                         location: str | None = None, description: str | None = None,
-                        calendar: str | None = None) -> str:
+                        calendar: str | None = None, uid: str | None = None) -> str:
         if not self.configured:
             raise RuntimeError("iCloud ist noch nicht eingerichtet (ICLOUD_USER / ICLOUD_APP_PASSWORD)")
-        ical = build_event_ical(summary, start, end, location, description)
+        ical = build_event_ical(summary, start, end, location, description, uid=uid)
         return await asyncio.to_thread(self._add_sync, ical, calendar)
 
     async def calendar_names(self) -> list[str]:

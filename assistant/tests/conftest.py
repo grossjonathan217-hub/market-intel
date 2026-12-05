@@ -24,10 +24,30 @@ class FakeCalendar:
     async def list_events(self, start, end):
         return [e for e in self.events if start <= e["start"] < end]
 
-    async def add_event(self, summary, start, end=None, location=None, description=None, calendar=None):
+    async def add_event(self, summary, start, end=None, location=None, description=None, calendar=None, uid=None):
         self.added.append({"summary": summary, "start": start, "end": end, "location": location,
-                           "calendar": calendar})
+                           "calendar": calendar, "uid": uid})
         return calendar or "Privat"
+
+    async def delete_event(self, uid):
+        for e in list(self.events):
+            if e["uid"] == uid:
+                self.events.remove(e)
+                return e.get("calendar") or "Termine"
+        raise RuntimeError("Diesen Termin habe ich im Kalender nicht gefunden (schon gelöscht?)")
+
+    async def update_event(self, uid, changes, calendar=None):
+        for e in self.events:
+            if e["uid"] == uid:
+                if changes.get("summary"):
+                    e["summary"] = changes["summary"]
+                if changes.get("start") is not None:
+                    e["start"] = changes["start"]
+                e["changes"] = changes
+                if calendar:
+                    e["calendar"] = calendar
+                return e.get("calendar") or "Termine"
+        raise RuntimeError("Diesen Termin habe ich im Kalender nicht gefunden (schon gelöscht?)")
 
     async def calendar_names(self):
         return ["Termine", "Schulische Überprüfungen", "Training"]

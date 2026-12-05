@@ -557,3 +557,55 @@ def test_old_database_is_migrated(tmp_path):
     assert store.open_todos()[0]["text"] == "alt"
     store.add_todo("neu", "2026-12-07", "17:00")
     assert store.open_todos()[0]["due_time"] == "17:00"
+
+
+# --- Termine löschen und bearbeiten ---------------------------------------------------------
+def test_edit_event_ical_keeps_duration_and_alarms(settings):
+    from icalendar import Calendar
+    from app.integrations.icloud_calendar import _KEEP, build_event_ical, edit_event_ical
+    tz = settings.tz
+    ical = build_event_ical("Training", datetime(2026, 12, 9, 17, tzinfo=tz), datetime(2026, 12, 9, 18, 30, tzinfo=tz),
+                            "Halle", uid="abc")
+    new = edit_event_ical(ical, summary="Fußball", start=datetime(2026, 12, 10, 16, tzinfo=tz),
+                          location=_KEEP, description=_KEEP)
+    ev = Calendar.from_ical(new).walk("VEVENT")[0]
+    assert str(ev["summary"]) == "Fußball" and str(ev["uid"]) == "abc" and str(ev["location"]) == "Halle"
+    assert ev["dtend"].dt == datetime(2026, 12, 10, 17, 30, tzinfo=tz)  # 1,5 h Dauer bleibt
+    assert len(list(ev.walk("VALARM"))) == 2
+    allday = edit_event_ical(ical, start=date(2026, 12, 11), location="")
+    ev2 = Calendar.from_ical(allday).walk("VEVENT")[0]
+    assert ev2["dtstart"].dt == date(2026, 12, 11) and "location" not in ev2
+
+
+async def test_delete_exam_also_removes_study_plan(svc, at, berlin):
+    at(2026, 12, 5, 1)
+    tr = ToolRunner(svc)
+    svc.calendar.events = [{"uid": "m1", "summary": "Mathe-Arbeit", "start": berlin(2026, 12, 20),
+                            "end": berlin(2026, 12, 21), "all_day": True, "location": None,
+                            "calendar": "Schulische Überprüfungen"}]
+    school.create_study_plan(svc, "Mathe-Arbeit", "2026-12-20")
+    assert svc.store.open_todos()
+    found = (await tr.run("get_calendar_events", {"start_date": "2026-12-20", "days": 1, "query": "mathe"}))["events"]
+    assert found[0]["id"] == "m1"
+    res = await tr.run("delete_calendar_event", {"event_id": "m1"})
+    assert res["ok"] and "Mathe-Arbeit" in res["deleted"] and "Lerneinheiten" in res["study_plan_removed"]
+    assert svc.calendar.events == [] and svc.store.open_todos() == []
+
+
+async def test_update_event_keeps_time_when_only_date_changes(svc, at, berlin):
+    at(2026, 12, 5, 1)
+    svc.calendar.events = [{"uid": "z1", "summary": "Zahnarzt", "start": berlin(2026, 12, 9, 14, 30),
+                            "end": berlin(2026, 12, 9, 15), "all_day": False, "location": None, "calendar": "Termine"}]
+    res = await ToolRunner(svc).run("update_calendar_event", {"event_id": "z1", "date": "2026-12-11"})
+    assert res["time"] == "14:30" and res["weekday"] == "Freitag"
+    assert svc.calendar.events[0]["start"] == berlin(2026, 12, 11, 14, 30)
+
+
+async def test_recurring_event_needs_confirmation(svc, at, berlin):
+    at(2026, 12, 5, 1)
+    svc.calendar.events = [{"uid": "r1", "summary": "Training", "start": berlin(2026, 12, 9, 17),
+                            "end": berlin(2026, 12, 9, 18), "all_day": False, "location": None,
+                            "calendar": "Training", "recurring": True}]
+    tr = ToolRunner(svc)
+    assert "Serie" in (await tr.run("delete_calendar_event", {"event_id": "r1"}))["error"]
+    assert (await tr.run("delete_calendar_event", {"event_id": "r1", "whole_series": True}))["ok"]

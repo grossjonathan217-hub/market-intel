@@ -6,6 +6,7 @@ Gemini entscheidet anhand deiner Nachricht, welche Funktion es braucht, z. B.
 from __future__ import annotations
 
 import logging
+import uuid
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -35,9 +36,25 @@ N = {"type": "number"}
 B = {"type": "boolean"}
 
 DECLARATIONS = [
-    {"name": "get_calendar_events", "description": "Termine aus dem iCloud-Kalender abrufen.",
+    {"name": "get_calendar_events", "description": "Termine aus dem iCloud-Kalender abrufen (mit ID zum Bearbeiten/"
+                                                   "Löschen).",
      "parameters": _obj({"start_date": {**S, "description": "YYYY-MM-DD, Standard heute"},
-                         "days": {**I, "description": "Anzahl Tage ab start_date, Standard 7"}})},
+                         "days": {**I, "description": "Anzahl Tage ab start_date, Standard 7"},
+                         "query": {**S, "description": "nur Termine, deren Titel/Ort das enthält, z. B. 'Mathe'"}})},
+    {"name": "delete_calendar_event", "description": "Termin aus dem iCloud-Kalender löschen. ID vorher mit "
+                                                     "get_calendar_events suchen.",
+     "parameters": _obj({"event_id": S,
+                         "whole_series": {**B, "description": "true nur, wenn ich eine ganze Terminserie löschen will"}},
+                        ["event_id"])},
+    {"name": "update_calendar_event", "description": "Termin ändern: Titel, Datum, Uhrzeit, Ort, Notiz oder Kalender. "
+                                                     "Nur die Felder angeben, die sich ändern. ID vorher mit "
+                                                     "get_calendar_events suchen.",
+     "parameters": _obj({"event_id": S, "title": S, "date": {**S, "description": "YYYY-MM-DD"},
+                         "start_time": {**S, "description": "HH:MM"}, "end_time": {**S, "description": "HH:MM"},
+                         "all_day": {**B, "description": "true = ganztägig machen"},
+                         "location": {**S, "description": "neuer Ort; leerer Text = Ort entfernen"},
+                         "notes": S, "calendar": {**S, "description": "in diesen Kalender verschieben"},
+                         "whole_series": B}, ["event_id"])},
     {"name": "add_calendar_event",
      "description": "Termin in den iCloud-Kalender eintragen. Bekommt automatisch Erinnerungen 1 Woche und 2 Tage vorher. "
                     "Ohne Uhrzeit wird es ein ganztägiger Termin.",
@@ -271,12 +288,95 @@ class ToolRunner:
             return {"error": str(e)}
 
     # --- Kalender ---------------------------------------------------------
-    async def t_get_calendar_events(self, start_date: str | None = None, days: int = 7) -> dict:
+    async def t_get_calendar_events(self, start_date: str | None = None, days: int = 7,
+                                    query: str | None = None) -> dict:
         now = self.svc.now()
         start_d = _parse_date(start_date, now.date())
         start = datetime.combine(start_d, time(0), self.svc.settings.tz)
         events = await self.svc.calendar.list_events(start, start + timedelta(days=int(days or 7)))
-        return {"events": [format_event(e) for e in events]}
+        if query:
+            q = query.lower()
+            events = [e for e in events if q in f"{e['summary']} {e.get('location') or ''}".lower()]
+        out = []
+        for e in events:
+            item = {"id": e["uid"], "text": format_event(e), "calendar": e.get("calendar")}
+            if e.get("recurring"):
+                item["serie"] = True
+            out.append(item)
+        return {"events": out}
+
+    async def _find_event(self, uid: str) -> dict | None:
+        """Sucht den Termin (für Infos wie Titel/Datum) im Bereich -30 bis +400 Tage."""
+        now = self.svc.now()
+        try:
+            events = await self.svc.calendar.list_events(now - timedelta(days=30), now + timedelta(days=400))
+        except Exception:  # noqa: BLE001
+            return None
+        return next((e for e in events if e["uid"] == uid), None)
+
+    def _drop_study_plan(self, ev: dict | None) -> int:
+        if not ev:
+            return 0
+        tag = f"{ev['summary']} ({ev['start']:%d.%m.})"
+        return self.svc.store.execute("DELETE FROM todos WHERE kind = 'lernen' AND done = 0 AND subject = ?", (tag,))
+
+    async def t_delete_calendar_event(self, event_id: str, whole_series: bool = False) -> dict:
+        ev = await self._find_event(event_id)
+        if ev and ev.get("recurring") and not whole_series:
+            return {"error": "Das ist ein Serientermin – löschen würde die ganze Serie entfernen. Frag mich, ob "
+                             "ich wirklich die ganze Serie löschen soll (dann whole_series=true)."}
+        cal = await self.svc.calendar.delete_event(event_id)
+        res = {"ok": True, "deleted": format_event(ev) if ev else event_id, "calendar": cal}
+        if n := self._drop_study_plan(ev):
+            res["study_plan_removed"] = f"{n} Lerneinheiten gelöscht"
+        return res
+
+    async def t_update_calendar_event(self, event_id: str, title: str | None = None, date: str | None = None,
+                                      start_time: str | None = None, end_time: str | None = None,
+                                      all_day: bool | None = None, location: str | None = None,
+                                      notes: str | None = None, calendar: str | None = None,
+                                      whole_series: bool = False) -> dict:
+        from .integrations.icloud_calendar import _KEEP
+        ev = await self._find_event(event_id)
+        if ev and ev.get("recurring") and not whole_series:
+            return {"error": "Das ist ein Serientermin – eine Änderung gilt für die ganze Serie. Frag mich, ob das "
+                             "so gewollt ist (dann whole_series=true)."}
+        tz = self.svc.settings.tz
+        changes: dict = {"summary": title}
+        st, et = _parse_time(start_time), _parse_time(end_time)
+        if date or st or et or all_day:
+            if date:
+                d = _parse_date(date, self.svc.now().date())
+            elif ev:
+                d = ev["start"].date()
+            else:
+                return {"error": "Ich kenne das alte Datum nicht – bitte das Datum mit angeben."}
+            if all_day:
+                changes["start"] = d
+            elif st:
+                changes["start"] = datetime.combine(d, st, tz)
+            elif ev and not ev["all_day"]:
+                changes["start"] = datetime.combine(d, ev["start"].time(), tz)  # Uhrzeit bleibt
+            else:
+                changes["start"] = d
+            if et and isinstance(changes["start"], datetime):
+                end = datetime.combine(d, et, tz)
+                changes["end"] = end if end > changes["start"] else end + timedelta(days=1)
+        changes["location"] = location if location is not None else _KEEP
+        changes["description"] = notes if notes is not None else _KEEP
+        cal = await self.svc.calendar.update_event(event_id, changes, calendar)
+        res = {"ok": True, "calendar": cal, "before": format_event(ev) if ev else None}
+        if "start" in changes:
+            s0 = changes["start"]
+            d0 = s0.date() if isinstance(s0, datetime) else s0
+            res["new_date"] = d0.isoformat()
+            res["weekday"] = WEEKDAYS_DE[d0.weekday()]
+            res["time"] = f"{s0:%H:%M}" if isinstance(s0, datetime) else "ganztägig"
+            if ev and d0 != ev["start"].date() and (n := self._drop_study_plan(ev)):
+                res["study_plan_removed"] = f"{n} alte Lerneinheiten gelöscht – neuen Lernplan erstellen"
+        if title:
+            res["title"] = title
+        return res
 
     async def t_add_calendar_event(self, title: str, date: str, start_time: str | None = None,
                                    end_time: str | None = None, location: str | None = None,
@@ -292,8 +392,9 @@ class ToolRunner:
         else:
             start, end = d, None
         conflicts = await self._conflicts(d, start, end) if st else []
-        cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar)
-        res = {"ok": True, "calendar": cal_name, "date": d.isoformat(), "weekday": WEEKDAYS_DE[d.weekday()],
+        uid = f"{uuid.uuid4()}@assistent"
+        cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar, uid=uid)
+        res = {"ok": True, "id": uid, "calendar": cal_name, "date": d.isoformat(), "weekday": WEEKDAYS_DE[d.weekday()],
                "time": start_time or "ganztägig", "reminders": "1 Woche und 2 Tage vorher"}
         if conflicts:
             res["conflicts"] = conflicts

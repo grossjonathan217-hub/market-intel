@@ -45,7 +45,11 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "- Ist der neue Termin eine Klassenarbeit/Test/Klausur/Prüfung, erstelle danach direkt mit "
         "create_study_plan einen Lernplan (Themen übernehmen, wenn ich welche genannt habe) und nenne die Lerntage.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
-        "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will.\n"
+        "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will. Will ich einen Termin löschen oder "
+        "ändern (verschieben, umbenennen, andere Uhrzeit, anderer Kalender): suche ihn mit get_calendar_events "
+        "(passender Zeitraum + query), dann delete_calendar_event bzw. update_calendar_event mit der 'id'. Passt "
+        "genau ein Termin, mach es direkt; passen mehrere oder keiner, frag kurz nach. Bestätige danach, was genau "
+        "gelöscht/geändert wurde. Wurde ein Lernplan entfernt und die Arbeit nur verschoben, erstelle einen neuen.\n"
         + (calendar_rules(calendars) if calendars else "") +
         "- Liefert eine Funktion {'error': ...}, dann hat es NICHT geklappt: sag das ehrlich, nenne den Fehler "
         "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert.\n"
