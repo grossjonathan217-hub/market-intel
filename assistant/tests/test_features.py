@@ -672,3 +672,52 @@ async def test_shortcut_links_command(svc):
     svc.settings.domain = "bot.example"
     text = await Assistant(svc).handle("/kurzbefehle")
     assert "https://bot.example/api/alarm?token=focus-secret" in text
+
+
+# --- Selbstverbesserung --------------------------------------------------------------------------
+async def test_self_review_proposals_and_decisions(svc, out, at):
+    from app import improve
+    from app.main import Assistant
+    seen = {}
+
+    class LLM:
+        async def json_task(self, instruction, material):
+            seen["material"] = material
+            return json.dumps([
+                {"kind": "verhalten", "title": "Hausaufgaben früher erinnern", "detail": "Du vergisst sie oft.",
+                 "rule": "Erinnere an Hausaufgaben schon um 15 Uhr."},
+                {"kind": "funktion", "title": "Spotify steuern", "detail": "Du hast zweimal danach gefragt."}])
+    svc.llm = LLM()
+    at(*MON, 19)
+    svc.store.add_message("user", "Spiel Musik auf Spotify")
+    improve.log_gap(svc, "Musik auf Spotify abspielen", "Spotify-API anbinden")
+    await improve.job_review(svc)
+    assert "Spotify steuern" in out.texts[-1] and "#1" in out.texts[-1]
+    assert "Musik auf Spotify" in seen["material"]
+    reply = await Assistant(svc).handle("#1 ja, #2 nein")
+    assert "feste Regel" in reply and "nicht noch einmal" in reply
+    assert improve.active_rules(svc) == ["Erinnere an Hausaufgaben schon um 15 Uhr."]
+    assert "Erinnere an Hausaufgaben schon um 15 Uhr." in system_prompt(svc.now(), rules=improve.active_rules(svc))
+    # abgelehnte Vorschläge landen als 'abgelehnt' im Material der nächsten Prüfung
+    await improve.review(svc)
+    assert "abgelehnt] Spotify steuern" in seen["material"]
+    assert "Spotify" in improve.developer_list(svc)
+    assert improve.switch_off(svc, 1)["ok"] and improve.active_rules(svc) == []
+
+
+async def test_tool_exception_is_logged_for_review(svc):
+    async def boom(**_):
+        raise RuntimeError("Untis 500")
+    tr = ToolRunner(svc)
+    tr.t_get_timetable = boom
+    await tr.run("get_timetable", {})
+    assert svc.store.get("tool_errors")[-1]["error"] == "Untis 500"
+
+
+def test_update_note_read_once(svc, tmp_path):
+    from app import improve
+    svc.settings.data_dir = str(tmp_path)
+    (tmp_path / "update_note.txt").write_text("Wecker planen\nTermine löschen\n", encoding="utf-8")
+    note = improve.read_update_note(svc)
+    assert "aktualisiert" in note and "• Termine löschen" in note
+    assert improve.read_update_note(svc) is None

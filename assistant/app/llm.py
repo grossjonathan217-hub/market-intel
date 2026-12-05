@@ -28,8 +28,15 @@ def persona_block(persona: dict | None) -> str:
     return f"{who}Dein Stil: {p.get('style') or DEFAULT_STYLE}.\n"
 
 
+def rules_block(rules: list[str] | None) -> str:
+    if not rules:
+        return ""
+    return ("Von mir bestätigte Verbesserungen – befolge sie immer:\n" + "\n".join(f"- {r}" for r in rules) + "\n")
+
+
 def system_prompt(now: datetime, calendars: list[str] | None = None,
-                  memories: list[dict] | None = None, persona: dict | None = None) -> str:
+                  memories: list[dict] | None = None, persona: dict | None = None,
+                  rules: list[str] | None = None) -> str:
     return (
         "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
@@ -98,6 +105,13 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "das NICHT einfach: prüfe es zuerst mit web_search. Stimmt meine Korrektur, bestätige sie und merke sie "
         "dir. Stimmt sie nicht, sag mir freundlich, was die Quellen sagen. Nur bei Dingen über mich persönlich "
         "(Namen, Vorlieben, Pläne), die man nicht nachschlagen kann, glaubst du mir direkt.\n"
+        "Selbstverbesserung:\n"
+        "- Kannst du etwas nicht, weil dir eine Funktion fehlt, sag das ehrlich und notiere es mit "
+        "log_capability_gap (mit einer Idee, wie es gehen könnte) – sag mir, dass du es als Verbesserungsidee "
+        "notiert hast. Fragt ich nach Verbesserungsideen -> suggest_improvements. Antworte ich auf Vorschläge "
+        "('#3 ja', 'den zweiten nicht') -> decide_improvement.\n"
+        "- Du kannst deinen eigenen Programmcode nicht selbst ändern; neue Funktionen baut der Entwickler (Claude) "
+        "ein, die Liste dafür bekommt Jonathan mit /verbesserungen.\n"
         "Sorgfalt:\n"
         "- Prüfe dich vor jeder Antwort selbst: Stimmen Datum, Wochentag, Uhrzeit, Kalender und Inhalt? Vergleiche "
         "die Rückgabe der Funktion (z. B. 'date' und 'weekday') mit dem, was ich gemeint habe.\n"
@@ -105,6 +119,7 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "Vergangenheit), weise darauf hin.\n"
         "- Bist du unsicher, was ich meine (unklares Datum, Uhrzeit, Person, Kalender), stell eine kurze Rückfrage, "
         "bevor du etwas einträgst oder änderst. Bei eindeutigen Dingen nicht unnötig nachfragen.\n"
+        + rules_block(rules)
         + memory_block(memories)
     )
 
@@ -257,7 +272,9 @@ class Gemini:
         for a in attachments or []:
             contents[-1]["parts"].append({"inlineData": {"mimeType": a["mime"], "data": _b64(a["data"])}})
         store = self.tools.svc.store
-        system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"))
+        from .improve import active_rules
+        system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"),
+                               active_rules(self.tools.svc))
         for _ in range(MAX_STEPS):
             data = await self._generate(contents, system)
             cands = data.get("candidates") or []
@@ -278,6 +295,16 @@ class Gemini:
                 responses.append({"functionResponse": {"name": call["name"], "response": result}})
             contents.append({"role": "user", "parts": responses})
         return "Das war mir zu kompliziert – kannst du es anders formulieren?"
+
+    async def json_task(self, instruction: str, material: str) -> str:
+        """Auftrag, dessen Antwort reines JSON sein soll (z. B. Verbesserungsvorschläge)."""
+        if not self.api_key:
+            return "[]"
+        data = await self._post({
+            "contents": [{"role": "user", "parts": [{"text": f"{instruction}\n\n{material}"}]}],
+            "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"},
+        })
+        return self._text(data) or "[]"
 
     async def summarize(self, instruction: str, material: str, now: datetime) -> str:
         """Einfacher Text-Auftrag ohne Funktionen (z. B. Nachrichten für GW zusammenfassen)."""

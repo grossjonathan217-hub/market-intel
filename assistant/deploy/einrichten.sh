@@ -156,6 +156,18 @@ section_bus() {
   ask SCHOOL_STOP "Haltestelle an deiner Schule (für den Bus-Alarm morgens)" "z. B. Musterstadt Gymnasium"
 }
 
+section_autoupdate() {
+  echo; echo "━━ Automatische Updates ━━"
+  local script; script="$(pwd)/deploy/auto_update.sh"
+  local tmp; tmp="$(mktemp)"
+  crontab -l 2>/dev/null | grep -v "auto_update.sh" > "$tmp" || true
+  # jede Nacht 04:30 nach neuen Versionen schauen, sonntags zusätzlich Sicherheits-Updates einspielen
+  echo "30 4 * * * $script >> $HOME/assistent_update.log 2>&1" >> "$tmp"
+  echo "45 4 * * 0 $script --rebuild >> $HOME/assistent_update.log 2>&1" >> "$tmp"
+  crontab "$tmp"; rm -f "$tmp"
+  echo "✅ Eingerichtet: Jede Nacht um 4:30 holt sich der Assistent neue Versionen und meldet sich, wenn es was Neues gibt."
+}
+
 section_wetter() {
   echo; echo "━━ Wetter ━━"
   ask HOME_CITY "Dein Wohnort (für Wetter & Tipps im Morgenbrief)" "z. B. Augsburg"
@@ -180,17 +192,17 @@ ALL="server telegram gemini icloud gmail govee untis bus wetter"
 if [ $# -gt 0 ]; then
   for s in "$@"; do
     if declare -F "section_$s" >/dev/null; then "section_$s"
-    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus|wetter)"; fi
+    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus|wetter|autoupdate)"; fi
   done
 else
   echo "Was möchtest du einrichten?"
   echo "  1) alles nacheinander   2) Telegram   3) Gemini   4) iCloud   5) Gmail"
-  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp   11) Wetter"
+  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp   11) Wetter   12) Auto-Updates"
   read -r -p "> " choice </dev/tty
   case "$choice" in
     1) for s in $ALL; do "section_$s"; done ;;
     2) section_telegram ;; 3) section_gemini ;; 4) section_icloud ;; 5) section_gmail ;;
-    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;; 11) section_wetter ;;
+    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;; 11) section_wetter ;; 12) section_autoupdate ;;
     *) echo "Unbekannte Auswahl"; exit 1 ;;
   esac
 fi

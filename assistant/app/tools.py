@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import alarm, kitchen, lights, market, reminders, routines, school, voice
+from . import alarm, improve, kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -232,6 +232,16 @@ DECLARATIONS = [
                                                  "immer. Optional Morgenbrief vorlesen und Stimme.",
      "parameters": _obj({"mode": {**S, "enum": ["aus", "auto", "immer"]}, "morning_brief": B,
                          "voice": {**S, "description": "Gemini-Stimme, z. B. Kore, Puck, Charon, Aoede"}})},
+    {"name": "suggest_improvements", "description": "Selbstprüfung jetzt: Vorschläge machen, wie ich besser werden kann."},
+    {"name": "decide_improvement", "description": "Meine Entscheidung zu einem Verbesserungsvorschlag speichern.",
+     "parameters": _obj({"improvement_id": I, "accept": B, "note": S}, ["improvement_id", "accept"])},
+    {"name": "list_improvements", "description": "Verbesserungsvorschläge und gelernte Regeln anzeigen.",
+     "parameters": _obj({"status": {**S, "enum": ["vorgeschlagen", "angenommen", "abgelehnt", "abgeschaltet"]}})},
+    {"name": "switch_off_improvement", "description": "Eine angenommene Verhaltens-Regel wieder abschalten.",
+     "parameters": _obj({"improvement_id": I}, ["improvement_id"])},
+    {"name": "log_capability_gap", "description": "Notieren, dass ich etwas nicht konnte (fehlende Funktion), als "
+                                                  "Verbesserungsidee.",
+     "parameters": _obj({"request": S, "idea": S}, ["request"])},
     {"name": "system_status", "description": "Selbsttest: welche Verbindungen funktionieren."},
     {"name": "get_briefing", "description": "Morgenbrief, Abendcheck oder Wochenvorschau jetzt anzeigen.",
      "parameters": _obj({"kind": {**S, "enum": ["morgen", "abend", "woche"]}}, ["kind"])},
@@ -305,6 +315,7 @@ class ToolRunner:
             return await fn(**(args or {}))
         except Exception as e:  # noqa: BLE001 – Fehler an Gemini zurückgeben, damit es dir erklärt wird
             log.exception("Tool %s fehlgeschlagen", name)
+            improve.log_tool_error(self.svc, name, str(e))
             return {"error": str(e)}
 
     # --- Kalender ---------------------------------------------------------
@@ -902,6 +913,27 @@ class ToolRunner:
             v["voice"] = voice.strip()
         self.svc.store.set("voice", v)
         return {"ok": True, "voice": v}
+
+    # --- Selbstverbesserung ------------------------------------------------------
+    async def t_suggest_improvements(self) -> dict:
+        new = await improve.review(self.svc)
+        if not new:
+            return {"proposals": [], "hinweis": "Gerade keine sinnvollen neuen Vorschläge."}
+        return {"proposals": new, "text": improve.format_proposals(new)}
+
+    async def t_decide_improvement(self, improvement_id: int, accept: bool, note: str | None = None) -> dict:
+        return improve.decide(self.svc, int(improvement_id), bool(accept), note)
+
+    async def t_list_improvements(self, status: str | None = None) -> dict:
+        return {"improvements": [{k: r[k] for k in ("id", "kind", "title", "detail", "status")}
+                                 for r in improve.items(self.svc, status)]}
+
+    async def t_switch_off_improvement(self, improvement_id: int) -> dict:
+        return improve.switch_off(self.svc, int(improvement_id))
+
+    async def t_log_capability_gap(self, request: str, idea: str | None = None) -> dict:
+        improve.log_gap(self.svc, request, idea)
+        return {"ok": True}
 
     async def t_system_status(self) -> dict:
         from .status import check_all, format_status

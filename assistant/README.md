@@ -48,6 +48,8 @@ Oracle-Cloud-Server und nutzt Google Gemini, um deine Nachrichten zu verstehen.
 | 🚌 Bus-Alarm | morgens wird dein Schulbus überwacht (braucht `HOME_STOP` + `SCHOOL_STOP`): Ausfall/Verspätung → Nachricht mit Alternative |
 | 🚶 Wann muss ich los? | für Termine mit Ort automatisch, sonst *„Wann muss ich los, um 15 Uhr am Bahnhof zu sein?“* |
 | ⏰ Wecker | *„Ich muss morgen um 10 am Hbf sein“* → er sucht die Verbindung, zieht deine Fertigmachzeit (Standard 60 Min) ab und stellt den Wecker per iPhone-Kurzbefehl. *„Weck mich um 7“*, *„Morgen kein Wecker“*, *„Stell meinen Wecker an Schultagen automatisch“*, *„Ich brauche morgens 45 Minuten“* |
+| 🛠️ Selbstverbesserung | sonntags 19 Uhr prüft er die letzte Woche (Chat, Fehler, was er nicht konnte) und schlägt bis zu 3 Verbesserungen vor. *„#4 ja“* → wird feste Regel · *„nein“* → nie wieder vorgeschlagen. Neue Funktionen sammelt er für den Entwickler: `/verbesserungen` |
+| 🔄 Auto-Updates | `deploy/einrichten.sh autoupdate` → jede Nacht 4:30 neue Versionen holen, sonntags Sicherheits-Updates; danach sagt er im Chat, was neu ist |
 | 🌅 Wecklicht | *„Wecklicht um 6:30“* oder *„Wecklicht automatisch 75 Min vor der ersten Stunde“* |
 | 🎨 Licht-Szenen | *Lernmodus, Lesen, Chillen, Film, Party, Gute Nacht* (Gute Nacht: nach 15 Min aus) |
 | 🍅 Fokus-Timer | *„Starte einen Fokus-Timer“* – 4× 25 Min mit Pausen, Lernlicht, Nicht-stören |

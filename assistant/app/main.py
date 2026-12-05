@@ -10,7 +10,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import alarm, kitchen, lights, reminders, voice
+from . import alarm, improve, kitchen, lights, reminders, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini
@@ -37,7 +37,7 @@ HELP = (
     "💡 _Lernmodus_ · _Gute Nacht_ · _Wecklicht um 6:30_ · _Starte einen Fokus-Timer_\n"
     "📈 _Sag Bescheid, wenn Apple unter 200 fällt_ · _Wie lief die Börse?_\n"
     "🔥 _Neue Gewohnheit: Lesen, Erinnerung 20 Uhr_ · _Notiz: Filmidee …_ · _Milch auf die Einkaufsliste_\n"
-    "🧠 _Merk dir: …_ / _Was weißt du über mich?_ · 🩺 /status"
+    "🧠 _Merk dir: …_ / _Was weißt du über mich?_ · 🛠️ _Hast du Verbesserungsideen?_ · /verbesserungen · 🩺 /status"
 )
 
 
@@ -57,6 +57,8 @@ class Assistant:
             return format_status(await check_all(svc))
         if cmd in ("/kurzbefehle", "kurzbefehle", "/links"):
             return shortcut_links(svc)
+        if cmd in ("/verbesserungen", "verbesserungen"):
+            return improve.developer_list(svc)
         now = svc.now()
         if text and not attachments:
             # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
@@ -64,7 +66,7 @@ class Assistant:
                 decision = kitchen.classify(text)
                 if decision is not None:
                     return kitchen.answer(svc, now, decision)
-            quick = reminders.quick_answer(svc, text, now)
+            quick = reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
             if quick:
                 return quick
         try:
@@ -210,6 +212,12 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
                                              svc.settings.telegram_webhook_secret)
                 except Exception:  # noqa: BLE001
                     log.exception("Telegram-Webhook konnte nicht gesetzt werden")
+            note = improve.read_update_note(svc)
+            if note:
+                try:
+                    await svc.wa.send(note)
+                except Exception:  # noqa: BLE001
+                    log.exception("Update-Hinweis konnte nicht gesendet werden")
         yield
         if sch:
             sch.shutdown(wait=False)
