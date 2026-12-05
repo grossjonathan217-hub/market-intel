@@ -55,6 +55,8 @@ class Assistant:
             return HELP
         if cmd in ("/status", "status", "selbsttest"):
             return format_status(await check_all(svc))
+        if cmd in ("/kurzbefehle", "kurzbefehle", "/links"):
+            return shortcut_links(svc)
         now = svc.now()
         if text and not attachments:
             # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
@@ -149,6 +151,17 @@ def seed_memories(svc: Services) -> None:
             svc.store.add_memory(fact)
             done.add(fact)
     svc.store.set("seeded_memories", sorted(done))
+
+
+def shortcut_links(svc: Services) -> str:
+    """Die Adressen für die iPhone-Kurzbefehle zum Kopieren (nur im eigenen Chat)."""
+    base, tok = svc.settings.base_url, svc.settings.focus_token
+    if not base or not tok:
+        return "⚠️ Dafür fehlen DOMAIN oder FOCUS_TOKEN in der .env (einrichten.sh server)."
+    return ("📲 *Adressen für deine iPhone-Kurzbefehle* (lange drücken → Kopieren). Nicht weitergeben!\n\n"
+            f"⏰ Wecker-Sync:\n`{base}/api/alarm?token={tok}`\n\n"
+            f"🔕 Fokus-Sync:\n`{base}/api/focus/state?token={tok}`\n\n"
+            f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`")
 
 
 async def welcome_home(svc: Services) -> None:

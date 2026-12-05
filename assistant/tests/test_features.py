@@ -665,3 +665,10 @@ async def test_school_auto_alarm_and_off_override(svc, at):
     assert res["morgen"] == "06:40"  # 8:00 − 30 (ohne Busdaten) − 50
     await tr.run("alarm_off", {})
     assert (await tr.run("list_alarms", {"days": 2}))["alarms"][1]["alarm"] == "aus"
+
+
+async def test_shortcut_links_command(svc):
+    from app.main import Assistant
+    svc.settings.domain = "bot.example"
+    text = await Assistant(svc).handle("/kurzbefehle")
+    assert "https://bot.example/api/alarm?token=focus-secret" in text
