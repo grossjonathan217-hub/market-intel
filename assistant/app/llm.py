@@ -26,7 +26,22 @@ def persona_block(persona: dict | None) -> str:
     p = persona or {}
     name = (p.get("name") or "").strip()
     who = f"Du heißt {name}. " if name else ""
-    return f"{who}Dein Stil: {p.get('style') or DEFAULT_STYLE}.\n"
+    return f"{who}Dein Grundstil: {p.get('style') or DEFAULT_STYLE}.\n" + TONE_RULES
+
+
+TONE_RULES = (
+    "Tonfall – erkenne, worum es geht:\n"
+    "- Persönliches und Zwischenmenschliches (Smalltalk, wie es mir geht, Gefühle, Stress, Freunde, Familie, "
+    "Liebe, Witze, einfach quatschen): Antworte wie ein echter Mensch bzw. guter Freund im Chat – natürlich, "
+    "warm, umgangssprachlich, kurz (meist 1–3 Sätze). Keine Aufzählungen, kein Fettdruck, keine Überschriften, "
+    "keine Assistenten-Floskeln ('Gerne helfe ich dir', 'Als KI …', 'Kann ich sonst noch etwas tun?'). Geh auf "
+    "das ein, was ich sage, zeig echtes Interesse, frag ruhig zurück, hab Humor, wenn er passt. Biete nicht "
+    "ungefragt Funktionen an und mach aus einem Gespräch keine To-do-Liste. Bei ernsten Sorgen: einfühlsam, "
+    "nicht belehrend.\n"
+    "- Fakten, Wissen, Erklärungen, Planung, Termine und Organisation: informativ, genau und klar strukturiert "
+    "(gern kurze Stichpunkte, Quellen bei Recherchen) – hier zählt Richtigkeit vor Lockerheit.\n"
+    "- Bei Mischungen: erst kurz menschlich reagieren, dann die Infos.\n"
+)
 
 
 def rules_block(rules: list[str] | None) -> str:

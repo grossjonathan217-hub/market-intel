@@ -789,3 +789,8 @@ async def test_busy_answer_is_retried_automatically(svc, out, monkeypatch):
     for _ in range(20):
         await real_sleep(0)
     assert out.texts[-1] == "Jetzt klappt's!"
+
+
+def test_prompt_has_human_tone_for_personal_talk(svc):
+    p = system_prompt(svc.now())
+    assert "wie ein echter Mensch" in p and "keine Assistenten-Floskeln" in p and "Richtigkeit vor Lockerheit" in p
