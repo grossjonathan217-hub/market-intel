@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import kitchen, lights, market, reminders, routines, school, voice
+from . import alarm, kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -143,6 +143,26 @@ DECLARATIONS = [
                          "power": {**B, "description": "true = an, false = aus"},
                          "brightness": {**I, "description": "1-100"},
                          "color": {**S, "description": "z. B. rot, blau, warmweiß oder #RRGGBB"}})},
+    {"name": "plan_wakeup", "description": "Wecker planen, wenn ich zu einer Uhrzeit irgendwo sein muss: sucht die "
+                                           "Verbindung, rechnet Fertigmachzeit ab, stellt den Wecker und eine "
+                                           "Los-geh-Erinnerung.",
+     "parameters": _obj({"destination": S, "arrival_time": {**S, "description": "HH:MM"},
+                         "date": {**S, "description": "YYYY-MM-DD, Standard morgen"},
+                         "origin": {**S, "description": "leer = Heimathaltestelle"},
+                         "prep_minutes": {**I, "description": "Fertigmachzeit, leer = gespeicherter Standard"},
+                         "travel_minutes": {**I, "description": "nur wenn keine Verbindung gefunden wird: Fahrzeit"},
+                         "title": S}, ["destination", "arrival_time"])},
+    {"name": "set_alarm", "description": "Wecker für einen Tag auf eine Uhrzeit stellen.",
+     "parameters": _obj({"time": {**S, "description": "HH:MM"},
+                         "date": {**S, "description": "YYYY-MM-DD; leer = nächster passender Morgen"},
+                         "reason": S}, ["time"])},
+    {"name": "alarm_off", "description": "Wecker für einen Tag ausschalten (auch den automatischen Schulwecker).",
+     "parameters": _obj({"date": {**S, "description": "YYYY-MM-DD, Standard morgen"}})},
+    {"name": "list_alarms", "description": "Wecker der nächsten Tage anzeigen.",
+     "parameters": _obj({"days": {**I, "description": "Standard 7"}})},
+    {"name": "set_alarm_preferences", "description": "Wecker-Einstellungen: Fertigmachzeit morgens und automatischer "
+                                                     "Schulwecker an Schultagen.",
+     "parameters": _obj({"prep_minutes": I, "school_auto": B})},
     {"name": "light_scene", "description": "Licht-Szene: lernen, lesen, chillen, film, party, gute nacht.",
      "parameters": _obj({"scene": S, "device": {**S, "description": "Lampe, leer = alle"}}, ["scene"])},
     {"name": "set_wake_light", "description": "Sonnenaufgangs-Wecklicht einstellen (Licht wird vor dem Aufstehen langsam "
@@ -572,6 +592,49 @@ class ToolRunner:
 
     async def t_delete_countdown(self, countdown_id: int) -> dict:
         return {"ok": bool(self.svc.store.execute("DELETE FROM countdowns WHERE id = ?", (int(countdown_id),)))}
+
+    # --- Wecker -------------------------------------------------------------
+    def _alarm_day(self, date_str: str | None, hhmm: str | None = None):
+        now = self.svc.now()
+        if date_str:
+            return _parse_date(date_str, now.date())
+        if hhmm and _parse_time(hhmm) > now.time() and now.hour < 4:
+            return now.date()  # nach Mitternacht: „um 7“ meint heute früh
+        return now.date() + timedelta(days=1)
+
+    async def t_plan_wakeup(self, destination: str, arrival_time: str, date: str | None = None,
+                            origin: str | None = None, prep_minutes: int | None = None,
+                            travel_minutes: int | None = None, title: str | None = None) -> dict:
+        d = self._alarm_day(date)
+        arrival = datetime.combine(d, _parse_time(arrival_time), self.svc.settings.tz)
+        return await alarm.plan_wakeup(self.svc, destination, arrival, origin, prep_minutes, travel_minutes, title)
+
+    async def t_set_alarm(self, time: str, date: str | None = None, reason: str | None = None) -> dict:
+        hhmm = f"{_parse_time(time):%H:%M}"
+        d = self._alarm_day(date, hhmm)
+        alarm.set_alarm(self.svc, d, hhmm, reason)
+        return {"ok": True, "day": f"{WEEKDAYS_DE[d.weekday()]}, {d:%d.%m.}", "time": hhmm, **alarm.sync_hint(self.svc)}
+
+    async def t_alarm_off(self, date: str | None = None) -> dict:
+        d = self._alarm_day(date)
+        alarm.alarm_off(self.svc, d)
+        return {"ok": True, "day": f"{WEEKDAYS_DE[d.weekday()]}, {d:%d.%m.}", "alarm": "aus", **alarm.sync_hint(self.svc)}
+
+    async def t_list_alarms(self, days: int = 7) -> dict:
+        return {"alarms": await alarm.overview(self.svc, int(days or 7)), "settings": alarm.prefs(self.svc)}
+
+    async def t_set_alarm_preferences(self, prep_minutes: int | None = None, school_auto: bool | None = None) -> dict:
+        p = alarm.prefs(self.svc)
+        if prep_minutes:
+            p["prep_min"] = max(5, min(240, int(prep_minutes)))
+        if school_auto is not None:
+            p["school_auto"] = bool(school_auto)
+        self.svc.store.set(alarm.PREF_KEY, p)
+        res = {"ok": True, "settings": p}
+        if p["school_auto"]:
+            nxt = await alarm.alarm_for(self.svc, self.svc.now().date() + timedelta(days=1))
+            res["morgen"] = nxt["time"] if nxt else "kein Schulwecker (keine Schule oder Untis fehlt)"
+        return res
 
     # --- Licht ------------------------------------------------------------
     async def t_light_scene(self, scene: str, device: str | None = None) -> dict:

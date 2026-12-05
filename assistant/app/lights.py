@@ -74,6 +74,11 @@ async def wake_time(svc: Services, day) -> datetime | None:
     if not cfg.get("enabled"):
         return None
     tz = svc.settings.tz
+    from .alarm import alarm_for
+    a = await alarm_for(svc, day)
+    if a:  # gestellter Wecker hat Vorrang: das Licht ist genau zur Weckzeit ganz hell
+        h, m = a["time"].split(":")
+        return datetime(day.year, day.month, day.day, int(h), int(m), tzinfo=tz)
     if cfg.get("mode") == "auto":  # an Schultagen: erste Stunde minus Vorlauf
         lessons = await svc.lessons(day)
         span = school_span(lessons) if lessons else None

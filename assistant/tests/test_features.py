@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import httpx
 import pytest
 
+from app import alarm as alarm_mod
 from app import jobs, lights, reminders, routines, school, voice
 from app.db import Store
 from app.integrations import weather as wx
@@ -609,3 +610,58 @@ async def test_recurring_event_needs_confirmation(svc, at, berlin):
     tr = ToolRunner(svc)
     assert "Serie" in (await tr.run("delete_calendar_event", {"event_id": "r1"}))["error"]
     assert (await tr.run("delete_calendar_event", {"event_id": "r1", "whole_series": True}))["ok"]
+
+
+# --- Wecker ------------------------------------------------------------------------------------
+async def test_plan_wakeup_from_arrival(svc, at):
+    svc.settings.home_stop = "Rathaus"
+    svc.settings.domain = "bot.example"
+
+    async def journeys(origin, dest, when=None, arrive_by=False, results=3):
+        return [{"legs": [{"origin": {"name": "Rathaus"}, "destination": {"name": "Hbf"},
+                           "plannedDeparture": "2026-12-06T09:20:00+01:00", "departure": "2026-12-06T09:20:00+01:00",
+                           "plannedArrival": "2026-12-06T09:50:00+01:00", "arrival": "2026-12-06T09:50:00+01:00",
+                           "line": {"name": "Bus 7"}}]}]
+    svc.transit.journeys = journeys
+    at(2026, 12, 5, 20)
+    res = await ToolRunner(svc).run("plan_wakeup", {"destination": "Hauptbahnhof", "arrival_time": "10:00"})
+    assert res["leave_at"] == "09:20" and res["wake_time"] == "08:20" and res["prep_minutes"] == 60
+    assert res["sofort_uebertragen_link"] == "https://bot.example/wecker"
+    assert (await alarm_mod.next_alarm(svc))[0].strftime("%H:%M") == "08:20"
+    assert reminders.list_reminders(svc)[0]["next"] == "06.12.2026 09:10"  # Los-geh-Erinnerung
+
+
+async def test_alarm_without_connection_asks_for_travel_time(svc, at):
+    at(2026, 12, 5, 20)
+    tr = ToolRunner(svc)
+    assert "Fahrzeit" in (await tr.run("plan_wakeup", {"destination": "Oma", "arrival_time": "10:00"}))["error"] \
+        or "travel_minutes" in (await tr.run("plan_wakeup", {"destination": "Oma", "arrival_time": "10:00"}))["error"]
+    await tr.run("set_alarm_preferences", {"prep_minutes": 45})
+    res = await tr.run("plan_wakeup", {"destination": "Oma", "arrival_time": "10:00", "travel_minutes": 30})
+    assert res["wake_time"] == "08:40"  # 10:00 − 30 − 5 Puffer − 45
+
+
+def test_alarm_api_and_off(svc, at):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    at(2026, 12, 5, 21)
+    alarm_mod.set_alarm(svc, date(2026, 12, 6), "07:15")
+    with TestClient(create_app(svc, start_scheduler=False)) as c:
+        assert c.get("/api/alarm", params={"token": "x"}).status_code == 403
+        assert c.get("/api/alarm", params={"token": "focus-secret"}).text == "07:15"
+        alarm_mod.alarm_off(svc, date(2026, 12, 6))
+        assert c.get("/api/alarm", params={"token": "focus-secret"}).text == "aus"
+        r = c.get("/wecker", follow_redirects=False)
+        assert r.headers["location"] == "shortcuts://run-shortcut?name=Wecker-Sync"
+
+
+async def test_school_auto_alarm_and_off_override(svc, at):
+    lessons = parse_timetable([{"date": 20261207, "startTime": 800, "endTime": 1300, "su": [{"name": "M"}]}],
+                              svc.settings.tz)
+    svc.store.set("untis:2026-12-07", [_to_json(x) for x in lessons])
+    at(2026, 12, 6, 20)
+    tr = ToolRunner(svc)
+    res = await tr.run("set_alarm_preferences", {"school_auto": True, "prep_minutes": 50})
+    assert res["morgen"] == "06:40"  # 8:00 − 30 (ohne Busdaten) − 50
+    await tr.run("alarm_off", {})
+    assert (await tr.run("list_alarms", {"days": 2}))["alarms"][1]["alarm"] == "aus"

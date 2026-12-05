@@ -238,6 +238,10 @@ async def evening_brief(svc: Services, now: datetime | None = None) -> str:
     if habits:
         lines.append("✨ Gewohnheiten heute noch offen: " + ", ".join(
             f"{h['name']}" + (f" (🔥{h['streak']})" if h["streak"] else "") for h in habits))
+    from .alarm import alarm_for
+    al = await alarm_for(svc, tmr)
+    lines.append(f"\n⏰ Wecker morgen: *{al['time']}*" + (f" ({al['reason']})" if al.get("reason") else "")
+                 if al else "\n⏰ Für morgen ist kein Wecker gestellt.")
     w = await weather_line(svc, tmr, "Wetter morgen")
     if w:
         lines.append("\n" + w)

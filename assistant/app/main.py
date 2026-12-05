@@ -8,9 +8,9 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import kitchen, lights, reminders, voice
+from . import alarm, kitchen, lights, reminders, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini
@@ -33,6 +33,7 @@ HELP = (
     "📝 _Hausaufgabe Mathe S. 45 Nr. 3_ · _Frag mich Englisch Unit 3 ab_ · _Was brauche ich in Mathe für eine 2?_\n"
     "📸 Foto vom Klausurplan → ich trage alles ein\n"
     "🌦️ _Wie wird das Wetter?_ · 🚌 _Wann muss ich los, um 15 Uhr am Bahnhof zu sein?_\n"
+    "⏰ _Ich muss morgen um 10 am Hauptbahnhof sein_ (ich plane den Wecker) · _Morgen kein Wecker_\n"
     "💡 _Lernmodus_ · _Gute Nacht_ · _Wecklicht um 6:30_ · _Starte einen Fokus-Timer_\n"
     "📈 _Sag Bescheid, wenn Apple unter 200 fällt_ · _Wie lief die Börse?_\n"
     "🔥 _Neue Gewohnheit: Lesen, Erinnerung 20 Uhr_ · _Notiz: Filmidee …_ · _Milch auf die Einkaufsliste_\n"
@@ -292,6 +293,18 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token)
         background.add_task(welcome_home, svc)
         return "ok"
+
+    @app.get("/api/alarm", response_class=PlainTextResponse)
+    async def alarm_time(token: str = ""):
+        """Für den Kurzbefehl „Wecker-Sync“: nächste Weckzeit als 'HH:MM' oder 'aus'."""
+        _check_token(token)
+        nxt = await alarm.next_alarm(svc)
+        return f"{nxt[0]:%H:%M}" if nxt else "aus"
+
+    @app.get("/wecker")
+    async def alarm_sync_now():
+        """Link aus dem Chat: öffnet auf dem iPhone den Kurzbefehl und stellt den Wecker sofort."""
+        return RedirectResponse("shortcuts://run-shortcut?name=Wecker-Sync", status_code=302)
 
     @app.get("/api/focus/times")
     async def focus_times(token: str = ""):

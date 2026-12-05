@@ -47,6 +47,7 @@ Oracle-Cloud-Server und nutzt Google Gemini, um deine Nachrichten zu verstehen.
 | 🌦️ Wetter | im Morgenbrief + Tipps (Schirm, Jacke, Glätte …), braucht `HOME_CITY` |
 | 🚌 Bus-Alarm | morgens wird dein Schulbus überwacht (braucht `HOME_STOP` + `SCHOOL_STOP`): Ausfall/Verspätung → Nachricht mit Alternative |
 | 🚶 Wann muss ich los? | für Termine mit Ort automatisch, sonst *„Wann muss ich los, um 15 Uhr am Bahnhof zu sein?“* |
+| ⏰ Wecker | *„Ich muss morgen um 10 am Hbf sein“* → er sucht die Verbindung, zieht deine Fertigmachzeit (Standard 60 Min) ab und stellt den Wecker per iPhone-Kurzbefehl. *„Weck mich um 7“*, *„Morgen kein Wecker“*, *„Stell meinen Wecker an Schultagen automatisch“*, *„Ich brauche morgens 45 Minuten“* |
 | 🌅 Wecklicht | *„Wecklicht um 6:30“* oder *„Wecklicht automatisch 75 Min vor der ersten Stunde“* |
 | 🎨 Licht-Szenen | *Lernmodus, Lesen, Chillen, Film, Party, Gute Nacht* (Gute Nacht: nach 15 Min aus) |
 | 🍅 Fokus-Timer | *„Starte einen Fokus-Timer“* – 4× 25 Min mit Pausen, Lernlicht, Nicht-stören |
@@ -241,6 +242,21 @@ Aktion **„Inhalte von URL abrufen“**:
 `https://meinassistent.duckdns.org/api/arrived?token=DEIN_FOCUS_TOKEN`
 
 Abends schaltet er dann das Licht warm an und schickt dir deine offenen Sachen.
+
+### 10c. Wecker-Sync auf dem iPhone
+
+Der Bot plant die Weckzeit (*„Ich muss morgen um 10 am Hauptbahnhof sein“*, *„Weck mich um 7“*,
+*„Morgen kein Wecker“*). Apple lässt keinen Server direkt an den Wecker – ein Kurzbefehl holt die Zeit ab:
+
+1. Kurzbefehle → **+** → Name genau **„Wecker-Sync“**:
+   1. **„Inhalte von URL abrufen“**: `https://meinassistent.duckdns.org/api/alarm?token=DEIN_FOCUS_TOKEN`
+   2. **„Wecker suchen“** (Uhr): Filter *Beschriftung* **ist** `Assistent`
+   3. **„Wecker löschen“** → *Wecker* = Ergebnis von „Wecker suchen“
+   4. **„Wenn“** *Inhalte der URL* **ist nicht** `aus`
+      → **„Wecker erstellen“**: Zeit = *Inhalte der URL*, Beschriftung `Assistent`
+2. Automationen (jeweils **„Sofort ausführen“**, Aktion: Kurzbefehl *Wecker-Sync*):
+   **Tageszeit 21:05** täglich und **„Ladegerät → ist verbunden“**.
+3. Schickt der Bot einen Link `…/wecker`, öffnet ein Tipp darauf den Kurzbefehl sofort.
 
 ### 11. Testen
 
