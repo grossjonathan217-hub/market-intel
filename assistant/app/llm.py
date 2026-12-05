@@ -1,6 +1,7 @@
 """Gemini als „Gehirn“: versteht deine Nachricht und ruft bei Bedarf Funktionen auf."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 import re
@@ -143,6 +144,14 @@ def calendar_rules(calendars: list[str]) -> str:
 
 
 TTS_RATE = 24000
+RETRY_STATUS = {500, 502, 503, 504}
+RETRY_DELAYS = (2, 5, 10)
+# Ausweich-Modelle, wenn das Hauptmodell überlastet ist oder sein Gratis-Kontingent aufgebraucht hat
+FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest")
+
+
+class GeminiBusy(RuntimeError):
+    """Google ist gerade überlastet (503) – später nochmal versuchen."""
 
 
 def _b64(data: bytes) -> str:
@@ -154,11 +163,30 @@ class Gemini:
                  tts_model: str = "gemini-3.1-flash-tts-preview"):
         self.api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
         self.client = client or httpx.AsyncClient(timeout=60)
+        self.fallbacks = FALLBACK_MODELS
+        self._sleep = asyncio.sleep
+
+    async def _send(self, model: str, body: dict) -> httpx.Response:
+        """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
+        r = None
+        for delay in (*RETRY_DELAYS, None):
+            try:
+                r = await self.client.post(API.format(model=model), json=body, headers={"x-goog-api-key": self.api_key})
+            except httpx.TransportError:
+                if delay is None:
+                    raise
+                await self._sleep(delay)
+                continue
+            if r.status_code not in RETRY_STATUS or delay is None:
+                return r
+            log.warning("Gemini %s antwortet %s – neuer Versuch in %ss", model, r.status_code, delay)
+            await self._sleep(delay)
+        return r
 
     async def _post(self, body: dict, attr: str = "model") -> dict:
         """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird."""
         model = getattr(self, attr)
-        r = await self.client.post(API.format(model=model), json=body, headers={"x-goog-api-key": self.api_key})
+        r = await self._send(model, body)
         if r.status_code == 404:
             # Google schaltet alte Modelle ab und nennt in der Meldung den Nachfolger -> automatisch wechseln
             try:
@@ -169,10 +197,19 @@ class Gemini:
             if m and m.group(1) != model:
                 log.warning("Gemini-Modell %s abgeschaltet – wechsle zu %s", model, m.group(1))
                 setattr(self, attr, m.group(1))
-                r = await self.client.post(API.format(model=m.group(1)), json=body,
-                                           headers={"x-goog-api-key": self.api_key})
+                r = await self._send(m.group(1), body)
+        if (r.status_code in RETRY_STATUS or r.status_code == 429) and attr == "model":
+            for fb in self.fallbacks:  # anderes Modell = andere Auslastung und eigenes Kontingent
+                if fb == model:
+                    continue
+                r2 = await self.client.post(API.format(model=fb), json=body, headers={"x-goog-api-key": self.api_key})
+                if r2.status_code < 400:
+                    log.warning("Gemini %s nicht verfügbar (%s) – Antwort kam von %s", model, r.status_code, fb)
+                    return r2.json()
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
+        if r.status_code in RETRY_STATUS:
+            raise GeminiBusy("Google ist gerade überlastet")
         if r.status_code >= 400:
             try:
                 msg = r.json().get("error", {}).get("message", "")

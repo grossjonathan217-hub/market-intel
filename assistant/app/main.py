@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from . import alarm, improve, kitchen, lights, reminders, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
-from .llm import Gemini
+from .llm import Gemini, GeminiBusy
 from .services import Services, build_services
 from .status import check_all, format_setup, format_status, setup_checks
 from .telegram import Telegram, parse_update
@@ -39,6 +39,9 @@ HELP = (
     "🔥 _Neue Gewohnheit: Lesen, Erinnerung 20 Uhr_ · _Notiz: Filmidee …_ · _Milch auf die Einkaufsliste_\n"
     "🧠 _Merk dir: …_ / _Was weißt du über mich?_ · 🛠️ _Hast du Verbesserungsideen?_ · /verbesserungen · 🩺 /status"
 )
+
+
+BUSY = "⏳ Google ist gerade überlastet – ich versuche es gleich automatisch nochmal und melde mich dann."
 
 
 class Assistant:
@@ -75,6 +78,9 @@ class Assistant:
                 reply = await svc.llm.chat(history, text or "", now, attachments)
             else:
                 reply = await svc.llm.chat(history, text, now)
+        except GeminiBusy:
+            log.warning("Gemini überlastet")
+            return BUSY
         except Exception as e:  # noqa: BLE001
             log.exception("Gemini-Fehler")
             return f"⚠️ Da ist etwas schiefgelaufen: {e}"
@@ -114,9 +120,38 @@ class Assistant:
                 svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip())
             elif text:
                 svc.store.add_message("user", text)
+            if reply == BUSY:
+                if attachments:
+                    await svc.wa.send("⏳ Google ist gerade überlastet. Schick mir die Datei bitte gleich nochmal.")
+                    return
+                await svc.wa.send(BUSY)
+                asyncio.create_task(self.retry_later(text, was_voice))
+                return
             await svc.wa.send(reply)  # speichert die Antwort selbst im Verlauf
             if voice.wants_voice(svc, was_voice):
                 await voice.send_spoken(svc, reply)
+
+    async def retry_later(self, text: str, was_voice: bool, delays=(60, 120, 300)) -> None:
+        """Wenn Google überlastet war: später automatisch nochmal versuchen und dann antworten."""
+        svc = self.svc
+        for delay in delays:
+            await asyncio.sleep(delay)
+            async with self.lock:
+                history = [h for h in svc.store.history(30) if h["text"] != BUSY]
+                if history and history[-1]["role"] == "user" and history[-1]["text"] == text:
+                    history = history[:-1]
+                try:
+                    reply = await svc.llm.chat(history, text, svc.now())
+                except GeminiBusy:
+                    continue
+                except Exception as e:  # noqa: BLE001
+                    log.exception("Gemini-Fehler beim Wiederholen")
+                    reply = f"⚠️ Da ist etwas schiefgelaufen: {e}"
+                await svc.wa.send(reply)
+                if voice.wants_voice(svc, was_voice):
+                    await voice.send_spoken(svc, reply)
+                return
+        await svc.wa.send("😕 Google ist immer noch überlastet – frag mich bitte später nochmal.")
 
 
 PRIVACY_HTML = """<!DOCTYPE html>

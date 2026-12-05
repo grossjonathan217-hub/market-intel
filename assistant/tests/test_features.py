@@ -743,3 +743,49 @@ async def test_status_shows_missing_setup(svc, at, tmp_path):
     assert "Wecker-Sync" not in text.split("Fehlt noch")[1]  # Kurzbefehl hat sich gemeldet
     assert "Automatische Updates" not in text.split("Fehlt noch")[1]
     assert "⬜ iPhone: Zuhause angekommen" in text
+
+
+# --- Google überlastet ------------------------------------------------------------------------
+async def test_gemini_retries_then_falls_back(svc):
+    from app.llm import Gemini
+    calls = []
+
+    def handler(req):
+        calls.append(req.url.path)
+        if "hauptmodell" in req.url.path:
+            return httpx.Response(503, json={"error": {"message": "high demand"}})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Hallo!"}]}}]})
+
+    g = Gemini("k", "hauptmodell", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+    async def no_sleep(_):
+        return None
+    g._sleep = no_sleep
+    assert await g.chat([], "hi", svc.now()) == "Hallo!"
+    assert sum("hauptmodell" in c for c in calls) == 4  # 1 + 3 Wiederholungen
+    assert "gemini-flash-lite-latest" in calls[-1] and g.model == "hauptmodell"
+
+
+async def test_busy_answer_is_retried_automatically(svc, out, monkeypatch):
+    import asyncio
+    from app import main as main_mod
+    from app.llm import GeminiBusy
+    from app.main import BUSY, Assistant
+    state = {"n": 0}
+
+    class LLM:
+        async def chat(self, history, message, now):
+            state["n"] += 1
+            if state["n"] == 1:
+                raise GeminiBusy("busy")
+            assert not any(h["text"] == BUSY for h in history)
+            return "Jetzt klappt's!"
+    svc.llm = LLM()
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(main_mod.asyncio, "sleep", lambda _s: real_sleep(0))
+    a = Assistant(svc)
+    await a.process({"id": "1", "type": "text", "text": "Was kannst du neues?"})
+    assert out.texts == [BUSY]
+    for _ in range(20):
+        await real_sleep(0)
+    assert out.texts[-1] == "Jetzt klappt's!"
