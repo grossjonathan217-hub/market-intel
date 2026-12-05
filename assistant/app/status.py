@@ -87,3 +87,75 @@ def format_status(results: list[dict]) -> str:
     broken = [r for r in results if r["ok"] is False]
     lines.append("\nAlles läuft 👍" if not broken else f"\n⚠️ {len(broken)} Verbindung(en) mit Problemen.")
     return "\n".join(lines)
+
+
+def _age_days(svc: Services, iso: str | None) -> float | None:
+    if not iso:
+        return None
+    from datetime import datetime
+    try:
+        t = datetime.fromisoformat(iso)
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=svc.settings.tz)
+    return (svc.now() - t).total_seconds() / 86400
+
+
+def setup_checks(svc: Services) -> list[dict]:
+    """Was ist eingerichtet, was fehlt noch? (ohne Passwörter anzuzeigen)"""
+    import os
+    import shutil
+    s = svc.settings
+    cmd = "einrichten.sh"
+    out = []
+
+    def item(name, ok, hint=""):
+        out.append({"name": name, "ok": ok, "hint": hint})
+
+    if hasattr(svc.wa, "owner_chat_id"):
+        item("Telegram gekoppelt", svc.wa.owner_chat_id is not None, f"{cmd} telegram")
+    item("KI (Gemini-Schlüssel)", bool(s.gemini_api_key), f"{cmd} gemini")
+    item("iCloud-Kalender", svc.calendar.configured, f"{cmd} icloud")
+    item("Wetter (Wohnort)", bool(s.home_city), f"{cmd} wetter")
+    item("Bus: Haltestelle zu Hause", bool(s.home_stop), f"{cmd} bus")
+    item("Bus: Haltestelle Schule (Bus-Alarm)", bool(s.school_stop), f"{cmd} bus")
+    item("Untis-Stundenplan", svc.untis.configured, f"{cmd} untis")
+    item("Govee-Licht", svc.govee.configured, f"{cmd} govee")
+    item("Gmail", svc.gmail.configured, f"{cmd} gmail")
+    item("Sprachantworten (ffmpeg)", bool(shutil.which("ffmpeg")), "Update einspielen (docker compose up -d --build)")
+    item("Passwort für iPhone-Kurzbefehle", bool(s.focus_token), f"{cmd} server")
+
+    path = os.path.join(s.data_dir, "last_update_check.txt")
+    last = None
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                last = f.read().strip()
+        except OSError:
+            last = None
+    age = _age_days(svc, last)
+    item("Automatische Updates", age is not None and age < 2,
+         f"{cmd} autoupdate" if age is None else f"letzter Lauf vor {age:.0f} Tagen – {cmd} autoupdate")
+
+    for key, label, where in (("wecker", "iPhone: Wecker-Sync", "README 10c"),
+                              ("fokus", "iPhone: Fokus-Sync (Nicht stören)", "README 10"),
+                              ("zuhause", "iPhone: Zuhause angekommen", "README 10b")):
+        seen = svc.store.get(f"shortcut_seen:{key}")
+        a = _age_days(svc, seen)
+        item(label, a is not None and a < 14,
+             f"Kurzbefehl anlegen ({where}), Adresse mit /kurzbefehle" if a is None
+             else f"seit {a:.0f} Tagen nicht mehr gemeldet – Automation prüfen")
+    return out
+
+
+def format_setup(items: list[dict]) -> str:
+    done = [i for i in items if i["ok"]]
+    missing = [i for i in items if not i["ok"]]
+    lines = [f"🧩 *Einrichtung:* {len(done)} von {len(items)} erledigt"]
+    if missing:
+        lines.append("\n*Fehlt noch:*")
+        lines += [f"⬜ {i['name']} → _{i['hint']}_" for i in missing]
+    else:
+        lines.append("Alles eingerichtet 🎉")
+    return "\n".join(lines)

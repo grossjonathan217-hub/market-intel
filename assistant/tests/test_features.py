@@ -721,3 +721,25 @@ def test_update_note_read_once(svc, tmp_path):
     note = improve.read_update_note(svc)
     assert "aktualisiert" in note and "• Termine löschen" in note
     assert improve.read_update_note(svc) is None
+
+
+async def test_status_shows_missing_setup(svc, at, tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import Assistant, create_app
+    svc.settings.data_dir = str(tmp_path)
+    at(*MON, 20)
+    (tmp_path / "last_update_check.txt").write_text("2026-12-07T04:30+01:00")
+    with TestClient(create_app(svc, start_scheduler=False)) as c:
+        c.get("/api/alarm", params={"token": "focus-secret"})
+
+    class LLM:
+        api_key = "k"
+
+        async def ping(self):
+            return "m"
+    svc.llm = LLM()
+    text = await Assistant(svc).handle("/status")
+    assert "Einrichtung" in text and "⬜ Untis-Stundenplan → _einrichten.sh untis_" in text
+    assert "Wecker-Sync" not in text.split("Fehlt noch")[1]  # Kurzbefehl hat sich gemeldet
+    assert "Automatische Updates" not in text.split("Fehlt noch")[1]
+    assert "⬜ iPhone: Zuhause angekommen" in text

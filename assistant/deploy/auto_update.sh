@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# data/ gehört dem Container (root) -> mit sudo schreiben
+note() { sudo mkdir -p data && sudo tee "data/$1" >/dev/null; }
+date -Iminutes | note last_update_check.txt
+
 git fetch --quiet origin
 OLD="$(git rev-parse HEAD)"
 NEW="$(git rev-parse '@{u}')"
@@ -18,8 +22,7 @@ fi
 if [ "$OLD" != "$NEW" ]; then
   # Nur sicheres Vorspulen – lokale Änderungen werden nie überschrieben
   git merge --ff-only --quiet "$NEW"
-  mkdir -p data
-  git log --format='%s' "$OLD..$NEW" > data/update_note.txt
+  git log --format='%s' "$OLD..$NEW" | note update_note.txt
 fi
 
 # --pull holt dabei auch Sicherheits-Updates für Python/Linux im Container

@@ -15,7 +15,7 @@ from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini
 from .services import Services, build_services
-from .status import check_all, format_status
+from .status import check_all, format_setup, format_status, setup_checks
 from .telegram import Telegram, parse_update
 from .tools import ToolRunner
 from .whatsapp import parse_incoming, parse_statuses, verify_signature
@@ -54,7 +54,7 @@ class Assistant:
         if cmd in ("hilfe", "/hilfe", "help", "?"):
             return HELP
         if cmd in ("/status", "status", "selbsttest"):
-            return format_status(await check_all(svc))
+            return format_status(await check_all(svc)) + "\n\n" + format_setup(setup_checks(svc))
         if cmd in ("/kurzbefehle", "kurzbefehle", "/links"):
             return shortcut_links(svc)
         if cmd in ("/verbesserungen", "verbesserungen"):
@@ -293,9 +293,11 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         background.add_task(assistant.process, msg)
         return {"ok": True}
 
-    def _check_token(token: str) -> None:
+    def _check_token(token: str, shortcut: str | None = None) -> None:
         if not svc.settings.focus_token or not hmac.compare_digest(token, svc.settings.focus_token):
             raise HTTPException(403, "Falscher Token")
+        if shortcut:  # merken, dass der iPhone-Kurzbefehl funktioniert (für /status)
+            svc.store.set(f"shortcut_seen:{shortcut}", svc.now().isoformat(timespec="minutes"))
 
     @app.get("/api/focus")
     async def focus(token: str = ""):
@@ -305,20 +307,20 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     @app.get("/api/focus/state", response_class=PlainTextResponse)
     async def focus_plain(token: str = ""):
         """Für den iPhone-Kurzbefehl: liefert nur 'an' oder 'aus'."""
-        _check_token(token)
+        _check_token(token, "fokus")
         return "an" if (await focus_state(svc))["dnd"] else "aus"
 
     @app.get("/api/arrived", response_class=PlainTextResponse)
     async def arrived(background: BackgroundTasks, token: str = ""):
         """Für die iPhone-Automation „Wenn ich zuhause ankomme“: Licht an + Begrüßung mit offenen Sachen."""
-        _check_token(token)
+        _check_token(token, "zuhause")
         background.add_task(welcome_home, svc)
         return "ok"
 
     @app.get("/api/alarm", response_class=PlainTextResponse)
     async def alarm_time(token: str = ""):
         """Für den Kurzbefehl „Wecker-Sync“: nächste Weckzeit als 'HH:MM' oder 'aus'."""
-        _check_token(token)
+        _check_token(token, "wecker")
         nxt = await alarm.next_alarm(svc)
         return f"{nxt[0]:%H:%M}" if nxt else "aus"
 
