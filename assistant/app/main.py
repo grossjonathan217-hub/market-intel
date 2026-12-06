@@ -32,6 +32,7 @@ HELP = (
     "⏰ _Erinnere mich in 2 Stunden an die Wäsche_ · _Jeden Sonntag 18 Uhr: Tasche packen_\n"
     "📝 _Hausaufgabe Mathe S. 45 Nr. 3_ · _Frag mich Englisch Unit 3 ab_ · _Was brauche ich in Mathe für eine 2?_\n"
     "📸 Foto vom Klausurplan → ich trage alles ein\n"
+    "🔗 Link schicken → ich lese & fasse zusammen · 🧮 _Was sind 15% von 240?_ · 🧠 _Was hab ich dir über Lena erzählt?_\n"
     "🌦️ _Wie wird das Wetter?_ · 🚌 _Wann muss ich los, um 15 Uhr am Bahnhof zu sein?_\n"
     "⏰ _Ich muss morgen um 10 am Hauptbahnhof sein_ (ich plane den Wecker) · _Morgen kein Wecker_\n"
     "💡 _Lernmodus_ · _Gute Nacht_ · _Wecklicht um 6:30_ · _Starte einen Fokus-Timer_\n"

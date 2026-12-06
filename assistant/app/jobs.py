@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alarm, improve, kitchen, lights, market, reminders, routines, voice
+from . import alarm, brain, improve, kitchen, lights, market, reminders, routines, voice
 from .integrations import news
 from .integrations.icloud_calendar import format_event
 from .integrations.untis import format_day, school_span
@@ -73,6 +73,10 @@ async def morning_brief(svc: Services, now: datetime | None = None) -> str:
     cds = await routines.countdown_lines(svc, now.date())
     if cds:
         lines.append("\n" + "\n".join(cds))
+    learned = svc.store.get("learned_last")
+    if learned and learned.get("date") == (now.date() - timedelta(days=1)).isoformat():
+        lines.append("\n🧠 Gestern über dich dazugelernt: " + "; ".join(learned["facts"])
+                     + "\n(Falls was falsch ist, sag einfach „vergiss …“)")
     return "\n".join(lines)
 
 
@@ -212,6 +216,7 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
                 id="weekly", **common)
     sch.add_job(improve.job_review, CronTrigger(day_of_week="sun", hour=19, minute=0, timezone=tz),
                 id="self_review", **common)
+    sch.add_job(brain.job_learn, CronTrigger(hour=23, minute=40, timezone=tz), id="learn", **common)
     sch.add_job(routines.job_health, CronTrigger(**at(s.health_check_time)), id="health", **common)
     sch.add_job(routines.job_birthdays, CronTrigger(hour=9, minute=0, timezone=tz), id="birthdays", **common)
     sch.add_job(routines.job_bus_watch, CronTrigger(hour="5-9", minute="*/5", timezone=tz), id="bus", **common)

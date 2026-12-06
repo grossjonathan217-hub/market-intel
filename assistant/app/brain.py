@@ -1,0 +1,152 @@
+"""Fähigkeiten, die den Assistenten „schlauer“ machen:
+- calc: exakt rechnen (Sprachmodelle verrechnen sich sonst gern)
+- read_url: Links/Webseiten lesen, die du schickst
+- search_history: im kompletten alten Chatverlauf nachschlagen
+- job_learn: lernt nachts von selbst neue dauerhafte Fakten über dich aus den Gesprächen des Tages
+"""
+from __future__ import annotations
+
+import ast
+import html
+import json
+import logging
+import math
+import operator as op
+import re
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
+from .services import Services
+
+log = logging.getLogger(__name__)
+
+# --- Rechnen ------------------------------------------------------------------
+_OPS = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.FloorDiv: op.floordiv,
+        ast.Mod: op.mod, ast.Pow: op.pow, ast.USub: op.neg, ast.UAdd: op.pos}
+_FUNCS = {n: getattr(math, n) for n in ("sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "log", "log10",
+                                         "log2", "exp", "floor", "ceil", "factorial", "radians", "degrees")}
+_FUNCS.update({"abs": abs, "round": round, "min": min, "max": max, "wurzel": math.sqrt, "ln": math.log})
+_CONST = {"pi": math.pi, "e": math.e}
+
+
+def calc(expr: str) -> float | int:
+    e = expr.replace("^", "**").replace("×", "*").replace("÷", "/").replace(":", "/")
+    e = re.sub(r"(\d),(\d)", r"\1.\2", e)  # deutsches Komma
+    e = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1/100)", e)
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in _OPS:
+            a, b = ev(n.left), ev(n.right)
+            if isinstance(n.op, ast.Pow) and abs(b) > 1000:
+                raise ValueError("Exponent zu groß")
+            return _OPS[type(n.op)](a, b)
+        if isinstance(n, ast.UnaryOp) and type(n.op) in _OPS:
+            return _OPS[type(n.op)](ev(n.operand))
+        if isinstance(n, ast.Name) and n.id.lower() in _CONST:
+            return _CONST[n.id.lower()]
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id.lower() in _FUNCS:
+            return _FUNCS[n.func.id.lower()](*[ev(a) for a in n.args])
+        raise ValueError("Nicht erlaubter Ausdruck")
+
+    res = ev(ast.parse(e, mode="eval"))
+    if isinstance(res, float) and res.is_integer() and abs(res) < 1e15:
+        return int(res)
+    return round(res, 10) if isinstance(res, float) else res
+
+
+# --- Webseiten lesen -------------------------------------------------------------
+def html_to_text(page: str) -> tuple[str, str]:
+    title = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
+    page = re.sub(r"<(script|style|nav|footer|header|noscript|svg)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+    page = re.sub(r"<br\s*/?>|</p>|</h\d>|</li>|</div>", "\n", page, flags=re.I)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", page))
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    return (html.unescape(title.group(1).strip()) if title else ""), text
+
+
+async def read_url(url: str, client: httpx.AsyncClient | None = None, limit: int = 12000) -> dict:
+    if not re.match(r"https?://", url):
+        url = "https://" + url
+    client = client or httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                         headers={"User-Agent": "Mozilla/5.0 (persoenlicher-assistent)"})
+    r = await client.get(url)
+    r.raise_for_status()
+    ctype = r.headers.get("content-type", "")
+    if "html" not in ctype and "text" not in ctype:
+        return {"error": f"Das ist keine Webseite ({ctype or 'unbekannt'}) – schick mir die Datei direkt."}
+    title, text = html_to_text(r.text) if "html" in ctype else ("", r.text)
+    return {"url": str(r.url), "title": title, "text": text[:limit], "gekürzt": len(text) > limit}
+
+
+# --- Chatverlauf durchsuchen --------------------------------------------------------
+def search_history(svc: Services, query: str, limit: int = 12) -> list[dict]:
+    words = [w for w in re.split(r"\W+", query.lower()) if len(w) > 2]
+    if not words:
+        return []
+    where = " AND ".join("LOWER(text) LIKE ?" for _ in words)
+    rows = svc.store.query(f"SELECT ts, role, text FROM messages WHERE {where} ORDER BY id DESC LIMIT ?",
+                           tuple(f"%{w}%" for w in words) + (limit,))
+    out = []
+    for r in rows:
+        try:
+            ts = datetime.fromisoformat(r["ts"]).astimezone(svc.settings.tz).strftime("%d.%m.%Y %H:%M")
+        except ValueError:
+            ts = r["ts"]
+        out.append({"wann": ts, "wer": "ich" if r["role"] == "user" else "du (Bot)", "text": r["text"][:400]})
+    return out
+
+
+# --- Von selbst lernen ------------------------------------------------------------
+LEARN_TASK = (
+    "Du bist das Gedächtnis eines persönlichen Assistenten. Unten stehen die Chatnachrichten des Nutzers von heute "
+    "und alles, was schon gespeichert ist. Finde NEUE, DAUERHAFTE Fakten über den Nutzer (Vorlieben, Personen in "
+    "seinem Leben, Hobbys, Ziele, Schule, Gewohnheiten, Abneigungen). KEINE einmaligen Termine/Aufgaben, nichts, was "
+    "schon gespeichert ist, nichts Vermutetes, keine Passwörter oder Geheimnisse. Jeder Fakt kurz, in der 3. Person "
+    "('Mag …', 'Seine Schwester heißt …'). Antworte als JSON-Liste von Strings, höchstens 5, sonst []."
+)
+
+
+def _today_user_messages(svc: Services, now: datetime) -> list[str]:
+    since = (now - timedelta(hours=24)).astimezone(timezone.utc).isoformat()
+    rows = svc.store.query("SELECT text FROM messages WHERE role = 'user' AND ts >= ? ORDER BY id", (since,))
+    return [r["text"] for r in rows if len(r["text"]) > 3]
+
+
+def parse_facts(text: str) -> list[str]:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        m = re.search(r"\[.*\]", text, re.S)
+        data = json.loads(m.group(0)) if m else []
+    return [str(x).strip() for x in data if isinstance(x, str) and 5 < len(x.strip()) < 200][:5]
+
+
+async def learn(svc: Services, now: datetime) -> list[str]:
+    msgs = _today_user_messages(svc, now)
+    if not msgs:
+        return []
+    known = "\n".join(f"- {m['text']}" for m in svc.store.memories())
+    material = "Schon gespeichert:\n" + (known or "(nichts)") + "\n\nHeutige Nachrichten:\n" + \
+        "\n".join(f"- {m[:500]}" for m in msgs[-80:])
+    facts = parse_facts(await svc.llm.json_task(LEARN_TASK, material))
+    for f in facts:
+        svc.store.add_memory(f)
+    if facts:
+        svc.store.set("learned_last", {"date": now.date().isoformat(), "facts": facts})
+    return facts
+
+
+async def job_learn(svc: Services) -> None:
+    if not svc.store.get("auto_learn", True):
+        return
+    try:
+        facts = await learn(svc, svc.now())
+        log.info("Neu gelernt: %s", facts)
+    except Exception:  # noqa: BLE001
+        log.exception("Lernen fehlgeschlagen")

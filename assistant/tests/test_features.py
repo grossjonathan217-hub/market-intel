@@ -876,3 +876,30 @@ def test_delete_reminder_forever(svc, berlin):
     reminders.add_reminder(svc, "Tabletten", berlin(2026, 12, 7, 7), "daily")
     assert "Tabletten" in reminders.quick_answer(svc, "für immer löschen", now)
     assert reminders.quick_answer(svc, "hallo", now) is None
+
+
+def test_brain_calc():
+    from app import brain
+    assert brain.calc("19,99*3") == 59.97
+    assert brain.calc("15% * 240") == 36
+    assert brain.calc("sqrt(16) + 2^3") == 12
+    with pytest.raises(ValueError):
+        brain.calc("__import__('os').system('ls')")
+
+
+def test_brain_html_and_history(svc):
+    import asyncio
+    from app import brain
+    title, text = brain.html_to_text("<html><title>Rezept</title><script>x()</script><p>Mehl &amp; Zucker</p></html>")
+    assert title == "Rezept" and "Mehl & Zucker" in text and "x()" not in text
+    svc.store.add_message("user", "Meine Schwester Lena hat im Mai Geburtstag")
+    svc.store.add_message("user", "Egal")
+    assert "Lena" in brain.search_history(svc, "schwester lena")[0]["text"]
+
+    class LLM:
+        async def json_task(self, instr, material):
+            assert "Lena" in material
+            return '["Seine Schwester heißt Lena"]'
+    svc.llm = LLM()
+    assert asyncio.run(brain.learn(svc, svc.now())) == ["Seine Schwester heißt Lena"]
+    assert any("Lena" in m["text"] for m in svc.store.memories())

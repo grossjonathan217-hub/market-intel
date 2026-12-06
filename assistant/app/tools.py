@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import alarm, improve, kitchen, lights, market, reminders, routines, school, voice
+from . import alarm, brain, improve, kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -265,6 +265,17 @@ DECLARATIONS = [
     {"name": "forget", "description": "Eine gemerkte Sache löschen (ID aus der Gedächtnis-Liste).",
      "parameters": _obj({"memory_id": I}, ["memory_id"])},
     {"name": "list_memories", "description": "Alles auflisten, was du dir über mich gemerkt hast."},
+    {"name": "calculate", "description": "Exakt rechnen. IMMER nutzen statt im Kopf zu rechnen (Prozent, Wurzel, "
+     "Potenzen, sin/cos/log, pi). Beispiel: '(19,99*3)*0.81' oder '15% * 240' oder 'sqrt(2)^3'.",
+     "parameters": _obj({"expression": S}, ["expression"])},
+    {"name": "read_webpage", "description": "Eine Webseite/einen Link lesen, den ich schicke oder den du kennst "
+     "(Artikel, Rezept, Produktseite, Doku). Danach zusammenfassen oder Fragen dazu beantworten.",
+     "parameters": _obj({"url": S}, ["url"])},
+    {"name": "search_chat_history", "description": "Im kompletten alten Chatverlauf suchen ('was hab ich dir "
+     "über X erzählt?', 'wann hatten wir über Y geredet?'). Stichwörter angeben.",
+     "parameters": _obj({"query": S}, ["query"])},
+    {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
+     "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},
 ]
 
 
@@ -782,6 +793,23 @@ class ToolRunner:
 
     async def t_list_memories(self) -> dict:
         return {"memories": self.svc.store.memories()}
+
+    async def t_calculate(self, expression: str) -> dict:
+        try:
+            return {"expression": expression, "result": brain.calc(expression)}
+        except (ValueError, SyntaxError, ZeroDivisionError, OverflowError, TypeError) as e:
+            return {"error": f"Kann ich nicht rechnen: {e}"}
+
+    async def t_read_webpage(self, url: str) -> dict:
+        return await brain.read_url(url)
+
+    async def t_search_chat_history(self, query: str) -> dict:
+        found = brain.search_history(self.svc, query)
+        return {"treffer": found} if found else {"treffer": [], "hinweis": "Nichts dazu im Chatverlauf gefunden."}
+
+    async def t_auto_learn(self, on: bool) -> dict:
+        self.svc.store.set("auto_learn", bool(on))
+        return {"ok": True, "auto_learn": bool(on)}
 
     async def t_market_status(self) -> dict:
         return {"status": market.status(self.svc.now())}

@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-MAX_STEPS = 8
+MAX_STEPS = 12
 
 
 DEFAULT_STYLE = ("sachlich und zuverlässig, aber locker im Ton – wie ein gut organisierter Kumpel. Kurze, klare "
@@ -75,6 +75,16 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "create_study_plan einen Lernplan (Themen übernehmen, wenn ich welche genannt habe) und nenne die Lerntage.\n"
         "- Erinnerung 'löschen' bei wiederkehrenden: frag kurz 'nur diesmal oder für immer?'. 'für immer löschen' -> "
         "delete_reminder forever=true (ID vorher per list_reminders suchen).\n"
+        "Denken wie ein richtiger Assistent:\n"
+        "- Rechnen IMMER mit calculate (auch Prozente, Preise, Noten-Schnitte) – nie im Kopf.\n"
+        "- Schicke ich einen Link (http… oder www…), lies ihn mit read_webpage und arbeite mit dem Inhalt.\n"
+        "- Fragen nach früheren Gesprächen ('hab ich dir mal erzählt…', 'was meinte ich letztens mit…') -> "
+        "search_chat_history, bevor du sagst, dass du es nicht weißt.\n"
+        "- Bei mehrteiligen Aufgaben: erst alle nötigen Infos mit Tools holen, dann EINE durchdachte Antwort. "
+        "Wenn etwas unklar ist und es wichtig ist, stell genau eine kurze Rückfrage.\n"
+        "- Sei ehrlich, wenn du dir unsicher bist, statt zu raten. Korrigiere dich selbst, wenn ein Tool etwas "
+        "anderes sagt als du dachtest.\n"
+        "- Du lernst jede Nacht von selbst Fakten über mich dazu (auto_learn).\n"
         "- Küchendienst-Tage/-Zeiten ändern oder Küchendienst an/aus -> kitchen_settings. Andere feste Termine wie "
         "'erinnere mich jeden Montag um 15 Uhr an X' -> add_reminder mit repeat weekly + weekdays.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
