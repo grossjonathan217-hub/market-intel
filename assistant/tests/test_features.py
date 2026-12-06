@@ -845,3 +845,22 @@ def test_transit_falls_back():
     t._db_journeys = boom
     assert asyncio.run(t.find_stop("Schule"))["name"] == "Schule"
     assert asyncio.run(t.journeys("a", "b")) == [{"legs": []}]
+
+
+def test_kitchen_settings_via_chat(svc, berlin):
+    from app import kitchen
+    assert kitchen.is_kitchen_day(svc, berlin(2026, 12, 7))  # Montag (Standard mo,di)
+    r = kitchen.configure(svc, days=reminders.parse_weekdays("mi,do"), first_ask="16:30")
+    assert r["tage"] == "Mi, Do" and r["erste_frage"] == "16:30"
+    assert not kitchen.is_kitchen_day(svc, berlin(2026, 12, 7))
+    assert kitchen.is_kitchen_day(svc, berlin(2026, 12, 9))
+    kitchen.configure(svc, on=False)
+    assert not kitchen.is_kitchen_day(svc, berlin(2026, 12, 9))
+
+
+def test_weekly_reminder_monday_15(svc, berlin):
+    due = berlin(2026, 12, 8, 15)  # Dienstag -> nächster Montag
+    rid = reminders.add_reminder(svc, "Müll rausbringen", due, "weekly", reminders.parse_weekdays("montag"))
+    row = svc.store.query("SELECT due_at FROM reminders WHERE id = ?", (rid,))[0]
+    d = datetime.fromisoformat(row["due_at"])
+    assert d.weekday() == 0 and d.hour == 15

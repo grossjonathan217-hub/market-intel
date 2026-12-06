@@ -55,7 +55,7 @@ async def morning_brief(svc: Services, now: datetime | None = None) -> str:
         lines.append("\n" + w)
 
     if kitchen.is_kitchen_day(svc, now):
-        lines.append(f"\n🍽️ Heute hast du *Küchendienst*. Ich frage um {svc.settings.kitchen_first_ask} Uhr nach.")
+        lines.append(f"\n🍽️ Heute hast du *Küchendienst*. Ich frage um {kitchen.cfg(svc).kitchen_first_ask} Uhr nach.")
 
     if market.is_trading_day(now.astimezone(market.NY).date()):
         lines.append("📈 NYSE öffnet heute um 15:30 Uhr.")

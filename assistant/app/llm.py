@@ -73,6 +73,8 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "add_calendar_event 'conflicts', weise mich sofort deutlich auf die Überschneidung hin.\n"
         "- Ist der neue Termin eine Klassenarbeit/Test/Klausur/Prüfung, erstelle danach direkt mit "
         "create_study_plan einen Lernplan (Themen übernehmen, wenn ich welche genannt habe) und nenne die Lerntage.\n"
+        "- Küchendienst-Tage/-Zeiten ändern oder Küchendienst an/aus -> kitchen_settings. Andere feste Termine wie "
+        "'erinnere mich jeden Montag um 15 Uhr an X' -> add_reminder mit repeat weekly + weekdays.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
         "- Lösche oder verändere nichts, ohne dass ich es ausdrücklich will. Will ich einen Termin löschen oder "
         "ändern (verschieben, umbenennen, andere Uhrzeit, anderer Kalender): suche ihn mit get_calendar_events "

@@ -41,8 +41,41 @@ def _at(now: datetime, hhmm) -> datetime:
     return now.replace(hour=hhmm.hour, minute=hhmm.minute, second=0, microsecond=0)
 
 
+class _Cfg:
+    """Einstellungen aus .env, im Chat überschreibbar (gespeichert unter kv 'kitchen_cfg')."""
+
+    def __init__(self, svc: Services):
+        s, o = svc.settings, svc.store.get("kitchen_cfg", {})
+        self.on = o.get("on", True)
+        self.kitchen_days = o.get("days", s.kitchen_days)
+        self.kitchen_first_ask = o.get("first_ask", s.kitchen_first_ask)
+        self.kitchen_evening = o.get("evening", s.kitchen_evening)
+        self.kitchen_nag_minutes = int(o.get("nag_minutes", s.kitchen_nag_minutes))
+        self.kitchen_stop = s.kitchen_stop
+        self.t = s.t
+
+
+def cfg(svc: Services) -> _Cfg:
+    return _Cfg(svc)
+
+
+def configure(svc: Services, on: bool | None = None, days: list[int] | None = None, first_ask: str | None = None,
+              evening: str | None = None, nag_minutes: int | None = None) -> dict:
+    o = svc.store.get("kitchen_cfg", {})
+    for k, v in (("on", on), ("days", days), ("first_ask", first_ask), ("evening", evening),
+                 ("nag_minutes", nag_minutes)):
+        if v not in (None, [], ""):
+            o[k] = v
+    svc.store.set("kitchen_cfg", o)
+    c = cfg(svc)
+    names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    return {"an": c.on, "tage": ", ".join(names[d] for d in c.kitchen_days), "erste_frage": c.kitchen_first_ask,
+            "abend": c.kitchen_evening, "nachhaken_alle_min": c.kitchen_nag_minutes}
+
+
 def is_kitchen_day(svc: Services, now: datetime) -> bool:
-    return now.weekday() in svc.settings.kitchen_days
+    c = cfg(svc)
+    return c.on and now.weekday() in c.kitchen_days
 
 
 def state(svc: Services, now: datetime) -> dict:
@@ -55,7 +88,7 @@ def awaiting_answer(svc: Services, now: datetime) -> bool:
 
 async def tick(svc: Services, now: datetime) -> None:
     """Wird jede Minute aufgerufen."""
-    s = svc.settings
+    s = cfg(svc)
     if not is_kitchen_day(svc, now) or now >= _at(now, s.t(s.kitchen_stop)):
         return
     st = state(svc, now)
@@ -83,7 +116,7 @@ async def tick(svc: Services, now: datetime) -> None:
 
 def answer(svc: Services, now: datetime, done: bool) -> str:
     """Verarbeitet deine Antwort und gibt den Antworttext zurück."""
-    s = svc.settings
+    s = cfg(svc)
     if not is_kitchen_day(svc, now):
         return "Heute ist kein Küchendienst-Tag 🙂"
     st = state(svc, now)

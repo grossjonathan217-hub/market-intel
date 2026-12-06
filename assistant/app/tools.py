@@ -197,6 +197,10 @@ DECLARATIONS = [
      "parameters": _obj({"grade_id": I}, ["grade_id"])},
     {"name": "kitchen_duty_answer", "description": "Antwort auf Küchendienst-Frage: erledigt ja/nein.",
      "parameters": _obj({"done": B}, ["done"])},
+    {"name": "kitchen_settings", "description": "Küchendienst-Erinnerung anzeigen/ändern: an/aus, Tage, Uhrzeit "
+     "der ersten Frage, Abend-Erinnerung, Nachhak-Abstand. Ohne Parameter = nur anzeigen.",
+     "parameters": _obj({"on": B, "days": {**S, "description": "z.B. 'mo,di'"}, "first_ask": {**S, "description": "HH:MM"},
+                         "evening": {**S, "description": "HH:MM"}, "nag_minutes": I})},
     {"name": "get_news", "description": "Aktuelle wichtige Nachrichten (Tagesschau)."},
     {"name": "market_status", "description": "Ist die New Yorker Börse heute/gerade offen?"},
     {"name": "get_stock_quote", "description": "Aktueller Aktien-/Indexkurs.",
@@ -752,6 +756,11 @@ class ToolRunner:
         return {"ok": self.svc.store.delete_grade(int(grade_id))}
 
     # --- Sonstiges --------------------------------------------------------
+    async def t_kitchen_settings(self, on: bool | None = None, days: str | None = None, first_ask: str | None = None,
+                                 evening: str | None = None, nag_minutes: int | None = None) -> dict:
+        return kitchen.configure(self.svc, on, reminders.parse_weekdays(days) if days else None, first_ask, evening,
+                                 nag_minutes)
+
     async def t_kitchen_duty_answer(self, done: bool) -> dict:
         return {"reply": kitchen.answer(self.svc, self.svc.now(), bool(done))}
 
