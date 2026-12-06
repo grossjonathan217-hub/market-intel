@@ -5,6 +5,7 @@ import asyncio
 import base64
 import logging
 import re
+import time
 from datetime import datetime
 
 import httpx
@@ -261,9 +262,37 @@ class Gemini:
         return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
 
     async def search(self, query: str) -> dict:
-        """Websuche über Google (Gemini-Grounding). Liefert Antwort + Quellen."""
+        """Websuche: zuerst Google (Gemini-Grounding); ist dessen Gratis-Limit voll oder gibt es einen Fehler,
+        automatisch Wikipedia + Google News (ohne Limit). Gleiche Fragen werden 30 Min zwischengespeichert."""
         if not self.api_key:
             raise RuntimeError("Gemini ist noch nicht eingerichtet")
+        cache = getattr(self, "_search_cache", {})
+        self._search_cache = cache
+        key = query.strip().lower()
+        hit = cache.get(key)
+        if hit and time.monotonic() - hit[0] < 1800:
+            return hit[1]
+        try:
+            res = await self._google_search(query)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Google-Suche nicht verfügbar (%s) – nutze Wikipedia/News", e)
+            res = await self._free_search(query)
+        cache[key] = (time.monotonic(), res)
+        return res
+
+    async def _free_search(self, query: str) -> dict:
+        from .integrations import websearch
+        material, sources = await websearch.gather(query)
+        if not material:
+            return {"answer": "Dazu habe ich gerade nichts gefunden.", "sources": []}
+        data = await self._post({"contents": [{"role": "user", "parts": [{"text": (
+            "Beantworte die Frage sachlich auf Deutsch NUR anhand dieses Materials. Wenn es die Frage nicht "
+            f"beantwortet, sag das ehrlich.\n\nFrage: {query}\n\nMaterial:\n{material}")}]}],
+            "generationConfig": {"temperature": 0.2}})
+        return {"answer": self._text(data) or "Keine Antwort gefunden.", "sources": sources[:5],
+                "quelle": "Wikipedia/Google News (Google-Suche war gerade nicht verfügbar)"}
+
+    async def _google_search(self, query: str) -> dict:
         data = await self._post({
             "contents": [{"role": "user", "parts": [{"text": (
                 "Recherchiere im Internet und antworte sachlich auf Deutsch. Nenne nur, was die Quellen belegen; "

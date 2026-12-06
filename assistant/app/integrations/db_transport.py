@@ -41,12 +41,104 @@ def format_journeys(journeys: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
-class Transit:
-    def __init__(self, base: str, client: httpx.AsyncClient | None = None):
-        self.base = base.rstrip("/")
-        self.client = client or httpx.AsyncClient(timeout=25)
+TRANSITOUS = "https://api.transitous.org"
+UA = {"User-Agent": "persoenlicher-assistent/1.0 (privat, wenige Anfragen)"}
+
+
+def _local(iso: str | None, tz) -> str | None:
+    if not iso:
+        return None
+    t = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    return (t.astimezone(tz) if tz else t).isoformat()
+
+
+def motis_to_journeys(data: dict, tz=None) -> list[dict]:
+    """Wandelt eine Transitous/MOTIS-Antwort ins gleiche Format wie die DB-Schnittstelle um."""
+    out = []
+    for it in data.get("itineraries") or []:
+        legs = []
+        for lg in it.get("legs") or []:
+            frm, to = lg.get("from") or {}, lg.get("to") or {}
+            start, sched = lg.get("startTime"), lg.get("scheduledStartTime") or lg.get("startTime")
+            delay = None
+            if start and sched:
+                delay = int((datetime.fromisoformat(start.replace("Z", "+00:00")) -
+                             datetime.fromisoformat(sched.replace("Z", "+00:00"))).total_seconds())
+            walking = lg.get("mode") in ("WALK", "BIKE", "CAR")
+            legs.append({
+                "walking": walking,
+                "origin": {"name": frm.get("name", "?")}, "destination": {"name": to.get("name", "?")},
+                "departure": _local(start, tz), "plannedDeparture": _local(sched, tz),
+                "arrival": _local(lg.get("endTime"), tz),
+                "plannedArrival": _local(lg.get("scheduledEndTime") or lg.get("endTime"), tz),
+                "departureDelay": delay, "cancelled": bool(lg.get("cancelled")),
+                "departurePlatform": frm.get("track") or frm.get("scheduledTrack"),
+                "line": None if walking else {"name": lg.get("displayName") or lg.get("routeShortName")
+                                              or lg.get("mode", "").title()},
+            })
+        if legs:
+            out.append({"legs": legs})
+    return out
+
+
+class Transitous:
+    """Freier, offener Fahrplandienst (transitous.org) – Ausweichquelle, wenn die DB-Schnittstelle streikt."""
+
+    def __init__(self, tz=None, client: httpx.AsyncClient | None = None):
+        self.tz = tz
+        self.client = client or httpx.AsyncClient(timeout=25, headers=UA)
 
     async def find_stop(self, query: str) -> dict:
+        r = await self.client.get(f"{TRANSITOUS}/api/v1/geocode", params={"text": query, "language": "de"})
+        r.raise_for_status()
+        res = r.json()
+        if not res:
+            raise ValueError(f"Ort '{query}' nicht gefunden")
+        stops = [x for x in res if x.get("type") == "STOP"] or res
+        return {"id": stops[0]["id"], "name": stops[0].get("name"), "lat": stops[0]["lat"], "lon": stops[0]["lon"]}
+
+    async def journeys(self, origin: str, destination: str, when: datetime | None = None,
+                       arrive_by: bool = False, results: int = 3) -> list[dict]:
+        a, b = await self.find_stop(origin), await self.find_stop(destination)
+        params = {"fromPlace": f"{a['lat']},{a['lon']}", "toPlace": f"{b['lat']},{b['lon']}",
+                  "arriveBy": str(bool(arrive_by)).lower(), "numItineraries": results}
+        if when:
+            params["time"] = when.isoformat()
+        r = None
+        for version in ("v5", "v4"):
+            r = await self.client.get(f"{TRANSITOUS}/api/{version}/plan", params=params)
+            if r.status_code != 404:
+                break
+        r.raise_for_status()
+        return motis_to_journeys(r.json(), self.tz)[:results]
+
+
+class Transit:
+    """DB-Fahrplan (eigener db-rest-Dienst); fällt er aus, automatisch Transitous."""
+
+    def __init__(self, base: str, client: httpx.AsyncClient | None = None, fallback: Transitous | None = None):
+        self.base = base.rstrip("/")
+        self.client = client or httpx.AsyncClient(timeout=25)
+        self.fallback = fallback
+
+    async def find_stop(self, query: str) -> dict:
+        try:
+            return await self._db_find_stop(query)
+        except Exception:
+            if self.fallback is None:
+                raise
+            return await self.fallback.find_stop(query)
+
+    async def journeys(self, origin: str, destination: str, when: datetime | None = None,
+                       arrive_by: bool = False, results: int = 3) -> list[dict]:
+        try:
+            return await self._db_journeys(origin, destination, when, arrive_by, results)
+        except Exception:
+            if self.fallback is None:
+                raise
+            return await self.fallback.journeys(origin, destination, when, arrive_by, results)
+
+    async def _db_find_stop(self, query: str) -> dict:
         r = await self.client.get(f"{self.base}/locations", params={
             "query": query, "results": 1, "stops": "true", "addresses": "false", "poi": "false"})
         r.raise_for_status()
@@ -55,9 +147,9 @@ class Transit:
             raise ValueError(f"Haltestelle '{query}' nicht gefunden")
         return res[0]
 
-    async def journeys(self, origin: str, destination: str, when: datetime | None = None,
-                       arrive_by: bool = False, results: int = 3) -> list[dict]:
-        a, b = await self.find_stop(origin), await self.find_stop(destination)
+    async def _db_journeys(self, origin: str, destination: str, when: datetime | None = None,
+                           arrive_by: bool = False, results: int = 3) -> list[dict]:
+        a, b = await self._db_find_stop(origin), await self._db_find_stop(destination)
         params = {"from": a["id"], "to": b["id"], "results": results, "stopovers": "false", "language": "de"}
         if when:
             params["arrival" if arrive_by else "departure"] = when.isoformat()

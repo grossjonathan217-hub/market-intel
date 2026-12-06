@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from .config import Settings
 from .db import Store
-from .integrations.db_transport import Transit
+from .integrations.db_transport import Transit, Transitous
 from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
@@ -79,7 +79,7 @@ def build_services(settings: Settings) -> Services:
         gmail=Gmail(settings.gmail_user, settings.gmail_app_password),
         govee=Govee(settings.govee_api_key),
         untis=Untis(settings.untis_server, settings.untis_school, settings.untis_user, settings.untis_password, settings.tz),
-        transit=Transit(settings.db_api_base),
+        transit=Transit(settings.db_api_base, fallback=Transitous(settings.tz)),
         weather=Weather(settings.home_city, settings.tz_name, store),
         stocks=Stocks(),
     )

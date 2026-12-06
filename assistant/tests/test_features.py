@@ -809,3 +809,39 @@ async def test_morning_brief_comes_at_alarm_time(svc, out, at):
     at(2026, 12, 7, 6, 45)
     await jobs.job_morning(svc)  # ohne Wecker: normal um 06:45
     assert len(out.texts) == 2
+
+
+def test_motis_to_journeys():
+    from app.integrations.db_transport import motis_to_journeys
+    data = {"itineraries": [{"legs": [
+        {"mode": "WALK", "from": {"name": "Start"}, "to": {"name": "Hbf"},
+         "startTime": "2026-12-07T06:50:00Z", "endTime": "2026-12-07T06:55:00Z"},
+        {"mode": "BUS", "displayName": "Bus 12", "from": {"name": "Hbf", "track": "3"}, "to": {"name": "Schule"},
+         "startTime": "2026-12-07T07:03:00Z", "scheduledStartTime": "2026-12-07T07:00:00Z",
+         "endTime": "2026-12-07T07:20:00Z"}]}]}
+    j = motis_to_journeys(data)
+    legs = j[0]["legs"]
+    assert legs[0]["walking"] and legs[0]["line"] is None
+    assert legs[1]["line"]["name"] == "Bus 12" and legs[1]["departureDelay"] == 180
+    assert legs[1]["departurePlatform"] == "3"
+
+
+def test_transit_falls_back():
+    import asyncio
+    from app.integrations.db_transport import Transit
+
+    class FB:
+        async def find_stop(self, q):
+            return {"id": "x", "name": q}
+
+        async def journeys(self, *a, **k):
+            return [{"legs": []}]
+
+    t = Transit("https://example.invalid", fallback=FB())
+
+    async def boom(*a, **k):
+        raise OSError("Name or service not known")
+    t._db_find_stop = boom
+    t._db_journeys = boom
+    assert asyncio.run(t.find_stop("Schule"))["name"] == "Schule"
+    assert asyncio.run(t.journeys("a", "b")) == [{"legs": []}]
