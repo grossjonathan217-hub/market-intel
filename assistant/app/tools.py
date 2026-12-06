@@ -85,8 +85,10 @@ DECLARATIONS = [
                          "repeat": {**S, "enum": ["none", "daily", "weekdays", "weekly", "monthly"]},
                          "weekdays": {**S, "description": "bei weekly, z. B. 'mo,mi' oder 'so'"}}, ["text"])},
     {"name": "list_reminders", "description": "Alle aktiven Erinnerungen auflisten."},
-    {"name": "delete_reminder", "description": "Erinnerung löschen (ID aus list_reminders).",
-     "parameters": _obj({"reminder_id": I}, ["reminder_id"])},
+    {"name": "delete_reminder", "description": "Erinnerung löschen (ID aus list_reminders). forever=true wenn ich "
+     "'für immer'/'komplett'/'ganz' löschen sage oder es eine einmalige ist: dann endgültig weg. Ohne forever wird "
+     "eine wiederkehrende nur EINMAL übersprungen.",
+     "parameters": _obj({"reminder_id": I, "forever": B}, ["reminder_id"])},
     {"name": "add_homework", "description": "Hausaufgabe eintragen. Erinnerung am Vortag der Abgabe (alle 30 Min bis "
                                             "erledigt). Ohne due wird die nächste Stunde des Fachs gesucht.",
      "parameters": _obj({"subject": S, "task": S, "due": {**S, "description": "YYYY-MM-DD optional"}},
@@ -502,8 +504,8 @@ class ToolRunner:
     async def t_list_reminders(self) -> dict:
         return {"reminders": reminders.list_reminders(self.svc)}
 
-    async def t_delete_reminder(self, reminder_id: int) -> dict:
-        return {"ok": bool(self.svc.store.execute("UPDATE reminders SET active = 0 WHERE id = ?", (int(reminder_id),)))}
+    async def t_delete_reminder(self, reminder_id: int, forever: bool = False) -> dict:
+        return reminders.delete_reminder(self.svc, reminder_id, bool(forever))
 
     # --- Schule -------------------------------------------------------------
     async def t_add_homework(self, subject: str, task: str, due: str | None = None) -> dict:

@@ -864,3 +864,15 @@ def test_weekly_reminder_monday_15(svc, berlin):
     row = svc.store.query("SELECT due_at FROM reminders WHERE id = ?", (rid,))[0]
     d = datetime.fromisoformat(row["due_at"])
     assert d.weekday() == 0 and d.hour == 15
+
+
+def test_delete_reminder_forever(svc, berlin):
+    rid = reminders.add_reminder(svc, "Müll rausbringen", berlin(2026, 12, 7, 15), "weekly", [0])
+    r = reminders.delete_reminder(svc, rid)  # nur einmal überspringen
+    assert r["skipped_once"] and svc.store.query("SELECT 1 FROM reminders WHERE id = ?", (rid,))
+    now = berlin(2026, 12, 7, 12)
+    assert "für immer gelöscht" in reminders.quick_answer(svc, "Müll Erinnerung für immer löschen", now)
+    assert not svc.store.query("SELECT 1 FROM reminders WHERE id = ?", (rid,))
+    reminders.add_reminder(svc, "Tabletten", berlin(2026, 12, 7, 7), "daily")
+    assert "Tabletten" in reminders.quick_answer(svc, "für immer löschen", now)
+    assert reminders.quick_answer(svc, "hallo", now) is None

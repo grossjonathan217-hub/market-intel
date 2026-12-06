@@ -190,8 +190,60 @@ def recent_nag_ids(svc: Services, now: datetime, hours: int = 3) -> list[int]:
     return [i for i in last.get("ids", []) if i in open_ids]
 
 
+def find_reminders(svc: Services, query: str) -> list[dict]:
+    q = norm(query)
+    rows = svc.store.query("SELECT id, text, repeat FROM reminders WHERE active = 1")
+    if q.isdigit():
+        return [r for r in rows if r["id"] == int(q)]
+    words = [w for w in re.split(r"\W+", q) if len(w) > 2 and w not in ("die", "der", "das", "erinnerung", "mein",
+                                                                         "meine", "jeden", "jede", "an", "uhr")]
+    return [r for r in rows if words and all(w in r["text"].lower() for w in words)]
+
+
+def delete_reminder(svc: Services, reminder_id: int, forever: bool = False) -> dict:
+    """forever: endgültig weg (alle Wiederholungen). Sonst bei wiederkehrenden nur das nächste Mal überspringen."""
+    rows = svc.store.query("SELECT * FROM reminders WHERE id = ?", (int(reminder_id),))
+    if not rows:
+        return {"ok": False, "error": "Erinnerung nicht gefunden"}
+    r = rows[0]
+    if forever or r["repeat"] == "none":
+        svc.store.execute("DELETE FROM reminders WHERE id = ?", (r["id"],))
+        return {"ok": True, "deleted_forever": True, "text": r["text"]}
+    days = [int(d) for d in (r["weekdays"] or "").split(",") if d]
+    nxt = next_occurrence(datetime.fromisoformat(r["due_at"]), r["repeat"], days)
+    svc.store.execute("UPDATE reminders SET due_at = ? WHERE id = ?", (nxt.isoformat(), r["id"]))
+    return {"ok": True, "skipped_once": True, "text": r["text"], "next": f"{nxt:%d.%m. %H:%M}",
+            "hint": "Nur dieses eine Mal übersprungen. Für ganz weg: 'für immer löschen'."}
+
+
+FOREVER = re.compile(r"(?:erinnerung\s+)?(.*?)\s*f(?:ü|ue)r\s+immer\s+l(?:ö|oe)schen\s*(.*)", re.I)
+
+
+def forever_command(svc: Services, text: str) -> str | None:
+    """„für immer löschen Müll“ / „Müll-Erinnerung für immer löschen“ – ohne KI."""
+    m = FOREVER.fullmatch(norm(text))
+    if not m:
+        return None
+    query = (m.group(1) + " " + m.group(2)).strip()
+    found = find_reminders(svc, query) if query else []
+    if len(found) == 1:
+        delete_reminder(svc, found[0]["id"], forever=True)
+        return f"🗑️ *{found[0]['text']}* ist für immer gelöscht – kommt nie wieder."
+    if not found:
+        lst = list_reminders(svc)
+        if not lst:
+            return "Du hast gerade gar keine Erinnerungen."
+        return ("Welche genau? Schreib z. B. „für immer löschen 3“:\n"
+                + "\n".join(f"{x['id']}. {x['text']} ({x['repeat']}, nächste {x['next']})" for x in lst))
+    return ("Da passen mehrere – welche? Schreib „für immer löschen <Nummer>“:\n"
+            + "\n".join(f"{x['id']}. {x['text']}" for x in found))
+
+
 def quick_answer(svc: Services, text: str, now: datetime) -> str | None:
     """Schnelle Antwort ohne KI auf „keine Zeit“ / „erledigt“ direkt nach einer To-do-Erinnerung."""
+    fc = forever_command(svc, text)
+    if fc:
+        return fc
     ids = recent_nag_ids(svc, now)
     if not ids:
         return None
