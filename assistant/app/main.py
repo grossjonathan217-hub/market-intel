@@ -11,7 +11,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import alarm, improve, kitchen, lights, live, reminders, smart, voice
+from . import agent, alarm, files, improve, kitchen, lights, live, reminders, smart, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -36,6 +36,9 @@ HELP = (
     "🧠 _Vergleich mir die besten Kopfhörer bis 100 €_ · _Was stand auf dem Bio-Arbeitsblatt?_ · Text schicken → Korrektur\n"
     "📇 _Mach Karteikarten zu Mitose_ · _Probeklausur Mathe Brüche_ · _Lernmodus an_ · 🎯 _Mein Ziel: Note 2 in Mathe_\n"
     "📈 _Zeig meine Noten als Diagramm_ · 🎨 _Mach ein Bild von …_ · 📞 _Ruf mich an_ · 🤖 _Nutze Claude_\n"
+    "📎 _Mach mir eine PowerPoint über …_ · Word/Excel/PDF schicken → ich lese sie · ▶️ YouTube-Link → Zusammenfassung\n"
+    "🔁 _Jeden Morgen um 7: Wetter + Termine + News_ · 🔔 _Sag Bescheid, wenn auf dieser Seite Tickets kommen_\n"
+    "🌐 _Bau mir eine Quiz-Webseite zu …_ · 🧠 _Mindmap zu …_ · 📧 _Schreib eine Mail an …_ (geht erst bei „senden“ raus)\n"
     "🔗 Link schicken → ich lese & fasse zusammen · 🧮 _Was sind 15% von 240?_ · 🧠 _Was hab ich dir über Lena erzählt?_\n"
     "🌦️ _Wie wird das Wetter?_ · 🚌 _Wann muss ich los, um 15 Uhr am Bahnhof zu sein?_\n"
     "⏰ _Ich muss morgen um 10 am Hauptbahnhof sein_ (ich plane den Wecker) · _Morgen kein Wecker_\n"
@@ -92,7 +95,7 @@ class Assistant:
                 if decision is not None:
                     return kitchen.answer(svc, now, decision)
             quick = (reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
-                     or smart.mood_quick(svc, text, now))
+                     or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
             if quick:
                 return quick
         try:
@@ -127,7 +130,24 @@ class Assistant:
             if not spoken:
                 return None, [], True, "🎤 Ich habe leider nichts verstanden – sag's nochmal?"
             return "🎤 " + spoken, [], True, None
-        return msg.get("text"), [{"mime": msg.get("mime") or "image/jpeg", "data": data}], False, None
+        mime, name = msg.get("mime") or "image/jpeg", msg.get("file_name") or ""
+        if mime.startswith("image/") or mime == "application/pdf" or mime.startswith(("video/", "audio/")):
+            if len(data) > 19_000_000:
+                return None, [], False, "⚠️ Die Datei ist zu groß (max. ca. 19 MB)."
+            return msg.get("text"), [{"mime": mime, "data": data}], False, None
+        kind = files.kind_of(mime, name)
+        if not kind:
+            return None, [], False, (f"⚠️ Mit dieser Dateiart ({name or mime}) kann ich noch nichts anfangen. Ich kann: "
+                                     "Fotos, PDF, Word, PowerPoint, Excel, CSV, Text-/Code-Dateien, Audio und Video.")
+        try:
+            content = files.read_bytes(data, kind)
+        except Exception as e:  # noqa: BLE001
+            return None, [], False, f"⚠️ Konnte die Datei nicht lesen: {e}"
+        smart.ensure(svc)
+        svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
+                         (svc.now().isoformat(), name or "Datei", content[:30000]))
+        caption = msg.get("text") or "Schau dir die Datei an."
+        return f"[📄 Datei „{name}“]\n{caption}\n\n--- Inhalt ---\n{content}", [], False, None
 
     async def process(self, msg: dict) -> None:
         async with self.lock:
@@ -139,9 +159,13 @@ class Assistant:
                 return
             reply = await self.handle(text, attachments)
             if attachments:
-                label = "📄 PDF" if attachments[0]["mime"] == "application/pdf" else "📸 Foto"
+                m0 = attachments[0]["mime"]
+                label = ("📄 PDF" if m0 == "application/pdf" else "🎬 Video" if m0.startswith("video/")
+                         else "🎧 Audio" if m0.startswith("audio/") else "📸 Foto")
                 svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip())
             elif text:
+                if text.startswith("[📄 Datei") and len(text) > 1500:  # Verlauf schlank halten
+                    text = text[:1500] + "\n… (ganzer Inhalt im Dokument-Archiv: search_documents)"
                 svc.store.add_message("user", text)
             if reply == BUSY:
                 if attachments:
@@ -384,6 +408,16 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token, "wecker")
         nxt = await alarm.next_alarm(svc)
         return f"{nxt[0]:%H:%M}" if nxt else "aus"
+
+    @app.get("/p/{slug}")
+    async def own_page(slug: str):
+        """Vom Assistenten gebaute Webseiten/Mini-Apps (Link mit zufälligem Namen)."""
+        html = agent.read_page(svc, slug)
+        if html is None:
+            raise HTTPException(404, "Seite nicht gefunden")
+        return HTMLResponse(html, headers={
+            "Content-Security-Policy": "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'",
+            "X-Robots-Tag": "noindex"})
 
     @app.get("/anruf")
     async def call_page(token: str = ""):

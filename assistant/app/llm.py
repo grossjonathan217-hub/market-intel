@@ -114,6 +114,24 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "pro Aufgabe (❌ + Grund, falls etwas nicht ging).\n"
         "- Passen einfache Antwortmöglichkeiten (z. B. Ja/Nein, Uhrzeiten, Optionen), hänge GANZ AM ENDE eine Zeile "
         "'[[Knöpfe: A | B | C]]' an (max. 3, kurz). Ich sehe sie als Tipp-Knöpfe. Nicht bei jeder Nachricht.\n"
+        "- Dateien erstellen (PDF, Word, PowerPoint/Referat, Excel/Tabelle, Lernzettel, Lebenslauf, Code-/Text-"
+        "Datei) -> create_file mit ausführlicher Anweisung (Inhalt, Umfang, Zielgruppe). Die Datei kommt direkt "
+        "in den Chat.\n"
+        "- Schicke ich eine Datei ('[📄 Datei …]'), arbeite mit ihrem Inhalt (zusammenfassen, Fragen beantworten, "
+        "korrigieren, umbauen). Videos/Audios kannst du direkt sehen/hören.\n"
+        "- YouTube-Link -> summarize_youtube (oder meine Frage dazu).\n"
+        "- 'Jeden Tag/Montag um X: mach/schick mir …' (die KI soll etwas TUN, nicht nur erinnern) -> add_ai_routine. "
+        "Reine Erinnerungstexte -> add_reminder.\n"
+        "- Große/aufwändige Aufträge ('recherchier ausführlich …', 'erstell mir einen kompletten Lernplan + "
+        "Karteikarten + PDF …') -> start_background_task, sag kurz Bescheid, dass du dich meldest.\n"
+        "- 'Sag mir Bescheid, wenn sich auf Seite X etwas ändert / wenn Y verfügbar ist' -> watch_webpage.\n"
+        "- Interaktive Sachen/Webseiten (Quiz-App, Lernseite, Rechner, Spiel, Einladung, Portfolio) -> "
+        "create_webpage, schick den Link.\n"
+        "- Mindmap/Ablaufdiagramm/Stammbaum/Zeitstrahl -> create_diagram. Mathe-Formeln schön -> show_formula "
+        "(LaTeX). QR-Code -> make_qr.\n"
+        "- Währungen -> convert_currency. 'Wann hab ich Zeit für …' -> find_free_time.\n"
+        "- E-Mail schreiben -> draft_email (zeig den Entwurf; verschickt wird NUR, wenn ich danach 'senden' "
+        "schreibe – du selbst kannst nie senden).\n"
         "- KI-Modell wechseln ('nutze Claude', 'stärkeres Modell', 'zurück zu gratis') -> set_ai_model.\n"
         "- Abends frage ich nach meiner Tagesstimmung (1–10). Fragen wie 'wann geht's mir gut?' -> mood_insights.\n"
         "- Küchendienst-Tage/-Zeiten ändern oder Küchendienst an/aus -> kitchen_settings. Andere feste Termine wie "
@@ -404,9 +422,10 @@ class Gemini:
         svc = self.tools.svc
         store = svc.store
         from .improve import active_rules
-        from . import coach
+        from . import agent, coach
+        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc)) if x)
         system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"),
-                               active_rules(svc), coach.mode_block(svc))
+                               active_rules(svc), extra)
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")
         text = None
@@ -540,14 +559,20 @@ class Gemini:
             "generationConfig": {"temperature": 0}})
         return self._text(data)
 
-    async def json_task(self, instruction: str, material: str) -> str:
-        """Auftrag, dessen Antwort reines JSON sein soll (z. B. Verbesserungsvorschläge)."""
+    async def json_task(self, instruction: str, material: str, strong: bool = False) -> str:
+        """Auftrag, dessen Antwort reines JSON sein soll. strong: zuerst das große Modell versuchen."""
         if not self.api_key:
             return "[]"
-        data = await self._post({
+        body = {
             "contents": [{"role": "user", "parts": [{"text": f"{instruction}\n\n{material}"}]}],
             "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"},
-        })
+        }
+        if strong:
+            try:
+                return self._text(await self._post(body, attr="pro_model")) or "[]"
+            except Exception as e:  # noqa: BLE001
+                log.warning("Pro-Modell für JSON nicht verfügbar (%s)", e)
+        data = await self._post(body)
         return self._text(data) or "[]"
 
     async def summarize(self, instruction: str, material: str, now: datetime) -> str:

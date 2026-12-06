@@ -309,3 +309,16 @@ Funktionen), `app/jobs.py` (Zeitplan), `app/kitchen.py` (Küchendienst), `app/in
 - **Knöpfe** – unter passenden Nachrichten und bei To-do-Erinnerungen.
 - **Anruf** – „Ruf mich an“ → Link öffnen → live sprechen (Gemini Live). Das Gespräch landet im Chat-Gedächtnis.
 - **KI-Modell** – „Nutze Claude“ / „stärkeres Modell“ / „zurück zu gratis“. Claude braucht `./deploy/einrichten.sh claude` und Guthaben auf platform.claude.com; ohne Guthaben übernimmt automatisch Gemini.
+
+## 13. Was sonst nur große KI-Assistenten können
+- **Dateien erstellen** – PDF, Word, PowerPoint (Referate inkl. Sprechtext), Excel, Code-/Text-Dateien – kommen direkt in den Chat.
+- **Dateien lesen** – Word, PowerPoint, Excel, CSV, Text/Code, außerdem Videos und Audio-Dateien. Alles landet auch im Dokument-Archiv.
+- **YouTube** – Link schicken → Zusammenfassung mit Zeitstempeln oder Antwort auf deine Frage.
+- **KI-Routinen** – „Jeden Morgen um 7: …“ – der Bot *führt* den Auftrag selbst aus (nicht nur Erinnerung). „Welche Routinen habe ich?“ / löschen.
+- **Hintergrund-Aufträge** – große Aufgaben laufen im Hintergrund, er meldet sich, wenn sie fertig sind.
+- **Webseiten beobachten** – meldet Änderungen oder wenn eine Bedingung erfüllt ist (z. B. Tickets verfügbar), Prüfung alle 15–60 Min.
+- **Eigene Webseiten/Mini-Apps** – Quiz, Lernseite, Rechner, Spiel … unter `https://DEINE-ADRESSE/p/<zufälliger-name>` (nicht auffindbar, aber jeder mit Link kann sie öffnen).
+- **Mindmaps & Diagramme** (Graphviz), **Formeln** als Bild (LaTeX), **QR-Codes**.
+- **Währungen** (EZB-Kurse), **freie Zeit finden** (Kalender + Stundenplan).
+- **E-Mails** über dein Gmail – nur als Entwurf; verschickt wird erst, wenn du „senden“ schreibst (Entwurf verfällt nach 2 Std.).
+- **Langzeit-Gesprächsgedächtnis** – nachts werden ältere Chats zusammengefasst, damit er sich auch an lange zurückliegende Gespräche erinnert.

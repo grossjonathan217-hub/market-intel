@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import alarm, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, school, voice
+from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -331,6 +331,51 @@ DECLARATIONS = [
     {"name": "self_check_toggle", "description": "Selbstkontrolle (zweiter Prüfblick bei Fakten/Zahlen) an/aus.",
      "parameters": _obj({"on": B}, ["on"])},
     {"name": "start_call", "description": "Link für ein Live-Sprachgespräch (wie Telefonieren) schicken."},
+    {"name": "create_file", "description": "Datei erstellen und in den Chat schicken: pdf, docx (Word), pptx "
+     "(PowerPoint), xlsx (Excel) oder Text-/Code-Datei (txt, md, csv, html, py …).",
+     "parameters": _obj({"kind": {**S, "enum": ["pdf", "docx", "pptx", "xlsx", "text"]}, "title": S,
+                         "instructions": {**S, "description": "ausführlich: Inhalt, Gliederung, Umfang, Stil, Daten"}},
+                        ["kind", "title", "instructions"])},
+    {"name": "summarize_youtube", "description": "YouTube-Video ansehen und zusammenfassen oder Frage dazu beantworten.",
+     "parameters": _obj({"url": S, "question": S}, ["url"])},
+    {"name": "add_ai_routine", "description": "Wiederkehrender KI-Auftrag, den du selbst ausführst und mir das "
+     "Ergebnis schickst (z. B. 'jeden Morgen 7:00: Wetter, Termine und 3 Nachrichten', 'freitags 15:00: "
+     "Kinoprogramm'). ", "parameters": _obj({"prompt": {**S, "description": "was genau zu tun ist"},
+                                             "time": {**S, "description": "HH:MM"},
+                                             "weekdays": {**S, "description": "z. B. 'mo,mi,fr'; leer = täglich"}},
+                                            ["prompt", "time"])},
+    {"name": "list_ai_routines", "description": "Meine KI-Routinen anzeigen."},
+    {"name": "delete_ai_routine", "description": "KI-Routine löschen.", "parameters": _obj({"routine_id": I},
+                                                                                           ["routine_id"])},
+    {"name": "start_background_task", "description": "Großen Auftrag im Hintergrund erledigen (gründlich, mehrere "
+     "Schritte); Ergebnis kommt automatisch, wenn fertig.", "parameters": _obj({"task": S}, ["task"])},
+    {"name": "background_tasks_status", "description": "Status meiner Hintergrund-Aufträge."},
+    {"name": "watch_webpage", "description": "Webseite beobachten und melden, wenn sie sich ändert oder eine "
+     "Bedingung erfüllt ist (z. B. 'Tickets verfügbar', 'Preis unter 50 €').",
+     "parameters": _obj({"url": S, "condition": S, "every_minutes": I}, ["url"])},
+    {"name": "list_watches", "description": "Beobachtete Webseiten anzeigen."},
+    {"name": "delete_watch", "description": "Beobachtung beenden.", "parameters": _obj({"watch_id": I}, ["watch_id"])},
+    {"name": "create_webpage", "description": "Eigene Webseite/Mini-App bauen und als Link schicken (Quiz, Lernseite, "
+     "Rechner, Spiel, Einladung …).", "parameters": _obj({"title": S, "description": {**S, "description":
+                                                          "ausführlich, was die Seite können/zeigen soll"}},
+                                                         ["title", "description"])},
+    {"name": "list_webpages", "description": "Meine gebauten Webseiten mit Links."},
+    {"name": "create_diagram", "description": "Mindmap, Flussdiagramm, Stammbaum, Zeitstrahl o. Ä. als Bild.",
+     "parameters": _obj({"description": {**S, "description": "Inhalt und Art des Diagramms, alle Begriffe"}},
+                        ["description"])},
+    {"name": "show_formula", "description": "Mathe-Formel(n) schön als Bild (LaTeX, eine Formel pro Zeile).",
+     "parameters": _obj({"latex": S, "caption": S}, ["latex"])},
+    {"name": "make_qr", "description": "QR-Code als Bild (Link, Text, WLAN 'WIFI:T:WPA;S:Name;P:Passwort;;').",
+     "parameters": _obj({"content": S}, ["content"])},
+    {"name": "convert_currency", "description": "Währung umrechnen (aktueller EZB-Kurs).",
+     "parameters": _obj({"amount": N, "from_currency": {**S, "description": "z. B. USD"},
+                         "to_currency": {**S, "description": "z. B. EUR"}}, ["amount", "from_currency", "to_currency"])},
+    {"name": "find_free_time", "description": "Freie Zeitfenster finden (Kalender + Stundenplan).",
+     "parameters": _obj({"start_date": {**S, "description": "YYYY-MM-DD, leer = heute"}, "days": I,
+                         "min_minutes": I, "day_start": {**S, "description": "HH:MM"},
+                         "day_end": {**S, "description": "HH:MM"}})},
+    {"name": "draft_email", "description": "E-Mail-Entwurf über mein Gmail anlegen. Wird erst verschickt, wenn ich "
+     "'senden' schreibe.", "parameters": _obj({"to": S, "subject": S, "body": S}, ["to", "subject", "body"])},
     {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
      "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},
 ]
@@ -1003,6 +1048,97 @@ class ToolRunner:
             return {"error": "Für Anrufe fehlt FOCUS_TOKEN (wird mit einrichten.sh angelegt)."}
         return {"link": f"{s.base_url}/anruf?token={s.focus_token}",
                 "hinweis": "Link schicken: im Safari öffnen, Mikrofon erlauben, auf den Knopf tippen. Nicht teilen!"}
+
+    async def _doc(self, data: bytes, filename: str, mime: str, caption: str = "") -> bool:
+        if hasattr(self.svc.wa, "send_document"):
+            return await self.svc.wa.send_document(data, filename, mime, caption)
+        return False
+
+    async def t_create_file(self, kind: str, title: str, instructions: str) -> dict:
+        kind = kind if kind in ("pdf", "docx", "pptx", "xlsx", "text") else "text"
+        mems = "\n".join(f"- {m['text']}" for m in self.svc.store.memories()[-40:])
+        raw = await self.svc.llm.json_task(
+            f"Erstelle den INHALT für eine Datei ({kind}) – vollständig, fachlich korrekt, gut gegliedert, auf "
+            f"Deutsch (außer anders gewünscht). Titel: {title}. Gib NUR JSON in genau diesem Format zurück: "
+            f"{files.spec_for(kind)}", f"Anweisung: {instructions}\n\nWas du über mich weißt:\n{mems}", strong=True)
+        spec = files.parse_json(raw)
+        if not isinstance(spec, dict) or not spec:
+            return {"error": "Inhalt konnte nicht erzeugt werden – bitte nochmal."}
+        data, name, mime = files.render(kind, spec, title)
+        ok = await self._doc(data, name, mime, f"📎 {title}")
+        return {"ok": ok, "datei": name, "groesse_kb": len(data) // 1024,
+                "hinweis": "Datei ist im Chat – kurz sagen, was drin ist, nicht den Inhalt wiederholen."}
+
+    async def t_summarize_youtube(self, url: str, question: str | None = None) -> dict:
+        return {"antwort": await agent.youtube(self.svc, url, question)}
+
+    async def t_add_ai_routine(self, prompt: str, time: str, weekdays: str | None = None) -> dict:
+        return agent.add_routine(self.svc, prompt, time, reminders.parse_weekdays(weekdays) if weekdays else None)
+
+    async def t_list_ai_routines(self) -> dict:
+        return {"routinen": agent.list_routines(self.svc)}
+
+    async def t_delete_ai_routine(self, routine_id: int) -> dict:
+        return agent.delete_routine(self.svc, routine_id)
+
+    async def t_start_background_task(self, task: str) -> dict:
+        return agent.start_background(self.svc, task)
+
+    async def t_background_tasks_status(self) -> dict:
+        return {"auftraege": agent.background_status(self.svc)}
+
+    async def t_watch_webpage(self, url: str, condition: str | None = None, every_minutes: int | None = None) -> dict:
+        try:
+            page = await brain.read_url(url)
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"Seite nicht erreichbar: {e}"}
+        res = agent.add_watch(self.svc, page.get("url", url), condition, int(every_minutes or 60))
+        res["seitentitel"] = page.get("title")
+        return res
+
+    async def t_list_watches(self) -> dict:
+        return {"beobachtungen": agent.list_watches(self.svc)}
+
+    async def t_delete_watch(self, watch_id: int) -> dict:
+        return agent.delete_watch(self.svc, watch_id)
+
+    async def t_create_webpage(self, title: str, description: str) -> dict:
+        return await agent.create_page(self.svc, title, description)
+
+    async def t_list_webpages(self) -> dict:
+        return {"seiten": agent.list_pages(self.svc)}
+
+    async def t_create_diagram(self, description: str) -> dict:
+        try:
+            png = await agent.make_diagram(self.svc, description)
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"Diagramm fehlgeschlagen: {e}"}
+        ok = await self._photo(png, "🧠 Diagramm")
+        return {"ok": ok, "hinweis": "Diagramm ist im Chat – nur kurz kommentieren."}
+
+    async def t_show_formula(self, latex: str, caption: str | None = None) -> dict:
+        try:
+            png = agent.formula_png(latex)
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"Formel nicht darstellbar: {e}"}
+        return {"ok": await self._photo(png, caption or "")}
+
+    async def t_make_qr(self, content: str) -> dict:
+        return {"ok": await self._photo(agent.qr_png(content), "📱 QR-Code")}
+
+    async def t_convert_currency(self, amount: float, from_currency: str, to_currency: str) -> dict:
+        return await agent.convert_currency(float(amount), from_currency, to_currency)
+
+    async def t_find_free_time(self, start_date: str | None = None, days: int | None = None,
+                               min_minutes: int | None = None, day_start: str | None = None,
+                               day_end: str | None = None) -> dict:
+        now = self.svc.now()
+        slots = await agent.free_slots(self.svc, _parse_date(start_date, now.date()), int(days or 7),
+                                       int(min_minutes or 60), day_start or "08:00", day_end or "21:00")
+        return {"freie_zeiten": slots[:25]}
+
+    async def t_draft_email(self, to: str, subject: str, body: str) -> dict:
+        return agent.draft_email(self.svc, to, subject, body)
 
     async def t_auto_learn(self, on: bool) -> dict:
         self.svc.store.set("auto_learn", bool(on))

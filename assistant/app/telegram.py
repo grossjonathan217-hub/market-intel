@@ -144,6 +144,17 @@ class Telegram:
         ok, _ = await self.call("sendPhoto", {"chat_id": chat, "photo": url, "caption": caption[:1000]})
         return ok
 
+    async def send_document(self, data: bytes, filename: str, mime: str, caption: str = "") -> bool:
+        chat = self.owner_chat_id
+        if chat is None or not self.s.telegram_token:
+            return False
+        r = await self.client.post(f"{self._api}/sendDocument", data={"chat_id": str(chat), "caption": caption[:1000]},
+                                   files={"document": (filename, data, mime)}, timeout=120)
+        if r.status_code >= 400:
+            log.error("Telegram-Fehler bei sendDocument (%s): %s", r.status_code, r.text[:300])
+            return False
+        return True
+
     async def send_photo_bytes(self, data: bytes, caption: str = "", filename: str = "bild.png") -> bool:
         chat = self.owner_chat_id
         if chat is None or not self.s.telegram_token:
@@ -172,7 +183,7 @@ class Telegram:
 def parse_update(update: dict) -> dict | None:
     """Holt aus einem Telegram-Update {'id','chat_id','from_id','type','text', ggf. 'file_id','mime'}.
 
-    type: text | voice (Sprachnachricht/Audio) | photo | document (Bild/PDF) | other
+    type: text | voice (Sprachnachricht/Audio) | photo | document (Bild/PDF/Office/Text/Video) | other
     """
     msg = update.get("message") or update.get("edited_message")
     if not msg:
@@ -193,7 +204,12 @@ def parse_update(update: dict) -> dict | None:
             out.update(type="voice", file_id=voice["file_id"], mime=voice.get("mime_type") or "audio/ogg")
         elif msg.get("photo"):
             out.update(type="photo", file_id=msg["photo"][-1]["file_id"], mime="image/jpeg")
-        elif doc and (str(doc.get("mime_type", "")).startswith("image/") or doc.get("mime_type") == "application/pdf"):
-            out.update(type="document", file_id=doc["file_id"], mime=doc["mime_type"])
+        elif msg.get("video") or msg.get("video_note"):
+            v = msg.get("video") or msg.get("video_note")
+            out.update(type="document", file_id=v["file_id"], mime=v.get("mime_type") or "video/mp4",
+                       file_name="video.mp4", size=v.get("file_size") or 0)
+        elif doc:
+            out.update(type="document", file_id=doc["file_id"], mime=doc.get("mime_type") or "",
+                       file_name=doc.get("file_name") or "", size=doc.get("file_size") or 0)
         out["text"] = msg.get("caption")
     return out
