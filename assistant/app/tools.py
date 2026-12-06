@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import logging
 import uuid
+
+import httpx
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -130,6 +132,9 @@ DECLARATIONS = [
                          "date": {**S, "description": "YYYY-MM-DD, Standard heute"},
                          "origin": {**S, "description": "leer = Heimathaltestelle"}, "title": S},
                         ["destination", "arrival_time"])},
+    {"name": "send_image", "description": "Ein Bild zu einer Person, einem Ort, Tier oder Ding (aus Wikipedia) direkt "
+                                          "in den Chat schicken.",
+     "parameters": _obj({"query": {**S, "description": "z. B. 'Julius Caesar'"}}, ["query"])},
     {"name": "get_weather", "description": "Wettervorhersage mit Tipps (Schirm, Jacke …).",
      "parameters": _obj({"city": {**S, "description": "leer = Heimatort"}, "days": {**I, "description": "1-7"}})},
     {"name": "add_countdown", "description": "Countdown anlegen (erscheint im Morgenbrief).",
@@ -582,6 +587,22 @@ class ToolRunner:
         return await routines.plan_departure(self.svc, destination, arrival, origin, title)
 
     # --- Wetter & Countdowns -------------------------------------------------
+    async def t_send_image(self, query: str) -> dict:
+        if not hasattr(self.svc.wa, "send_photo"):
+            return {"error": "Bilder schicken geht nur über Telegram."}
+        async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "assistent/1.0"}) as c:
+            for lang in ("de", "en"):
+                r = await c.get(f"https://{lang}.wikipedia.org/w/api.php", params={
+                    "action": "query", "format": "json", "generator": "search", "gsrsearch": query, "gsrlimit": 1,
+                    "prop": "pageimages|info", "piprop": "original", "inprop": "url"})
+                pages = list((r.json().get("query") or {}).get("pages", {}).values())
+                if pages and pages[0].get("original", {}).get("source"):
+                    p = pages[0]
+                    ok = await self.svc.wa.send_photo(p["original"]["source"], f"{p['title']} (Wikipedia)")
+                    return {"ok": ok, "sent": p["title"], "hinweis": "Bild ist schon im Chat – nicht nochmal "
+                                                                     "beschreiben, nur kurz kommentieren."}
+        return {"error": f"Kein Bild zu '{query}' gefunden."}
+
     async def t_get_weather(self, city: str | None = None, days: int = 3) -> dict:
         if not city and not self.svc.weather.configured:
             return {"error": "Kein Heimatort eingerichtet (HOME_CITY) – nenn mir eine Stadt."}

@@ -59,6 +59,11 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         + persona_block(persona) +
         f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
         "Regeln:\n"
+        "- Das machst du automatisch (ohne dass ich frage): Morgenbrief um 06:45 bzw. zur Weckzeit, wenn ein "
+        "Wecker gestellt ist (auf Wunsch vorgelesen); Abendcheck 21:00; Wochenvorschau sonntags 18:00; "
+        "Erinnerungen, To-do-Nachhaken, Termin-Erinnerungen, Geburtstage, Kurs-/Bus-/Untis-Alarme. Behaupte "
+        "nie, etwas davon gehe nicht.\n"
+        "- Wetter (auch für andere Städte) immer mit get_weather, nicht mit web_search. Bilder mit send_image.\n"
         "- Nutze die Funktionen, statt Daten zu erfinden. Wenn eine Funktion einen Fehler meldet, sag das ehrlich.\n"
         "- Wenn ich einen Termin, eine Arbeit, Prüfung o. Ä. mit Datum erwähne, trage ihn mit add_calendar_event ein. "
         "Rechne Angaben wie '20.12.' oder 'nächsten Freitag' selbst in YYYY-MM-DD um (liegt das Datum dieses "

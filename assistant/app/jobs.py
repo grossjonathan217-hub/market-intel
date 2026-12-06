@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import improve, kitchen, lights, market, reminders, routines, voice
+from . import alarm, improve, kitchen, lights, market, reminders, routines, voice
 from .integrations import news
 from .integrations.icloud_calendar import format_event
 from .integrations.untis import format_day, school_span
@@ -89,8 +89,15 @@ async def gw_news(svc: Services, now: datetime | None = None) -> str | None:
     return await svc.llm.summarize(instruction, material, now) if svc.llm else material
 
 
-async def job_morning(svc: Services) -> None:
+async def job_morning(svc: Services, at_alarm: bool = False) -> None:
+    """Morgenbrief: zur Weckzeit, wenn für heute ein Wecker gestellt ist, sonst um MORNING_BRIEF_TIME."""
     now = svc.now()
+    key = f"morning_sent:{now.date().isoformat()}"
+    if svc.store.get(key):
+        return
+    if not at_alarm and await alarm.alarm_for(svc, now.date()):
+        return  # kommt dann zur Weckzeit (morning_at_alarm)
+    svc.store.set(key, True)
     text = await morning_brief(svc, now)
     await svc.wa.send(text)
     if voice.settings(svc).get("morning"):
@@ -228,9 +235,20 @@ def send_job(builder):
     return job
 
 
+async def morning_at_alarm(svc: Services, now: datetime) -> None:
+    a = await alarm.alarm_for(svc, now.date())
+    if not a:
+        return
+    h, m = a["time"].split(":")
+    wake = now.replace(hour=int(h), minute=int(m), second=0, microsecond=0)
+    if wake <= now < wake + timedelta(hours=2):
+        await job_morning(svc, at_alarm=True)
+
+
 async def minute_tick(svc: Services) -> None:
     now = svc.now()
-    for name, fn in (("Küchendienst", kitchen.tick), ("Erinnerungen", reminders.tick), ("Licht", lights.tick)):
+    for name, fn in (("Küchendienst", kitchen.tick), ("Erinnerungen", reminders.tick), ("Licht", lights.tick),
+                     ("Morgenbrief zur Weckzeit", morning_at_alarm)):
         try:
             await fn(svc, now)
         except Exception:  # noqa: BLE001

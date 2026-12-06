@@ -794,3 +794,18 @@ async def test_busy_answer_is_retried_automatically(svc, out, monkeypatch):
 def test_prompt_has_human_tone_for_personal_talk(svc):
     p = system_prompt(svc.now())
     assert "wie ein echter Mensch" in p and "keine Assistenten-Floskeln" in p and "Richtigkeit vor Lockerheit" in p
+
+
+async def test_morning_brief_comes_at_alarm_time(svc, out, at):
+    alarm_mod.set_alarm(svc, date(2026, 12, 6), "09:30")
+    at(2026, 12, 6, 6, 45)
+    await jobs.job_morning(svc)
+    assert out.texts == []  # wartet auf den Wecker
+    await jobs.morning_at_alarm(svc, at(2026, 12, 6, 9, 29))
+    assert out.texts == []
+    await jobs.morning_at_alarm(svc, at(2026, 12, 6, 9, 30))
+    await jobs.morning_at_alarm(svc, at(2026, 12, 6, 9, 31))
+    assert len(out.texts) == 1 and "Guten Morgen" in out.texts[0]
+    at(2026, 12, 7, 6, 45)
+    await jobs.job_morning(svc)  # ohne Wecker: normal um 06:45
+    assert len(out.texts) == 2

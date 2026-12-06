@@ -3,8 +3,18 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    environment:
+      # öffentliche v6.db.transport.rest ist abgeschaltet -> eigener Fahrplan-Dienst (unten)
+      - DB_API_BASE=http://db-rest:3000
     volumes:
       - ./data:/data
+    depends_on:
+      - db-rest
+
+  # Fahrplandaten der Deutschen Bahn (wie DB Navigator), läuft auf dem eigenen Server
+  db-rest:
+    image: docker.io/derhuerst/db-rest:6
+    restart: unless-stopped
 
   # Caddy holt automatisch ein HTTPS-Zertifikat (WhatsApp verlangt HTTPS)
   caddy:

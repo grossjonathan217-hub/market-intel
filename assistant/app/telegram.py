@@ -137,6 +137,13 @@ class Telegram:
             return False
         return True
 
+    async def send_photo(self, url: str, caption: str = "") -> bool:
+        chat = self.owner_chat_id
+        if chat is None:
+            return False
+        ok, _ = await self.call("sendPhoto", {"chat_id": chat, "photo": url, "caption": caption[:1000]})
+        return ok
+
     async def chat_action(self, action: str) -> None:
         chat = self.owner_chat_id
         if chat is not None:
