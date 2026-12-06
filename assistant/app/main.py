@@ -10,7 +10,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import alarm, improve, kitchen, lights, reminders, voice
+from . import alarm, improve, kitchen, lights, reminders, smart, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -32,6 +32,7 @@ HELP = (
     "⏰ _Erinnere mich in 2 Stunden an die Wäsche_ · _Jeden Sonntag 18 Uhr: Tasche packen_\n"
     "📝 _Hausaufgabe Mathe S. 45 Nr. 3_ · _Frag mich Englisch Unit 3 ab_ · _Was brauche ich in Mathe für eine 2?_\n"
     "📸 Foto vom Klausurplan → ich trage alles ein\n"
+    "🧠 _Vergleich mir die besten Kopfhörer bis 100 €_ · _Was stand auf dem Bio-Arbeitsblatt?_ · Text schicken → Korrektur\n"
     "🔗 Link schicken → ich lese & fasse zusammen · 🧮 _Was sind 15% von 240?_ · 🧠 _Was hab ich dir über Lena erzählt?_\n"
     "🌦️ _Wie wird das Wetter?_ · 🚌 _Wann muss ich los, um 15 Uhr am Bahnhof zu sein?_\n"
     "⏰ _Ich muss morgen um 10 am Hauptbahnhof sein_ (ich plane den Wecker) · _Morgen kein Wecker_\n"
@@ -70,7 +71,8 @@ class Assistant:
                 decision = kitchen.classify(text)
                 if decision is not None:
                     return kitchen.answer(svc, now, decision)
-            quick = reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
+            quick = (reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
+                     or smart.mood_quick(svc, text, now))
             if quick:
                 return quick
         try:
@@ -129,6 +131,8 @@ class Assistant:
                 asyncio.create_task(self.retry_later(text, was_voice))
                 return
             await svc.wa.send(reply)  # speichert die Antwort selbst im Verlauf
+            if attachments:  # Dokument-Gedächtnis: im Hintergrund lesen & archivieren
+                asyncio.create_task(smart.archive_document(svc, attachments[0], text))
             if voice.wants_voice(svc, was_voice):
                 await voice.send_spoken(svc, reply)
 
@@ -232,7 +236,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     svc = svc or build_services(settings)
     if svc.llm is None:
         svc.llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(svc),
-                         tts_model=svc.settings.gemini_tts_model)
+                         tts_model=svc.settings.gemini_tts_model, pro_model=svc.settings.gemini_pro_model)
     assistant = Assistant(svc)
 
     @asynccontextmanager

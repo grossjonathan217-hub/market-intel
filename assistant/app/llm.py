@@ -85,6 +85,17 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "- Sei ehrlich, wenn du dir unsicher bist, statt zu raten. Korrigiere dich selbst, wenn ein Tool etwas "
         "anderes sagt als du dachtest.\n"
         "- Du lernst jede Nacht von selbst Fakten über mich dazu (auto_learn).\n"
+        "- Schwere Aufgaben (Mathe-Beweise/Herleitungen, Aufsätze/Erörterungen schreiben, komplexe Planung, "
+        "schwierige Erklärungen) -> think_deeply (großes Modell) und gib dessen Ergebnis wieder.\n"
+        "- Vergleiche/Kaufberatung/'finde die besten …'/gründliche Recherche -> deep_research (mehrere Suchen).\n"
+        "- Fotos/PDFs, die ich schicke, werden automatisch archiviert. Fragen dazu später ('was stand auf dem "
+        "Arbeitsblatt…') -> search_documents, ggf. get_document.\n"
+        "- Schicke ich einen Text zum Korrigieren/Verbessern: 1) Fehler als Liste (falsch -> richtig, kurz warum), "
+        "2) Stil-Tipps, 3) die verbesserte Fassung. Meinen Stil behalten, nichts erfinden.\n"
+        "- Erzähle ich von etwas Bevorstehendem, das mir wichtig ist (Prüfung, Arzt, Spiel, Date, Bewerbung), lege "
+        "mit add_followup eine Rückfrage für danach an (z. B. 'Wie lief das Vorstellungsgespräch?') – ohne es "
+        "groß anzukündigen. Kalender-Prüfungen fragst du automatisch abends nach.\n"
+        "- Abends frage ich nach meiner Tagesstimmung (1–10). Fragen wie 'wann geht's mir gut?' -> mood_insights.\n"
         "- Küchendienst-Tage/-Zeiten ändern oder Küchendienst an/aus -> kitchen_settings. Andere feste Termine wie "
         "'erinnere mich jeden Montag um 15 Uhr an X' -> add_reminder mit repeat weekly + weekdays.\n"
         "- Wenn ich auf die Küchendienst-Frage antworte, nutze kitchen_duty_answer und gib dessen 'reply' wieder.\n"
@@ -195,8 +206,9 @@ def _b64(data: bytes) -> str:
 
 class Gemini:
     def __init__(self, api_key: str, model: str, tools: ToolRunner, client: httpx.AsyncClient | None = None,
-                 tts_model: str = "gemini-3.1-flash-tts-preview"):
+                 tts_model: str = "gemini-3.1-flash-tts-preview", pro_model: str = "gemini-pro-latest"):
         self.api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
+        self.pro_model = pro_model
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
         self._sleep = asyncio.sleep
@@ -395,6 +407,26 @@ class Gemini:
                 responses.append({"functionResponse": {"name": call["name"], "response": result}})
             contents.append({"role": "user", "parts": responses})
         return "Das war mir zu kompliziert – kannst du es anders formulieren?"
+
+    async def deep(self, prompt: str) -> str:
+        """Schwere Aufgaben mit dem großen Modell (Pro). Ist dessen Limit voll -> normales Modell."""
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.4}}
+        try:
+            data = await self._post(body, attr="pro_model")
+        except Exception as e:  # noqa: BLE001
+            log.warning("Pro-Modell nicht verfügbar (%s) – nutze %s", e, self.model)
+            data = await self._post(body)
+        return self._text(data)
+
+    async def read_file(self, attachment: dict) -> str:
+        """Liest Foto/PDF fürs Dokument-Gedächtnis: erste Zeile Titel, danach der komplette Inhalt."""
+        data = await self._post({"contents": [{"role": "user", "parts": [
+            {"text": "Erste Zeile: ein kurzer, aussagekräftiger Titel (z. B. 'Bio-Arbeitsblatt Mitose'). Danach den "
+                     "VOLLSTÄNDIGEN Text dieses Dokuments wortgetreu abschreiben; bei Bildern ohne Text kurz "
+                     "beschreiben, was zu sehen ist. Keine Kommentare."},
+            {"inlineData": {"mimeType": attachment["mime"], "data": _b64(attachment["data"])}}]}],
+            "generationConfig": {"temperature": 0}})
+        return self._text(data)
 
     async def json_task(self, instruction: str, material: str) -> str:
         """Auftrag, dessen Antwort reines JSON sein soll (z. B. Verbesserungsvorschläge)."""

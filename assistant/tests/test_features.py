@@ -903,3 +903,61 @@ def test_brain_html_and_history(svc):
     svc.llm = LLM()
     assert asyncio.run(brain.learn(svc, svc.now())) == ["Seine Schwester heißt Lena"]
     assert any("Lena" in m["text"] for m in svc.store.memories())
+
+
+def test_smart_documents(svc):
+    import asyncio
+    from app import smart
+
+    class LLM:
+        async def read_file(self, att):
+            return "Bio-Arbeitsblatt Mitose\nProphase: Chromosomen kondensieren. Metaphase: Äquatorialebene."
+    svc.llm = LLM()
+    did = asyncio.run(smart.archive_document(svc, {"mime": "image/jpeg", "data": b"x"}, "für Bio"))
+    hits = smart.search_documents(svc, "Mitose Metaphase")
+    assert hits[0]["id"] == did and hits[0]["titel"] == "Bio-Arbeitsblatt Mitose"
+    assert "Äquatorialebene" in smart.get_document(svc, did)["text"]
+
+
+def test_smart_followups(svc, recorder, berlin):
+    import asyncio
+    from app import smart
+    from conftest import open_window
+    open_window(svc)
+    smart.add_followup(svc, "Wie lief die Mathe-Arbeit?", berlin(2026, 12, 7, 18, 30))
+    asyncio.run(smart.followup_tick(svc, berlin(2026, 12, 7, 18, 0)))
+    assert not recorder.texts()
+    asyncio.run(smart.followup_tick(svc, berlin(2026, 12, 7, 18, 31)))
+    assert "Mathe-Arbeit" in recorder.texts()[-1]
+    asyncio.run(smart.followup_tick(svc, berlin(2026, 12, 7, 18, 40)))
+    assert len(recorder.texts()) == 1
+
+
+def test_smart_mood(svc, berlin):
+    from app import smart
+    now = berlin(2026, 12, 7, 21, 5)
+    assert smart.mood_quick(svc, "7", now) is None  # nicht gefragt
+    svc.store.set("mood_asked", berlin(2026, 12, 7, 21, 0).isoformat())
+    assert "Notiert" in smart.mood_quick(svc, "8/10", now)
+    smart.log_mood(svc, 4, "müde", date(2026, 12, 6))
+    ins = smart.mood_insights(svc)
+    assert ins["tage_erfasst"] == 2 and ins["nach_wochentag"]["Mo"] == 8
+
+
+def test_smart_research(svc):
+    import asyncio
+    from app import smart
+
+    class LLM:
+        async def json_task(self, i, m):
+            return '["kopfhörer test 2026", "kopfhörer unter 100 euro"]'
+
+        async def search(self, q):
+            return {"answer": f"Ergebnis zu {q}", "sources": [{"title": q, "url": "u"}]}
+
+        async def deep(self, prompt):
+            assert "Ergebnis zu kopfhörer test 2026" in prompt
+            return "👉 Empfehlung: X"
+    svc.llm = LLM()
+    res = asyncio.run(smart.research(svc, "beste Kopfhörer bis 100 €"))
+    assert res["answer"].startswith("👉") and len(res["sources"]) == 2

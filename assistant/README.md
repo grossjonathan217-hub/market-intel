@@ -284,3 +284,15 @@ python -m pytest -q
 ```
 Aufbau: `app/main.py` (Webhook), `app/llm.py` (Gemini + Function Calling), `app/tools.py` (alle
 Funktionen), `app/jobs.py` (Zeitplan), `app/kitchen.py` (Küchendienst), `app/integrations/*`.
+
+## 11. KI-Fähigkeiten („wie ein großer Assistent“)
+- **Links lesen** – Link schicken, er liest und fasst zusammen.
+- **Exakt rechnen** – echter Rechner statt Kopfrechnen.
+- **Chatverlauf durchsuchen** – „Was hab ich dir über … erzählt?“
+- **Lernt nachts selbst** (23:40) dauerhafte Fakten über dich; steht morgens im Briefing. Aus: „Hör auf, selbst dazuzulernen“.
+- **Großes Modell** (`GEMINI_PRO_MODEL`) für schwere Aufgaben; ist dessen Limit voll, nimmt er das normale.
+- **Recherche** – mehrere Suchen + Auswertung mit Empfehlung.
+- **Dokument-Gedächtnis** – jedes Foto/PDF wird gelesen und ist später durchsuchbar.
+- **Text-Korrektur** – Fehler mit Begründung, Stil-Tipps, verbesserte Fassung.
+- **Rückfragen** – fragt nach Prüfungen/Terminen abends (18:30), wie es lief; auch für Dinge, die du im Chat erzählst.
+- **Tagesstimmung** – im Abendcheck „Wie war dein Tag (1–10)?“; „Wann geht's mir am besten?“ wertet Muster aus.

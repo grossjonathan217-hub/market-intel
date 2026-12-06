@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import alarm, brain, improve, kitchen, lights, market, reminders, routines, school, voice
+from . import alarm, brain, improve, smart, kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -274,6 +274,28 @@ DECLARATIONS = [
     {"name": "search_chat_history", "description": "Im kompletten alten Chatverlauf suchen ('was hab ich dir "
      "über X erzählt?', 'wann hatten wir über Y geredet?'). Stichwörter angeben.",
      "parameters": _obj({"query": S}, ["query"])},
+    {"name": "think_deeply", "description": "Schwere Aufgabe an das große KI-Modell geben (Beweise, Aufsätze, "
+     "komplexe Planung, schwierige Erklärungen). Alle nötigen Infos in 'task' mitgeben.",
+     "parameters": _obj({"task": S}, ["task"])},
+    {"name": "deep_research", "description": "Gründliche Recherche mit mehreren Websuchen, z. B. Produktvergleich "
+     "('beste Kopfhörer bis 100 €'), Pro/Contra, Hintergründe. Liefert ausgewertete Antwort + Quellen.",
+     "parameters": _obj({"question": S}, ["question"])},
+    {"name": "search_documents", "description": "In meinen geschickten Fotos/PDFs (Arbeitsblätter, Pläne, Briefe) "
+     "suchen.", "parameters": _obj({"query": S}, ["query"])},
+    {"name": "get_document", "description": "Komplettes archiviertes Dokument lesen (ID aus search_documents).",
+     "parameters": _obj({"doc_id": I}, ["doc_id"])},
+    {"name": "delete_document", "description": "Archiviertes Dokument löschen.",
+     "parameters": _obj({"doc_id": I}, ["doc_id"])},
+    {"name": "add_followup", "description": "Später von selbst nachfragen, wie etwas gelaufen ist.",
+     "parameters": _obj({"question": {**S, "description": "z. B. 'Wie lief die Mathe-Arbeit?'"},
+                         "date": {**S, "description": "YYYY-MM-DD"}, "time": {**S, "description": "HH:MM"}},
+                        ["question", "date"])},
+    {"name": "log_mood", "description": "Tagesstimmung 1–10 speichern (falls ich sie im Gespräch nenne).",
+     "parameters": _obj({"score": I, "note": S}, ["score"])},
+    {"name": "mood_insights", "description": "Auswertung meiner Tagesstimmung: Schnitt, Wochentage, mit/ohne "
+     "Training, beste/schlechteste Tage. Daraus Muster erklären."},
+    {"name": "mood_question_toggle", "description": "Abendliche Stimmungsfrage an/aus.",
+     "parameters": _obj({"on": B}, ["on"])},
     {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
      "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},
 ]
@@ -806,6 +828,43 @@ class ToolRunner:
     async def t_search_chat_history(self, query: str) -> dict:
         found = brain.search_history(self.svc, query)
         return {"treffer": found} if found else {"treffer": [], "hinweis": "Nichts dazu im Chatverlauf gefunden."}
+
+    async def t_think_deeply(self, task: str) -> dict:
+        return {"ergebnis": await self.svc.llm.deep(task)}
+
+    async def t_deep_research(self, question: str) -> dict:
+        return await smart.research(self.svc, question)
+
+    async def t_search_documents(self, query: str) -> dict:
+        found = smart.search_documents(self.svc, query)
+        return {"treffer": found} if found else {"treffer": [], "hinweis": "Kein passendes Dokument gefunden."}
+
+    async def t_get_document(self, doc_id: int) -> dict:
+        d = smart.get_document(self.svc, doc_id)
+        return d or {"error": "Dokument nicht gefunden"}
+
+    async def t_delete_document(self, doc_id: int) -> dict:
+        smart.ensure(self.svc)
+        return {"ok": bool(self.svc.store.execute("DELETE FROM documents WHERE id = ?", (int(doc_id),)))}
+
+    async def t_add_followup(self, question: str, date: str, time: str | None = None) -> dict:
+        now = self.svc.now()
+        t = _parse_time(time) or datetime.strptime("18:30", "%H:%M").time()
+        due = datetime.combine(_parse_date(date, now.date()), t, self.svc.settings.tz)
+        if due <= now:
+            due = now + timedelta(hours=2)
+        smart.add_followup(self.svc, question, due)
+        return {"ok": True, "wann": f"{due:%d.%m. %H:%M}"}
+
+    async def t_log_mood(self, score: int, note: str | None = None) -> dict:
+        return smart.log_mood(self.svc, score, note)
+
+    async def t_mood_insights(self) -> dict:
+        return smart.mood_insights(self.svc)
+
+    async def t_mood_question_toggle(self, on: bool) -> dict:
+        self.svc.store.set("mood_on", bool(on))
+        return {"ok": True, "stimmungsfrage": bool(on)}
 
     async def t_auto_learn(self, on: bool) -> dict:
         self.svc.store.set("auto_learn", bool(on))

@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alarm, brain, improve, kitchen, lights, market, reminders, routines, voice
+from . import alarm, brain, improve, smart, kitchen, lights, market, reminders, routines, voice
 from .integrations import news
 from .integrations.icloud_calendar import format_event
 from .integrations.untis import format_day, school_span
@@ -216,6 +216,7 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
                 id="weekly", **common)
     sch.add_job(improve.job_review, CronTrigger(day_of_week="sun", hour=19, minute=0, timezone=tz),
                 id="self_review", **common)
+    sch.add_job(smart.job_event_followups, CronTrigger(hour=18, minute=30, timezone=tz), id="followups", **common)
     sch.add_job(brain.job_learn, CronTrigger(hour=23, minute=40, timezone=tz), id="learn", **common)
     sch.add_job(routines.job_health, CronTrigger(**at(s.health_check_time)), id="health", **common)
     sch.add_job(routines.job_birthdays, CronTrigger(hour=9, minute=0, timezone=tz), id="birthdays", **common)
@@ -253,7 +254,7 @@ async def morning_at_alarm(svc: Services, now: datetime) -> None:
 async def minute_tick(svc: Services) -> None:
     now = svc.now()
     for name, fn in (("Küchendienst", kitchen.tick), ("Erinnerungen", reminders.tick), ("Licht", lights.tick),
-                     ("Morgenbrief zur Weckzeit", morning_at_alarm)):
+                     ("Morgenbrief zur Weckzeit", morning_at_alarm), ("Rückfragen", smart.followup_tick)):
         try:
             await fn(svc, now)
         except Exception:  # noqa: BLE001

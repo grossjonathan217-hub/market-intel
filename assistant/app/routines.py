@@ -245,6 +245,10 @@ async def evening_brief(svc: Services, now: datetime | None = None) -> str:
     w = await weather_line(svc, tmr, "Wetter morgen")
     if w:
         lines.append("\n" + w)
+    from .smart import mood_question
+    q = mood_question(svc)
+    if q:
+        lines.append("\n" + q)
     return "\n".join(lines)
 
 
