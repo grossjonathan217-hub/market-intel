@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import re
 import time
@@ -16,7 +17,7 @@ log = logging.getLogger(__name__)
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-MAX_STEPS = 12
+MAX_STEPS = 15
 
 
 DEFAULT_STYLE = ("sachlich und zuverlässig, aber locker im Ton – wie ein gut organisierter Kumpel. Kurze, klare "
@@ -53,7 +54,8 @@ def rules_block(rules: list[str] | None) -> str:
 
 def system_prompt(now: datetime, calendars: list[str] | None = None,
                   memories: list[dict] | None = None, persona: dict | None = None,
-                  rules: list[str] | None = None) -> str:
+                  rules: list[str] | None = None, extra: str = "") -> str:
+    extra_block = ("\n" + extra) if extra else ""
     return (
         "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
@@ -95,6 +97,24 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "- Erzähle ich von etwas Bevorstehendem, das mir wichtig ist (Prüfung, Arzt, Spiel, Date, Bewerbung), lege "
         "mit add_followup eine Rückfrage für danach an (z. B. 'Wie lief das Vorstellungsgespräch?') – ohne es "
         "groß anzukündigen. Kalender-Prüfungen fragst du automatisch abends nach.\n"
+        "- Rechnen/Statistik/Gleichungen/Simulationen, die calculate nicht schafft -> run_python (echtes Python, "
+        "auch Diagramme). Meine eigenen Daten als Diagramm (Noten, Stimmung, Training, Gewohnheiten) -> make_chart.\n"
+        "- 'Mach/mal/erstelle ein Bild von …' -> create_image.\n"
+        "- Schule wie ein Nachhilfelehrer: Karteikarten -> make_flashcards (aus Text, Thema oder Dokument), Abfragen "
+        "-> next_flashcard: stell NUR die Frage, warte auf meine Antwort, bewerte fair (sinngemäß richtig = richtig) "
+        "mit grade_flashcard und zeig die richtige Antwort. Probeklausur -> create_mock_exam, meine Lösungen "
+        "(auch als Foto: erst abschreiben) -> grade_mock_exam.\n"
+        "- Schicke ich ein Foto meiner Hausaufgabe/Lösung: prüfe jede Aufgabe einzeln (✅/❌), erkläre Fehler "
+        "verständlich, rechne selbst nach (calculate/run_python) – verrate bei Fehlern im Lernmodus nur Tipps.\n"
+        "- Ziele ('ich will …', 'mein Ziel ist …') -> add_goal; Fortschritt erzählt -> goal_checkin; Überblick -> "
+        "list_goals.\n"
+        "- Erzähle ich etwas über eine Person, merke es mit remember im Format 'Name: Info'. Geschenkideen für "
+        "jemanden: nutze alles Gemerkte über die Person (+ deep_research für konkrete Produkte/Preise).\n"
+        "- Mehrere Aufträge in einer Nachricht: ALLE erledigen (Tools ruhig parallel), dann EINE Übersicht mit ✅ "
+        "pro Aufgabe (❌ + Grund, falls etwas nicht ging).\n"
+        "- Passen einfache Antwortmöglichkeiten (z. B. Ja/Nein, Uhrzeiten, Optionen), hänge GANZ AM ENDE eine Zeile "
+        "'[[Knöpfe: A | B | C]]' an (max. 3, kurz). Ich sehe sie als Tipp-Knöpfe. Nicht bei jeder Nachricht.\n"
+        "- KI-Modell wechseln ('nutze Claude', 'stärkeres Modell', 'zurück zu gratis') -> set_ai_model.\n"
         "- Abends frage ich nach meiner Tagesstimmung (1–10). Fragen wie 'wann geht's mir gut?' -> mood_insights.\n"
         "- Küchendienst-Tage/-Zeiten ändern oder Küchendienst an/aus -> kitchen_settings. Andere feste Termine wie "
         "'erinnere mich jeden Montag um 15 Uhr an X' -> add_reminder mit repeat weekly + weekdays.\n"
@@ -168,6 +188,7 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "bevor du etwas einträgst oder änderst. Bei eindeutigen Dingen nicht unnötig nachfragen.\n"
         + rules_block(rules)
         + memory_block(memories)
+        + extra_block
     )
 
 
@@ -196,6 +217,12 @@ RETRY_DELAYS = (2, 5, 10)
 FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest")
 
 
+# Bei diesen Tools prüft die Selbstkontrolle die Antwort noch einmal
+CHECK_TOOLS = {"web_search", "deep_research", "think_deeply", "calculate", "run_python", "get_calendar_events",
+               "grade_needed", "get_grades", "get_stock_quote", "get_weather", "plan_wakeup", "journey_info",
+               "search_documents", "get_document", "grade_mock_exam"}
+
+
 class GeminiBusy(RuntimeError):
     """Google ist gerade überlastet (503) – später nochmal versuchen."""
 
@@ -209,6 +236,7 @@ class Gemini:
                  tts_model: str = "gemini-3.1-flash-tts-preview", pro_model: str = "gemini-pro-latest"):
         self.api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
         self.pro_model = pro_model
+        self.image_model = "gemini-2.5-flash-image"
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
         self._sleep = asyncio.sleep
@@ -275,11 +303,16 @@ class Gemini:
             raise RuntimeError(f"HTTP {r.status_code}")
         return self.model
 
-    async def _generate(self, contents: list[dict], system: str, with_tools: bool = True) -> dict:
+    async def _generate(self, contents: list[dict], system: str, with_tools: bool = True, attr: str = "model") -> dict:
         body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
                       "generationConfig": {"temperature": 0.4}}
         if with_tools:
             body["tools"] = [{"functionDeclarations": DECLARATIONS}]
+        if attr != "model":
+            try:
+                return await self._post(body, attr=attr)
+            except Exception as e:  # noqa: BLE001 – Limit des starken Modells voll -> normales Modell
+                log.warning("%s nicht verfügbar (%s) – nutze %s", getattr(self, attr), e, self.model)
         return await self._post(body)
 
     @staticmethod
@@ -368,6 +401,31 @@ class Gemini:
         """attachments: [{'mime': 'image/jpeg', 'data': bytes}] – Fotos/PDFs zur aktuellen Nachricht."""
         if not self.api_key:
             return "⚠️ Gemini ist noch nicht eingerichtet (GEMINI_API_KEY fehlt)."
+        svc = self.tools.svc
+        store = svc.store
+        from .improve import active_rules
+        from . import coach
+        system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"),
+                               active_rules(svc), coach.mode_block(svc))
+        used: list[tuple[str, dict]] = []
+        choice = store.get("ai_model", "gratis")
+        text = None
+        if choice == "claude" and getattr(svc.settings, "anthropic_api_key", ""):
+            try:
+                from .claude import Claude
+                if getattr(self, "_claude", None) is None:
+                    self._claude = Claude(svc.settings.anthropic_api_key, svc.settings.claude_model)
+                text = await self._claude.chat(system, history, message, attachments, self.tools, DECLARATIONS,
+                                               on_tool=lambda n, r: used.append((n, r)))
+            except Exception as e:  # noqa: BLE001 – kein Guthaben/Fehler -> Gemini übernimmt
+                log.warning("Claude nicht verfügbar (%s) – nutze Gemini", e)
+                text = None
+        if text is None:
+            text = await self._gemini_chat(history, message, attachments, system,
+                                           "pro_model" if choice == "pro" else "model", used)
+        return await self._self_check(message, text, used)
+
+    async def _gemini_chat(self, history, message, attachments, system, attr, used) -> str:
         contents = []
         for h in history:  # gleiche Rollen zusammenfassen, Verlauf muss mit 'user' beginnen
             if contents and contents[-1]["role"] == h["role"]:
@@ -383,12 +441,8 @@ class Gemini:
             contents.append({"role": "user", "parts": [{"text": message}]})
         for a in attachments or []:
             contents[-1]["parts"].append({"inlineData": {"mimeType": a["mime"], "data": _b64(a["data"])}})
-        store = self.tools.svc.store
-        from .improve import active_rules
-        system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"),
-                               active_rules(self.tools.svc))
         for _ in range(MAX_STEPS):
-            data = await self._generate(contents, system)
+            data = await self._generate(contents, system, attr=attr)
             cands = data.get("candidates") or []
             if not cands:
                 return "Darauf kann ich gerade nicht antworten (keine Antwort von Gemini)."
@@ -403,10 +457,68 @@ class Gemini:
             responses = []
             for call in calls:
                 result = await self.tools.run(call["name"], call.get("args") or {})
+                used.append((call["name"], result))
                 log.info("Tool %s(%s) -> %s", call["name"], call.get("args"), str(result)[:300])
                 responses.append({"functionResponse": {"name": call["name"], "response": result}})
             contents.append({"role": "user", "parts": responses})
         return "Das war mir zu kompliziert – kannst du es anders formulieren?"
+
+    async def _self_check(self, message: str, answer: str, used: list) -> str:
+        """Zweiter Blick auf Antworten mit Fakten/Zahlen/Terminen, bevor sie rausgehen."""
+        svc = self.tools.svc
+        if not svc.store.get("self_check", True) or len(answer) < 40:
+            return answer
+        names = {n for n, _ in used}
+        mathy = re.search(r"\d\s*[-+*/^=:×]\s*\d|prozent|%|wurzel|rechne", message or "", re.I)
+        if not (names & CHECK_TOOLS or mathy):
+            return answer
+        facts = "\n".join(f"- {n}: {json.dumps(r, ensure_ascii=False, default=str)[:700]}" for n, r in used[-8:])
+        prompt = ("Prüfe die ANTWORT eines Assistenten auf sachliche Fehler: falsche Rechnungen, falsche "
+                  "Daten/Wochentage/Uhrzeiten, Widersprüche zu den Tool-Ergebnissen, erfundene Fakten. Stil, Länge "
+                  "und Ton sind egal. Ist alles korrekt, antworte NUR mit OK. Sonst gib die vollständig korrigierte "
+                  "Antwort im selben Stil zurück, ohne Hinweis auf die Prüfung.\n\n"
+                  f"FRAGE: {message}\n\nTOOL-ERGEBNISSE:\n{facts or '(keine)'}\n\nANTWORT:\n{answer}")
+        try:
+            data = await self._post({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                                     "generationConfig": {"temperature": 0}})
+        except Exception:  # noqa: BLE001
+            return answer
+        checked = self._text(data).strip()
+        if not checked or checked.upper().startswith("OK") or len(checked) < len(answer) * 0.4:
+            return answer
+        log.info("Selbstkontrolle hat die Antwort korrigiert")
+        return checked
+
+    async def run_code(self, task: str) -> dict:
+        """Echte Python-Ausführung bei Google (Code-Execution). Liefert Text, Ergebnisse und Bilder."""
+        data = await self._post({"contents": [{"role": "user", "parts": [{"text": task}]}],
+                                 "tools": [{"code_execution": {}}], "generationConfig": {"temperature": 0.2}})
+        parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts", [])
+        out = {"text": "", "code": [], "output": [], "images": []}
+        for p in parts:
+            if p.get("thought"):
+                continue
+            if "text" in p:
+                out["text"] += p["text"]
+            elif "executableCode" in p:
+                out["code"].append(p["executableCode"].get("code", ""))
+            elif "codeExecutionResult" in p:
+                out["output"].append(p["codeExecutionResult"].get("output", ""))
+            elif "inlineData" in p:
+                out["images"].append(base64.b64decode(p["inlineData"]["data"]))
+        return out
+
+    async def make_image(self, prompt: str) -> tuple[bytes | None, str]:
+        """Bild erzeugen (Gemini-Bildmodell). Gibt (Bild, Text) zurück."""
+        data = await self._post({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                                 "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}, attr="image_model")
+        img, text = None, ""
+        for p in ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts", []):
+            if "inlineData" in p and img is None:
+                img = base64.b64decode(p["inlineData"]["data"])
+            elif "text" in p and not p.get("thought"):
+                text += p["text"]
+        return img, text.strip()
 
     async def deep(self, prompt: str) -> str:
         """Schwere Aufgaben mit dem großen Modell (Pro). Ist dessen Limit voll -> normales Modell."""

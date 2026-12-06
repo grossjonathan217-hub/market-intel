@@ -145,6 +145,10 @@ def mood_quick(svc: Services, text: str, now: datetime) -> str | None:
     note = m.group(2).strip() or None
     log_mood(svc, int(m.group(1)), note, now.date() if now.hour >= 4 else now.date() - timedelta(days=1))
     svc.store.set("mood_asked", None)
+    from .coach import mood_warning
+    warn = mood_warning(svc)
+    if warn:
+        return warn
     if note and len(note.split()) > 3:
         return None  # mehr erzählt -> die KI antwortet richtig darauf
     s = int(m.group(1))

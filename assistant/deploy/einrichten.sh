@@ -111,6 +111,19 @@ section_gemini() {
   else echo "  ❌ Google lehnt den Schlüssel ab (Code $code) – bitte neu kopieren und einrichten.sh gemini wiederholen"; fi
 }
 
+section_claude() {
+  echo; echo "━━ Claude (optional, kostet Guthaben) ━━"
+  echo "  Für die stärkste KI im Chat. Ohne Schlüssel nutzt der Bot einfach weiter Gemini."
+  ask ANTHROPIC_API_KEY "Claude-API-Schlüssel" "platform.claude.com → API Keys → Create Key (vorher unter Billing Guthaben aufladen)"
+  local key code
+  key="$(get ANTHROPIC_API_KEY)"
+  [ -n "$key" ] || return 0
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H "x-api-key: $key" -H "anthropic-version: 2023-06-01" \
+    https://api.anthropic.com/v1/models || true)"
+  if [ "$code" = "200" ]; then echo "  ✅ Anthropic akzeptiert den Schlüssel – im Chat: „Nutze Claude“"
+  else echo "  ❌ Schlüssel abgelehnt (Code $code) – bitte neu kopieren und einrichten.sh claude wiederholen"; fi
+}
+
 section_icloud() {
   echo; echo "━━ iCloud-Kalender ━━"
   ask ICLOUD_USER "Apple-ID (E-Mail)"
@@ -243,17 +256,17 @@ ALL="server telegram gemini icloud gmail govee untis bus wetter"
 if [ $# -gt 0 ]; then
   for s in "$@"; do
     if declare -F "section_$s" >/dev/null; then "section_$s"
-    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus|wetter|autoupdate)"; fi
+    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus|wetter|autoupdate|claude)"; fi
   done
 else
   echo "Was möchtest du einrichten?"
   echo "  1) alles nacheinander   2) Telegram   3) Gemini   4) iCloud   5) Gmail"
-  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp   11) Wetter   12) Auto-Updates"
+  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp   11) Wetter   12) Auto-Updates   13) Claude-KI"
   read -r -p "> " choice </dev/tty
   case "$choice" in
     1) for s in $ALL; do "section_$s"; done ;;
     2) section_telegram ;; 3) section_gemini ;; 4) section_icloud ;; 5) section_gmail ;;
-    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;; 11) section_wetter ;; 12) section_autoupdate ;;
+    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;; 11) section_wetter ;; 12) section_autoupdate ;; 13) section_claude ;;
     *) echo "Unbekannte Auswahl"; exit 1 ;;
   esac
 fi

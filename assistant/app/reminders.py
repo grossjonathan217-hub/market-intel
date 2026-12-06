@@ -31,7 +31,7 @@ DONE = {"erledigt", "fertig", "done", "hab ich", "habe ich", "hab ich gemacht", 
 
 
 def norm(text: str) -> str:
-    return re.sub(r"[!.?,👍✅]+", "", text.strip().lower()).strip()
+    return re.sub(r"[!.?,👍✅⏰]+", "", text.strip().lower()).strip()
 
 
 def parse_weekdays(value: str | None) -> list[int]:
@@ -163,9 +163,10 @@ async def todo_tick(svc: Services, now: datetime) -> None:
         nxt = now + timedelta(minutes=s.todo_nag_minutes)
         svc.store.execute("UPDATE todos SET next_nag = ? WHERE id = ?", (nxt.isoformat(), t["id"]))
     svc.store.set("last_nag", {"at": now.isoformat(), "ids": [t["id"] for t in todos]})
-    await svc.wa.send("⏰ *Noch offen:*\n" + "\n".join(lines) +
-                      f"\n\nSag Bescheid, wenn's erledigt ist – oder „keine Zeit“, dann melde ich mich in "
-                      f"{s.todo_snooze_minutes} Minuten wieder.")
+    await svc.wa.send_buttons("⏰ *Noch offen:*\n" + "\n".join(lines) +
+                              f"\n\nSag Bescheid, wenn's erledigt ist – oder „keine Zeit“, dann melde ich mich in "
+                              f"{s.todo_snooze_minutes} Minuten wieder.",
+                              ["✅ Erledigt" if len(todos) == 1 else "✅ Alle erledigt", "⏰ Keine Zeit"])
 
 
 def snooze_todos(svc: Services, ids: list[int] | None = None, minutes: int | None = None) -> list[int]:
@@ -251,6 +252,10 @@ def quick_answer(svc: Services, text: str, now: datetime) -> str | None:
     if t in SNOOZE:
         snooze_todos(svc, ids)
         return f"Alles klar, ich erinnere dich in {svc.settings.todo_snooze_minutes} Minuten wieder ⏰"
+    if t in ("alle erledigt", "alles erledigt", "alle fertig"):
+        for i in ids:
+            svc.store.complete_todo(i)
+        return f"Stark, alle {len(ids)} abgehakt ✅"
     if t in DONE and len(ids) == 1:
         todo = next(x for x in svc.store.open_todos() if x["id"] == ids[0])
         svc.store.complete_todo(ids[0])

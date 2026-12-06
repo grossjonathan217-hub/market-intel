@@ -4,13 +4,14 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import alarm, improve, kitchen, lights, reminders, smart, voice
+from . import alarm, improve, kitchen, lights, live, reminders, smart, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -33,6 +34,8 @@ HELP = (
     "📝 _Hausaufgabe Mathe S. 45 Nr. 3_ · _Frag mich Englisch Unit 3 ab_ · _Was brauche ich in Mathe für eine 2?_\n"
     "📸 Foto vom Klausurplan → ich trage alles ein\n"
     "🧠 _Vergleich mir die besten Kopfhörer bis 100 €_ · _Was stand auf dem Bio-Arbeitsblatt?_ · Text schicken → Korrektur\n"
+    "📇 _Mach Karteikarten zu Mitose_ · _Probeklausur Mathe Brüche_ · _Lernmodus an_ · 🎯 _Mein Ziel: Note 2 in Mathe_\n"
+    "📈 _Zeig meine Noten als Diagramm_ · 🎨 _Mach ein Bild von …_ · 📞 _Ruf mich an_ · 🤖 _Nutze Claude_\n"
     "🔗 Link schicken → ich lese & fasse zusammen · 🧮 _Was sind 15% von 240?_ · 🧠 _Was hab ich dir über Lena erzählt?_\n"
     "🌦️ _Wie wird das Wetter?_ · 🚌 _Wann muss ich los, um 15 Uhr am Bahnhof zu sein?_\n"
     "⏰ _Ich muss morgen um 10 am Hauptbahnhof sein_ (ich plane den Wecker) · _Morgen kein Wecker_\n"
@@ -44,6 +47,23 @@ HELP = (
 
 
 BUSY = "⏳ Google ist gerade überlastet – ich versuche es gleich automatisch nochmal und melde mich dann."
+
+
+BUTTONS_RE = re.compile(r"\n*\[\[\s*Kn(?:ö|oe)pfe\s*:\s*(.+?)\]\]\s*$", re.S | re.I)
+
+
+async def send_reply(svc: Services, reply: str) -> str:
+    """Schickt die Antwort; eine Schlusszeile '[[Knöpfe: A | B]]' wird zu Tipp-Knöpfen. Gibt den Text zurück."""
+    m = BUTTONS_RE.search(reply)
+    if m:
+        text = reply[:m.start()].rstrip() or "👍"
+        buttons = [b.strip() for b in m.group(1).split("|") if b.strip()][:3]
+        if buttons:
+            await svc.wa.send_buttons(text, buttons)
+            return text
+        reply = text
+    await svc.wa.send(reply)
+    return reply
 
 
 class Assistant:
@@ -130,7 +150,7 @@ class Assistant:
                 await svc.wa.send(BUSY)
                 asyncio.create_task(self.retry_later(text, was_voice))
                 return
-            await svc.wa.send(reply)  # speichert die Antwort selbst im Verlauf
+            reply = await send_reply(svc, reply)  # speichert die Antwort selbst im Verlauf
             if attachments:  # Dokument-Gedächtnis: im Hintergrund lesen & archivieren
                 asyncio.create_task(smart.archive_document(svc, attachments[0], text))
             if voice.wants_voice(svc, was_voice):
@@ -152,7 +172,7 @@ class Assistant:
                 except Exception as e:  # noqa: BLE001
                     log.exception("Gemini-Fehler beim Wiederholen")
                     reply = f"⚠️ Da ist etwas schiefgelaufen: {e}"
-                await svc.wa.send(reply)
+                reply = await send_reply(svc, reply)
                 if voice.wants_voice(svc, was_voice):
                     await voice.send_spoken(svc, reply)
                 return
@@ -237,6 +257,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     if svc.llm is None:
         svc.llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(svc),
                          tts_model=svc.settings.gemini_tts_model, pro_model=svc.settings.gemini_pro_model)
+        svc.llm.image_model = svc.settings.gemini_image_model
     assistant = Assistant(svc)
 
     @asynccontextmanager
@@ -363,6 +384,19 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token, "wecker")
         nxt = await alarm.next_alarm(svc)
         return f"{nxt[0]:%H:%M}" if nxt else "aus"
+
+    @app.get("/anruf")
+    async def call_page(token: str = ""):
+        """Live-Sprachgespräch im Browser (Link aus dem Chat: „Ruf mich an“)."""
+        _check_token(token, "anruf")
+        return HTMLResponse(live.PAGE)
+
+    @app.websocket("/api/live")
+    async def call_socket(ws: WebSocket, token: str = ""):
+        if not svc.settings.focus_token or not hmac.compare_digest(token, svc.settings.focus_token):
+            await ws.close(code=1008)
+            return
+        await live.bridge(ws, svc)
 
     @app.get("/wecker")
     async def alarm_sync_now():

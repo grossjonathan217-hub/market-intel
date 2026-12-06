@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import alarm, brain, improve, smart, kitchen, lights, market, reminders, routines, school, voice
+from . import alarm, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, school, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -296,6 +296,41 @@ DECLARATIONS = [
      "Training, beste/schlechteste Tage. Daraus Muster erklären."},
     {"name": "mood_question_toggle", "description": "Abendliche Stimmungsfrage an/aus.",
      "parameters": _obj({"on": B}, ["on"])},
+    {"name": "run_python", "description": "Echten Python-Code ausführen lassen (Statistik, Gleichungssysteme, "
+     "Simulationen, Tabellen, Diagramme aus gegebenen Zahlen). Aufgabe genau beschreiben, inkl. aller Daten.",
+     "parameters": _obj({"task": S}, ["task"])},
+    {"name": "make_chart", "description": "Diagramm aus MEINEN Daten als Bild schicken.",
+     "parameters": _obj({"what": {**S, "enum": ["noten", "stimmung", "training", "gewohnheiten"]},
+                         "subject": {**S, "description": "bei noten optional ein Fach"}, "days": I}, ["what"])},
+    {"name": "create_image", "description": "Ein neues Bild erzeugen (KI-Bild) und schicken.",
+     "parameters": _obj({"prompt": {**S, "description": "genaue Bildbeschreibung, gern auf Englisch"}}, ["prompt"])},
+    {"name": "set_tutor_mode", "description": "Lernmodus (sokratisch: Tipps statt Lösungen) an/aus.",
+     "parameters": _obj({"on": B}, ["on"])},
+    {"name": "make_flashcards", "description": "Karteikarten erstellen – aus einem Text, einem Thema oder einem "
+     "archivierten Dokument (doc_id).", "parameters": _obj({"deck": {**S, "description": "z. B. 'Bio Mitose'"},
+                                                             "text": S, "topic": S, "doc_id": I, "count": I}, ["deck"])},
+    {"name": "next_flashcard", "description": "Nächste fällige Karteikarte holen (Frage stellen, Antwort abwarten).",
+     "parameters": _obj({"deck": S})},
+    {"name": "grade_flashcard", "description": "Meine Antwort auf eine Karteikarte bewerten.",
+     "parameters": _obj({"card_id": I, "correct": B}, ["card_id", "correct"])},
+    {"name": "list_flashcard_decks", "description": "Karteikarten-Stapel mit fälligen Karten anzeigen."},
+    {"name": "create_mock_exam", "description": "Probeklausur erstellen (nutzt meine archivierten Arbeitsblätter).",
+     "parameters": _obj({"subject": S, "topic": S, "minutes": I}, ["subject", "topic"])},
+    {"name": "grade_mock_exam", "description": "Meine Lösungen der letzten Probeklausur korrigieren und benoten.",
+     "parameters": _obj({"answers": S}, ["answers"])},
+    {"name": "add_goal", "description": "Neues Ziel anlegen; erstellt einen Etappenplan.",
+     "parameters": _obj({"title": S, "deadline": {**S, "description": "YYYY-MM-DD optional"}}, ["title"])},
+    {"name": "goal_checkin", "description": "Fortschritt zu einem Ziel eintragen.",
+     "parameters": _obj({"goal_id": I, "note": S}, ["goal_id", "note"])},
+    {"name": "list_goals", "description": "Meine Ziele mit Plan und letztem Fortschritt."},
+    {"name": "close_goal", "description": "Ziel erreicht/abbrechen.", "parameters": _obj({"goal_id": I}, ["goal_id"])},
+    {"name": "week_review", "description": "Wochenrückblick jetzt erstellen."},
+    {"name": "set_ai_model", "description": "KI-Modell für den Chat: gratis (Gemini Flash), pro (Gemini Pro, "
+     "kleines Gratis-Limit), claude (Claude, braucht ANTHROPIC_API_KEY + Guthaben).",
+     "parameters": _obj({"model": {**S, "enum": ["gratis", "pro", "claude"]}}, ["model"])},
+    {"name": "self_check_toggle", "description": "Selbstkontrolle (zweiter Prüfblick bei Fakten/Zahlen) an/aus.",
+     "parameters": _obj({"on": B}, ["on"])},
+    {"name": "start_call", "description": "Link für ein Live-Sprachgespräch (wie Telefonieren) schicken."},
     {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
      "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},
 ]
@@ -857,7 +892,11 @@ class ToolRunner:
         return {"ok": True, "wann": f"{due:%d.%m. %H:%M}"}
 
     async def t_log_mood(self, score: int, note: str | None = None) -> dict:
-        return smart.log_mood(self.svc, score, note)
+        res = smart.log_mood(self.svc, score, note)
+        warn = coach.mood_warning(self.svc)
+        if warn:
+            res["fuersorge"] = warn + " (Diesen Gedanken behutsam in deine Antwort einbauen.)"
+        return res
 
     async def t_mood_insights(self) -> dict:
         return smart.mood_insights(self.svc)
@@ -865,6 +904,105 @@ class ToolRunner:
     async def t_mood_question_toggle(self, on: bool) -> dict:
         self.svc.store.set("mood_on", bool(on))
         return {"ok": True, "stimmungsfrage": bool(on)}
+
+    async def _photo(self, data: bytes, caption: str) -> bool:
+        if hasattr(self.svc.wa, "send_photo_bytes"):
+            return await self.svc.wa.send_photo_bytes(data, caption)
+        return False
+
+    async def t_run_python(self, task: str) -> dict:
+        res = await self.svc.llm.run_code(task + "\n\nRechne mit Python. Bei Diagrammen matplotlib verwenden.")
+        sent = 0
+        for img in res["images"][:3]:
+            sent += await self._photo(img, "📈 Ergebnis")
+        return {"ergebnis": res["text"][:4000], "ausgabe": [o[:2000] for o in res["output"]],
+                "bilder_geschickt": sent}
+
+    async def t_make_chart(self, what: str, subject: str | None = None, days: int | None = None) -> dict:
+        png = coach.chart_png(self.svc, what, subject, int(days or 60))
+        if png is None:
+            return {"error": f"Noch keine Daten für '{what}' vorhanden."}
+        ok = await self._photo(png, f"📈 {what.capitalize()}" + (f" – {subject}" if subject else ""))
+        return {"ok": ok, "hinweis": "Diagramm ist im Chat – kurz kommentieren, was man sieht."}
+
+    async def t_create_image(self, prompt: str) -> dict:
+        try:
+            img, text = await self.svc.llm.make_image(prompt)
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"Bild-Erstellung gerade nicht möglich ({e}). Das Bildmodell hat evtl. kein "
+                             "Gratis-Kontingent."}
+        if not img:
+            return {"error": "Kein Bild erhalten." + (f" Modell sagt: {text}" if text else "")}
+        ok = await self._photo(img, "🎨")
+        return {"ok": ok, "hinweis": "Bild ist im Chat – nur kurz kommentieren."}
+
+    async def t_set_tutor_mode(self, on: bool) -> dict:
+        self.svc.store.set("tutor_mode", bool(on))
+        return {"ok": True, "lernmodus": bool(on)}
+
+    async def t_make_flashcards(self, deck: str, text: str | None = None, topic: str | None = None,
+                                doc_id: int | None = None, count: int | None = None) -> dict:
+        material = text or ""
+        if doc_id:
+            material += "\n" + ((smart.get_document(self.svc, doc_id) or {}).get("text") or "")
+        if topic and not material.strip():
+            docs = smart.search_documents(self.svc, topic)
+            material = "\n\n".join((smart.get_document(self.svc, d["id"]) or {}).get("text", "") for d in docs[:3])
+            material = material or f"Thema: {topic} (Schulstoff, Lehrplan)"
+        if not material.strip():
+            return {"error": "Gib mir Text, ein Thema oder ein Dokument."}
+        return await coach.make_flashcards(self.svc, deck, material, int(count or 12))
+
+    async def t_next_flashcard(self, deck: str | None = None) -> dict:
+        return coach.next_card(self.svc, deck)
+
+    async def t_grade_flashcard(self, card_id: int, correct: bool) -> dict:
+        return coach.grade_card(self.svc, card_id, bool(correct))
+
+    async def t_list_flashcard_decks(self) -> dict:
+        return {"stapel": coach.decks(self.svc)}
+
+    async def t_create_mock_exam(self, subject: str, topic: str, minutes: int | None = None) -> dict:
+        return await coach.create_mock_exam(self.svc, subject, topic, int(minutes or 45))
+
+    async def t_grade_mock_exam(self, answers: str) -> dict:
+        return await coach.grade_mock_exam(self.svc, answers)
+
+    async def t_add_goal(self, title: str, deadline: str | None = None) -> dict:
+        return await coach.add_goal(self.svc, title, deadline)
+
+    async def t_goal_checkin(self, goal_id: int, note: str) -> dict:
+        return coach.goal_checkin(self.svc, goal_id, note)
+
+    async def t_list_goals(self) -> dict:
+        return {"ziele": coach.list_goals(self.svc)}
+
+    async def t_close_goal(self, goal_id: int) -> dict:
+        return coach.close_goal(self.svc, goal_id)
+
+    async def t_week_review(self) -> dict:
+        return {"rueckblick": await coach.week_review(self.svc)}
+
+    async def t_set_ai_model(self, model: str) -> dict:
+        if model == "claude" and not self.svc.settings.anthropic_api_key:
+            return {"error": "Für Claude fehlt der Schlüssel. Auf dem Server: ./deploy/einrichten.sh claude "
+                             "(braucht Guthaben auf platform.claude.com)."}
+        self.svc.store.set("ai_model", model)
+        names = {"gratis": "Gemini Flash (gratis)", "pro": "Gemini Pro (stärker, kleines Gratis-Limit – sonst "
+                 "automatisch Flash)", "claude": f"Claude ({self.svc.settings.claude_model}) – kostet Guthaben, "
+                 "bei Problemen automatisch Gemini"}
+        return {"ok": True, "modell": names.get(model, model)}
+
+    async def t_self_check_toggle(self, on: bool) -> dict:
+        self.svc.store.set("self_check", bool(on))
+        return {"ok": True, "selbstkontrolle": bool(on)}
+
+    async def t_start_call(self) -> dict:
+        s = self.svc.settings
+        if not s.focus_token:
+            return {"error": "Für Anrufe fehlt FOCUS_TOKEN (wird mit einrichten.sh angelegt)."}
+        return {"link": f"{s.base_url}/anruf?token={s.focus_token}",
+                "hinweis": "Link schicken: im Safari öffnen, Mikrofon erlauben, auf den Knopf tippen. Nicht teilen!"}
 
     async def t_auto_learn(self, on: bool) -> dict:
         self.svc.store.set("auto_learn", bool(on))

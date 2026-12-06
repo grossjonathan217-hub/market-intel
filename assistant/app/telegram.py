@@ -144,6 +144,17 @@ class Telegram:
         ok, _ = await self.call("sendPhoto", {"chat_id": chat, "photo": url, "caption": caption[:1000]})
         return ok
 
+    async def send_photo_bytes(self, data: bytes, caption: str = "", filename: str = "bild.png") -> bool:
+        chat = self.owner_chat_id
+        if chat is None or not self.s.telegram_token:
+            return False
+        r = await self.client.post(f"{self._api}/sendPhoto", data={"chat_id": str(chat), "caption": caption[:1000]},
+                                   files={"photo": (filename, data, "image/png")}, timeout=60)
+        if r.status_code >= 400:
+            log.error("Telegram-Fehler bei sendPhoto (%s): %s", r.status_code, r.text[:300])
+            return False
+        return True
+
     async def chat_action(self, action: str) -> None:
         chat = self.owner_chat_id
         if chat is not None:

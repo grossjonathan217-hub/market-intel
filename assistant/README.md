@@ -296,3 +296,16 @@ Funktionen), `app/jobs.py` (Zeitplan), `app/kitchen.py` (Küchendienst), `app/in
 - **Text-Korrektur** – Fehler mit Begründung, Stil-Tipps, verbesserte Fassung.
 - **Rückfragen** – fragt nach Prüfungen/Terminen abends (18:30), wie es lief; auch für Dinge, die du im Chat erzählst.
 - **Tagesstimmung** – im Abendcheck „Wie war dein Tag (1–10)?“; „Wann geht's mir am besten?“ wertet Muster aus.
+
+## 12. Coach, Lernen & Profi-KI
+- **Selbstkontrolle** – Antworten mit Zahlen/Fakten/Terminen prüft ein zweiter Durchgang (aus: „Selbstkontrolle aus“).
+- **Python & Diagramme** – „Löse das Gleichungssystem …“ (echtes Python bei Google), „Zeig meine Noten/Stimmung als Diagramm“.
+- **Bilder erstellen** – „Mach ein Bild von …“ (Google-Bildmodell; braucht evtl. Abrechnung bei Google).
+- **Lernmodus** – „Lernmodus an“: Tipps statt fertiger Lösungen.
+- **Karteikarten** – „Mach Karteikarten zu …“ / „Karten abfragen“; Wiederholung nach Lernkurve, Erinnerung um 16:30.
+- **Probeklausur** – „Probeklausur Mathe Brüche“, danach Lösungen (Text/Foto) schicken → Korrektur + Note.
+- **Hausaufgaben-Check** – Foto der Lösung schicken.
+- **Wochenrückblick** sonntags 17:30, **Ziele-Coach** („Mein Ziel ist …“), **Stimmungs-Frühwarnung**.
+- **Knöpfe** – unter passenden Nachrichten und bei To-do-Erinnerungen.
+- **Anruf** – „Ruf mich an“ → Link öffnen → live sprechen (Gemini Live). Das Gespräch landet im Chat-Gedächtnis.
+- **KI-Modell** – „Nutze Claude“ / „stärkeres Modell“ / „zurück zu gratis“. Claude braucht `./deploy/einrichten.sh claude` und Guthaben auf platform.claude.com; ohne Guthaben übernimmt automatisch Gemini.
