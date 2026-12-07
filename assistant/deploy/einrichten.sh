@@ -145,7 +145,19 @@ section_icloud() {
 section_gmail() {
   echo; echo "━━ Gmail ━━"
   ask GMAIL_USER "Gmail-Adresse"
-  ask GMAIL_APP_PASSWORD "Google-App-Passwort (16 Zeichen, ohne Leerzeichen)" "myaccount.google.com/apppasswords"
+  ask GMAIL_APP_PASSWORD "Google-App-Passwort (16 Zeichen – Leerzeichen sind egal)" "myaccount.google.com/apppasswords"
+  local user pw rc
+  user="$(get GMAIL_USER)"; pw="$(get GMAIL_APP_PASSWORD)"
+  [ -n "$user" ] && [ -n "$pw" ] || return 0
+  if [ "$pw" != "${pw// /}" ]; then pw="${pw// /}"; set_kv GMAIL_APP_PASSWORD "$pw"; fi
+  echo "  App-Passwort: ${#pw} Zeichen (richtig sind 16)"
+  rc=0
+  curl -s -m 20 --url "imaps://imap.gmail.com/INBOX" --user "$user:$pw" -X "EXAMINE INBOX" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0)  echo "  ✅ Gmail akzeptiert die Anmeldung (Lesen + Senden mit Bestätigung)" ;;
+    67) echo "  ❌ Gmail lehnt ab – Adresse oder App-Passwort falsch (normales Passwort geht NICHT). Nochmal: einrichten.sh gmail" ;;
+    *)  echo "  ⚠️ Konnte Gmail gerade nicht testen (Code $rc) – der Bot prüft es mit /status" ;;
+  esac
 }
 
 section_govee() {
