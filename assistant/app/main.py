@@ -11,7 +11,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from . import (agent, alarm, files, homework, improve, webapp, kitchen, lights, live, reminders, screentime, smart,
+from . import (agent, alarm, errors, files, homework, improve, webapp, kitchen, lights, live, reminders, screentime, smart,
                voice)
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
@@ -150,6 +150,8 @@ class Assistant:
             return shortcut_links(svc)
         if cmd in ("/verbesserungen", "verbesserungen"):
             return improve.developer_list(svc)
+        if cmd in ("/fehler", "fehler"):
+            return errors.format_list(svc)
         now = svc.now()
         if text and not attachments:
             # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
@@ -173,9 +175,9 @@ class Assistant:
         except GeminiBusy:
             log.warning("Gemini überlastet")
             return BUSY
-        except Exception as e:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             log.exception("Gemini-Fehler")
-            return f"⚠️ Da ist etwas schiefgelaufen: {e}"
+            return errors.FRIENDLY
         return reply
 
     async def _media(self, msg: dict) -> tuple[str | None, list[dict], bool, str | None]:
@@ -185,14 +187,15 @@ class Assistant:
             return msg.get("text"), [], False, None
         try:
             data = await svc.wa.download(msg["file_id"])
-        except Exception as e:  # noqa: BLE001
-            return None, [], False, f"⚠️ Konnte die Datei nicht laden: {e}"
+        except Exception:  # noqa: BLE001
+            log.exception("Datei-Download fehlgeschlagen")
+            return None, [], False, "⚠️ Die Datei konnte nicht geladen werden – einen Moment, wir arbeiten schon daran."
         if kind == "voice":
             try:
                 spoken = await svc.llm.transcribe(data, msg.get("mime") or "audio/ogg")
-            except Exception as e:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 log.exception("Transkription fehlgeschlagen")
-                return None, [], True, f"⚠️ Konnte die Sprachnachricht nicht verstehen: {e}"
+                return None, [], True, errors.FRIENDLY
             if not spoken:
                 return None, [], True, "🎤 Ich habe leider nichts verstanden – sag's nochmal?"
             return "🎤 " + spoken, [], True, None
@@ -207,8 +210,9 @@ class Assistant:
                                      "Fotos, PDF, Word, PowerPoint, Excel, CSV, Text-/Code-Dateien, Audio und Video.")
         try:
             content = files.read_bytes(data, kind)
-        except Exception as e:  # noqa: BLE001
-            return None, [], False, f"⚠️ Konnte die Datei nicht lesen: {e}"
+        except Exception:  # noqa: BLE001
+            log.exception("Datei nicht lesbar")
+            return None, [], False, "⚠️ Die Datei konnte nicht gelesen werden – einen Moment, wir arbeiten schon daran."
         smart.ensure(svc)
         svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
                          (svc.now().isoformat(), name or "Datei", content[:30000]))
@@ -256,9 +260,9 @@ class Assistant:
             try:
                 audio, amime = await to_mp3(data, mime or "audio/mp4")
                 spoken = await svc.llm.transcribe(audio, amime)
-            except Exception as e:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 log.exception("App-Sprachnachricht nicht verstanden")
-                return {"reply": f"⚠️ Konnte die Sprachnachricht nicht verstehen: {e}", "buttons": []}
+                return {"reply": errors.FRIENDLY, "buttons": []}
             if not spoken:
                 return {"reply": "🎤 Ich habe leider nichts verstanden – sag's nochmal?", "buttons": []}
             text = "🎤 " + spoken
@@ -349,9 +353,9 @@ class Assistant:
                     reply = await svc.llm.chat(history, text, svc.now())
                 except GeminiBusy:
                     continue
-                except Exception as e:  # noqa: BLE001
+                except Exception:  # noqa: BLE001
                     log.exception("Gemini-Fehler beim Wiederholen")
-                    reply = f"⚠️ Da ist etwas schiefgelaufen: {e}"
+                    reply = errors.FRIENDLY
                 reply = await send_reply(svc, reply)
                 if voice.wants_voice(svc, was_voice):
                     await voice.send_spoken(svc, reply)
@@ -461,6 +465,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     if not isinstance(svc.wa, webapp.TeeMessenger):
         svc.wa = webapp.TeeMessenger(svc.wa, svc)
     assistant = Assistant(svc)
+    errors.install(svc)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -491,6 +496,11 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     app.state.assistant = assistant
 
     limiter = RateLimiter()
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception):
+        errors.record(svc, f"HTTP {request.method} {request.url.path}", exc)
+        return JSONResponse({"detail": errors.FRIENDLY}, status_code=500)
 
     @app.middleware("http")
     async def protect(request: Request, call_next):

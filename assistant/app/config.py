@@ -57,6 +57,10 @@ class Settings:
     gemini_tts_model: str = field(default_factory=lambda: _env("GEMINI_TTS_MODEL", "gemini-3.1-flash-tts-preview"))
     gemini_tts_voice: str = field(default_factory=lambda: _env("GEMINI_TTS_VOICE", "Kore"))
 
+    # Fehler automatisch als GitHub-Issue an den Entwickler melden (optional)
+    github_token: str = field(default_factory=lambda: _env("GITHUB_TOKEN"))
+    github_repo: str = field(default_factory=lambda: _env("GITHUB_REPO", "grossjonathan217-hub/market-intel"))
+
     # iCloud-Kalender (CalDAV, app-spezifisches Passwort)
     icloud_user: str = field(default_factory=lambda: _env("ICLOUD_USER"))
     icloud_app_password: str = field(default_factory=lambda: _env("ICLOUD_APP_PASSWORD"))

@@ -124,6 +124,22 @@ section_claude() {
   else echo "  ❌ Schlüssel abgelehnt (Code $code) – bitte neu kopieren und einrichten.sh claude wiederholen"; fi
 }
 
+section_github() {
+  echo; echo "━━ Fehler automatisch an den Entwickler melden (GitHub) ━━"
+  echo "  Der Bot legt jeden neuen Fehler als Issue im Projekt an; Claude behebt ihn, das Auto-Update spielt es ein."
+  echo "  Token anlegen: github.com → Profilbild → Settings → Developer settings → Personal access tokens →"
+  echo "  Fine-grained tokens → Generate new token · Repository access: Only select → market-intel ·"
+  echo "  Permissions → Issues: Read and write (sonst nichts) · Generate → Token kopieren."
+  ask GITHUB_TOKEN "GitHub-Token (nur Issues)" "beginnt mit github_pat_"
+  local tok repo code
+  tok="$(get GITHUB_TOKEN)"; repo="$(get GITHUB_REPO)"; repo="${repo:-grossjonathan217-hub/market-intel}"
+  [ -n "$tok" ] || return 0
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H "Authorization: Bearer $tok" \
+    "https://api.github.com/repos/$repo/issues?per_page=1" || true)"
+  if [ "$code" = "200" ]; then echo "  ✅ GitHub akzeptiert den Token – Fehler werden ab jetzt automatisch gemeldet"
+  else echo "  ❌ Token abgelehnt (Code $code) – Rechte prüfen (Issues: Read and write für market-intel)"; fi
+}
+
 section_icloud() {
   echo; echo "━━ iCloud-Kalender ━━"
   ask ICLOUD_USER "Apple-ID (E-Mail)"
@@ -365,17 +381,17 @@ ALL="server telegram gemini icloud gmail govee untis bus wetter"
 if [ $# -gt 0 ]; then
   for s in "$@"; do
     if declare -F "section_$s" >/dev/null; then "section_$s"
-    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus|wetter|autoupdate|claude)"; fi
+    else echo "⚠️  Unbekannter Bereich übersprungen (nur server|telegram|whatsapp|gemini|icloud|gmail|govee|untis|bus|wetter|autoupdate|claude|github)"; fi
   done
 else
   echo "Was möchtest du einrichten?"
   echo "  1) alles nacheinander   2) Telegram   3) Gemini   4) iCloud   5) Gmail"
-  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp   11) Wetter   12) Auto-Updates   13) Claude-KI"
+  echo "  6) Govee   7) Untis   8) Bus/Bahn   9) Server/Adresse   10) WhatsApp   11) Wetter   12) Auto-Updates   13) Claude-KI   14) Fehler-Meldung"
   read -r -p "> " choice </dev/tty
   case "$choice" in
     1) for s in $ALL; do "section_$s"; done ;;
     2) section_telegram ;; 3) section_gemini ;; 4) section_icloud ;; 5) section_gmail ;;
-    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;; 11) section_wetter ;; 12) section_autoupdate ;; 13) section_claude ;;
+    6) section_govee ;; 7) section_untis ;; 8) section_bus ;; 9) section_server ;; 10) section_whatsapp ;; 11) section_wetter ;; 12) section_autoupdate ;; 13) section_claude ;; 14) section_github ;;
     *) echo "Unbekannte Auswahl"; exit 1 ;;
   esac
 fi

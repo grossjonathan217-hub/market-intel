@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import (agent, alarm, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
+from . import (agent, alarm, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
                voice)
 from .integrations import news
 from .integrations.icloud_calendar import format_event
@@ -242,6 +242,7 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     sch.add_job(send_job(coach.week_review), CronTrigger(day_of_week="sun", hour=17, minute=30, timezone=tz),
                 id="week_review", **common)
     sch.add_job(smart.job_event_followups, CronTrigger(hour=18, minute=30, timezone=tz), id="followups", **common)
+    sch.add_job(errors.job_report, CronTrigger(minute="*/5", timezone=tz), id="error_report", **common)
     sch.add_job(job_backup, CronTrigger(hour=3, minute=40, timezone=tz), id="backup", **common)
     sch.add_job(brain.job_learn, CronTrigger(hour=23, minute=40, timezone=tz), id="learn", **common)
     sch.add_job(routines.job_health, CronTrigger(**at(s.health_check_time)), id="health", **common)
