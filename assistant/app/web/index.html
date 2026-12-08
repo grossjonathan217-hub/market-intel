@@ -540,7 +540,7 @@ async function renderToday(d, td){
   }
   const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
   if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
-  if (rest.length) h += `<div class="sec">To-dos heute</div><div class="group">${rest.map(todoRow).join("")}</div>`;
+  h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
   el.innerHTML = h;
 }
@@ -743,7 +743,7 @@ async function renderTodos(){
   let d; try { d = await api("/app/api/todos"); } catch(_){ return; }
   let h = backBtn() + `<div class="tip">💬 To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
   h += `<div class="group"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
-  if (d.today.length) h += `<div class="sec">Heute</div><div class="group">${d.today.map(todoRow).join("")}</div>`;
+  h += `<div class="sec">Heute</div><div class="group">${d.today.length ? d.today.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (d.today.length) h += `<p class="foot">Nicht Erledigtes rutscht automatisch auf den nächsten Tag. Zum Löschen nach links wischen.</p>`;
   if (d.later.length) h += `<details class="guide" style="margin-top:22px"><summary><span>Geplant</span><span class="r"><span class="pill">${d.later.length}</span></span></summary><div class="body" style="padding:0">${d.later.map(todoRow).join("")}</div></details>`;
   for (const day of d.history) h += `<div class="sec">${day===d.history[0]?"Verlauf · ":""}${esc(dayName(day.day))}</div><div class="group">${day.items.map(todoRow).join("")}</div>`;
