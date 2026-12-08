@@ -64,6 +64,32 @@ irgendwelche Daten zwischen Konten sichtbar werden.
 - **Fehlermeldungen** an GitHub enthalten keine persönlichen Inhalte (sie werden
   vorher bereinigt).
 
+## Funktionen selbst freischalten (Einrichtung)
+
+Neue Konten haben in der App unter **Einrichtung** eine eigene Seite. Für jede
+Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
+
+| Funktion | Was man braucht | Wie |
+|---|---|---|
+| Wecker, Bildschirmzeit, Siri | iPhone-Kurzbefehl | Eigener, geheimer Link. Im Konto des Besitzers liegt nur sein Hash (`app_tokens`). Der Link funktioniert nur für diese drei Funktionen und nur, solange sie freigeschaltet sind. |
+| Wohnort (Wetter & Bahn) | Ort, optional Haltestelle | Wird über die Wetter-Geocodierung geprüft. |
+| Kalender (iCloud) | Apple-ID und App-spezifisches Passwort | Die Verbindung wird vor dem Speichern getestet. |
+| E-Mails (Gmail) | Gmail-Adresse und App-Passwort | Die Verbindung wird vor dem Speichern getestet. |
+| Stundenplan (WebUntis) | Server, Schule, Benutzer, Passwort | Die Verbindung wird vor dem Speichern getestet. |
+
+- Passwörter werden mit Fernet verschlüsselt im eigenen Tresor gespeichert. Der
+  Schlüssel `vault.key` liegt nur im Server-Ordner, nicht im Tresor. Die App
+  zeigt Passwörter nie wieder an.
+- Falsche Zugangsdaten werden gar nicht erst gespeichert.
+- Ausschalten löscht die Zugangsdaten sofort. Ist keine Kurzbefehl-Funktion mehr
+  an, wird auch der Link ungültig. Über „Neuer Link“ macht man den alten Link
+  ungültig.
+- Der Assistent bekommt die passenden Werkzeuge erst nach dem Freischalten
+  (`guest_denied`). Er weist auf die Einrichtung hin und fragt nie nach
+  Passwörtern im Chat.
+- Persönliche Einstellungen des Besitzers erben Gäste nicht, also weder
+  Haltestellen noch Telegram- oder WhatsApp-Daten.
+
 ## Administrator (nur Besitzer)
 
 - In der App unter Einstellungen → **Administrator**. Gäste haben dieses Fach nicht

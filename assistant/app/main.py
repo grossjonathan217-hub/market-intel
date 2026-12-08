@@ -615,6 +615,21 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         if shortcut:  # merken, dass der iPhone-Kurzbefehl funktioniert (für /status)
             svc.store.set(f"shortcut_seen:{shortcut}", svc.now().isoformat(timespec="minutes"))
 
+    def _auth(token: str, shortcut: str):
+        """Kurzbefehl-Link: Besitzer-Token ODER der eigene Link eines App-Kontos (nur Wecker, Bildschirmzeit, Siri,
+        und nur, wenn das Konto die Funktion freigeschaltet hat). Gibt (Dienste, Assistent) DIESES Kontos zurück."""
+        if svc.settings.focus_token and token and hmac.compare_digest(token, svc.settings.focus_token):
+            _check_token(token, shortcut)
+            return svc, assistant
+        from .tenants import SHORTCUT_FEATURES, enabled
+        uid = webapp.token_user(svc, token) if svc.tenants is not None else None
+        if uid and shortcut in SHORTCUT_FEATURES:
+            gsvc, gassistant = svc.tenants.get(uid)
+            if gsvc.guest and SHORTCUT_FEATURES[shortcut] in enabled(gsvc):
+                gsvc.store.set(f"shortcut_seen:{shortcut}", gsvc.now().isoformat(timespec="minutes"))
+                return gsvc, gassistant
+        raise HTTPException(403, "Falscher Token")
+
     @app.get("/api/focus")
     async def focus(token: str = ""):
         _check_token(token)
@@ -660,9 +675,11 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     @app.api_route("/api/ask", methods=["GET", "POST"], response_class=PlainTextResponse)
     async def siri_ask(request: Request, token: str = "", q: str = ""):
         """Für den Siri-Kurzbefehl „Assistent“: Frage rein, vorlesbare Antwort raus."""
-        _check_token(token, "siri")
+        asvc, asst = _auth(token, "siri")
         text = q or (await _body_text(request) if request.method == "POST" else "")
-        return await assistant.ask(text)
+        if asvc.guest and not svc.tenants.allow_message(asvc):
+            return "Für heute ist dein Nachrichten-Limit erreicht – morgen geht's weiter."
+        return await asst.ask(text)
 
     @app.post("/api/notes", response_class=PlainTextResponse)
     async def notes_sync(request: Request, background: BackgroundTasks, token: str = ""):
@@ -678,15 +695,15 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     @app.get("/api/alarm", response_class=PlainTextResponse)
     async def alarm_time(token: str = ""):
         """Für den Kurzbefehl „Wecker-Sync“: nächste Weckzeit als 'HH:MM' oder 'aus'."""
-        _check_token(token, "wecker")
-        nxt = await alarm.next_alarm(svc)
+        asvc, _ = _auth(token, "wecker")
+        nxt = await alarm.next_alarm(asvc)
         return f"{nxt[0]:%H:%M}" if nxt else "aus"
 
     @app.api_route("/api/screen", methods=["GET", "POST"], response_class=PlainTextResponse)
     async def screen_event(token: str = "", app: str = "", e: str = "auf"):
         """Für die Bildschirmzeit-Automationen: App geöffnet (e=auf) oder geschlossen (e=zu)."""
-        _check_token(token, "screen")
-        return screentime.event(svc, app, "open" if e.lower() in ("auf", "open", "an", "start") else "close")
+        asvc, _ = _auth(token, "screen")
+        return screentime.event(asvc, app, "open" if e.lower() in ("auf", "open", "an", "start") else "close")
 
     @app.get("/p/{slug}")
     async def own_page(slug: str):

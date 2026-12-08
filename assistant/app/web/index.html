@@ -316,7 +316,7 @@ function applyTab3(t){
   document.querySelector('#tabs [data-v="todos"]').classList.toggle("hidden", t!=="todos");
   if ((t==="todos" && current==="light") || (t!=="todos" && current==="todos")) current = "";
 }
-let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false;
+let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false, myFeatures = [];
 
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -481,7 +481,7 @@ async function loadToday(){
   if (!el.innerHTML) el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
   let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
   let h = `<div class="sec">Überblick</div><div class="group">`;
-  if (!isGuest) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
+  if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   let td = {today:[]}; try { td = await api("/app/api/todos"); } catch(_){}
   const open = td.today.filter(t=>!t.done).length;
   const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
@@ -783,12 +783,78 @@ const GUIDES = [
     `<div class="tip">Oberer Link = <b>geöffnet</b>. Ohne eigene Einstellung schreibt dir dein Assistent nach 30 Minuten am Stück. Ändern oder entfernen geht jederzeit im Chat („TikTok-Limit weg“).</div>`; }},
 ];
 function ago(iso){ if(!iso) return null; const d=(Date.now()-new Date(iso))/864e5; return d<1?"heute":d<2?"gestern":`vor ${Math.floor(d)} Tagen`; }
+/* Eigene Konten: Funktionen selbst freischalten (Zugangsdaten nur verschlüsselt im eigenen Tresor) */
+const PRIV = `<div class="tip">🔒 Deine Zugangsdaten werden geprüft und <b>verschlüsselt nur in deinem Konto</b> gespeichert. Niemand sonst sieht sie. Ausschalten löscht sie sofort.</div>`;
+const FEAT = [
+ {key:"wecker", title:"⏰ Wecker", short:true, about:"Dein Assistent stellt deinen iPhone-Wecker, z. B. „Weck mich morgen um 6:30“. Dazu legst du einmal einen Kurzbefehl an."},
+ {key:"screen", title:"📱 Bildschirmzeit", short:true, about:"Dein Assistent merkt, wenn du zu lange auf TikTok & Co. bist, und erinnert dich an deine To-dos. Limits stellst du im Chat ein."},
+ {key:"siri", title:"🗣️ Siri „Assistent“", short:true, about:"Frag deinen Assistenten per Siri: „Hey Siri, Assistent“."},
+ {key:"wetter", title:"🌤️ Wohnort (Wetter & Bahn)", about:"Für Wetter-Infos und Bahnverbindungen ab deiner Haltestelle.",
+  fields:[["city","Wohnort (z. B. Köln)","text"],["stop","Haltestelle in der Nähe (optional)","text"]]},
+ {key:"kalender", title:"📅 Eigener Kalender (iCloud)", about:"Dein Assistent sieht deine Termine und trägt neue in deinen iPhone-Kalender ein.",
+  steps:["Öffne <b>appleid.apple.com</b> in Safari und melde dich an.","<b>Anmelden und Sicherheit</b> → <b>App-spezifische Passwörter</b> → <b>+</b>.","Name: <code>YPA</code> → das Passwort wird angezeigt (Form <code>abcd-efgh-ijkl-mnop</code>) → kopieren.","Hier unten deine Apple-ID und dieses Passwort einfügen. <b>Nicht</b> dein normales Apple-Passwort!"],
+  fields:[["user","Apple-ID (E-Mail)","email"],["password","App-spezifisches Passwort","password"],["calendar","Kalendername (optional, leer = erster)","text"]]},
+ {key:"email", title:"✉️ Eigene E-Mails (Gmail)", about:"Dein Assistent liest deine ungelesenen Mails, zeigt dir die wichtigen und schreibt Entwürfe. Er schickt nie selbst etwas ab.",
+  steps:["Öffne <b>myaccount.google.com</b> → <b>Sicherheit</b> → <b>Bestätigung in zwei Schritten</b> einschalten (falls noch aus).","Oben in der Suche <b>App-Passwörter</b> eingeben und öffnen.","Name: <code>YPA</code> → <b>Erstellen</b> → das 16-stellige Passwort kopieren.","Hier unten deine Gmail-Adresse und dieses App-Passwort einfügen."],
+  fields:[["user","Gmail-Adresse","email"],["password","App-Passwort (16 Zeichen)","password"]]},
+ {key:"stundenplan", title:"🏫 Stundenplan (WebUntis)", about:"Stundenplan, Vertretungen und Ausfälle auf „Heute“ und im Chat.",
+  steps:["Öffne <b>webuntis.com</b> in Safari und suche deine Schule.","Auf der Anmeldeseite steht oben die Adresse, z. B. <code>nessa.webuntis.com/WebUntis/?school=gym-musterstadt</code>.","<b>Server</b> = der Teil vor <code>/WebUntis</code> (z. B. <code>nessa.webuntis.com</code>), <b>Schule</b> = der Teil nach <code>school=</code>.","Dazu deinen normalen Untis-Benutzernamen und dein Passwort."],
+  fields:[["server","Server (z. B. nessa.webuntis.com)","text"],["school","Schule (z. B. gym-musterstadt)","text"],["user","Untis-Benutzername","text"],["password","Untis-Passwort","password"]]},
+];
+function renderGuestSetup(s){
+  const app = GUIDES.find(x=>x.key==="app");
+  let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Schalte hier frei, was dein Assistent für dich tun soll. Alles bleibt in deinem privaten Konto.</p>`;
+  const isDone = app.done();
+  h += `<details class="guide"><summary><span>${app.title}</span><span class="r">${isDone?`<span class="pill ok">✓ an</span>`:`<span class="pill">offen</span>`}</span></summary><div class="body">${isDone ? app.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol>${app.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`}${app.extra(s)}</div></details>`;
+  h += `<div class="sec">Funktionen freischalten</div>`;
+  for (const f of FEAT){
+    const st = s.features[f.key] || {}, on = !!st.on;
+    h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${on?`<span class="pill ok">✓ an</span>`:`<span class="pill">aus</span>`}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
+    if (f.short){
+      if (!on) h += `<button class="btn small" onclick="setFeature('${f.key}', true)">Freischalten</button>`;
+      else {
+        const g = GUIDES.find(x=>x.key===f.key), link = s.links[f.key];
+        h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+        if (link) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${f.key}')">Link kopieren</button></div>${link.seen?`<div class="small muted">✓ Zuletzt benutzt: ${esc(ago(link.seen))}</div>`:""}`;
+        if (f.key === "screen" || f.key === "wecker") h += g.extra(s);
+        h += `<div class="warnbox">Dein Link ist <b>geheim</b>: kopieren ja, weiterschicken oder fotografieren nein.</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sec small" onclick="helpSetup('${f.key}')">💬 Hilfe im Chat</button><button class="btn sec small" onclick="newLink()">Neuer Link</button><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
+      }
+    } else if (on){
+      const info = f.key==="wetter" ? `${esc(st.city||"")}${st.stop?` · Haltestelle ${esc(st.stop)}`:""}`
+        : f.key==="kalender" ? `${esc(st.user||"")}${st.calendars?`<br><span class="small muted">Kalender: ${esc(st.calendars)}</span>`:""}`
+        : f.key==="stundenplan" ? `${esc(st.school||"")} · ${esc(st.user||"")}` : esc(st.user||"");
+      h += `<div class="tip">✅ Verbunden: ${info}</div><div class="row" style="gap:8px;margin-top:6px"><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
+    } else {
+      if (f.steps) h += `<ol>${f.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+      h += `<div class="group">${f.fields.map(([n,ph,t])=>`<div class="cell"><input class="field2" id="f-${f.key}-${n}" type="${t}" placeholder="${esc(ph)}" autocomplete="${t==="password"?"new-password":"off"}" autocapitalize="none" spellcheck="false"></div>`).join("")}</div>`;
+      if (f.fields.some(x=>x[2]==="password")) h += PRIV;
+      h += `<button class="btn small" style="margin-top:8px" onclick="setFeature('${f.key}', true, this)">Prüfen & freischalten</button>`;
+    }
+    h += `</div></details>`;
+  }
+  h += `<p class="foot">Hängst du irgendwo? Frag einfach im Chat, z. B. „Wie richte ich den Wecker ein?“. Passwörter aber nie in den Chat schreiben.</p>`;
+  return h;
+}
+window.setFeature = async (key, on, btn) => {
+  const f = FEAT.find(x=>x.key===key), body = {key, on};
+  if (on && f.fields) for (const [n] of f.fields) body[n] = $(`#f-${key}-${n}`).value;
+  if (!on && !confirm(`${strip(f.title).trim()} ausschalten?${f.fields && f.fields.some(x=>x[2]==="password") ? " Deine Zugangsdaten werden gelöscht." : ""}`)) return;
+  if (btn){ btn.disabled = true; btn.textContent = "Prüfe …"; }
+  try { await post("/app/api/features", body); toast(on ? "Freigeschaltet ✓" : "Ausgeschaltet");
+    myFeatures = on ? [...new Set([...myFeatures, key])] : myFeatures.filter(x=>x!==key);
+    await loadSetup(); const d = $("#feat-"+key); if (d) d.open = true; }
+  catch(e){ toast(e.message); if (btn){ btn.disabled = false; btn.textContent = "Prüfen & freischalten"; } }
+};
+window.newLink = async () => { if (!confirm("Neuen Link erzeugen? Der alte funktioniert dann nicht mehr – du musst ihn in deinen Kurzbefehlen ersetzen.")) return;
+  try { await post("/app/api/features/new-link"); toast("Neuer Link ✓"); loadSetup(); } catch(e){ toast(e.message); } };
 async function loadSetup(){
   const el = $("#setup");
   if (!setupCache) el.innerHTML = '<div class="card muted">Lade …</div>';
   try { setupCache = await api("/app/api/setup"); } catch(_){ return; }
   const s = setupCache;
   await checkPush();
+  if (s.guest){ el.innerHTML = renderGuestSetup(s); return; }
   let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
   for (const g of GUIDES.filter(x => !isGuest || x.always)){
     const link = s.links[g.key];
@@ -874,6 +940,7 @@ const GUEST_FEATURES = [
  ["🏫","orange","Lernen",["Lernpläne, Karteikarten und Vokabel-Abfrage","Probeklausuren","Noten eintragen und Durchschnitt ausrechnen"]],
  ["🧠","purple","Gedächtnis",["Merkt sich, was du ihm über dich erzählst","Lernt mit jedem Gespräch dazu","Alles bleibt in deinem privaten Konto"]],
  ["🎨","indigo","Kreatives",["Bilder erzeugen","PDFs, Präsentationen, Mindmaps und Diagramme erstellen"]],
+ ["🔓","teal","Zum Freischalten (Einrichtung)",["Wecker und Bildschirmzeit über iPhone-Kurzbefehle","Siri „Assistent“","Wetter und Bahnverbindungen ab deinem Wohnort","Dein eigener Kalender, deine E-Mails und dein Stundenplan"]],
 ];
 function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
 window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
@@ -1094,7 +1161,7 @@ window.logout = async () => { await post("/app/api/logout"); try { await caches.
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; document.body.classList.toggle("guest", isGuest);
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myFeatures = me.features || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();

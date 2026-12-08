@@ -149,3 +149,65 @@ def test_admin_overview_broadcast_remove(svc, settings):
     assert owner.post("/app/api/admin/remove", json={"id": uid}).json()["ok"]
     assert g.get("/app/api/me").status_code == 401
     assert owner.get("/app/api/admin").json()["count"] == 0
+
+
+def test_guest_unlocks_own_features(svc, settings, monkeypatch):
+    from app import webapp
+    from app.tenants import guest_denied
+    settings.public_base_url = "https://ypa.example"
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Anna")
+    b = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Ben")
+    tenants = svc.tenants
+    a_uid = a.get("/app/api/me").json()["user_id"]
+    asvc, _ = tenants.get(a_uid)
+    assert "set_alarm" in guest_denied(asvc) and "find_connections" not in guest_denied(asvc)
+
+    # Wecker freischalten → eigener Link, funktioniert nur für Anna
+    assert a.post("/app/api/features", json={"key": "wecker", "on": True}).json()["ok"]
+    st = a.get("/app/api/setup").json()
+    url = st["links"]["wecker"]["url"]
+    tok = url.split("token=")[1]
+    assert tok != settings.focus_token and st["features"]["wecker"]["on"]
+    asvc, _ = tenants.get(a_uid)
+    assert "set_alarm" not in guest_denied(asvc)
+    r = a.get("/api/alarm", params={"token": tok})
+    assert r.status_code == 200 and (r.text == "aus" or ":" in r.text)
+    # Der Gast-Link öffnet nichts vom Besitzer und keine anderen Funktionen
+    for path in ("/api/arrived", "/api/left", "/api/focus", "/api/focus/times", "/anruf"):
+        assert a.get(path, params={"token": tok}).status_code == 403, path
+    assert a.get("/api/screen", params={"token": tok, "app": "TikTok"}).status_code == 403  # nicht freigeschaltet
+    assert b.get("/app/api/setup").json()["links"] == {}                                      # Ben hat nichts davon
+
+    # Wohnort (Prüfung über die Wetter-Geocodierung)
+    async def fake_locate(self, city=None):
+        return {"lat": 50.9, "lon": 6.9, "name": "Köln"}
+    monkeypatch.setattr(webapp.Weather, "locate", fake_locate)
+    assert a.post("/app/api/features", json={"key": "wetter", "on": True, "city": "koeln"}).json()["ok"]
+    assert tenants.get(a_uid)[0].settings.home_city == "Köln"
+
+    # Falsche Zugangsdaten werden NICHT gespeichert, richtige nur verschlüsselt
+    async def bad(self, limit=10):
+        raise RuntimeError("login failed")
+    monkeypatch.setattr(webapp.Gmail, "unread", bad)
+    r = a.post("/app/api/features", json={"key": "email", "on": True, "user": "a@gmail.com", "password": "abcd efgh"})
+    assert r.status_code == 400 and "email" not in tenants.get(a_uid)[0].store.get("features")
+
+    async def good(self, limit=10):
+        return []
+    monkeypatch.setattr(webapp.Gmail, "unread", good)
+    assert a.post("/app/api/features", json={"key": "email", "on": True, "user": "a@gmail.com",
+                                             "password": "abcd efgh ijkl mnop"}).json()["ok"]
+    asvc, _ = tenants.get(a_uid)
+    stored = asvc.store.get("features")["email"]
+    assert "abcdefghijklmnop" not in str(stored) and asvc.gmail.password == "abcdefghijklmnop"
+    assert "password" not in a.get("/app/api/setup").json()["features"]["email"]
+    assert not tenants.get(b.get("/app/api/me").json()["user_id"])[0].gmail.configured
+
+    # Ausschalten löscht Zugangsdaten und den Link
+    assert a.post("/app/api/features", json={"key": "email", "on": False}).json()["ok"]
+    assert not tenants.get(a_uid)[0].gmail.configured
+    assert a.post("/app/api/features", json={"key": "wecker", "on": False}).json()["ok"]
+    assert a.get("/api/alarm", params={"token": tok}).status_code == 403
+    # Besitzer kann hier nichts „freischalten“
+    assert owner.post("/app/api/features", json={"key": "wecker", "on": True}).status_code == 400

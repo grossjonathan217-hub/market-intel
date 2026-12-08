@@ -234,15 +234,24 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
 
 
 GUEST_NOTE = (
-    "WICHTIG – eigenes App-Konto: Mit diesem Nutzer sind KEINE Dienste verbunden (kein Kalender, keine E-Mails, kein "
-    "Stundenplan, kein Licht, kein Telegram, keine Wecker-/Kurzbefehle). Biete diese Funktionen nicht an und behaupte "
-    "nie, du hättest so etwas erledigt. Was geht: Chat, Wissen und Recherche, To-dos, Erinnerungen (kommen als "
-    "Mitteilung in der App), Notizen, Listen, Lernhilfen, Noten, Gewohnheiten, Ziele, Gedächtnis, Dateien und Bilder. "
-    "Du kennst nur, was dieser Nutzer dir selbst erzählt – über andere Nutzer weißt du nichts.")
+    "WICHTIG – eigenes App-Konto: Dieser Nutzer hat ein eigenes, privates Konto. Dienste des Server-Besitzers (Licht, "
+    "Telegram, dessen Kalender/E-Mails …) gibt es hier nie. Was immer geht: Chat, Wissen und Recherche, To-dos, "
+    "Erinnerungen (kommen als Mitteilung in der App), Notizen, Listen, Lernhilfen, Noten, Gewohnheiten, Ziele, "
+    "Gedächtnis, Dateien, Bilder und Bahnverbindungen. Du kennst nur, was dieser Nutzer dir selbst erzählt – über "
+    "andere Nutzer weißt du nichts.\n"
+    "Selbst freigeschaltet hat er: {on}.\n"
+    "Noch nicht freigeschaltet: {off}. Fragt er danach, behaupte nie, es erledigt zu haben, sondern sag ihm, dass er es "
+    "in der App unter „Einrichtung“ → „Funktionen freischalten“ selbst einrichten kann (mit Anleitung). Zugangsdaten "
+    "oder Passwörter soll er NIE in den Chat schreiben, nur dort in die Felder.")
 
 
 def guest_block(svc) -> str:
-    return GUEST_NOTE if getattr(svc, "guest", False) else ""
+    if not getattr(svc, "guest", False):
+        return ""
+    from .tenants import FEATURES, enabled
+    on = enabled(svc)
+    names = lambda keys: ", ".join(FEATURES[k]["name"] for k in FEATURES if k in keys) or "nichts"  # noqa: E731
+    return GUEST_NOTE.format(on=names(on), off=names(set(FEATURES) - on))
 
 
 MEMORY_MAX = 150

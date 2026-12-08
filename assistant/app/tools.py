@@ -444,8 +444,9 @@ class ToolRunner:
     def declarations(self) -> list[dict]:
         """Gastkonten sehen nur Funktionen, die ohne die Dienste des Besitzers auskommen."""
         if getattr(self.svc, "guest", False):
-            from .tenants import GUEST_DENY
-            return [d for d in DECLARATIONS if d["name"] not in GUEST_DENY]
+            from .tenants import guest_denied
+            deny = guest_denied(self.svc)
+            return [d for d in DECLARATIONS if d["name"] not in deny]
         return DECLARATIONS
 
     async def calendar_names(self) -> list[str]:
@@ -474,10 +475,10 @@ class ToolRunner:
     async def run(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"t_{name}", None)
         if getattr(self.svc, "guest", False):
-            from .tenants import GUEST_DENY
-            if name in GUEST_DENY:
-                return {"error": "Diese Funktion gibt es in diesem Konto nicht (keine Verbindung zu Kalender, "
-                                 "E-Mail, Stundenplan, Licht usw.)."}
+            from .tenants import guest_denied
+            if name in guest_denied(self.svc):
+                return {"error": "Diese Funktion ist in diesem Konto (noch) nicht freigeschaltet. Freischalten geht "
+                                 "in der App unter „Einrichtung“ → „Funktionen freischalten“."}
         if fn is None:
             return {"error": f"Unbekannte Funktion {name}"}
         try:

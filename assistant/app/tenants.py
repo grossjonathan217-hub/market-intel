@@ -9,6 +9,9 @@ Aufbau
   Tresore geht – Daten können also technisch nicht zwischen Nutzern „durchrutschen“.
 - Weitere Nutzer bekommen keinen Zugriff auf die Dienste des Besitzers (Telegram, Gmail, iCloud, Untis, Licht,
   Kurzbefehl-Links). Funktionen, die solche Dienste brauchen oder Code auf dem Server ausführen, sind für sie aus.
+- Eigene Funktionen kann jeder Nutzer selbst freischalten (Einrichtung in der App): Wecker, Bildschirmzeit, Siri
+  (mit eigenem, geheimen Kurzbefehl-Link), Wetter, eigener Kalender, eigene E-Mails, eigener Stundenplan.
+  Zugangsdaten dazu liegen verschlüsselt NUR im eigenen Tresor.
 - Konto löschen entfernt den ganzen Ordner (Recht auf Löschung), Export liefert alle eigenen Daten.
 """
 from __future__ import annotations
@@ -20,6 +23,8 @@ import re
 import secrets
 import shutil
 from collections import OrderedDict
+
+from cryptography.fernet import Fernet, InvalidToken
 
 from .db import Store
 from .integrations.gmail import Gmail
@@ -48,6 +53,65 @@ GUEST_DENY = {
     "set_alarm", "alarm_off", "list_alarms", "set_alarm_preferences", "add_watch", "list_watchlist", "remove_watch",
     "get_market_report", "get_weather",
 }
+
+# Funktionen, die ein Nutzer selbst freischalten kann (Einrichtung → „Funktionen freischalten“)
+FEATURES: dict[str, dict] = {
+    "wecker": {"name": "Wecker", "tools": {"set_alarm", "alarm_off", "list_alarms", "set_alarm_preferences",
+                                           "plan_wakeup"}},
+    "screen": {"name": "Bildschirmzeit", "tools": {"set_screen_limit", "remove_screen_limit", "get_screen_time"}},
+    "siri": {"name": "Siri", "tools": set()},
+    "wetter": {"name": "Wohnort (Wetter & Bahn)", "tools": {"get_weather"}},
+    "kalender": {"name": "Kalender", "tools": {"get_calendar_events", "delete_calendar_event", "update_calendar_event",
+                                               "add_calendar_event", "find_free_time"}},
+    "email": {"name": "E-Mails", "tools": {"get_emails", "read_email", "draft_email"}},
+    "stundenplan": {"name": "Stundenplan", "tools": {"get_timetable", "add_homework", "get_homework"}},
+}
+ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen brauchen keine Zugangsdaten
+SECRET_FIELDS = {"password"}
+SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "siri": "siri"}  # Kurzbefehl-Schlüssel -> Funktion
+
+
+def features(svc: Services) -> dict:
+    return svc.store.get("features") or {}
+
+
+def enabled(svc: Services) -> set[str]:
+    return {k for k, v in features(svc).items() if v and k in FEATURES}
+
+
+def guest_denied(svc: Services) -> set[str]:
+    """Gesperrte Werkzeuge für dieses Gastkonto (alles des Besitzers, außer selbst freigeschalteten Funktionen)."""
+    allowed = set(ALWAYS_FOR_GUESTS)
+    for k in enabled(svc):
+        allowed |= FEATURES[k]["tools"]
+    return GUEST_DENY - allowed
+
+
+# --- Verschlüsselung der Zugangsdaten (Schlüssel liegt nur auf dem Server, nicht im Tresor) ---------------
+_fernet: dict[str, Fernet] = {}
+
+
+def _cipher(root_dir: str) -> Fernet:
+    if root_dir not in _fernet:
+        path = os.path.join(root_dir, "vault.key")
+        if not os.path.exists(path):
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(Fernet.generate_key())
+        with open(path, "rb") as f:
+            _fernet[root_dir] = Fernet(f.read().strip())
+    return _fernet[root_dir]
+
+
+def seal(root_dir: str, value: str) -> str:
+    return _cipher(root_dir).encrypt(value.encode()).decode()
+
+
+def unseal(root_dir: str, value: str) -> str:
+    try:
+        return _cipher(root_dir).decrypt(value.encode()).decode()
+    except (InvalidToken, ValueError):
+        return ""
 
 
 class GuestMessenger:
@@ -120,14 +184,28 @@ class Tenants:
         d = self.path(folder)
         os.makedirs(d, exist_ok=True)
         r = self.root
-        settings = dataclasses.replace(r.settings, data_dir=d, focus_token="", telegram_token="",
-                                       gmail_user="", gmail_app_password="", icloud_user="", icloud_app_password="",
-                                       govee_api_key="", untis_user="", untis_password="", github_token="")
         store = Store(os.path.join(d, "assistant.sqlite3"))
+        f = store.get("features") or {}
+        sec = lambda k, field="password": unseal(r.settings.data_dir, (f.get(k) or {}).get(field, ""))  # noqa: E731
+        cal, mail, un = f.get("kalender") or {}, f.get("email") or {}, f.get("stundenplan") or {}
+        city = (f.get("wetter") or {}).get("city", "")
+        settings = dataclasses.replace(r.settings, data_dir=d, focus_token="", telegram_token="",
+                                       gmail_user=mail.get("user", ""), gmail_app_password=sec("email"),
+                                       icloud_user=cal.get("user", ""), icloud_app_password=sec("kalender"),
+                                       govee_api_key="", untis_user=un.get("user", ""), untis_password=sec("stundenplan"),
+                                       github_token="", home_city=city, icloud_calendar=cal.get("calendar", ""),
+                                       untis_server=un.get("server", ""), untis_school=un.get("school", ""),
+                                       home_stop=(f.get("wetter") or {}).get("stop", ""), school_stop="",
+                                       telegram_owner_id="", telegram_pair_code="", telegram_webhook_secret="",
+                                       wa_token="", wa_phone_number_id="", wa_verify_token="", wa_app_secret="",
+                                       wa_owner_number="", anthropic_api_key="")
         svc = Services(settings=settings, store=store, wa=GuestMessenger(store),
-                       calendar=ICloudCalendar("", "", "", r.settings.tz), gmail=Gmail("", ""), govee=Govee(""),
-                       untis=Untis("", "", "", "", r.settings.tz), transit=r.transit,
-                       weather=Weather("", r.settings.tz_name, store), stocks=r.stocks, guest=True)
+                       calendar=ICloudCalendar(cal.get("user", ""), sec("kalender"), cal.get("calendar", ""),
+                                               r.settings.tz),
+                       gmail=Gmail(mail.get("user", ""), sec("email")), govee=Govee(""),
+                       untis=Untis(un.get("server", ""), un.get("school", ""), un.get("user", ""), sec("stundenplan"),
+                                   r.settings.tz),
+                       transit=r.transit, weather=Weather(city, r.settings.tz_name, store), stocks=r.stocks, guest=True)
         from .webapp import TeeMessenger
         svc.wa = TeeMessenger(svc.wa, svc)
         svc.llm = self.make_llm(svc)
@@ -136,6 +214,10 @@ class Tenants:
         while len(self.loaded) > MAX_LOADED:
             self.loaded.popitem(last=False)
         return pair
+
+    def reload(self, folder: str) -> None:
+        """Nach dem Freischalten/Ändern einer Funktion: Tresor beim nächsten Zugriff neu aufbauen."""
+        self.loaded.pop(folder, None)
 
     def delete(self, folder: str) -> None:
         """Alle Daten eines Gastkontos endgültig löschen."""

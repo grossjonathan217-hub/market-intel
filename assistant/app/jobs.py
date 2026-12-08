@@ -290,9 +290,12 @@ async def minute_tick(svc: Services) -> None:
     # Weitere App-Konten: ihre Erinnerungen laufen in ihrem eigenen Tresor
     tenants = getattr(svc, "tenants", None)
     if tenants is not None:
+        from .tenants import enabled
         for folder in tenants.guest_folders():
             try:
                 gsvc, _ = tenants.open(folder)
                 await reminders.tick(gsvc, now)
+                if "screen" in enabled(gsvc):
+                    await screentime.tick(gsvc, now)
             except Exception:  # noqa: BLE001
                 log.exception("Erinnerungen eines App-Kontos fehlgeschlagen")

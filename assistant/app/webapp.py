@@ -20,6 +20,10 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import alarm, lights, webpush
+from .integrations.gmail import Gmail
+from .integrations.icloud_calendar import ICloudCalendar
+from .integrations.untis import Untis
+from .integrations.weather import Weather
 from .services import Services
 
 log = logging.getLogger(__name__)
@@ -64,6 +68,9 @@ def ensure(svc: Services) -> None:
         except Exception:  # noqa: BLE001
             pass
         svc.store.set("_app_schema", 4)
+    if ver < 5:  # eigene Kurzbefehl-Links der App-Konten (nur der Hash liegt hier)
+        svc.store.execute("CREATE TABLE IF NOT EXISTS app_tokens (token_hash TEXT PRIMARY KEY, user_id INTEGER)")
+        svc.store.set("_app_schema", 5)
 
 
 def hash_pw(pw: str) -> str:
@@ -198,10 +205,13 @@ async def fetch_logo(svc: Services, key: str) -> str | None:
 _client: httpx.AsyncClient | None = None
 
 
+_VAPID_DIR: str | None = None  # Push-Schlüssel gehört dem Server (Ordner des Besitzers), nie einem Gast-Tresor
+
+
 def vapid(svc: Services) -> webpush.Vapid:
     global _vapid
     if _vapid is None:
-        _vapid = webpush.Vapid(os.path.join(svc.settings.data_dir, "vapid.pem"))
+        _vapid = webpush.Vapid(os.path.join(_VAPID_DIR or svc.settings.data_dir, "vapid.pem"))
     return _vapid
 
 
@@ -291,7 +301,7 @@ MAIL_TASK = (
     "echter Menschen. UNWICHTIG: Newsletter, Werbung, Rabatte, Social-Media-Benachrichtigungen, Versandinfos ohne "
     "Handlungsbedarf, automatische Infos. Antworte als JSON-Liste "
     '[{"uid": "...", "wichtig": true/false, "kurz": "worum es geht, max. 8 Wörter"}].')
-_mail_task: asyncio.Task | None = None
+_mail_tasks: dict[str, asyncio.Task] = {}  # je Tresor höchstens ein Abruf gleichzeitig
 
 
 async def refresh_mails(svc: Services) -> None:
@@ -330,18 +340,18 @@ async def refresh_mails(svc: Services) -> None:
 
 def important_mails(svc: Services, max_age: int = 600) -> dict | None:
     """Liefert sofort den letzten Stand; ist er älter als 10 Min., wird im Hintergrund neu sortiert."""
-    global _mail_task
     if not svc.gmail.configured:
         return None
     cur = svc.store.get("mail_important") or {}
     stale = not cur or (svc.now() - datetime.fromisoformat(cur["ts"])).total_seconds() > max_age
-    if stale and (_mail_task is None or _mail_task.done()):
+    running = _mail_tasks.get(svc.settings.data_dir)
+    if stale and (running is None or running.done()):
         async def run():
             try:
                 await refresh_mails(svc)
             except Exception:  # noqa: BLE001
                 log.warning("E-Mails nicht abrufbar", exc_info=True)
-        _mail_task = asyncio.create_task(run())
+        _mail_tasks[svc.settings.data_dir] = asyncio.create_task(run())
     return {"list": cur.get("list", []), "pending": not cur}
 
 
@@ -478,6 +488,32 @@ def use_invite(root: Services, code: str) -> dict | None:
     return e
 
 
+def token_user(root: Services, token: str) -> int | None:
+    """Zu welchem App-Konto gehört dieser Kurzbefehl-Link?"""
+    if not token or len(token) < 20:
+        return None
+    rows = root.store.query("SELECT user_id FROM app_tokens WHERE token_hash = ?", (_h(token),))
+    return rows[0]["user_id"] if rows else None
+
+
+def guest_token(root: Services, uid: int, svc: Services, reset: bool = False) -> str:
+    """Eigener, geheimer Kurzbefehl-Link eines App-Kontos (steht nur in dessen Tresor, hier nur als Hash)."""
+    tok = svc.store.get("shortcut_token")
+    if tok and not reset:
+        return tok
+    root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
+    tok = secrets.token_urlsafe(24)
+    root.store.execute("INSERT INTO app_tokens(token_hash, user_id) VALUES(?, ?)", (_h(tok), uid))
+    svc.store.set("shortcut_token", tok)
+    return tok
+
+
+def forget_user(root: Services, uid: int) -> None:
+    root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
+    root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
+    root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+
+
 def open_invites(root: Services) -> list[dict]:
     return sorted(({"note": v.get("note", ""), "created": v.get("created"), "expires": v["expires"]}
                    for v in (root.store.get("app_invites") or {}).values()
@@ -542,8 +578,10 @@ def install_html(code: str, admin: bool) -> str:
 
 def mount(app: FastAPI, root: Services, root_assistant) -> None:
     """root = Besitzer (verwaltet auch die Konten). Jede Anfrage arbeitet nur im Tresor des angemeldeten Nutzers."""
+    global _VAPID_DIR
     ensure(root)
     tenants = root.tenants
+    _VAPID_DIR = root.settings.data_dir
 
     def user_of(request: Request) -> int:
         tok = request.cookies.get(COOKIE)
@@ -784,8 +822,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         rows = root.store.query("SELECT folder FROM app_users WHERE id = ? AND folder IS NOT NULL", (uid,))
         if not rows:
             raise HTTPException(404, "Konto nicht gefunden.")
-        root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
-        root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+        forget_user(root, uid)
         tenants.delete(rows[0]["folder"])
         return {"ok": True}
 
@@ -941,8 +978,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         row = user_row(uid)
         if not check_pw(str((await request.json()).get("password") or ""), row["pw_hash"]):
             raise HTTPException(400, "Passwort falsch.")
-        root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
-        root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+        forget_user(root, uid)
         tenants.delete(row["folder"])
         resp = JSONResponse({"ok": True})
         resp.delete_cookie(COOKIE, path="/app")
@@ -963,7 +999,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         st = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
         if svc.guest:
             st = {**st, "tab3": "todos", "notify_via": "app"}
-        return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st}
+        from .tenants import enabled
+        return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
+                "features": sorted(enabled(svc)) if svc.guest else []}
 
     # Chat
     def hidden_sql(svc: Services) -> tuple[str, list]:
@@ -1109,11 +1147,98 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.get("/app/api/setup")
     async def setup(request: Request):
-        _, svc, _ = ctx(request)
-        if svc.guest:  # Gäste haben keine Kurzbefehl-Links (die gehören zum Besitzer)
-            return {"links": {}, "focus_times": {}, "checks": [], "school_alarm": {}, "guest": True,
-                    "app_url": f"{root.settings.base_url}/app/" if root.settings.base_url else None}
+        uid, svc, _ = ctx(request)
+        if svc.guest:  # Gäste: nur ihre EIGENEN Links und Funktionen (nie die des Besitzers)
+            return guest_setup(uid, svc)
         return await setup_data(svc)
+
+    def guest_setup(uid: int, svc: Services) -> dict:
+        from .tenants import FEATURES, SECRET_FIELDS, features
+        base = (root.settings.base_url or "").rstrip("/")
+        on = features(svc)
+        links = {}
+        if base and any(on.get(k) for k in ("wecker", "screen", "siri")):
+            tok = guest_token(root, uid, svc)
+            for key, path, extra in (("wecker", "/api/alarm", ""), ("siri", "/api/ask", ""),
+                                     ("screen", "/api/screen", "&e=auf&app="), ("screen_zu", "/api/screen", "&e=zu&app=")):
+                links[key] = {"url": f"{base}{path}?token={tok}{extra}",
+                              "seen": svc.store.get(f"shortcut_seen:{key.split('_')[0]}")}
+        feats = {k: {"on": bool(on.get(k)), **{f: v for f, v in (on.get(k) or {}).items()
+                                                if f not in SECRET_FIELDS and isinstance(v, str)}}
+                 for k in FEATURES}
+        return {"guest": True, "links": links, "features": feats, "checks": [], "focus_times": {},
+                "school_alarm": alarm.prefs(svc) if on.get("wecker") else {},
+                "app_url": f"{base}/app/" if base else None}
+
+    @app.post("/app/api/features")
+    async def feature_set(request: Request):
+        """Eine Funktion im EIGENEN Konto freischalten/ausschalten. Zugangsdaten werden vorher geprüft und
+        verschlüsselt nur im eigenen Tresor gespeichert."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Beim Besitzer-Konto werden Dienste auf dem Server eingerichtet.")
+        from .tenants import FEATURES, features, seal
+        data = await request.json()
+        key = str(data.get("key") or "")
+        if key not in FEATURES:
+            raise HTTPException(400, "Unbekannte Funktion")
+        cur = features(svc)
+        if not data.get("on"):
+            cur.pop(key, None)
+            svc.store.set("features", cur)
+            if not any(cur.get(k) for k in ("wecker", "screen", "siri")):
+                root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
+                svc.store.set("shortcut_token", None)
+            tenants.reload(tenants.folder_of(uid))
+            return {"ok": True}
+        g = lambda f, n=200: str(data.get(f) or "").strip()[:n]  # noqa: E731
+        entry: dict = {"since": svc.now().isoformat(timespec="minutes")}
+        try:
+            if key == "wetter":
+                if not g("city"):
+                    raise ValueError("Bitte gib deinen Wohnort ein.")
+                loc = await Weather(g("city"), root.settings.tz_name, svc.store).locate()
+                entry |= {"city": loc.get("name") or g("city"), "stop": g("stop")}
+            elif key == "kalender":
+                if not (EMAIL_RE.match(g("user").lower()) and g("password")):
+                    raise ValueError("Bitte Apple-ID (E-Mail) und App-spezifisches Passwort eingeben.")
+                cal = ICloudCalendar(g("user"), g("password"), g("calendar"), root.settings.tz)
+                names = await asyncio.wait_for(cal.calendar_names(), 30)
+                entry |= {"user": g("user"), "calendar": g("calendar"), "calendars": ", ".join(names)[:300],
+                          "password": seal(root.settings.data_dir, g("password"))}
+            elif key == "email":
+                if not (EMAIL_RE.match(g("user").lower()) and g("password")):
+                    raise ValueError("Bitte Gmail-Adresse und App-Passwort eingeben.")
+                pw = re.sub(r"\s", "", g("password"))
+                await asyncio.wait_for(Gmail(g("user"), pw).unread(1), 30)
+                entry |= {"user": g("user"), "password": seal(root.settings.data_dir, pw)}
+            elif key == "stundenplan":
+                server = re.sub(r"^https?://|/.*$", "", g("server").lower())
+                if not (server and g("school") and g("user") and g("password")):
+                    raise ValueError("Bitte Server, Schule, Benutzername und Passwort eingeben.")
+                un = Untis(server, g("school"), g("user"), g("password"), root.settings.tz)
+                await asyncio.wait_for(un.timetable(svc.now().date()), 30)
+                entry |= {"server": server, "school": g("school"), "user": g("user"),
+                          "password": seal(root.settings.data_dir, g("password"))}
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        except Exception:  # noqa: BLE001 – Anmeldung fehlgeschlagen: Daten NICHT speichern
+            log.info("Freischalten von %s fehlgeschlagen", key, exc_info=True)
+            raise HTTPException(400, "Das hat nicht geklappt – bitte prüf deine Angaben (bei Apple/Google das "
+                                     "App-spezifische Passwort, nicht dein normales).") from None
+        cur[key] = entry
+        svc.store.set("features", cur)
+        tenants.reload(tenants.folder_of(uid))
+        return {"ok": True}
+
+    @app.post("/app/api/features/new-link")
+    async def feature_new_link(request: Request):
+        """Neuen Kurzbefehl-Link erzeugen (falls der alte in falsche Hände geraten ist)."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Beim Besitzer-Konto: ./deploy/einrichten.sh server")
+        guest_token(root, uid, svc, reset=True)
+        return {"ok": True}
 
     @app.get("/app/api/status")
     async def status(request: Request):
