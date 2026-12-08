@@ -9,7 +9,7 @@ class _Govee:
     def __init__(self):
         self.calls = []
 
-    async def control(self, name, power, brightness, color, color_temp_k=None):
+    async def control(self, name, power=None, brightness=None, color=None, color_temp_k=None):
         self.calls.append((power, brightness, color))
         return ["Schreibtisch"]
 
@@ -58,5 +58,19 @@ async def test_goodnight_turns_all_off(monkeypatch):
     monkeypatch.setattr(alarm, "next_alarm", no_alarm)
     for t in ("Gute Nacht", "gute nacht 😴", "Ich geh jetzt schlafen", "alle lichter aus"):
         r = await lights.quick_answer(svc, t)
-        assert r and ("aus" in r), t
+        assert r and "Alle Lichter sind aus" in r or "Schreibtisch: aus" in r, t
     assert svc.govee.calls[0][0] is False and svc.store.kv["lights_off_at"] is None
+
+
+async def test_leave_home_turns_off_and_tells():
+    from app.main import leave_home
+    svc = _Svc()
+    svc.store = _Store()
+    sent = []
+
+    class _Wa:
+        async def send(self, t):
+            sent.append(t)
+    svc.wa = _Wa()
+    await leave_home(svc)
+    assert svc.govee.calls == [(False, None, None)] and "Lichter sind aus" in sent[0]

@@ -250,6 +250,7 @@ def shortcut_links(svc: Services) -> str:
             f"⏰ Wecker-Sync:\n`{base}/api/alarm?token={tok}`\n\n"
             f"🔕 Fokus-Sync:\n`{base}/api/focus/state?token={tok}`\n\n"
             f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`\n\n"
+            f"🚪 Zuhause verlassen (Licht aus):\n`{base}/api/left?token={tok}`\n\n"
             f"🕗 Uhrzeiten für die Nicht-stören-Automationen (im Browser öffnen):\n`{base}/api/focus/times?token={tok}`")
 
 
@@ -277,6 +278,20 @@ async def welcome_home(svc: Services) -> None:
     if len(lines) == 1:
         lines.append("Nichts offen – genieß den Feierabend 😎")
     await svc.wa.send("\n".join(lines))
+
+
+async def leave_home(svc: Services) -> None:
+    """Haus verlassen: alle Lampen aus und kurz Bescheid geben."""
+    if not svc.govee.configured:
+        return
+    svc.store.set("lights_off_at", None)
+    try:
+        lamps = await svc.govee.control(None, False)
+    except Exception as e:  # noqa: BLE001
+        log.exception("Licht beim Verlassen fehlgeschlagen")
+        await svc.wa.send(f"🚪 Du bist los – aber das Licht ging nicht aus: {e}\nSchreib „Licht aus“, um es nochmal zu versuchen.")
+        return
+    await svc.wa.send(f"🚪 Tschüss! Alle Lichter sind aus ({len(lamps)}).")
 
 
 def create_app(svc: Services | None = None, start_scheduler: bool = True) -> FastAPI:
@@ -403,6 +418,13 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         """Für die iPhone-Automation „Wenn ich zuhause ankomme“: Licht an + Begrüßung mit offenen Sachen."""
         _check_token(token, "zuhause")
         background.add_task(welcome_home, svc)
+        return "ok"
+
+    @app.get("/api/left", response_class=PlainTextResponse)
+    async def left_home(background: BackgroundTasks, token: str = ""):
+        """Für die iPhone-Automation „Wenn ich mein Zuhause verlasse“: alle Lichter aus."""
+        _check_token(token, "verlassen")
+        background.add_task(leave_home, svc)
         return "ok"
 
     @app.get("/api/alarm", response_class=PlainTextResponse)
