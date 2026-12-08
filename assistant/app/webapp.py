@@ -17,9 +17,9 @@ from datetime import datetime, timedelta
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
-from . import alarm, files, homework, lights, smart, webpush
+from . import alarm, lights, webpush
 from .services import Services
 
 log = logging.getLogger(__name__)

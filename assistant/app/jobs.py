@@ -1,6 +1,7 @@
 """Alles, was zu festen Zeiten von selbst passiert."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, time, timedelta
 
@@ -189,6 +190,24 @@ async def focus_switch_times(svc: Services, days: int = 14) -> dict:
     return {"an_um": sorted(starts), "aus_um": sorted(ends)}
 
 
+BACKUP_KEEP = 7
+
+
+async def job_backup(svc: Services) -> None:
+    """Jede Nacht eine Sicherung der Datenbank (die letzten 7 Tage bleiben liegen)."""
+    import glob
+    import os
+    if getattr(svc.store, "path", ":memory:") == ":memory:":
+        return
+    d = os.path.join(svc.settings.data_dir, "backups")
+    os.makedirs(d, exist_ok=True)
+    dest = os.path.join(d, f"assistant-{svc.now():%Y-%m-%d}.db")
+    await asyncio.to_thread(svc.store.backup, dest)
+    for old in sorted(glob.glob(os.path.join(d, "assistant-*.db")))[:-BACKUP_KEEP]:
+        os.remove(old)
+    log.info("Datenbank gesichert: %s", dest)
+
+
 def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     s = svc.settings
     tz = s.tz
@@ -223,6 +242,7 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     sch.add_job(send_job(coach.week_review), CronTrigger(day_of_week="sun", hour=17, minute=30, timezone=tz),
                 id="week_review", **common)
     sch.add_job(smart.job_event_followups, CronTrigger(hour=18, minute=30, timezone=tz), id="followups", **common)
+    sch.add_job(job_backup, CronTrigger(hour=3, minute=40, timezone=tz), id="backup", **common)
     sch.add_job(brain.job_learn, CronTrigger(hour=23, minute=40, timezone=tz), id="learn", **common)
     sch.add_job(routines.job_health, CronTrigger(**at(s.health_check_time)), id="health", **common)
     sch.add_job(routines.job_birthdays, CronTrigger(hour=9, minute=0, timezone=tz), id="birthdays", **common)

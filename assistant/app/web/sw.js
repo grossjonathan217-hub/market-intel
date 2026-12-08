@@ -1,5 +1,5 @@
 // Service Worker: App-Hülle offline bereithalten + Push-Benachrichtigungen anzeigen
-const CACHE = "ypa-v19";
+const CACHE = "ypa-v20";
 const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/ypa-192.png", "/app/ypa-180.png"];
 
 self.addEventListener("install", (e) => {
@@ -7,18 +7,42 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== API_CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
+// Offline: diese Daten werden nach jedem erfolgreichen Laden gespeichert und ohne Netz von hier gezeigt
+const API_CACHE = "ypa-api";
+const OFFLINE_API = ["/app/api/me", "/app/api/today", "/app/api/todos", "/app/api/history", "/app/api/account",
+  "/app/api/lights", "/app/api/setup", "/app/api/messages"];
+
+function offlineCopy(r) {
+  const h = new Headers(r.headers); h.set("X-Offline", "1");
+  return r.blob().then((b) => new Response(b, { status: r.status, statusText: r.statusText, headers: h }));
+}
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.pathname.startsWith("/app/api/") || url.pathname.startsWith("/app/files/")) return;
-  // Netzwerk zuerst (immer neueste Version), offline aus dem Zwischenspeicher
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.pathname.startsWith("/app/api/")) {
+    if (!OFFLINE_API.includes(url.pathname)) return;
+    const isMsgs = url.pathname === "/app/api/messages";
+    const keep = !isMsgs || url.searchParams.get("after") === "0";
+    e.respondWith(fetch(e.request).then((r) => {
+      if (r.ok && keep) { const copy = r.clone(); caches.open(API_CACHE).then((c) => c.put(e.request, copy)); }
+      return r;
+    }).catch(() => caches.open(API_CACHE).then((c) => c.match(e.request, { ignoreSearch: isMsgs }))
+      .then((hit) => hit ? offlineCopy(hit) : new Response(JSON.stringify({ detail: "Offline – keine gespeicherten Daten" }),
+        { status: 503, headers: { "Content-Type": "application/json", "X-Offline": "1" } }))));
+    return;
+  }
+  if (url.pathname.startsWith("/app/files/")) return;
+  // App-Hülle und Logos: Netzwerk zuerst (immer neueste Version), offline aus dem Zwischenspeicher
+  const cacheIt = SHELL.includes(url.pathname) || url.pathname.startsWith("/app/logo/");
   e.respondWith(fetch(e.request).then((r) => {
-    if (r.ok && SHELL.includes(url.pathname)) caches.open(CACHE).then((c) => c.put(e.request, r.clone()));
+    if (r.ok && cacheIt) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return r;
-  }).catch(() => caches.match(e.request)));
+  }).catch(() => caches.match(e.request).then((hit) => hit || caches.match("/app/"))));
 });
 
 self.addEventListener("push", (e) => {

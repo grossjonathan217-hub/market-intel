@@ -1,3 +1,14 @@
 {$DOMAIN} {
-	reverse_proxy assistant:8000
+	# komprimiert Antworten (App lädt schneller, weniger Datenvolumen)
+	encode zstd gzip
+	# Schutz vor Riesen-Uploads (Fotos/PDFs bis 20 MB reichen)
+	request_body {
+		max_size 21MB
+	}
+	reverse_proxy assistant:8000 {
+		# hängt der Bot, nicht ewig warten
+		transport http {
+			response_header_timeout 300s
+		}
+	}
 }

@@ -28,6 +28,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 a{color:var(--accent);text-decoration:none}
 .hidden{display:none!important}
 header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 26px) 20px 10px;background:var(--bg)}
+.offline-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);font-size:13px}
+body.offline .offline-bar{display:block}
+.msg.pending{opacity:.6}
 header .left{display:flex;align-items:center;gap:10px;min-width:0}
 header .top{display:flex;align-items:center;justify-content:space-between}
 header h1{margin:2px 0 0;font-size:34px;font-weight:700;letter-spacing:.2px}
@@ -205,7 +208,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 </style>
 </head>
 <body>
-<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div></header>
+<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -288,14 +291,56 @@ let lastId = 0, polling = null, current = "today", setupCache = null;
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
+let isOffline = false;
+function setOffline(v){ if (v === isOffline) return; isOffline = v; document.body.classList.toggle("offline", v); if (!v) flushOutbox(); }
 async function api(path, opts={}){
-  const r = await fetch(path, {credentials:"same-origin", ...opts});
+  let r;
+  try { r = await fetch(path, {credentials:"same-origin", ...opts}); }
+  catch(_){ setOffline(true); throw new Error("offline"); }
+  setOffline(r.headers.get("X-Offline") === "1");
   if (r.status === 401){ showLogin(); throw new Error("login"); }
   let data = null; try { data = await r.json(); } catch(_) {}
   if (!r.ok) throw new Error((data && data.detail) || ("Fehler " + r.status));
   return data;
 }
-const post = (p, body) => api(p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
+const post = async (p, body) => {
+  try { return await api(p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}); }
+  catch(e){
+    // Offline: To-do-Aktionen merken und später übertragen
+    if (e.message === "offline" && p === "/app/api/action" && body && /^todo_/.test(body.action)) {
+      outbox.push({kind:"post", path:p, body}); saveOutbox();
+      return {message:"📴 Offline gespeichert – wird übertragen, sobald du wieder Netz hast."};
+    }
+    if (e.message === "offline") throw new Error("Keine Verbindung – bitte gleich nochmal versuchen.");
+    throw e;
+  }
+};
+/* Warteschlange für Offline-Nachrichten und -Aktionen */
+let outbox = []; try { outbox = JSON.parse(localStorage.getItem("ypa-outbox")||"[]"); } catch(_){}
+const saveOutbox = () => localStorage.setItem("ypa-outbox", JSON.stringify(outbox));
+let flushing = false;
+async function flushOutbox(){
+  if (flushing || !outbox.length || !navigator.onLine) return;
+  flushing = true;
+  try {
+    while (outbox.length){
+      const it = outbox[0];
+      if (it.kind === "chat"){
+        const fd = new FormData(); fd.append("text", it.text);
+        const r = await fetch("/app/api/chat", {method:"POST", body:fd, credentials:"same-origin"});
+        if (!r.ok && r.status !== 400) break;
+      } else {
+        const r = await fetch(it.path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(it.body), credentials:"same-origin"});
+        if (!r.ok && r.status !== 400) break;
+      }
+      outbox.shift(); saveOutbox();
+    }
+    if (!outbox.length){ toast("✓ Offline-Nachrichten übertragen"); if (current==="chat") loadMessages(true); else if (current==="todos") renderTodos(); }
+  } catch(_){ /* immer noch offline */ }
+  flushing = false;
+}
+window.addEventListener("online", () => { setOffline(false); flushOutbox(); });
+window.addEventListener("offline", () => setOffline(true));
 
 /* Markdown wie im Telegram-Bot: *fett*, _kursiv_, `code`, [Text](Link), Dateien */
 function md(text){
@@ -515,7 +560,13 @@ async function sendChat(text, file, voice){
     const r = await api("/app/api/chat", {method:"POST", body:fd});
     await loadMessages(true);
     if (r.buttons && r.buttons.length) $("#chips").innerHTML = r.buttons.map(b=>`<button class="chip" onclick="quick(this.textContent)">${esc(b)}</button>`).join("");
-  } catch(e){ if (e.message!=="login") addMsg({role:"model", text:"⚠️ "+e.message, ts:new Date().toISOString()}); }
+  } catch(e){
+    if (e.message==="offline" && text && !file && !voice){
+      outbox.push({kind:"chat", text}); saveOutbox();
+      addMsg({role:"model", text:"📴 Du bist offline. Ich schicke deine Nachricht automatisch ab, sobald du wieder Netz hast.", ts:new Date().toISOString()});
+    } else if (e.message==="offline") addMsg({role:"model", text:"📴 Offline – Fotos und Sprachnachrichten gehen nur mit Netz.", ts:new Date().toISOString()});
+    else if (e.message!=="login") addMsg({role:"model", text:"⚠️ "+e.message, ts:new Date().toISOString()});
+  }
   $("#typing").classList.add("hidden");
   window.scrollTo(0, document.body.scrollHeight);
   startPolling();
@@ -918,12 +969,13 @@ window.setTab3 = async (t) => {
 };
 window.setNotify = async (v) => { try { await post("/app/api/settings",{notify_via:v}); toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
 window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try { const r = await api("/app/api/status"); $("#status").innerHTML = md(r.text); } catch(e){ $("#status").textContent = e.message; } };
-window.logout = async () => { await post("/app/api/logout"); showLogin(); };
+window.logout = async () => { await post("/app/api/logout"); try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
 
 /* --- Start --- */
 async function start(){
   try { const me = await api("/app/api/me"); applyTab3((me.settings||{}).tab3 || "light"); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
+  flushOutbox();
   const v = (location.hash||"").slice(1);
   show(["today","chat","history","light","todos","setup","more","account"].includes(v) ? v : "today");
 }

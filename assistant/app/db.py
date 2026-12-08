@@ -126,10 +126,16 @@ class Store:
     def __init__(self, path: str):
         if path != ":memory:":
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        self._conn = sqlite3.connect(path, check_same_thread=False)
+        self.path = path
+        self._conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.Lock()
         with self._lock:
+            if path != ":memory:":
+                # WAL: Lesen blockiert Schreiben nicht, übersteht Abstürze besser
+                self._conn.execute("PRAGMA journal_mode=WAL")
+                self._conn.execute("PRAGMA synchronous=NORMAL")
+            self._conn.execute("PRAGMA busy_timeout=30000")
             self._conn.executescript(_SCHEMA)
             for table, cols in _MIGRATIONS.items():
                 have = {r[1] for r in self._conn.execute(f"PRAGMA table_info({table})")}
@@ -137,6 +143,15 @@ class Store:
                     if col not in have:
                         self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
             self._conn.commit()
+
+    def backup(self, dest: str) -> None:
+        """Konsistente Kopie der Datenbank (auch während der Bot läuft)."""
+        target = sqlite3.connect(dest)
+        try:
+            with self._lock:
+                self._conn.backup(target)
+        finally:
+            target.close()
 
     def _exec(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
         with self._lock:
@@ -243,6 +258,12 @@ class Store:
             if m["text"].lower() == text.lower():
                 return m["id"]
         return self._insert("INSERT INTO memories(text, created) VALUES(?, ?)", (text, _now()))
+
+    def update_memory(self, memory_id: int, text: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("UPDATE memories SET text = ? WHERE id = ?", (" ".join(text.split()), memory_id))
+            self._conn.commit()
+            return cur.rowcount == 1
 
     def memories(self) -> list[dict]:
         return [dict(r) for r in self._exec("SELECT id, text FROM memories ORDER BY id")]

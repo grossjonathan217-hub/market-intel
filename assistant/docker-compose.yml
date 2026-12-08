@@ -1,7 +1,21 @@
+# Logs begrenzen, damit die Festplatte nie vollläuft
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   assistant:
     build: .
     restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     env_file: .env
     environment:
       # öffentliche v6.db.transport.rest ist abgeschaltet -> eigener Fahrplan-Dienst (unten)
@@ -15,11 +29,13 @@ services:
   db-rest:
     image: docker.io/derhuerst/db-rest:6
     restart: unless-stopped
+    logging: *logging
 
   # Caddy holt automatisch ein HTTPS-Zertifikat (WhatsApp verlangt HTTPS)
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"

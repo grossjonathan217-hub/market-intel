@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
 from . import (agent, alarm, files, homework, improve, webapp, kitchen, lights, live, reminders, screentime, smart,
                voice)
@@ -98,10 +98,36 @@ def speakable(text: str) -> str:
     return t.strip() or "Erledigt."
 
 
+MAX_BODY = 21_000_000
+MAX_QUEUE = 4                                 # so viele App-Nachrichten dürfen auf die KI warten
+LIMITS = {"ki": (20, 60), "api": (240, 60)}   # (Anfragen, Sekunden) pro Gerät
+
+
+class RateLimiter:
+    """Einfaches Gleitfenster pro Schlüssel (IP + Art der Anfrage)."""
+
+    def __init__(self):
+        self.hits: dict[str, list[float]] = {}
+
+    def allow(self, key: str, limit: int, window: float, now: float | None = None) -> bool:
+        import time as _t
+        now = _t.monotonic() if now is None else now
+        hits = [t for t in self.hits.get(key, []) if now - t < window]
+        if len(hits) >= limit:
+            self.hits[key] = hits
+            return False
+        hits.append(now)
+        self.hits[key] = hits
+        if len(self.hits) > 5000:  # Speicher begrenzen
+            self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] < window}
+        return True
+
+
 class Assistant:
     def __init__(self, svc: Services):
         self.svc = svc
         self.lock = asyncio.Lock()
+        self.waiting = 0
 
     async def handle(self, text: str | None, attachments: list[dict] | None = None) -> str:
         svc = self.svc
@@ -255,7 +281,15 @@ class Assistant:
             file_note = f"\n[[file:{url}|{name or 'datei'}]]"
         else:
             file_note = ""
-        async with self.lock:
+        if self.waiting >= MAX_QUEUE:  # schon viele Nachrichten in der Warteschlange → nicht weiter stauen
+            return {"reply": "⏳ Ich arbeite gerade noch an deinen letzten Nachrichten – schick das gleich nochmal.",
+                    "buttons": []}
+        self.waiting += 1
+        try:
+            await self.lock.acquire()
+        finally:
+            self.waiting -= 1
+        try:
             before = (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             # Kontext (z. B. Einrichtungs-Anleitung) bekommt nur die KI, im Verlauf steht nur die Frage
             reply = await self.handle(f"{context}\n\n{text}" if context and text else text, attachments or None)
@@ -279,6 +313,8 @@ class Assistant:
                     reply += "\n\n🔌 Der Wecker kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst."
                 reply += f"\n📲 Sofort aufs iPhone übertragen: {svc.settings.base_url}/wecker"
             svc.store.add_message("model", reply)
+        finally:
+            self.lock.release()
         if attachments:
             asyncio.create_task(smart.archive_document(svc, attachments[0], text))
         return {"reply": reply, "buttons": buttons, "alarm_sync": alarm_changed}
@@ -454,8 +490,31 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     app.state.svc = svc
     app.state.assistant = assistant
 
+    limiter = RateLimiter()
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        """Schutz vor Überlastung: zu große Anfragen und zu viele Anfragen pro Minute abweisen."""
+        size = request.headers.get("content-length")
+        if size and size.isdigit() and int(size) > MAX_BODY:
+            return JSONResponse({"detail": "Datei zu groß (max. 20 MB)"}, status_code=413)
+        path = request.url.path
+        if not path.startswith(("/webhook", "/health", "/app/ypa-", "/app/icon-")):
+            # Port 8000 ist nur über Caddy erreichbar → X-Forwarded-For ist vertrauenswürdig
+            fwd = request.headers.get("x-forwarded-for", "")
+            ip = fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+            kind = "ki" if path in ("/app/api/chat", "/api/ask") else "api"
+            if not limiter.allow(f"{kind}:{ip}", *LIMITS[kind]):
+                return JSONResponse({"detail": "Zu viele Anfragen – bitte kurz warten."}, status_code=429,
+                                    headers={"Retry-After": "30"})
+        return await call_next(request)
+
     @app.get("/health")
     async def health():
+        try:
+            svc.store.query("SELECT 1")
+        except Exception:  # noqa: BLE001
+            return JSONResponse({"ok": False, "db": False}, status_code=503)
         return {"ok": True}
 
     @app.get("/datenschutz", response_class=HTMLResponse)

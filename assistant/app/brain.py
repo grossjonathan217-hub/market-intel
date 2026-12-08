@@ -108,7 +108,9 @@ LEARN_TASK = (
     "und alles, was schon gespeichert ist. Finde NEUE, DAUERHAFTE Fakten über den Nutzer (Vorlieben, Personen in "
     "seinem Leben, Hobbys, Ziele, Schule, Gewohnheiten, Abneigungen). KEINE einmaligen Termine/Aufgaben, nichts, was "
     "schon gespeichert ist, nichts Vermutetes, keine Passwörter oder Geheimnisse. Jeder Fakt kurz, in der 3. Person "
-    "('Mag …', 'Seine Schwester heißt …'). Antworte als JSON-Liste von Strings, höchstens 5, sonst []."
+    "('Mag …', 'Seine Schwester heißt …'). Antworte als JSON-Liste von Strings, höchstens 5, sonst []. "
+    "Ist ein gespeicherter Eintrag laut den heutigen Nachrichten eindeutig VERALTET oder falsch, gib statt eines "
+    "Strings ein Objekt {\"id\": <ID>, \"text\": \"korrigierter Fakt\"} in derselben Liste aus."
 )
 
 
@@ -127,16 +129,38 @@ def parse_facts(text: str) -> list[str]:
     return [str(x).strip() for x in data if isinstance(x, str) and 5 < len(x.strip()) < 200][:5]
 
 
+def parse_updates(text: str) -> list[dict]:
+    """Korrekturen alter Einträge: [{"id": 3, "text": "…"}] (aus derselben JSON-Liste)."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        m = re.search(r"\[.*\]", text, re.S)
+        try:
+            data = json.loads(m.group(0)) if m else []
+        except ValueError:
+            data = []
+    out = []
+    for x in data if isinstance(data, list) else []:
+        if isinstance(x, dict) and str(x.get("id", "")).isdigit() and 5 < len(str(x.get("text", "")).strip()) < 200:
+            out.append({"id": int(x["id"]), "text": str(x["text"]).strip()})
+    return out[:5]
+
+
 async def learn(svc: Services, now: datetime) -> list[str]:
     msgs = _today_user_messages(svc, now)
     if not msgs:
         return []
-    known = "\n".join(f"- {m['text']}" for m in svc.store.memories())
+    known = "\n".join(f"- [{m['id']}] {m['text']}" for m in svc.store.memories())
     material = "Schon gespeichert:\n" + (known or "(nichts)") + "\n\nHeutige Nachrichten:\n" + \
         "\n".join(f"- {m[:500]}" for m in msgs[-80:])
-    facts = parse_facts(await svc.llm.json_task(LEARN_TASK, material))
+    raw = await svc.llm.json_task(LEARN_TASK, material)
+    facts = parse_facts(raw)
     for f in facts:
         svc.store.add_memory(f)
+    ids = {m["id"] for m in svc.store.memories()}
+    for u in parse_updates(raw):
+        if u["id"] in ids and svc.store.update_memory(u["id"], u["text"]):
+            facts.append(f"(aktualisiert) {u['text']}")
     if facts:
         svc.store.set("learned_last", {"date": now.date().isoformat(), "facts": facts})
     return facts

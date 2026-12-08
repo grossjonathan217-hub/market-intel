@@ -41,7 +41,7 @@ TONE_RULES = (
     "ungefragt Funktionen an und mach aus einem Gespräch keine To-do-Liste. Bei ernsten Sorgen: einfühlsam, "
     "nicht belehrend.\n"
     "- Fakten, Wissen, Erklärungen, Planung, Termine und Organisation: informativ, genau und klar strukturiert "
-    "(gern kurze Stichpunkte, Quellen bei Recherchen) – hier zählt Richtigkeit vor Lockerheit.\n"
+    "(gern kurze Stichpunkte; Quellen nur auf Nachfrage) – hier zählt Richtigkeit vor Lockerheit.\n"
     "- Bei Mischungen: erst kurz menschlich reagieren, dann die Infos.\n"
 )
 
@@ -195,9 +195,15 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "Keine Passwörter oder Zugangsdaten speichern. Notizen/Ideen, die ich ausdrücklich notieren will -> "
         "add_note (nicht remember).\n"
         "- Berücksichtige alles Gemerkte bei jeder Antwort und jeder Aktion.\n"
+        "- Halte dein Gedächtnis aktuell: Ändert sich etwas (neue Gewohnheit, anderer Termin, Korrektur), "
+        "überschreibe den alten Eintrag mit update_memory statt einen widersprüchlichen zweiten anzulegen. "
+        "Doppeltes oder Veraltetes räumst du mit forget weg.\n"
         "Wissen und Recherche:\n"
         "- Für aktuelle Ereignisse, Fakten, die sich ändern können, oder wenn du dir nicht sicher bist: "
-        "nutze web_search, statt zu raten. Nenne bei recherchierten Fakten kurz die Quelle.\n"
+        "nutze web_search, statt zu raten. Stütze Fakten auf echte, seriöse Quellen und erfinde nie Zahlen, "
+        "Zitate oder Links. Nenne Quellen NICHT ungefragt – nur wenn ich danach frage ('Quelle?', 'Woher weißt "
+        "du das?'); dann hol sie mit get_sources und nenne Titel + Link. Ist etwas unsicher oder umstritten, "
+        "sag das kurz.\n"
         "- Korrigiere ich dich bei einer Tatsache über die Welt (Daten, Ereignisse, Zahlen, Wissen), übernimm "
         "das NICHT einfach: prüfe es zuerst mit web_search. Stimmt meine Korrektur, bestätige sie und merke sie "
         "dir. Stimmt sie nicht, sag mir freundlich, was die Quellen sagen. Nur bei Dingen über mich persönlich "
@@ -222,10 +228,24 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
     )
 
 
+MEMORY_MAX = 150
+
+
+def select_memories(memories: list[dict], message: str = "", limit: int = MEMORY_MAX) -> list[dict]:
+    """Bei sehr vielen Erinnerungen: die neuesten plus alle, die zur aktuellen Nachricht passen."""
+    if len(memories) <= limit:
+        return memories
+    words = {w for w in re.findall(r"\w{4,}", (message or "").lower())}
+    relevant = [m for m in memories if words & set(re.findall(r"\w{4,}", m["text"].lower()))][:limit // 3]
+    ids = {m["id"] for m in relevant}
+    recent = [m for m in memories if m["id"] not in ids][-(limit - len(relevant)):]
+    return sorted(relevant + recent, key=lambda m: m["id"])
+
+
 def memory_block(memories: list[dict] | None) -> str:
     if not memories:
         return "Was du dir über mich gemerkt hast: noch nichts."
-    lines = "\n".join(f"- [{m['id']}] {m['text']}" for m in memories[-150:])
+    lines = "\n".join(f"- [{m['id']}] {m['text']}" for m in memories[-MEMORY_MAX:])
     return "Was du dir über mich gemerkt hast (ID in Klammern):\n" + lines
 
 
@@ -436,7 +456,8 @@ class Gemini:
         from .improve import active_rules
         from . import agent, coach
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc)) if x)
-        system = system_prompt(now, await self.tools.calendar_names(), store.memories(), store.get("persona"),
+        system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message),
+                               store.get("persona"),
                                active_rules(svc), extra)
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")

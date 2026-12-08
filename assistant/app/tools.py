@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, market, reminders, routines, school, screentime, voice
+from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, market, reminders, routines, school, screentime
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -37,6 +37,8 @@ S = {"type": "string"}
 I = {"type": "integer"}
 N = {"type": "number"}
 B = {"type": "boolean"}
+
+SOURCES_KEY = "research_sources"
 
 DECLARATIONS = [
     {"name": "get_calendar_events", "description": "Termine aus dem iCloud-Kalender abrufen (mit ID zum Bearbeiten/"
@@ -282,6 +284,11 @@ DECLARATIONS = [
     {"name": "forget", "description": "Eine gemerkte Sache löschen (ID aus der Gedächtnis-Liste).",
      "parameters": _obj({"memory_id": I}, ["memory_id"])},
     {"name": "list_memories", "description": "Alles auflisten, was du dir über mich gemerkt hast."},
+    {"name": "update_memory", "description": "Eine gemerkte Sache korrigieren/aktualisieren (ID + neuer Text).",
+     "parameters": _obj({"memory_id": I, "fact": S}, ["memory_id", "fact"])},
+    {"name": "get_sources", "description": "Die Quellen (Titel + Link) der letzten Recherchen – nur wenn ich nach "
+                                           "Quellen frage.",
+     "parameters": _obj({"query": {**S, "description": "Stichwort der Recherche, leer = die letzte"}})},
     {"name": "calculate", "description": "Exakt rechnen. IMMER nutzen statt im Kopf zu rechnen (Prozent, Wurzel, "
      "Potenzen, sin/cos/log, pi). Beispiel: '(19,99*3)*0.81' oder '15% * 240' oder 'sqrt(2)^3'.",
      "parameters": _obj({"expression": S}, ["expression"])},
@@ -448,12 +455,23 @@ class ToolRunner:
         store.set("icloud_calendars", {"ts": now, "names": names})
         return names
 
+    def _log_sources(self, name: str, args: dict, sources: list) -> None:
+        """Quellen merken, damit ich sie auf Nachfrage nennen kann (letzte 15 Recherchen)."""
+        q = str(args.get("query") or args.get("question") or args.get("url") or name)[:200]
+        entry = {"query": q, "ts": self.svc.now().isoformat(timespec="minutes"),
+                 "sources": [s for s in sources if isinstance(s, dict) and s.get("url")][:8]}
+        log_ = (self.svc.store.get(SOURCES_KEY) or [])[-14:] + [entry]
+        self.svc.store.set(SOURCES_KEY, log_)
+
     async def run(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"t_{name}", None)
         if fn is None:
             return {"error": f"Unbekannte Funktion {name}"}
         try:
-            return await fn(**(args or {}))
+            res = await fn(**(args or {}))
+            if isinstance(res, dict) and res.get("sources"):
+                self._log_sources(name, args or {}, res["sources"])
+            return res
         except Exception as e:  # noqa: BLE001 – Fehler an Gemini zurückgeben, damit es dir erklärt wird
             log.exception("Tool %s fehlgeschlagen", name)
             improve.log_tool_error(self.svc, name, str(e))
@@ -952,6 +970,20 @@ class ToolRunner:
     async def t_forget(self, memory_id: int) -> dict:
         return {"ok": self.svc.store.delete_memory(int(memory_id))}
 
+    async def t_update_memory(self, memory_id: int, fact: str) -> dict:
+        return {"ok": self.svc.store.update_memory(int(memory_id), fact)}
+
+    async def t_get_sources(self, query: str | None = None) -> dict:
+        log_ = self.svc.store.get(SOURCES_KEY) or []
+        if not log_:
+            return {"sources": [], "hinweis": "Zu den letzten Antworten habe ich keine Recherche gemacht."}
+        if query:
+            q = query.lower()
+            hits = [e for e in log_ if q in e["query"].lower()]
+            if hits:
+                return {"recherchen": hits[-3:]}
+        return {"recherchen": log_[-2:]}
+
     async def t_list_memories(self) -> dict:
         return {"memories": self.svc.store.memories()}
 
@@ -962,7 +994,10 @@ class ToolRunner:
             return {"error": f"Kann ich nicht rechnen: {e}"}
 
     async def t_read_webpage(self, url: str) -> dict:
-        return await brain.read_url(url)
+        res = await brain.read_url(url)
+        if isinstance(res, dict) and not res.get("error") and "sources" not in res:
+            res["sources"] = [{"title": res.get("title") or url, "url": url}]
+        return res
 
     async def t_search_chat_history(self, query: str) -> dict:
         found = brain.search_history(self.svc, query)
@@ -1356,8 +1391,9 @@ class ToolRunner:
 
     async def t_set_voice_replies(self, mode: str | None = None, morning_brief: bool | None = None,
                                   voice: str | None = None) -> dict:
-        v = dict(voice.settings(self.svc))
-        if mode in voice.MODES:
+        from . import voice as voice_mod  # Parameter „voice“ verdeckt sonst das Modul
+        v = dict(voice_mod.settings(self.svc))
+        if mode in voice_mod.MODES:
             v["mode"] = mode
         if morning_brief is not None:
             v["morning"] = bool(morning_brief)
