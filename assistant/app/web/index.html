@@ -48,7 +48,7 @@ header .hright{display:flex;align-items:center;gap:6px}
 main{padding:4px 16px calc(env(safe-area-inset-bottom) + 96px)}
 .view{display:none}.view.active{display:block}
 /* gruppierte Listen wie in den iPhone-Einstellungen */
-.sec{margin:22px 0 6px;padding:0 16px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.2px}
+div.sec{margin:22px 0 6px;padding:0 16px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.2px}
 .sec:first-child{margin-top:10px}
 .foot{padding:6px 16px 0;font-size:13px;color:var(--muted)}
 .card,.group{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
@@ -605,12 +605,14 @@ window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").val
 
 /* --- Einrichtung --- */
 const GUIDES = [
- {key:"app", title:"📲 App & Benachrichtigungen", always:true, steps:[
+ {key:"app", title:"📲 App & Benachrichtigungen", always:true, done:()=>pushOn, doneSteps:[
+   "✅ Die App ist installiert und <b>Benachrichtigungen sind an</b>. Hier musst du nichts mehr tun.",
+   "Kommt nichts an? Auf <b>Test</b> tippen. Fehlt die Test-Mitteilung, iPhone-<b>Einstellungen → Mitteilungen → Assistant</b> prüfen."], steps:[
    "Diese Seite in <b>Safari</b> öffnen (nicht in Telegram).",
    "Unten auf <b>Teilen</b> (Viereck mit Pfeil) → <b>Zum Home-Bildschirm</b> → <b>Hinzufügen</b>.",
    "Die App <b>vom Home-Bildschirm</b> öffnen und dort anmelden.",
    "Hier unten auf <b>Benachrichtigungen einschalten</b> tippen und <b>Erlauben</b> wählen."],
-  extra: () => `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" onclick="enablePush()">Benachrichtigungen einschalten</button><button class="btn sec small" onclick="testPush()">Test</button></div>
+  extra: () => `<div class="row" style="gap:8px;flex-wrap:wrap">${pushOn?"":`<button class="btn small" onclick="enablePush()">Benachrichtigungen einschalten</button>`}<button class="btn sec small" onclick="testPush()">Test</button></div>
    ${STANDALONE?"":`<div class="warnbox">Du bist gerade im Browser. Benachrichtigungen gehen auf dem iPhone nur in der App vom Home-Bildschirm.</div>`}`},
  {key:"fokus", title:"🔕 Nicht stören in der Schule", steps:[
    "App <b>Kurzbefehle</b> → <b>+</b> → Name: <b>Fokus-Sync</b> (falls „Was soll dein Kurzbefehl tun?“ kommt: <b>X</b>).",
@@ -673,13 +675,15 @@ async function loadSetup(){
   if (!setupCache) el.innerHTML = '<div class="card muted">Lade …</div>';
   try { setupCache = await api("/app/api/setup"); } catch(_){ return; }
   const s = setupCache;
+  await checkPush();
   let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
   for (const g of GUIDES){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
-    const badge = g.always ? "" : seen ? `<span class="pill ok">✓ ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
+    const isDone = g.done && g.done();
+    const badge = g.always ? (isDone ? `<span class="pill ok">✓ an</span>` : `<span class="pill">offen</span>`) : seen ? `<span class="pill ok">✓ ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
     h += `<details class="guide"><summary><span>${g.title}</span><span class="r">${badge}</span></summary><div class="body">`;
-    h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+    h += isDone ? `<div>${g.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("")}</div>` : `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
     if (link && link.url) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
     else if (link) h += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
     if (g.extra) h += g.extra(s);
@@ -709,6 +713,18 @@ window.clearCtx = () => { helpCtx = null; $("#ctx").classList.add("hidden"); inp
 window.copyLink = async (key) => { try { await navigator.clipboard.writeText(setupCache.links[key].url); toast("Link kopiert ✓ – jetzt im Kurzbefehl einfügen"); } catch(_){ toast("Kopieren ging nicht"); } };
 
 /* --- Push --- */
+let pushOn = false;
+async function checkPush(){
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || Notification.permission !== "granted") { pushOn = false; return pushOn; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && !localStorage.getItem("ypa-push-synced")) {  // Server kennt das Gerät evtl. noch nicht
+      await post("/app/api/push/subscribe", sub.toJSON()); localStorage.setItem("ypa-push-synced","1"); }
+    pushOn = !!sub;
+  } catch(_){ pushOn = false; }
+  return pushOn;
+}
 function b64ToU8(b){ const p="=".repeat((4-b.length%4)%4); const s=atob((b+p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...s].map(c=>c.charCodeAt(0))); }
 window.enablePush = async () => {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast(STANDALONE?"Dein iPhone unterstützt das nicht (ab iOS 16.4)":"Erst zum Home-Bildschirm hinzufügen"); return; }
@@ -719,7 +735,9 @@ window.enablePush = async () => {
     const {key} = await api("/app/api/push/key");
     const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(key)});
     await post("/app/api/push/subscribe", sub.toJSON());
+    localStorage.setItem("ypa-push-synced","1"); pushOn = true;
     toast("Benachrichtigungen sind an 🔔");
+    if (current==="setup") loadSetup(); else if (current==="more") renderMore();
   } catch(e){ toast("Ging nicht: " + e.message); }
 };
 window.testPush = async () => { try { const r = await post("/app/api/push/test"); toast(r.ok?"Test geschickt 🔔":"Noch kein Gerät angemeldet"); } catch(e){ toast(e.message); } };
@@ -852,6 +870,7 @@ window.revokeDevice = async (id, name) => { if (!confirm(`${name} abmelden?`)) r
   try { await post("/app/api/sessions/revoke",{id}); toast("Abgemeldet ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 async function renderMore(){
   const el = $("#more");
+  await checkPush();
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
   const st = me.settings || {};
   const theme = localStorage.getItem("ypa-theme") || "auto";
@@ -861,7 +880,7 @@ async function renderMore(){
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
     ${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
-    <button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>
+    ${pushOn ? `<div class="cell ic"><span class="badge b-red">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An ✓</span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>
     <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
   h += `<div class="sec" id="tab3-sec">Dritter Tab</div><div class="card">
