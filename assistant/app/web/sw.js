@@ -1,5 +1,5 @@
 // Service Worker: App-Hülle offline bereithalten + Push-Benachrichtigungen anzeigen
-const CACHE = "ypa-v31";
+const CACHE = "ypa-v32";
 const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/ypa-192.png", "/app/ypa-180.png"];
 
 self.addEventListener("install", (e) => {
@@ -39,12 +39,14 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/app/files/")) return;
   // App-Hülle und Logos: sofort aus dem Speicher (schneller Start), im Hintergrund die neueste Version holen
   const cacheIt = SHELL.includes(url.pathname) || url.pathname.startsWith("/app/logo/");
+  // Admin- und Nutzer-App teilen sich dieselbe Hülle (/app/ und /app/?admin=1)
+  const key = url.pathname === "/app/" ? "/app/" : e.request;
   const network = fetch(e.request).then((r) => {
-    if (r.ok && cacheIt) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+    if (r.ok && cacheIt) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
     return r;
   });
   if (cacheIt) {
-    e.respondWith(caches.match(e.request).then((hit) => {
+    e.respondWith(caches.match(key).then((hit) => {
       if (hit) { e.waitUntil(network.catch(() => {})); return hit; }
       return network.catch(() => caches.match("/app/"));
     }));

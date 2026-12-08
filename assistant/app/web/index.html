@@ -6,13 +6,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="YPA">
-<meta name="application-name" content="Assistant">
+<meta name="apple-mobile-web-app-title" content="Assistent" id="app-title">
+<meta name="application-name" content="Assistent" id="app-name">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="manifest" href="/app/manifest.webmanifest" id="app-manifest">
 <link rel="apple-touch-icon" href="/app/ypa-180.png">
 <title>Your Personal Assistant</title>
+<script>
+// Name auf dem Home-Bildschirm: Admin-App heißt „Admin“, Nutzer-App „Assistent“ (wird beim Hinzufügen übernommen)
+function setAppName(admin){
+  var n = admin ? "Admin" : "Assistent";
+  document.getElementById("app-title").content = n; document.getElementById("app-name").content = n;
+  document.getElementById("app-manifest").href = "/app/manifest.webmanifest" + (admin ? "?admin=1" : "");
+}
+(function(){ if (/[?&]admin=1/.test(location.search) || localStorage.getItem("ypa-admin") === "1") setAppName(true); })();
+</script>
 <script>(function(){var t=localStorage.getItem("ypa-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;})();</script>
 <style>
 /* Farben im Apple-Stil. Hell = Standard, Dunkel per System oder Einstellung */
@@ -1350,7 +1359,9 @@ window.logout = async () => { await post("/app/api/logout"); localStorage.remove
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest;
+    if (isGuest) localStorage.removeItem("ypa-admin"); else localStorage.setItem("ypa-admin", "1");
+    setAppName(!isGuest); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();

@@ -1,6 +1,6 @@
 {
   "name": "Your Personal Assistant",
-  "short_name": "YPA",
+  "short_name": "Assistent",
   "description": "Dein persönlicher Assistent",
   "start_url": "/app/",
   "scope": "/app/",

@@ -611,12 +611,12 @@ def install_html(code: str, admin: bool) -> str:
     """Seite zum Teilen: Wie installiere ich die App? (enthält keine persönlichen Daten)"""
     if admin:
         intro = "<h1>Administrator-App</h1><p>Die App für den Besitzer – mit dem Fach <b>Administrator</b>.</p>"
-        last = "<li><b>YPA</b> vom Home-Bildschirm öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
+        last = "<li><b>Admin</b> vom Home-Bildschirm öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
         extra = ""
     else:
         intro = ("<h1>Your Personal Assistant</h1><p>Du wurdest eingeladen! Dein persönlicher Assistent für "
                  "Chat, To-dos und Erinnerungen.</p>")
-        last = "<li><b>YPA</b> vom Home-Bildschirm öffnen → <b>Konto erstellen</b> → Vorname, E-Mail, Passwort und Einladungscode eingeben.</li>"
+        last = "<li><b>Assistent</b> vom Home-Bildschirm öffnen → <b>Konto erstellen</b> → Vorname, E-Mail, Passwort und Einladungscode eingeben.</li>"
         extra = (f'<div class="card"><div class="muted" style="text-align:center">Dein Einladungscode</div>'
                  f'<div class="code">{code}</div><div class="muted" style="text-align:center">gilt {INVITE_DAYS} Tage, '
                  f'nur für ein Konto</div></div>' if code else "")
@@ -625,16 +625,17 @@ def install_html(code: str, admin: bool) -> str:
                   "oder der Administrator – kann deine Chats, To-dos oder Notizen sehen. Du kannst deine Daten "
                   'jederzeit herunterladen oder dein Konto löschen. <a href="/datenschutz">Datenschutzerklärung</a>'
                   "</p></div>")
-    join = f"/app/#join={code}" if code else "/app/"
+    join = "/app/?admin=1" if admin else (f"/app/#join={code}" if code else "/app/")
+    name, q = ("Admin", "?admin=1") if admin else ("Assistent", "")
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>YPA installieren</title>
-<link rel="apple-touch-icon" href="/app/ypa-180.png"><link rel="manifest" href="/app/manifest.webmanifest">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="YPA"><style>{INSTALL_CSS}</style></head><body>
+<link rel="apple-touch-icon" href="/app/ypa-180.png"><link rel="manifest" href="/app/manifest.webmanifest{q}">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="{name}"><style>{INSTALL_CSS}</style></head><body>
 <img src="/app/ypa-180.png" width="72" height="72" alt="">{intro}{extra}
 <div class="card"><b>So installierst du die App</b><ol>
 <li>Diese Seite in <b>Safari</b> öffnen (iPhone/iPad) und unten auf <b>„App öffnen“</b> tippen.</li>
 <li>Dort auf <b>Teilen</b> <span class="muted">(Quadrat mit Pfeil)</span> tippen.</li>
-<li><b>Zum Home-Bildschirm</b> wählen → <b>Hinzufügen</b>. Die App heißt dann <b>YPA</b>.</li>{last}</ol>
+<li><b>Zum Home-Bildschirm</b> wählen → <b>Hinzufügen</b>. Die App heißt dann <b>{name}</b>.</li>{last}</ol>
 <p class="muted" style="margin:10px 0 0">Android: Menü ⋮ → „App installieren“.</p></div>
 <a class="btn" href="{join}">App öffnen</a></body></html>"""
 
@@ -687,8 +688,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                             headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/app/"})
 
     @app.get("/app/manifest.webmanifest", include_in_schema=False)
-    async def app_manifest():
-        return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
+    async def app_manifest(admin: int = 0):
+        if not admin:
+            return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
+        import json as _json
+        with open(os.path.join(WEB_DIR, "manifest.webmanifest"), encoding="utf-8") as f:
+            m = _json.load(f)
+        m.update({"name": "YPA Admin", "short_name": "Admin", "start_url": "/app/?admin=1", "id": "/app/?admin=1"})
+        return JSONResponse(m, media_type="application/manifest+json")
 
     @app.get("/app/icon-{size}.png", include_in_schema=False)
     @app.get("/app/logo/{key}.png", include_in_schema=False)

@@ -183,3 +183,14 @@ def test_today_is_cached_and_refreshable(svc, settings):
     webapp.calendar_changed(svc)                            # Assistent hat etwas eingetragen → frisch
     asyncio.run(webapp.today_data(svc))
     assert len(calls) == 3
+
+
+def test_app_names(svc, settings):
+    client, _ = _client(svc, settings)
+    assert client.get("/app/manifest.webmanifest").json()["short_name"] == "Assistent"
+    m = client.get("/app/manifest.webmanifest?admin=1").json()
+    assert m["short_name"] == "Admin" and m["start_url"] == "/app/?admin=1"
+    page = client.get("/app/installieren?admin=1").text
+    assert 'content="Admin"' in page and "manifest.webmanifest?admin=1" in page
+    page = client.get("/app/installieren?code=ABCD-EFGH").text
+    assert 'content="Assistent"' in page and "ABCD-EFGH" in page
