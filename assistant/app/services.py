@@ -31,6 +31,7 @@ class Services:
     llm: object = None  # wird in main gesetzt (Gemini)
     weather: Weather = field(default_factory=lambda: Weather("", "Europe/Berlin"))
     stocks: Stocks = field(default_factory=Stocks)
+    untis_error: str = ""  # letzter Untis-Fehler (z. B. falsches Passwort)
 
     def now(self) -> datetime:
         return datetime.now(self.settings.tz)
@@ -46,7 +47,9 @@ class Services:
             return None
         try:
             lessons = await self.untis.timetable(day)
-        except Exception:  # noqa: BLE001
+            self.untis_error = ""
+        except Exception as e:  # noqa: BLE001
+            self.untis_error = str(e)[:200] or type(e).__name__
             cached = self.store.get(key)
             return [_from_json(x) for x in cached] if cached is not None else None
         self.store.set(key, [_to_json(x) for x in lessons])

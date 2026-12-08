@@ -5,6 +5,7 @@ Gemini entscheidet anhand deiner Nachricht, welche Funktion es braucht, z. B.
 """
 from __future__ import annotations
 
+import re
 import logging
 import uuid
 
@@ -850,7 +851,14 @@ class ToolRunner:
             d = start + timedelta(days=i)
             lessons = await self.svc.lessons(d, use_cache=False)
             if lessons is None:
-                return {"error": "Untis ist noch nicht eingerichtet oder nicht erreichbar"}
+                if not self.svc.untis.configured:
+                    return {"error": "Untis ist noch nicht eingerichtet (./deploy/einrichten.sh untis)"}
+                err = self.svc.untis_error
+                hint = ("Login abgelehnt: vermutlich wurde das Untis-Passwort geändert. Der Nutzer muss "
+                        "'./deploy/einrichten.sh untis' auf dem Server erneut ausführen und das neue Passwort eingeben."
+                        if re.search(r"bad credentials|-8504|authenti|passw", err, re.I) else
+                        "Untis ist eingerichtet, aber gerade nicht erreichbar.")
+                return {"error": f"{hint} (Fehler: {err})"}
             out[d.isoformat()] = format_day(lessons)
         return {"timetable": out}
 
