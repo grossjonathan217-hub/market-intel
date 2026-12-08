@@ -32,7 +32,15 @@ header .top{display:flex;align-items:center;justify-content:space-between}
 header h1{margin:2px 0 0;font-size:34px;font-weight:700;letter-spacing:.2px}
 header .sub{color:var(--muted);font-size:15px;font-weight:500;text-transform:capitalize}
 header .hright{display:flex;align-items:center;gap:6px}
-header .spark svg{width:34px;height:34px;display:block}
+/* YPA-Schriftzug mit Funkeln */
+.brand{position:relative;display:inline-block;padding:0 14px 0 10px;margin-left:-10px}
+.brand svg{position:absolute;filter:drop-shadow(0 0 4px rgba(64,156,255,.85));animation:twinkle 2.4s ease-in-out infinite}
+.brand .s1{width:24px;height:24px;right:-2px;top:-6px}
+.brand .s2{width:12px;height:12px;right:-15px;top:-3px;animation-delay:.8s}
+.brand .s3{width:11px;height:11px;left:-2px;top:2px;animation-delay:1.5s}
+.brand .s4{width:8px;height:8px;right:-10px;bottom:4px;animation-delay:.4s}
+@keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.6) rotate(20deg);opacity:.55}}
+@media (prefers-reduced-motion:reduce){.brand svg{animation:none}}
 .hbtn{width:36px;height:36px;border-radius:50%;background:var(--card2);color:var(--accent);display:grid;place-items:center}
 .hbtn svg{width:20px;height:20px}
 .back{color:var(--accent);font-size:17px;padding:6px 0;display:inline-flex;align-items:center;gap:4px}
@@ -144,7 +152,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 </style>
 </head>
 <body>
-<header><div class="top"><div><div class="sub" id="subtitle"></div><h1 id="title">YPA</h1></div><div class="hright"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><span class="spark" id="hlogo"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#409cff" d="M20 3l1.9 6.1L28 11l-6.1 1.9L20 19l-1.9-6.1L12 11l6.1-1.9z"/><path fill="#8cc4ff" d="M9 2l.8 2.2L12 5l-2.2.8L9 8l-.8-2.2L6 5l2.2-.8z"/></svg></span></div></div></header>
+<header><div class="top"><div><div class="sub" id="subtitle"></div><h1 id="title"></h1></div><div class="hright"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button></div></div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -205,6 +213,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 const $ = (s) => document.querySelector(s);
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+const BRAND = '<span class="brand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span>';
 let lastId = 0, polling = null, current = "today", setupCache = null;
 
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
@@ -244,7 +253,8 @@ function show(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===(v==="history"?"chat":v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
-  $("#title").textContent = {today:"Heute",chat:"YPA",history:"Verlauf",light:"Licht",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
+  if (v==="chat") $("#title").innerHTML = BRAND;
+  else $("#title").textContent = {today:"Heute",history:"Verlauf",light:"Licht",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") location.hash = v;
@@ -542,7 +552,7 @@ async function loadHistory(){
   for (const [k, days] of Object.entries(groups)){
     const m = new Date(k+"-01T12:00").toLocaleDateString("de-DE",{month:"long",year:"numeric"});
     h += `<div class="sec">${esc(m)}</div><div class="group">`;
-    for (const d of days) h += `<button class="cell" onclick="openDay(${d.first_id},${d.last_id},'${d.day}')"><div class="grow"><div style="font-weight:600">${esc(dayName(d.day))}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div></div><span class="val small">${d.count}</span><span class="chev">›</span></button>`;
+    for (const d of days) h += `<button class="cell" onclick="openDay(${d.first_id},${d.last_id},'${d.day}')"><div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div><div class="small muted">${esc(dayName(d.day))}</div></div><span class="val small">${d.count}</span><span class="chev">›</span></button>`;
     h += `</div>`;
   }
   el.innerHTML = h;

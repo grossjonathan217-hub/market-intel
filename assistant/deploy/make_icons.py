@@ -36,13 +36,32 @@ def text_center(draw, txt, size, fill, font=FONT, dy=0, tracking=-0.02):
         x += w + track
 
 
-def sparkle(draw, cx, cy, r, fill):
+def sparkle_pts(cx, cy, r, waist=0.12, steps=24):
+    """Geschwungener 4-Zacken-Stern (wie ein Funkeln)."""
+    tips = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
     pts = []
-    for i in range(8):
-        a = math.pi / 4 * i - math.pi / 2
-        rr = r if i % 2 == 0 else r * 0.28
-        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    draw.polygon(pts, fill=fill)
+    for i in range(4):
+        p0, p2 = tips[i], tips[(i + 1) % 4]
+        ctrl = (cx + ((p0[0] + p2[0]) / 2 - cx) * waist * 2, cy + ((p0[1] + p2[1]) / 2 - cy) * waist * 2)
+        for k in range(steps):
+            t = k / steps
+            pts.append(((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * ctrl[0] + t * t * p2[0],
+                        (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * ctrl[1] + t * t * p2[1]))
+    return pts
+
+
+def sparkle(img, cx, cy, r, fill, glow=True):
+    """Funkeln mit weichem Leuchten."""
+    if glow:
+        m = Image.new("L", img.size, 0)
+        ImageDraw.Draw(m).ellipse((cx - r * 0.9, cy - r * 0.9, cx + r * 0.9, cy + r * 0.9), fill=170)
+        img.paste((40, 130, 255), mask=m.filter(ImageFilter.GaussianBlur(r * 0.6)))
+        m = Image.new("L", img.size, 0)
+        ImageDraw.Draw(m).polygon(sparkle_pts(cx, cy, r * 1.08), fill=200)
+        img.paste((70, 160, 255), mask=m.filter(ImageFilter.GaussianBlur(r * 0.12)))
+    ImageDraw.Draw(img).polygon(sparkle_pts(cx, cy, r), fill=fill)
+    # heller Kern
+    ImageDraw.Draw(img).polygon(sparkle_pts(cx, cy, r * 0.45, waist=0.18), fill=(225, 240, 255))
 
 
 def classic():
@@ -70,12 +89,19 @@ def bubble():
 def spark():
     img = gradient((28, 28, 34), (5, 5, 8), diag=False)
     mask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(mask).ellipse((560, 100, 980, 520), fill=150)
-    img.paste((10, 100, 255), mask=mask.filter(ImageFilter.GaussianBlur(140)))
+    ImageDraw.Draw(mask).ellipse((520, 120, 1000, 600), fill=120)
+    img.paste((10, 100, 255), mask=mask.filter(ImageFilter.GaussianBlur(150)))
     d = ImageDraw.Draw(img)
-    text_center(d, "YPA", 310, "white", dy=40)
-    sparkle(d, 770, 300, 105, (64, 156, 255))
-    sparkle(d, 640, 215, 42, (140, 196, 255))
+    text_center(d, "YPA", 300, "white", dy=50)
+    # Funkeln: großes auf der Spitze des A, weitere drumherum
+    sparkle(img, 712, 372, 118, (64, 156, 255))
+    sparkle(img, 858, 262, 46, (120, 186, 255))
+    sparkle(img, 214, 360, 40, (100, 175, 255))
+    sparkle(img, 840, 690, 30, (90, 165, 255))
+    sparkle(img, 300, 700, 20, (110, 180, 255), glow=False)
+    d = ImageDraw.Draw(img)
+    for x, y, r in ((600, 300, 7), (930, 400, 6), (160, 520, 5), (560, 730, 6), (780, 170, 5)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(150, 200, 255))
     return img
 
 
