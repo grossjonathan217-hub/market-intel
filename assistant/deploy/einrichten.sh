@@ -314,12 +314,12 @@ ExecStart=$script
 UNIT
   sudo tee /etc/systemd/system/assistent-update.timer >/dev/null <<UNIT
 [Unit]
-Description=Assistent: jede Nacht nach Updates schauen
+Description=Assistent: alle 15 Minuten nach Updates (z. B. Fehlerkorrekturen) schauen
 
 [Timer]
-OnCalendar=*-*-* 04:30:00
+OnCalendar=*:0/15
 Persistent=true
-RandomizedDelaySec=10min
+RandomizedDelaySec=60
 
 [Install]
 WantedBy=timers.target
