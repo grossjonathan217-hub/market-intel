@@ -692,6 +692,13 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         """Für den Siri-Kurzbefehl „Assistent“: Frage rein, vorlesbare Antwort raus."""
         asvc, asst = _auth(token, "siri")
         text = q or (await _body_text(request) if request.method == "POST" else "")
+        if not text.strip() and request.headers.get("text"):
+            # Häufiger Fehler im Kurzbefehl: Feld „text“ unter „Header“ statt im JSON-Hauptteil
+            raw = request.headers["text"]
+            try:
+                text = raw.encode("latin-1").decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                text = raw
         if asvc.guest and not svc.tenants.allow_message(asvc):
             return "Für heute ist dein Nachrichten-Limit erreicht – morgen geht's weiter."
         return await asst.ask(text)

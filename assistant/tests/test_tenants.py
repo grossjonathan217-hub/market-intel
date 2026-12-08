@@ -335,3 +335,17 @@ def test_guest_gate():
         gate.release()
         assert gate.waiting == 0 and gate.active == 0
     asyncio.run(run())
+
+
+def test_siri_text_in_header(svc, settings, monkeypatch):
+    from app import main
+    owner, _ = _owner(svc, settings)
+    asked = []
+
+    async def ask(self, text):
+        asked.append(text)
+        return "ok"
+    monkeypatch.setattr(main.Assistant, "ask", ask)
+    r = owner.post("/api/ask", params={"token": settings.focus_token},
+                   headers={"text": "Was hab ich morgen? Grüße".encode().decode("latin-1")}, json={})
+    assert r.status_code == 200 and asked == ["Was hab ich morgen? Grüße"]
