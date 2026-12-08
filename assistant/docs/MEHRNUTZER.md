@@ -64,6 +64,25 @@ irgendwelche Daten zwischen Konten sichtbar werden.
 - **Fehlermeldungen** an GitHub enthalten keine persönlichen Inhalte (sie werden
   vorher bereinigt).
 
+## Administrator (nur Besitzer)
+
+- In der App unter Einstellungen → **Administrator**. Gäste haben dieses Fach nicht
+  und bekommen bei allen Admin-Schnittstellen den Fehler 403.
+- Das Fach zeigt:
+  - Anzahl der Konten und wie viele in den letzten 7 Tagen aktiv waren;
+  - pro Konto Name, E-Mail, Erstellungsdatum, wie es erstellt wurde (z. B.
+    „Einladung für Max vom …“), zuletzt aktiv und Anzahl der Geräte.
+  - Inhalte aus den Tresoren zeigt es nie.
+- **Mitteilung an alle:** Der Text landet einzeln im Chat jedes Nutzers (mit Push).
+  Kein Nutzer sieht, wer die Mitteilung sonst noch bekommt.
+- **Konto entfernen:** löscht das Konto mit allen Daten.
+- **Links:**
+  - Nutzer-Link `/app/installieren`, bzw. mit `?code=…` direkt mit Einladungscode:
+    Installationsanleitung und Datenschutzhinweis.
+  - Administrator-Link `/app/installieren?admin=1`.
+  - Beide führen zur selben App. Das Fach Administrator erscheint nur nach der
+    Anmeldung als Besitzer.
+
 ## Mögliche nächste Schritte
 
 - Tresore zusätzlich verschlüsseln (z. B. SQLCipher mit einem Schlüssel aus dem
@@ -71,5 +90,3 @@ irgendwelche Daten zwischen Konten sichtbar werden.
 - Eigene Integrationen für Gäste, also deren eigener Kalender oder deren eigene
   E-Mail, mit eigenen Zugangsdaten im eigenen Tresor.
 - Nächtliches Lernen (Gedächtnis-Pflege) auch für Gast-Tresore.
-- Eine Übersicht für den Besitzer, die nur Anzahl und Namen der Konten zeigt,
-  nie deren Inhalte.

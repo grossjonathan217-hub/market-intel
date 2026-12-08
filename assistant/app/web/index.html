@@ -280,6 +280,7 @@ a.cell{text-decoration:none;color:inherit}
   <section id="view-setup" class="view"><div id="setup"></div></section>
   <section id="view-account" class="view"><div id="account"></div></section>
   <section id="view-more" class="view"><div id="more"></div></section>
+  <section id="view-admin" class="view"><div id="admin"></div></section>
 </main>
 
 <div id="ctx" class="hidden"><span>🧩</span><span class="grow" id="ctx-label"></span><button onclick="clearCtx()" aria-label="Hilfe beenden">✕</button></div>
@@ -401,11 +402,11 @@ function show(v, from){
   cameFrom = from || null;
   current = v;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
-  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more"}[v]||v)));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
-  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen",account:"Konto"}[v]||"";
-  $("#hbrand").classList.toggle("hidden", v==="more" || v==="account");
+  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen",account:"Konto",admin:"Administrator"}[v]||"";
+  $("#hbrand").classList.toggle("hidden", v==="more" || v==="account" || v==="admin");
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") history.replaceState(null, "", "#" + v);  // kein Springen zum gleichnamigen Element
@@ -417,6 +418,7 @@ function show(v, from){
   if (v==="more") renderMore();
   if (v==="history") loadHistory();
   if (v==="account") renderAccount();
+  if (v==="admin") renderAdmin();
   window.scrollTo(0, v==="chat" ? document.body.scrollHeight : 0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
@@ -430,7 +432,9 @@ function showLogin(){
   $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
   $("#install-hint").classList.toggle("hidden", STANDALONE);
   // Beim allerersten Öffnen: Start-Bildschirm, sonst direkt „Anmelden“
-  authStep(localStorage.getItem("ypa-seen") ? "login" : "start");
+  const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];
+  authStep(join ? "register" : (localStorage.getItem("ypa-seen") ? "login" : "start"));
+  if (join) $("#rg-invite").value = join.toUpperCase();
   fetch("/app/api/signup").then(r=>r.json()).then(d=>{ signupOpen = !!d.open; $("#rg-invite-cell").classList.toggle("hidden", signupOpen); }).catch(()=>{});
 }
 
@@ -946,7 +950,7 @@ async function renderAccount(){
     <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Niemand sonst kann sie sehen.</div></div></div>
     <a class="cell ic" href="/app/api/account/export" download="ypa-meine-daten.json"><span class="badge b-blue">⬇️</span><span class="grow" style="color:var(--accent)">Meine Daten herunterladen</span></a>
     <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
-  else h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Jemanden einladen<div class="small muted">Erstellt einen Einladungscode. Jedes Konto hat seinen eigenen, getrennten Speicher.</div></div></button></div>`;
+  else h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color} logo" data-k="${x.icon}"><img src="/app/logo/${x.icon}.png" alt="" onerror="logoFallback(this)"></span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
   else h += ``;
@@ -955,12 +959,57 @@ async function renderAccount(){
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   el.innerHTML = h;
 }
-window.inviteUser = async () => {
-  try { const r = await post("/app/api/invite");
-    sheet("Einladungscode", `<div class="card" style="text-align:center"><div style="font-size:30px;font-weight:700;letter-spacing:2px">${esc(r.code)}</div><div class="small muted" style="margin-top:6px">Gilt ${r.days} Tage, nur für ein Konto.</div></div>
-      <p class="foot">Die Person öffnet die App, tippt auf <b>Konto erstellen</b> und gibt diesen Code ein. Ihre Daten sind komplett von deinen getrennt.</p>`, async () => {}, "Fertig");
-    try { await navigator.clipboard.writeText(r.code); toast("Code kopiert ✓"); } catch(_){}
-  } catch(e){ toast(e.message); } };
+window.inviteUser = () => {
+  sheet("Jemanden einladen", `<div class="group"><div class="cell"><input class="field2" name="note" maxlength="60" placeholder="Für wen? (z. B. Max) – nur für dich sichtbar"></div></div>
+    <p class="foot">Du bekommst einen Code und einen Link zum Teilen. Der Code gilt ${7} Tage und nur für ein Konto.</p>`,
+    async (bg) => { const r = await post("/app/api/invite", {note: bg.querySelector("form").note.value}); setTimeout(()=>showInvite(r), 50); }, "Erstellen");
+};
+window.showInvite = (r) => {
+  sheet("Einladung", `<div class="card" style="text-align:center"><div style="font-size:30px;font-weight:700;letter-spacing:2px">${esc(r.code)}</div><div class="small muted" style="margin-top:6px">Gilt ${r.days} Tage, nur für ein Konto.</div></div>
+    <div class="group"><button type="button" class="cell" onclick="shareLink('${esc(r.link)}','Hier kannst du dir die App holen – dein Einladungscode: ${esc(r.code)}')"><span class="grow" style="color:var(--accent)">📤 Link mit Code teilen</span></button></div>
+    <p class="foot">Die Person öffnet den Link in Safari, legt die App auf den Home-Bildschirm, tippt auf <b>Konto erstellen</b> und gibt den Code ein. Ihre Daten sind komplett von deinen und allen anderen getrennt.</p>`, async () => { if (current==="admin") renderAdmin(); }, "Fertig");
+};
+window.shareLink = async (url, text) => {
+  try { if (navigator.share) { await navigator.share({title:"Your Personal Assistant", text, url}); return; } } catch(_){ return; }
+  try { await navigator.clipboard.writeText(text + "\n" + url); toast("Link kopiert ✓"); } catch(_){ prompt("Link kopieren:", url); }
+};
+function dateDE(iso, opts){ return iso ? new Date(iso).toLocaleDateString("de-DE", opts||{day:"numeric",month:"short",year:"numeric"}) : ""; }
+async function renderAdmin(){
+  const el = $("#admin");
+  let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Einstellungen</button><div class="card muted">${esc(e.message)}</div>`; return; }
+  window._adm = a;
+  let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
+    <div class="card" style="padding:0;margin-top:10px"><div class="stats"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div></div></div>`;
+  h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
+  h += `<div class="sec">Einladen & Links</div><div class="group">
+    <button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><span class="grow" style="color:var(--accent)">Jemanden einladen</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="shareLink('${esc(a.links.user)}','Your Personal Assistant – so installierst du die App:')"><span class="badge b-blue">📲</span><div class="grow">Nutzer-Link<div class="small muted">Installation + Datenschutz, ohne Administrator</div></div><span class="val small">Teilen</span></button>
+    <button class="cell ic" onclick="shareLink('${esc(a.links.admin)}','YPA – Administrator-App:')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator-Link<div class="small muted">Nur für dich – Anmeldung per Telegram-Code</div></div><span class="val small">Teilen</span></button></div>
+    <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Neue Konten nur mit Einladungscode."}</p>`;
+  h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
+  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
+    : `<div class="cell muted">Noch keine weiteren Konten.</div>`;
+  h += `</div><p class="foot">🔒 Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
+  if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
+  el.innerHTML = h;
+}
+window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id); if (!u) return;
+  sheet(esc(u.name), `<div class="group">
+    <div class="cell"><span class="grow">E-Mail</span><span class="val small">${esc(u.email||"–")}</span></div>
+    <div class="cell"><span class="grow">Erstellt am</span><span class="val small">${esc(dateDE(u.created,{day:"numeric",month:"long",year:"numeric"}))}</span></div>
+    <div class="cell"><span class="grow">Erstellt über</span><span class="val small">${esc(u.via)}</span></div>
+    <div class="cell"><span class="grow">Zuletzt aktiv</span><span class="val small">${u.last_seen?esc(ago2(u.last_seen)):"noch nie"}</span></div>
+    <div class="cell"><span class="grow">Angemeldete Geräte</span><span class="val small">${u.devices}</span></div></div>
+    <p class="foot">Konto entfernen löscht das Konto und alle Daten dieser Person endgültig.</p>`,
+    async () => { if (!confirm(`Konto von ${u.name} mit allen Daten endgültig löschen?`)) throw new Error("Abgebrochen.");
+      await post("/app/api/admin/remove", {id}); toast("Konto entfernt"); renderAdmin(); }, "Entfernen");
+};
+window.broadcast = () => {
+  sheet("Mitteilung an alle", `<div class="group"><div class="cell"><textarea class="field2" name="text" rows="5" maxlength="2000" placeholder="z. B. Heute Abend gibt's ein Update – die App ist kurz nicht erreichbar." style="resize:vertical"></textarea></div></div>
+    <p class="foot">Geht an alle ${window._adm ? window._adm.count : ""} Nutzer, einzeln in ihren eigenen Chat. Niemand sieht, wer sie sonst noch bekommt.</p>`,
+    async (bg) => { const t = bg.querySelector("form").text.value.trim(); if (!t) throw new Error("Bitte schreib eine Nachricht.");
+      const r = await post("/app/api/admin/broadcast", {text: t}); toast(`Gesendet an ${r.sent} Nutzer ✓`); }, "Senden");
+};
 window.deleteAccount = () => {
   sheet("Konto löschen", `<p class="foot" style="padding-top:0">Dein Konto und <b>alle</b> deine Daten (Chat, To-dos, Notizen, Gemerktes, Dateien) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</p>
     <div class="group"><div class="cell"><input class="field2" id="del-pw" type="password" autocomplete="current-password" placeholder="Passwort zur Bestätigung"></div></div>`,
@@ -1014,6 +1063,7 @@ async function renderMore(){
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
   let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div><span class="chev">›</span></button></div>` : "";
+  if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Einladungen, Mitteilungen an alle</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Darstellung</div><div class="card">
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
@@ -1049,11 +1099,12 @@ async function start(){
   $("#tabs").classList.remove("hidden");
   flushOutbox();
   const v = (location.hash||"").slice(1);
-  show(["today","chat","history","light","todos","setup","more","account"].includes(v) ? v : "today");
+  show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
-window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (v && v!==current && !$("#tabs").classList.contains("hidden")) show(v); });
+const VIEWS = ["today","chat","history","light","todos","setup","more","account","admin"];
+window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (VIEWS.includes(v) && !(v==="admin" && isGuest) && v!==current && !$("#tabs").classList.contains("hidden")) show(v); });
 start();
 </script>
 </body>

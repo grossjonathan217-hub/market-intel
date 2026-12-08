@@ -140,11 +140,14 @@ class Assistant:
                                  "einladen", "hilfe", "/hilfe", "help", "?"):
             return ("Ich bin dein persönlicher Assistent 🙂 Frag mich einfach etwas, lass dir etwas erklären, "
                     "trag To-dos ein („Morgen Mathe lernen“) oder lass dich erinnern („Erinnere mich um 18 Uhr …“).")
-        if cmd in ("/einladen", "einladen"):
-            code = webapp.create_invite(svc)
-            return (f"🎟️ Einladungscode: *{code}*\nGilt {webapp.INVITE_DAYS} Tage und nur für ein Konto. Die Person "
-                    "öffnet die App, tippt auf *Konto erstellen* und gibt den Code ein. Ihre Daten sind komplett "
-                    "von deinen getrennt – du siehst nichts von ihr, sie nichts von dir.")
+        if cmd in ("/einladen", "einladen") or cmd.startswith("/einladen "):
+            note = text.strip()[len("/einladen"):].strip() if cmd.startswith("/einladen ") else ""
+            code = webapp.create_invite(svc, note)
+            link = f"{(svc.settings.base_url or '').rstrip('/')}/app/installieren?code={code}"
+            return (f"🎟️ Einladungscode: *{code}*\nGilt {webapp.INVITE_DAYS} Tage und nur für ein Konto.\n"
+                    f"📲 Link zum Weitergeben (Installation + Code): {link}\n"
+                    "Ihre Daten sind komplett von deinen getrennt – du siehst nichts von ihr, sie nichts von dir. "
+                    "Alle Konten siehst du in der App unter Einstellungen → Administrator.")
         if cmd in ("hilfe", "/hilfe", "help", "?"):
             return HELP
         if cmd in ("/status", "status", "selbsttest"):

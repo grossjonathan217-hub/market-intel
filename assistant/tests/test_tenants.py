@@ -106,3 +106,46 @@ def test_password_login_and_delete(svc, settings):
     assert not os.path.isdir(svc.tenants.path(folder))
     assert g.get("/app/api/me").status_code == 401
     assert owner.get("/app/api/me").status_code == 200
+
+
+def test_guests_cannot_see_each_other(svc, settings):
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Anna")
+    b = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Ben")
+    assert a.post("/app/api/action", json={"action": "todo_add", "arg": "Annas Geheimnis"}).json()["ok"]
+    assert "Annas Geheimnis" not in str(b.get("/app/api/todos").json())
+    assert "Annas Geheimnis" not in str(b.get("/app/api/account/export").json())
+    assert "Annas Geheimnis" in str(a.get("/app/api/account/export").json())
+    # Gäste kommen nicht ins Admin-Fach
+    for g in (a, b):
+        assert g.get("/app/api/admin").status_code == 403
+        assert g.post("/app/api/admin/broadcast", json={"text": "x"}).status_code == 403
+        assert g.post("/app/api/admin/remove", json={"id": 1}).status_code == 403
+        assert g.post("/app/api/invite").status_code == 403
+
+
+def test_admin_overview_broadcast_remove(svc, settings):
+    owner, _ = _owner(svc, settings)
+    code = owner.post("/app/api/invite", json={"note": "Max"}).json()
+    assert "/app/installieren?code=" in code["link"]
+    g = _guest(owner.app, code["code"], "max@example.org", "Max")
+    g.post("/app/api/action", json={"action": "todo_add", "arg": "Max privat"})
+    adm = owner.get("/app/api/admin").json()
+    assert adm["count"] == 1 and adm["users"][0]["name"] == "Max"
+    assert "Max" in adm["users"][0]["via"]
+    assert "Max privat" not in str(adm)                       # nur Verwaltungsdaten, keine Inhalte
+    assert adm["links"]["admin"].endswith("/app/installieren?admin=1")
+
+    r = owner.post("/app/api/admin/broadcast", json={"text": "Update heute Abend"}).json()
+    assert r["sent"] == 1
+    assert any("Update heute Abend" in m["text"] for m in g.get("/app/api/messages").json()["messages"])
+    assert not any("Update heute Abend" in m["text"] for m in owner.get("/app/api/messages").json()["messages"])
+
+    page = owner.get("/app/installieren?code=" + code["code"]).text
+    assert code["code"] in page and "/datenschutz" in page
+    assert "<script" not in owner.get("/app/installieren?code=<script>").text
+
+    uid = adm["users"][0]["id"]
+    assert owner.post("/app/api/admin/remove", json={"id": uid}).json()["ok"]
+    assert g.get("/app/api/me").status_code == 401
+    assert owner.get("/app/api/admin").json()["count"] == 0

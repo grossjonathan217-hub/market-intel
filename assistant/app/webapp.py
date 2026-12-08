@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import alarm, lights, webpush
 from .services import Services
@@ -58,7 +58,12 @@ def ensure(svc: Services) -> None:
             svc.store.execute("ALTER TABLE app_users ADD COLUMN folder TEXT")
         except Exception:  # noqa: BLE001
             pass
-        svc.store.set("_app_schema", 3)
+    if ver < 4:  # Admin: wie wurde das Konto erstellt (Einladung an wen / offene Registrierung)
+        try:
+            svc.store.execute("ALTER TABLE app_users ADD COLUMN via TEXT")
+        except Exception:  # noqa: BLE001
+            pass
+        svc.store.set("_app_schema", 4)
 
 
 def hash_pw(pw: str) -> str:
@@ -449,26 +454,90 @@ def _pw_ok(pw: str) -> bool:
     return len(pw) >= 8 and not pw.isdigit() and not pw.isalpha()
 
 
-def create_invite(root: Services) -> str:
-    """Einladungscode für ein neues Konto (7 Tage gültig, nur einmal nutzbar)."""
+def create_invite(root: Services, note: str = "") -> str:
+    """Einladungscode für ein neues Konto (7 Tage gültig, nur einmal nutzbar). note = für wen (nur für den Admin)."""
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     code = "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(2))
     inv = {k: v for k, v in (root.store.get("app_invites") or {}).items()
            if datetime.fromisoformat(v["expires"]) > root.now()}
-    inv[_h(code)] = {"expires": (root.now() + timedelta(days=INVITE_DAYS)).isoformat()}
+    inv[_h(code)] = {"expires": (root.now() + timedelta(days=INVITE_DAYS)).isoformat(),
+                     "created": root.now().isoformat(), "note": note.strip()[:60]}
     root.store.set("app_invites", inv)
     return code
 
 
-def use_invite(root: Services, code: str) -> bool:
+def use_invite(root: Services, code: str) -> dict | None:
+    """Löst einen Code ein: gibt die Einladung zurück (oder None, wenn ungültig/abgelaufen)."""
     code = re.sub(r"[^A-Z0-9]", "", code.upper())
     code = f"{code[:4]}-{code[4:8]}" if len(code) == 8 else code
     inv = root.store.get("app_invites") or {}
     e = inv.pop(_h(code), None)
     if not e or datetime.fromisoformat(e["expires"]) < root.now():
-        return False
+        return None
     root.store.set("app_invites", inv)
-    return True
+    return e
+
+
+def open_invites(root: Services) -> list[dict]:
+    return sorted(({"note": v.get("note", ""), "created": v.get("created"), "expires": v["expires"]}
+                   for v in (root.store.get("app_invites") or {}).values()
+                   if datetime.fromisoformat(v["expires"]) > root.now()), key=lambda x: x["expires"])
+
+
+BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
+
+
+def admin_overview(root: Services) -> dict:
+    """Nur Verwaltungsdaten (Name, E-Mail, Datum, wie erstellt, zuletzt aktiv) – nie Inhalte aus den Tresoren."""
+    rows = root.store.query("SELECT id, name, email, created, via FROM app_users WHERE folder IS NOT NULL "
+                            "ORDER BY created DESC")
+    seen = {r["user_id"]: r for r in root.store.query(
+        "SELECT user_id, MAX(last_seen) AS last_seen, COUNT(*) AS devices FROM app_sessions GROUP BY user_id")}
+    users = [{**r, "via": r["via"] or "Einladungscode", "last_seen": (seen.get(r["id"]) or {}).get("last_seen"),
+              "devices": (seen.get(r["id"]) or {}).get("devices", 0)} for r in rows]
+    week = (root.now() - timedelta(days=7)).isoformat()
+    return {"count": len(users), "active_week": sum(1 for u in users if (u["last_seen"] or "") >= week),
+            "users": users, "invites": open_invites(root)}
+
+
+INSTALL_CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:30rem;margin:0 auto;padding:28px 20px;"
+               "line-height:1.5;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
+               "color:#f2f2f7}.card{background:#1c1c1e!important}}.card{background:#fff;border-radius:14px;padding:16px 18px;"
+               "margin:14px 0}h1{font-size:26px;margin:8px 0 4px}.code{font-size:30px;font-weight:700;letter-spacing:2px;"
+               "text-align:center}ol{padding-left:20px;margin:0}li{margin:6px 0}.btn{display:block;text-align:center;"
+               "background:#0a84ff;color:#fff;border-radius:12px;padding:14px;font-weight:600;text-decoration:none}"
+               ".muted{color:#8e8e93;font-size:14px}a{color:#0a84ff}img{border-radius:18px}")
+
+
+def install_html(code: str, admin: bool) -> str:
+    """Seite zum Teilen: Wie installiere ich die App? (enthält keine persönlichen Daten)"""
+    if admin:
+        intro = "<h1>Administrator-App</h1><p>Die App für den Besitzer – mit dem Fach <b>Administrator</b>.</p>"
+        last = "<li>App öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
+        extra = ""
+    else:
+        intro = ("<h1>Your Personal Assistant</h1><p>Du wurdest eingeladen! Dein persönlicher Assistent für "
+                 "Chat, To-dos und Erinnerungen.</p>")
+        last = "<li>App öffnen → <b>Konto erstellen</b> → Vorname, E-Mail, Passwort und Einladungscode eingeben.</li>"
+        extra = (f'<div class="card"><div class="muted" style="text-align:center">Dein Einladungscode</div>'
+                 f'<div class="code">{code}</div><div class="muted" style="text-align:center">gilt {INVITE_DAYS} Tage, '
+                 f'nur für ein Konto</div></div>' if code else "")
+        extra += ('<div class="card"><b>🔒 Deine Daten gehören dir</b><p class="muted" style="margin:6px 0 0">'
+                  "Jedes Konto hat einen eigenen, getrennten Speicher. Niemand sonst – auch nicht andere Nutzer "
+                  "oder der Administrator – kann deine Chats, To-dos oder Notizen sehen. Du kannst deine Daten "
+                  'jederzeit herunterladen oder dein Konto löschen. <a href="/datenschutz">Datenschutzerklärung</a>'
+                  "</p></div>")
+    join = f"/app/#join={code}" if code else "/app/"
+    return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>YPA installieren</title>
+<link rel="apple-touch-icon" href="/app/ypa-180.png"><style>{INSTALL_CSS}</style></head><body>
+<img src="/app/ypa-180.png" width="72" height="72" alt="">{intro}{extra}
+<div class="card"><b>So installierst du die App</b><ol>
+<li>Diese Seite in <b>Safari</b> öffnen (iPhone/iPad).</li>
+<li>Unten auf <b>Teilen</b> <span class="muted">(Quadrat mit Pfeil)</span> tippen.</li>
+<li><b>Zum Home-Bildschirm</b> wählen → <b>Hinzufügen</b>.</li>{last}</ol>
+<p class="muted" style="margin:10px 0 0">Android: Menü ⋮ → „App installieren“.</p></div>
+<a class="btn" href="{join}">App im Browser öffnen</a></body></html>"""
 
 
 def mount(app: FastAPI, root: Services, root_assistant) -> None:
@@ -645,14 +714,20 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Bitte bestätige die Datenschutzhinweise.")
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
-        if not getattr(root.settings, "app_open_signup", False) and not use_invite(root, str(data.get("invite") or "")):
+        inv = use_invite(root, str(data.get("invite") or "")) if data.get("invite") else None
+        if not inv and not getattr(root.settings, "app_open_signup", False):
             raise HTTPException(400, "Einladungscode ungültig oder abgelaufen. Frag den Besitzer der App nach einem Code.")
+        via = "Offene Registrierung"
+        if inv:
+            via = "Einladung" + (f" für „{inv['note']}“" if inv.get("note") else "")
+            if inv.get("created"):
+                via += " vom " + datetime.fromisoformat(inv["created"]).strftime("%d.%m.%Y")
         owner_id(root)  # der Besitzer ist immer Konto Nr. 1
         from .tenants import new_folder
         folder = new_folder()
-        uid = root.store.insert("INSERT INTO app_users(name, created, email, pw_hash, pw_changed, folder) "
-                                "VALUES(?, ?, ?, ?, ?, ?)",
-                                (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder))
+        uid = root.store.insert("INSERT INTO app_users(name, created, email, pw_hash, pw_changed, folder, via) "
+                                "VALUES(?, ?, ?, ?, ?, ?, ?)",
+                                (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via))
         svc, _ = tenants.get(uid)
         ensure(svc)
         svc.store.set("app_settings", {"push": False, "notify_via": "app", "tab3": "todos"})
@@ -661,11 +736,63 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                        "Notizen sehen. Erzähl mir einfach, wobei ich dir helfen kann.")
         return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.")
 
+    def links(code: str = "") -> dict:
+        base = (root.settings.base_url or "").rstrip("/")
+        return {"admin": f"{base}/app/installieren?admin=1",
+                "user": f"{base}/app/installieren" + (f"?code={code}" if code else "")}
+
     @app.post("/app/api/invite")
     async def invite(request: Request):
         _, svc, _ = ctx(request)
         owner_only(svc)
-        return {"code": create_invite(root), "days": INVITE_DAYS}
+        note = str((await request.json() if (await request.body()) else {}).get("note") or "")
+        code = create_invite(root, note)
+        return {"code": code, "days": INVITE_DAYS, "link": links(code)["user"]}
+
+    # --- Administrator (nur Besitzer) ---------------------------------------------------------------------
+    @app.get("/app/api/admin")
+    async def admin(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        return {**admin_overview(root), "links": links(),
+                "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
+
+    @app.post("/app/api/admin/broadcast")
+    async def admin_broadcast(request: Request):
+        """Allgemeine Mitteilung an alle Nutzer – landet in jedem Chat einzeln (kein Nutzer sieht die anderen)."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        text = str((await request.json()).get("text") or "").strip()[:2000]
+        if not text:
+            raise HTTPException(400, "Die Nachricht ist leer.")
+        n = 0
+        for folder in (tenants.guest_folders() if tenants else []):
+            try:
+                gsvc, _ = tenants.open(folder)
+                await gsvc.wa.send(BROADCAST_PREFIX + text)
+                n += 1
+            except Exception:  # noqa: BLE001
+                log.exception("Mitteilung an ein Konto fehlgeschlagen")
+        return {"ok": True, "sent": n}
+
+    @app.post("/app/api/admin/remove")
+    async def admin_remove(request: Request):
+        """Konto eines Nutzers entfernen (mit allen seinen Daten)."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        uid = int((await request.json()).get("id") or 0)
+        rows = root.store.query("SELECT folder FROM app_users WHERE id = ? AND folder IS NOT NULL", (uid,))
+        if not rows:
+            raise HTTPException(404, "Konto nicht gefunden.")
+        root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
+        root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+        tenants.delete(rows[0]["folder"])
+        return {"ok": True}
+
+    @app.get("/app/installieren", include_in_schema=False)
+    async def install_page(code: str = "", admin: int = 0):
+        return HTMLResponse(install_html(re.sub(r"[^A-Z0-9-]", "", code.upper())[:9], bool(admin)),
+                            headers={"Cache-Control": "no-store"})
 
     @app.post("/app/api/logout")
     async def logout(request: Request):
