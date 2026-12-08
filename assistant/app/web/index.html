@@ -300,7 +300,7 @@ async function api(path, opts={}){
   setOffline(r.headers.get("X-Offline") === "1");
   if (r.status === 401){ showLogin(); throw new Error("login"); }
   let data = null; try { data = await r.json(); } catch(_) {}
-  if (r.status >= 500 && r.headers.get("X-Offline") !== "1") throw new Error("Es gab einen Fehler – einen Moment, wir arbeiten schon daran.");
+  if (r.status >= 500 && r.headers.get("X-Offline") !== "1") throw new Error("Es gab einen Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.");
   if (!r.ok) throw new Error((data && data.detail) || ("Fehler " + r.status));
   return data;
 }

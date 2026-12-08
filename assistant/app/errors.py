@@ -22,7 +22,8 @@ from .services import Services
 
 log = logging.getLogger(__name__)
 
-FRIENDLY = "⚠️ Es gab einen Fehler – einen Moment, wir arbeiten schon daran."
+FIX_NOTE = "Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder."
+FRIENDLY = "⚠️ Es gab einen Fehler – einen Moment, wir arbeiten schon daran. " + FIX_NOTE
 KEY = "error_log"
 MAX_ENTRIES = 200
 MAX_ISSUES_PER_DAY = 5

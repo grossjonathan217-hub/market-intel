@@ -217,7 +217,7 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "ein, die Liste dafür bekommt Jonathan mit /verbesserungen.\n"
         "Fehler:\n"
         "- Liefert eine Funktion einen Fehler, zeig mir keine technischen Details. Sag kurz: 'Es gab einen "
-        "Fehler – einen Moment, wir arbeiten schon daran.' (der Fehler wird automatisch an den Entwickler "
+        "Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.' (der Fehler wird automatisch an den Entwickler "
         "gemeldet) und versuch es, wenn sinnvoll, auf anderem Weg. Bei Eingabefehlern (z. B. Datum ungültig) "
         "erklär stattdessen normal, was nicht passt.\n"
         "Sorgfalt:\n"

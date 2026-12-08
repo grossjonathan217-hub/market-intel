@@ -189,7 +189,7 @@ class Assistant:
             data = await svc.wa.download(msg["file_id"])
         except Exception:  # noqa: BLE001
             log.exception("Datei-Download fehlgeschlagen")
-            return None, [], False, "⚠️ Die Datei konnte nicht geladen werden – einen Moment, wir arbeiten schon daran."
+            return None, [], False, "⚠️ Die Datei konnte nicht geladen werden – einen Moment, wir arbeiten schon daran. " + errors.FIX_NOTE
         if kind == "voice":
             try:
                 spoken = await svc.llm.transcribe(data, msg.get("mime") or "audio/ogg")
@@ -212,7 +212,7 @@ class Assistant:
             content = files.read_bytes(data, kind)
         except Exception:  # noqa: BLE001
             log.exception("Datei nicht lesbar")
-            return None, [], False, "⚠️ Die Datei konnte nicht gelesen werden – einen Moment, wir arbeiten schon daran."
+            return None, [], False, "⚠️ Die Datei konnte nicht gelesen werden – einen Moment, wir arbeiten schon daran. " + errors.FIX_NOTE
         smart.ensure(svc)
         svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
                          (svc.now().isoformat(), name or "Datei", content[:30000]))
