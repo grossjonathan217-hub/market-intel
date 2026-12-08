@@ -227,8 +227,9 @@ const $ = (s) => document.querySelector(s);
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 const BRAND = '<span class="brand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span>';
-let helpCtx = null;
+let helpCtx = null, tab3 = "light";
 function applyTab3(t){
+  tab3 = t;
   document.querySelector('#tabs [data-v="light"]').classList.toggle("hidden", t==="todos");
   document.querySelector('#tabs [data-v="todos"]').classList.toggle("hidden", t!=="todos");
   if ((t==="todos" && current==="light") || (t!=="todos" && current==="todos")) current = "";
@@ -322,10 +323,20 @@ async function loadToday(){
   let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
   let h = `<div class="sec">Überblick</div><div class="group">`;
   h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
-  if (d.weather) h += cell("☁️","teal", md(d.weather));
   const open = d.homework.length + d.todos.length + d.notes.length;
-  h += cell("✓","blue","Offene Aufgaben", String(open));
+  const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
+  if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light')");
+  else h += link("✓","blue","Offene Aufgaben", String(open), "show('todos')");
   h += `</div>`;
+  if (d.mails){
+    const ml = d.mails.list || [];
+    h += `<div class="sec">Wichtige E-Mails</div><div class="group">`;
+    if (d.mails.pending) h += `<div class="cell muted small">Ich sortiere gerade deine Mails …</div>`;
+    else if (!ml.length) h += `<div class="cell ic"><span class="badge b-green">✓</span><div class="grow muted">Nichts Wichtiges ungelesen</div></div>`;
+    else for (const m of ml) h += link("✉️","indigo", esc(m.kurz || m.subject), "", `quick(${esc(JSON.stringify("Zeig mir die Mail „"+m.subject+"“ von "+m.from))})`, esc(m.from));
+    h += `</div>`;
+    if (d.mails.pending) setTimeout(()=>{ if (current==="today") loadToday(); }, 8000);
+  }
   for (const day of d.days){
     let range = "";
     if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) range = ` · ${esc(act[0].start)}–${esc(act[act.length-1].end)}`; }

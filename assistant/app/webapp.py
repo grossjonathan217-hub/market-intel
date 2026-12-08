@@ -199,15 +199,65 @@ async def today_data(svc: Services) -> dict:
                         "reason": nxt[1].get("reason", "")} if nxt else None
     except Exception:  # noqa: BLE001
         out["alarm"] = None
-    if svc.weather.configured:
-        try:
-            from .routines import weather_line
-            out["weather"] = await weather_line(svc, now.date(), "Heute")
-        except Exception:  # noqa: BLE001
-            pass
+    out["mails"] = important_mails(svc)
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
     return out
+
+
+# --- Wichtige E-Mails (KI sortiert vor, läuft im Hintergrund) ----------------------------------------
+MAIL_TASK = (
+    "Du bekommst ungelesene E-Mails eines jungen Menschen (Schule/Ausbildung). Entscheide für jede, ob sie WICHTIG ist, "
+    "also eine Reaktion, eine Frist oder Aufmerksamkeit braucht: Schule/Lehrer, Ausbildung/Bewerbung, Behörden, "
+    "Bank/Rechnungen/Zahlungen, Arzt, Verträge, Sicherheitswarnungen zum eigenen Konto, persönliche Nachrichten "
+    "echter Menschen. UNWICHTIG: Newsletter, Werbung, Rabatte, Social-Media-Benachrichtigungen, Versandinfos ohne "
+    "Handlungsbedarf, automatische Infos. Antworte als JSON-Liste "
+    '[{"uid": "...", "wichtig": true/false, "kurz": "worum es geht, max. 8 Wörter"}].')
+_mail_task: asyncio.Task | None = None
+
+
+async def refresh_mails(svc: Services) -> None:
+    unread = await svc.gmail.unread(15)
+    cache: dict = svc.store.get("mail_triage") or {}
+    new = [m for m in unread if m["uid"] not in cache]
+    if new and svc.llm is not None:
+        material = "\n\n".join(f"uid: {m['uid']}\nVon: {m['from']}\nBetreff: {m['subject']}\n{m['text'][:300]}"
+                               for m in new)
+        try:
+            import json as _json
+            res = _json.loads(await svc.llm.json_task(MAIL_TASK, material))
+            verdict = {str(r.get("uid")): r for r in res if isinstance(r, dict)}
+        except Exception:  # noqa: BLE001
+            log.warning("E-Mails konnten nicht sortiert werden", exc_info=True)
+            verdict = None
+        if verdict is not None:
+            for m in new:
+                v = verdict.get(m["uid"], {})
+                cache[m["uid"]] = {"wichtig": bool(v.get("wichtig")), "kurz": str(v.get("kurz") or "")[:80]}
+    keep = {m["uid"] for m in unread}
+    cache = {k: v for k, v in cache.items() if k in keep}  # nur ungelesene merken, bleibt klein
+    svc.store.set("mail_triage", cache)
+    important = [{"uid": m["uid"], "from": re.sub(r"\s*<[^>]+>", "", m["from"]).strip('" ') or m["from"],
+                  "subject": m["subject"], "kurz": cache[m["uid"]]["kurz"]}
+                 for m in unread if cache.get(m["uid"], {}).get("wichtig")]
+    svc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": important})
+
+
+def important_mails(svc: Services, max_age: int = 600) -> dict | None:
+    """Liefert sofort den letzten Stand; ist er älter als 10 Min., wird im Hintergrund neu sortiert."""
+    global _mail_task
+    if not svc.gmail.configured:
+        return None
+    cur = svc.store.get("mail_important") or {}
+    stale = not cur or (svc.now() - datetime.fromisoformat(cur["ts"])).total_seconds() > max_age
+    if stale and (_mail_task is None or _mail_task.done()):
+        async def run():
+            try:
+                await refresh_mails(svc)
+            except Exception:  # noqa: BLE001
+                log.warning("E-Mails nicht abrufbar", exc_info=True)
+        _mail_task = asyncio.create_task(run())
+    return {"list": cur.get("list", []), "pending": not cur}
 
 
 SHORTCUTS = [("fokus", "Fokus-Sync", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),

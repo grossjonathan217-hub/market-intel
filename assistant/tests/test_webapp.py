@@ -73,3 +73,30 @@ def test_webpush_encrypt_roundtrip():
     b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
     body = webpush.encrypt(b"hallo", b64(pub), b64(b"0123456789abcdef"))
     assert isinstance(body, bytes) and len(body) > 86
+
+
+async def test_important_mails(svc):
+    from app import webapp
+
+    class FakeMail:
+        configured = True
+
+        async def unread(self, limit=10):
+            return [{"uid": "1", "from": "Frau Müller <lehrer@schule.de>", "subject": "Abgabe Referat", "text": "bis Freitag"},
+                    {"uid": "2", "from": "Shop <news@shop.de>", "subject": "50% Rabatt", "text": "nur heute"}]
+
+    class FakeLLM:
+        calls = 0
+
+        async def json_task(self, instruction, material):
+            FakeLLM.calls += 1
+            return '[{"uid": "1", "wichtig": true, "kurz": "Referat bis Freitag abgeben"}, {"uid": "2", "wichtig": false}]'
+
+    svc.gmail, svc.llm = FakeMail(), FakeLLM()
+    assert webapp.important_mails(svc)["pending"]
+    await webapp._mail_task
+    res = webapp.important_mails(svc)
+    assert res["list"] == [{"uid": "1", "from": "Frau Müller", "subject": "Abgabe Referat",
+                            "kurz": "Referat bis Freitag abgeben"}]
+    await webapp.refresh_mails(svc)  # schon sortierte Mails nicht nochmal an die KI
+    assert FakeLLM.calls == 1
