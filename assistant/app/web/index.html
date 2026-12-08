@@ -402,6 +402,7 @@ function md(text){
 /* --- Navigation --- */
 let cameFrom = null;
 function show(v, from){
+  document.querySelectorAll(".sheet-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   cameFrom = from || null;
   current = v;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
@@ -539,7 +540,7 @@ async function renderToday(d, td){
   }
   const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
   if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
-  h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Nichts offen – stark 😎</div>`}</div>`;
+  if (rest.length) h += `<div class="sec">To-dos heute</div><div class="group">${rest.map(todoRow).join("")}</div>`;
   if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
   el.innerHTML = h;
 }
@@ -742,7 +743,7 @@ async function renderTodos(){
   let d; try { d = await api("/app/api/todos"); } catch(_){ return; }
   let h = backBtn() + `<div class="tip">💬 To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
   h += `<div class="group"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
-  h += `<div class="sec">Heute</div><div class="group">${d.today.length ? d.today.map(todoRow).join("") : `<div class="cell muted">Nichts offen – stark 😎</div>`}</div>`;
+  if (d.today.length) h += `<div class="sec">Heute</div><div class="group">${d.today.map(todoRow).join("")}</div>`;
   if (d.today.length) h += `<p class="foot">Nicht Erledigtes rutscht automatisch auf den nächsten Tag. Zum Löschen nach links wischen.</p>`;
   if (d.later.length) h += `<details class="guide" style="margin-top:22px"><summary><span>Geplant</span><span class="r"><span class="pill">${d.later.length}</span></span></summary><div class="body" style="padding:0">${d.later.map(todoRow).join("")}</div></details>`;
   for (const day of d.history) h += `<div class="sec">${day===d.history[0]?"Verlauf · ":""}${esc(dayName(day.day))}</div><div class="group">${day.items.map(todoRow).join("")}</div>`;
@@ -1124,6 +1125,7 @@ async function renderAdmin(){
   window._adm = a;
   let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div></div></div>`;
+  h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Fehler & Limits</div><div class="group">
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Chat-Nachrichten pro Tag und Konto (du hast keins)</div></div><span class="val">${a.limit}</span><span class="chev">›</span></button>
@@ -1152,6 +1154,76 @@ window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id
     <p class="foot">Konto entfernen löscht das Konto und alle Daten dieser Person endgültig.</p>`,
     async () => { if (!confirm(`Konto von ${u.name} mit allen Daten endgültig löschen?`)) throw new Error("Abgebrochen.");
       await post("/app/api/admin/remove", {id}); toast("Konto entfernt"); renderAdmin(); }, "Entfernen");
+};
+/* --- Nachrichten an das Entwickler-Team (Nutzer) und Posteingang (Admin) --- */
+const FB_KINDS = [["idee","💡 Idee"],["fehler","🐞 Fehler"],["frage","❓ Frage"],["sonstiges","💬 Sonstiges"]];
+async function shrinkImage(file){  // Screenshots verkleinern: schneller hochgeladen, weniger Speicher auf dem Server
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+    return blob ? new File([blob], (file.name || "screenshot").replace(/\.\w+$/, "") + ".jpg", {type:"image/jpeg"}) : file;
+  } catch(_){ return file; }
+}
+window.feedbackSheet = () => {
+  window._fbFiles = [];
+  sheet("Ans Entwickler-Team", `<div class="seg" id="fb-kind" style="margin-bottom:12px">${FB_KINDS.map(([k,n],i)=>`<button type="button" data-k="${k}" class="${i===0?"on":""}" onclick="document.querySelectorAll('#fb-kind button').forEach(b=>b.classList.toggle('on',b===this))">${n}</button>`).join("")}</div>
+    <div class="group"><div class="cell"><textarea class="field2" name="text" rows="5" maxlength="4000" placeholder="Was ist dir aufgefallen oder was wünschst du dir? Je genauer, desto besser." style="resize:vertical"></textarea></div></div>
+    <div class="sec">Screenshots (mind. 1)</div>
+    <div class="group"><label class="cell ic" style="cursor:pointer"><span class="badge b-blue">📷</span><span class="grow" style="color:var(--accent)">Screenshots auswählen</span><input type="file" accept="image/*" multiple class="hidden" onchange="fbPick(this)"></label></div>
+    <div id="fb-prev" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 4px"></div>
+    <p class="foot">📸 Screenshot machen: <b>Seitentaste + Lauter-Taste</b> gleichzeitig drücken. Dann hier auswählen (bis zu 5).<br>🔒 Deine Nachricht und die Bilder sieht nur der Administrator – keine anderen Nutzer. Achte darauf, dass auf den Screenshots nichts Geheimes (Passwörter, Links mit Token) zu sehen ist.</p>`,
+    async (bg) => {
+      const text = bg.querySelector("form").text.value.trim();
+      if (text.length < 5) throw new Error("Beschreib dein Anliegen bitte kurz.");
+      if (!window._fbFiles.length) throw new Error("Bitte häng mindestens einen Screenshot an.");
+      const fd = new FormData();
+      fd.append("kind", (bg.querySelector("#fb-kind .on")||{}).dataset?.k || "sonstiges");
+      fd.append("text", text);
+      for (const f of window._fbFiles) fd.append("files", f, f.name);
+      await api("/app/api/feedback", {method:"POST", body:fd});
+      toast("Gesendet ✓ – danke!"); if (current === "more") renderMore();
+    }, "Senden");
+};
+window.fbPick = async (input) => {
+  for (const f of [...input.files].slice(0, 5 - window._fbFiles.length)) window._fbFiles.push(await shrinkImage(f));
+  input.value = "";
+  $("#fb-prev").innerHTML = window._fbFiles.map((f,i)=>`<div style="position:relative"><img src="${URL.createObjectURL(f)}" style="width:72px;height:72px;object-fit:cover;border-radius:10px"><button type="button" onclick="window._fbFiles.splice(${i},1);fbPick({files:[],value:''})" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;border:0;background:var(--bad);color:#fff;font-size:13px">✕</button></div>`).join("");
+};
+window.myFeedback = async () => {
+  let r; try { r = await api("/app/api/feedback"); } catch(e){ toast(e.message); return; }
+  const st = {neu:"gesendet", gelesen:"gelesen", beantwortet:"beantwortet ✓", erledigt:"erledigt ✓"};
+  sheet("Meine Nachrichten", r.items.length ? `<div class="group">${r.items.map(x=>`<div class="cell" style="display:block"><div class="row between"><b>${esc(x.kind_label)}</b><span class="pill ${x.status==="neu"?"":"ok"}">${esc(st[x.status]||x.status)}</span></div>
+      <div class="small muted" style="margin-top:2px">${esc(dateDE(x.ts))}</div><div style="margin-top:6px;white-space:pre-wrap">${esc(x.text)}</div>
+      ${x.reply?`<div class="tip" style="margin-top:8px">💬 <b>Antwort:</b> ${esc(x.reply)}</div>`:""}</div>`).join("")}</div>`
+    : `<div class="card muted">Noch keine Nachrichten.</div>`, async () => {}, "Fertig");
+};
+window.adminFeedback = async () => {
+  let r; try { r = await api("/app/api/admin/feedback"); } catch(e){ toast(e.message); return; }
+  window._fb = r.items;
+  const pill = (s) => s==="neu" ? `<span class="pill" style="background:var(--accent);color:#fff">neu</span>` : `<span class="pill ok">${esc(s)}</span>`;
+  sheet("Nachrichten von Nutzern", r.items.length ? `<div class="group">${r.items.map(x=>`<button type="button" class="cell" onclick="this.closest('.sheet-bg').remove();adminFeedbackOpen(${x.id})"><div class="grow"><div class="row between"><b>${esc(x.kind_label)}</b>${pill(x.status)}</div>
+      <div class="small muted">${esc(x.name)} · ${esc(dateDE(x.ts))} · 📷 ${x.files.length}</div><div class="small" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.text)}</div></div><span class="chev">›</span></button>`).join("")}</div>`
+    : `<div class="card muted">Noch keine Nachrichten.</div>`, async () => {}, "Fertig");
+};
+window.adminFeedbackOpen = async (id) => {
+  const x = (window._fb||[]).find(f=>f.id===id); if (!x) return;
+  if (x.status === "neu") { post(`/app/api/admin/feedback/${id}`, {status:"gelesen"}).catch(()=>{}); x.status = "gelesen"; }
+  sheet("Nachricht", `<div class="small muted" style="margin:0 4px 8px"><b>${esc(x.kind_label)}</b> von <b>${esc(x.name)}</b> · ${esc(new Date(x.ts).toLocaleString("de-DE",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}))}</div>
+    <div class="card" style="white-space:pre-wrap">${esc(x.text)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 4px">${x.files.map(n=>`<a href="/app/api/admin/feedback/${x.id}/${n}" target="_blank"><img src="/app/api/admin/feedback/${x.id}/${n}" style="width:96px;height:96px;object-fit:cover;border-radius:10px"></a>`).join("")}</div>
+    ${x.reply?`<div class="tip">Deine Antwort: ${esc(x.reply)}</div>`:""}
+    <div class="sec">Antworten</div><div class="group"><div class="cell"><textarea class="field2" name="reply" rows="4" maxlength="3000" placeholder="Kommt bei ${esc(x.name)} im Chat an" style="resize:vertical"></textarea></div></div>
+    <div class="group" style="margin-top:12px"><button type="button" class="cell" style="justify-content:center;color:var(--ok)" onclick="adminFeedbackDone(${x.id}, this)">✓ Als erledigt markieren</button></div>
+    <p class="foot">Tipp: Für Verbesserungen kannst du die Nachricht auch einfach an Claude weitergeben.</p>`,
+    async (bg) => { const reply = bg.querySelector("form").reply.value.trim();
+      if (!reply) throw new Error("Schreib eine Antwort – oder markiere die Nachricht als erledigt.");
+      await post(`/app/api/admin/feedback/${id}`, {reply}); toast("Antwort gesendet ✓"); renderAdmin(); }, "Senden");
+};
+window.adminFeedbackDone = async (id, btn) => {
+  try { await post(`/app/api/admin/feedback/${id}`, {status:"erledigt"}); toast("Erledigt ✓"); btn.closest(".sheet-bg").remove(); renderAdmin(); } catch(e){ toast(e.message); }
 };
 window.adminErrors = async () => {
   let r; try { r = await api("/app/api/admin/errors"); } catch(e){ toast(e.message); return; }
@@ -1255,6 +1327,10 @@ async function renderMore(){
     <div class="tip" style="margin-top:0">💡 Dein Licht kannst du trotzdem jederzeit über den Chat steuern, z. B. „Licht an“ oder „Gute Nacht“.</div>
     <div class="seg" id="seg-tab3">${[["light","💡 Licht"],["todos","✅ To-dos"]].map(([k,n])=>`<button data-t="${k}" class="${(st.tab3||"light")===k?"on":""}" onclick="setTab3('${k}')">${n}</button>`).join("")}</div></div>
     <p class="foot">Was in der Leiste unten zwischen Chat und Einrichtung stehen soll.</p>`;
+  if (isGuest) h += `<div class="sec">Feedback & Hilfe</div><div class="group">
+    <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">Nachricht ans Entwickler-Team<div class="small muted">Ideen, Fehler oder Fragen – mit Screenshot</div></div><span class="chev">›</span></button>
+    <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button></div>
+    <p class="foot">Antworten bekommst du auch direkt hier im Chat.</p>`;
   h += `<div class="sec">Was dein Assistent kann</div>`;
   for (const [e, c, title, items] of (isGuest ? GUEST_FEATURES : FEATURES)) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
   h += `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;

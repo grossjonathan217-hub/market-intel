@@ -90,6 +90,23 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 - Persönliche Einstellungen des Besitzers erben Gäste nicht, also weder
   Haltestellen noch Telegram- oder WhatsApp-Daten.
 
+## Nachrichten an das Entwickler-Team
+
+- Nutzer finden unter Einstellungen → **Feedback & Hilfe** den Punkt
+  „Nachricht ans Entwickler-Team“. Sie wählen eine Art (Idee, Fehler, Frage oder
+  Sonstiges), schreiben einen Text und hängen **mindestens einen Screenshot** an,
+  höchstens 5.
+- Die Bilder werden schon auf dem Handy verkleinert (JPEG, max. 1600 px). Der
+  Server prüft, ob es wirklich Bilder sind (Magic Bytes, max. 8 MB). Pro Tag
+  sind höchstens 10 Nachrichten möglich.
+- Die Nachrichten liegen zentral (`app_feedback`, `data/feedback/<id>/`), weil
+  sie bewusst an den Admin gehen. Andere Nutzer kommen nicht heran (403).
+- Der Admin bekommt bei jeder neuen Nachricht eine Mitteilung (Telegram und
+  Push). Im Admin-Fach gibt es einen **Posteingang** mit Bildern, „Antworten“
+  (landet im Chat genau dieses Nutzers) und „Als erledigt markieren“.
+- Nutzer sehen unter „Meine Nachrichten & Antworten“ den Status und die Antwort.
+- Beim Löschen des Kontos werden Nachrichten und Bilder mitgelöscht.
+
 ## Tageslimit
 
 - Nutzer können den Chat genauso verwenden wie der Besitzer. Für sie gilt aber

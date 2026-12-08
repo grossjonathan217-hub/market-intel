@@ -71,6 +71,11 @@ def ensure(svc: Services) -> None:
     if ver < 5:  # eigene Kurzbefehl-Links der App-Konten (nur der Hash liegt hier)
         svc.store.execute("CREATE TABLE IF NOT EXISTS app_tokens (token_hash TEXT PRIMARY KEY, user_id INTEGER)")
         svc.store.set("_app_schema", 5)
+    if ver < 6:  # Nachrichten von Nutzern an das Entwickler-Team (mit Screenshots)
+        svc.store.execute("CREATE TABLE IF NOT EXISTS app_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                          "user_id INTEGER, ts TEXT, kind TEXT, text TEXT, files TEXT, status TEXT DEFAULT 'neu', "
+                          "reply TEXT, reply_ts TEXT)")
+        svc.store.set("_app_schema", 6)
 
 
 def hash_pw(pw: str) -> str:
@@ -536,7 +541,36 @@ def guest_token(root: Services, uid: int, svc: Services, reset: bool = False) ->
     return tok
 
 
+FEEDBACK_KINDS = {"idee": "💡 Verbesserungsvorschlag", "fehler": "🐞 Fehler", "frage": "❓ Frage",
+                  "sonstiges": "💬 Sonstiges"}
+FEEDBACK_MAX_FILES = 5
+FEEDBACK_MAX_BYTES = 8_000_000
+FEEDBACK_PER_DAY = 10
+IMAGE_SIGS = ((b"\xff\xd8\xff", "jpg", "image/jpeg"), (b"\x89PNG", "png", "image/png"),
+              (b"RIFF", "webp", "image/webp"))
+
+
+def feedback_dir(root: Services, fid: int) -> str:
+    return os.path.join(root.settings.data_dir, "feedback", str(int(fid)))
+
+
+def image_kind(data: bytes) -> tuple[str, str] | None:
+    for sig, ext, mime in IMAGE_SIGS:
+        if data.startswith(sig) and (ext != "webp" or data[8:12] == b"WEBP"):
+            return ext, mime
+    if data[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1", b"ftyphevc"):
+        return "heic", "image/heic"
+    return None
+
+
 def forget_user(root: Services, uid: int) -> None:
+    import shutil
+    try:
+        for r in root.store.query("SELECT id FROM app_feedback WHERE user_id = ?", (uid,)):
+            shutil.rmtree(feedback_dir(root, r["id"]), ignore_errors=True)
+        root.store.execute("DELETE FROM app_feedback WHERE user_id = ?", (uid,))
+    except Exception:  # noqa: BLE001 – Tabelle gibt es (noch) nicht
+        pass
     root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
     root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
     root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
@@ -840,6 +874,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         open_errs = sum(1 for e in err.recent(root, 200) if (e.get("last") or "") >= week and not e.get("transient"))
         return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
+                "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
+                                 or [{"n": 0}])[0]["n"],
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
 
     @app.post("/app/api/admin/broadcast")
@@ -859,6 +895,110 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             except Exception:  # noqa: BLE001
                 log.exception("Mitteilung an ein Konto fehlgeschlagen")
         return {"ok": True, "sent": n}
+
+    # --- Nachrichten an das Entwickler-Team (Nutzer → Admin) -------------------------------------------------
+    @app.post("/app/api/feedback")
+    async def feedback_send(request: Request):
+        """Nutzer schickt ein Anliegen mit Screenshots. Landet NUR beim Admin (Posteingang), nie bei anderen Nutzern."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Als Admin bekommst du die Nachrichten – schicken können sie deine Nutzer.")
+        form = await request.form()
+        kind = str(form.get("kind") or "sonstiges")
+        kind = kind if kind in FEEDBACK_KINDS else "sonstiges"
+        text = str(form.get("text") or "").strip()[:4000]
+        if len(text) < 5:
+            raise HTTPException(400, "Beschreib dein Anliegen bitte kurz (ein, zwei Sätze).")
+        ups = [f for f in form.getlist("files") if hasattr(f, "read")]
+        if not ups:
+            raise HTTPException(400, "Bitte häng mindestens einen Screenshot an – so verstehen wir dein Anliegen schneller.")
+        if len(ups) > FEEDBACK_MAX_FILES:
+            raise HTTPException(400, f"Höchstens {FEEDBACK_MAX_FILES} Screenshots pro Nachricht.")
+        day = root.now().date().isoformat()
+        n_today = root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE user_id = ? AND ts >= ?", (uid, day))
+        if n_today and n_today[0]["n"] >= FEEDBACK_PER_DAY:
+            raise HTTPException(429, "Für heute hast du schon viele Nachrichten geschickt – morgen wieder.")
+        images = []
+        for f in ups:
+            data = await f.read(FEEDBACK_MAX_BYTES + 1)
+            if len(data) > FEEDBACK_MAX_BYTES:
+                raise HTTPException(413, "Ein Screenshot ist zu groß (max. 8 MB).")
+            k = image_kind(data)
+            if not k:
+                raise HTTPException(400, "Bitte nur Bilder (Screenshots) anhängen.")
+            images.append((data, k[0]))
+        fid = root.store.insert("INSERT INTO app_feedback(user_id, ts, kind, text, files, status) VALUES(?,?,?,?,?,?)",
+                                (uid, root.now().isoformat(timespec="seconds"), kind, text, "[]", "neu"))
+        d = feedback_dir(root, fid)
+        os.makedirs(d, exist_ok=True)
+        names = []
+        for i, (data, ext) in enumerate(images, 1):
+            name = f"{i}.{ext}"
+            with open(os.path.join(d, name), "wb") as fh:
+                fh.write(data)
+            names.append(name)
+        import json as _json
+        root.store.execute("UPDATE app_feedback SET files = ? WHERE id = ?", (_json.dumps(names), fid))
+        who = user_row(uid)["name"]
+        note = f"📬 Neue Nachricht von {who}: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send(note))
+        asyncio.create_task(push_all(root, note, "Neue Nutzer-Nachricht"))
+        return {"ok": True, "id": fid}
+
+    @app.get("/app/api/feedback")
+    async def feedback_mine(request: Request):
+        uid, svc, _ = ctx(request)
+        rows = root.store.query("SELECT id, ts, kind, text, status, reply, reply_ts FROM app_feedback "
+                                "WHERE user_id = ? ORDER BY id DESC LIMIT 30", (uid,)) if svc.guest else []
+        return {"items": [{**r, "kind_label": FEEDBACK_KINDS.get(r["kind"], r["kind"])} for r in rows],
+                "kinds": FEEDBACK_KINDS}
+
+    @app.get("/app/api/admin/feedback")
+    async def admin_feedback(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        import json as _json
+        names = {r["id"]: r["name"] for r in root.store.query("SELECT id, name FROM app_users")}
+        rows = root.store.query("SELECT * FROM app_feedback ORDER BY id DESC LIMIT 100")
+        return {"items": [{**r, "files": _json.loads(r["files"] or "[]"), "name": names.get(r["user_id"], "gelöschtes Konto"),
+                           "kind_label": FEEDBACK_KINDS.get(r["kind"], r["kind"])} for r in rows]}
+
+    @app.get("/app/api/admin/feedback/{fid}/{name}")
+    async def admin_feedback_file(request: Request, fid: int, name: str):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        if not re.fullmatch(r"\d{1,2}\.(jpg|png|webp|heic)", name):
+            raise HTTPException(404)
+        path = os.path.join(feedback_dir(root, fid), name)
+        if not os.path.isfile(path):
+            raise HTTPException(404)
+        mime = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic"}[name.split(".")[1]]
+        return FileResponse(path, media_type=mime, headers={"Cache-Control": "private, max-age=86400"})
+
+    @app.post("/app/api/admin/feedback/{fid}")
+    async def admin_feedback_update(request: Request, fid: int):
+        """Als erledigt markieren und/oder antworten – die Antwort landet im Chat dieses einen Nutzers."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        rows = root.store.query("SELECT * FROM app_feedback WHERE id = ?", (fid,))
+        if not rows:
+            raise HTTPException(404, "Nachricht nicht gefunden.")
+        fb = rows[0]
+        data = await request.json()
+        reply = str(data.get("reply") or "").strip()[:3000]
+        if reply:
+            if tenants is None or not tenants.folder_of(fb["user_id"]):
+                raise HTTPException(400, "Das Konto gibt es nicht mehr.")
+            gsvc, _ = tenants.get(fb["user_id"])
+            short = fb["text"][:80] + ("…" if len(fb["text"]) > 80 else "")
+            await gsvc.wa.send(f"💬 *Antwort vom Entwickler-Team* auf deine Nachricht „{short}“:\n\n{reply}")
+            root.store.execute("UPDATE app_feedback SET reply = ?, reply_ts = ?, status = 'beantwortet' WHERE id = ?",
+                               (reply, root.now().isoformat(timespec="seconds"), fid))
+        status = data.get("status")
+        if status in ("neu", "gelesen", "erledigt"):
+            root.store.execute("UPDATE app_feedback SET status = ? WHERE id = ?", (status, fid))
+        return {"ok": True}
 
     @app.get("/app/api/admin/errors")
     async def admin_errors(request: Request):

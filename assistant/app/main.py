@@ -404,6 +404,9 @@ getrennten Datentresor (eigene Datenbank und eigener Ordner) pro Konto auf dem S
 auch nicht der Besitzer über die App – kann diese Daten sehen. Zur Beantwortung werden Nachrichteninhalte an
 Google Gemini übermittelt. Nur beim Besitzer greift der Assistent mit dessen Zustimmung auf Kalender, E-Mails,
 Stundenplan und Smart-Home-Geräte zu; eingeladene Konten haben keinen Zugriff auf diese Dienste.</p>
+<h2>Nachrichten an das Entwickler-Team</h2>
+<p>Schickst du über Einstellungen → „Nachricht ans Entwickler-Team“ ein Anliegen mit Screenshots, sieht diese Nachricht
+nur der Administrator (Name, Text, Bilder) – keine anderen Nutzer. Sie wird gelöscht, wenn du dein Konto löschst.</p>
 <h2>Weitergabe</h2>
 <p>Es findet keine Weitergabe an Dritte zu Werbe- oder sonstigen Zwecken statt. Zwischen Konten werden keine Daten ausgetauscht.
 Fehlermeldungen werden ohne persönliche Inhalte (Namen, E-Mails, Nachrichtentexte werden entfernt) zur Fehlerbehebung gemeldet.</p>

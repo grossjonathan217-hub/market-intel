@@ -349,3 +349,43 @@ def test_siri_text_in_header(svc, settings, monkeypatch):
     r = owner.post("/api/ask", params={"token": settings.focus_token},
                    headers={"text": "Was hab ich morgen? Grüße".encode()}, json={})
     assert r.status_code == 200 and asked == ["Was hab ich morgen? Grüße"]
+
+
+def test_feedback_to_admin(svc, settings):
+    import os
+    owner, sent = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Anna")
+    b = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Ben")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    # ohne Screenshot / mit Nicht-Bild → abgelehnt
+    assert a.post("/app/api/feedback", data={"kind": "idee", "text": "Dunkler Modus bitte"}).status_code == 400
+    assert a.post("/app/api/feedback", data={"kind": "idee", "text": "Dunkler Modus bitte"},
+                  files=[("files", ("x.txt", b"hallo", "text/plain"))]).status_code == 400
+    r = a.post("/app/api/feedback", data={"kind": "idee", "text": "Dunkler Modus bitte"},
+               files=[("files", ("s.png", png, "image/png"))])
+    assert r.status_code == 200, r.text
+    assert owner.post("/app/api/feedback", data={"text": "xxxxx"}).status_code == 400   # Admin schickt nicht an sich
+
+    # Admin sieht sie (mit Bild), andere Nutzer nicht
+    assert owner.get("/app/api/admin").json()["feedback_new"] == 1
+    items = owner.get("/app/api/admin/feedback").json()["items"]
+    assert items[0]["name"] == "Anna" and items[0]["files"] == ["1.png"]
+    fid = items[0]["id"]
+    assert owner.get(f"/app/api/admin/feedback/{fid}/1.png").content == png
+    assert owner.get(f"/app/api/admin/feedback/{fid}/..%2f..%2fassistant.sqlite3").status_code == 404
+    assert b.get("/app/api/admin/feedback").status_code == 403
+    assert b.get(f"/app/api/admin/feedback/{fid}/1.png").status_code == 403
+    assert b.get("/app/api/feedback").json()["items"] == []
+    assert len(a.get("/app/api/feedback").json()["items"]) == 1
+
+    # Antwort landet nur in Annas Chat
+    assert owner.post(f"/app/api/admin/feedback/{fid}", json={"reply": "Kommt bald!"}).json()["ok"]
+    assert any("Kommt bald!" in m["text"] for m in a.get("/app/api/messages").json()["messages"])
+    assert not any("Kommt bald!" in m["text"] for m in b.get("/app/api/messages").json()["messages"])
+    assert a.get("/app/api/feedback").json()["items"][0]["status"] == "beantwortet"
+
+    # Konto löschen → Nachricht und Bilder weg
+    path = os.path.join(settings.data_dir, "feedback", str(fid))
+    assert os.path.isdir(path)
+    assert a.post("/app/api/account/delete", json={"password": PW}).json()["ok"]
+    assert not os.path.isdir(path) and owner.get("/app/api/admin/feedback").json()["items"] == []
