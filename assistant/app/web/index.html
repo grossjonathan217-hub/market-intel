@@ -1156,8 +1156,9 @@ window.adminTemplates = () => { const t = window._adm.templates || {};
   sheet("Kurzbefehl-Vorlagen", `<p class="foot" style="padding-top:0">Einmal von dir angelegt, können Nutzer die Kurzbefehle mit <b>einem Tipp</b> hinzufügen. Sie fügen dann nur noch ihren eigenen Link ein, der schon kopiert ist.</p>
     <div class="card small"><b>So erstellst du eine Vorlage</b><ol style="margin:6px 0 0;padding-left:18px">
       <li>Baue den Kurzbefehl wie in deiner Einrichtung (z. B. <b>Wecker-Sync</b>), aber als <b>Kopie</b>. Schreib bei der URL nur <code>LINK</code>, <b>nicht</b> deinen eigenen Link!</li>
-      <li>Kurzbefehl öffnen → unten <b>ⓘ</b> → <b>Einrichtung</b> → <b>Frage hinzufügen</b> → die URL auswählen → Frage: „Füge deinen Link aus der App ein“.</li>
-      <li>Teilen → <b>iCloud-Link kopieren</b> und hier einfügen.</li></ol></div>
+      <li>Kurzbefehl öffnen → unten <b>ⓘ</b> → <b>Importfragen</b> (ältere iOS: <b>Einrichtung</b>) → <b>Frage hinzufügen</b> → auf das URL-Feld mit <code>LINK</code> tippen → Frage: „Füge deinen Link aus der App ein“ → Fertig.</li>
+      <li>Kurzbefehl genau <b>Wecker-Sync</b> bzw. <b>Assistent</b> nennen (ohne „1“/„2“). Heißt dein Original schon so: Original kurz umbenennen und nach dem Teilen zurück.</li>
+      <li>Lange drücken → Teilen → <b>iCloud-Link kopieren</b> und hier einfügen. Danach kannst du die Kopie löschen.</li></ol></div>
     <div class="group">${row("wecker","⏰ Wecker-Sync")}${row("siri","🗣️ Assistent (Siri)")}</div>`,
     async (bg) => { const f = bg.querySelector("form");
       await post("/app/api/admin/settings", {templates: {wecker: f.wecker.value, siri: f.siri.value}}); toast("Gespeichert ✓"); renderAdmin(); });
