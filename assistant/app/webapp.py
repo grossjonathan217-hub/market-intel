@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import io
 import logging
 import os
 import re
@@ -293,10 +292,12 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
 
     @app.get("/app/icon-{size}.png", include_in_schema=False)
-    async def app_icon(size: int):
+    async def app_icon(size: int, style: str | None = None):
         if size not in (180, 192, 512):
             raise HTTPException(404)
-        return Response(icon_png(size), media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+        style = style if style in ICON_STYLES else icon_style(svc)
+        return FileResponse(os.path.join(WEB_DIR, "icons", f"{style}-{size}.png"), media_type="image/png",
+                            headers={"Cache-Control": "no-cache"})
 
     # Login: Code kommt per Telegram
     @app.post("/app/api/login/code")
@@ -311,7 +312,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
                          (_h(code), uid, (svc.now() + timedelta(minutes=10)).isoformat()))
         svc.store.set("app_last_code", svc.now().isoformat())
         inner = getattr(svc.wa, "_inner", svc.wa)
-        await inner.send(f"🔐 Dein Code für die Assistent-App: *{code}*\nGilt 10 Minuten. Gib ihn niemandem weiter – "
+        await inner.send(f"🔐 Dein Code für die YPA-App: *{code}*\nGilt 10 Minuten. Gib ihn niemandem weiter – "
                          "wenn du das nicht warst, ignorier die Nachricht.")
         return {"ok": True}
 
@@ -337,7 +338,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         resp = JSONResponse({"ok": True})
         resp.set_cookie(COOKIE, tok, max_age=365 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
         inner = getattr(svc.wa, "_inner", svc.wa)
-        asyncio.create_task(inner.send("📱 Neue Anmeldung in der Assistent-App."))
+        asyncio.create_task(inner.send("📱 Neue Anmeldung in der YPA-App."))
         return resp
 
     @app.post("/app/api/logout")
@@ -431,6 +432,8 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             cur["push"] = bool(data["push"])
         if data.get("notify_via") in ("beide", "app", "telegram"):
             cur["notify_via"] = data["notify_via"]
+        if data.get("icon") in ICON_STYLES:
+            cur["icon"] = data["icon"]
         svc.store.set("app_settings", cur)
         return cur
 
@@ -462,31 +465,13 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return {"ok": n > 0, "delivered": n}
 
 
-# --- App-Symbol -----------------------------------------------------------------------------------------
-_icons: dict[int, bytes] = {}
+# --- App-Symbol (PNG-Dateien aus deploy/make_icons.py) ------------------------------------------------
+ICON_STYLES = ("klassisch", "blase", "funke", "ring", "y")
 
 
-def icon_png(size: int) -> bytes:
-    if size in _icons:
-        return _icons[size]
-    from PIL import Image, ImageDraw, ImageFont
-    img = Image.new("RGB", (size, size))
-    top, bottom = (99, 91, 255), (168, 85, 247)
-    draw = ImageDraw.Draw(img)
-    for y in range(size):
-        t = y / size
-        draw.line([(0, y), (size, y)], fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(size * 0.58))
-    except OSError:
-        font = ImageFont.load_default()
-    box = draw.textbbox((0, 0), "A", font=font)
-    w, h = box[2] - box[0], box[3] - box[1]
-    draw.text(((size - w) / 2 - box[0], (size - h) / 2 - box[1]), "A", fill="white", font=font)
-    buf = io.BytesIO()
-    img.save(buf, "PNG")
-    _icons[size] = buf.getvalue()
-    return _icons[size]
+def icon_style(svc: Services) -> str:
+    st = (svc.store.get("app_settings") or {}).get("icon")
+    return st if st in ICON_STYLES else "klassisch"
 
 
 __all__ = ["mount", "TeeMessenger", "push_all", "FILE_MARK", "UploadFile"]

@@ -115,7 +115,7 @@ class Assistant:
             base = svc.settings.base_url
             if not base:
                 return "⚠️ Dafür fehlt DOMAIN in der .env (einrichten.sh server)."
-            return (f"📱 *Deine Assistent-App:* {base}/app/\n\n"
+            return (f"📱 *Deine App „Your Personal Assistant“ (YPA):* {base}/app/\n\n"
                     "1. Link in *Safari* öffnen\n2. Teilen-Knopf → *Zum Home-Bildschirm*\n"
                     "3. App vom Home-Bildschirm öffnen → *Code anfordern* → Code von hier eingeben\n\n"
                     "In der App unter *Einrichtung* findest du alle Kurzbefehl-Anleitungen mit deinen Links.")

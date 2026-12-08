@@ -6,121 +6,173 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Assistent">
-<meta name="theme-color" content="#0f0f17">
+<meta name="apple-mobile-web-app-title" content="YPA">
+<meta name="application-name" content="YPA">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/app/icon-180.png">
-<title>Assistent</title>
+<title>Your Personal Assistant</title>
+<script>(function(){var t=localStorage.getItem("ypa-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;})();</script>
 <style>
-:root{--bg:#f4f4f8;--card:#fff;--text:#16161d;--muted:#6b6b7b;--line:#e6e6ef;--accent:#635bff;--accent2:#a855f7;
---ok:#16a34a;--bad:#dc2626;--warn:#d97706;--bubble:#ecebff;--me:#635bff;--meText:#fff;--radius:16px}
-@media (prefers-color-scheme:dark){:root{--bg:#0f0f17;--card:#1a1a25;--text:#f2f2f7;--muted:#9a9aab;--line:#2a2a38;
---bubble:#23233a;--me:#635bff}}
+/* Farben im Apple-Stil. Hell = Standard, Dunkel per System oder Einstellung */
+:root{--bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--text:#000;--muted:#8e8e93;--line:rgba(60,60,67,.18);--accent:#007aff;
+--ok:#34c759;--bad:#ff3b30;--warn:#ff9500;--me:#007aff;--meText:#fff;--bubble:#e9e9eb;--radius:12px;--bar:rgba(249,249,249,.86);color-scheme:light}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--text:#fff;--muted:#8e8e93;--line:rgba(84,84,88,.6);--accent:#0a84ff;
+--ok:#30d158;--bad:#ff453a;--warn:#ff9f0a;--me:#0a84ff;--bubble:#26252a;--bar:rgba(22,22,24,.86);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--text:#fff;--muted:#8e8e93;--line:rgba(84,84,88,.6);--accent:#0a84ff;
+--ok:#30d158;--bad:#ff453a;--warn:#ff9f0a;--me:#0a84ff;--bubble:#26252a;--bar:rgba(22,22,24,.86);color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-a{color:var(--accent)}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+a{color:var(--accent);text-decoration:none}
 .hidden{display:none!important}
-header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 10px) 18px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-header h1{margin:0;font-size:28px;letter-spacing:-.5px}
-header .sub{color:var(--muted);font-size:14px}
-main{padding:6px 14px calc(env(safe-area-inset-bottom) + 90px)}
+header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 8px) 20px 8px;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
+header .top{display:flex;align-items:center;justify-content:space-between}
+header h1{margin:2px 0 0;font-size:34px;font-weight:700;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:15px;font-weight:500;text-transform:capitalize}
+header .logo{width:34px;height:34px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+main{padding:4px 16px calc(env(safe-area-inset-bottom) + 96px)}
 .view{display:none}.view.active{display:block}
-.card{background:var(--card);border-radius:var(--radius);padding:14px 16px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.card h2{margin:0 0 8px;font-size:17px}
-.card h3{margin:12px 0 6px;font-size:15px}
-.muted{color:var(--muted)}.small{font-size:13px}
+/* gruppierte Listen wie in den iPhone-Einstellungen */
+.sec{margin:22px 0 6px;padding:0 16px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.2px}
+.sec:first-child{margin-top:10px}
+.foot{padding:6px 16px 0;font-size:13px;color:var(--muted)}
+.card,.group{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
+.card{padding:12px 16px}
+.card h2{margin:0 0 6px;font-size:17px;font-weight:600}
+.card h3{margin:12px 0 6px;font-size:15px;font-weight:600}
+.cell{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:44px;position:relative;width:100%;text-align:left}
+.cell+.cell::before{content:"";position:absolute;top:0;right:0;left:var(--inset,16px);border-top:.5px solid var(--line)}
+.cell.ic{--inset:58px}
+.cell .grow{flex:1;min-width:0}
+.cell .val{color:var(--muted);font-variant-numeric:tabular-nums}
+.cell .chev{color:var(--muted);opacity:.6;font-size:20px;line-height:1}
+button.cell:active{background:var(--card2)}
+.badge{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:17px;flex:none;color:#fff}
+.b-blue{background:#007aff}.b-orange{background:#ff9500}.b-green{background:#34c759}.b-red{background:#ff3b30}.b-purple{background:#af52de}.b-teal{background:#30b0c7}.b-gray{background:#8e8e93}.b-yellow{background:#ffcc00}.b-indigo{background:#5856d6}
+.muted{color:var(--muted)}.small{font-size:14px}
 .row{display:flex;align-items:center;gap:10px}
 .row.between{justify-content:space-between}
-.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--line)}
-.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}.pill.warn{background:#fef3c7;color:#92400e}
-@media (prefers-color-scheme:dark){.pill.ok{background:#14532d;color:#bbf7d0}.pill.bad{background:#7f1d1d;color:#fecaca}.pill.warn{background:#78350f;color:#fde68a}}
-.lesson{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
-.lesson:first-of-type{border-top:0}
-.lesson .t{width:92px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--card2);color:var(--muted);white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.lesson .t{width:96px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-size:15px}
 .lesson.cancel .s{text-decoration:line-through;color:var(--bad)}
-.item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.item:first-of-type{border-top:0}
-.check{width:24px;height:24px;border-radius:50%;border:2px solid var(--accent);flex:none;margin-top:1px}
-.check:active{background:var(--accent)}
-.btn{background:var(--accent);color:#fff;border-radius:12px;padding:11px 16px;font-weight:600}
-.btn.sec{background:var(--line);color:var(--text)}
-.btn.small{padding:7px 12px;font-size:14px;border-radius:10px}
-.btn:disabled{opacity:.5}
+.check{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--muted);flex:none}
+.check:active,.check.on{background:var(--accent);border-color:var(--accent)}
+.btn{background:var(--accent);color:#fff;border-radius:12px;padding:13px 18px;font-weight:600;font-size:17px}
+.btn.sec{background:var(--card2);color:var(--accent)}
+.btn.small{padding:7px 14px;font-size:15px;border-radius:99px}
+.btn:disabled{opacity:.45}
+.btn.full{width:100%}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.tile{background:var(--card);border-radius:var(--radius);padding:16px 10px;text-align:center;font-weight:600}
-.tile .e{font-size:28px;display:block;margin-bottom:4px}
-.tile:active{transform:scale(.97)}
-.swatch{height:44px;border-radius:12px}
-input[type=range]{width:100%}
-input.code{font-size:28px;letter-spacing:8px;text-align:center;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs button{flex:1;padding:8px 0 6px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
-nav.tabs button .i{font-size:22px;line-height:1}
+.tile{background:var(--card);border-radius:var(--radius);padding:16px 10px;text-align:center;font-weight:600;font-size:15px}
+.tile .e{font-size:26px;display:block;margin-bottom:4px}
+.tile:active{transform:scale(.97);opacity:.8}
+.swatch{height:40px;border-radius:50%;aspect-ratio:1;justify-self:center}
+.swatch:active{transform:scale(.9)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;padding:14px;border-radius:12px;border:0;background:var(--card2);color:var(--text);font-variant-numeric:tabular-nums}
+/* Segment-Schalter (Hell/Dunkel) */
+.seg{display:flex;background:var(--card2);border-radius:9px;padding:2px;margin:4px 0}
+.seg button{flex:1;padding:7px 4px;border-radius:7px;font-size:14px;font-weight:500}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15);font-weight:600}
+:root[data-theme=dark] .seg button.on{background:#636366}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button.on{background:#636366}}
+.icons{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:4px 0}
+.icons button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.icons img{width:100%;max-width:56px;aspect-ratio:1;border-radius:22%;outline:3px solid transparent;outline-offset:2px}
+.icons button.on img{outline-color:var(--accent)}
+.icons button.on{color:var(--accent);font-weight:600}
+/* Tab-Leiste */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs svg{width:26px;height:26px}
 nav.tabs button.on{color:var(--accent)}
 /* Chat */
-#view-chat.active{display:flex;flex-direction:column}
-#msgs{padding-bottom:140px}
-.msg{max-width:86%;padding:9px 13px;border-radius:18px;margin:4px 0;white-space:normal;word-wrap:break-word;overflow-wrap:anywhere}
-.msg.model{background:var(--card);border-bottom-left-radius:6px}
-.msg.user{background:var(--me);color:var(--meText);margin-left:auto;border-bottom-right-radius:6px}
-.msg.user a{color:#fff}
+#msgs{padding-bottom:130px}
+.msg{max-width:78%;width:fit-content;padding:8px 13px;border-radius:19px;margin:3px 0;word-wrap:break-word;overflow-wrap:anywhere;font-size:17px}
+.msg.model{background:var(--bubble)}
+.msg.user{background:var(--me);color:var(--meText);margin-left:auto}
+.msg.user a{color:#fff;text-decoration:underline}
 .msg img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
-.msg code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:6px}
-.ts{font-size:11px;color:var(--muted);text-align:center;margin:10px 0 2px}
-.typing{color:var(--muted);font-size:14px;padding:6px 4px}
+.msg code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:6px;font-size:15px}
+.ts{font-size:12px;color:var(--muted);text-align:center;margin:14px 0 4px;font-weight:500}
+.typing{display:inline-flex;gap:4px;background:var(--bubble);padding:12px 14px;border-radius:19px;margin:3px 0}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:dot 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
-.chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px}
-#composer{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 58px);z-index:9;padding:8px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;gap:8px;align-items:flex-end}
-#composer textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:20px;padding:9px 14px;font:inherit;max-height:140px}
-.round{width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:19px;flex:none}
-.round.send{background:var(--accent);color:#fff;border:0}
-.round.rec{background:var(--bad);color:#fff;border:0;animation:pulse 1s infinite}
+.chip{background:var(--card);border:.5px solid var(--line);border-radius:99px;padding:7px 13px;font-size:15px;color:var(--accent)}
+.chip:active{background:var(--card2)}
+#composer{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 54px);z-index:9;padding:8px 12px;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);display:flex;gap:8px;align-items:flex-end}
+.field{flex:1;display:flex;align-items:flex-end;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:3px 3px 3px 14px;min-height:36px}
+.field textarea{flex:1;resize:none;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px;padding:5px 0;max-height:140px;line-height:1.3}
+.round{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--muted)}
+.round svg{width:22px;height:22px}
+.round.plus{background:var(--card2);color:var(--muted)}
+.send{width:30px;height:30px;border-radius:50%;background:#007aff;color:#fff;display:grid;place-items:center;flex:none;margin:0 0 0 6px}
+.send svg{width:18px;height:18px}
+.send:active{opacity:.7}
+.mic{width:30px;height:30px;display:grid;place-items:center;color:var(--muted);flex:none;margin-left:6px}
+.mic svg{width:20px;height:20px}
+.mic.rec{background:var(--bad);color:#fff;border-radius:50%;animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
 /* Anleitungen */
-details.guide{background:var(--card);border-radius:var(--radius);margin:10px 0;overflow:hidden}
-details.guide summary{list-style:none;padding:14px 16px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:10px}
+details.guide{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
+details.guide summary{list-style:none;padding:12px 16px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 details.guide summary::-webkit-details-marker{display:none}
-details.guide .body{padding:0 16px 14px}
-details.guide ol{padding-left:22px;margin:6px 0}
-details.guide li{margin:5px 0}
-.linkbox{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
+details.guide summary::after{content:"›";color:var(--muted);font-size:22px;transition:transform .2s;margin-left:4px}
+details.guide[open] summary::after{transform:rotate(90deg)}
+details.guide summary .r{display:flex;align-items:center;gap:6px;margin-left:auto}
+details.guide .body{padding:0 16px 14px;border-top:.5px solid var(--line)}
+details.guide ol{padding-left:22px;margin:10px 0}
+details.guide li{margin:7px 0;font-size:16px}
+.linkbox{display:flex;gap:8px;align-items:center;background:var(--card2);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
 .linkbox span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;filter:blur(3px)}
-.tip{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
-.warnbox{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 130px);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;opacity:0;transition:opacity .2s;pointer-events:none}
-#toast.show{opacity:.95}
+.tip{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
+.warnbox{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--card);color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.18);padding:11px 18px;border-radius:99px;font-size:15px;font-weight:500;z-index:50;max-width:90%;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+#toast.show{opacity:1}
 .feature h3{margin:14px 0 4px}
-pre.status{white-space:pre-wrap;font:14px/1.5 inherit;margin:0}
+pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
+/* Anmeldung */
+.hero{text-align:center;padding:40px 10px 24px}
+.hero img{width:96px;height:96px;border-radius:22px;box-shadow:0 8px 24px rgba(0,122,255,.25)}
+.hero h2{font-size:26px;margin:16px 0 4px}
 </style>
 </head>
 <body>
-<header><h1 id="title">Assistent</h1><div class="sub" id="subtitle"></div></header>
+<header><div class="top"><div><div class="sub" id="subtitle"></div><h1 id="title">YPA</h1></div><img class="logo hidden" id="hlogo" src="/app/icon-180.png" alt="YPA"></div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
+    <div class="hero">
+      <img src="/app/icon-180.png" alt="YPA">
+      <h2>Your Personal Assistant</h2>
+      <div class="muted">Melde dich mit einem Code aus Telegram an.</div>
+    </div>
     <div class="card">
-      <h2>👋 Anmelden</h2>
-      <p class="muted">Tippe auf „Code anfordern“. Dein Assistent schickt dir einen 6-stelligen Code in Telegram.</p>
-      <button class="btn" id="btn-code" style="width:100%">Code anfordern</button>
+      <button class="btn full" id="btn-code">Code anfordern</button>
       <div id="code-area" class="hidden" style="margin-top:14px">
         <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
-        <button class="btn" id="btn-login" style="width:100%;margin-top:10px">Anmelden</button>
+        <button class="btn full" id="btn-login" style="margin-top:10px">Anmelden</button>
       </div>
-      <p class="small muted" id="login-msg"></p>
+      <p class="small muted" id="login-msg" style="margin:10px 0 0"></p>
     </div>
-    <div class="card small muted" id="install-hint">
-      📲 <b>Tipp:</b> Öffne diese Seite in Safari, tippe auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>. Dann ist es eine richtige App –
-      und nur so gehen Benachrichtigungen. Melde dich danach <i>in der App vom Home-Bildschirm</i> an.
-    </div>
+    <p class="foot" id="install-hint">
+      Tipp: Öffne diese Seite in Safari und tippe auf <b>Teilen → Zum Home-Bildschirm</b>. Nur dann gehen Mitteilungen.
+      Melde dich danach in der App vom Home-Bildschirm an.
+    </p>
   </section>
 
   <section id="view-today" class="view"><div id="today"></div></section>
 
   <section id="view-chat" class="view">
     <div id="msgs"></div>
-    <div id="typing" class="typing hidden">Assistent schreibt …</div>
+    <div id="typing" class="typing hidden"><i></i><i></i><i></i></div>
     <div id="chips" class="chips"></div>
   </section>
 
@@ -130,19 +182,21 @@ pre.status{white-space:pre-wrap;font:14px/1.5 inherit;margin:0}
 </main>
 
 <div id="composer" class="hidden">
-  <button class="round" id="btn-attach" title="Foto oder Datei">＋</button>
+  <button class="round plus" id="btn-attach" title="Foto oder Datei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <input type="file" id="file" class="hidden" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.py,.json">
-  <textarea id="input" rows="1" placeholder="Nachricht"></textarea>
-  <button class="round" id="btn-mic" title="Sprachnachricht">🎤</button>
-  <button class="round send hidden" id="btn-send" title="Senden">↑</button>
+  <div class="field">
+    <textarea id="input" rows="1" placeholder="Nachricht an YPA"></textarea>
+    <button class="mic" id="btn-mic" title="Sprachnachricht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="send hidden" id="btn-send" title="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+  </div>
 </div>
 
 <nav class="tabs hidden" id="tabs">
-  <button data-v="today"><span class="i">☀️</span>Heute</button>
-  <button data-v="chat"><span class="i">💬</span>Chat</button>
-  <button data-v="light"><span class="i">💡</span>Licht</button>
-  <button data-v="setup"><span class="i">🧩</span>Einrichtung</button>
-  <button data-v="more"><span class="i">☰</span>Mehr</button>
+  <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Heute</button>
+  <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>Chat</button>
+  <button data-v="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
+  <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Einstellungen</button>
 </nav>
 <div id="toast"></div>
 
@@ -190,7 +244,8 @@ function show(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
   $("#composer").classList.toggle("hidden", v!=="chat");
-  $("#title").textContent = {today:"Heute",chat:"Chat",light:"Licht",setup:"Einrichtung",more:"Mehr",login:"Assistent"}[v]||"Assistent";
+  $("#title").textContent = {today:"Heute",chat:"YPA",light:"Licht",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
+  $("#hlogo").classList.toggle("hidden", v!=="today" && v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") location.hash = v;
   if (v==="today") loadToday();
@@ -206,7 +261,7 @@ function showLogin(){
   stopPolling();
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
-  $("#title").textContent = "Assistent"; $("#subtitle").textContent = "";
+  $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#hlogo").classList.add("hidden");
   $("#install-hint").classList.toggle("hidden", STANDALONE);
 }
 
@@ -227,37 +282,38 @@ $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"")
 function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); const t=new Date(); t.setHours(12,0,0,0);
   const diff=Math.round((d-t)/864e5); return diff===0?"heute":diff===1?"morgen":diff<0?"überfällig":`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`; }
 
+const cell = (badge, color, main, val="", sub="") => `<div class="cell ic"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}</div>`;
 async function loadToday(){
   const el = $("#today");
-  if (!el.innerHTML) el.innerHTML = '<div class="card muted">Lade …</div>';
-  let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="card">⚠️ ${esc(e.message)}</div>`; return; }
-  let h = "";
-  const top = [];
-  if (d.alarm) top.push(`<div class="tile"><span class="e">⏰</span>${esc(d.alarm.time)}<div class="small muted">${esc(d.alarm.day)}</div></div>`);
-  else top.push(`<div class="tile"><span class="e">⏰</span>–<div class="small muted">kein Wecker</div></div>`);
-  if (d.weather) top.push(`<div class="tile" style="font-weight:500;font-size:14px;text-align:left">${md(d.weather)}</div>`);
-  h += `<div class="grid">${top.join("")}</div>`;
+  if (!el.innerHTML) el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
+  let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
+  let h = `<div class="sec">Überblick</div><div class="group">`;
+  h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
+  if (d.weather) h += cell("☁️","teal", md(d.weather));
+  const open = d.homework.length + d.todos.length + d.notes.length;
+  h += cell("✓","blue","Offene Aufgaben", String(open));
+  h += `</div>`;
   for (const day of d.days){
-    h += `<div class="card"><div class="row between"><h2>${esc(day.label)}</h2>`;
-    if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) h += `<span class="pill">${esc(act[0].start)}–${esc(act[act.length-1].end)}</span>`; }
-    h += `</div>`;
-    if (day.lessons === null) h += `<div class="muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
-    else if (!day.lessons.length) h += `<div class="muted">Keine Schule 🎉</div>`;
-    else for (const l of day.lessons) h += `<div class="lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div><div class="s">${esc(l.subject)}${l.cancelled?" ❌":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
-    if (day.events.length){ h += `<h3>📅 Termine</h3>`; for (const e of day.events) h += `<div class="lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div>${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`; }
+    let range = "";
+    if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) range = ` · ${esc(act[0].start)}–${esc(act[act.length-1].end)}`; }
+    h += `<div class="sec">${esc(day.label)}${range}</div><div class="group">`;
+    if (day.lessons === null) h += `<div class="cell muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
+    else if (!day.lessons.length) h += `<div class="cell muted">Keine Schule 🎉</div>`;
+    else for (const l of day.lessons) h += `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
+    for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow">📅 ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
     h += `</div>`;
   }
-  const list = (title, items, fmt) => items.length ? `<div class="card"><h2>${title}</h2>${items.map(fmt).join("")}</div>` : "";
   const done = (t) => `<button class="check" onclick="doneTodo(${t.id},this)" aria-label="erledigt"></button>`;
-  h += list("📝 Hausaufgaben", d.homework, t=>`<div class="item">${done(t)}<div>${esc(t.text)}<div class="small muted">${t.due?"bis "+dueLabel(t.due):"Fach nicht im Stundenplan"}</div></div></div>`);
-  h += list("✅ To-dos", d.todos, t=>`<div class="item">${done(t)}<div>${esc(t.text)}${t.due?`<div class="small muted">${dueLabel(t.due)}${t.time?" · "+esc(t.time):""}</div>`:""}</div></div>`);
-  h += list("🗒️ Aus deiner Notiz", d.notes, t=>`<div class="item">${done(t)}<div>${esc(t.text)}</div></div>`);
-  if (!d.homework.length && !d.todos.length) h += `<div class="card muted">Nichts offen – stark 😎</div>`;
-  if (d.homework.length) h += `<p class="small muted" style="padding:0 6px">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
+  const list = (title, items, fmt) => items.length ? `<div class="sec">${title}</div><div class="group">${items.map(t=>`<div class="cell">${done(t)}<div class="grow">${fmt(t)}</div></div>`).join("")}</div>` : "";
+  h += list("Hausaufgaben", d.homework, t=>`${esc(t.text)}<div class="small muted">${t.due?"bis "+dueLabel(t.due):"Fach nicht im Stundenplan"}</div>`);
+  h += list("To-dos", d.todos, t=>`${esc(t.text)}${t.due?`<div class="small muted">${dueLabel(t.due)}${t.time?" · "+esc(t.time):""}</div>`:""}`);
+  h += list("Aus deiner Notiz", d.notes, t=>esc(t.text));
+  if (!open) h += `<div class="sec">Aufgaben</div><div class="group"><div class="cell muted">Nichts offen – stark 😎</div></div>`;
+  if (d.homework.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
   el.innerHTML = h;
 }
 window.doneTodo = async (id, btn) => {
-  btn.style.background = "var(--accent)";
+  btn.classList.add("on");
   try { const r = await post("/app/api/action", {action:"todo_done", arg:String(id)}); toast(r.message); setTimeout(loadToday, 400); } catch(e){ toast(e.message); }
 };
 
@@ -329,10 +385,10 @@ $("#btn-mic").onclick = async () => {
     const type = MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
     rec = new MediaRecorder(stream, type ? {mimeType:type} : undefined); chunks = [];
     rec.ondataavailable = e => chunks.push(e.data);
-    rec.onstop = () => { stream.getTracks().forEach(t=>t.stop()); $("#btn-mic").classList.remove("rec"); $("#btn-mic").textContent="🎤";
+    rec.onstop = () => { stream.getTracks().forEach(t=>t.stop()); $("#btn-mic").classList.remove("rec");
       const blob = new Blob(chunks, {type: rec.mimeType || "audio/mp4"});
       if (blob.size > 1000) sendChat("", new File([blob], "aufnahme."+(blob.type.includes("webm")?"webm":"m4a"), {type: blob.type}), true); };
-    rec.start(); $("#btn-mic").classList.add("rec"); $("#btn-mic").textContent="■"; toast("Aufnahme läuft – nochmal tippen zum Senden");
+    rec.start(); $("#btn-mic").classList.add("rec"); toast("Aufnahme läuft – nochmal tippen zum Senden");
   } catch(e){ toast("Mikrofon nicht verfügbar: " + e.message); }
 };
 
@@ -347,12 +403,12 @@ async function renderLight(){
   if (!d.lights){ el.innerHTML = `<div class="card"><h2>💡 Govee nicht eingerichtet</h2><p class="muted">Auf dem Server: <code>./deploy/einrichten.sh govee</code></p></div>`; return; }
   const pomo = d.pomodoro;
   el.innerHTML = `
-  <div class="grid"><button class="tile" onclick="act('light','an')"><span class="e">💡</span>An</button>
+  <div class="grid" style="margin:10px 0"><button class="tile" onclick="act('light','an')"><span class="e">💡</span>An</button>
   <button class="tile" onclick="act('light','aus')"><span class="e">⚫</span>Aus</button></div>
   <div class="card"><h2>Helligkeit</h2><input type="range" min="1" max="100" value="60" onchange="act('light',this.value)"></div>
   <div class="card"><h2>Farbe</h2><div class="grid3" style="grid-template-columns:repeat(5,1fr)">${COLORS.map(([n,c])=>`<button class="swatch" style="background:${c};border:1px solid var(--line)" title="${n}" onclick="act('light','${n}')"></button>`).join("")}</div></div>
-  <div class="card"><h2>Szenen</h2><div class="grid3">${SCENES.map(([k,e,n])=>`<button class="tile" style="background:var(--bg)" onclick="act('scene','${k}')"><span class="e">${e}</span>${n}</button>`).join("")}
-  <button class="tile" style="background:var(--bg)" onclick="act('goodnight')"><span class="e">🌙</span>Gute Nacht</button></div></div>
+  <div class="card"><h2>Szenen</h2><div class="grid3">${SCENES.map(([k,e,n])=>`<button class="tile" style="background:var(--card2)" onclick="act('scene','${k}')"><span class="e">${e}</span>${n}</button>`).join("")}
+  <button class="tile" style="background:var(--card2)" onclick="act('goodnight')"><span class="e">🌙</span>Gute Nacht</button></div></div>
   <div class="card"><div class="row between"><div><h2>🍅 Fokus-Timer</h2><div class="small muted">4× 25 Min, Lernlicht, Nicht stören</div></div>
   ${pomo?`<button class="btn sec small" onclick="act('pomodoro','stop').then(renderLight)">Stopp</button>`:`<button class="btn small" onclick="act('pomodoro','start').then(renderLight)">Start</button>`}</div></div>
   <p class="small muted" style="padding:0 6px">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
@@ -420,12 +476,12 @@ async function loadSetup(){
   if (!setupCache) el.innerHTML = '<div class="card muted">Lade …</div>';
   try { setupCache = await api("/app/api/setup"); } catch(_){ return; }
   const s = setupCache;
-  let h = `<p class="small muted" style="padding:0 6px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
+  let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
   for (const g of GUIDES){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
     const badge = g.always ? "" : seen ? `<span class="pill ok">✓ ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
-    h += `<details class="guide"><summary><span>${g.title}</span>${badge}</summary><div class="body">`;
+    h += `<details class="guide"><summary><span>${g.title}</span><span class="r">${badge}</span></summary><div class="body">`;
     h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
     if (link && link.url) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
     else if (link) h += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
@@ -433,7 +489,7 @@ async function loadSetup(){
     h += `</div></details>`;
   }
   const checks = s.checks || [];
-  h += `<div class="card"><h2>🧩 Server-Einrichtung</h2>${checks.map(c=>`<div class="item"><div>${c.ok?"✅":"⬜"}</div><div>${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
+  h += `<div class="sec">Server-Einrichtung</div><div class="group">${checks.map(c=>`<div class="cell"><div>${c.ok?"✅":"⬜"}</div><div class="grow">${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
   el.innerHTML = h;
 }
 window.copyLink = async (key) => { try { await navigator.clipboard.writeText(setupCache.links[key].url); toast("Link kopiert ✓ – jetzt im Kurzbefehl einfügen"); } catch(_){ toast("Kopieren ging nicht"); } };
@@ -466,19 +522,37 @@ const FEATURES = [
  ["🎨 Dateien & Kreatives", ["Mach mir ein PDF mit meinem Lernplan","Erstell eine PowerPoint über Photosynthese","Mach eine Mindmap zu BWL","Zeig meine Noten als Diagramm","Erstell ein Bild von einem Fuchs im Schnee","Rechne 17,5 % von 2.340"]],
  ["🤖 Automatisierung & Gedächtnis", ["Jeden Morgen um 7: Wetter und News","Was weißt du über mich?","Wie war meine Stimmung diesen Monat?","Recherchier im Hintergrund: …"]],
 ];
+const ICONS = [["klassisch","Klassisch"],["blase","Blase"],["funke","Funke"],["ring","Ring"],["y","Y"]];
+function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
+window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
+window.setIcon = async (k) => {
+  try { await post("/app/api/settings",{icon:k}); } catch(e){ toast(e.message); return; }
+  document.querySelectorAll("#icon-pick button").forEach(b=>b.classList.toggle("on", b.dataset.k===k));
+  const u = "/app/icon-180.png?v=" + Date.now(); document.querySelectorAll("#hlogo,.hero img").forEach(i=>i.src=u);
+  toast("Symbol gespeichert ✓");
+  $("#icon-hint").classList.remove("hidden");
+};
 async function renderMore(){
   const el = $("#more");
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
   const st = me.settings || {};
-  let h = `<div class="card"><h2>🔔 Benachrichtigungen</h2>
-    <div class="small muted" style="margin-bottom:8px">Wo sollen Erinnerungen & Nachrichten klingeln?</div>
-    ${["beide","app","telegram"].map(v=>`<label class="row" style="padding:6px 0"><input type="radio" name="nv" value="${v}" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"> ${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</label>`).join("")}
-    <div class="row" style="gap:8px;margin-top:8px"><button class="btn small" onclick="enablePush()">Push einschalten</button><button class="btn sec small" onclick="testPush()">Test</button></div></div>`;
-  h += `<div class="card"><h2>✨ Was ich kann</h2><div class="small muted">Tippe auf ein Beispiel – es wird direkt im Chat gesendet. Für Platzhalter wie „…“ lieber selbst tippen.</div><div class="feature">`;
+  const theme = localStorage.getItem("ypa-theme") || "auto";
+  const icon = st.icon || "klassisch";
+  let h = `<div class="sec">Darstellung</div><div class="card">
+    <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>
+    <div class="sec">App-Symbol</div><div class="card"><div class="icons" id="icon-pick">${ICONS.map(([k,n])=>`<button data-k="${k}" class="${icon===k?"on":""}" onclick="setIcon('${k}')"><img src="/app/icon-180.png?style=${k}" alt="">${n}</button>`).join("")}</div>
+    <div class="tip small hidden" id="icon-hint">Damit das neue Symbol auf dem Home-Bildschirm erscheint: App dort lange drücken → <b>App entfernen</b>, dann in Safari wieder <b>Zum Home-Bildschirm</b> hinzufügen.</div></div>`;
+  h += `<div class="sec">Mitteilungen</div><div class="group">
+    ${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
+    <button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>
+    <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>
+    <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
+  h += `<div class="sec">Was ich kann</div><div class="card"><div class="small muted">Tippe auf ein Beispiel – es wird direkt im Chat gesendet. Für Platzhalter wie „…“ lieber selbst tippen.</div><div class="feature">`;
   for (const [title, ex] of FEATURES) h += `<h3>${title}</h3><div class="chips">${ex.map(x=>`<button class="chip" onclick="quick(this.textContent)">${esc(x)}</button>`).join("")}</div>`;
   h += `</div></div>`;
-  h += `<div class="card"><div class="row between"><h2>🩺 Status</h2><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
-  h += `<div class="card"><button class="btn sec" style="width:100%" onclick="logout()">Abmelden</button></div>`;
+  h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>
+    <p class="foot" style="text-align:center">Your Personal Assistant</p>`;
   el.innerHTML = h;
 }
 window.setNotify = async (v) => { try { await post("/app/api/settings",{notify_via:v}); toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
