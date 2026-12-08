@@ -611,12 +611,12 @@ def install_html(code: str, admin: bool) -> str:
     """Seite zum Teilen: Wie installiere ich die App? (enthält keine persönlichen Daten)"""
     if admin:
         intro = "<h1>Administrator-App</h1><p>Die App für den Besitzer – mit dem Fach <b>Administrator</b>.</p>"
-        last = "<li>App öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
+        last = "<li><b>YPA</b> vom Home-Bildschirm öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
         extra = ""
     else:
         intro = ("<h1>Your Personal Assistant</h1><p>Du wurdest eingeladen! Dein persönlicher Assistent für "
                  "Chat, To-dos und Erinnerungen.</p>")
-        last = "<li>App öffnen → <b>Konto erstellen</b> → Vorname, E-Mail, Passwort und Einladungscode eingeben.</li>"
+        last = "<li><b>YPA</b> vom Home-Bildschirm öffnen → <b>Konto erstellen</b> → Vorname, E-Mail, Passwort und Einladungscode eingeben.</li>"
         extra = (f'<div class="card"><div class="muted" style="text-align:center">Dein Einladungscode</div>'
                  f'<div class="code">{code}</div><div class="muted" style="text-align:center">gilt {INVITE_DAYS} Tage, '
                  f'nur für ein Konto</div></div>' if code else "")
@@ -628,14 +628,15 @@ def install_html(code: str, admin: bool) -> str:
     join = f"/app/#join={code}" if code else "/app/"
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>YPA installieren</title>
-<link rel="apple-touch-icon" href="/app/ypa-180.png"><style>{INSTALL_CSS}</style></head><body>
+<link rel="apple-touch-icon" href="/app/ypa-180.png"><link rel="manifest" href="/app/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="YPA"><style>{INSTALL_CSS}</style></head><body>
 <img src="/app/ypa-180.png" width="72" height="72" alt="">{intro}{extra}
 <div class="card"><b>So installierst du die App</b><ol>
-<li>Diese Seite in <b>Safari</b> öffnen (iPhone/iPad).</li>
-<li>Unten auf <b>Teilen</b> <span class="muted">(Quadrat mit Pfeil)</span> tippen.</li>
-<li><b>Zum Home-Bildschirm</b> wählen → <b>Hinzufügen</b>.</li>{last}</ol>
+<li>Diese Seite in <b>Safari</b> öffnen (iPhone/iPad) und unten auf <b>„App öffnen“</b> tippen.</li>
+<li>Dort auf <b>Teilen</b> <span class="muted">(Quadrat mit Pfeil)</span> tippen.</li>
+<li><b>Zum Home-Bildschirm</b> wählen → <b>Hinzufügen</b>. Die App heißt dann <b>YPA</b>.</li>{last}</ol>
 <p class="muted" style="margin:10px 0 0">Android: Menü ⋮ → „App installieren“.</p></div>
-<a class="btn" href="{join}">App im Browser öffnen</a></body></html>"""
+<a class="btn" href="{join}">App öffnen</a></body></html>"""
 
 
 def mount(app: FastAPI, root: Services, root_assistant) -> None:
