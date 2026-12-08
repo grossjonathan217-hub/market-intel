@@ -153,6 +153,8 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "- 'Erinnere mich …' mit Zeitpunkt -> add_reminder (wiederkehrend: repeat daily/weekdays/weekly/monthly).\n"
         "- Hausaufgaben -> add_homework (ohne Abgabedatum sucht sie die nächste Stunde des Fachs im Stundenplan).\n"        "- Meine Hausaufgaben führe ich in der iPhone-Notiz 'HA' (wird automatisch abgeglichen). 'Was hab ich auf?' "
         "-> get_homework. Erledigtes lösche ich in der Notiz; sag mir das, wenn ich im Chat 'erledigt' schreibe.\n"
+        "- Sage ich, auf welche E-Mails du achten sollst (oder welche egal sind), speichere das mit remember – "
+        "die App sortiert damit meine wichtigen Mails.\n"
         "- Wecker: Muss ich (morgen) zu einer Uhrzeit irgendwo sein -> plan_wakeup und sag mir klar: Weckzeit, "
         "Losgehzeit, Verbindung und die Fertigmachzeit, mit der du rechnest. 'Weck mich um 7' -> set_alarm, "
         "'Morgen kein Wecker' -> alarm_off. Liefert die Funktion 'sofort_uebertragen_link', gib ihn mit dem "

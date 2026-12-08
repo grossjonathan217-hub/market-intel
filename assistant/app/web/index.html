@@ -27,18 +27,19 @@ html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:1
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 a{color:var(--accent);text-decoration:none}
 .hidden{display:none!important}
-header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 8px) 20px 8px;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
+header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 8px) 20px 8px;background:var(--bg)}
+header .left{display:flex;align-items:center;gap:10px;min-width:0}
 header .top{display:flex;align-items:center;justify-content:space-between}
 header h1{margin:2px 0 0;font-size:34px;font-weight:700;letter-spacing:.2px}
 header .sub{color:var(--muted);font-size:15px;font-weight:500;text-transform:capitalize}
 header .hright{display:flex;align-items:center;gap:6px}
 /* YPA-Schriftzug mit Funkeln */
-.brand{position:relative;display:inline-block;padding:0 14px 0 10px;margin-left:-10px}
-.brand svg{position:absolute;filter:drop-shadow(0 0 4px rgba(64,156,255,.85));animation:twinkle 2.4s ease-in-out infinite}
-.brand .s1{width:24px;height:24px;right:-2px;top:-6px}
-.brand .s2{width:12px;height:12px;right:-15px;top:-3px;animation-delay:.8s}
-.brand .s3{width:11px;height:11px;left:-2px;top:2px;animation-delay:1.5s}
-.brand .s4{width:8px;height:8px;right:-10px;bottom:4px;animation-delay:.4s}
+.brand{position:relative;display:inline-block;padding:0 .41em 0 .3em;margin-left:-.3em;font-size:26px;font-weight:800;letter-spacing:.2px;line-height:1.2}
+.brand svg{position:absolute;filter:drop-shadow(0 0 .12em rgba(64,156,255,.85));animation:twinkle 2.4s ease-in-out infinite}
+.brand .s1{width:.7em;height:.7em;right:-.06em;top:-.18em}
+.brand .s2{width:.35em;height:.35em;right:-.44em;top:-.09em;animation-delay:.8s}
+.brand .s3{width:.32em;height:.32em;left:-.06em;top:.06em;animation-delay:1.5s}
+.brand .s4{width:.24em;height:.24em;right:-.3em;bottom:.12em;animation-delay:.4s}
 @keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.6) rotate(20deg);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.brand svg{animation:none}}
 .hbtn{width:36px;height:36px;border-radius:50%;background:var(--card2);color:var(--accent);display:grid;place-items:center}
@@ -134,9 +135,26 @@ body.kb #composer{bottom:0;padding-bottom:8px}
 body.kb #ctx{bottom:56px}
 #ctx .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ctx button{color:var(--muted);font-size:18px;padding:0 4px}
-.del{width:22px;height:22px;border-radius:50%;background:var(--bad);color:#fff;display:grid;place-items:center;flex:none;font-weight:700;line-height:1}
-.toprow{display:flex;justify-content:space-between;align-items:center}
 .feat{font-size:15px;min-height:0;padding-top:8px;padding-bottom:8px}
+/* Wischen zum Löschen (wie iOS) */
+.sw{position:relative;overflow:hidden}
+.sw+.sw::before{content:"";position:absolute;top:0;right:0;left:var(--inset,16px);border-top:.5px solid var(--line);z-index:2}
+.sw-del{position:absolute;right:0;top:0;bottom:0;width:84px;background:var(--bad);color:#fff;display:grid;place-items:center}
+.sw-del svg{width:22px;height:22px}
+.sw-front{position:relative;z-index:1;background:var(--card);transition:transform .25s ease;touch-action:pan-y}
+.sw-front.drag{transition:none}
+.sw.open .sw-front{transform:translateX(-84px)}
+.check.on{background:var(--accent);border-color:var(--accent);position:relative}
+.check.on::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.done-t{text-decoration:line-through;color:var(--muted)}
+/* Licht-Schalter */
+.power{width:100%;display:flex;align-items:center;gap:14px;padding:18px 18px;border-radius:var(--radius);background:var(--card);margin:10px 0 8px;text-align:left;transition:background .25s}
+.power .knob{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--card2);color:var(--muted);flex:none;transition:all .25s}
+.power .knob svg{width:28px;height:28px}
+.power.on{background:#007aff;color:#fff}
+.power.on .knob{background:#fff;color:#007aff;box-shadow:0 0 18px rgba(255,255,255,.6)}
+.power .st{font-size:20px;font-weight:700}
+.power .devs{font-size:14px;opacity:.9}
 /* Anleitungen */
 details.guide{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
 details.guide summary{list-style:none;padding:12px 16px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
@@ -162,7 +180,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 </style>
 </head>
 <body>
-<header><div class="top"><div><div class="sub" id="subtitle"></div><h1 id="title"></h1></div><div class="hright"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button></div></div></header>
+<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><div class="sub" id="subtitle"></div><h1 id="title"></h1></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -226,7 +244,6 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 const $ = (s) => document.querySelector(s);
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-const BRAND = '<span class="brand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span>';
 let helpCtx = null, tab3 = "light";
 function applyTab3(t){
   tab3 = t;
@@ -268,17 +285,19 @@ function md(text){
 }
 
 /* --- Navigation --- */
-function show(v){
+let cameFrom = null;
+function show(v, from){
+  cameFrom = from || null;
   current = v;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===(v==="history"?"chat":v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
-  if (v==="chat") $("#title").innerHTML = BRAND;
-  else $("#title").textContent = {today:"Heute",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
+  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen"}[v]||"";
+  $("#hbrand").classList.toggle("hidden", v==="more");
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
-  if (v!=="login") location.hash = v;
+  if (v!=="login") history.replaceState(null, "", "#" + v);  // kein Springen zum gleichnamigen Element
   if (v==="today") loadToday();
   if (v==="chat") { loadMessages(true); startPolling(); } else stopPolling();
   if (v==="light") renderLight();
@@ -289,13 +308,14 @@ function show(v){
   window.scrollTo(0, v==="chat" ? document.body.scrollHeight : 0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+const backBtn = () => cameFrom==="today" ? `<button class="back" onclick="show('today')">‹ Heute</button>` : "";
 $("#btn-hist").onclick = () => show("history");
 
 function showLogin(){
   stopPolling();
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
-  $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden");
+  $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
   $("#install-hint").classList.toggle("hidden", STANDALONE);
 }
 
@@ -323,10 +343,11 @@ async function loadToday(){
   let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
   let h = `<div class="sec">Überblick</div><div class="group">`;
   h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
-  const open = d.homework.length + d.todos.length + d.notes.length;
+  let td = {today:[]}; try { td = await api("/app/api/todos"); } catch(_){}
+  const open = td.today.filter(t=>!t.done).length;
   const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
-  if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light')");
-  else h += link("✓","blue","Offene Aufgaben", String(open), "show('todos')");
+  if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light','today')");
+  else h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
   h += `</div>`;
   if (d.mails){
     const ml = d.mails.list || [];
@@ -334,7 +355,7 @@ async function loadToday(){
     if (d.mails.pending) h += `<div class="cell muted small">Ich sortiere gerade deine Mails …</div>`;
     else if (!ml.length) h += `<div class="cell ic"><span class="badge b-green">✓</span><div class="grow muted">Nichts Wichtiges ungelesen</div></div>`;
     else for (const m of ml) h += link("✉️","indigo", esc(m.kurz || m.subject), "", `quick(${esc(JSON.stringify("Zeig mir die Mail „"+m.subject+"“ von "+m.from))})`, esc(m.from));
-    h += `</div>`;
+    h += `</div><p class="foot">Sag mir im Chat, auf welche E-Mails ich achten soll.</p>`;
     if (d.mails.pending) setTimeout(()=>{ if (current==="today") loadToday(); }, 8000);
   }
   for (const day of d.days){
@@ -347,18 +368,63 @@ async function loadToday(){
     for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow">📅 ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
     h += `</div>`;
   }
-  const done = (t) => `<button class="check" onclick="doneTodo(${t.id},this)" aria-label="erledigt"></button>`;
-  const list = (title, items, fmt) => items.length ? `<div class="sec">${title}</div><div class="group">${items.map(t=>`<div class="cell">${done(t)}<div class="grow">${fmt(t)}</div></div>`).join("")}</div>` : "";
-  h += list("Hausaufgaben", d.homework, t=>`${esc(t.text)}<div class="small muted">${t.due?"bis "+dueLabel(t.due):"Fach nicht im Stundenplan"}</div>`);
-  h += list("To-dos", d.todos, t=>`${esc(t.text)}${t.due?`<div class="small muted">${dueLabel(t.due)}${t.time?" · "+esc(t.time):""}</div>`:""}`);
-  h += list("Aus deiner Notiz", d.notes, t=>esc(t.text));
-  if (!open) h += `<div class="sec">Aufgaben</div><div class="group"><div class="cell muted">Nichts offen – stark 😎</div></div>`;
-  if (d.homework.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
+  const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
+  if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
+  h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Nichts offen – stark 😎</div>`}</div>`;
+  if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
   el.innerHTML = h;
 }
-window.doneTodo = async (id, btn, after) => {
-  btn.classList.add("on");
-  try { const r = await post("/app/api/action", {action:"todo_done", arg:String(id)}); toast(r.message); setTimeout(after || loadToday, 400); } catch(e){ toast(e.message); }
+/* --- Wischen zum Löschen --- */
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+const swipe = (inner, delJs) => `<div class="sw"><button class="sw-del" onclick="${delJs}" aria-label="Löschen">${TRASH}</button><div class="sw-front">${inner}</div></div>`;
+let sEl = null, sx = 0, sy = 0, sDx = 0, sMoved = false;
+document.addEventListener("touchstart", e => {
+  const f = e.target.closest(".sw-front");
+  document.querySelectorAll(".sw.open").forEach(o => { if (!f || o !== f.parentElement) o.classList.remove("open"); });
+  if (!f) return;
+  sEl = f; sx = e.touches[0].clientX; sy = e.touches[0].clientY; sDx = 0; sMoved = false;
+  f._wasOpen = f.parentElement.classList.contains("open");
+}, {passive:true});
+document.addEventListener("touchmove", e => {
+  if (!sEl) return;
+  const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+  if (!sMoved){ if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (Math.abs(dy) > Math.abs(dx)) { sEl = null; return; } sMoved = true; sEl.classList.add("drag"); }
+  sDx = Math.max(-130, Math.min(0, (sEl._wasOpen ? -84 : 0) + dx));
+  sEl.style.transform = `translateX(${sDx}px)`;
+}, {passive:true});
+document.addEventListener("touchend", () => {
+  if (!sEl) return;
+  const f = sEl; sEl = null;
+  if (!sMoved){ if (f._wasOpen){ f.parentElement.classList.remove("open"); f._block = true; setTimeout(()=>f._block=false, 350); } return; }
+  f.classList.remove("drag"); f.style.transform = "";
+  f.parentElement.classList.toggle("open", sDx < -40);
+  f._block = true; setTimeout(()=>f._block=false, 350);
+});
+document.addEventListener("click", e => { const f = e.target.closest(".sw-front"); if (f && f._block){ e.stopPropagation(); e.preventDefault(); } }, true);
+function firstWarn(kind){
+  const k = "ypa-warned-" + kind; if (localStorage.getItem(k)) return true;
+  const msg = kind === "todo" ? "Achtung: Löschst du dein To-do, kannst du es danach nicht mehr einsehen."
+    : "Achtung: Löschst du diese Unterhaltung, kannst du sie danach in der App nicht mehr einsehen. Dein Assistent behält trotzdem, was er über dich weiß.";
+  if (!confirm(msg)) return false;
+  localStorage.setItem(k, "1"); return true;
+}
+function removeRow(btn){ const sw = btn.closest(".sw"); sw.style.transition = "opacity .2s, max-height .25s"; sw.style.maxHeight = sw.offsetHeight+"px"; requestAnimationFrame(()=>{ sw.style.opacity = 0; sw.style.maxHeight = 0; }); setTimeout(()=>sw.remove(), 260); }
+
+/* --- To-do-Zeilen (abhaken lässt sie stehen, Wischen löscht) --- */
+function todoRow(t){
+  const sub = t.kind==="hausaufgabe" ? (t.due ? "bis " + dueLabel(t.due) : "Fach nicht im Stundenplan")
+    : t.due ? dueLabel(t.due) + (t.time ? " · " + t.time : "") : t.kind==="notiz" ? "aus deiner Notiz" : "";
+  return swipe(`<div class="cell"><button class="check ${t.done?"on":""}" onclick="toggleTodo(${t.id},this)" aria-label="erledigt"></button><div class="grow"><div class="tt ${t.done?"done-t":""}">${esc(t.text)}</div>${sub?`<div class="small muted">${esc(sub)}</div>`:""}</div></div>`, `delTodo(${t.id},this)`);
+}
+window.toggleTodo = async (id, btn) => {
+  const on = !btn.classList.contains("on");
+  btn.classList.toggle("on", on); btn.closest(".cell").querySelector(".tt").classList.toggle("done-t", on);
+  try { await post("/app/api/action", {action: on ? "todo_done" : "todo_undo", arg: String(id)}); }
+  catch(e){ toast(e.message); btn.classList.toggle("on", !on); }
+};
+window.delTodo = async (id, btn) => {
+  if (!firstWarn("todo")) { btn.closest(".sw").classList.remove("open"); return; }
+  try { await post("/app/api/action", {action:"todo_delete", arg:String(id)}); removeRow(btn); } catch(e){ toast(e.message); }
 };
 
 /* --- Chat --- */
@@ -445,41 +511,49 @@ const SCENES = [["lernen","📚","Lernen"],["lesen","📖","Lesen"],["chillen","
 const COLORS = [["rot","#ef4444"],["orange","#f97316"],["gelb","#facc15"],["grün","#22c55e"],["türkis","#14b8a6"],["blau","#3b82f6"],["lila","#8b5cf6"],["pink","#ec4899"],["warmweiß","#fcd9a8"],["weiß","#ffffff"]];
 async function act(action, arg){ try { const r = await post("/app/api/action",{action,arg}); toast(r.message); return r; } catch(e){ toast(e.message); } }
 window.act = act;
+let lightDevs = [];
+function powerHtml(){
+  const on = lightDevs.filter(x=>x.on);
+  return `<button class="power ${on.length?"on":""}" id="power" onclick="togglePower()"><span class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></span><div class="grow"><div class="st">${on.length?"An":"Aus"}</div>${on.length?`<div class="devs">${on.map(x=>esc(x.name)).join(" · ")}</div>`:""}</div></button>`;
+}
+window.togglePower = async () => {
+  const turnOn = !lightDevs.some(x=>x.on);
+  lightDevs = lightDevs.map(x=>({...x, on: turnOn}));
+  $("#power").outerHTML = powerHtml();
+  await act("lights_toggle", turnOn ? "an" : "aus");
+};
 async function renderLight(){
   const el = $("#light");
-  let d = null; try { d = await api("/app/api/today"); } catch(_){ return; }
-  if (!d.lights){ el.innerHTML = `<div class="hero" style="padding-top:30px"><div style="font-size:56px">💡</div><h2>Kein Licht verbunden</h2>
+  let st, d;
+  try { [st, d] = await Promise.all([api("/app/api/lights"), api("/app/api/today")]); } catch(_){ return; }
+  if (!st.configured){ el.innerHTML = backBtn() + `<div class="hero" style="padding-top:30px"><div style="font-size:56px">💡</div><h2>Kein Licht verbunden</h2>
     <div class="muted">Du hast noch keine Lampen verknüpft oder keine smarten Lampen.</div></div>
     <div class="group"><button class="cell ic" onclick="goTab3()"><span class="badge b-blue">✓</span><span class="grow">Stattdessen To-dos anzeigen</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="helpSetup('govee')"><span class="badge b-yellow">💬</span><span class="grow">Lampen verbinden – im Chat helfen lassen</span><span class="chev">›</span></button></div>
     <p class="foot">Govee-Lampen werden auf dem Server mit <code>./deploy/einrichten.sh govee</code> verknüpft.</p>`; return; }
+  lightDevs = st.devices || [];
   const pomo = d.pomodoro;
-  el.innerHTML = `
-  <div class="grid" style="margin:10px 0"><button class="tile" onclick="act('light','an')"><span class="e">💡</span>An</button>
-  <button class="tile" onclick="act('light','aus')"><span class="e">⚫</span>Aus</button></div>
+  el.innerHTML = backBtn() + powerHtml() + `
   <div class="card"><h2>Helligkeit</h2><input type="range" min="1" max="100" value="60" onchange="act('light',this.value)"></div>
   <div class="card"><h2>Farbe</h2><div class="grid3" style="grid-template-columns:repeat(5,1fr)">${COLORS.map(([n,c])=>`<button class="swatch" style="background:${c};border:1px solid var(--line)" title="${n}" onclick="act('light','${n}')"></button>`).join("")}</div></div>
   <div class="card"><h2>Szenen</h2><div class="grid3">${SCENES.map(([k,e,n])=>`<button class="tile" style="background:var(--card2)" onclick="act('scene','${k}')"><span class="e">${e}</span>${n}</button>`).join("")}
   <button class="tile" style="background:var(--card2)" onclick="act('goodnight')"><span class="e">🌙</span>Gute Nacht</button></div></div>
   <div class="card"><div class="row between"><div><h2>🍅 Fokus-Timer</h2><div class="small muted">4× 25 Min, Lernlicht, Nicht stören</div></div>
   ${pomo?`<button class="btn sec small" onclick="act('pomodoro','stop').then(renderLight)">Stopp</button>`:`<button class="btn small" onclick="act('pomodoro','start').then(renderLight)">Start</button>`}</div></div>
-  <p class="small muted" style="padding:0 6px">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
+  <p class="foot">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
 }
-
 window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }, 250); };
 
 /* --- To-dos --- */
 async function renderTodos(){
   const el = $("#todos");
-  let d; try { d = await api("/app/api/today"); } catch(_){ return; }
-  const done = (t) => `<button class="check" onclick="doneTodo(${t.id},this,renderTodos)" aria-label="erledigt"></button>`;
-  const list = (title, items, fmt) => items.length ? `<div class="sec">${title}</div><div class="group">${items.map(t=>`<div class="cell">${done(t)}<div class="grow">${fmt(t)}</div></div>`).join("")}</div>` : "";
-  let h = `<div class="group" style="margin-top:10px"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
-  h += list("Hausaufgaben", d.homework, t=>`${esc(t.text)}<div class="small muted">${t.due?"bis "+dueLabel(t.due):"Fach nicht im Stundenplan"}</div>`);
-  h += list("To-dos", d.todos, t=>`${esc(t.text)}${t.due?`<div class="small muted">${dueLabel(t.due)}${t.time?" · "+esc(t.time):""}</div>`:""}`);
-  h += list("Aus deiner Notiz", d.notes, t=>esc(t.text));
-  if (!d.homework.length && !d.todos.length && !d.notes.length) h += `<div class="sec">Offen</div><div class="group"><div class="cell muted">Nichts offen – stark 😎</div></div>`;
-  h += `<p class="foot">Mit Termin oder Erinnerung geht's im Chat: „Erinnere mich morgen um 17 Uhr an …“</p>`;
+  let d; try { d = await api("/app/api/todos"); } catch(_){ return; }
+  let h = backBtn() + `<div class="tip">💬 To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
+  h += `<div class="group"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
+  h += `<div class="sec">Heute</div><div class="group">${d.today.length ? d.today.map(todoRow).join("") : `<div class="cell muted">Nichts offen – stark 😎</div>`}</div>`;
+  if (d.today.length) h += `<p class="foot">Nicht Erledigtes rutscht automatisch auf den nächsten Tag. Zum Löschen nach links wischen.</p>`;
+  if (d.later.length) h += `<details class="guide" style="margin-top:22px"><summary><span>Geplant</span><span class="r"><span class="pill">${d.later.length}</span></span></summary><div class="body" style="padding:0">${d.later.map(todoRow).join("")}</div></details>`;
+  for (const day of d.history) h += `<div class="sec">${day===d.history[0]?"Verlauf · ":""}${esc(dayName(day.day))}</div><div class="group">${day.items.map(todoRow).join("")}</div>`;
   el.innerHTML = h;
 }
 window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").value.trim(); if (!v) return;
@@ -617,23 +691,22 @@ window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); 
 function dayName(iso){ const d=new Date(iso+"T12:00"), t=new Date(); t.setHours(12,0,0,0); const diff=Math.round((t-d)/864e5);
   if (diff===0) return "Heute"; if (diff===1) return "Gestern"; if (diff<7) return d.toLocaleDateString("de-DE",{weekday:"long"});
   return d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"long",year:(d.getFullYear()!==t.getFullYear()?"numeric":undefined)}); }
-let histEdit = false;
 async function loadHistory(){
   const el = $("#history");
   el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Lade …</div></div>';
   let r; try { r = await api("/app/api/history"); } catch(_){ return; }
-  if (!r.days.length){ histEdit = false; el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Noch keine Unterhaltungen.</div></div>'; return; }
+  if (!r.days.length){ el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Noch keine Unterhaltungen.</div></div>'; return; }
   const groups = {};
   for (const d of r.days){ const k = d.day.slice(0,7); (groups[k] = groups[k] || []).push(d); }
-  let h = `<div class="toprow"><button class="back" onclick="show('chat')">‹ Chat</button><button class="back" onclick="histEdit=!histEdit;loadHistory()">${histEdit?"Fertig":"Bearbeiten"}</button></div>`;
+  let h = `<button class="back" onclick="show('chat')">‹ Chat</button>`;
   for (const [k, days] of Object.entries(groups)){
     const m = new Date(k+"-01T12:00").toLocaleDateString("de-DE",{month:"long",year:"numeric"});
     h += `<div class="sec">${esc(m)}</div><div class="group">`;
-    for (const d of days) h += `<button class="cell" onclick="${histEdit?`delHistory(${d.first_id},${d.last_id})`:`openDay(${d.first_id},${d.last_id},'${d.day}')`}">${histEdit?'<span class="del">−</span>':""}<div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div><div class="small muted">${esc(dayName(d.day))}</div></div>${histEdit?"":`<span class="val small">${d.count}</span><span class="chev">›</span>`}</button>`;
+    for (const d of days) h += swipe(`<button class="cell" onclick="openDay(${d.first_id},${d.last_id},'${d.day}')"><div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div><div class="small muted">${esc(dayName(d.day))}</div></div><span class="val small">${d.count}</span><span class="chev">›</span></button>`, `delChat(${d.first_id},${d.last_id},this)`);
     h += `</div>`;
   }
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory()">Gesamten Verlauf löschen</button></div>
-    <p class="foot">Gelöschte Unterhaltungen verschwinden nur aus der App. Dein Assistent behält alles, was er über dich weiß, deine Termine, To-dos und Notizen.</p>`;
+    <p class="foot">Zum Löschen einer Unterhaltung nach links wischen. Gelöschte Unterhaltungen verschwinden nur aus der App. Dein Assistent behält alles, was er über dich weiß, deine Termine, To-dos und Notizen.</p>`;
   el.innerHTML = h;
   window.scrollTo(0,0);
 }
@@ -641,6 +714,10 @@ window.delHistory = async (a, b) => {
   const all = a === undefined;
   if (!confirm(all ? "Gesamten Verlauf löschen?" : "Diese Unterhaltung löschen?")) return;
   try { await post("/app/api/history/delete", all ? {all:true} : {first_id:a, last_id:b}); toast("Gelöscht ✓"); lastId = 0; $("#title").textContent = "Verlauf"; loadHistory(); } catch(e){ toast(e.message); }
+};
+window.delChat = async (a, b, btn) => {
+  if (!firstWarn("chat")) { btn.closest(".sw").classList.remove("open"); return; }
+  try { await post("/app/api/history/delete", {first_id:a, last_id:b}); removeRow(btn); lastId = 0; } catch(e){ toast(e.message); }
 };
 window.openDay = async (a, b, day) => {
   const el = $("#history");

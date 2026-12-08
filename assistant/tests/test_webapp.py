@@ -100,3 +100,22 @@ async def test_important_mails(svc):
                             "kurz": "Referat bis Freitag abgeben"}]
     await webapp.refresh_mails(svc)  # schon sortierte Mails nicht nochmal an die KI
     assert FakeLLM.calls == 1
+
+
+def test_todos_daily_list(svc, settings):
+    from datetime import timedelta
+    from app import webapp
+    today = svc.now().date()
+    a = svc.store.add_todo("alt offen", due=(today - timedelta(days=3)).isoformat())
+    b = svc.store.add_todo("heute erledigt")
+    c = svc.store.add_todo("später", due=(today + timedelta(days=5)).isoformat())
+    d = svc.store.add_todo("letzte Woche erledigt")
+    svc.store.complete_todo(b)
+    svc.store.complete_todo(d)
+    svc.store.execute("UPDATE todos SET done_at = ? WHERE id = ?",
+                      ((svc.now() - timedelta(days=6)).astimezone().isoformat(), d))
+    data = webapp.todos_data(svc)
+    assert [(t["text"], t["done"]) for t in data["today"]] == [("alt offen", False), ("heute erledigt", True)]
+    assert [t["text"] for t in data["later"]] == ["später"]
+    assert data["history"][0]["items"][0]["text"] == "letzte Woche erledigt"
+    assert c and a

@@ -218,14 +218,21 @@ _mail_task: asyncio.Task | None = None
 
 async def refresh_mails(svc: Services) -> None:
     unread = await svc.gmail.unread(15)
+    prefs = "\n".join(m["text"] for m in svc.store.memories())[:3000]
+    sig = hashlib.sha256(prefs.encode()).hexdigest()[:16]
     cache: dict = svc.store.get("mail_triage") or {}
+    if svc.store.get("mail_triage_sig") != sig:  # Vorlieben geändert -> neu bewerten
+        cache = {}
+        svc.store.set("mail_triage_sig", sig)
     new = [m for m in unread if m["uid"] not in cache]
     if new and svc.llm is not None:
         material = "\n\n".join(f"uid: {m['uid']}\nVon: {m['from']}\nBetreff: {m['subject']}\n{m['text'][:300]}"
                                for m in new)
         try:
             import json as _json
-            res = _json.loads(await svc.llm.json_task(MAIL_TASK, material))
+            task = MAIL_TASK + (f"\n\nWas der Nutzer dir über sich und seine Mails gesagt hat (beachten!):\n{prefs}"
+                                if prefs else "")
+            res = _json.loads(await svc.llm.json_task(task, material))
             verdict = {str(r.get("uid")): r for r in res if isinstance(r, dict)}
         except Exception:  # noqa: BLE001
             log.warning("E-Mails konnten nicht sortiert werden", exc_info=True)
@@ -258,6 +265,39 @@ def important_mails(svc: Services, max_age: int = 600) -> dict | None:
                 log.warning("E-Mails nicht abrufbar", exc_info=True)
         _mail_task = asyncio.create_task(run())
     return {"list": cur.get("list", []), "pending": not cur}
+
+
+def _todo_json(t: dict) -> dict:
+    kind = t.get("kind")
+    text = t["text"].removeprefix("📝 ").removeprefix("🗒️ ")
+    return {"id": t["id"], "text": text, "due": t.get("due"), "time": t.get("due_time"), "kind": kind or "todo",
+            "done": bool(t.get("done"))}
+
+
+def todos_data(svc: Services) -> dict:
+    """Tagesliste: alles Offene bis heute (Altes rutscht mit) + heute Erledigtes; Erledigtes früherer Tage = Verlauf."""
+    now = svc.now()
+    today = now.date().isoformat()
+    cols = "id, text, due, due_time, kind, done, done_at"
+    open_ = [dict(r) for r in svc.store.query(
+        f"SELECT {cols} FROM todos WHERE done = 0 ORDER BY due IS NULL, due, due_time IS NULL, due_time, id")]
+    done = [dict(r) for r in svc.store.query(
+        f"SELECT {cols} FROM todos WHERE done = 1 AND done_at IS NOT NULL ORDER BY done_at DESC LIMIT 400")]
+    today_done, past = [], {}
+    for t in done:
+        try:
+            d = datetime.fromisoformat(t["done_at"]).astimezone(svc.settings.tz).date()
+        except ValueError:
+            continue
+        if d.isoformat() == today:
+            today_done.append(t)
+        elif (now.date() - d).days <= 30:
+            past.setdefault(d.isoformat(), []).append(_todo_json(t))
+    return {
+        "today": [_todo_json(t) for t in open_ if not t["due"] or t["due"] <= today] + [_todo_json(t) for t in today_done],
+        "later": [_todo_json(t) for t in open_ if t["due"] and t["due"] > today],
+        "history": [{"day": k, "items": v} for k, v in sorted(past.items(), reverse=True)],
+    }
 
 
 SHORTCUTS = [("fokus", "Fokus-Sync", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),
@@ -308,6 +348,16 @@ async def run_action(svc: Services, action: str, arg: str | None) -> str:
             raise HTTPException(400, "Bitte einen Text eingeben")
         svc.store.add_todo(text)
         return "✅ Hinzugefügt"
+    if action == "todo_undo":
+        svc.store.execute("UPDATE todos SET done = 0, done_at = NULL WHERE id = ?", (int(arg or 0),))
+        return "↩️ Wieder offen"
+    if action == "todo_delete":
+        svc.store.execute("DELETE FROM todos WHERE id = ?", (int(arg or 0),))
+        return "🗑️ Gelöscht"
+    if action == "lights_toggle":
+        on = arg == "an"
+        await svc.govee.control(None, on)
+        return "💡 Licht an" if on else "⚫ Licht aus"
     if action == "todo_done":
         ok = svc.store.complete_todo(int(arg or 0))
         return "✅ Erledigt" if ok else "War schon erledigt"
@@ -515,6 +565,21 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     async def today(request: Request):
         user_of(request)
         return await today_data(svc)
+
+    @app.get("/app/api/todos")
+    async def todos(request: Request):
+        user_of(request)
+        return todos_data(svc)
+
+    @app.get("/app/api/lights")
+    async def lights_state(request: Request):
+        user_of(request)
+        if not svc.govee.configured:
+            return {"configured": False, "devices": []}
+        try:
+            return {"configured": True, "devices": await svc.govee.power_states()}
+        except Exception as e:  # noqa: BLE001
+            return {"configured": True, "devices": [], "error": str(e)}
 
     @app.post("/app/api/action")
     async def action(request: Request):

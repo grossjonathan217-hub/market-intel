@@ -86,6 +86,23 @@ class Govee:
                 await self._control(d, "devices.capabilities.range", "brightness", max(1, min(100, int(brightness))))
         return [d.get("deviceName", d["device"]) for d in devs]
 
+    async def power_states(self) -> list[dict]:
+        """Name und An/Aus jeder Lampe (on=None, wenn die Lampe den Zustand nicht meldet)."""
+        out = []
+        for dev in await self.devices():
+            on = None
+            body = {"requestId": str(uuid.uuid4()), "payload": {"sku": dev["sku"], "device": dev["device"]}}
+            try:
+                r = await self.client.post(f"{BASE}/device/state", json=body, headers=self._headers)
+                r.raise_for_status()
+                for cap in (r.json().get("payload") or {}).get("capabilities") or []:
+                    if cap.get("instance") == "powerSwitch":
+                        on = bool((cap.get("state") or {}).get("value"))
+            except Exception:  # noqa: BLE001
+                pass
+            out.append({"name": dev.get("deviceName", dev["device"]), "on": on})
+        return out
+
     async def dynamic_scene(self, name: str | None, wanted: list[str]) -> list[str]:
         """Startet eine eingebaute Govee-Szene, deren Name einen der Begriffe enthält (z. B. 'Party').
 
