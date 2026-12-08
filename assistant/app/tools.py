@@ -94,6 +94,9 @@ DECLARATIONS = [
                                             "erledigt). Ohne due wird die nächste Stunde des Fachs gesucht.",
      "parameters": _obj({"subject": S, "task": S, "due": {**S, "description": "YYYY-MM-DD optional"}},
                         ["subject", "task"])},
+    {"name": "get_homework", "description": "Alle offenen Hausaufgaben (mit Abgabetag) und sonstigen To-dos aus meiner "
+                                            "Notiz 'HA' anzeigen.",
+     "parameters": _obj({"subject": {**S, "description": "optional, nur dieses Fach"}})},
     {"name": "create_study_plan", "description": "Lernplan für eine Arbeit/Prüfung: verteilt Lerneinheiten auf die Tage "
                                                  "davor (als To-dos mit Erinnerung).",
      "parameters": _obj({"exam_title": S, "exam_date": {**S, "description": "YYYY-MM-DD"},
@@ -628,9 +631,18 @@ class ToolRunner:
     async def t_add_homework(self, subject: str, task: str, due: str | None = None) -> dict:
         return await school.add_homework(self.svc, subject, task, due)
 
+    async def t_get_homework(self, subject: str | None = None) -> dict:
+        from . import homework
+        text = homework.overview(self.svc)
+        if subject:
+            text = "\n".join(line for line in text.splitlines() if subject.lower() in line.lower() or line.startswith("📝"))
+        return {"overview": text}
+
     async def t_create_study_plan(self, exam_title: str, exam_date: str, topics: list[str] | None = None,
                                   sessions: int | None = None) -> dict:
-        return school.create_study_plan(self.svc, exam_title, exam_date, topics, int(sessions) if sessions else None)
+        times = await school.study_times(self.svc, exam_date)
+        return school.create_study_plan(self.svc, exam_title, exam_date, topics, int(sessions) if sessions else None,
+                                        times)
 
     async def t_grade_needed(self, subject: str, target_average: float, weight: float = 1) -> dict:
         rows = self.svc.store.grades(subject)

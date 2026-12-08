@@ -21,8 +21,32 @@ def plan_days(today: date, exam: date, sessions: int, window: int = 7) -> list[d
     return sorted({avail[round(i * step)] for i in range(n)})
 
 
+async def study_times(svc: Services, exam_date: str, minutes: int = 45) -> dict[str, str]:
+    """Pro Tag vor der Arbeit die erste freie Lücke am Nachmittag (Stundenplan + Kalender), z. B. {'2026-12-10': '15:30'}."""
+    from .agent import free_slots
+    try:
+        exam = date.fromisoformat(exam_date)
+    except ValueError:
+        return {}
+    today = svc.now().date()
+    first = max(today + timedelta(days=1), exam - timedelta(days=7))
+    out = {}
+    for i in range((exam - first).days):
+        d = first + timedelta(days=i)
+        try:
+            slots = await free_slots(svc, d, 1, minutes, "15:00", "20:30")
+        except Exception:  # noqa: BLE001
+            continue
+        if slots:
+            h, m = map(int, slots[0]["von"].split(":"))
+            m = -(-m // 15) * 15  # auf Viertelstunde aufrunden
+            h, m = (h + 1, 0) if m == 60 else (h, m)
+            out[d.isoformat()] = f"{h:02d}:{m:02d}"
+    return out
+
+
 def create_study_plan(svc: Services, exam_title: str, exam_date: str, topics: list[str] | None = None,
-                      sessions: int | None = None) -> dict:
+                      sessions: int | None = None, times: dict[str, str] | None = None) -> dict:
     exam = date.fromisoformat(exam_date)
     today = svc.now().date()
     if exam <= today:
@@ -42,14 +66,14 @@ def create_study_plan(svc: Services, exam_title: str, exam_date: str, topics: li
         if topics and i < len(topics):
             what = topics[i]
         elif last and len(days) > 1:
-            what = "Wiederholung & Probe-Test"
+            what = "Generalprobe – schreib „Probeklausur " + exam_title.split("-")[0].split()[0] + "“, dann stell ich dir eine"
         else:
             what = f"Teil {i + 1}/{len(days)}"
+        at = (times or {}).get(d.isoformat()) or svc.settings.study_time
         text = f"📚 Lernen für {exam_title}: {what}"
-        tid = svc.store.add_todo(text, d.isoformat(), svc.settings.study_time, "lernen", tag, d.isoformat(),
-                                 initial_nag(svc, d.isoformat(), svc.settings.study_time, d.isoformat()))
-        plan.append({"id": tid, "date": d.isoformat(), "weekday": WD[d.weekday()],
-                     "time": svc.settings.study_time, "task": what})
+        tid = svc.store.add_todo(text, d.isoformat(), at, "lernen", tag, d.isoformat(),
+                                 initial_nag(svc, d.isoformat(), at, d.isoformat()))
+        plan.append({"id": tid, "date": d.isoformat(), "weekday": WD[d.weekday()], "time": at, "task": what})
     return {"ok": True, "exam": tag, "sessions": plan}
 
 

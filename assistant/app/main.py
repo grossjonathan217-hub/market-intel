@@ -11,7 +11,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import agent, alarm, files, improve, kitchen, lights, live, reminders, smart, voice
+from . import agent, alarm, files, homework, improve, kitchen, lights, live, reminders, smart, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -69,6 +69,21 @@ async def send_reply(svc: Services, reply: str) -> str:
     return reply
 
 
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2300-\u23FF\u25A0-\u25FF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]+")
+
+
+def speakable(text: str) -> str:
+    """Markdown, Links und Emojis entfernen, damit Siri es sauber vorliest."""
+    t = re.sub(r"\[([^\]]+)\]\((?:https?://)[^)]+\)", r"\1", text)
+    t = re.sub(r"https?://\S+", "", t)
+    t = re.sub(r"[*_`]+", "", t)
+    t = _EMOJI.sub("", t)
+    t = re.sub(r"^\s*[•\-]\s*", "", t, flags=re.M)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip() or "Erledigt."
+
+
 class Assistant:
     def __init__(self, svc: Services):
         self.svc = svc
@@ -97,7 +112,8 @@ class Assistant:
             quick = (alarm.quick_answer(svc, text, now) or reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
                      or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
             if not quick:
-                quick = await lights.quick_answer(svc, text) or await alarm.school_quick(svc, text)
+                quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
+                         or await alarm.school_quick(svc, text))
             if quick:
                 return quick
         try:
@@ -182,6 +198,23 @@ class Assistant:
             if voice.wants_voice(svc, was_voice):
                 await voice.send_spoken(svc, reply)
 
+    async def ask(self, text: str) -> str:
+        """Für Siri: Frage beantworten und als vorlesbaren Text zurückgeben (nicht an Telegram schicken)."""
+        svc = self.svc
+        text = (text or "").strip()
+        if not text:
+            return "Ich habe nichts verstanden. Sag es bitte nochmal."
+        async with self.lock:
+            reply = await self.handle(text)
+            svc.store.add_message("user", f"🗣️ (Siri) {text}")
+            if reply == BUSY:
+                return "Google ist gerade überlastet. Versuch es bitte gleich nochmal."
+            m = BUTTONS_RE.search(reply)
+            if m:
+                reply = reply[:m.start()].rstrip()
+            svc.store.add_message("model", reply)
+        return speakable(reply)
+
     async def retry_later(self, text: str, was_voice: bool, delays=(60, 120, 300)) -> None:
         """Wenn Google überlastet war: später automatisch nochmal versuchen und dann antworten."""
         svc = self.svc
@@ -251,6 +284,8 @@ def shortcut_links(svc: Services) -> str:
             f"🔕 Fokus-Sync:\n`{base}/api/focus/state?token={tok}`\n\n"
             f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`\n\n"
             f"🚪 Zuhause verlassen (Licht aus):\n`{base}/api/left?token={tok}`\n\n"
+            f"🗣️ Siri-Assistent:\n`{base}/api/ask?token={tok}`\n\n"
+            f"📝 HA-Notiz-Sync:\n`{base}/api/notes?token={tok}`\n\n"
             f"🕗 Uhrzeiten für die Nicht-stören-Automationen (im Browser öffnen):\n`{base}/api/focus/times?token={tok}`")
 
 
@@ -426,6 +461,41 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token, "verlassen")
         background.add_task(leave_home, svc)
         return "ok"
+
+    async def _body_text(request: Request) -> str:
+        raw = await request.body()
+        ctype = request.headers.get("content-type", "")
+        if "json" in ctype:
+            try:
+                data = await request.json()
+                if isinstance(data, dict):
+                    v = data.get("text") or data.get("q") or data.get("notiz") or ""
+                    return v if isinstance(v, str) else str(v)
+                return str(data)
+            except Exception:  # noqa: BLE001
+                pass
+        if "form" in ctype:
+            form = await request.form()
+            return str(form.get("text") or form.get("q") or "")
+        return raw.decode("utf-8", "replace")
+
+    @app.api_route("/api/ask", methods=["GET", "POST"], response_class=PlainTextResponse)
+    async def siri_ask(request: Request, token: str = "", q: str = ""):
+        """Für den Siri-Kurzbefehl „Assistent“: Frage rein, vorlesbare Antwort raus."""
+        _check_token(token, "siri")
+        text = q or (await _body_text(request) if request.method == "POST" else "")
+        return await assistant.ask(text)
+
+    @app.post("/api/notes", response_class=PlainTextResponse)
+    async def notes_sync(request: Request, background: BackgroundTasks, token: str = ""):
+        """Für den Kurzbefehl „HA-Sync“: Inhalt der Notiz „HA“ abgleichen."""
+        _check_token(token, "ha")
+        text = await _body_text(request)
+        res = await homework.sync(svc, text)
+        msg = homework.added_message(res)
+        if msg:
+            background.add_task(svc.wa.send, msg)
+        return f"ok: {len(res['homework'])} Hausaufgaben, {len(res['todos'])} To-dos"
 
     @app.get("/api/alarm", response_class=PlainTextResponse)
     async def alarm_time(token: str = ""):
