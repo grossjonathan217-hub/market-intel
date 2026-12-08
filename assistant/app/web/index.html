@@ -31,7 +31,11 @@ header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 8
 header .top{display:flex;align-items:center;justify-content:space-between}
 header h1{margin:2px 0 0;font-size:34px;font-weight:700;letter-spacing:.2px}
 header .sub{color:var(--muted);font-size:15px;font-weight:500;text-transform:capitalize}
-header .logo{width:34px;height:34px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+header .hright{display:flex;align-items:center;gap:6px}
+header .spark svg{width:34px;height:34px;display:block}
+.hbtn{width:36px;height:36px;border-radius:50%;background:var(--card2);color:var(--accent);display:grid;place-items:center}
+.hbtn svg{width:20px;height:20px}
+.back{color:var(--accent);font-size:17px;padding:6px 0;display:inline-flex;align-items:center;gap:4px}
 main{padding:4px 16px calc(env(safe-area-inset-bottom) + 96px)}
 .view{display:none}.view.active{display:block}
 /* gruppierte Listen wie in den iPhone-Einstellungen */
@@ -81,11 +85,6 @@ input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;paddi
 .seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15);font-weight:600}
 :root[data-theme=dark] .seg button.on{background:#636366}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button.on{background:#636366}}
-.icons{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:4px 0}
-.icons button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
-.icons img{width:100%;max-width:56px;aspect-ratio:1;border-radius:22%;outline:3px solid transparent;outline-offset:2px}
-.icons button.on img{outline-color:var(--accent)}
-.icons button.on{color:var(--accent);font-weight:600}
 /* Tab-Leiste */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -145,7 +144,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 </style>
 </head>
 <body>
-<header><div class="top"><div><div class="sub" id="subtitle"></div><h1 id="title">YPA</h1></div><img class="logo hidden" id="hlogo" src="/app/icon-180.png" alt="YPA"></div></header>
+<header><div class="top"><div><div class="sub" id="subtitle"></div><h1 id="title">YPA</h1></div><div class="hright"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><span class="spark" id="hlogo"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#409cff" d="M20 3l1.9 6.1L28 11l-6.1 1.9L20 19l-1.9-6.1L12 11l6.1-1.9z"/><path fill="#8cc4ff" d="M9 2l.8 2.2L12 5l-2.2.8L9 8l-.8-2.2L6 5l2.2-.8z"/></svg></span></div></div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -176,6 +175,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
     <div id="chips" class="chips"></div>
   </section>
 
+  <section id="view-history" class="view"><div id="history"></div></section>
   <section id="view-light" class="view"><div id="light"></div></section>
   <section id="view-setup" class="view"><div id="setup"></div></section>
   <section id="view-more" class="view"><div id="more"></div></section>
@@ -242,10 +242,10 @@ function md(text){
 function show(v){
   current = v;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
-  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===(v==="history"?"chat":v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
-  $("#title").textContent = {today:"Heute",chat:"YPA",light:"Licht",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
-  $("#hlogo").classList.toggle("hidden", v!=="today" && v!=="chat");
+  $("#title").textContent = {today:"Heute",chat:"YPA",history:"Verlauf",light:"Licht",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
+  $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") location.hash = v;
   if (v==="today") loadToday();
@@ -253,15 +253,17 @@ function show(v){
   if (v==="light") renderLight();
   if (v==="setup") loadSetup();
   if (v==="more") renderMore();
+  if (v==="history") loadHistory();
   window.scrollTo(0, v==="chat" ? document.body.scrollHeight : 0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+$("#btn-hist").onclick = () => show("history");
 
 function showLogin(){
   stopPolling();
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
-  $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#hlogo").classList.add("hidden");
+  $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden");
   $("#install-hint").classList.toggle("hidden", STANDALONE);
 }
 
@@ -522,26 +524,52 @@ const FEATURES = [
  ["🎨 Dateien & Kreatives", ["Mach mir ein PDF mit meinem Lernplan","Erstell eine PowerPoint über Photosynthese","Mach eine Mindmap zu BWL","Zeig meine Noten als Diagramm","Erstell ein Bild von einem Fuchs im Schnee","Rechne 17,5 % von 2.340"]],
  ["🤖 Automatisierung & Gedächtnis", ["Jeden Morgen um 7: Wetter und News","Was weißt du über mich?","Wie war meine Stimmung diesen Monat?","Recherchier im Hintergrund: …"]],
 ];
-const ICONS = [["klassisch","Klassisch"],["blase","Blase"],["funke","Funke"],["ring","Ring"],["y","Y"]];
 function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
 window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
-window.setIcon = async (k) => {
-  try { await post("/app/api/settings",{icon:k}); } catch(e){ toast(e.message); return; }
-  document.querySelectorAll("#icon-pick button").forEach(b=>b.classList.toggle("on", b.dataset.k===k));
-  const u = "/app/icon-180.png?v=" + Date.now(); document.querySelectorAll("#hlogo,.hero img").forEach(i=>i.src=u);
-  toast("Symbol gespeichert ✓");
-  $("#icon-hint").classList.remove("hidden");
+
+/* --- Verlauf --- */
+function dayName(iso){ const d=new Date(iso+"T12:00"), t=new Date(); t.setHours(12,0,0,0); const diff=Math.round((t-d)/864e5);
+  if (diff===0) return "Heute"; if (diff===1) return "Gestern"; if (diff<7) return d.toLocaleDateString("de-DE",{weekday:"long"});
+  return d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"long",year:(d.getFullYear()!==t.getFullYear()?"numeric":undefined)}); }
+async function loadHistory(){
+  const el = $("#history");
+  el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Lade …</div></div>';
+  let r; try { r = await api("/app/api/history"); } catch(_){ return; }
+  if (!r.days.length){ el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Noch keine Unterhaltungen.</div></div>'; return; }
+  const groups = {};
+  for (const d of r.days){ const k = d.day.slice(0,7); (groups[k] = groups[k] || []).push(d); }
+  let h = `<button class="back" onclick="show('chat')">‹ Chat</button>`;
+  for (const [k, days] of Object.entries(groups)){
+    const m = new Date(k+"-01T12:00").toLocaleDateString("de-DE",{month:"long",year:"numeric"});
+    h += `<div class="sec">${esc(m)}</div><div class="group">`;
+    for (const d of days) h += `<button class="cell" onclick="openDay(${d.first_id},${d.last_id},'${d.day}')"><div class="grow"><div style="font-weight:600">${esc(dayName(d.day))}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div></div><span class="val small">${d.count}</span><span class="chev">›</span></button>`;
+    h += `</div>`;
+  }
+  el.innerHTML = h;
+  window.scrollTo(0,0);
+}
+window.openDay = async (a, b, day) => {
+  const el = $("#history");
+  let r; try { r = await api(`/app/api/history/${a}/${b}`); } catch(_){ return; }
+  $("#title").textContent = dayName(day);
+  let h = `<button class="back" onclick="loadHistory();$('#title').textContent='Verlauf'">‹ Verlauf</button><div style="padding-top:6px">`;
+  let last = null;
+  for (const m of r.messages){
+    const ts = new Date(m.ts);
+    if (!last || ts - last > 30*60*1000) h += `<div class="ts">${esc(ts.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}))}</div>`;
+    last = ts;
+    h += `<div class="msg ${m.role==="user"?"user":"model"}">${md(m.text)}</div>`;
+  }
+  el.innerHTML = h + `</div>`;
+  window.scrollTo(0,0);
 };
 async function renderMore(){
   const el = $("#more");
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
   const st = me.settings || {};
   const theme = localStorage.getItem("ypa-theme") || "auto";
-  const icon = st.icon || "klassisch";
   let h = `<div class="sec">Darstellung</div><div class="card">
-    <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>
-    <div class="sec">App-Symbol</div><div class="card"><div class="icons" id="icon-pick">${ICONS.map(([k,n])=>`<button data-k="${k}" class="${icon===k?"on":""}" onclick="setIcon('${k}')"><img src="/app/icon-180.png?style=${k}" alt="">${n}</button>`).join("")}</div>
-    <div class="tip small hidden" id="icon-hint">Damit das neue Symbol auf dem Home-Bildschirm erscheint: App dort lange drücken → <b>App entfernen</b>, dann in Safari wieder <b>Zum Home-Bildschirm</b> hinzufügen.</div></div>`;
+    <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
     ${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
     <button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>
@@ -564,7 +592,7 @@ async function start(){
   try { await api("/app/api/me"); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   const v = (location.hash||"").slice(1);
-  show(["today","chat","light","setup","more"].includes(v) ? v : "today");
+  show(["today","chat","history","light","setup","more"].includes(v) ? v : "today");
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });

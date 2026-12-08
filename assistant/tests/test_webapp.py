@@ -45,6 +45,13 @@ def test_app_login_and_api(svc, settings):
     msgs = client.get("/app/api/messages").json()["messages"]
     assert msgs[-1]["text"] == "hallo app"
 
+    svc.store.add_message("model", "hallo zurück")
+    hist = client.get("/app/api/history").json()["days"]
+    assert hist and hist[0]["preview"] == "hallo app" and hist[0]["count"] >= 2
+    day = client.get(f"/app/api/history/{hist[0]['first_id']}/{hist[0]['last_id']}").json()["messages"]
+    assert [m["text"] for m in day][-2:] == ["hallo app", "hallo zurück"]
+    assert client.get("/app/icon-180.png").status_code == 200
+
     client.post("/app/api/logout")
     client.cookies.clear()
     assert client.get("/app/api/me").status_code == 401

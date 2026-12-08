@@ -113,6 +113,6 @@ def build(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    names = sys.argv[1:] or list(STYLES)
+    names = sys.argv[1:] or ["funke"]
     for n in names:
         build(n)

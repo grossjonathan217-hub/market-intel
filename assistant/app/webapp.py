@@ -292,11 +292,10 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
 
     @app.get("/app/icon-{size}.png", include_in_schema=False)
-    async def app_icon(size: int, style: str | None = None):
+    async def app_icon(size: int):
         if size not in (180, 192, 512):
             raise HTTPException(404)
-        style = style if style in ICON_STYLES else icon_style(svc)
-        return FileResponse(os.path.join(WEB_DIR, "icons", f"{style}-{size}.png"), media_type="image/png",
+        return FileResponse(os.path.join(WEB_DIR, "icons", f"{ICON}-{size}.png"), media_type="image/png",
                             headers={"Cache-Control": "no-cache"})
 
     # Login: Code kommt per Telegram
@@ -368,6 +367,33 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
                                                  (limit,))))
         return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked()}
 
+    @app.get("/app/api/history")
+    async def history(request: Request):
+        """Chat-Verlauf: ein Eintrag pro Tag (neueste zuerst) mit Vorschau."""
+        user_of(request)
+        days: dict[str, dict] = {}
+        for r in svc.store.query("SELECT id, ts, role, substr(text, 1, 160) AS t FROM messages ORDER BY id"):
+            try:
+                day = datetime.fromisoformat(r["ts"]).astimezone(svc.settings.tz).date().isoformat()
+            except ValueError:
+                continue
+            d = days.setdefault(day, {"day": day, "first_id": r["id"], "count": 0, "preview": ""})
+            d["last_id"] = r["id"]
+            d["count"] += 1
+            if not d["preview"] and r["role"] == "user" and r["t"].strip():
+                d["preview"] = r["t"].strip()
+        out = sorted(days.values(), key=lambda d: d["day"], reverse=True)[:120]
+        for d in out:
+            d["preview"] = d["preview"] or "Nachrichten vom Assistenten"
+        return {"days": out}
+
+    @app.get("/app/api/history/{first_id}/{last_id}")
+    async def history_day(request: Request, first_id: int, last_id: int):
+        user_of(request)
+        rows = svc.store.query("SELECT id, ts, role, text FROM messages WHERE id BETWEEN ? AND ? ORDER BY id LIMIT 1000",
+                               (first_id, last_id))
+        return {"messages": [dict(r) for r in rows]}
+
     @app.post("/app/api/chat")
     async def chat(request: Request):
         user_of(request)
@@ -432,8 +458,6 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             cur["push"] = bool(data["push"])
         if data.get("notify_via") in ("beide", "app", "telegram"):
             cur["notify_via"] = data["notify_via"]
-        if data.get("icon") in ICON_STYLES:
-            cur["icon"] = data["icon"]
         svc.store.set("app_settings", cur)
         return cur
 
@@ -466,12 +490,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
 
 
 # --- App-Symbol (PNG-Dateien aus deploy/make_icons.py) ------------------------------------------------
-ICON_STYLES = ("klassisch", "blase", "funke", "ring", "y")
-
-
-def icon_style(svc: Services) -> str:
-    st = (svc.store.get("app_settings") or {}).get("icon")
-    return st if st in ICON_STYLES else "klassisch"
+ICON = "funke"
 
 
 __all__ = ["mount", "TeeMessenger", "push_all", "FILE_MARK", "UploadFile"]
