@@ -1,6 +1,6 @@
 // Service Worker: App-Hülle offline bereithalten + Push-Benachrichtigungen anzeigen
-const CACHE = "ypa-v2";
-const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/icon-192.png", "/app/icon-180.png"];
+const CACHE = "ypa-v3";
+const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/ypa-192.png", "/app/ypa-180.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -25,7 +25,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json(); } catch (_) { d = { body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "YPA", {
-    body: d.body || "", icon: "/app/icon-192.png", badge: "/app/icon-192.png", data: { url: d.url || "/app/#chat" },
+    body: d.body || "", icon: "/app/ypa-192.png", badge: "/app/ypa-192.png", data: { url: d.url || "/app/#chat" },
   }));
 });
 

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/app/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/app/icon-180.png">
+<link rel="apple-touch-icon" href="/app/ypa-180.png">
 <title>Your Personal Assistant</title>
 <script>(function(){var t=localStorage.getItem("ypa-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;})();</script>
 <style>
@@ -157,7 +157,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
   <!-- Login -->
   <section id="view-login" class="view">
     <div class="hero">
-      <img src="/app/icon-180.png" alt="YPA">
+      <img src="/app/ypa-180.png" alt="YPA">
       <h2>Your Personal Assistant</h2>
       <div class="muted">Melde dich mit einem Code aus Telegram an.</div>
     </div>
@@ -555,9 +555,16 @@ async function loadHistory(){
     for (const d of days) h += `<button class="cell" onclick="openDay(${d.first_id},${d.last_id},'${d.day}')"><div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div><div class="small muted">${esc(dayName(d.day))}</div></div><span class="val small">${d.count}</span><span class="chev">›</span></button>`;
     h += `</div>`;
   }
+  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory()">Gesamten Verlauf löschen</button></div>
+    <p class="foot">Gelöschte Unterhaltungen verschwinden nur aus der App. Dein Assistent behält alles, was er über dich weiß, deine Termine, To-dos und Notizen.</p>`;
   el.innerHTML = h;
   window.scrollTo(0,0);
 }
+window.delHistory = async (a, b) => {
+  const all = a === undefined;
+  if (!confirm(all ? "Gesamten Verlauf löschen?" : "Diesen Tag aus dem Verlauf löschen?")) return;
+  try { await post("/app/api/history/delete", all ? {all:true} : {first_id:a, last_id:b}); toast("Gelöscht ✓"); lastId = 0; $("#title").textContent = "Verlauf"; loadHistory(); } catch(e){ toast(e.message); }
+};
 window.openDay = async (a, b, day) => {
   const el = $("#history");
   let r; try { r = await api(`/app/api/history/${a}/${b}`); } catch(_){ return; }
@@ -570,7 +577,7 @@ window.openDay = async (a, b, day) => {
     last = ts;
     h += `<div class="msg ${m.role==="user"?"user":"model"}">${md(m.text)}</div>`;
   }
-  el.innerHTML = h + `</div>`;
+  el.innerHTML = h + `</div><div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory(${a},${b})">Diesen Tag löschen</button></div>`;
   window.scrollTo(0,0);
 };
 async function renderMore(){

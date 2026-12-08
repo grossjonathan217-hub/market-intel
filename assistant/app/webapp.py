@@ -292,6 +292,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
 
     @app.get("/app/icon-{size}.png", include_in_schema=False)
+    @app.get("/app/ypa-{size}.png", include_in_schema=False)
     async def app_icon(size: int):
         if size not in (180, 192, 512):
             raise HTTPException(404)
@@ -355,16 +356,25 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return {"user_id": uid, "settings": svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}}
 
     # Chat
+    def hidden_sql() -> tuple[str, list]:
+        """Im Verlauf gelöschte Bereiche nur ausblenden – der Assistent behält sein Wissen."""
+        ranges = svc.store.get("app_hidden") or []
+        if not ranges:
+            return "1", []
+        return " AND ".join("NOT (id BETWEEN ? AND ?)" for _ in ranges), [x for r in ranges for x in r]
+
     @app.get("/app/api/messages")
     async def messages(request: Request, after: int = 0, limit: int = 60):
         user_of(request)
         limit = max(1, min(int(limit), 200))
         if after > 0:
-            rows = svc.store.query("SELECT id, ts, role, text FROM messages WHERE id > ? ORDER BY id LIMIT ?",
-                                   (after, limit))
+            hw, hp = hidden_sql()
+            rows = svc.store.query(f"SELECT id, ts, role, text FROM messages WHERE id > ? AND {hw} ORDER BY id LIMIT ?",
+                                   (after, *hp, limit))
         else:
-            rows = list(reversed(svc.store.query("SELECT id, ts, role, text FROM messages ORDER BY id DESC LIMIT ?",
-                                                 (limit,))))
+            hw, hp = hidden_sql()
+            rows = list(reversed(svc.store.query(
+                f"SELECT id, ts, role, text FROM messages WHERE {hw} ORDER BY id DESC LIMIT ?", (*hp, limit))))
         return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked()}
 
     @app.get("/app/api/history")
@@ -372,7 +382,9 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         """Chat-Verlauf: ein Eintrag pro Tag (neueste zuerst) mit Vorschau."""
         user_of(request)
         days: dict[str, dict] = {}
-        for r in svc.store.query("SELECT id, ts, role, substr(text, 1, 160) AS t FROM messages ORDER BY id"):
+        hw, hp = hidden_sql()
+        for r in svc.store.query(f"SELECT id, ts, role, substr(text, 1, 160) AS t FROM messages WHERE {hw} ORDER BY id",
+                                 hp):
             try:
                 day = datetime.fromisoformat(r["ts"]).astimezone(svc.settings.tz).date().isoformat()
             except ValueError:
@@ -390,9 +402,31 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     @app.get("/app/api/history/{first_id}/{last_id}")
     async def history_day(request: Request, first_id: int, last_id: int):
         user_of(request)
-        rows = svc.store.query("SELECT id, ts, role, text FROM messages WHERE id BETWEEN ? AND ? ORDER BY id LIMIT 1000",
-                               (first_id, last_id))
+        hw, hp = hidden_sql()
+        rows = svc.store.query(f"SELECT id, ts, role, text FROM messages WHERE id BETWEEN ? AND ? AND {hw} "
+                               "ORDER BY id LIMIT 1000", (first_id, last_id, *hp))
         return {"messages": [dict(r) for r in rows]}
+
+    @app.post("/app/api/history/delete")
+    async def history_delete(request: Request):
+        """Blendet einen Tag oder den ganzen Verlauf aus. Die Nachrichten bleiben gespeichert (wenige KB),
+        damit der Assistent den Zusammenhang und alles Gelernte behält."""
+        user_of(request)
+        data = await request.json()
+        if data.get("all"):
+            top = svc.store.query("SELECT MAX(id) AS m FROM messages")[0]["m"] or 0
+            new = [0, int(top)]
+        else:
+            new = [int(data["first_id"]), int(data["last_id"])]
+        ranges = sorted((svc.store.get("app_hidden") or []) + [new])
+        merged: list[list[int]] = []
+        for a, b in ranges:
+            if merged and a <= merged[-1][1] + 1:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        svc.store.set("app_hidden", merged)
+        return {"ok": True}
 
     @app.post("/app/api/chat")
     async def chat(request: Request):

@@ -50,7 +50,14 @@ def test_app_login_and_api(svc, settings):
     assert hist and hist[0]["preview"] == "hallo app" and hist[0]["count"] >= 2
     day = client.get(f"/app/api/history/{hist[0]['first_id']}/{hist[0]['last_id']}").json()["messages"]
     assert [m["text"] for m in day][-2:] == ["hallo app", "hallo zurück"]
-    assert client.get("/app/icon-180.png").status_code == 200
+    assert client.get("/app/ypa-180.png").status_code == 200
+    # Verlauf löschen blendet nur aus – der Assistent behält die Nachrichten
+    assert client.post("/app/api/history/delete", json={"all": True}).json()["ok"]
+    assert client.get("/app/api/history").json()["days"] == []
+    assert client.get("/app/api/messages").json()["messages"] == []
+    assert [m["text"] for m in svc.store.history(5)][-1] == "hallo zurück"
+    svc.store.add_message("user", "neu")
+    assert [m["text"] for m in client.get("/app/api/messages").json()["messages"]] == ["neu"]
 
     client.post("/app/api/logout")
     client.cookies.clear()
