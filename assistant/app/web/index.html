@@ -63,7 +63,7 @@ main{padding:4px 16px calc(env(safe-area-inset-bottom) + 96px)}
 .cell .chev{color:var(--muted);opacity:.6;font-size:20px;line-height:1}
 button.cell:active{background:var(--card2)}
 .badge{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:17px;flex:none;color:#fff}
-.b-blue{background:#007aff}.b-orange{background:#ff9500}.b-green{background:#34c759}.b-red{background:#ff3b30}.b-purple{background:#af52de}.b-teal{background:#30b0c7}.b-gray{background:#8e8e93}.b-yellow{background:#ffcc00}.b-indigo{background:#5856d6}
+.b-blue{background:#007aff}.b-orange{background:#ff9500}.b-green{background:#34c759}.b-red{background:#ff3b30}.b-purple{background:#af52de}.b-teal{background:#30b0c7}.b-gray{background:#8e8e93}.b-yellow{background:#ffcc00}.b-indigo{background:#5856d6}.b-pink{background:#ff2d55}
 .muted{color:var(--muted)}.small{font-size:14px}
 .row{display:flex;align-items:center;gap:10px}
 .row.between{justify-content:space-between}
@@ -658,6 +658,14 @@ const GUIDES = [
    "Mit ▶️ testen – der Bot meldet neue Einträge.",
    "<b>Automation</b> → <b>+</b> → <b>App</b> → <b>Notizen</b> → <b>Wird geschlossen</b> → Kurzbefehl ausführen → <b>HA-Sync</b>."],
   extra: () => `<div class="tip">Aufbau der Notiz: erste Zeile <code>HA</code>, dann je Zeile <b>Fach + Aufgabe</b> (Fach ohne Text = nichts auf), darunter allgemeine To-dos. Gelöschte Zeile = erledigt.</div>`},
+ {key:"screen", title:"📱 Bildschirmzeit", steps:[
+   "Kurzbefehle → <b>Automation</b> → <b>+</b> → <b>App</b> → z. B. <b>TikTok</b> wählen → nur <b>Wird geöffnet</b> anhaken → <b>Sofort ausführen</b>, Benachrichtigen aus.",
+   "Aktion <b>„Inhalte von URL abrufen“</b> → den Link <b>„geöffnet“</b> (unten) einfügen und ganz am Ende den App-Namen dazuschreiben, z. B. <code>…&amp;app=TikTok</code>.",
+   "Zweite Automation: <b>App</b> → dieselbe App → nur <b>Wird geschlossen</b> → Sofort ausführen → Link <b>„geschlossen“</b> + App-Namen am Ende.",
+   "Für jede weitere App (z. B. Instagram, YouTube) dasselbe nochmal.",
+   "Im Chat einstellen, z. B. „Max. 1 Stunde TikTok am Tag“ oder „Sag mir nach 20 Minuten TikTok Bescheid“."],
+  extra: (s) => { const l = s.links.screen_zu; return (l && l.url ? `<div class="small muted" style="margin:8px 0 4px">Link „geschlossen“:</div><div class="linkbox"><span>${esc(l.url)}</span><button class="btn small" onclick="copyLink('screen_zu')">Link kopieren</button></div>` : "") +
+    `<div class="tip">Oberer Link = <b>geöffnet</b>. Ohne eigene Einstellung schreibt dir dein Assistent nach 30 Minuten am Stück. Ändern oder entfernen geht jederzeit im Chat („TikTok-Limit weg“).</div>`; }},
 ];
 function ago(iso){ if(!iso) return null; const d=(Date.now()-new Date(iso))/864e5; return d<1?"heute":d<2?"gestern":`vor ${Math.floor(d)} Tagen`; }
 async function loadSetup(){
@@ -721,6 +729,7 @@ const FEATURES = [
  ["🏫","blue","Schule & Lernen",["Stundenplan, Ausfälle und Vertretungen aus Untis","Hausaufgaben aus deiner Notiz „HA“ mit Erinnerungen","Noten eintragen und Durchschnitt ausrechnen","Lernpläne für Arbeiten, Probeklausuren, Karteikarten und Vokabel-Abfrage"]],
  ["📅","red","Termine & Alltag",["Termine lesen und eintragen (iCloud-Kalender)","Bus und Bahn: nächste Verbindungen und wann du losmusst","Countdown bis zu Ferien und Terminen","Ziele und Trainings festhalten"]],
  ["⏰","orange","Wecker",["Wecker stellen und löschen (über Kurzbefehl)","Schulwecker automatisch zur ersten Stunde","Fokus „Nicht stören“ während der Schulzeit"]],
+ ["📱","pink","Bildschirmzeit",["Meldet sich, wenn du zu lange z. B. auf TikTok bist, und erinnert an deine To-dos","Tageslimits pro App – sagt dir, wenn du es erreicht hast","Limits im Chat setzen, ändern und entfernen"]],
  ["✅","green","Organisation",["Erinnerungen, einmalig oder wiederkehrend","To-dos und Einkaufsliste","Sich Dinge merken, z. B. Geburtstage","Tagebuch und Stimmung"]],
  ["💡","yellow","Smart Home",["Licht an/aus, Helligkeit, Farben und Szenen","„Gute Nacht“ schaltet alles aus","Licht aus, wenn du gehst, Chillen, wenn du heimkommst","Fokus-Timer mit Lernlicht und Wecklicht"]],
  ["📈","teal","Finanzen & News",["Aktienkurse und Kurs-Alarme","Nachrichten-Überblick","Währungen umrechnen"]],

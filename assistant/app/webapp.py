@@ -329,7 +329,9 @@ def todos_data(svc: Services) -> dict:
 
 SHORTCUTS = [("fokus", "Fokus-Sync", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),
              ("zuhause", "Zuhause angekommen", "/api/arrived"), ("verlassen", "Zuhause verlassen", "/api/left"),
-             ("siri", "Siri „Assistent“", "/api/ask"), ("ha", "HA-Sync", "/api/notes")]
+             ("siri", "Siri „Assistent“", "/api/ask"), ("ha", "HA-Sync", "/api/notes"),
+             ("screen", "Bildschirmzeit (App geöffnet)", "/api/screen"),
+             ("screen_zu", "Bildschirmzeit (App geschlossen)", "/api/screen")]
 
 
 async def setup_data(svc: Services) -> dict:
@@ -338,8 +340,9 @@ async def setup_data(svc: Services) -> dict:
     base, tok = svc.settings.base_url, svc.settings.focus_token
     links = {}
     for key, name, path in SHORTCUTS:
-        links[key] = {"name": name, "url": f"{base}{path}?token={tok}" if base and tok else None,
-                      "seen": svc.store.get(f"shortcut_seen:{key}")}
+        extra = {"screen": "&e=auf&app=", "screen_zu": "&e=zu&app="}.get(key, "")
+        links[key] = {"name": name, "url": f"{base}{path}?token={tok}{extra}" if base and tok else None,
+                      "seen": svc.store.get(f"shortcut_seen:{key.split('_')[0]}")}
     try:
         times = await focus_switch_times(svc)
     except Exception:  # noqa: BLE001

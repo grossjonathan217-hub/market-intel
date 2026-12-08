@@ -11,7 +11,8 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import agent, alarm, files, homework, improve, webapp, kitchen, lights, live, reminders, smart, voice
+from . import (agent, alarm, files, homework, improve, webapp, kitchen, lights, live, reminders, screentime, smart,
+               voice)
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -370,6 +371,8 @@ def shortcut_links(svc: Services) -> str:
             f"🚪 Zuhause verlassen (Licht aus):\n`{base}/api/left?token={tok}`\n\n"
             f"🗣️ Siri-Assistent:\n`{base}/api/ask?token={tok}`\n\n"
             f"📝 HA-Notiz-Sync:\n`{base}/api/notes?token={tok}`\n\n"
+            f"📱 Bildschirmzeit – App geöffnet (App-Namen anhängen):\n`{base}/api/screen?token={tok}&e=auf&app=`\n\n"
+            f"📱 Bildschirmzeit – App geschlossen:\n`{base}/api/screen?token={tok}&e=zu&app=`\n\n"
             f"🕗 Uhrzeiten für die Nicht-stören-Automationen (im Browser öffnen):\n`{base}/api/focus/times?token={tok}`")
 
 
@@ -589,6 +592,12 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token, "wecker")
         nxt = await alarm.next_alarm(svc)
         return f"{nxt[0]:%H:%M}" if nxt else "aus"
+
+    @app.api_route("/api/screen", methods=["GET", "POST"], response_class=PlainTextResponse)
+    async def screen_event(token: str = "", app: str = "", e: str = "auf"):
+        """Für die Bildschirmzeit-Automationen: App geöffnet (e=auf) oder geschlossen (e=zu)."""
+        _check_token(token, "screen")
+        return screentime.event(svc, app, "open" if e.lower() in ("auf", "open", "an", "start") else "close")
 
     @app.get("/p/{slug}")
     async def own_page(slug: str):

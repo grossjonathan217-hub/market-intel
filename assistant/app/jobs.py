@@ -7,7 +7,8 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import agent, alarm, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, voice
+from . import (agent, alarm, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
+               voice)
 from .integrations import news
 from .integrations.icloud_calendar import format_event
 from .integrations.untis import format_day, school_span
@@ -260,7 +261,7 @@ async def minute_tick(svc: Services) -> None:
     now = svc.now()
     for name, fn in (("Küchendienst", kitchen.tick), ("Erinnerungen", reminders.tick), ("Licht", lights.tick),
                      ("Morgenbrief zur Weckzeit", morning_at_alarm), ("Rückfragen", smart.followup_tick),
-                     ("KI-Routinen", agent.routines_tick)):
+                     ("KI-Routinen", agent.routines_tick), ("Bildschirmzeit", screentime.tick)):
         try:
             await fn(svc, now)
         except Exception:  # noqa: BLE001

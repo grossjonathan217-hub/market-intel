@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, market, reminders, routines, school, voice
+from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, market, reminders, routines, school, screentime, voice
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -169,6 +169,16 @@ DECLARATIONS = [
                          "reason": S}, ["time"])},
     {"name": "alarm_off", "description": "Wecker für einen Tag ausschalten (auch den automatischen Schulwecker).",
      "parameters": _obj({"date": {**S, "description": "YYYY-MM-DD, Standard morgen"}})},
+    {"name": "set_screen_limit", "description": "Bildschirmzeit für eine App einstellen/ändern: Tageslimit und/oder "
+                                                "Stups nach X Minuten am Stück (0 = aus).",
+     "parameters": _obj({"app": {**S, "description": "App-Name, z. B. TikTok"},
+                         "daily_limit_minutes": {**I, "description": "Minuten pro Tag, 0 = kein Limit"},
+                         "nudge_after_minutes": {**I, "description": "Stups nach so vielen Minuten am Stück, 0 = aus"}},
+                        ["app"])},
+    {"name": "remove_screen_limit", "description": "Bildschirmzeit-Einstellung einer App entfernen (zurück auf Standard).",
+     "parameters": _obj({"app": S}, ["app"])},
+    {"name": "get_screen_time", "description": "Heutige Bildschirmzeit je App und die eingestellten Limits.",
+     "parameters": _obj({"app": {**S, "description": "nur diese App, leer = alle"}})},
     {"name": "list_alarms", "description": "Wecker der nächsten Tage anzeigen.",
      "parameters": _obj({"days": {**I, "description": "Standard 7"}})},
     {"name": "set_alarm_preferences", "description": "Wecker-Einstellungen: Fertigmachzeit morgens, automatischer "
@@ -786,6 +796,25 @@ class ToolRunner:
         d = self._alarm_day(date)
         alarm.alarm_off(self.svc, d)
         return {"ok": True, "day": f"{WEEKDAYS_DE[d.weekday()]}, {d:%d.%m.}", "alarm": "aus", **alarm.sync_hint(self.svc)}
+
+    async def t_set_screen_limit(self, app: str, daily_limit_minutes: int | None = None,
+                                 nudge_after_minutes: int | None = None) -> dict:
+        cfg = screentime.set_limit(self.svc, app, daily_limit_minutes, nudge_after_minutes)
+        res = {"ok": True, "app": cfg["name"], "tageslimit_min": cfg["limit"], "stups_nach_min": cfg["nudge"]}
+        if not self.svc.store.get("shortcut_seen:screen"):
+            res["hinweis"] = ("Noch keine Meldung vom iPhone: Die Automationen 'App wird geöffnet/geschlossen' "
+                              "müssen eingerichtet sein (App → Einrichtung → Bildschirmzeit).")
+        return res
+
+    async def t_remove_screen_limit(self, app: str) -> dict:
+        return {"ok": screentime.remove_limit(self.svc, app), "app": app}
+
+    async def t_get_screen_time(self, app: str | None = None) -> dict:
+        apps = screentime.overview(self.svc)
+        if app:
+            apps = [a for a in apps if a["app"].lower() == app.strip().lower()] or apps
+        return {"apps": apps,
+                "hinweis": "Gezählt wird nur, was die iPhone-Automationen melden (nicht Apples Bildschirmzeit)."}
 
     async def t_list_alarms(self, days: int = 7) -> dict:
         return {"alarms": await alarm.overview(self.svc, int(days or 7)), "settings": alarm.prefs(self.svc)}
