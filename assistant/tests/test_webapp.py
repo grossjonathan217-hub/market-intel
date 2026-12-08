@@ -117,7 +117,7 @@ async def test_important_mails(svc):
 
     svc.gmail, svc.llm = FakeMail(), FakeLLM()
     assert webapp.important_mails(svc)["pending"]
-    await webapp._mail_task
+    await webapp._mail_tasks[svc.settings.data_dir]
     res = webapp.important_mails(svc)
     assert res["list"] == [{"uid": "1", "from": "Frau Müller", "subject": "Abgabe Referat",
                             "kurz": "Referat bis Freitag abgeben"}]
