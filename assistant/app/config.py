@@ -61,6 +61,9 @@ class Settings:
     github_token: str = field(default_factory=lambda: _env("GITHUB_TOKEN"))
     github_repo: str = field(default_factory=lambda: _env("GITHUB_REPO", "grossjonathan217-hub/market-intel"))
 
+    # Weitere App-Nutzer: neue Konten nur mit Einladungscode (Standard) oder für alle offen (APP_OPEN_SIGNUP=1)
+    app_open_signup: bool = field(default_factory=lambda: _env("APP_OPEN_SIGNUP", "0") == "1")
+
     # iCloud-Kalender (CalDAV, app-spezifisches Passwort)
     icloud_user: str = field(default_factory=lambda: _env("ICLOUD_USER"))
     icloud_app_password: str = field(default_factory=lambda: _env("ICLOUD_APP_PASSWORD"))

@@ -203,6 +203,12 @@ details.guide li{margin:7px 0;font-size:16px}
 pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 /* Anmeldung */
 .hero{text-align:center;padding:40px 10px 24px}
+a.cell{text-decoration:none;color:inherit}
+.linkbtn{display:block;margin:14px auto 0;color:var(--accent);font-size:15px;background:none}
+.linkbtn b{font-weight:600}
+.consent{display:flex;gap:10px;align-items:flex-start;padding:12px 4px;font-size:14px;color:var(--muted)}
+.consent input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+.consent a{color:var(--accent)}
 .hero img{width:96px;height:96px;border-radius:22px;box-shadow:0 8px 24px rgba(0,122,255,.25)}
 .hero h2{font-size:26px;margin:16px 0 4px}
 </style>
@@ -215,21 +221,44 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
     <div class="hero">
       <img src="/app/ypa-180.png" alt="YPA">
       <h2>Your Personal Assistant</h2>
-      <div class="muted">Melde dich bei deinem Assistenten an.</div>
+      <div class="muted" id="auth-sub">Dein persönlicher, privater Assistent.</div>
     </div>
-    <div class="seg" style="margin:0 0 10px"><button class="on" id="lm-code" onclick="loginMode('code')">Telegram-Code</button><button id="lm-pw" onclick="loginMode('pw')">E-Mail & Passwort</button></div>
-    <form class="group hidden" id="pw-area" onsubmit="pwLogin(event)">
-      <div class="cell"><input class="field2" id="li-email" type="email" autocomplete="username" placeholder="E-Mail-Adresse"></div>
-      <div class="cell"><input class="field2" id="li-pw" type="password" autocomplete="current-password" placeholder="Passwort"></div>
-      <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
-    </form>
-    <div class="card" id="code-card">
-      <button class="btn full" id="btn-code">Code anfordern</button>
-      <div id="code-area" class="hidden" style="margin-top:14px">
-        <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
-        <button class="btn full" id="btn-login" style="margin-top:10px">Anmelden</button>
+    <!-- Start: beim ersten Öffnen -->
+    <div id="auth-start">
+      <button class="btn full" onclick="authStep('login')">Anmelden</button>
+      <button class="btn sec full" style="margin-top:10px" onclick="authStep('register')">Konto erstellen</button>
+      <p class="foot" style="text-align:center">🔒 Deine Daten liegen in deinem eigenen, abgeschotteten Speicher. Niemand sonst – auch kein anderer Nutzer – kann sie sehen.</p>
+    </div>
+    <!-- Anmelden -->
+    <div id="auth-login" class="hidden">
+      <form class="group" id="pw-area" onsubmit="pwLogin(event)">
+        <div class="cell"><input class="field2" id="li-email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse"></div>
+        <div class="cell"><input class="field2" id="li-pw" type="password" autocomplete="current-password" placeholder="Passwort"></div>
+        <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
+      </form>
+      <button class="linkbtn" onclick="toggleCode()">Besitzer? Mit Telegram-Code anmelden</button>
+      <div class="card hidden" id="code-card">
+        <button class="btn full" id="btn-code">Code anfordern</button>
+        <div id="code-area" class="hidden" style="margin-top:14px">
+          <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+          <button class="btn full" id="btn-login" style="margin-top:10px">Anmelden</button>
+        </div>
       </div>
+      <button class="linkbtn" onclick="authStep('register')">Noch kein Konto? <b>Konto erstellen</b></button>
     </div>
+    <!-- Konto erstellen -->
+    <form id="auth-register" class="hidden" onsubmit="register(event)">
+      <div class="group">
+        <div class="cell"><input class="field2" id="rg-name" autocomplete="given-name" placeholder="Vorname" maxlength="60"></div>
+        <div class="cell"><input class="field2" id="rg-email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse"></div>
+        <div class="cell"><input class="field2" id="rg-pw" type="password" autocomplete="new-password" placeholder="Passwort (mind. 8 Zeichen, Buchstaben + Zahlen)"></div>
+        <div class="cell" id="rg-invite-cell"><input class="field2" id="rg-invite" autocapitalize="characters" autocomplete="off" placeholder="Einladungscode (z. B. AB12-CD34)"></div>
+      </div>
+      <label class="consent"><input type="checkbox" id="rg-accept"> <span>Ich habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen. Meine Daten werden nur für meinen Assistenten verwendet und nie mit anderen Nutzern geteilt.</span></label>
+      <button class="btn full" style="margin-top:6px">Konto erstellen</button>
+      <button type="button" class="linkbtn" onclick="authStep('login')">Schon ein Konto? <b>Anmelden</b></button>
+    </form>
+    <button class="linkbtn hidden" id="auth-back" onclick="authStep('start')">‹ Zurück</button>
     <p class="foot" id="login-msg"></p>
     <p class="foot" id="install-hint">
       Tipp: Öffne diese Seite in Safari und tippe auf <b>Teilen → Zum Home-Bildschirm</b>. Nur dann gehen Mitteilungen.
@@ -286,7 +315,7 @@ function applyTab3(t){
   document.querySelector('#tabs [data-v="todos"]').classList.toggle("hidden", t!=="todos");
   if ((t==="todos" && current==="light") || (t!=="todos" && current==="todos")) current = "";
 }
-let lastId = 0, polling = null, current = "today", setupCache = null;
+let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false;
 
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -400,6 +429,9 @@ function showLogin(){
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
   $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
   $("#install-hint").classList.toggle("hidden", STANDALONE);
+  // Beim allerersten Öffnen: Start-Bildschirm, sonst direkt „Anmelden“
+  authStep(localStorage.getItem("ypa-seen") ? "login" : "start");
+  fetch("/app/api/signup").then(r=>r.json()).then(d=>{ signupOpen = !!d.open; $("#rg-invite-cell").classList.toggle("hidden", signupOpen); }).catch(()=>{});
 }
 
 /* --- Login --- */
@@ -410,17 +442,29 @@ $("#btn-code").onclick = async () => {
   setTimeout(()=>$("#btn-code").disabled=false, 45000);
 };
 $("#btn-login").onclick = async () => {
-  try { await post("/app/api/login", {code: $("#code").value}); start(); }
+  try { await post("/app/api/login", {code: $("#code").value}); await freshLogin(); start(); }
   catch(e){ $("#login-msg").textContent = e.message; }
 };
 $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"").length===6) $("#btn-login").click(); });
 
-window.loginMode = (m) => {
-  $("#lm-code").classList.toggle("on", m==="code"); $("#lm-pw").classList.toggle("on", m==="pw");
-  $("#code-card").classList.toggle("hidden", m!=="code"); $("#pw-area").classList.toggle("hidden", m!=="pw"); $("#login-msg").textContent = "";
+let signupOpen = false;
+window.authStep = (step) => {
+  for (const k of ["start","login","register"]) $("#auth-"+k).classList.toggle("hidden", k!==step);
+  $("#auth-back").classList.toggle("hidden", step==="start");
+  $("#auth-sub").textContent = {start:"Dein persönlicher, privater Assistent.", login:"Willkommen zurück!", register:"Erstelle dein eigenes, privates Konto."}[step];
+  $("#rg-invite-cell").classList.toggle("hidden", signupOpen);
+  $("#login-msg").textContent = "";
+  localStorage.setItem("ypa-seen", "1");
 };
+window.toggleCode = () => $("#code-card").classList.toggle("hidden");
 window.pwLogin = async (e) => { e.preventDefault();
-  try { await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = ""; start(); }
+  try { await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = ""; await freshLogin(); start(); }
+  catch(err){ $("#login-msg").textContent = err.message; } };
+window.register = async (e) => { e.preventDefault();
+  const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
+    invite: $("#rg-invite").value, accept: $("#rg-accept").checked};
+  if (!body.accept){ $("#login-msg").textContent = "Bitte bestätige die Datenschutzhinweise."; return; }
+  try { await post("/app/api/register", body); $("#rg-pw").value = ""; await freshLogin(); start(); }
   catch(err){ $("#login-msg").textContent = err.message; } };
 
 /* --- Heute --- */
@@ -433,11 +477,12 @@ async function loadToday(){
   if (!el.innerHTML) el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
   let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
   let h = `<div class="sec">Überblick</div><div class="group">`;
-  h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
+  if (!isGuest) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   let td = {today:[]}; try { td = await api("/app/api/todos"); } catch(_){}
   const open = td.today.filter(t=>!t.done).length;
   const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
-  if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light','today')");
+  if (isGuest) h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
+  else if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light','today')");
   else h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
   h += `</div>`;
   if (d.mails){
@@ -741,7 +786,7 @@ async function loadSetup(){
   const s = setupCache;
   await checkPush();
   let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
-  for (const g of GUIDES){
+  for (const g of GUIDES.filter(x => !isGuest || x.always)){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
     const isDone = g.done && g.done();
@@ -819,6 +864,13 @@ const FEATURES = [
  ["🎨","purple","Dateien & Kreatives",["PDFs, PowerPoints, Mindmaps und Diagramme erstellen","Bilder erzeugen","Fotos, PDFs und Dokumente lesen und erklären","Rechnen"]],
  ["🤖","gray","Automatisierung & Gedächtnis",["Tägliche Berichte zu festen Uhrzeiten","Merkt sich, was du ihm über dich erzählst","Längere Recherchen im Hintergrund","Siri: „Hey Siri, Assistent“"]],
 ];
+const GUEST_FEATURES = [
+ ["💬","blue","Chat & Wissen",["Fragen beantworten, Dinge erklären, im Web recherchieren","Texte schreiben und verbessern","Fotos, PDFs und Dokumente lesen und erklären","Rechnen und Währungen umrechnen"]],
+ ["✅","green","Organisation",["To-dos – auch wiederkehrend","Erinnerungen als Mitteilung in der App","Notizen, Einkaufs- und andere Listen","Gewohnheiten und Ziele"]],
+ ["🏫","orange","Lernen",["Lernpläne, Karteikarten und Vokabel-Abfrage","Probeklausuren","Noten eintragen und Durchschnitt ausrechnen"]],
+ ["🧠","purple","Gedächtnis",["Merkt sich, was du ihm über dich erzählst","Lernt mit jedem Gespräch dazu","Alles bleibt in deinem privaten Konto"]],
+ ["🎨","indigo","Kreatives",["Bilder erzeugen","PDFs, Präsentationen, Mindmaps und Diagramme erstellen"]],
+];
 function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
 window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
 
@@ -885,27 +937,44 @@ async function renderAccount(){
   h += `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
     <button class="cell" onclick="editEmail()"><div class="grow">E-Mail-Adresse<div class="small muted">${a.email?esc(a.email):"Noch keine – zum Hinzufügen tippen"}</div></div><span class="chev">›</span></button>
     <button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>
-    <div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div></div>
+    ${a.guest?"":`<div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div>`}</div>
     <p class="foot">Wenn du dein Passwort änderst, werden alle anderen Geräte abgemeldet.</p>`;
   window._acc = a;
   h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
-  h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color} logo" data-k="${x.icon}"><img src="/app/logo/${x.icon}.png" alt="" onerror="logoFallback(this)"></span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
+  if (a.guest) h += `<div class="sec">Datenschutz</div><div class="group">
+    <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Niemand sonst kann sie sehen.</div></div></div>
+    <a class="cell ic" href="/app/api/account/export" download="ypa-meine-daten.json"><span class="badge b-blue">⬇️</span><span class="grow" style="color:var(--accent)">Meine Daten herunterladen</span></a>
+    <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
+  else h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Jemanden einladen<div class="small muted">Erstellt einen Einladungscode. Jedes Konto hat seinen eigenen, getrennten Speicher.</div></div></button></div>`;
+  if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color} logo" data-k="${x.icon}"><img src="/app/logo/${x.icon}.png" alt="" onerror="logoFallback(this)"></span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
+  else h += ``;
   h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-gray">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
     <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   el.innerHTML = h;
 }
+window.inviteUser = async () => {
+  try { const r = await post("/app/api/invite");
+    sheet("Einladungscode", `<div class="card" style="text-align:center"><div style="font-size:30px;font-weight:700;letter-spacing:2px">${esc(r.code)}</div><div class="small muted" style="margin-top:6px">Gilt ${r.days} Tage, nur für ein Konto.</div></div>
+      <p class="foot">Die Person öffnet die App, tippt auf <b>Konto erstellen</b> und gibt diesen Code ein. Ihre Daten sind komplett von deinen getrennt.</p>`, async () => {}, "Fertig");
+    try { await navigator.clipboard.writeText(r.code); toast("Code kopiert ✓"); } catch(_){}
+  } catch(e){ toast(e.message); } };
+window.deleteAccount = () => {
+  sheet("Konto löschen", `<p class="foot" style="padding-top:0">Dein Konto und <b>alle</b> deine Daten (Chat, To-dos, Notizen, Gemerktes, Dateien) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</p>
+    <div class="group"><div class="cell"><input class="field2" id="del-pw" type="password" autocomplete="current-password" placeholder="Passwort zur Bestätigung"></div></div>`,
+    async () => { await post("/app/api/account/delete", {password: $("#del-pw").value}); try { await caches.delete("ypa-api"); } catch(_){} localStorage.removeItem("ypa-seen"); toast("Konto gelöscht"); showLogin(); }, "Löschen");
+};
 window.logoFallback = (img) => { const b = img.parentNode; b.innerHTML = LOGOS[b.dataset.k] || ""; if (!LOGOS[b.dataset.k]) b.style.background = "none"; };
 const LOGOS = {
   telegram: '<svg viewBox="0 0 24 24"><path fill="#26A5E4" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
   gmail: '<svg viewBox="0 0 24 24"><path fill="#EA4335" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></svg>',
   icloud: '<svg viewBox="0 0 24 24"><path fill="#3693F3" d="M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z"/></svg>',
 };  // Ersatz, falls das echte App-Symbol nicht geladen werden kann. Logos: Simple Icons (CC0); Marken gehören den jeweiligen Inhabern
-function sheet(title, body, onsave){
+function sheet(title, body, onsave, saveLabel="Sichern"){
   const bg = document.createElement("div"); bg.className = "sheet-bg";
-  bg.innerHTML = `<form class="sheet"><div class="bar"><button type="button" data-x>Abbrechen</button><b>${title}</b><button type="submit"><b>Sichern</b></button></div>${body}<p class="foot" data-msg></p></form>`;
+  bg.innerHTML = `<form class="sheet"><div class="bar"><button type="button" data-x>Abbrechen</button><b>${title}</b><button type="submit"><b>${saveLabel}</b></button></div>${body}<p class="foot" data-msg></p></form>`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
   bg.querySelector("[data-x]").onclick = close;
@@ -944,20 +1013,20 @@ async function renderMore(){
   const st = me.settings || {};
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
-  let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">YPA-Konto, Geräte, Dienste</div></div><span class="chev">›</span></button></div>` : "";
+  let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div><span class="chev">›</span></button></div>` : "";
   h += `<div class="sec">Darstellung</div><div class="card">
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
-    ${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
+    ${(isGuest?[]:["beide","app","telegram"]).map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
     ${pushOn ? `<div class="cell ic"><span class="badge b-red">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An ✓</span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>
     <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
-  h += `<div class="sec" id="tab3-sec">Dritter Tab</div><div class="card">
+  if (!isGuest) h += `<div class="sec" id="tab3-sec">Dritter Tab</div><div class="card">
     <div class="tip" style="margin-top:0">💡 Dein Licht kannst du trotzdem jederzeit über den Chat steuern, z. B. „Licht an“ oder „Gute Nacht“.</div>
     <div class="seg" id="seg-tab3">${[["light","💡 Licht"],["todos","✅ To-dos"]].map(([k,n])=>`<button data-t="${k}" class="${(st.tab3||"light")===k?"on":""}" onclick="setTab3('${k}')">${n}</button>`).join("")}</div></div>
     <p class="foot">Was in der Leiste unten zwischen Chat und Einrichtung stehen soll.</p>`;
   h += `<div class="sec">Was dein Assistent kann</div>`;
-  for (const [e, c, title, items] of FEATURES) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
+  for (const [e, c, title, items] of (isGuest ? GUEST_FEATURES : FEATURES)) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
   h += `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
@@ -973,8 +1042,10 @@ window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try {
 window.logout = async () => { await post("/app/api/logout"); try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
 
 /* --- Start --- */
+async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; }
 async function start(){
-  try { const me = await api("/app/api/me"); applyTab3((me.settings||{}).tab3 || "light"); } catch(_){ return; }
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; document.body.classList.toggle("guest", isGuest);
+    applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();
   const v = (location.hash||"").slice(1);

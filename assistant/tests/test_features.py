@@ -1,7 +1,7 @@
 """Tests für die Zusatzfunktionen (Erinnerungen, To-do-Nachhaken, Schule, Licht, Wetter, Börse …)."""
 import json
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 import httpx
 import pytest

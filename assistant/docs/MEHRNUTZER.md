@@ -1,0 +1,75 @@
+# Mehrere Nutzer – Konzept
+
+Ziel: Andere Personen können die App „Your Personal Assistant“ nutzen, ohne dass
+irgendwelche Daten zwischen Konten sichtbar werden.
+
+## Grundprinzip: ein Datentresor pro Konto
+
+| Was | Wo |
+|-----|----|
+| Konten (Name, E-Mail, Passwort-Hash, Ordnername), Sitzungen, Einladungen | zentrale Datenbank des Besitzers (`app_users`, `app_sessions`) |
+| Chat, To-dos, Erinnerungen, Notizen, Gedächtnis, Profilbild, Dateien | **eigener Ordner** `data/users/<zufällige 24 Hex-Zeichen>/` mit **eigener SQLite-Datenbank** |
+
+- Jede Anfrage wird über die Sitzung einem Konto zugeordnet (`webapp.ctx`). Danach
+  arbeitet der Server nur mit dem Tresor dieses Kontos: eigene `Store`, eigene
+  `Services` und eigene KI-Instanz (`app/tenants.py`).
+- Es gibt keine Abfrage über mehrere Tresore. Eine Datenbank enthält immer nur
+  die Daten genau eines Kontos, deshalb kann ein vergessenes `WHERE user_id = …`
+  keine fremden Daten zeigen.
+- Ordnernamen sind zufällig und werden gegen `^[0-9a-f]{24}$` geprüft, damit kein
+  Zugriff auf andere Pfade möglich ist.
+- Der Besitzer (Konto ohne Ordner) nutzt weiter die bisherige Datenbank. An seinen
+  Daten ändert sich nichts.
+
+## Was Gäste nicht bekommen
+
+- Keine Schlüssel des Besitzers: Telegram, Gmail, iCloud, Govee, Untis, GitHub und
+  Kurzbefehl-Token sind im Gast-Tresor leer.
+- Keine KI-Werkzeuge für fremde Geräte oder Konten (`GUEST_DENY`): Kalender,
+  E-Mail, Licht, Stundenplan, Wecker, Bildschirmzeit, Code ausführen,
+  Hintergrundaufgaben, Webseiten bauen.
+- Kein Telegram, keine Kurzbefehle und kein Status-Bericht. Benachrichtigungen
+  kommen nur in den eigenen App-Chat und per Push.
+- Höchstens 150 KI-Nachrichten pro Tag, damit der Server nicht überlastet wird.
+
+## Registrierung und Anmeldung
+
+- Beim ersten Öffnen der App erscheint ein Start-Bildschirm mit **Anmelden** und
+  **Konto erstellen**.
+- Zum Konto erstellen braucht man Vorname, E-Mail, Passwort (mindestens 8 Zeichen),
+  einen **Einladungscode** und die Zustimmung zur Datenschutzerklärung.
+- Einladungscodes erzeugt nur der Besitzer, entweder in der App unter
+  Einstellungen → Konto → „Jemanden einladen“ oder mit `/einladen` im Chat. Ein
+  Code gilt 7 Tage für genau ein Konto und wird nur gehasht gespeichert.
+- Mit `APP_OPEN_SIGNUP=1` ist eine Registrierung ohne Code möglich. Das ist
+  standardmäßig aus.
+- Gesetzte Schutzmaßnahmen:
+  - Passwörter mit scrypt gehasht;
+  - Fehlversuch-Sperre pro E-Mail;
+  - gleiche Antwortzeit bei unbekannter E-Mail (Dummy-Hash);
+  - Rate-Limit pro IP.
+- Der Besitzer kann sich weiterhin mit dem Telegram-Code anmelden. Diese
+  Möglichkeit gibt es nur für ihn.
+
+## Datenschutzrechte (DSGVO)
+
+- **Auskunft und Übertragbarkeit:** „Meine Daten herunterladen“ liefert alle Daten
+  des Kontos als JSON.
+- **Löschung:** „Konto und alle Daten löschen“ (Passwort nötig) entfernt Sitzungen,
+  Konto und den ganzen Ordner sofort.
+- **Push:** Ein Gerät ist immer nur bei einem Konto für Push angemeldet. Bei einem
+  Kontowechsel wird es bei allen anderen Konten entfernt.
+- **Gerät:** Nach einer Anmeldung werden der Offline-Speicher der App und die
+  Warteschlange geleert, damit nie Daten eines vorherigen Kontos sichtbar sind.
+- **Fehlermeldungen** an GitHub enthalten keine persönlichen Inhalte (sie werden
+  vorher bereinigt).
+
+## Mögliche nächste Schritte
+
+- Tresore zusätzlich verschlüsseln (z. B. SQLCipher mit einem Schlüssel aus dem
+  Passwort).
+- Eigene Integrationen für Gäste, also deren eigener Kalender oder deren eigene
+  E-Mail, mit eigenen Zugangsdaten im eigenen Tresor.
+- Nächtliches Lernen (Gedächtnis-Pflege) auch für Gast-Tresore.
+- Eine Übersicht für den Besitzer, die nur Anzahl und Namen der Konten zeigt,
+  nie deren Inhalte.

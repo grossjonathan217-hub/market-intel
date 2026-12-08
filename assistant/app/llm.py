@@ -214,7 +214,7 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "notiert hast. Fragt ich nach Verbesserungsideen -> suggest_improvements. Antworte ich auf Vorschläge "
         "('#3 ja', 'den zweiten nicht') -> decide_improvement.\n"
         "- Du kannst deinen eigenen Programmcode nicht selbst ändern; neue Funktionen baut der Entwickler (Claude) "
-        "ein, die Liste dafür bekommt Jonathan mit /verbesserungen.\n"
+        "ein, die Liste dafür bekommt der Besitzer des Servers mit /verbesserungen.\n"
         "Fehler:\n"
         "- Liefert eine Funktion einen Fehler, zeig mir keine technischen Details. Sag kurz: 'Es gab einen "
         "Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.' (der Fehler wird automatisch an den Entwickler "
@@ -231,6 +231,18 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         + memory_block(memories)
         + extra_block
     )
+
+
+GUEST_NOTE = (
+    "WICHTIG – eigenes App-Konto: Mit diesem Nutzer sind KEINE Dienste verbunden (kein Kalender, keine E-Mails, kein "
+    "Stundenplan, kein Licht, kein Telegram, keine Wecker-/Kurzbefehle). Biete diese Funktionen nicht an und behaupte "
+    "nie, du hättest so etwas erledigt. Was geht: Chat, Wissen und Recherche, To-dos, Erinnerungen (kommen als "
+    "Mitteilung in der App), Notizen, Listen, Lernhilfen, Noten, Gewohnheiten, Ziele, Gedächtnis, Dateien und Bilder. "
+    "Du kennst nur, was dieser Nutzer dir selbst erzählt – über andere Nutzer weißt du nichts.")
+
+
+def guest_block(svc) -> str:
+    return GUEST_NOTE if getattr(svc, "guest", False) else ""
 
 
 MEMORY_MAX = 150
@@ -362,7 +374,7 @@ class Gemini:
         body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
                       "generationConfig": {"temperature": 0.4}}
         if with_tools:
-            body["tools"] = [{"functionDeclarations": DECLARATIONS}]
+            body["tools"] = [{"functionDeclarations": getattr(self.tools, "declarations", DECLARATIONS)}]
         if attr != "model":
             try:
                 return await self._post(body, attr=attr)
@@ -460,7 +472,7 @@ class Gemini:
         store = svc.store
         from .improve import active_rules
         from . import agent, coach
-        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc)) if x)
+        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
         system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message),
                                store.get("persona"),
                                active_rules(svc), extra)
@@ -472,7 +484,7 @@ class Gemini:
                 from .claude import Claude
                 if getattr(self, "_claude", None) is None:
                     self._claude = Claude(svc.settings.anthropic_api_key, svc.settings.claude_model)
-                text = await self._claude.chat(system, history, message, attachments, self.tools, DECLARATIONS,
+                text = await self._claude.chat(system, history, message, attachments, self.tools, getattr(self.tools, "declarations", DECLARATIONS),
                                                on_tool=lambda n, r: used.append((n, r)))
             except Exception as e:  # noqa: BLE001 – kein Guthaben/Fehler -> Gemini übernimmt
                 log.warning("Claude nicht verfügbar (%s) – nutze Gemini", e)

@@ -2,7 +2,7 @@
 import asyncio
 import json
 import shutil
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest

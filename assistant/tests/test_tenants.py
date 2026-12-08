@@ -1,0 +1,108 @@
+"""Mehrere Nutzer: jeder hat einen eigenen Tresor – nichts darf zwischen Konten sichtbar sein."""
+import os
+import re
+
+from fastapi.testclient import TestClient
+
+from tests.test_webapp import _client
+
+PW = "geheim123"
+
+
+def _owner(svc, settings):
+    client, sent = _client(svc, settings)
+    client.post("/app/api/login/code")
+    code = re.search(r"\*(\d{6})\*", sent[-1]["text"]).group(1)
+    assert client.post("/app/api/login", json={"code": code}).status_code == 200
+    return client, sent
+
+
+def _guest(app, invite, email="gast@example.org", name="Gast"):
+    g = TestClient(app, base_url="https://testserver")
+    r = g.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": invite,
+                                          "accept": True})
+    assert r.status_code == 200, r.text
+    return g
+
+
+def test_register_needs_valid_invite(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = TestClient(owner.app, base_url="https://testserver")
+    body = {"name": "X", "email": "x@example.org", "password": PW, "accept": True}
+    assert g.post("/app/api/register", json={**body, "invite": "AAAA-BBBB"}).status_code == 400
+    code = owner.post("/app/api/invite").json()["code"]
+    assert g.post("/app/api/register", json={**body, "invite": code, "password": "kurz"}).status_code == 400
+    assert g.post("/app/api/register", json={**body, "invite": code}).status_code == 200
+    # Code ist verbraucht, E-Mail ist vergeben
+    g2 = TestClient(owner.app, base_url="https://testserver")
+    assert g2.post("/app/api/register", json={**body, "email": "y@example.org", "invite": code}).status_code == 400
+    code2 = owner.post("/app/api/invite").json()["code"]
+    assert g2.post("/app/api/register", json={**body, "invite": code2}).status_code == 400
+
+
+def test_data_is_isolated(svc, settings):
+    owner, sent = _owner(svc, settings)
+    svc.store.add_message("user", "GEHEIM vom Besitzer")
+    svc.store.add_todo("Besitzer-To-do")
+    svc.store.add_memory("Besitzer mag Lasagne")
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"])
+
+    me = g.get("/app/api/me").json()
+    assert me["guest"] is True and me["name"] == "Gast"
+    texts = [m["text"] for m in g.get("/app/api/messages").json()["messages"]]
+    assert texts and not any("GEHEIM" in t for t in texts)          # nur die eigene Begrüßung
+    assert "Besitzer-To-do" not in str(g.get("/app/api/todos").json())
+    assert g.get("/app/api/account").json()["services"] == []         # keine Dienste des Besitzers
+    assert g.get("/app/api/setup").json()["links"] == {}             # keine geheimen Kurzbefehl-Links
+    assert g.get("/app/api/account").json()["stats"]["memories"] == 0
+
+    # Gast legt etwas an → landet nur in seinem Tresor
+    assert g.post("/app/api/action", json={"action": "todo_add", "arg": "Gast-To-do"}).json()["ok"]
+    assert "Gast-To-do" in str(g.get("/app/api/todos").json())
+    assert "Gast-To-do" not in str(owner.get("/app/api/todos").json())
+    assert not [t for t in svc.store.open_todos() if t["text"] == "Gast-To-do"]
+
+    # Funktionen des Besitzers sind für Gäste gesperrt
+    assert g.post("/app/api/action", json={"action": "lights_toggle", "arg": "an"}).status_code == 403
+    assert g.post("/app/api/invite").status_code == 403
+    assert g.get("/app/api/lights").json()["configured"] is False
+    # Hinweise an den Gast gehen NICHT an den Telegram-Chat des Besitzers
+    assert not any("Gast" in (m.get("text") or "") for m in sent)
+
+    # Dateien: ein Gast kann keine Datei des Besitzers öffnen
+    from app.webapp import save_file
+    url = save_file(svc, b"privat", "geheim.txt")
+    assert owner.get(url).status_code == 200
+    assert g.get(url).status_code == 404
+
+
+def test_guest_tools_limited(svc, settings):
+    owner, _ = _owner(svc, settings)
+    _guest(owner.app, owner.post("/app/api/invite").json()["code"])
+    tenants = svc.tenants
+    gsvc, _ = tenants.open(tenants.guest_folders()[0])
+    names = {d["name"] for d in gsvc.llm.tools.declarations}
+    assert "run_python" not in names and "get_emails" not in names and "add_todo" in names
+    assert gsvc.settings.focus_token == "" and gsvc.settings.gmail_app_password == ""
+    assert gsvc.store is not svc.store and gsvc.settings.data_dir != svc.settings.data_dir
+
+
+def test_password_login_and_delete(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], email="Lea@Example.org", name="Lea")
+    folder = svc.tenants.guest_folders()[0]
+    assert os.path.isdir(svc.tenants.path(folder))
+    g.post("/app/api/logout")
+    assert g.get("/app/api/me").status_code == 401
+    assert g.post("/app/api/login/password", json={"email": "lea@example.org", "password": "falsch123"}).status_code == 400
+    assert g.post("/app/api/login/password", json={"email": "lea@example.org", "password": PW}).status_code == 200
+    assert g.get("/app/api/me").json()["name"] == "Lea"
+    export = g.get("/app/api/account/export").json()
+    assert export["konto"]["name"] == "Lea" and "messages" in export["daten"]
+    # Besitzer-Konto lässt sich hier nicht löschen, Gast schon (nur mit Passwort)
+    assert owner.post("/app/api/account/delete", json={"password": PW}).status_code == 400
+    assert g.post("/app/api/account/delete", json={"password": "falsch123"}).status_code == 400
+    assert g.post("/app/api/account/delete", json={"password": PW}).status_code == 200
+    assert not os.path.isdir(svc.tenants.path(folder))
+    assert g.get("/app/api/me").status_code == 401
+    assert owner.get("/app/api/me").status_code == 200

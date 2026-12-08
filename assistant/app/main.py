@@ -19,6 +19,7 @@ from .llm import Gemini, GeminiBusy
 from .services import Services, build_services
 from .status import check_all, format_setup, format_status, setup_checks
 from .telegram import Telegram, parse_update
+from .tenants import Tenants
 from .tools import ToolRunner
 from .whatsapp import parse_incoming, parse_statuses, verify_signature
 
@@ -134,6 +135,16 @@ class Assistant:
         if not text and not attachments:
             return "Diese Art Nachricht kann ich leider noch nicht lesen 🙂 (Text, Sprachnachrichten, Fotos und PDFs gehen.)"
         cmd = (text or "").strip().lower()
+        if svc.guest and cmd in ("/status", "status", "selbsttest", "/app", "app", "/kurzbefehle", "kurzbefehle",
+                                 "/links", "/verbesserungen", "verbesserungen", "/fehler", "fehler", "/einladen",
+                                 "einladen", "hilfe", "/hilfe", "help", "?"):
+            return ("Ich bin dein persönlicher Assistent 🙂 Frag mich einfach etwas, lass dir etwas erklären, "
+                    "trag To-dos ein („Morgen Mathe lernen“) oder lass dich erinnern („Erinnere mich um 18 Uhr …“).")
+        if cmd in ("/einladen", "einladen"):
+            code = webapp.create_invite(svc)
+            return (f"🎟️ Einladungscode: *{code}*\nGilt {webapp.INVITE_DAYS} Tage und nur für ein Konto. Die Person "
+                    "öffnet die App, tippt auf *Konto erstellen* und gibt den Code ein. Ihre Daten sind komplett "
+                    "von deinen getrennt – du siehst nichts von ihr, sie nichts von dir.")
         if cmd in ("hilfe", "/hilfe", "help", "?"):
             return HELP
         if cmd in ("/status", "status", "selbsttest"):
@@ -369,16 +380,22 @@ PRIVACY_HTML = """<!DOCTYPE html>
 <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.5}</style>
 </head><body>
 <h1>Datenschutzerklärung</h1>
-<p>Dieser WhatsApp-Assistent ist ein privates, nicht kommerzielles Projekt für eine einzelne Person.
-Er beantwortet ausschließlich Nachrichten seines Besitzers; Nachrichten anderer Nummern werden verworfen.</p>
+<p>„Your Personal Assistant“ ist ein privates, nicht kommerzielles Projekt. Der Besitzer des Servers kann
+weitere Personen per Einladungscode einladen. Jedes Konto ist vollständig vom anderen getrennt.</p>
 <h2>Welche Daten verarbeitet werden</h2>
-<p>Nachrichten des Besitzers werden auf dem eigenen Server gespeichert, um den Gesprächsverlauf, Erinnerungen,
-To-dos und Noten zu verwalten. Zur Beantwortung werden Nachrichteninhalte an Google Gemini übermittelt.
-Mit Zustimmung des Besitzers greift der Assistent auf dessen Kalender, E-Mails, Stundenplan und Smart-Home-Geräte zu.</p>
+<p>Für die Anmeldung werden Vorname, E-Mail-Adresse und ein Passwort-Hash (scrypt, nie das Passwort selbst) gespeichert.
+Chats, To-dos, Erinnerungen, Notizen und das, was sich der Assistent merkt, liegen in einem eigenen,
+getrennten Datentresor (eigene Datenbank und eigener Ordner) pro Konto auf dem Server. Kein anderes Konto –
+auch nicht der Besitzer über die App – kann diese Daten sehen. Zur Beantwortung werden Nachrichteninhalte an
+Google Gemini übermittelt. Nur beim Besitzer greift der Assistent mit dessen Zustimmung auf Kalender, E-Mails,
+Stundenplan und Smart-Home-Geräte zu; eingeladene Konten haben keinen Zugriff auf diese Dienste.</p>
 <h2>Weitergabe</h2>
-<p>Es findet keine Weitergabe an Dritte zu Werbe- oder sonstigen Zwecken statt.</p>
-<h2>Löschung</h2>
-<p>Der Besitzer kann alle gespeicherten Daten jederzeit löschen lassen, indem er den Server bzw. die Datenbank löscht.</p>
+<p>Es findet keine Weitergabe an Dritte zu Werbe- oder sonstigen Zwecken statt. Zwischen Konten werden keine Daten ausgetauscht.
+Fehlermeldungen werden ohne persönliche Inhalte (Namen, E-Mails, Nachrichtentexte werden entfernt) zur Fehlerbehebung gemeldet.</p>
+<h2>Deine Rechte</h2>
+<p>In der App unter Einstellungen → Konto kannst du jederzeit alle deine Daten herunterladen (Auskunft/Übertragbarkeit)
+und dein Konto mit allen Daten endgültig löschen. Der Datentresor wird dabei sofort vom Server entfernt;
+Sicherungskopien werden nach spätestens 7 Tagen überschrieben.</p>
 </body></html>"""
 
 
@@ -702,6 +719,14 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token)
         return await focus_switch_times(svc)
 
+    def make_llm(gsvc: Services):
+        llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(gsvc),
+                     tts_model=svc.settings.gemini_tts_model, pro_model=svc.settings.gemini_pro_model)
+        llm.image_model = svc.settings.gemini_image_model
+        return llm
+
+    if svc.tenants is None:
+        Tenants(svc, assistant, make_llm, Assistant)
     webapp.mount(app, svc, assistant)
     return app
 

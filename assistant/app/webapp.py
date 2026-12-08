@@ -53,8 +53,12 @@ def ensure(svc: Services) -> None:
                 svc.store.execute(f"ALTER TABLE app_users ADD COLUMN {col}")
             except Exception:  # noqa: BLE001 – Spalte gibt es schon
                 pass
-    if ver < 2:
-        svc.store.set("_app_schema", 2)
+    if ver < 3:  # Mehrere Nutzer: eigener Datentresor (Ordner) pro weiterem Konto
+        try:
+            svc.store.execute("ALTER TABLE app_users ADD COLUMN folder TEXT")
+        except Exception:  # noqa: BLE001
+            pass
+        svc.store.set("_app_schema", 3)
 
 
 def hash_pw(pw: str) -> str:
@@ -73,12 +77,13 @@ def check_pw(pw: str, stored: str | None) -> bool:
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+DUMMY_HASH = hash_pw(secrets.token_hex(8))  # für gleich lange Prüfung, wenn es die E-Mail nicht gibt
 
 
 def owner_id(svc: Services) -> int:
-    """Phase 1: der Telegram-Besitzer ist Nutzer 1."""
+    """Der Besitzer (Telegram, alle Dienste) ist das Konto ohne eigenen Tresor-Ordner."""
     ensure(svc)
-    rows = svc.store.query("SELECT id FROM app_users ORDER BY id LIMIT 1")
+    rows = svc.store.query("SELECT id FROM app_users WHERE folder IS NULL ORDER BY id LIMIT 1")
     if rows:
         return rows[0]["id"]
     chat = getattr(svc.wa, "owner_chat_id", None)
@@ -436,19 +441,64 @@ async def run_action(svc: Services, action: str, arg: str | None) -> str:
 
 
 # --- Routen -------------------------------------------------------------------------------------------
-def mount(app: FastAPI, svc: Services, assistant) -> None:
-    ensure(svc)
+INVITE_DAYS = 7
+GUEST_ACTIONS = {"todo_add", "todo_undo", "todo_delete", "todo_done"}
+
+
+def _pw_ok(pw: str) -> bool:
+    return len(pw) >= 8 and not pw.isdigit() and not pw.isalpha()
+
+
+def create_invite(root: Services) -> str:
+    """Einladungscode für ein neues Konto (7 Tage gültig, nur einmal nutzbar)."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    code = "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(2))
+    inv = {k: v for k, v in (root.store.get("app_invites") or {}).items()
+           if datetime.fromisoformat(v["expires"]) > root.now()}
+    inv[_h(code)] = {"expires": (root.now() + timedelta(days=INVITE_DAYS)).isoformat()}
+    root.store.set("app_invites", inv)
+    return code
+
+
+def use_invite(root: Services, code: str) -> bool:
+    code = re.sub(r"[^A-Z0-9]", "", code.upper())
+    code = f"{code[:4]}-{code[4:8]}" if len(code) == 8 else code
+    inv = root.store.get("app_invites") or {}
+    e = inv.pop(_h(code), None)
+    if not e or datetime.fromisoformat(e["expires"]) < root.now():
+        return False
+    root.store.set("app_invites", inv)
+    return True
+
+
+def mount(app: FastAPI, root: Services, root_assistant) -> None:
+    """root = Besitzer (verwaltet auch die Konten). Jede Anfrage arbeitet nur im Tresor des angemeldeten Nutzers."""
+    ensure(root)
+    tenants = root.tenants
 
     def user_of(request: Request) -> int:
         tok = request.cookies.get(COOKIE)
         if not tok:
             raise HTTPException(401, "Nicht angemeldet")
-        rows = svc.store.query("SELECT user_id FROM app_sessions WHERE token_hash = ?", (_h(tok),))
+        rows = root.store.query("SELECT user_id FROM app_sessions WHERE token_hash = ?", (_h(tok),))
         if not rows:
             raise HTTPException(401, "Nicht angemeldet")
-        svc.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?",
-                          (svc.now().isoformat(timespec="minutes"), _h(tok)))
+        root.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?",
+                           (root.now().isoformat(timespec="minutes"), _h(tok)))
         return rows[0]["user_id"]
+
+    def ctx(request: Request):
+        """(Nutzer-ID, Dienste seines Tresors, sein Assistent) – nie die eines anderen Nutzers."""
+        uid = user_of(request)
+        if tenants is None:
+            return uid, root, root_assistant
+        svc, assistant = tenants.get(uid)
+        ensure(svc)
+        return uid, svc, assistant
+
+    def owner_only(svc: Services) -> None:
+        if svc.guest:
+            raise HTTPException(403, "Nur für den Besitzer")
 
     # Statische Teile (ohne Login, enthalten keine Daten)
     @app.get("/app", include_in_schema=False)
@@ -474,7 +524,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         """Echtes App-Symbol eines verbundenen Dienstes (einmal aus dem App Store geholt, dann gespeichert)."""
         if key not in LOGO_APPS:
             raise HTTPException(404)
-        path = await fetch_logo(svc, key)
+        path = await fetch_logo(root, key)
         if not path:
             raise HTTPException(404)
         return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
@@ -486,19 +536,24 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return FileResponse(os.path.join(WEB_DIR, "icons", f"{ICON}-{size}.png"), media_type="image/png",
                             headers={"Cache-Control": "no-cache"})
 
-    # Login: Code kommt per Telegram
+    @app.get("/app/api/signup")
+    async def signup_info():
+        """Für den Start-Bildschirm: braucht man für ein neues Konto einen Einladungscode?"""
+        return {"open": bool(getattr(root.settings, "app_open_signup", False))}
+
+    # Login: Code kommt per Telegram (nur Besitzer)
     @app.post("/app/api/login/code")
     async def login_code():
-        uid = owner_id(svc)
-        last = svc.store.get("app_last_code")
-        if last and (svc.now() - datetime.fromisoformat(last)).total_seconds() < 45:
+        uid = owner_id(root)
+        last = root.store.get("app_last_code")
+        if last and (root.now() - datetime.fromisoformat(last)).total_seconds() < 45:
             raise HTTPException(429, "Bitte kurz warten, der Code ist schon unterwegs.")
         code = f"{secrets.randbelow(1_000_000):06d}"
-        svc.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
-        svc.store.insert("INSERT INTO app_codes(code_hash, user_id, expires, tries) VALUES(?, ?, ?, 0)",
-                         (_h(code), uid, (svc.now() + timedelta(minutes=10)).isoformat()))
-        svc.store.set("app_last_code", svc.now().isoformat())
-        inner = getattr(svc.wa, "_inner", svc.wa)
+        root.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
+        root.store.insert("INSERT INTO app_codes(code_hash, user_id, expires, tries) VALUES(?, ?, ?, 0)",
+                          (_h(code), uid, (root.now() + timedelta(minutes=10)).isoformat()))
+        root.store.set("app_last_code", root.now().isoformat())
+        inner = getattr(root.wa, "_inner", root.wa)
         await inner.send(f"🔐 Dein Code für die YPA-App: *{code}*\nGilt 10 Minuten. Gib ihn niemandem weiter – "
                          "wenn du das nicht warst, ignorier die Nachricht.")
         return {"ok": True}
@@ -507,67 +562,122 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     async def login(request: Request):
         data = await request.json()
         code = re.sub(r"\D", "", str(data.get("code", "")))
-        uid = owner_id(svc)
-        rows = svc.store.query("SELECT * FROM app_codes WHERE user_id = ?", (uid,))
-        if not rows or datetime.fromisoformat(rows[0]["expires"]) < svc.now():
+        uid = owner_id(root)
+        rows = root.store.query("SELECT * FROM app_codes WHERE user_id = ?", (uid,))
+        if not rows or datetime.fromisoformat(rows[0]["expires"]) < root.now():
             raise HTTPException(400, "Code abgelaufen – fordere einen neuen an.")
         row = rows[0]
         if row["tries"] >= 5:
             raise HTTPException(429, "Zu viele Versuche – fordere einen neuen Code an.")
         if not secrets.compare_digest(_h(code), row["code_hash"]):
-            svc.store.execute("UPDATE app_codes SET tries = tries + 1 WHERE user_id = ?", (uid,))
+            root.store.execute("UPDATE app_codes SET tries = tries + 1 WHERE user_id = ?", (uid,))
             raise HTTPException(400, "Falscher Code.")
-        svc.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
+        root.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
         return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App.")
 
     def new_session(request: Request, uid: int, note: str) -> JSONResponse:
         tok = secrets.token_urlsafe(32)
-        svc.store.insert("INSERT INTO app_sessions(token_hash, user_id, created, last_seen, device) VALUES(?,?,?,?,?)",
-                         (_h(tok), uid, svc.now().isoformat(), svc.now().isoformat(),
-                          request.headers.get("user-agent", "")[:120]))
+        root.store.insert("INSERT INTO app_sessions(token_hash, user_id, created, last_seen, device) VALUES(?,?,?,?,?)",
+                          (_h(tok), uid, root.now().isoformat(), root.now().isoformat(),
+                           request.headers.get("user-agent", "")[:120]))
         resp = JSONResponse({"ok": True})
         resp.set_cookie(COOKIE, tok, max_age=365 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
-        notify(note)
+        notify(uid, note)
         return resp
 
-    def notify(text: str) -> None:
-        inner = getattr(svc.wa, "_inner", svc.wa)
+    def notify(uid: int, text: str) -> None:
+        """Sicherheits-Hinweise nur an den Kontoinhaber selbst: Besitzer per Telegram, Gäste in ihren App-Chat."""
+        if tenants is not None and tenants.folder_of(uid):
+            svc, _ = tenants.get(uid)
+            asyncio.create_task(svc.wa.send(text))
+            return
+        inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send(text))
+
+    def fails_key(email: str) -> str:
+        return "app_pw_fails:" + _h(email)[:16]
 
     @app.post("/app/api/login/password")
     async def login_password(request: Request):
         data = await request.json()
-        uid = owner_id(svc)
-        fails = svc.store.get("app_pw_fails") or {"n": 0, "since": svc.now().isoformat()}
-        if (svc.now() - datetime.fromisoformat(fails["since"])).total_seconds() > 900:
-            fails = {"n": 0, "since": svc.now().isoformat()}
+        email = str(data.get("email") or "").strip().lower()
+        key = fails_key(email)
+        fails = root.store.get(key) or {"n": 0, "since": root.now().isoformat()}
+        if (root.now() - datetime.fromisoformat(fails["since"])).total_seconds() > 900:
+            fails = {"n": 0, "since": root.now().isoformat()}
         if fails["n"] >= 5:
-            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten oder melde dich mit dem Telegram-Code an.")
-        row = svc.store.query("SELECT email, pw_hash FROM app_users WHERE id = ?", (uid,))[0]
-        if not row["pw_hash"]:
+            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
+        rows = root.store.query("SELECT id, pw_hash FROM app_users WHERE lower(email) = ?", (email,)) if email else []
+        row = rows[0] if rows else None
+        if row and not row["pw_hash"] and not tenants_folder(row["id"]):
             raise HTTPException(400, "Noch kein Passwort festgelegt – melde dich mit dem Telegram-Code an und lege "
                                      "es unter Einstellungen → Konto fest.")
-        email = str(data.get("email") or "").strip().lower()
-        if email != (row["email"] or "").lower() or not check_pw(str(data.get("password") or ""), row["pw_hash"]):
+        # Immer gleich viel rechnen, damit man an der Antwortzeit nicht erkennt, ob es die E-Mail gibt
+        ok = check_pw(str(data.get("password") or ""), row["pw_hash"] if row else DUMMY_HASH)
+        if not row or not ok:
             fails["n"] += 1
-            svc.store.set("app_pw_fails", fails)
-            if fails["n"] >= 3:
-                notify("⚠️ Mehrere falsche Passwort-Versuche in der YPA-App.")
+            root.store.set(key, fails)
+            if row and fails["n"] >= 3:
+                notify(row["id"], "⚠️ Mehrere falsche Passwort-Versuche für dein YPA-Konto.")
             raise HTTPException(400, "E-Mail oder Passwort falsch.")
-        svc.store.set("app_pw_fails", None)
-        return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
+        root.store.set(key, None)
+        return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
+
+    def tenants_folder(uid: int) -> str | None:
+        return tenants.folder_of(uid) if tenants is not None else None
+
+    @app.post("/app/api/register")
+    async def register(request: Request):
+        """Neues Konto mit eigenem, abgeschottetem Datentresor."""
+        if tenants is None:
+            raise HTTPException(503, "Neue Konten sind gerade nicht möglich.")
+        data = await request.json()
+        name = str(data.get("name") or "").strip()[:60]
+        email = str(data.get("email") or "").strip().lower()[:200]
+        pw = str(data.get("password") or "")
+        if not name:
+            raise HTTPException(400, "Bitte gib deinen Namen ein.")
+        if not EMAIL_RE.match(email):
+            raise HTTPException(400, "Das sieht nicht wie eine E-Mail-Adresse aus.")
+        if not _pw_ok(pw):
+            raise HTTPException(400, "Passwort: mindestens 8 Zeichen, mit Buchstaben und Zahlen.")
+        if not data.get("accept"):
+            raise HTTPException(400, "Bitte bestätige die Datenschutzhinweise.")
+        if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
+            raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
+        if not getattr(root.settings, "app_open_signup", False) and not use_invite(root, str(data.get("invite") or "")):
+            raise HTTPException(400, "Einladungscode ungültig oder abgelaufen. Frag den Besitzer der App nach einem Code.")
+        owner_id(root)  # der Besitzer ist immer Konto Nr. 1
+        from .tenants import new_folder
+        folder = new_folder()
+        uid = root.store.insert("INSERT INTO app_users(name, created, email, pw_hash, pw_changed, folder) "
+                                "VALUES(?, ?, ?, ?, ?, ?)",
+                                (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder))
+        svc, _ = tenants.get(uid)
+        ensure(svc)
+        svc.store.set("app_settings", {"push": False, "notify_via": "app", "tab3": "todos"})
+        svc.store.add_message("model", f"👋 Hallo {name}! Ich bin dein persönlicher Assistent. Dein Konto ist "
+                                       "komplett privat – niemand sonst kann deine Nachrichten, To-dos oder "
+                                       "Notizen sehen. Erzähl mir einfach, wobei ich dir helfen kann.")
+        return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.")
+
+    @app.post("/app/api/invite")
+    async def invite(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        return {"code": create_invite(root), "days": INVITE_DAYS}
 
     @app.post("/app/api/logout")
     async def logout(request: Request):
         tok = request.cookies.get(COOKIE)
         if tok:
-            svc.store.execute("DELETE FROM app_sessions WHERE token_hash = ?", (_h(tok),))
+            root.store.execute("DELETE FROM app_sessions WHERE token_hash = ?", (_h(tok),))
         resp = JSONResponse({"ok": True})
         resp.delete_cookie(COOKIE, path="/app")
         return resp
 
     # Konto (wie Apple-Account): Name, Bild, Geräte, verbundene Dienste
-    def avatar_path() -> str:
+    def avatar_path(svc: Services) -> str:
         return os.path.join(svc.settings.data_dir, "app_avatar.jpg")
 
     def device_name(ua: str) -> str:
@@ -578,17 +688,23 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
                 return name
         return "Gerät"
 
+    def user_row(uid: int) -> dict:
+        rows = root.store.query("SELECT name, created, email, pw_hash, pw_changed, folder FROM app_users WHERE id = ?",
+                                (uid,))
+        if not rows:
+            raise HTTPException(401, "Nicht angemeldet")
+        return rows[0]
+
     @app.get("/app/api/account")
     async def account(request: Request):
-        uid = user_of(request)
+        uid, svc, _ = ctx(request)
         me_hash = _h(request.cookies.get(COOKIE, ""))
-        user = svc.store.query("SELECT name, created, email, pw_hash, pw_changed FROM app_users WHERE id = ?", (uid,))
-        name = (user[0]["name"] if user else None) or "Ich"
+        user = user_row(uid)
         sessions = [{"id": r["token_hash"][:12], "device": device_name(r["device"]), "created": r["created"],
                      "last_seen": r["last_seen"], "current": r["token_hash"] == me_hash}
-                    for r in svc.store.query("SELECT * FROM app_sessions WHERE user_id = ? ORDER BY last_seen DESC",
-                                             (uid,))]
-        services = [
+                    for r in root.store.query("SELECT * FROM app_sessions WHERE user_id = ? ORDER BY last_seen DESC",
+                                              (uid,))]
+        services = [] if svc.guest else [
             {"name": "Telegram", "icon": "telegram", "color": "white", "ok": getattr(svc.wa, "owner_chat_id", None) is not None},
             {"name": "Google Mail", "icon": "gmail", "color": "white", "ok": svc.gmail.configured,
              "detail": svc.gmail.user if svc.gmail.configured else ""},
@@ -601,66 +717,68 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             "todos_done": svc.store.query("SELECT COUNT(*) AS n FROM todos WHERE done = 1")[0]["n"],
             "memories": len(svc.store.memories()),
         }
-        email = user[0]["email"] if user else None
-        return {"name": name, "since": user[0]["created"] if user else None, "avatar": os.path.exists(avatar_path()),
-                "email": email, "email_suggest": "" if email else (svc.gmail.user or ""),
-                "has_password": bool(user and user[0]["pw_hash"]), "pw_changed": user[0]["pw_changed"] if user else None,
+        email = user["email"]
+        return {"name": user["name"] or "Ich", "since": user["created"], "avatar": os.path.exists(avatar_path(svc)),
+                "email": email, "email_suggest": "" if email or svc.guest else (svc.gmail.user or ""),
+                "has_password": bool(user["pw_hash"]), "pw_changed": user["pw_changed"], "guest": svc.guest,
                 "sessions": sessions, "services": services, "stats": stats}
 
     @app.post("/app/api/account")
     async def account_update(request: Request):
-        uid = user_of(request)
+        uid, _, _ = ctx(request)
         data = await request.json()
         name = str(data.get("name") or "").strip()[:60]
         if not name:
             raise HTTPException(400, "Bitte einen Namen eingeben")
-        svc.store.execute("UPDATE app_users SET name = ? WHERE id = ?", (name, uid))
+        root.store.execute("UPDATE app_users SET name = ? WHERE id = ?", (name, uid))
         return {"ok": True, "name": name}
 
     @app.get("/app/api/account/avatar")
     async def avatar_get(request: Request):
-        user_of(request)
-        if not os.path.exists(avatar_path()):
+        _, svc, _ = ctx(request)
+        if not os.path.exists(avatar_path(svc)):
             raise HTTPException(404)
-        return FileResponse(avatar_path(), media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+        return FileResponse(avatar_path(svc), media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
     @app.post("/app/api/account/email")
     async def account_email(request: Request):
-        uid = user_of(request)
+        uid, _, _ = ctx(request)
         data = await request.json()
         email = str(data.get("email") or "").strip()
         if not EMAIL_RE.match(email):
             raise HTTPException(400, "Das sieht nicht wie eine E-Mail-Adresse aus.")
-        row = svc.store.query("SELECT pw_hash FROM app_users WHERE id = ?", (uid,))[0]
+        row = user_row(uid)
         if row["pw_hash"] and not check_pw(str(data.get("password") or ""), row["pw_hash"]):
             raise HTTPException(400, "Passwort falsch.")
-        svc.store.execute("UPDATE app_users SET email = ? WHERE id = ?", (email, uid))
-        notify(f"✉️ Die E-Mail-Adresse deines YPA-Kontos ist jetzt {email}.")
+        if root.store.query("SELECT id FROM app_users WHERE lower(email) = ? AND id != ?", (email.lower(), uid)):
+            raise HTTPException(400, "Diese E-Mail gehört schon zu einem anderen Konto.")
+        root.store.execute("UPDATE app_users SET email = ? WHERE id = ?", (email, uid))
+        notify(uid, f"✉️ Die E-Mail-Adresse deines YPA-Kontos ist jetzt {email}.")
         return {"ok": True}
 
     @app.post("/app/api/account/password")
     async def account_password(request: Request):
-        uid = user_of(request)
+        uid, _, _ = ctx(request)
         data = await request.json()
-        row = svc.store.query("SELECT email, pw_hash FROM app_users WHERE id = ?", (uid,))[0]
+        row = user_row(uid)
         if row["pw_hash"] and not check_pw(str(data.get("current") or ""), row["pw_hash"]):
             raise HTTPException(400, "Aktuelles Passwort falsch.")
         new = str(data.get("new") or "")
-        if len(new) < 8 or new.isdigit() or new.isalpha():
+        if not _pw_ok(new):
             raise HTTPException(400, "Mindestens 8 Zeichen, mit Buchstaben und Zahlen.")
         if not row["email"]:
             raise HTTPException(400, "Lege zuerst eine E-Mail-Adresse fest.")
-        svc.store.execute("UPDATE app_users SET pw_hash = ?, pw_changed = ? WHERE id = ?",
-                          (hash_pw(new), svc.now().isoformat(), uid))
+        root.store.execute("UPDATE app_users SET pw_hash = ?, pw_changed = ? WHERE id = ?",
+                           (hash_pw(new), root.now().isoformat(), uid))
         # Wie bei Apple: andere Geräte werden abgemeldet
-        svc.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND token_hash != ?",
-                          (uid, _h(request.cookies.get(COOKIE, ""))))
-        notify("🔐 Das Passwort deines YPA-Kontos wurde geändert. Warst du das nicht? Melde dich sofort.")
+        root.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND token_hash != ?",
+                           (uid, _h(request.cookies.get(COOKIE, ""))))
+        notify(uid, "🔐 Das Passwort deines YPA-Kontos wurde geändert. Warst du das nicht? Melde dich sofort.")
         return {"ok": True}
 
     @app.post("/app/api/account/avatar")
     async def avatar_set(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         form = await request.form()
         up = form.get("file")
         if up is None or not hasattr(up, "read"):
@@ -672,27 +790,56 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             side = min(img.size)
             img = img.crop(((img.width - side) // 2, (img.height - side) // 2,
                             (img.width + side) // 2, (img.height + side) // 2)).resize((320, 320))
-            img.save(avatar_path(), "JPEG", quality=88)
+            img.save(avatar_path(svc), "JPEG", quality=88)
         except Exception as e:  # noqa: BLE001
-            raise HTTPException(400, f"Bild konnte nicht gelesen werden: {e}") from e
+            raise HTTPException(400, "Das Bild konnte nicht gelesen werden.") from e
         return {"ok": True}
+
+    @app.get("/app/api/account/export")
+    async def account_export(request: Request):
+        """Alle eigenen Daten herunterladen (DSGVO-Auskunft)."""
+        uid, svc, _ = ctx(request)
+        from .tenants import export_data
+        user = user_row(uid)
+        body = {"konto": {"name": user["name"], "email": user["email"], "seit": user["created"]},
+                "daten": export_data(svc)}
+        return JSONResponse(body, headers={"Content-Disposition": 'attachment; filename="ypa-meine-daten.json"'})
+
+    @app.post("/app/api/account/delete")
+    async def account_delete(request: Request):
+        """Konto endgültig löschen – mit allen Daten im eigenen Tresor."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Besitzer-Konto kann hier nicht gelöscht werden.")
+        row = user_row(uid)
+        if not check_pw(str((await request.json()).get("password") or ""), row["pw_hash"]):
+            raise HTTPException(400, "Passwort falsch.")
+        root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
+        root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+        tenants.delete(row["folder"])
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path="/app")
+        return resp
 
     @app.post("/app/api/sessions/revoke")
     async def revoke(request: Request):
-        uid = user_of(request)
+        uid, _, _ = ctx(request)
         sid = str((await request.json()).get("id") or "")
         if len(sid) < 8:
             raise HTTPException(400, "Unbekanntes Gerät")
-        svc.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND substr(token_hash, 1, 12) = ?", (uid, sid))
+        root.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND substr(token_hash, 1, 12) = ?", (uid, sid))
         return {"ok": True}
 
     @app.get("/app/api/me")
     async def me(request: Request):
-        uid = user_of(request)
-        return {"user_id": uid, "settings": svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}}
+        uid, svc, _ = ctx(request)
+        st = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
+        if svc.guest:
+            st = {**st, "tab3": "todos", "notify_via": "app"}
+        return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st}
 
     # Chat
-    def hidden_sql() -> tuple[str, list]:
+    def hidden_sql(svc: Services) -> tuple[str, list]:
         """Im Verlauf gelöschte Bereiche nur ausblenden – der Assistent behält sein Wissen."""
         ranges = svc.store.get("app_hidden") or []
         if not ranges:
@@ -701,14 +848,13 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
 
     @app.get("/app/api/messages")
     async def messages(request: Request, after: int = 0, limit: int = 60):
-        user_of(request)
+        _, svc, assistant = ctx(request)
         limit = max(1, min(int(limit), 200))
+        hw, hp = hidden_sql(svc)
         if after > 0:
-            hw, hp = hidden_sql()
             rows = svc.store.query(f"SELECT id, ts, role, text FROM messages WHERE id > ? AND {hw} ORDER BY id LIMIT ?",
                                    (after, *hp, limit))
         else:
-            hw, hp = hidden_sql()
             rows = list(reversed(svc.store.query(
                 f"SELECT id, ts, role, text FROM messages WHERE {hw} ORDER BY id DESC LIMIT ?", (*hp, limit))))
         return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked()}
@@ -716,9 +862,9 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     @app.get("/app/api/history")
     async def history(request: Request):
         """Chat-Verlauf: ein Eintrag pro Tag (neueste zuerst) mit Vorschau."""
-        user_of(request)
+        _, svc, _ = ctx(request)
         days: dict[str, dict] = {}
-        hw, hp = hidden_sql()
+        hw, hp = hidden_sql(svc)
         for r in svc.store.query(f"SELECT id, ts, role, substr(text, 1, 160) AS t FROM messages WHERE {hw} ORDER BY id",
                                  hp):
             try:
@@ -737,8 +883,8 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
 
     @app.get("/app/api/history/{first_id}/{last_id}")
     async def history_day(request: Request, first_id: int, last_id: int):
-        user_of(request)
-        hw, hp = hidden_sql()
+        _, svc, _ = ctx(request)
+        hw, hp = hidden_sql(svc)
         rows = svc.store.query(f"SELECT id, ts, role, text FROM messages WHERE id BETWEEN ? AND ? AND {hw} "
                                "ORDER BY id LIMIT 1000", (first_id, last_id, *hp))
         return {"messages": [dict(r) for r in rows]}
@@ -747,7 +893,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     async def history_delete(request: Request):
         """Blendet einen Tag oder den ganzen Verlauf aus. Die Nachrichten bleiben gespeichert (wenige KB),
         damit der Assistent den Zusammenhang und alles Gelernte behält."""
-        user_of(request)
+        _, svc, _ = ctx(request)
         data = await request.json()
         if data.get("all"):
             top = svc.store.query("SELECT MAX(id) AS m FROM messages")[0]["m"] or 0
@@ -766,26 +912,31 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
 
     @app.post("/app/api/chat")
     async def chat(request: Request):
-        user_of(request)
+        _, svc, assistant = ctx(request)
         form = await request.form()
-        text = str(form.get("text") or "").strip()
+        text = str(form.get("text") or "").strip()[:8000]
         up = form.get("file")
         voice = str(form.get("voice") or "") == "1"
         context = str(form.get("context") or "")[:6000]
+        if svc.guest:
+            context = ""  # Einrichtungshilfe betrifft nur die Dienste des Besitzers
         data, mime, name = None, None, None
         if up is not None and hasattr(up, "read"):
             data = await up.read()
             mime, name = up.content_type or "application/octet-stream", up.filename or "datei"
             if len(data) > 19_000_000:
                 raise HTTPException(413, "Datei zu groß (max. ca. 19 MB)")
+        if tenants is not None and not tenants.allow_message(svc):
+            return {"reply": "⏳ Für heute ist dein Nachrichten-Kontingent aufgebraucht – morgen geht's weiter.",
+                    "buttons": []}
         return await assistant.app_message(text, data, mime, name, voice, context)
 
     @app.get("/app/files/{fid}/{name}")
     async def app_file(request: Request, fid: str, name: str):
-        user_of(request)
+        _, svc, _ = ctx(request)
         if not re.fullmatch(r"[\w\-]+", fid) or "/" in name or ".." in name:
             raise HTTPException(404)
-        path = os.path.join(files_dir(svc), fid, name)
+        path = os.path.join(files_dir(svc), fid, name)  # nur im eigenen Tresor
         if not os.path.isfile(path):
             raise HTTPException(404)
         return FileResponse(path, filename=name)
@@ -793,58 +944,68 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     # Übersicht & Aktionen
     @app.get("/app/api/today")
     async def today(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         return await today_data(svc)
 
     @app.get("/app/api/todos")
     async def todos(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         return todos_data(svc)
 
     @app.get("/app/api/lights")
     async def lights_state(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         if not svc.govee.configured:
             return {"configured": False, "devices": []}
         try:
             return {"configured": True, "devices": await svc.govee.power_states()}
-        except Exception as e:  # noqa: BLE001
-            return {"configured": True, "devices": [], "error": str(e)}
+        except Exception:  # noqa: BLE001
+            log.exception("Lichtstatus nicht abrufbar")
+            return {"configured": True, "devices": [], "error": "Licht gerade nicht erreichbar"}
 
     @app.post("/app/api/action")
     async def action(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         data = await request.json()
+        act = str(data.get("action", ""))
+        if svc.guest and act not in GUEST_ACTIONS:
+            raise HTTPException(403, "Gibt es in deinem Konto nicht")
         try:
-            msg = await run_action(svc, str(data.get("action", "")), data.get("arg"))
+            msg = await run_action(svc, act, data.get("arg"))
         except HTTPException:
             raise
-        except Exception as e:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             log.exception("App-Aktion fehlgeschlagen")
-            return {"ok": False, "message": f"⚠️ {e}"}
+            from .errors import FRIENDLY
+            return {"ok": False, "message": FRIENDLY}
         return {"ok": True, "message": msg}
 
     @app.get("/app/api/setup")
     async def setup(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
+        if svc.guest:  # Gäste haben keine Kurzbefehl-Links (die gehören zum Besitzer)
+            return {"links": {}, "focus_times": {}, "checks": [], "school_alarm": {}, "guest": True,
+                    "app_url": f"{root.settings.base_url}/app/" if root.settings.base_url else None}
         return await setup_data(svc)
 
     @app.get("/app/api/status")
     async def status(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
+        if svc.guest:
+            return {"text": "✅ Dein Konto ist aktiv. Deine Daten liegen in deinem eigenen, getrennten Speicher."}
         from .status import check_all, format_setup, format_status, setup_checks
         return {"text": format_status(await check_all(svc)) + "\n\n" + format_setup(setup_checks(svc))}
 
     @app.post("/app/api/settings")
     async def settings_(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         data = await request.json()
         cur = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
         if "push" in data:
             cur["push"] = bool(data["push"])
-        if data.get("notify_via") in ("beide", "app", "telegram"):
+        if data.get("notify_via") in ("beide", "app", "telegram") and not svc.guest:
             cur["notify_via"] = data["notify_via"]
-        if data.get("tab3") in ("light", "todos"):
+        if data.get("tab3") in ("light", "todos") and not svc.guest:
             cur["tab3"] = data["tab3"]
         svc.store.set("app_settings", cur)
         return cur
@@ -852,16 +1013,22 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     # Push
     @app.get("/app/api/push/key")
     async def push_key(request: Request):
-        user_of(request)
-        return {"key": vapid(svc).public_key}
+        ctx(request)
+        return {"key": vapid(root).public_key}
 
     @app.post("/app/api/push/subscribe")
     async def push_subscribe(request: Request):
-        uid = user_of(request)
+        uid, svc, _ = ctx(request)
         sub = await request.json()
         keys = sub.get("keys") or {}
         if not (sub.get("endpoint", "").startswith("https://") and keys.get("p256dh") and keys.get("auth")):
             raise HTTPException(400, "Ungültiges Push-Abo")
+        # Ein Gerät gehört immer nur EINEM Konto: aus allen anderen Tresoren entfernen
+        if tenants is not None:
+            for other in [root] + [tenants.open(f)[0] for f in tenants.guest_folders()]:
+                if other is not svc:
+                    ensure(other)
+                    other.store.execute("DELETE FROM push_subs WHERE endpoint = ?", (sub["endpoint"],))
         svc.store.execute("DELETE FROM push_subs WHERE endpoint = ?", (sub["endpoint"],))
         svc.store.insert("INSERT INTO push_subs(user_id, endpoint, p256dh, auth, created) VALUES(?,?,?,?,?)",
                          (uid, sub["endpoint"], keys["p256dh"], keys["auth"], svc.now().isoformat()))
@@ -872,7 +1039,7 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
 
     @app.post("/app/api/push/test")
     async def push_test(request: Request):
-        user_of(request)
+        _, svc, _ = ctx(request)
         n = await push_all(svc, "🔔 So sehen Benachrichtigungen der App aus.")
         return {"ok": n > 0, "delivered": n}
 

@@ -1,6 +1,6 @@
 """Tests für die KI-Ausbaustufe: Claude, Selbstkontrolle, Knöpfe, Karteikarten, Ziele, Probeklausur, Diagramme."""
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 
 import httpx

@@ -440,6 +440,14 @@ class ToolRunner:
     def __init__(self, svc: Services):
         self.svc = svc
 
+    @property
+    def declarations(self) -> list[dict]:
+        """Gastkonten sehen nur Funktionen, die ohne die Dienste des Besitzers auskommen."""
+        if getattr(self.svc, "guest", False):
+            from .tenants import GUEST_DENY
+            return [d for d in DECLARATIONS if d["name"] not in GUEST_DENY]
+        return DECLARATIONS
+
     async def calendar_names(self) -> list[str]:
         """Kalendernamen aus iCloud, 6 Stunden zwischengespeichert."""
         store = self.svc.store
@@ -465,6 +473,11 @@ class ToolRunner:
 
     async def run(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"t_{name}", None)
+        if getattr(self.svc, "guest", False):
+            from .tenants import GUEST_DENY
+            if name in GUEST_DENY:
+                return {"error": "Diese Funktion gibt es in diesem Konto nicht (keine Verbindung zu Kalender, "
+                                 "E-Mail, Stundenplan, Licht usw.)."}
         if fn is None:
             return {"error": f"Unbekannte Funktion {name}"}
         try:

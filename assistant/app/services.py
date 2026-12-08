@@ -32,6 +32,8 @@ class Services:
     weather: Weather = field(default_factory=lambda: Weather("", "Europe/Berlin"))
     stocks: Stocks = field(default_factory=Stocks)
     untis_error: str = ""  # letzter Untis-Fehler (z. B. falsches Passwort)
+    guest: bool = False    # True = weiteres App-Konto (eigener Datentresor, keine Dienste des Besitzers)
+    tenants: object = None  # Verwaltung der Nutzer-Tresore (nur am Besitzer-Services gesetzt)
 
     def now(self) -> datetime:
         return datetime.now(self.settings.tz)
