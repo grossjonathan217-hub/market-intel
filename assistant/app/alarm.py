@@ -146,7 +146,10 @@ _SET = _re.compile(
     r"(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?:uhr)?\s*(?:für\s+|fuer\s+)?(?P<d2>" + _DAY + r")?\s*(?:früh|frueh)?"
     r"(?:\s+bitte)?$")
 _OFF = _re.compile(r"^(?:(?P<d1>" + _DAY + r")\s+(?:keinen?|kein)\s+wecker|(?:keinen?|kein)\s+wecker\s+(?:für\s+)?"
-                   r"(?P<d2>" + _DAY + r")|wecker\s+(?:für\s+)?(?P<d3>" + _DAY + r")\s+(?:aus|ausschalten|löschen))$")
+                   r"(?P<d2>" + _DAY + r")|wecker\s+(?:für\s+)?(?P<d3>" + _DAY + r")\s+(?:aus|ausschalten|löschen)"
+                   r"|(?:bitte\s+)?(?:lösch(?:e)?|loesch(?:e)?|entfern(?:e)?|deaktivier(?:e)?)\s+(?:den|meinen|mein)?\s*wecker"
+                   r"(?:\s+(?:für\s+)?(?P<d4>" + _DAY + r"))?(?:\s+bitte)?"
+                   r"|wecker\s+(?:aus|ausschalten|löschen)(?:\s+(?:für\s+)?(?P<d5>" + _DAY + r"))?)$")
 
 
 def _day_of(word: str | None, now: datetime, hhmm: time | None = None) -> date:
@@ -187,7 +190,14 @@ def quick_answer(svc: Services, text: str, now: datetime | None = None) -> str |
                 f"Der Kurzbefehl „Wecker-Sync“ stellt ihn abends (21:05 oder beim Laden) aufs iPhone." + link)
     m = _OFF.match(t)
     if m:
-        day = _day_of(m["d1"] or m["d2"] or m["d3"], now)
+        word = m["d1"] or m["d2"] or m["d3"] or m["d4"] or m["d5"]
+        if word:
+            day = _day_of(word, now)
+        else:  # „Lösch den Wecker“ ohne Tag: der nächste gestellte Wecker, sonst morgen
+            today = now.date().isoformat()
+            nxt = sorted(d for d, v in _all(svc).items() if v.get("time") and d >= today
+                         and (d > today or v["time"] > f"{now:%H:%M}"))
+            day = date.fromisoformat(nxt[0]) if nxt else now.date() + timedelta(days=1)
         alarm_off(svc, day)
         return (f"🔕 Kein Wecker am *{WD[day.weekday()]}, {day:%d.%m.}* – auch kein Schulwecker. "
                 f"Der Kurzbefehl löscht ihn auf dem iPhone beim nächsten Sync." + link)

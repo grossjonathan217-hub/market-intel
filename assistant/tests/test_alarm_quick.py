@@ -59,3 +59,15 @@ def test_off():
 def test_not_matching_complex():
     for t in ("Ich muss morgen um 10 am Hauptbahnhof sein", "Wann klingelt mein Wecker?", "weck mich wenn es regnet"):
         assert alarm.quick_answer(_Svc(NOW), t, NOW) is None, t
+
+
+def test_delete_without_day_uses_next_set_alarm():
+    svc = _Svc(NOW)
+    alarm.quick_answer(svc, "Weck mich am Freitag um 7", NOW)
+    r = alarm.quick_answer(svc, "Lösche meinen Wecker", NOW)
+    assert "Freitag, 11.12." in r and svc.store.get("alarms")["2026-12-11"]["off"]
+
+
+def test_delete_variants():
+    for t in ("lösch den wecker für morgen", "Wecker aus", "wecker morgen löschen", "kein wecker morgen"):
+        assert alarm.quick_answer(_Svc(NOW), t, NOW), t
