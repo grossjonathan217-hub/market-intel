@@ -59,6 +59,16 @@ def test_app_login_and_api(svc, settings):
     svc.store.add_message("user", "neu")
     assert [m["text"] for m in client.get("/app/api/messages").json()["messages"]] == ["neu"]
 
+    acc = client.get("/app/api/account").json()
+    assert acc["name"] and acc["sessions"][0]["current"] and acc["stats"]["messages"] >= 2
+    assert client.post("/app/api/account", json={"name": "Jonas"}).json()["name"] == "Jonas"
+    assert client.get("/app/api/account").json()["name"] == "Jonas"
+    import io as _io
+    from PIL import Image
+    buf = _io.BytesIO(); Image.new("RGB", (400, 300), "red").save(buf, "PNG")
+    assert client.post("/app/api/account/avatar", files={"file": ("a.png", buf.getvalue(), "image/png")}).json()["ok"]
+    assert client.get("/app/api/account/avatar").status_code == 200
+
     client.post("/app/api/logout")
     client.cookies.clear()
     assert client.get("/app/api/me").status_code == 401

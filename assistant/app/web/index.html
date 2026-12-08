@@ -155,6 +155,18 @@ body.kb #ctx{bottom:56px}
 .power.on .knob{background:#fff;color:#007aff;box-shadow:0 0 18px rgba(255,255,255,.6)}
 .power .st{font-size:20px;font-weight:700}
 .power .devs{font-size:14px;opacity:.9}
+/* Konto */
+.avatar{border-radius:50%;background:linear-gradient(160deg,#a1a1aa,#71717a);color:#fff;display:grid;place-items:center;font-weight:600;flex:none;overflow:hidden;background-size:cover;background-position:center}
+.acc-cell{display:flex;align-items:center;gap:14px;padding:12px 16px;width:100%;text-align:left}
+.acc-cell .avatar{width:60px;height:60px;font-size:24px}
+.acc-hero{text-align:center;padding:8px 0 18px}
+.acc-hero .avatar{width:96px;height:96px;font-size:38px;margin:0 auto}
+.acc-hero .edit{display:inline-block;margin-top:8px;font-size:14px;color:var(--accent)}
+.acc-hero h2{font-size:24px;margin:10px 0 2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.stats div{padding:12px 4px}
+.stats b{display:block;font-size:22px}
+.stats span{font-size:12px;color:var(--muted)}
 /* Anleitungen */
 details.guide{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
 details.guide summary{list-style:none;padding:12px 16px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
@@ -215,6 +227,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
   <section id="view-todos" class="view"><div id="todos"></div></section>
   <section id="view-light" class="view"><div id="light"></div></section>
   <section id="view-setup" class="view"><div id="setup"></div></section>
+  <section id="view-account" class="view"><div id="account"></div></section>
   <section id="view-more" class="view"><div id="more"></div></section>
 </main>
 
@@ -290,11 +303,11 @@ function show(v, from){
   cameFrom = from || null;
   current = v;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
-  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===(v==="history"?"chat":v)));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
-  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen"}[v]||"";
-  $("#hbrand").classList.toggle("hidden", v==="more");
+  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen",account:"Konto"}[v]||"";
+  $("#hbrand").classList.toggle("hidden", v==="more" || v==="account");
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") history.replaceState(null, "", "#" + v);  // kein Springen zum gleichnamigen Element
@@ -305,6 +318,7 @@ function show(v, from){
   if (v==="setup") loadSetup();
   if (v==="more") renderMore();
   if (v==="history") loadHistory();
+  if (v==="account") renderAccount();
   window.scrollTo(0, v==="chat" ? document.body.scrollHeight : 0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
@@ -734,12 +748,42 @@ window.openDay = async (a, b, day) => {
   el.innerHTML = h + `</div><div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory(${a},${b})">Unterhaltung löschen</button></div>`;
   window.scrollTo(0,0);
 };
+function initials(n){ const p = String(n||"").trim().split(/\s+/).filter(Boolean); return ((p[0]||"?")[0] + (p.length>1 ? p[p.length-1][0] : "")).toUpperCase(); }
+function avatarHtml(acc){ return acc.avatar ? `<span class="avatar" style="background-image:url('/app/api/account/avatar?v=${avatarV}')"></span>` : `<span class="avatar">${esc(initials(acc.name))}</span>`; }
+let avatarV = Date.now();
+function ago2(iso){ if(!iso) return ""; const m=(Date.now()-new Date(iso))/6e4; if(m<5) return "gerade aktiv"; if(m<60) return `vor ${Math.round(m)} Min. aktiv`; const h=m/60; if(h<24) return `vor ${Math.round(h)} Std. aktiv`; return `vor ${Math.round(h/24)} Tagen aktiv`; }
+const DEV_ICON = {iPhone:"📱", iPad:"📱", Mac:"💻", "Windows-PC":"💻", Android:"📱"};
+async function renderAccount(){
+  const el = $("#account");
+  let a; try { a = await api("/app/api/account"); } catch(_){ return; }
+  const since = a.since ? new Date(a.since).toLocaleDateString("de-DE",{month:"long",year:"numeric"}) : "";
+  let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
+    <div class="acc-hero"><label style="cursor:pointer;display:inline-block">${avatarHtml(a)}<input type="file" accept="image/*" class="hidden" onchange="setAvatar(this)"><span class="edit">Bild ändern</span></label>
+    <h2>${esc(a.name)}</h2><div class="muted small">${since?`Mitglied seit ${esc(since)}`:""}</div></div>`;
+  h += `<div class="group"><button class="cell" onclick="renameAccount()"><span class="grow">Name</span><span class="val">${esc(a.name)}</span><span class="chev">›</span></button></div>`;
+  h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
+    <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
+  h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color}">${x.icon}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
+    <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
+  h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-gray">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
+    <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
+  el.innerHTML = h;
+}
+window.renameAccount = async () => { const cur = $("#account h2").textContent; const n = prompt("Dein Name", cur); if (!n || n.trim()===cur) return;
+  try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
+window.setAvatar = async (inp) => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);
+  try { await api("/app/api/account/avatar",{method:"POST", body:fd}); avatarV = Date.now(); toast("Bild gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
+window.revokeDevice = async (id, name) => { if (!confirm(`${name} abmelden?`)) return;
+  try { await post("/app/api/sessions/revoke",{id}); toast("Abgemeldet ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 async function renderMore(){
   const el = $("#more");
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
   const st = me.settings || {};
   const theme = localStorage.getItem("ypa-theme") || "auto";
-  let h = `<div class="sec">Darstellung</div><div class="card">
+  let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
+  let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">YPA-Konto, Geräte, Dienste</div></div><span class="chev">›</span></button></div>` : "";
+  h += `<div class="sec">Darstellung</div><div class="card">
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
     ${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
@@ -754,8 +798,7 @@ async function renderMore(){
   for (const [e, c, title, items] of FEATURES) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
   h += `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
-  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>
-    <p class="foot" style="text-align:center">Your Personal Assistant</p>`;
+  h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
   el.innerHTML = h;
 }
 window.setTab3 = async (t) => {
@@ -772,7 +815,7 @@ async function start(){
   try { const me = await api("/app/api/me"); applyTab3((me.settings||{}).tab3 || "light"); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   const v = (location.hash||"").slice(1);
-  show(["today","chat","history","light","todos","setup","more"].includes(v) ? v : "today");
+  show(["today","chat","history","light","todos","setup","more","account"].includes(v) ? v : "today");
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });

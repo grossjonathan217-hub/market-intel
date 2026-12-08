@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import io
 import logging
 import os
 import re
@@ -455,6 +456,89 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         resp = JSONResponse({"ok": True})
         resp.delete_cookie(COOKIE, path="/app")
         return resp
+
+    # Konto (wie Apple-Account): Name, Bild, Geräte, verbundene Dienste
+    def avatar_path() -> str:
+        return os.path.join(svc.settings.data_dir, "app_avatar.jpg")
+
+    def device_name(ua: str) -> str:
+        ua = ua or ""
+        for key, name in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac"),
+                          ("Windows", "Windows-PC"), ("Linux", "Linux")):
+            if key in ua:
+                return name
+        return "Gerät"
+
+    @app.get("/app/api/account")
+    async def account(request: Request):
+        uid = user_of(request)
+        me_hash = _h(request.cookies.get(COOKIE, ""))
+        user = svc.store.query("SELECT name, created FROM app_users WHERE id = ?", (uid,))
+        name = (user[0]["name"] if user else None) or "Ich"
+        sessions = [{"id": r["token_hash"][:12], "device": device_name(r["device"]), "created": r["created"],
+                     "last_seen": r["last_seen"], "current": r["token_hash"] == me_hash}
+                    for r in svc.store.query("SELECT * FROM app_sessions WHERE user_id = ? ORDER BY last_seen DESC",
+                                             (uid,))]
+        services = [
+            {"name": "Telegram", "icon": "✈️", "color": "blue", "ok": getattr(svc.wa, "owner_chat_id", None) is not None},
+            {"name": "Google Mail", "icon": "✉️", "color": "red", "ok": svc.gmail.configured,
+             "detail": svc.gmail.user if svc.gmail.configured else ""},
+            {"name": "iCloud-Kalender", "icon": "📅", "color": "gray", "ok": svc.calendar.configured},
+            {"name": "WebUntis", "icon": "🏫", "color": "orange", "ok": svc.untis.configured},
+            {"name": "Govee-Licht", "icon": "💡", "color": "yellow", "ok": svc.govee.configured},
+        ]
+        stats = {
+            "messages": svc.store.query("SELECT COUNT(*) AS n FROM messages")[0]["n"],
+            "todos_done": svc.store.query("SELECT COUNT(*) AS n FROM todos WHERE done = 1")[0]["n"],
+            "memories": len(svc.store.memories()),
+        }
+        return {"name": name, "since": user[0]["created"] if user else None, "avatar": os.path.exists(avatar_path()),
+                "sessions": sessions, "services": services, "stats": stats}
+
+    @app.post("/app/api/account")
+    async def account_update(request: Request):
+        uid = user_of(request)
+        data = await request.json()
+        name = str(data.get("name") or "").strip()[:60]
+        if not name:
+            raise HTTPException(400, "Bitte einen Namen eingeben")
+        svc.store.execute("UPDATE app_users SET name = ? WHERE id = ?", (name, uid))
+        return {"ok": True, "name": name}
+
+    @app.get("/app/api/account/avatar")
+    async def avatar_get(request: Request):
+        user_of(request)
+        if not os.path.exists(avatar_path()):
+            raise HTTPException(404)
+        return FileResponse(avatar_path(), media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+    @app.post("/app/api/account/avatar")
+    async def avatar_set(request: Request):
+        user_of(request)
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not hasattr(up, "read"):
+            raise HTTPException(400, "Kein Bild")
+        data = await up.read()
+        try:
+            from PIL import Image, ImageOps
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+            side = min(img.size)
+            img = img.crop(((img.width - side) // 2, (img.height - side) // 2,
+                            (img.width + side) // 2, (img.height + side) // 2)).resize((320, 320))
+            img.save(avatar_path(), "JPEG", quality=88)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(400, f"Bild konnte nicht gelesen werden: {e}") from e
+        return {"ok": True}
+
+    @app.post("/app/api/sessions/revoke")
+    async def revoke(request: Request):
+        uid = user_of(request)
+        sid = str((await request.json()).get("id") or "")
+        if len(sid) < 8:
+            raise HTTPException(400, "Unbekanntes Gerät")
+        svc.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND substr(token_hash, 1, 12) = ?", (uid, sid))
+        return {"ok": True}
 
     @app.get("/app/api/me")
     async def me(request: Request):
