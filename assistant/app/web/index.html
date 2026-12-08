@@ -527,8 +527,19 @@ input.addEventListener("input", () => {
   const has = input.value.trim().length > 0;
   $("#btn-send").classList.toggle("hidden", !has); $("#btn-mic").classList.toggle("hidden", has);
 });
-input.addEventListener("focus", () => { clearTimeout(input._kb); document.body.classList.add("kb"); });
-input.addEventListener("blur", () => { input._kb = setTimeout(() => document.body.classList.remove("kb"), 150); });
+/* Tastatur: Tab-Leiste ausblenden – bei JEDEM Eingabefeld. Nach dem Schließen lässt iOS die Seite manchmal
+   verschoben (Leiste steht zu hoch) → Ansicht zurücksetzen. */
+let kbTimer = null;
+const isField = (el) => el && el.matches && el.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea");
+function kbReset(){
+  document.body.classList.remove("kb");
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  window.scrollTo(0, Math.min(window.scrollY, max));
+}
+document.addEventListener("focusin", e => { if (isField(e.target)) { clearTimeout(kbTimer); document.body.classList.add("kb"); } });
+document.addEventListener("focusout", e => { if (isField(e.target)) { clearTimeout(kbTimer); kbTimer = setTimeout(kbReset, 150); } });
+if (window.visualViewport) visualViewport.addEventListener("resize", () => {
+  if (visualViewport.height >= window.innerHeight - 1 && !isField(document.activeElement)) kbReset(); });
 $("#btn-send").addEventListener("pointerdown", e => e.preventDefault());  // Tastatur bleibt beim Senden offen
 $("#btn-send").onclick = () => { const t = input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t); };
 input.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#btn-send").click(); } });
