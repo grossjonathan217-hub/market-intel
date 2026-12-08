@@ -144,6 +144,47 @@ class TeeMessenger:
 
 
 _vapid: webpush.Vapid | None = None
+# App-Symbole der verbundenen Dienste: App-Store-ID oder Suchbegriff (+ Wort, das im App-Namen vorkommen muss)
+LOGO_APPS = {"telegram": ("686449807", None, None), "gmail": ("422689480", None, None),
+             "icloud": ("1108185179", None, None), "untis": (None, "Untis Mobile", "untis"),
+             "govee": (None, "Govee Home", "govee")}
+_logo_fail: dict[str, float] = {}
+
+
+async def fetch_logo(svc: Services, key: str) -> str | None:
+    d = os.path.join(svc.settings.data_dir, "logos")
+    path = os.path.join(d, f"{key}.png")
+    if os.path.exists(path):
+        return path
+    now = svc.now().timestamp()
+    if now - _logo_fail.get(key, 0) < 3600:  # nach einem Fehlschlag höchstens 1× pro Stunde neu versuchen
+        return None
+    app_id, term, must = LOGO_APPS[key]
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as c:
+            if app_id:
+                r = await c.get("https://itunes.apple.com/lookup", params={"id": app_id, "country": "de"})
+            else:
+                r = await c.get("https://itunes.apple.com/search",
+                                params={"term": term, "entity": "software", "country": "de", "limit": 10})
+            results = r.json().get("results", [])
+            hit = next((x for x in results if not must or must in x.get("trackName", "").lower()), None)
+            url = hit and (hit.get("artworkUrl512") or hit.get("artworkUrl100"))
+            if not url:
+                raise ValueError("kein App-Symbol gefunden")
+            url = re.sub(r"/[^/]+$", "/120x120bb.png", url)
+            img = await c.get(url)
+            img.raise_for_status()
+        os.makedirs(d, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(img.content)
+        return path
+    except Exception:  # noqa: BLE001
+        log.warning("App-Symbol %s nicht ladbar", key, exc_info=True)
+        _logo_fail[key] = now
+        return None
+
+
 _client: httpx.AsyncClient | None = None
 
 
@@ -428,6 +469,16 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
 
     @app.get("/app/icon-{size}.png", include_in_schema=False)
+    @app.get("/app/logo/{key}.png", include_in_schema=False)
+    async def service_logo(key: str):
+        """Echtes App-Symbol eines verbundenen Dienstes (einmal aus dem App Store geholt, dann gespeichert)."""
+        if key not in LOGO_APPS:
+            raise HTTPException(404)
+        path = await fetch_logo(svc, key)
+        if not path:
+            raise HTTPException(404)
+        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
     @app.get("/app/ypa-{size}.png", include_in_schema=False)
     async def app_icon(size: int):
         if size not in (180, 192, 512):
@@ -542,8 +593,8 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             {"name": "Google Mail", "icon": "gmail", "color": "white", "ok": svc.gmail.configured,
              "detail": svc.gmail.user if svc.gmail.configured else ""},
             {"name": "iCloud-Kalender", "icon": "icloud", "color": "white", "ok": svc.calendar.configured},
-            {"name": "WebUntis", "icon": "", "color": "", "ok": svc.untis.configured},
-            {"name": "Govee-Licht", "icon": "", "color": "", "ok": svc.govee.configured},
+            {"name": "WebUntis", "icon": "untis", "color": "white", "ok": svc.untis.configured},
+            {"name": "Govee-Licht", "icon": "govee", "color": "white", "ok": svc.govee.configured},
         ]
         stats = {
             "messages": svc.store.query("SELECT COUNT(*) AS n FROM messages")[0]["n"],

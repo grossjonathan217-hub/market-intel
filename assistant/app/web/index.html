@@ -169,7 +169,7 @@ body.kb #ctx{bottom:56px}
 .stats div{padding:12px 4px}
 .stats b{display:block;font-size:22px}
 .stats span{font-size:12px;color:var(--muted)}
-.b-tg{background:#26a5e4}.b-white{background:#fff}
+.b-tg{background:#26a5e4}.b-white{background:#fff}.badge.logo{overflow:hidden}.badge.logo img{width:100%;height:100%;display:block}
 .badge svg{width:19px;height:19px}.b-white svg{width:22px;height:22px}
 /* Eingabe-Blatt (wie iOS) */
 .sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;animation:fade .2s}
@@ -837,18 +837,19 @@ async function renderAccount(){
   window._acc = a;
   h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
-  h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic">${LOGOS[x.icon]?`<span class="badge b-${x.color}">${LOGOS[x.icon]}</span>`:`<span class="badge" style="background:none"></span>`}<div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
+  h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color} logo" data-k="${x.icon}"><img src="/app/logo/${x.icon}.png" alt="" onerror="logoFallback(this)"></span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
   h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-gray">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
     <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   el.innerHTML = h;
 }
+window.logoFallback = (img) => { const b = img.parentNode; b.innerHTML = LOGOS[b.dataset.k] || ""; if (!LOGOS[b.dataset.k]) b.style.background = "none"; };
 const LOGOS = {
   telegram: '<svg viewBox="0 0 24 24"><path fill="#26A5E4" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
   gmail: '<svg viewBox="0 0 24 24"><path fill="#EA4335" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></svg>',
   icloud: '<svg viewBox="0 0 24 24"><path fill="#3693F3" d="M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z"/></svg>',
-};  // Logos: Simple Icons (CC0); Marken gehören den jeweiligen Inhabern
+};  // Ersatz, falls das echte App-Symbol nicht geladen werden kann. Logos: Simple Icons (CC0); Marken gehören den jeweiligen Inhabern
 function sheet(title, body, onsave){
   const bg = document.createElement("div"); bg.className = "sheet-bg";
   bg.innerHTML = `<form class="sheet"><div class="bar"><button type="button" data-x>Abbrechen</button><b>${title}</b><button type="submit"><b>Sichern</b></button></div>${body}<p class="foot" data-msg></p></form>`;
