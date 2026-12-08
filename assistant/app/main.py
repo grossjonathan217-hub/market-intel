@@ -11,8 +11,8 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from . import (agent, alarm, errors, files, homework, improve, webapp, kitchen, lights, live, reminders, screentime, smart,
-               voice)
+from . import (agent, alarm, errors, files, homework, improve, kitchen, lights, live, load, reminders, screentime,
+               smart, voice, webapp)
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -100,7 +100,9 @@ def speakable(text: str) -> str:
 
 
 MAX_BODY = 21_000_000
-MAX_QUEUE = 4                                 # so viele App-Nachrichten dürfen auf die KI warten
+MAX_QUEUE = 4                                 # ab so vielen wartenden App-Nachrichten wird im Hintergrund beantwortet
+QUEUED_NOTE = ("🕐 Gerade ist viel los. Deine Nachricht ist gespeichert – die Antwort kommt automatisch hier in den "
+               "Chat (mit Mitteilung). Du musst nichts nochmal schicken.")
 LIMITS = {"ki": (20, 60), "api": (240, 60)}   # (Anfragen, Sekunden) pro Gerät
 
 
@@ -181,7 +183,8 @@ class Assistant:
             if quick:
                 return quick
         try:
-            history = svc.store.history(30)
+            # Nutzerkonten: etwas kürzerer Gesprächsverlauf (alles bleibt gespeichert, Gemerktes kommt immer mit)
+            history = svc.store.history(20 if svc.guest else 30)
             if attachments:
                 reply = await svc.llm.chat(history, text or "", now, attachments)
             else:
@@ -265,9 +268,13 @@ class Assistant:
                 await voice.send_spoken(svc, reply)
 
     async def app_message(self, text: str, data: bytes | None, mime: str | None, name: str | None,
-                          voice: bool, context: str = "") -> dict:
+                          voice: bool, context: str = "", force: bool = False) -> dict:
         """Nachricht aus der Web-App (Text, Sprachaufnahme, Foto oder Datei). Antwort kommt direkt zurück."""
         svc = self.svc
+        if self.waiting >= MAX_QUEUE and not force:
+            # Schon viele Nachrichten in der Warteschlange: nichts wegwerfen, sondern später beantworten
+            asyncio.create_task(self._answer_later(text, data, mime, name, voice, context))
+            return {"reply": "", "queued": True, "buttons": [], "notice": QUEUED_NOTE}
         attachments: list[dict] = []
         label = None
         if data is not None and voice:
@@ -299,9 +306,6 @@ class Assistant:
             file_note = f"\n[[file:{url}|{name or 'datei'}]]"
         else:
             file_note = ""
-        if self.waiting >= MAX_QUEUE:  # schon viele Nachrichten in der Warteschlange → nicht weiter stauen
-            return {"reply": "⏳ Ich arbeite gerade noch an deinen letzten Nachrichten – schick das gleich nochmal.",
-                    "buttons": []}
         self.waiting += 1
         try:
             await self.lock.acquire()
@@ -353,6 +357,14 @@ class Assistant:
                 reply = reply[:m.start()].rstrip()
             svc.store.add_message("model", reply)
         return speakable(reply)
+
+    async def _answer_later(self, text, data, mime, name, voice, context) -> None:
+        try:
+            res = await self.app_message(text, data, mime, name, voice, context, force=True)
+            if res.get("reply"):
+                await webapp.push_all(self.svc, res["reply"])
+        except Exception:  # noqa: BLE001
+            log.exception("Nachgereichte Antwort fehlgeschlagen")
 
     async def retry_later(self, text: str, was_voice: bool, delays=(60, 120, 300)) -> None:
         """Wenn Google überlastet war: später automatisch nochmal versuchen und dann antworten."""
@@ -537,7 +549,10 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             if not limiter.allow(f"{kind}:{ip}", *LIMITS[kind]):
                 return JSONResponse({"detail": "Zu viele Anfragen – bitte kurz warten."}, status_code=429,
                                     headers={"Retry-After": "30"})
-        return await call_next(request)
+        resp = await call_next(request)
+        if path.startswith("/app/api/"):
+            resp.headers["X-YPA-Load"] = load.level()  # die App zeigt dann „Server gerade ausgelastet“
+        return resp
 
     @app.get("/health")
     async def health():
@@ -740,8 +755,10 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         return await focus_switch_times(svc)
 
     def make_llm(gsvc: Services):
+        # Nutzerkonten: immer das schnelle, sparsame Modell (auch für Hintergrund-Aufgaben)
+        pro = svc.settings.gemini_model if gsvc.guest else svc.settings.gemini_pro_model
         llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(gsvc),
-                     tts_model=svc.settings.gemini_tts_model, pro_model=svc.settings.gemini_pro_model)
+                     tts_model=svc.settings.gemini_tts_model, pro_model=pro)
         llm.image_model = svc.settings.gemini_image_model
         return llm
 

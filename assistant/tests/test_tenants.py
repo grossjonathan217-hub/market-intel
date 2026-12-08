@@ -269,3 +269,69 @@ def test_limit_errors_and_onboarding(svc, settings, monkeypatch):
     link = "https://www.icloud.com/shortcuts/" + "a" * 32
     assert owner.post("/app/api/admin/settings", json={"templates": {"wecker": link}}).json()["ok"]
     assert a.get("/app/api/setup").json()["templates"]["wecker"] == link
+
+
+
+def test_overload_warns_and_loses_nothing(svc, settings, monkeypatch):
+    import asyncio
+    from app import load, main
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Anna")
+    gsvc, gasst = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
+    assert gsvc.llm.pro_model == settings.gemini_model                    # Nutzer: immer das sparsame Modell
+    assert svc.llm is None or svc.llm.pro_model == settings.gemini_pro_model
+
+    # Warnung: Header an jeder App-Antwort
+    monkeypatch.setattr(load, "cpu_ratio", lambda: 2.0)
+    assert g.get("/app/api/me").headers["X-YPA-Load"] == "busy"
+    monkeypatch.setattr(load, "cpu_ratio", lambda: 0.0)
+    monkeypatch.setattr(load, "_ai_busy_at", 0.0)
+    assert g.get("/app/api/me").headers["X-YPA-Load"] == "ok"
+
+    # Nutzer-Plätze belegt → Nachricht wird angenommen und später beantwortet, nicht verworfen
+    started = []
+
+    async def fake_app_message(text, data, mime, name, voice, context="", force=False):
+        started.append(text)
+        return {"reply": "ok", "buttons": []}
+    monkeypatch.setattr(gasst, "app_message", fake_app_message)
+    monkeypatch.setattr(load, "WAIT_INLINE", 0.05)
+    monkeypatch.setattr(load, "gate", load.GuestGate(slots=0))
+    r = g.post("/app/api/chat", data={"text": "Bist du da?"}).json()
+    assert r["queued"] and "gespeichert" in r["notice"] and r["reply"] == ""
+
+    # Warteschlange voll (auch beim Besitzer): im Hintergrund beantworten statt „nochmal schicken“
+    asst = main.Assistant(svc)
+    asst.waiting = main.MAX_QUEUE
+    done = []
+
+    async def run():
+        async def handle(text, attachments=None):
+            done.append(text)
+            return "Antwort"
+        asst.handle = handle
+        res = await asst.app_message("Hallo", None, None, None, False)
+        assert res["queued"]
+        asst.waiting = 0
+        for _ in range(50):
+            if done:
+                break
+            await asyncio.sleep(0.01)
+    asyncio.run(run())
+    assert done == ["Hallo"]
+    assert any(m["text"] == "Hallo" for m in svc.store.history(10))
+
+
+def test_guest_gate():
+    import asyncio
+    from app.load import GuestGate
+
+    async def run():
+        gate = GuestGate(slots=1)
+        assert await gate.acquire(0.1)
+        assert not await gate.acquire(0.05)   # voll
+        gate.release()
+        assert await gate.acquire(0.1)
+        gate.release()
+        assert gate.waiting == 0 and gate.active == 0
+    asyncio.run(run())

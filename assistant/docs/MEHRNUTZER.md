@@ -102,6 +102,25 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   - eine Abschlussnachricht beim Erreichen des Limits.
 - To-dos, Erinnerungen und Notizen in der App zählen nicht zum Limit.
 
+## Überlastung
+
+- **Warnung:** Jede App-Antwort trägt den Header `X-YPA-Load` (`ok`, `busy` oder
+  `hoch`). Er berechnet sich aus CPU-Last, Warteschlange und
+  Google-Überlastung (429/5xx in den letzten 3 Minuten). Ist er nicht `ok`,
+  zeigt die App oben einen orangen Hinweis.
+- **Vorrang für den Besitzer:** Nutzerkonten teilen sich 2 KI-Plätze
+  (`load.GuestGate`). Der Besitzer muss nie auf einen Platz warten.
+- **Nichts geht verloren:** Ist 20 Sekunden lang kein Platz frei (oder die
+  Warteschlange voll, auch beim Besitzer), wird die Nachricht angenommen und im
+  Hintergrund beantwortet. Die Antwort kommt mit Mitteilung in den Chat, man
+  muss nichts nochmal schicken.
+- **Sparsam für Nutzerkonten** (es werden nur Rechenaufwand und KI-Aufrufe
+  gespart, gespeichert wird alles):
+  - immer das schnelle Modell, auch für Hintergrund-Aufgaben;
+  - 20 statt 30 letzte Nachrichten als Gesprächskontext, Gemerktes kommt immer mit;
+  - E-Mail-Sortierung alle 30 statt 10 Minuten;
+  - bei Überlastung keine zweite Prüf-Anfrage (Selbstkontrolle).
+
 ## Automatische Einrichtung
 
 - Wecker, Bildschirmzeit und Siri sind von Anfang an an. Der eigene Link

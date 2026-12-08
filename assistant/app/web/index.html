@@ -30,6 +30,8 @@ a{color:var(--accent);text-decoration:none}
 header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 26px) 20px 10px;background:var(--bg)}
 .offline-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);font-size:13px}
 body.offline .offline-bar{display:block}
+.busy-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,#ff9500 18%,transparent);color:#c76a00;font-size:13px}
+body.busy:not(.offline) .busy-bar{display:block}
 .msg.pending{opacity:.6}
 header .left{display:flex;align-items:center;gap:10px;min-width:0}
 header .top{display:flex;align-items:center;justify-content:space-between}
@@ -214,7 +216,7 @@ a.cell{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
-<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div></header>
+<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar">⚡ Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -328,6 +330,7 @@ async function api(path, opts={}){
   try { r = await fetch(path, {credentials:"same-origin", ...opts}); }
   catch(_){ setOffline(true); throw new Error("offline"); }
   setOffline(r.headers.get("X-Offline") === "1");
+  const ld = r.headers.get("X-YPA-Load"); if (ld) document.body.classList.toggle("busy", ld !== "ok");
   if (r.status === 401){ showLogin(); throw new Error("login"); }
   let data = null; try { data = await r.json(); } catch(_) {}
   if (r.status >= 500 && r.headers.get("X-Offline") !== "1") throw new Error("Es gab einen Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.");
@@ -585,7 +588,7 @@ function addMsg(m){
   if (!lastTs || ts - lastTs > 30*60*1000){ const t=document.createElement("div"); t.className="ts"; t.textContent=fmtTs(m.ts); box.appendChild(t); }
   lastTs = ts;
   const div = document.createElement("div");
-  div.className = "msg " + (m.role==="user"?"user":"model");
+  div.className = "msg " + (m.role==="user"?"user":"model") + (m.pending?" pending":"");
   div.innerHTML = md(m.text);
   box.appendChild(div);
 }
@@ -594,7 +597,9 @@ async function loadMessages(initial){
     const r = await api(`/app/api/messages?after=${initial?0:lastId}&limit=80`);
     if (initial){ $("#msgs").innerHTML=""; lastTs=null; }
     const atBottom = initial || (window.innerHeight + window.scrollY >= document.body.scrollHeight - 80);
-    for (const m of r.messages){ if (initial || m.id > lastId) addMsg(m); lastId = Math.max(lastId, m.id); }
+    const fresh = r.messages.filter(m => initial || m.id > lastId);
+    if (fresh.length) document.querySelectorAll("#msgs .msg.pending").forEach(el => el.remove());  // Platzhalter weg, echte Nachrichten sind da
+    for (const m of fresh){ addMsg(m); lastId = Math.max(lastId, m.id); }
     if (r.messages.length && atBottom) window.scrollTo(0, document.body.scrollHeight);
   } catch(_){}
 }
@@ -618,6 +623,10 @@ async function sendChat(text, file, voice){
   try {
     const r = await api("/app/api/chat", {method:"POST", body:fd});
     await loadMessages(true);
+    if (r.queued){  // Server ausgelastet: Nachricht ist gespeichert, Antwort kommt per Abfrage + Mitteilung
+      if (text) addMsg({role:"user", text, ts:new Date().toISOString(), pending:true});
+      if (r.notice) addMsg({role:"model", text:r.notice, ts:new Date().toISOString(), pending:true});
+    }
     if (r.buttons && r.buttons.length) $("#chips").innerHTML = r.buttons.map(b=>`<button class="chip" onclick="quick(this.textContent)">${esc(b)}</button>`).join("");
   } catch(e){
     if (e.message==="offline" && text && !file && !voice){

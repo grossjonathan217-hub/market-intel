@@ -287,7 +287,7 @@ async def today_data(svc: Services) -> dict:
                         "reason": nxt[1].get("reason", "")} if nxt else None
     except Exception:  # noqa: BLE001
         out["alarm"] = None
-    out["mails"] = important_mails(svc)
+    out["mails"] = important_mails(svc, 1800 if svc.guest else 600)  # Nutzerkonten seltener neu sortieren
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
     return out
@@ -1163,7 +1163,20 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return {"reply": f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "
                              "deine To-dos, Erinnerungen und Notizen funktionieren natürlich trotzdem.",
                     "buttons": [], "limit": u}
-        res = await assistant.app_message(text, data, mime, name, voice, context)
+        if svc.guest:  # Nutzerkonten teilen sich wenige KI-Plätze – der Besitzer hat immer Vorrang
+            from . import load
+            if not await load.gate.acquire(load.WAIT_INLINE):
+                asyncio.create_task(answer_later(svc, assistant, text, data, mime, name, voice, context))
+                return {"reply": "", "queued": True, "buttons": [],
+                        "notice": "🕐 Der Server ist gerade stark ausgelastet. Deine Nachricht ist gespeichert – die "
+                                  "Antwort kommt automatisch hier in den Chat (mit Mitteilung). Du musst nichts "
+                                  "nochmal schicken.", "limit": tenants.usage(svc) if tenants else None}
+            try:
+                res = await assistant.app_message(text, data, mime, name, voice, context)
+            finally:
+                load.gate.release()
+        else:
+            res = await assistant.app_message(text, data, mime, name, voice, context)
         if svc.guest and tenants is not None:
             note = tenants.limit_notice(svc)
             if note and isinstance(res, dict) and res.get("reply"):
@@ -1173,6 +1186,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if isinstance(res, dict):
                 res["limit"] = tenants.usage(svc)
         return res
+
+    async def answer_later(svc: Services, assistant, text, data, mime, name, voice, context) -> None:
+        """Warteschlange bei Überlastung: Nachricht geht nicht verloren, die Antwort kommt nach (mit Push)."""
+        from . import load
+        await load.gate.acquire(None)
+        try:
+            res = await assistant.app_message(text, data, mime, name, voice, context)
+            reply = res.get("reply") if isinstance(res, dict) else None
+            if reply:
+                asyncio.create_task(push_all(svc, reply))
+        except Exception:  # noqa: BLE001
+            log.exception("Nachgereichte Antwort fehlgeschlagen")
+            from .errors import FRIENDLY
+            if text:
+                svc.store.add_message("user", text)
+            svc.store.add_message("model", FRIENDLY)
+        finally:
+            load.gate.release()
 
     @app.get("/app/files/{fid}/{name}")
     async def app_file(request: Request, fid: str, name: str):

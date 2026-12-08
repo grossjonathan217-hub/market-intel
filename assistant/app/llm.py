@@ -366,6 +366,9 @@ class Gemini:
                 if r2.status_code < 400:
                     log.warning("Gemini %s nicht verfügbar (%s) – Antwort kam von %s", model, r.status_code, fb)
                     return r2.json()
+        if r.status_code == 429 or r.status_code in RETRY_STATUS:
+            from . import load
+            load.mark_ai_busy()
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
         if r.status_code in RETRY_STATUS:
@@ -554,6 +557,9 @@ class Gemini:
         """Zweiter Blick auf Antworten mit Fakten/Zahlen/Terminen, bevor sie rausgehen."""
         svc = self.tools.svc
         if not svc.store.get("self_check", True) or len(answer) < 40:
+            return answer
+        from . import load
+        if getattr(svc, "guest", False) and load.busy():  # bei Überlastung: Nutzerkonten ohne zweite Prüf-Anfrage
             return answer
         names = {n for n, _ in used}
         mathy = re.search(r"\d\s*[-+*/^=:×]\s*\d|prozent|%|wurzel|rechne", message or "", re.I)
