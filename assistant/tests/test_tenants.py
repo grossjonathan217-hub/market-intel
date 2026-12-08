@@ -347,5 +347,5 @@ def test_siri_text_in_header(svc, settings, monkeypatch):
         return "ok"
     monkeypatch.setattr(main.Assistant, "ask", ask)
     r = owner.post("/api/ask", params={"token": settings.focus_token},
-                   headers={"text": "Was hab ich morgen? Grüße".encode().decode("latin-1")}, json={})
+                   headers={"text": "Was hab ich morgen? Grüße".encode()}, json={})
     assert r.status_code == 200 and asked == ["Was hab ich morgen? Grüße"]
