@@ -479,10 +479,27 @@ function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); cons
   const diff=Math.round((d-t)/864e5); return diff===0?"heute":diff===1?"morgen":diff<0?"überfällig":`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`; }
 
 const cell = (badge, color, main, val="", sub="") => `<div class="cell ic"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}</div>`;
-async function loadToday(){
+/* „Heute“: sofort den letzten Stand zeigen, dann (parallel) frisch laden – schnell und ohne Mehrlast */
+const TODAY_KEY = "ypa-today";
+async function loadToday(fresh){
   const el = $("#today");
-  if (!el.innerHTML) el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
-  let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(TODAY_KEY) || "null"); } catch(_){}
+  if (!el.innerHTML){
+    if (cached) await renderToday(cached.d, cached.td);
+    else el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
+  }
+  let d, td;
+  try {
+    [d, td] = await Promise.all([api("/app/api/today" + (fresh ? "?fresh=1" : "")), api("/app/api/todos").catch(() => ({today:[]}))]);
+  } catch(e){
+    if (e.message !== "login" && !cached) el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`;
+    return;
+  }
+  try { localStorage.setItem(TODAY_KEY, JSON.stringify({d, td})); } catch(_){}
+  if (current === "today") await renderToday(d, td);
+}
+async function renderToday(d, td){
+  const el = $("#today");
   let h = "";
   if (isGuest){ await checkPush();
     const steps = [["🔔","Mitteilungen einschalten", pushOn], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter")], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker")]];
@@ -492,7 +509,7 @@ async function loadToday(){
   }
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
-  let td = {today:[]}; try { td = await api("/app/api/todos"); } catch(_){}
+  td = td || {today:[]};
   const open = td.today.filter(t=>!t.done).length;
   const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
   if (isGuest) h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
@@ -1252,10 +1269,10 @@ window.setTab3 = async (t) => {
 };
 window.setNotify = async (v) => { try { await post("/app/api/settings",{notify_via:v}); toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
 window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try { const r = await api("/app/api/status"); $("#status").innerHTML = md(r.text); } catch(e){ $("#status").textContent = e.message; } };
-window.logout = async () => { await post("/app/api/logout"); try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
+window.logout = async () => { await post("/app/api/logout"); localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
 
 /* --- Start --- */
-async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; }
+async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
@@ -1266,6 +1283,12 @@ async function start(){
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
+// Nach unten ziehen (ganz oben auf „Heute“) = frisch von Kalender/Untis laden
+(() => { let y0 = null;
+  window.addEventListener("touchstart", e => { y0 = (current==="today" && window.scrollY <= 0) ? e.touches[0].clientY : null; }, {passive:true});
+  window.addEventListener("touchend", e => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
+    if (dy > 90){ toast("Aktualisiere …"); loadToday(true).then(() => toast("Aktuell ✓")); } }, {passive:true});
+})();
 const VIEWS = ["today","chat","history","light","todos","setup","more","account","admin"];
 window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (VIEWS.includes(v) && !(v==="admin" && isGuest) && v!==current && !$("#tabs").classList.contains("hidden")) show(v); });
 start();

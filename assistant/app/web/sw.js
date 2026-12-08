@@ -1,5 +1,5 @@
 // Service Worker: App-Hülle offline bereithalten + Push-Benachrichtigungen anzeigen
-const CACHE = "ypa-v27";
+const CACHE = "ypa-v28";
 const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/ypa-192.png", "/app/ypa-180.png"];
 
 self.addEventListener("install", (e) => {
@@ -37,12 +37,20 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.pathname.startsWith("/app/files/")) return;
-  // App-Hülle und Logos: Netzwerk zuerst (immer neueste Version), offline aus dem Zwischenspeicher
+  // App-Hülle und Logos: sofort aus dem Speicher (schneller Start), im Hintergrund die neueste Version holen
   const cacheIt = SHELL.includes(url.pathname) || url.pathname.startsWith("/app/logo/");
-  e.respondWith(fetch(e.request).then((r) => {
+  const network = fetch(e.request).then((r) => {
     if (r.ok && cacheIt) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return r;
-  }).catch(() => caches.match(e.request).then((hit) => hit || caches.match("/app/"))));
+  });
+  if (cacheIt) {
+    e.respondWith(caches.match(e.request).then((hit) => {
+      if (hit) { e.waitUntil(network.catch(() => {})); return hit; }
+      return network.catch(() => caches.match("/app/"));
+    }));
+    return;
+  }
+  e.respondWith(network.catch(() => caches.match(e.request).then((hit) => hit || caches.match("/app/"))));
 });
 
 self.addEventListener("push", (e) => {

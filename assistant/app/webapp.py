@@ -250,7 +250,23 @@ def _lesson_json(x: dict) -> dict:
             "short": x["subject"], "room": x.get("room", ""), "cancelled": x["cancelled"], "info": x.get("info", "")}
 
 
-async def today_data(svc: Services) -> dict:
+TODAY_TTL = {"lessons": 600, "events": 300}  # Sekunden: so lange gilt der Zwischenstand für „Heute“
+EVENTS_KEY = "today_events_cache"
+
+
+def _fresh_enough(svc: Services, key: str, ttl: int) -> bool:
+    ts = svc.store.get(key)
+    return bool(ts) and (svc.now() - datetime.fromisoformat(ts)).total_seconds() < ttl
+
+
+def calendar_changed(svc: Services) -> None:
+    """Nach Änderungen am Kalender (über den Assistenten) „Heute“ sofort neu laden."""
+    svc.store.set(EVENTS_KEY, None)
+
+
+async def today_data(svc: Services, fresh: bool = False) -> dict:
+    """Überblick für „Heute“. Stundenplan (10 Min.) und Kalender (5 Min.) werden zwischengespeichert – das macht
+    die App schnell und spart Anfragen an Untis/iCloud. fresh=True (nach unten ziehen) lädt alles neu."""
     now = svc.now()
     out: dict = {"now": now.isoformat(timespec="minutes"), "days": []}
     for i, label in ((0, "Heute"), (1, "Morgen")):
@@ -258,7 +274,11 @@ async def today_data(svc: Services) -> dict:
         day = {"label": label, "date": d.isoformat(), "lessons": None, "events": []}
         if svc.untis.configured:
             try:
-                ls = await svc.lessons(d, use_cache=i > 0)
+                ts_key = f"untis_ts:{d.isoformat()}"
+                use_cache = not fresh and (i > 0 or _fresh_enough(svc, ts_key, TODAY_TTL["lessons"]))
+                ls = await svc.lessons(d, use_cache=use_cache)
+                if not use_cache:
+                    svc.store.set(ts_key, now.isoformat())
                 day["lessons"] = [_lesson_json(x) for x in ls or []]
             except Exception:  # noqa: BLE001
                 day["lessons_error"] = True
@@ -266,7 +286,15 @@ async def today_data(svc: Services) -> dict:
     if svc.calendar.configured:
         try:
             start = datetime.combine(now.date(), datetime.min.time(), svc.settings.tz)
-            evs = await svc.calendar.list_events(start, start + timedelta(days=2))
+            cache = svc.store.get(EVENTS_KEY)
+            if (not fresh and cache and cache.get("day") == now.date().isoformat()
+                    and (now - datetime.fromisoformat(cache["ts"])).total_seconds() < TODAY_TTL["events"]):
+                evs = [{**e, "start": datetime.fromisoformat(e["start"])} for e in cache["events"]]
+            else:
+                evs = await svc.calendar.list_events(start, start + timedelta(days=2))
+                svc.store.set(EVENTS_KEY, {"day": now.date().isoformat(), "ts": now.isoformat(), "events": [
+                    {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in e.items()
+                     if k in ("summary", "all_day", "start", "location")} for e in evs]})
             for e in evs:
                 idx = (e["start"].date() - now.date()).days
                 if 0 <= idx < 2:
@@ -1217,9 +1245,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     # Übersicht & Aktionen
     @app.get("/app/api/today")
-    async def today(request: Request):
+    async def today(request: Request, fresh: int = 0):
         _, svc, _ = ctx(request)
-        return await today_data(svc)
+        return await today_data(svc, bool(fresh))
 
     @app.get("/app/api/todos")
     async def todos(request: Request):

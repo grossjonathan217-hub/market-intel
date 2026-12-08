@@ -478,6 +478,9 @@ class ToolRunner:
 
     async def run(self, name: str, args: dict) -> dict:
         fn = getattr(self, f"t_{name}", None)
+        if name in ("add_calendar_event", "update_calendar_event", "delete_calendar_event"):
+            from .webapp import calendar_changed
+            calendar_changed(self.svc)
         if getattr(self.svc, "guest", False):
             from .tenants import guest_denied
             if name in guest_denied(self.svc):

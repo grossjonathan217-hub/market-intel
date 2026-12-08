@@ -158,3 +158,28 @@ def test_service_logo(svc, settings, monkeypatch):
     assert c.get("/app/logo/unbekannt.png").status_code == 404
     webapp._logo_fail["govee"] = svc.now().timestamp()  # kein Netz im Test: Fehlschlag gemerkt → 404
     assert c.get("/app/logo/govee.png").status_code == 404
+
+
+def test_today_is_cached_and_refreshable(svc, settings):
+    import asyncio
+    from datetime import timedelta
+    from app import webapp
+    calls = []
+    orig = svc.calendar.list_events
+
+    async def counting(start, end):
+        calls.append(1)
+        return await orig(start, end)
+    svc.calendar.list_events = counting
+    now = svc.now()
+    asyncio.run(svc.calendar.add_event("Zahnarzt", now + timedelta(hours=2)))
+
+    d1 = asyncio.run(webapp.today_data(svc))
+    d2 = asyncio.run(webapp.today_data(svc))
+    assert len(calls) == 1                                  # zweites Öffnen kommt aus dem Zwischenspeicher
+    assert d1["days"] == d2["days"]
+    asyncio.run(webapp.today_data(svc, fresh=True))         # nach unten ziehen → frisch
+    assert len(calls) == 2
+    webapp.calendar_changed(svc)                            # Assistent hat etwas eingetragen → frisch
+    asyncio.run(webapp.today_data(svc))
+    assert len(calls) == 3
