@@ -195,7 +195,9 @@ import re as _re
 
 from .integrations.govee import COLORS as _COLORS
 
-_LAMP = r"(?:das\s+|die\s+|mein(?:e)?\s+)?(?:licht|lampen?|leds?|led-streifen)"
+_LAMP = r"(?:alle\s+)?(?:das\s+|die\s+|mein(?:e)?\s+)?(?:alle\s+)?(?:licht(?:er)?|lampen?|leds?|led-streifen)"
+_NIGHT = _re.compile(r"^(?:gute\s*nacht|gn8?|n8|nacht|ich\s+(?:geh(?:e)?|gehe\s+jetzt|geh\s+jetzt)\s+(?:jetzt\s+)?schlafen"
+                     r"|ich\s+bin\s+(?:jetzt\s+)?(?:im\s+bett|schlafen))(?:\s+[\U0001F300-\U0001FAFF\u2600-\u27BF]+)*$")
 _POWER = _re.compile(r"^(?:bitte\s+)?(?:mach(?:e)?\s+|schalt(?:e)?\s+)?" + _LAMP + r"\s+(?P<p>an|aus|ein|ab)(?:\s*(?:machen|schalten))?(?:\s+bitte)?$")
 _COLOR = _re.compile(r"^(?:mach(?:e)?\s+)?" + _LAMP + r"\s+(?:auf\s+|in\s+)?(?P<c>[a-zäöüß]+)(?:\s+machen)?$")
 _DIM = _re.compile(r"^(?:mach(?:e)?\s+|stell(?:e)?\s+)?" + _LAMP + r"\s+(?:auf\s+)?(?P<b>\d{1,3})\s*(?:%|prozent)$")
@@ -205,6 +207,8 @@ async def quick_answer(svc: Services, text: str) -> str | None:
     """„Licht an“, „Licht aus“, „Licht blau“, „Licht 30%“ – sofort, ohne KI."""
     t = _re.sub(r"\s+", " ", (text or "").lower().strip().rstrip(".!?")).strip()
     power = brightness = color = None
+    if _NIGHT.match(t):
+        return await goodnight_now(svc)
     if m := _POWER.match(t):
         power = m["p"] in ("an", "ein")
     elif m := _DIM.match(t):
@@ -225,3 +229,25 @@ async def quick_answer(svc: Services, text: str) -> str | None:
         return "💡 Ich finde keine Lampe in deinem Govee-Konto."
     what = (f"auf {brightness} %" if brightness else f"{color}" if color else "an" if power else "aus")
     return f"💡 {', '.join(lamps)}: {what}"
+
+
+async def goodnight_now(svc: Services) -> str:
+    """„Gute Nacht“: alle Lampen sofort aus + Wecker für morgen nennen."""
+    from . import alarm
+    svc.store.set("lights_off_at", None)
+    lines = []
+    if svc.govee.configured:
+        try:
+            lamps = await svc.govee.control(None, False)
+            lines.append("🌙 Gute Nacht! Alle Lichter sind aus" + (f" ({len(lamps)})" if len(lamps) > 1 else "") + ".")
+        except Exception as e:  # noqa: BLE001
+            log.exception("Gute-Nacht-Licht fehlgeschlagen")
+            lines.append(f"🌙 Gute Nacht! (Licht ging nicht aus: {e})")
+    else:
+        lines.append("🌙 Gute Nacht!")
+    try:
+        nxt = await alarm.next_alarm(svc)
+    except Exception:  # noqa: BLE001
+        nxt = None
+    lines.append(f"⏰ Dein Wecker: *{nxt[0]:%H:%M}*" if nxt else "⏰ Morgen ist kein Wecker gestellt.")
+    return "\n".join(lines)
