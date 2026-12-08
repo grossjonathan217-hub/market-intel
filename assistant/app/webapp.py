@@ -597,6 +597,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     def ctx(request: Request):
         """(Nutzer-ID, Dienste seines Tresors, sein Assistent) – nie die eines anderen Nutzers."""
         uid = user_of(request)
+        from .errors import CURRENT_USER
+        CURRENT_USER.set(uid)
         if tenants is None:
             return uid, root, root_assistant
         svc, assistant = tenants.get(uid)
@@ -771,7 +773,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.set("app_settings", {"push": False, "notify_via": "app", "tab3": "todos"})
         svc.store.add_message("model", f"👋 Hallo {name}! Ich bin dein persönlicher Assistent. Dein Konto ist "
                                        "komplett privat – niemand sonst kann deine Nachrichten, To-dos oder "
-                                       "Notizen sehen. Erzähl mir einfach, wobei ich dir helfen kann.")
+                                       "Notizen sehen.\n\n"
+                                       f"ℹ️ Du kannst mir bis zu {tenants.daily_limit()} Nachrichten pro Tag schreiben – "
+                                       "ich sag dir Bescheid, wenn es knapp wird.\n\n"
+                                       "⚙️ Unter *Einrichtung* kannst du Wecker, Wetter, Kalender, E-Mails und "
+                                       "Stundenplan freischalten – vieles geht dort automatisch. Erzähl mir am "
+                                       "besten gleich, wo du wohnst, dann richte ich Wetter und Bahn für dich ein.")
         return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.")
 
     def links(code: str = "") -> dict:
@@ -792,7 +799,19 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def admin(request: Request):
         _, svc, _ = ctx(request)
         owner_only(svc)
-        return {**admin_overview(root), "links": links(),
+        from . import errors as err
+        ov = admin_overview(root)
+        week = (root.now() - timedelta(days=7)).isoformat()
+        errs: dict[int, int] = {}
+        for e in err.recent(root, 200):
+            if (e.get("last") or "") >= week and not e.get("transient"):
+                for k, n in (e.get("users") or {}).items():
+                    errs[int(k)] = errs.get(int(k), 0) + n
+        for u in ov["users"]:
+            u["errors"] = errs.get(u["id"], 0)
+        open_errs = sum(1 for e in err.recent(root, 200) if (e.get("last") or "") >= week and not e.get("transient"))
+        return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
+                "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
 
     @app.post("/app/api/admin/broadcast")
@@ -812,6 +831,47 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             except Exception:  # noqa: BLE001
                 log.exception("Mitteilung an ein Konto fehlgeschlagen")
         return {"ok": True, "sent": n}
+
+    @app.get("/app/api/admin/errors")
+    async def admin_errors(request: Request):
+        """Fehler-Übersicht: wann, wo, bei wem (nur Name). Inhalte sind vorher bereinigt, Nachrichten nie enthalten."""
+        uid, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import errors as err
+        names = {r["id"]: r["name"] for r in root.store.query("SELECT id, name FROM app_users")}
+        out = []
+        for e in err.recent(root, 40):
+            who = [("Du" if int(k) == uid else names.get(int(k), "gelöschtes Konto")) for k in (e.get("users") or {})]
+            out.append({"fp": e["fp"], "first": e.get("first"), "last": e.get("last"), "count": e.get("count", 1),
+                        "where": e.get("where", ""), "type": e.get("type", ""), "msg": e.get("msg", ""),
+                        "users": who, "transient": bool(e.get("transient")), "issue": e.get("issue"),
+                        "reported": e.get("reported")})
+        return {"errors": out, "repo": root.settings.github_repo if root.settings.github_token else ""}
+
+    @app.post("/app/api/admin/settings")
+    async def admin_settings(request: Request):
+        """Tageslimit für Nutzer und Kurzbefehl-Vorlagen (iCloud-Links) einstellen."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        data = await request.json()
+        if "limit" in data:
+            try:
+                n = int(data["limit"])
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Bitte eine Zahl eingeben.") from None
+            if not 10 <= n <= 2000:
+                raise HTTPException(400, "Das Limit muss zwischen 10 und 2000 liegen.")
+            root.store.set("guest_daily_limit", n)
+        if "templates" in data and isinstance(data["templates"], dict):
+            tpl = {}
+            for k in ("wecker", "screen", "siri"):
+                v = str(data["templates"].get(k) or "").strip()
+                if v and not re.match(r"^https://(www\.)?icloud\.com/shortcuts/[0-9a-f]{20,}$", v):
+                    raise HTTPException(400, "Bitte einen iCloud-Kurzbefehl-Link einfügen (https://www.icloud.com/shortcuts/…).")
+                if v:
+                    tpl[k] = v
+            root.store.set("shortcut_templates", tpl)
+        return {"ok": True}
 
     @app.post("/app/api/admin/remove")
     async def admin_remove(request: Request):
@@ -1001,7 +1061,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             st = {**st, "tab3": "todos", "notify_via": "app"}
         from .tenants import enabled
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
-                "features": sorted(enabled(svc)) if svc.guest else []}
+                "features": sorted(enabled(svc)) if svc.guest else [],
+                "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
+                "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
 
     # Chat
     def hidden_sql(svc: Services) -> tuple[str, list]:
@@ -1092,9 +1154,25 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if len(data) > 19_000_000:
                 raise HTTPException(413, "Datei zu groß (max. ca. 19 MB)")
         if tenants is not None and not tenants.allow_message(svc):
-            return {"reply": "⏳ Für heute ist dein Nachrichten-Kontingent aufgebraucht – morgen geht's weiter.",
-                    "buttons": []}
-        return await assistant.app_message(text, data, mime, name, voice, context)
+            u = tenants.usage(svc)
+            reply = (f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "
+                     "deine To-dos, Erinnerungen und Notizen funktionieren natürlich trotzdem.")
+            if text:
+                svc.store.add_message("user", text)
+            svc.store.add_message("model", reply)
+            return {"reply": f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "
+                             "deine To-dos, Erinnerungen und Notizen funktionieren natürlich trotzdem.",
+                    "buttons": [], "limit": u}
+        res = await assistant.app_message(text, data, mime, name, voice, context)
+        if svc.guest and tenants is not None:
+            note = tenants.limit_notice(svc)
+            if note and isinstance(res, dict) and res.get("reply"):
+                res["reply"] += note
+                svc.store.execute("UPDATE messages SET text = text || ? WHERE id = (SELECT MAX(id) FROM messages "
+                                  "WHERE role = 'model')", (note,))
+            if isinstance(res, dict):
+                res["limit"] = tenants.usage(svc)
+        return res
 
     @app.get("/app/files/{fid}/{name}")
     async def app_file(request: Request, fid: str, name: str):
@@ -1153,22 +1231,23 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return await setup_data(svc)
 
     def guest_setup(uid: int, svc: Services) -> dict:
-        from .tenants import FEATURES, SECRET_FIELDS, features
+        from .tenants import DEFAULT_ON, FEATURES, SECRET_FIELDS, enabled, features
         base = (root.settings.base_url or "").rstrip("/")
-        on = features(svc)
+        on, active = features(svc), enabled(svc)
         links = {}
-        if base and any(on.get(k) for k in ("wecker", "screen", "siri")):
+        if base and active & DEFAULT_ON:
             tok = guest_token(root, uid, svc)
             for key, path, extra in (("wecker", "/api/alarm", ""), ("siri", "/api/ask", ""),
                                      ("screen", "/api/screen", "&e=auf&app="), ("screen_zu", "/api/screen", "&e=zu&app=")):
                 links[key] = {"url": f"{base}{path}?token={tok}{extra}",
                               "seen": svc.store.get(f"shortcut_seen:{key.split('_')[0]}")}
-        feats = {k: {"on": bool(on.get(k)), **{f: v for f, v in (on.get(k) or {}).items()
+        feats = {k: {"on": k in active, **{f: v for f, v in (on.get(k) or {}).items()
                                                 if f not in SECRET_FIELDS and isinstance(v, str)}}
                  for k in FEATURES}
         return {"guest": True, "links": links, "features": feats, "checks": [], "focus_times": {},
-                "school_alarm": alarm.prefs(svc) if on.get("wecker") else {},
-                "app_url": f"{base}/app/" if base else None}
+                "school_alarm": alarm.prefs(svc) if "wecker" in active else {},
+                "templates": root.store.get("shortcut_templates") or {},
+                "limit": tenants.usage(svc), "app_url": f"{base}/app/" if base else None}
 
     @app.post("/app/api/features")
     async def feature_set(request: Request):
@@ -1177,16 +1256,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         uid, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Beim Besitzer-Konto werden Dienste auf dem Server eingerichtet.")
-        from .tenants import FEATURES, features, seal
+        from .tenants import DEFAULT_ON, FEATURES, enabled, features, seal
         data = await request.json()
         key = str(data.get("key") or "")
         if key not in FEATURES:
             raise HTTPException(400, "Unbekannte Funktion")
         cur = features(svc)
         if not data.get("on"):
-            cur.pop(key, None)
+            cur[key] = False  # Zugangsdaten sind damit weg
             svc.store.set("features", cur)
-            if not any(cur.get(k) for k in ("wecker", "screen", "siri")):
+            if not enabled(svc) & DEFAULT_ON:
                 root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
                 svc.store.set("shortcut_token", None)
             tenants.reload(tenants.folder_of(uid))
@@ -1230,6 +1309,42 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.set("features", cur)
         tenants.reload(tenants.folder_of(uid))
         return {"ok": True}
+
+    @app.post("/app/api/features/locate")
+    async def feature_locate(request: Request):
+        """GPS (einmalig, auf Knopfdruck) → Wohnort + nächste Haltestelle. Der genaue Standort wird nicht gespeichert."""
+        ctx(request)
+        from . import onboarding
+        data = await request.json()
+        try:
+            lat, lon = float(data.get("lat")), float(data.get("lon"))
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Standort ungültig") from None
+        try:
+            city = await onboarding.reverse_city(lat, lon)
+        except Exception:  # noqa: BLE001
+            log.info("Ort nicht erkannt", exc_info=True)
+            city = ""
+        stop = await onboarding.nearby_stop(root.settings.db_api_base, lat, lon)
+        if not city and not stop:
+            raise HTTPException(400, "Ort konnte nicht erkannt werden – bitte von Hand eintragen.")
+        return {"city": city, "stop": stop}
+
+    @app.get("/app/api/features/schools")
+    async def feature_schools(request: Request, q: str = ""):
+        """Schule bei WebUntis suchen (füllt Server und Schulkennung automatisch aus)."""
+        ctx(request)
+        from . import onboarding
+        q = q.strip()[:80]
+        if len(q) < 3:
+            return {"schools": []}
+        try:
+            return {"schools": await onboarding.untis_schools(q)}
+        except Exception:  # noqa: BLE001
+            log.info("Schulsuche fehlgeschlagen", exc_info=True)
+            raise HTTPException(400, "Die Schulsuche geht gerade nicht – bitte von Hand eintragen.") from None
 
     @app.post("/app/api/features/new-link")
     async def feature_new_link(request: Request):

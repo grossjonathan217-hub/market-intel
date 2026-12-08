@@ -161,23 +161,23 @@ def test_guest_unlocks_own_features(svc, settings, monkeypatch):
     tenants = svc.tenants
     a_uid = a.get("/app/api/me").json()["user_id"]
     asvc, _ = tenants.get(a_uid)
-    assert "set_alarm" in guest_denied(asvc) and "find_connections" not in guest_denied(asvc)
-
-    # Wecker freischalten → eigener Link, funktioniert nur für Anna
-    assert a.post("/app/api/features", json={"key": "wecker", "on": True}).json()["ok"]
+    # Kurzbefehl-Funktionen sind von Anfang an bereit, Wetter erst mit Wohnort
+    assert "set_alarm" not in guest_denied(asvc) and "find_connections" not in guest_denied(asvc)
+    assert "get_weather" in guest_denied(asvc)
     st = a.get("/app/api/setup").json()
     url = st["links"]["wecker"]["url"]
     tok = url.split("token=")[1]
     assert tok != settings.focus_token and st["features"]["wecker"]["on"]
-    asvc, _ = tenants.get(a_uid)
-    assert "set_alarm" not in guest_denied(asvc)
     r = a.get("/api/alarm", params={"token": tok})
     assert r.status_code == 200 and (r.text == "aus" or ":" in r.text)
     # Der Gast-Link öffnet nichts vom Besitzer und keine anderen Funktionen
     for path in ("/api/arrived", "/api/left", "/api/focus", "/api/focus/times", "/anruf"):
         assert a.get(path, params={"token": tok}).status_code == 403, path
-    assert a.get("/api/screen", params={"token": tok, "app": "TikTok"}).status_code == 403  # nicht freigeschaltet
-    assert b.get("/app/api/setup").json()["links"] == {}                                      # Ben hat nichts davon
+    assert a.get("/api/screen", params={"token": tok, "app": "TikTok"}).status_code == 200
+    assert a.post("/app/api/features", json={"key": "screen", "on": False}).json()["ok"]
+    assert a.get("/api/screen", params={"token": tok, "app": "TikTok"}).status_code == 403  # ausgeschaltet
+    assert "set_screen_limit" in guest_denied(tenants.get(a_uid)[0])
+    assert tok not in str(b.get("/app/api/setup").json())                                    # Ben hat seinen eigenen
 
     # Wohnort (Prüfung über die Wetter-Geocodierung)
     async def fake_locate(self, city=None):
@@ -209,5 +209,63 @@ def test_guest_unlocks_own_features(svc, settings, monkeypatch):
     assert not tenants.get(a_uid)[0].gmail.configured
     assert a.post("/app/api/features", json={"key": "wecker", "on": False}).json()["ok"]
     assert a.get("/api/alarm", params={"token": tok}).status_code == 403
+    assert a.post("/app/api/features", json={"key": "siri", "on": False}).json()["ok"]
+    assert a.get("/api/ask", params={"token": tok, "q": "hi"}).status_code == 403
+    assert a.get("/app/api/setup").json()["links"] == {}                   # alle aus → Link gelöscht
+
     # Besitzer kann hier nichts „freischalten“
     assert owner.post("/app/api/features", json={"key": "wecker", "on": True}).status_code == 400
+
+
+def test_limit_errors_and_onboarding(svc, settings, monkeypatch):
+    from app import errors, onboarding
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Anna")
+    me = a.get("/app/api/me").json()
+    assert me["limit"]["limit"] == 150 and owner.get("/app/api/me").json()["limit"] is None
+
+    # Admin stellt das Limit ein; Gast bekommt Hinweise und wird beim Limit gestoppt
+    assert owner.post("/app/api/admin/settings", json={"limit": 5}).status_code == 400
+    assert owner.post("/app/api/admin/settings", json={"limit": 12}).json()["ok"]
+    assert a.post("/app/api/admin/settings", json={"limit": 999}).status_code == 403
+    tenants = svc.tenants
+    gsvc, _ = tenants.get(me["user_id"])
+    gsvc.store.set("daily_msgs", {gsvc.now().date().isoformat(): 12})
+    r = a.post("/app/api/chat", data={"text": "Hallo"}).json()
+    assert "alle 12 Nachrichten" in r["reply"] and r["limit"]["left"] == 0
+    gsvc.store.set("daily_msgs", {gsvc.now().date().isoformat(): 6})
+    assert "Noch 6 von 12" in tenants.limit_notice(gsvc) and tenants.limit_notice(gsvc) == ""
+
+    # Fehler eines Nutzers erscheinen beim Admin mit seinem Namen
+    tok = errors.CURRENT_USER.set(me["user_id"])
+    try:
+        errors.record(svc, "test", RuntimeError("kaputt"))
+    finally:
+        errors.CURRENT_USER.reset(tok)
+    errs = owner.get("/app/api/admin/errors").json()["errors"]
+    assert any(e["users"] == ["Anna"] for e in errs)
+    assert owner.get("/app/api/admin").json()["users"][0]["errors"] >= 1
+    assert a.get("/app/api/admin/errors").status_code == 403
+
+    # Automatische Einrichtung: Standort → Ort + Haltestelle, Schulsuche
+    async def city(lat, lon):
+        return "Köln"
+
+    async def stop(base, lat, lon):
+        return "Köln, Neumarkt"
+
+    async def schools(q):
+        return [{"name": "Gymnasium Musterstadt", "address": "", "server": "nessa.webuntis.com", "school": "gym-m"}]
+    monkeypatch.setattr(onboarding, "reverse_city", city)
+    monkeypatch.setattr(onboarding, "nearby_stop", stop)
+    monkeypatch.setattr(onboarding, "untis_schools", schools)
+    assert a.post("/app/api/features/locate", json={"lat": 50.93, "lon": 6.95}).json() == {
+        "city": "Köln", "stop": "Köln, Neumarkt"}
+    assert a.post("/app/api/features/locate", json={"lat": "x"}).status_code == 400
+    assert a.get("/app/api/features/schools", params={"q": "Muster"}).json()["schools"][0]["server"] == "nessa.webuntis.com"
+
+    # Kurzbefehl-Vorlagen (nur iCloud-Links) kommen beim Nutzer an
+    assert owner.post("/app/api/admin/settings", json={"templates": {"wecker": "https://evil.example/x"}}).status_code == 400
+    link = "https://www.icloud.com/shortcuts/" + "a" * 32
+    assert owner.post("/app/api/admin/settings", json={"templates": {"wecker": link}}).json()["ok"]
+    assert a.get("/app/api/setup").json()["templates"]["wecker"] == link

@@ -9,6 +9,7 @@ Persönliches (Chat-Inhalte, Tokens, E-Mail-Adressen) wird vor dem Melden entfer
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import logging
 import re
@@ -25,6 +26,8 @@ log = logging.getLogger(__name__)
 FIX_NOTE = "Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder."
 FRIENDLY = "⚠️ Es gab einen Fehler – einen Moment, wir arbeiten schon daran. " + FIX_NOTE
 KEY = "error_log"
+# Welches App-Konto gerade bedient wird (nur die Konto-Nummer – für die Admin-Übersicht „Fehler bei Nutzern“)
+CURRENT_USER: contextvars.ContextVar[int | None] = contextvars.ContextVar("ypa_user", default=None)
 MAX_ENTRIES = 200
 MAX_ISSUES_PER_DAY = 5
 LABEL = "auto-fehler"
@@ -83,6 +86,10 @@ def record(svc: Services, where: str, exc: BaseException | None = None, message:
                             "msg": msg, "trace": scrub(trace), "issue": None, "reported": None}
         e["count"] += 1
         e["last"] = now
+        uid = CURRENT_USER.get()
+        if uid is not None:
+            users = e.setdefault("users", {})
+            users[str(uid)] = users.get(str(uid), 0) + 1
         # Überlastung/Ausfall fremder Dienste (429, 5xx) ist kein Programmierfehler
         e["transient"] = etype in TRANSIENT or bool(re.search(r"\b(429|50[0-4])\b", msg))
         data[fp] = e

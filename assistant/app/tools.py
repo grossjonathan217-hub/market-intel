@@ -39,6 +39,7 @@ N = {"type": "number"}
 B = {"type": "boolean"}
 
 SOURCES_KEY = "research_sources"
+GUEST_ONLY = {"set_home_location"}
 
 DECLARATIONS = [
     {"name": "get_calendar_events", "description": "Termine aus dem iCloud-Kalender abrufen (mit ID zum Bearbeiten/"
@@ -145,6 +146,9 @@ DECLARATIONS = [
      "parameters": _obj({"query": {**S, "description": "z. B. 'Julius Caesar'"}}, ["query"])},
     {"name": "get_weather", "description": "Wettervorhersage mit Tipps (Schirm, Jacke …).",
      "parameters": _obj({"city": {**S, "description": "leer = Heimatort"}, "days": {**I, "description": "1-7"}})},
+    {"name": "set_home_location", "description": "Wohnort (und optional nächste Haltestelle) des Nutzers speichern – "
+                                              "für Wetter und Bahnverbindungen. Nutzen, wenn er sagt, wo er wohnt.",
+     "parameters": _obj({"city": S, "stop": {**S, "description": "Haltestelle in der Nähe, optional"}}, ["city"])},
     {"name": "add_countdown", "description": "Countdown anlegen (erscheint im Morgenbrief).",
      "parameters": _obj({"title": S, "date": {**S, "description": "YYYY-MM-DD"}}, ["title", "date"])},
     {"name": "list_countdowns", "description": "Countdowns auflisten (inkl. nächste Ferien)."},
@@ -447,7 +451,7 @@ class ToolRunner:
             from .tenants import guest_denied
             deny = guest_denied(self.svc)
             return [d for d in DECLARATIONS if d["name"] not in deny]
-        return DECLARATIONS
+        return [d for d in DECLARATIONS if d["name"] not in GUEST_ONLY]
 
     async def calendar_names(self) -> list[str]:
         """Kalendernamen aus iCloud, 6 Stunden zwischengespeichert."""
@@ -779,6 +783,20 @@ class ToolRunner:
                     return {"ok": ok, "sent": p["title"], "hinweis": "Bild ist schon im Chat – nicht nochmal "
                                                                      "beschreiben, nur kurz kommentieren."}
         return {"error": f"Kein Bild zu '{query}' gefunden."}
+
+    async def t_set_home_location(self, city: str, stop: str | None = None) -> dict:
+        if not getattr(self.svc, "guest", False):
+            return {"error": "Beim Besitzer steht der Heimatort in der Server-Einrichtung (HOME_CITY)."}
+        loc = await self.svc.weather.locate(city)
+        f = self.svc.store.get("features") or {}
+        f["wetter"] = {"since": self.svc.now().isoformat(timespec="minutes"), "city": loc.get("name") or city,
+                       "stop": (stop or "").strip()[:120]}
+        self.svc.store.set("features", f)
+        self.svc.weather.city = f["wetter"]["city"]
+        for k, v in (("home_city", f["wetter"]["city"]), ("home_stop", f["wetter"]["stop"])):
+            object.__setattr__(self.svc.settings, k, v)
+        return {"ok": True, "city": f["wetter"]["city"], "stop": f["wetter"]["stop"],
+                "hinweis": "Gespeichert – Wetter und Bahnverbindungen gehen jetzt ab dort."}
 
     async def t_get_weather(self, city: str | None = None, days: int = 3) -> dict:
         if not city and not self.svc.weather.configured:

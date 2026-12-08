@@ -90,6 +90,35 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 - Persönliche Einstellungen des Besitzers erben Gäste nicht, also weder
   Haltestellen noch Telegram- oder WhatsApp-Daten.
 
+## Tageslimit
+
+- Nutzer können den Chat genauso verwenden wie der Besitzer. Für sie gilt aber
+  ein Tageslimit für Chat-Nachrichten, das der Admin einstellt (Standard 150).
+  Der Besitzer hat kein Limit.
+- Hinweise an den Nutzer:
+  - in der Begrüßung;
+  - in den Einstellungen unter „Dein Kontingent“ mit Balken;
+  - im Chat, wenn noch 20 oder 5 Nachrichten übrig sind;
+  - eine Abschlussnachricht beim Erreichen des Limits.
+- To-dos, Erinnerungen und Notizen in der App zählen nicht zum Limit.
+
+## Automatische Einrichtung
+
+- Wecker, Bildschirmzeit und Siri sind von Anfang an an. Der eigene Link
+  existiert sofort.
+- **Kurzbefehl-Vorlagen:** Der Admin hinterlegt iCloud-Links. Nutzer tippen auf
+  „Kurzbefehl hinzufügen“, der eigene Link ist dann schon kopiert und wird bei der
+  Importfrage eingefügt.
+- **Wohnort:** Ein Knopf erkennt ihn per GPS. Gespeichert werden nur Ort und
+  nächste Haltestelle, nie der genaue Standort. Alternativ speichert der
+  Assistent den Wohnort selbst, wenn man ihn im Chat nennt (`set_home_location`).
+- **Stundenplan:** Man sucht die Schule per Namen über die WebUntis-Schulsuche.
+  Server und Schule werden automatisch eingetragen.
+- **Kalender und E-Mail:** Ein Knopf öffnet direkt die richtige Apple- bzw.
+  Google-Seite für App-Passwörter.
+- **„Erste Schritte“** auf Heute zeigen den Fortschritt: Mitteilungen,
+  Wohnort und Wecker-Kurzbefehl.
+
 ## Administrator (nur Besitzer)
 
 - In der App unter Einstellungen → **Administrator**. Gäste haben dieses Fach nicht
@@ -102,6 +131,10 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 - **Mitteilung an alle:** Der Text landet einzeln im Chat jedes Nutzers (mit Push).
   Kein Nutzer sieht, wer die Mitteilung sonst noch bekommt.
 - **Konto entfernen:** löscht das Konto mit allen Daten.
+- **Fehler:** Liste mit Zeit, Ort im Code, bereinigter Meldung, betroffenen
+  Nutzern (nur Name) und Status (gemeldet als GitHub-Issue oder vorübergehend).
+  Die Zuordnung zum Nutzer läuft über `errors.CURRENT_USER`. Pro Konto steht
+  außerdem die Fehlerzahl der letzten 7 Tage.
 - **Links:**
   - Nutzer-Link `/app/installieren`, bzw. mit `?code=…` direkt mit Einladungscode:
     Installationsanleitung und Datenschutzhinweis.

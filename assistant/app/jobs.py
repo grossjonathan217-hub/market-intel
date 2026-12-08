@@ -291,7 +291,9 @@ async def minute_tick(svc: Services) -> None:
     tenants = getattr(svc, "tenants", None)
     if tenants is not None:
         from .tenants import enabled
-        for folder in tenants.guest_folders():
+        from .errors import CURRENT_USER
+        for uid, folder in tenants.guest_accounts():
+            token = CURRENT_USER.set(uid)  # Fehler dieses Kontos tauchen beim Admin unter seinem Namen auf
             try:
                 gsvc, _ = tenants.open(folder)
                 await reminders.tick(gsvc, now)
@@ -299,3 +301,5 @@ async def minute_tick(svc: Services) -> None:
                     await screentime.tick(gsvc, now)
             except Exception:  # noqa: BLE001
                 log.exception("Erinnerungen eines App-Kontos fehlgeschlagen")
+            finally:
+                CURRENT_USER.reset(token)

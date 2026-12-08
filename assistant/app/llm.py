@@ -248,10 +248,19 @@ GUEST_NOTE = (
 def guest_block(svc) -> str:
     if not getattr(svc, "guest", False):
         return ""
-    from .tenants import FEATURES, enabled
+    from .tenants import DEFAULT_ON, FEATURES, enabled
     on = enabled(svc)
     names = lambda keys: ", ".join(FEATURES[k]["name"] for k in FEATURES if k in keys) or "nichts"  # noqa: E731
-    return GUEST_NOTE.format(on=names(on), off=names(set(FEATURES) - on))
+    out = GUEST_NOTE.format(on=names(on), off=names(set(FEATURES) - on))
+    pending = [FEATURES[k]["name"] for k in sorted(on & DEFAULT_ON) if not svc.store.get(f"shortcut_seen:{k}")]
+    if pending:
+        out += ("\nKurzbefehl noch NIE benutzt (also auf dem iPhone noch nicht eingerichtet): " + ", ".join(pending)
+                + ". Stellst du z. B. einen Wecker, sag dazu, dass er erst aufs iPhone kommt, wenn der Kurzbefehl unter "
+                  "„Einrichtung“ angelegt ist (dort gibt es eine Anleitung bzw. „Automatisch hinzufügen“).")
+    if "wetter" not in on:
+        out += ("\nNennt der Nutzer seinen Wohnort, speichere ihn mit set_home_location (dann gehen Wetter und "
+                "Bahnverbindungen ab dort).")
+    return out
 
 
 MEMORY_MAX = 150

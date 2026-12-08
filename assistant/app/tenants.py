@@ -75,8 +75,12 @@ def features(svc: Services) -> dict:
     return svc.store.get("features") or {}
 
 
+DEFAULT_ON = {"wecker", "screen", "siri"}  # brauchen keine Zugangsdaten → von Anfang an bereit (abschaltbar)
+
+
 def enabled(svc: Services) -> set[str]:
-    return {k for k, v in features(svc).items() if v and k in FEATURES}
+    f = features(svc)
+    return {k for k in FEATURES if f.get(k) or (k in DEFAULT_ON and k not in f)}
 
 
 def guest_denied(svc: Services) -> set[str]:
@@ -166,6 +170,11 @@ class Tenants:
             raise ValueError("ungültiger Ordner")
         return os.path.join(self.base_dir(), folder)
 
+    def guest_accounts(self) -> list[tuple[int, str]]:
+        return [(r["id"], r["folder"]) for r in
+                self.root.store.query("SELECT id, folder FROM app_users WHERE folder IS NOT NULL")
+                if FOLDER_RE.match(r["folder"] or "")]
+
     def guest_folders(self) -> list[str]:
         return [r["folder"] for r in self.root.store.query("SELECT folder FROM app_users WHERE folder IS NOT NULL")
                 if FOLDER_RE.match(r["folder"] or "")]
@@ -226,17 +235,42 @@ class Tenants:
         if os.path.isdir(d):
             shutil.rmtree(d)
 
+    def daily_limit(self) -> int:
+        """Vom Admin einstellbar (Einstellungen → Administrator)."""
+        return int(self.root.store.get("guest_daily_limit") or GUEST_DAILY_MESSAGES)
+
+    def usage(self, svc: Services) -> dict:
+        today = svc.now().date().isoformat()
+        used = (svc.store.get("daily_msgs") or {}).get(today, 0)
+        limit = self.daily_limit()
+        return {"used": used, "limit": limit, "left": max(0, limit - used)}
+
     def allow_message(self, svc: Services) -> bool:
-        """Tageslimit für KI-Nachrichten eines Gastkontos."""
+        """Tageslimit für KI-Nachrichten eines Gastkontos (der Besitzer hat keins)."""
         if not svc.guest:
             return True
-        today = svc.now().date().isoformat()
-        c = svc.store.get("daily_msgs") or {}
-        n = c.get(today, 0)
-        if n >= GUEST_DAILY_MESSAGES:
+        u = self.usage(svc)
+        if u["left"] <= 0:
             return False
-        svc.store.set("daily_msgs", {today: n + 1})
+        svc.store.set("daily_msgs", {svc.now().date().isoformat(): u["used"] + 1})
         return True
+
+    def limit_notice(self, svc: Services) -> str:
+        """Hinweis, wenn das Kontingent knapp wird (je Stufe einmal am Tag)."""
+        if not svc.guest:
+            return ""
+        u = self.usage(svc)
+        for step in (0, 5, 20):
+            if u["left"] <= step:
+                key = f"{svc.now().date().isoformat()}:{step}"
+                if svc.store.get("limit_noted") == key:
+                    return ""
+                svc.store.set("limit_noted", key)
+                if step == 0:
+                    return (f"\n\n⏳ _Das war deine letzte Nachricht für heute ({u['limit']} pro Tag). "
+                            "Ab Mitternacht geht's weiter._")
+                return f"\n\nℹ️ _Noch {u['left']} von {u['limit']} Nachrichten für heute._"
+        return ""
 
 
 def export_data(svc: Services) -> dict:

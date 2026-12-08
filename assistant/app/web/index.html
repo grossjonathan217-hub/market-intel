@@ -316,7 +316,7 @@ function applyTab3(t){
   document.querySelector('#tabs [data-v="todos"]').classList.toggle("hidden", t!=="todos");
   if ((t==="todos" && current==="light") || (t!=="todos" && current==="todos")) current = "";
 }
-let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false, myFeatures = [];
+let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false, myFeatures = [], mySeen = [];
 
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -480,7 +480,14 @@ async function loadToday(){
   const el = $("#today");
   if (!el.innerHTML) el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
   let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`; return; }
-  let h = `<div class="sec">Überblick</div><div class="group">`;
+  let h = "";
+  if (isGuest){ await checkPush();
+    const steps = [["🔔","Mitteilungen einschalten", pushOn], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter")], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker")]];
+    const done = steps.filter(x=>x[2]).length;
+    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok])=>`<button class="cell ic" onclick="show('setup','today')"><span class="badge b-${ok?"green":"gray"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
+      <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
+  }
+  h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   let td = {today:[]}; try { td = await api("/app/api/todos"); } catch(_){}
   const open = td.today.filter(t=>!t.done).length;
@@ -501,8 +508,10 @@ async function loadToday(){
   for (const day of d.days){
     let range = "";
     if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) range = ` · ${esc(act[0].start)}–${esc(act[act.length-1].end)}`; }
+    if (isGuest && day.lessons === null && !day.events.length) continue;  // ohne Stundenplan/Kalender nichts anzeigen
     h += `<div class="sec">${esc(day.label)}${range}</div><div class="group">`;
-    if (day.lessons === null) h += `<div class="cell muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
+    if (day.lessons === null && isGuest) {}
+    else if (day.lessons === null) h += `<div class="cell muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
     else if (!day.lessons.length) h += `<div class="cell muted">Keine Schule 🎉</div>`;
     else for (const l of day.lessons) h += `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
     for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow">📅 ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
@@ -792,13 +801,16 @@ const FEAT = [
  {key:"wetter", title:"🌤️ Wohnort (Wetter & Bahn)", about:"Für Wetter-Infos und Bahnverbindungen ab deiner Haltestelle.",
   fields:[["city","Wohnort (z. B. Köln)","text"],["stop","Haltestelle in der Nähe (optional)","text"]]},
  {key:"kalender", title:"📅 Eigener Kalender (iCloud)", about:"Dein Assistent sieht deine Termine und trägt neue in deinen iPhone-Kalender ein.",
-  steps:["Öffne <b>appleid.apple.com</b> in Safari und melde dich an.","<b>Anmelden und Sicherheit</b> → <b>App-spezifische Passwörter</b> → <b>+</b>.","Name: <code>YPA</code> → das Passwort wird angezeigt (Form <code>abcd-efgh-ijkl-mnop</code>) → kopieren.","Hier unten deine Apple-ID und dieses Passwort einfügen. <b>Nicht</b> dein normales Apple-Passwort!"],
+  open:["Apple-Seite öffnen","https://account.apple.com/account/manage/section/security"],
+  steps:["Tippe auf <b>Apple-Seite öffnen</b> (oder öffne <b>appleid.apple.com</b>) und melde dich an.","<b>Anmelden und Sicherheit</b> → <b>App-spezifische Passwörter</b> → <b>+</b>.","Name: <code>YPA</code> → das Passwort wird angezeigt (Form <code>abcd-efgh-ijkl-mnop</code>) → kopieren.","Hier unten deine Apple-ID und dieses Passwort einfügen. <b>Nicht</b> dein normales Apple-Passwort!"],
   fields:[["user","Apple-ID (E-Mail)","email"],["password","App-spezifisches Passwort","password"],["calendar","Kalendername (optional, leer = erster)","text"]]},
  {key:"email", title:"✉️ Eigene E-Mails (Gmail)", about:"Dein Assistent liest deine ungelesenen Mails, zeigt dir die wichtigen und schreibt Entwürfe. Er schickt nie selbst etwas ab.",
-  steps:["Öffne <b>myaccount.google.com</b> → <b>Sicherheit</b> → <b>Bestätigung in zwei Schritten</b> einschalten (falls noch aus).","Oben in der Suche <b>App-Passwörter</b> eingeben und öffnen.","Name: <code>YPA</code> → <b>Erstellen</b> → das 16-stellige Passwort kopieren.","Hier unten deine Gmail-Adresse und dieses App-Passwort einfügen."],
+  open:["Google-Seite öffnen","https://myaccount.google.com/apppasswords"],
+  steps:["Falls noch aus: bei Google <b>Sicherheit</b> → <b>Bestätigung in zwei Schritten</b> einschalten.","Tippe auf <b>Google-Seite öffnen</b> – du landest direkt bei den <b>App-Passwörtern</b>.","Name: <code>YPA</code> → <b>Erstellen</b> → das 16-stellige Passwort kopieren.","Hier unten deine Gmail-Adresse und dieses App-Passwort einfügen."],
   fields:[["user","Gmail-Adresse","email"],["password","App-Passwort (16 Zeichen)","password"]]},
  {key:"stundenplan", title:"🏫 Stundenplan (WebUntis)", about:"Stundenplan, Vertretungen und Ausfälle auf „Heute“ und im Chat.",
-  steps:["Öffne <b>webuntis.com</b> in Safari und suche deine Schule.","Auf der Anmeldeseite steht oben die Adresse, z. B. <code>nessa.webuntis.com/WebUntis/?school=gym-musterstadt</code>.","<b>Server</b> = der Teil vor <code>/WebUntis</code> (z. B. <code>nessa.webuntis.com</code>), <b>Schule</b> = der Teil nach <code>school=</code>.","Dazu deinen normalen Untis-Benutzernamen und dein Passwort."],
+  search:true,
+  steps:["Gib unten den Namen deiner Schule ein und tippe auf <b>Suchen</b> – Server und Schule werden automatisch eingetragen.","Dann nur noch deinen normalen Untis-Benutzernamen und dein Passwort eingeben."],
   fields:[["server","Server (z. B. nessa.webuntis.com)","text"],["school","Schule (z. B. gym-musterstadt)","text"],["user","Untis-Benutzername","text"],["password","Untis-Passwort","password"]]},
 ];
 function renderGuestSetup(s){
@@ -811,10 +823,16 @@ function renderGuestSetup(s){
     const st = s.features[f.key] || {}, on = !!st.on;
     h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${on?`<span class="pill ok">✓ an</span>`:`<span class="pill">aus</span>`}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
     if (f.short){
-      if (!on) h += `<button class="btn small" onclick="setFeature('${f.key}', true)">Freischalten</button>`;
+      if (!on) h += `<button class="btn small" onclick="setFeature('${f.key}', true)">Einschalten</button>`;
       else {
-        const g = GUIDES.find(x=>x.key===f.key), link = s.links[f.key];
-        h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+        const g = GUIDES.find(x=>x.key===f.key), link = s.links[f.key], tpl = (s.templates||{})[f.key];
+        if (link && link.seen) h += `<div class="tip">✅ Läuft – zuletzt benutzt: ${esc(ago(link.seen))}</div>`;
+        if (tpl && link){
+          const rest = f.key==="wecker" ? g.steps.slice(-2) : [];
+          h += `<div class="card" style="margin:0 0 10px"><b>⚡ Automatisch einrichten</b><ol style="margin:6px 0 8px;padding-left:18px"><li>Tippe auf <b>Kurzbefehl hinzufügen</b> – dein Link wird dabei kopiert.</li><li>In der Kurzbefehle-App: <b>Kurzbefehl hinzufügen</b> → bei der Frage lange tippen → <b>Einsetzen</b>.</li>${rest.map(x=>`<li>${x}</li>`).join("")}</ol>
+            <button class="btn small" onclick="autoShortcut('${f.key}')">Kurzbefehl hinzufügen</button></div>
+            <details><summary class="small muted" style="cursor:pointer;margin-bottom:6px">Lieber von Hand einrichten</summary><ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol></details>`;
+        } else h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
         if (link) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${f.key}')">Link kopieren</button></div>${link.seen?`<div class="small muted">✓ Zuletzt benutzt: ${esc(ago(link.seen))}</div>`:""}`;
         if (f.key === "screen" || f.key === "wecker") h += g.extra(s);
         h += `<div class="warnbox">Dein Link ist <b>geheim</b>: kopieren ja, weiterschicken oder fotografieren nein.</div>
@@ -826,7 +844,10 @@ function renderGuestSetup(s){
         : f.key==="stundenplan" ? `${esc(st.school||"")} · ${esc(st.user||"")}` : esc(st.user||"");
       h += `<div class="tip">✅ Verbunden: ${info}</div><div class="row" style="gap:8px;margin-top:6px"><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
     } else {
+      if (f.key === "wetter") h += `<button class="btn small" style="margin-bottom:8px" onclick="autoLocate(this)">📍 Automatisch erkennen</button>`;
       if (f.steps) h += `<ol>${f.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+      if (f.open) h += `<a class="btn sec small" style="display:inline-block;margin-bottom:8px" href="${f.open[1]}" target="_blank" rel="noopener">${f.open[0]} ↗</a>`;
+      if (f.search) h += `<div class="group"><div class="cell"><input class="field2" id="school-q" placeholder="Name deiner Schule oder Ort" onkeydown="if(event.key==='Enter'){event.preventDefault();findSchool()}"><button class="btn small" onclick="findSchool()">Suchen</button></div></div><div id="school-res"></div>`;
       h += `<div class="group">${f.fields.map(([n,ph,t])=>`<div class="cell"><input class="field2" id="f-${f.key}-${n}" type="${t}" placeholder="${esc(ph)}" autocomplete="${t==="password"?"new-password":"off"}" autocapitalize="none" spellcheck="false"></div>`).join("")}</div>`;
       if (f.fields.some(x=>x[2]==="password")) h += PRIV;
       h += `<button class="btn small" style="margin-top:8px" onclick="setFeature('${f.key}', true, this)">Prüfen & freischalten</button>`;
@@ -846,6 +867,36 @@ window.setFeature = async (key, on, btn) => {
     await loadSetup(); const d = $("#feat-"+key); if (d) d.open = true; }
   catch(e){ toast(e.message); if (btn){ btn.disabled = false; btn.textContent = "Prüfen & freischalten"; } }
 };
+window.autoShortcut = async (key) => {
+  const link = setupCache.links[key], tpl = (setupCache.templates||{})[key];
+  try { await navigator.clipboard.writeText(link.url); toast("Dein Link ist kopiert ✓"); } catch(_){}
+  setTimeout(() => { location.href = tpl; }, 600);
+};
+window.autoLocate = (btn) => {
+  if (!navigator.geolocation) { toast("Standort geht auf diesem Gerät nicht"); return; }
+  btn.disabled = true; btn.textContent = "Suche …";
+  navigator.geolocation.getCurrentPosition(async (p) => {
+    try { const r = await post("/app/api/features/locate", {lat: p.coords.latitude, lon: p.coords.longitude});
+      $("#f-wetter-city").value = r.city || ""; $("#f-wetter-stop").value = r.stop || "";
+      toast("Gefunden ✓ – prüf kurz und tippe auf „Prüfen & freischalten“"); }
+    catch(e){ toast(e.message); }
+    btn.disabled = false; btn.textContent = "📍 Automatisch erkennen";
+  }, () => { toast("Standort nicht erlaubt – trag deinen Ort einfach ein"); btn.disabled = false; btn.textContent = "📍 Automatisch erkennen"; },
+  {enableHighAccuracy:false, timeout:15000, maximumAge:600000});
+};
+window.findSchool = async () => {
+  const q = $("#school-q").value.trim(), el = $("#school-res");
+  if (q.length < 3) { toast("Mindestens 3 Buchstaben"); return; }
+  el.innerHTML = '<div class="small muted" style="padding:6px 4px">Suche …</div>';
+  try { const r = await api("/app/api/features/schools?q=" + encodeURIComponent(q));
+    window._schools = r.schools;
+    el.innerHTML = r.schools.length ? `<div class="group">${r.schools.map((x,i)=>`<button class="cell" onclick="pickSchool(${i})"><div class="grow">${esc(x.name)}<div class="small muted">${esc(x.address)}</div></div><span class="chev">›</span></button>`).join("")}</div>`
+      : '<div class="small muted" style="padding:6px 4px">Nichts gefunden – versuch es genauer (z. B. mit Ort) oder trag Server und Schule unten von Hand ein.</div>'; }
+  catch(e){ el.innerHTML = `<div class="small muted" style="padding:6px 4px">${esc(e.message)}</div>`; }
+};
+window.pickSchool = (i) => { const x = window._schools[i];
+  $("#f-stundenplan-server").value = x.server; $("#f-stundenplan-school").value = x.school;
+  $("#school-res").innerHTML = `<div class="tip">✅ ${esc(x.name)} – jetzt Benutzername und Passwort eingeben.</div>`; $("#f-stundenplan-user").focus(); };
 window.newLink = async () => { if (!confirm("Neuen Link erzeugen? Der alte funktioniert dann nicht mehr – du musst ihn in deinen Kurzbefehlen ersetzen.")) return;
   try { await post("/app/api/features/new-link"); toast("Neuer Link ✓"); loadSetup(); } catch(e){ toast(e.message); } };
 async function loadSetup(){
@@ -1047,6 +1098,10 @@ async function renderAdmin(){
   window._adm = a;
   let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div></div></div>`;
+  h += `<div class="sec">Fehler & Limits</div><div class="group">
+    <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Chat-Nachrichten pro Tag und Konto (du hast keins)</div></div><span class="val">${a.limit}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Einladen & Links</div><div class="group">
     <button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><span class="grow" style="color:var(--accent)">Jemanden einladen</span><span class="chev">›</span></button>
@@ -1054,7 +1109,7 @@ async function renderAdmin(){
     <button class="cell ic" onclick="shareLink('${esc(a.links.admin)}','YPA – Administrator-App:')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator-Link<div class="small muted">Nur für dich – Anmeldung per Telegram-Code</div></div><span class="val small">Teilen</span></button></div>
     <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Neue Konten nur mit Einladungscode."}</p>`;
   h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
-  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
+  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)">🐞 ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
     : `<div class="cell muted">Noch keine weiteren Konten.</div>`;
   h += `</div><p class="foot">🔒 Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
@@ -1066,10 +1121,37 @@ window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id
     <div class="cell"><span class="grow">Erstellt am</span><span class="val small">${esc(dateDE(u.created,{day:"numeric",month:"long",year:"numeric"}))}</span></div>
     <div class="cell"><span class="grow">Erstellt über</span><span class="val small">${esc(u.via)}</span></div>
     <div class="cell"><span class="grow">Zuletzt aktiv</span><span class="val small">${u.last_seen?esc(ago2(u.last_seen)):"noch nie"}</span></div>
-    <div class="cell"><span class="grow">Angemeldete Geräte</span><span class="val small">${u.devices}</span></div></div>
+    <div class="cell"><span class="grow">Angemeldete Geräte</span><span class="val small">${u.devices}</span></div>
+    <div class="cell"><span class="grow">Fehler (7 Tage)</span><span class="val small">${u.errors||0}</span></div></div>
     <p class="foot">Konto entfernen löscht das Konto und alle Daten dieser Person endgültig.</p>`,
     async () => { if (!confirm(`Konto von ${u.name} mit allen Daten endgültig löschen?`)) throw new Error("Abgebrochen.");
       await post("/app/api/admin/remove", {id}); toast("Konto entfernt"); renderAdmin(); }, "Entfernen");
+};
+window.adminErrors = async () => {
+  let r; try { r = await api("/app/api/admin/errors"); } catch(e){ toast(e.message); return; }
+  const when = (iso) => iso ? new Date(iso).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
+  const state = (e) => e.transient ? `<span class="pill">Dienst überlastet – geht von allein weg</span>` : e.issue ? `<span class="pill ok">an Entwickler gemeldet (#${esc(e.issue)})</span>` : `<span class="pill">wird gemeldet</span>`;
+  sheet("Fehler", r.errors.length ? `<div class="group">${r.errors.map(e=>`<details class="cell" style="display:block"><summary style="list-style:none;cursor:pointer"><div><b>${esc(e.type)}</b> · ${esc(when(e.last))}${e.count>1?` · ${e.count}×`:""}</div>
+      <div class="small muted">${e.users.length ? "Bei: "+esc(e.users.join(", ")) : "System / Hintergrund"}</div><div style="margin-top:4px">${state(e)}</div></summary>
+      <div class="small" style="margin-top:8px;white-space:pre-wrap;word-break:break-word"><b>Wo:</b> ${esc(e.where)}\n<b>Meldung:</b> ${esc(e.msg)}\n<b>Zuerst:</b> ${esc(when(e.first))}</div></details>`).join("")}</div>
+      <p class="foot">Nutzer sehen nur „Es gab einen Fehler, wird automatisch behoben“. Gemeldete Fehler behebt Claude etwa stündlich, der Server holt sich das Update von selbst. Persönliche Daten werden vorher entfernt.</p>`
+    : `<div class="card" style="text-align:center">✅ Keine Fehler aufgezeichnet.</div>`, async () => {}, "Fertig");
+};
+window.adminLimit = () => { const a = window._adm;
+  sheet("Tageslimit", `<div class="group"><div class="cell"><input class="field2" name="limit" type="number" inputmode="numeric" min="10" max="2000" value="${a.limit}"></div></div>
+    <p class="foot">So viele Chat-Nachrichten darf jedes Nutzerkonto pro Tag schreiben (10–2000). Du selbst hast kein Limit. Nutzer werden vorher gewarnt (bei 20 und 5 übrig).</p>`,
+    async (bg) => { await post("/app/api/admin/settings", {limit: bg.querySelector("form").limit.value}); toast("Gespeichert ✓"); renderAdmin(); });
+};
+window.adminTemplates = () => { const t = window._adm.templates || {};
+  const row = (k, name) => `<div class="cell" style="display:block"><div class="small muted">${name}</div><input class="field2" name="${k}" type="url" placeholder="https://www.icloud.com/shortcuts/…" value="${esc(t[k]||"")}"></div>`;
+  sheet("Kurzbefehl-Vorlagen", `<p class="foot" style="padding-top:0">Einmal von dir angelegt, können Nutzer die Kurzbefehle mit <b>einem Tipp</b> hinzufügen. Sie fügen dann nur noch ihren eigenen Link ein, der schon kopiert ist.</p>
+    <div class="card small"><b>So erstellst du eine Vorlage</b><ol style="margin:6px 0 0;padding-left:18px">
+      <li>Baue den Kurzbefehl wie in deiner Einrichtung (z. B. <b>Wecker-Sync</b>), aber als <b>Kopie</b>. Schreib bei der URL nur <code>LINK</code>, <b>nicht</b> deinen eigenen Link!</li>
+      <li>Kurzbefehl öffnen → unten <b>ⓘ</b> → <b>Einrichtung</b> → <b>Frage hinzufügen</b> → die URL auswählen → Frage: „Füge deinen Link aus der App ein“.</li>
+      <li>Teilen → <b>iCloud-Link kopieren</b> und hier einfügen.</li></ol></div>
+    <div class="group">${row("wecker","⏰ Wecker-Sync")}${row("siri","🗣️ Assistent (Siri)")}</div>`,
+    async (bg) => { const f = bg.querySelector("form");
+      await post("/app/api/admin/settings", {templates: {wecker: f.wecker.value, siri: f.siri.value}}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.broadcast = () => {
   sheet("Mitteilung an alle", `<div class="group"><div class="cell"><textarea class="field2" name="text" rows="5" maxlength="2000" placeholder="z. B. Heute Abend gibt's ein Update – die App ist kurz nicht erreichbar." style="resize:vertical"></textarea></div></div>
@@ -1131,6 +1213,10 @@ async function renderMore(){
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
   let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div><span class="chev">›</span></button></div>` : "";
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Einladungen, Mitteilungen an alle</div></div><span class="chev">›</span></button></div>`;
+  if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
+    h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
+      <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>
+      <p class="foot">Für den Chat mit deinem Assistenten gibt es ein Tageslimit. Um Mitternacht geht es wieder bei 0 los. To-dos, Erinnerungen und Notizen in der App zählen nicht dazu.</p>`; }
   h += `<div class="sec">Darstellung</div><div class="card">
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
@@ -1161,7 +1247,7 @@ window.logout = async () => { await post("/app/api/logout"); try { await caches.
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myFeatures = me.features || []; document.body.classList.toggle("guest", isGuest);
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();
