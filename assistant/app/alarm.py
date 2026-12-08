@@ -16,7 +16,8 @@ WD = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Son
 
 
 def prefs(svc: Services) -> dict:
-    return {"prep_min": 60, "school_auto": False, **(svc.store.get(PREF_KEY) or {})}
+    return {"prep_min": 60, "school_auto": False, "school_time": None, "school_ref": None, "school_shift": True,
+            **(svc.store.get(PREF_KEY) or {})}
 
 
 def _all(svc: Services) -> dict:
@@ -47,6 +48,16 @@ async def school_alarm(svc: Services, day: date) -> dict | None:
     span = school_span(lessons) if lessons else None
     if not span:
         return None
+    if p.get("school_time"):  # feste Schul-Weckzeit (z. B. 05:30 zur 1. Stunde)
+        h, m = map(int, p["school_time"].split(":"))
+        wake = datetime.combine(day, time(h, m), svc.settings.tz)
+        if p.get("school_ref") and p.get("school_shift", True):  # später Schulbeginn -> entsprechend später wecken
+            rh, rm = map(int, p["school_ref"].split(":"))
+            ref = datetime.combine(day, time(rh, rm), svc.settings.tz)
+            later = datetime.combine(day, span[0].time(), svc.settings.tz) - ref
+            if later > timedelta(0):
+                wake += later
+        return {"time": f"{wake:%H:%M}", "reason": f"Schule ab {span[0]:%H:%M}", "source": "schule"}
     leave = None
     try:
         plan = await routines.plan_bus(svc, day)
@@ -202,3 +213,63 @@ def quick_answer(svc: Services, text: str, now: datetime | None = None) -> str |
         return (f"🔕 Kein Wecker am *{WD[day.weekday()]}, {day:%d.%m.}* – auch kein Schulwecker. "
                 f"Der Kurzbefehl löscht ihn auf dem iPhone beim nächsten Sync." + link)
     return None
+
+
+async def first_period(svc: Services, days: int = 21) -> str | None:
+    """Beginn der 1. Stunde (frühester Schulbeginn der nächsten Wochen) als HH:MM."""
+    from .integrations.untis import school_span
+    today = svc.now().date()
+    starts = []
+    for i in range(days):
+        try:
+            lessons = await svc.lessons(today + timedelta(days=i))
+        except Exception:  # noqa: BLE001
+            lessons = None
+        span = school_span(lessons) if lessons else None
+        if span:
+            starts.append(f"{span[0]:%H:%M}")
+    return min(starts) if starts else None
+
+
+async def set_school_time(svc: Services, hhmm: str | None, shift: bool = True) -> dict:
+    p = prefs(svc)
+    if hhmm is None:
+        p.update(school_time=None)
+    else:
+        p.update(school_auto=True, school_time=hhmm, school_shift=shift, school_ref=await first_period(svc))
+    svc.store.set(PREF_KEY, p)
+    return p
+
+
+_SCHOOL = _re.compile(r"^(?:bitte\s+)?(?:stell(?:e)?\s+)?(?:den\s+|meinen\s+)?schulwecker\s+(?P<always>immer\s+)?"
+                      r"(?:auf\s+|um\s+|für\s+)?(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?:uhr)?(?:\s+stellen)?$")
+_SCHOOL_ONOFF = _re.compile(r"^(?:den\s+|meinen\s+)?schulwecker\s+(?P<p>an|aus|ein|ausschalten|einschalten)$")
+
+
+async def school_quick(svc: Services, text: str) -> str | None:
+    """„Schulwecker 5:30“, „Schulwecker immer 5:30“, „Schulwecker aus“ – ohne KI."""
+    t = _re.sub(r"\s+", " ", (text or "").lower().strip().rstrip(".!?")).strip()
+    if m := _SCHOOL_ONOFF.match(t):
+        p = prefs(svc)
+        p["school_auto"] = m["p"] in ("an", "ein", "einschalten")
+        svc.store.set(PREF_KEY, p)
+        return "🏫 Schulwecker " + ("an ✅" if p["school_auto"] else "aus 🔕") + " – gilt nur für Schultage aus Untis."
+    m = _SCHOOL.match(t)
+    if not m:
+        return None
+    h, mi = int(m["h"]), int(m["m"] or 0)
+    if h > 23 or mi > 59:
+        return None
+    p = await set_school_time(svc, f"{h:02d}:{mi:02d}", shift=not m["always"])
+    lines = [f"🏫 Schulwecker: an Schultagen um *{h:02d}:{mi:02d}*"]
+    if p["school_ref"] and p["school_shift"]:
+        lines[0] += f" (wenn du zur 1. Stunde um {p['school_ref']} hast)."
+        lines.append("Fängt die Schule später an, weckt er dich entsprechend später. Lieber immer gleich? "
+                     f"Schreib „Schulwecker immer {h:02d}:{mi:02d}“.")
+    else:
+        lines[0] += "."
+    lines.append("Ferien, freie Tage und Ausfall der ersten Stunden erkennt er aus Untis. "
+                 "Einzelne Tage änderst du mit „Morgen kein Wecker“ oder „Weck mich morgen um …“.")
+    nxt = await alarm_for(svc, svc.now().date() + timedelta(days=1))
+    lines.append(f"⏰ Morgen: *{nxt['time']}*" if nxt else "⏰ Morgen: kein Wecker (keine Schule)")
+    return "\n".join(lines)

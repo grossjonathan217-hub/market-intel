@@ -71,3 +71,37 @@ def test_delete_without_day_uses_next_set_alarm():
 def test_delete_variants():
     for t in ("lösch den wecker für morgen", "Wecker aus", "wecker morgen löschen", "kein wecker morgen"):
         assert alarm.quick_answer(_Svc(NOW), t, NOW), t
+
+
+class _S2(_S):
+    tz = TZ
+
+
+def _lesson(day, h, m):
+    start = datetime(day.year, day.month, day.day, h, m, tzinfo=TZ)
+    return {"date": day, "start": start, "end": start.replace(hour=h + 1), "cancelled": False}
+
+
+class _SchoolSvc(_Svc):
+    def __init__(self, now, starts):
+        super().__init__(now)
+        self.settings = _S2()
+        self.starts = starts  # weekday -> (h, m)
+
+    async def lessons(self, day, use_cache=True):
+        hm = self.starts.get(day.weekday())
+        return [_lesson(day, *hm)] if hm else []
+
+
+async def test_school_time_shift():
+    svc = _SchoolSvc(NOW, {0: (7, 30), 1: (7, 30), 2: (9, 20), 3: (7, 30), 4: (7, 30)})
+    r = await alarm.school_quick(svc, "Schulwecker 5:30")
+    assert "05:30" in r and "07:30" in r
+    from datetime import date
+    assert (await alarm.alarm_for(svc, date(2026, 12, 10)))["time"] == "05:30"   # Do 1. Stunde
+    assert (await alarm.alarm_for(svc, date(2026, 12, 9)))["time"] == "07:20"    # Mi später
+    assert await alarm.alarm_for(svc, date(2026, 12, 12)) is None                 # Sa keine Schule
+    await alarm.school_quick(svc, "Schulwecker immer 5:30")
+    assert (await alarm.alarm_for(svc, date(2026, 12, 9)))["time"] == "05:30"
+    assert "aus" in await alarm.school_quick(svc, "Schulwecker aus")
+    assert await alarm.alarm_for(svc, date(2026, 12, 10)) is None

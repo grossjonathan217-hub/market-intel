@@ -168,9 +168,12 @@ DECLARATIONS = [
      "parameters": _obj({"date": {**S, "description": "YYYY-MM-DD, Standard morgen"}})},
     {"name": "list_alarms", "description": "Wecker der nächsten Tage anzeigen.",
      "parameters": _obj({"days": {**I, "description": "Standard 7"}})},
-    {"name": "set_alarm_preferences", "description": "Wecker-Einstellungen: Fertigmachzeit morgens und automatischer "
-                                                     "Schulwecker an Schultagen.",
-     "parameters": _obj({"prep_minutes": I, "school_auto": B})},
+    {"name": "set_alarm_preferences", "description": "Wecker-Einstellungen: Fertigmachzeit morgens, automatischer "
+                                                     "Schulwecker an Schultagen und feste Schul-Weckzeit (zur 1. Stunde).",
+     "parameters": _obj({"prep_minutes": I, "school_auto": B,
+                         "school_time": {**S, "description": "HH:MM feste Weckzeit an Schultagen (zur 1. Stunde); "
+                                                              "'aus' = wieder berechnen"},
+                         "school_shift": {**B, "description": "bei späterem Schulbeginn später wecken (Standard ja)"}})},
     {"name": "light_scene", "description": "Licht-Szene: lernen, lesen, chillen, film, party, gute nacht.",
      "parameters": _obj({"scene": S, "device": {**S, "description": "Lampe, leer = alle"}}, ["scene"])},
     {"name": "set_wake_light", "description": "Sonnenaufgangs-Wecklicht einstellen (Licht wird vor dem Aufstehen langsam "
@@ -775,7 +778,14 @@ class ToolRunner:
     async def t_list_alarms(self, days: int = 7) -> dict:
         return {"alarms": await alarm.overview(self.svc, int(days or 7)), "settings": alarm.prefs(self.svc)}
 
-    async def t_set_alarm_preferences(self, prep_minutes: int | None = None, school_auto: bool | None = None) -> dict:
+    async def t_set_alarm_preferences(self, prep_minutes: int | None = None, school_auto: bool | None = None,
+                                      school_time: str | None = None, school_shift: bool | None = None) -> dict:
+        if school_time:
+            st = None if school_time.strip().lower() in ("aus", "off", "") else school_time.strip().replace(".", ":")
+            if st:
+                h, m = (st.split(":") + ["0"])[:2]
+                st = f"{int(h):02d}:{int(m):02d}"
+            await alarm.set_school_time(self.svc, st, True if school_shift is None else bool(school_shift))
         p = alarm.prefs(self.svc)
         if prep_minutes:
             p["prep_min"] = max(5, min(240, int(prep_minutes)))
