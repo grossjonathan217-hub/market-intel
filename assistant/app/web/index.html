@@ -108,6 +108,7 @@ nav.tabs button.on{color:var(--accent)}
 .msg img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
 .msg code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:6px;font-size:15px}
 .ts{font-size:12px;color:var(--muted);text-align:center;margin:14px 0 4px;font-weight:500}
+.alarm-btn{display:inline-block;margin-top:8px;padding:9px 16px;border-radius:18px;background:var(--accent);color:#fff!important;text-decoration:none!important;font-weight:600;font-size:15px}
 .typing{display:inline-block;padding:6px 2px;margin:3px 0;font-size:16px;font-weight:500;color:transparent;
 background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 40%,var(--accent) 50%,var(--muted) 60%,var(--muted) 100%);background-size:250% 100%;
 -webkit-background-clip:text;background-clip:text;animation:shimmer 1.8s linear infinite}
@@ -302,6 +303,9 @@ function md(text){
   text = String(text||"").replace(/\[\[file:(\/app\/files\/[\w\-]+\/[^\]|]+)(?:\|([^\]]*))?\]\]/g,(m,u,n)=>{files.push([u,n||"Datei"]);return "";});
   text = text.replace(/\[\[\s*Kn(?:ö|oe)pfe\s*:[^\]]*\]\]/gi,"");
   let h = esc(text.trim());
+  // Wecker-Link (wie in Telegram) als Knopf: startet direkt den Kurzbefehl „Wecker-Sync“
+  h = h.replace(/(?:📲[^\n]*?:\s*)?https?:\/\/[^\s<)]+\/wecker\b/g,
+    '<a class="alarm-btn" href="shortcuts://run-shortcut?name=Wecker-Sync">⏰ Jetzt aufs iPhone übertragen</a>');
   h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
   h = h.replace(/`([^`\n]+)`/g,"<code>$1</code>");

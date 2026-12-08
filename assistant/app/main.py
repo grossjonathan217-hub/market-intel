@@ -255,8 +255,10 @@ class Assistant:
         else:
             file_note = ""
         async with self.lock:
+            before = (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             # Kontext (z. B. Einrichtungs-Anleitung) bekommt nur die KI, im Verlauf steht nur die Frage
             reply = await self.handle(f"{context}\n\n{text}" if context and text else text, attachments or None)
+            alarm_changed = before != (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             if label:
                 svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip() + file_note)
             elif text:
@@ -270,10 +272,13 @@ class Assistant:
             if m:
                 buttons = [b.strip() for b in m.group(1).split("|") if b.strip()][:3]
                 reply = reply[:m.start()].rstrip() or "👍"
+            if alarm_changed and "/wecker" not in reply and svc.settings.base_url:
+                # Wie in Telegram: Wecker sofort per Kurzbefehl „Wecker-Sync“ aufs iPhone bringen
+                reply += f"\n\n📲 Sofort aufs iPhone übertragen: {svc.settings.base_url}/wecker"
             svc.store.add_message("model", reply)
         if attachments:
             asyncio.create_task(smart.archive_document(svc, attachments[0], text))
-        return {"reply": reply, "buttons": buttons}
+        return {"reply": reply, "buttons": buttons, "alarm_sync": alarm_changed}
 
     async def ask(self, text: str) -> str:
         """Für Siri: Frage beantworten und als vorlesbaren Text zurückgeben (nicht an Telegram schicken)."""
