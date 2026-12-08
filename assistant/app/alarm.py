@@ -97,7 +97,7 @@ async def next_alarm(svc: Services, now: datetime | None = None) -> tuple[dateti
 
 
 def sync_hint(svc: Services) -> dict:
-    out = {"aufs_iphone": "Der Kurzbefehl 'Wecker-Sync' überträgt den Wecker (abends automatisch)."}
+    out = {"aufs_iphone": "Der Wecker kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst (und abends um 21:05)."}
     if svc.settings.base_url:
         out["sofort_uebertragen_link"] = f"{svc.settings.base_url}/wecker"
     return out
@@ -198,7 +198,7 @@ def quick_answer(svc: Services, text: str, now: datetime | None = None) -> str |
             return f"⏰ {h:02d}:{mi:02d} ist heute schon vorbei – sag z. B. „Weck mich morgen um {h:02d}:{mi:02d}“."
         set_alarm(svc, day, f"{h:02d}:{mi:02d}", "von dir gestellt")
         return (f"⏰ Wecker gestellt: *{WD[day.weekday()]}, {day:%d.%m.} um {h:02d}:{mi:02d}*.\n"
-                f"Der Kurzbefehl „Wecker-Sync“ stellt ihn abends (21:05 oder beim Laden) aufs iPhone." + link)
+                f"🔌 Er kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst (und abends um 21:05)." + link)
     m = _OFF.match(t)
     if m:
         word = m["d1"] or m["d2"] or m["d3"] or m["d4"] or m["d5"]

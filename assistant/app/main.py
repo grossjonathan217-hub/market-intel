@@ -274,7 +274,9 @@ class Assistant:
                 reply = reply[:m.start()].rstrip() or "👍"
             if alarm_changed and "/wecker" not in reply and svc.settings.base_url:
                 # Wie in Telegram: Wecker sofort per Kurzbefehl „Wecker-Sync“ aufs iPhone bringen
-                reply += f"\n\n📲 Sofort aufs iPhone übertragen: {svc.settings.base_url}/wecker"
+                if "laden" not in reply.lower():
+                    reply += "\n\n🔌 Der Wecker kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst."
+                reply += f"\n📲 Sofort aufs iPhone übertragen: {svc.settings.base_url}/wecker"
             svc.store.add_message("model", reply)
         if attachments:
             asyncio.create_task(smart.archive_document(svc, attachments[0], text))
