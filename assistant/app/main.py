@@ -247,7 +247,8 @@ def shortcut_links(svc: Services) -> str:
     return ("📲 *Adressen für deine iPhone-Kurzbefehle* (lange drücken → Kopieren). Nicht weitergeben!\n\n"
             f"⏰ Wecker-Sync:\n`{base}/api/alarm?token={tok}`\n\n"
             f"🔕 Fokus-Sync:\n`{base}/api/focus/state?token={tok}`\n\n"
-            f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`")
+            f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`\n\n"
+            f"🕗 Uhrzeiten für die Nicht-stören-Automationen (im Browser öffnen):\n`{base}/api/focus/times?token={tok}`")
 
 
 async def welcome_home(svc: Services) -> None:
