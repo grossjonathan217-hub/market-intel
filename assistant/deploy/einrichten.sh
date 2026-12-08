@@ -167,12 +167,60 @@ section_govee() {
 
 section_untis() {
   echo; echo "━━ Untis ━━"
-  echo "  Tipp: WebUntis im Browser öffnen. Die Adresse sieht so aus:"
-  echo "  https://SERVER/WebUntis/?school=SCHULE"
-  ask UNTIS_SERVER "Untis-Server" "z. B. nessa.webuntis.com"
-  ask UNTIS_SCHOOL "Schulname aus der Adresse (nach school=)"
-  ask UNTIS_USER "Untis-Benutzername"
+  echo "  So geht's am leichtesten: WebUntis im Browser öffnen (webuntis.com → Schule suchen),"
+  echo "  dann die komplette Adresse oben aus der Adresszeile kopieren und hier einfügen."
+  echo "  Sie sieht ungefähr so aus: https://SERVER.webuntis.com/WebUntis/?school=SCHULE#/basic/login"
+  local url server school
+  read -r -p "  Adresse einfügen (Enter = überspringen und einzeln eingeben) > " url </dev/tty || true
+  if [ -n "$url" ]; then
+    server="$(printf '%s' "$url" | sed -E 's#^[a-z]+://##; s#/.*##')"
+    school="$(printf '%s' "$url" | sed -nE 's#.*[?&]school=([^&\#]+).*#\1#p')"
+    school="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote_plus(sys.argv[1]))' "$school")"
+    if [ -n "$server" ] && [ -n "$school" ]; then
+      set_kv UNTIS_SERVER "$server"; set_kv UNTIS_SCHOOL "$school"
+      echo "  ✅ Erkannt: Server $server, Schule $school"
+    else
+      echo "  ⚠️ Konnte Server/Schule nicht erkennen (steht ?school=… in der Adresse?) – bitte einzeln eingeben."
+    fi
+  fi
+  [ -n "$(get UNTIS_SERVER)" ] && [ -n "$(get UNTIS_SCHOOL)" ] && [ -n "$url" ] || {
+    ask UNTIS_SERVER "Untis-Server" "z. B. nessa.webuntis.com"
+    ask UNTIS_SCHOOL "Schulname aus der Adresse (nach school=)"
+  }
+  ask UNTIS_USER "Untis-Benutzername" "derselbe wie in der Untis-App"
   ask UNTIS_PASSWORD "Untis-Passwort"
+  local user pw res
+  user="$(get UNTIS_USER)"; pw="$(get UNTIS_PASSWORD)"; server="$(get UNTIS_SERVER)"; school="$(get UNTIS_SCHOOL)"
+  [ -n "$user" ] && [ -n "$pw" ] || return 0
+  res="$(python3 - "$server" "$school" "$user" "$pw" <<'PY'
+import json, sys, urllib.request, urllib.parse
+server, school, user, pw = sys.argv[1:5]
+url = f"https://{server}/WebUntis/jsonrpc.do?school={urllib.parse.quote(school)}"
+body = json.dumps({"id": "1", "method": "authenticate", "jsonrpc": "2.0",
+                   "params": {"user": user, "password": pw, "client": "assistent"}}).encode()
+try:
+    r = urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=20)
+    data = json.loads(r.read())
+    if "result" in data:
+        sid = data["result"]["sessionId"]
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, json.dumps({"id": "2", "method": "logout", "jsonrpc": "2.0", "params": {}}).encode(), {"Content-Type": "application/json", "Cookie": f"JSESSIONID={sid}"}), timeout=10)
+        except Exception:
+            pass
+        print("OK")
+    else:
+        print("ERR " + str(data.get("error", {}).get("message", data.get("error"))))
+except Exception as e:
+    print("NET " + str(e))
+PY
+)"
+  case "$res" in
+    OK)    echo "  ✅ Untis akzeptiert die Anmeldung – der Bot kennt jetzt deinen Stundenplan" ;;
+    ERR*)  echo "  ❌ Untis lehnt ab: ${res#ERR }"
+           echo "     Benutzername/Passwort prüfen. Meldest du dich in der Untis-App nur über die Schule an"
+           echo "     (z. B. „Mit Microsoft/IServ anmelden“), geht das leider nicht – dann brauchst du ein eigenes Untis-Passwort." ;;
+    *)     echo "  ⚠️ Untis nicht erreichbar (${res#NET }) – Server/Schule prüfen und einrichten.sh untis wiederholen" ;;
+  esac
 }
 
 section_bus() {
