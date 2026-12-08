@@ -42,11 +42,37 @@ def _h(s: str) -> str:
 
 
 def ensure(svc: Services) -> None:
-    if not svc.store.get("_app_schema"):
+    ver = svc.store.get("_app_schema") or 0
+    if ver < 1:
         for stmt in SCHEMA.split(";"):
             if stmt.strip():
                 svc.store.execute(stmt)
-        svc.store.set("_app_schema", 1)
+    if ver < 2:  # Konto: E-Mail + Passwort
+        for col in ("email TEXT", "pw_hash TEXT", "pw_changed TEXT"):
+            try:
+                svc.store.execute(f"ALTER TABLE app_users ADD COLUMN {col}")
+            except Exception:  # noqa: BLE001 – Spalte gibt es schon
+                pass
+    if ver < 2:
+        svc.store.set("_app_schema", 2)
+
+
+def hash_pw(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    h = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${h.hex()}"
+
+
+def check_pw(pw: str, stored: str | None) -> bool:
+    try:
+        _, salt, h = (stored or "").split("$")
+        calc = hashlib.scrypt(pw.encode(), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32)
+        return secrets.compare_digest(calc.hex(), h)
+    except ValueError:
+        return False
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def owner_id(svc: Services) -> int:
@@ -438,15 +464,44 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             svc.store.execute("UPDATE app_codes SET tries = tries + 1 WHERE user_id = ?", (uid,))
             raise HTTPException(400, "Falscher Code.")
         svc.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
+        return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App.")
+
+    def new_session(request: Request, uid: int, note: str) -> JSONResponse:
         tok = secrets.token_urlsafe(32)
         svc.store.insert("INSERT INTO app_sessions(token_hash, user_id, created, last_seen, device) VALUES(?,?,?,?,?)",
                          (_h(tok), uid, svc.now().isoformat(), svc.now().isoformat(),
                           request.headers.get("user-agent", "")[:120]))
         resp = JSONResponse({"ok": True})
         resp.set_cookie(COOKIE, tok, max_age=365 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
-        inner = getattr(svc.wa, "_inner", svc.wa)
-        asyncio.create_task(inner.send("📱 Neue Anmeldung in der YPA-App."))
+        notify(note)
         return resp
+
+    def notify(text: str) -> None:
+        inner = getattr(svc.wa, "_inner", svc.wa)
+        asyncio.create_task(inner.send(text))
+
+    @app.post("/app/api/login/password")
+    async def login_password(request: Request):
+        data = await request.json()
+        uid = owner_id(svc)
+        fails = svc.store.get("app_pw_fails") or {"n": 0, "since": svc.now().isoformat()}
+        if (svc.now() - datetime.fromisoformat(fails["since"])).total_seconds() > 900:
+            fails = {"n": 0, "since": svc.now().isoformat()}
+        if fails["n"] >= 5:
+            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten oder melde dich mit dem Telegram-Code an.")
+        row = svc.store.query("SELECT email, pw_hash FROM app_users WHERE id = ?", (uid,))[0]
+        if not row["pw_hash"]:
+            raise HTTPException(400, "Noch kein Passwort festgelegt – melde dich mit dem Telegram-Code an und lege "
+                                     "es unter Einstellungen → Konto fest.")
+        email = str(data.get("email") or "").strip().lower()
+        if email != (row["email"] or "").lower() or not check_pw(str(data.get("password") or ""), row["pw_hash"]):
+            fails["n"] += 1
+            svc.store.set("app_pw_fails", fails)
+            if fails["n"] >= 3:
+                notify("⚠️ Mehrere falsche Passwort-Versuche in der YPA-App.")
+            raise HTTPException(400, "E-Mail oder Passwort falsch.")
+        svc.store.set("app_pw_fails", None)
+        return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
 
     @app.post("/app/api/logout")
     async def logout(request: Request):
@@ -473,14 +528,14 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
     async def account(request: Request):
         uid = user_of(request)
         me_hash = _h(request.cookies.get(COOKIE, ""))
-        user = svc.store.query("SELECT name, created FROM app_users WHERE id = ?", (uid,))
+        user = svc.store.query("SELECT name, created, email, pw_hash, pw_changed FROM app_users WHERE id = ?", (uid,))
         name = (user[0]["name"] if user else None) or "Ich"
         sessions = [{"id": r["token_hash"][:12], "device": device_name(r["device"]), "created": r["created"],
                      "last_seen": r["last_seen"], "current": r["token_hash"] == me_hash}
                     for r in svc.store.query("SELECT * FROM app_sessions WHERE user_id = ? ORDER BY last_seen DESC",
                                              (uid,))]
         services = [
-            {"name": "Telegram", "icon": "✈️", "color": "blue", "ok": getattr(svc.wa, "owner_chat_id", None) is not None},
+            {"name": "Telegram", "icon": "telegram", "color": "tg", "ok": getattr(svc.wa, "owner_chat_id", None) is not None},
             {"name": "Google Mail", "icon": "✉️", "color": "red", "ok": svc.gmail.configured,
              "detail": svc.gmail.user if svc.gmail.configured else ""},
             {"name": "iCloud-Kalender", "icon": "📅", "color": "gray", "ok": svc.calendar.configured},
@@ -492,7 +547,10 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             "todos_done": svc.store.query("SELECT COUNT(*) AS n FROM todos WHERE done = 1")[0]["n"],
             "memories": len(svc.store.memories()),
         }
+        email = user[0]["email"] if user else None
         return {"name": name, "since": user[0]["created"] if user else None, "avatar": os.path.exists(avatar_path()),
+                "email": email, "email_suggest": "" if email else (svc.gmail.user or ""),
+                "has_password": bool(user and user[0]["pw_hash"]), "pw_changed": user[0]["pw_changed"] if user else None,
                 "sessions": sessions, "services": services, "stats": stats}
 
     @app.post("/app/api/account")
@@ -511,6 +569,40 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         if not os.path.exists(avatar_path()):
             raise HTTPException(404)
         return FileResponse(avatar_path(), media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+    @app.post("/app/api/account/email")
+    async def account_email(request: Request):
+        uid = user_of(request)
+        data = await request.json()
+        email = str(data.get("email") or "").strip()
+        if not EMAIL_RE.match(email):
+            raise HTTPException(400, "Das sieht nicht wie eine E-Mail-Adresse aus.")
+        row = svc.store.query("SELECT pw_hash FROM app_users WHERE id = ?", (uid,))[0]
+        if row["pw_hash"] and not check_pw(str(data.get("password") or ""), row["pw_hash"]):
+            raise HTTPException(400, "Passwort falsch.")
+        svc.store.execute("UPDATE app_users SET email = ? WHERE id = ?", (email, uid))
+        notify(f"✉️ Die E-Mail-Adresse deines YPA-Kontos ist jetzt {email}.")
+        return {"ok": True}
+
+    @app.post("/app/api/account/password")
+    async def account_password(request: Request):
+        uid = user_of(request)
+        data = await request.json()
+        row = svc.store.query("SELECT email, pw_hash FROM app_users WHERE id = ?", (uid,))[0]
+        if row["pw_hash"] and not check_pw(str(data.get("current") or ""), row["pw_hash"]):
+            raise HTTPException(400, "Aktuelles Passwort falsch.")
+        new = str(data.get("new") or "")
+        if len(new) < 8 or new.isdigit() or new.isalpha():
+            raise HTTPException(400, "Mindestens 8 Zeichen, mit Buchstaben und Zahlen.")
+        if not row["email"]:
+            raise HTTPException(400, "Lege zuerst eine E-Mail-Adresse fest.")
+        svc.store.execute("UPDATE app_users SET pw_hash = ?, pw_changed = ? WHERE id = ?",
+                          (hash_pw(new), svc.now().isoformat(), uid))
+        # Wie bei Apple: andere Geräte werden abgemeldet
+        svc.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND token_hash != ?",
+                          (uid, _h(request.cookies.get(COOKIE, ""))))
+        notify("🔐 Das Passwort deines YPA-Kontos wurde geändert. Warst du das nicht? Melde dich sofort.")
+        return {"ok": True}
 
     @app.post("/app/api/account/avatar")
     async def avatar_set(request: Request):

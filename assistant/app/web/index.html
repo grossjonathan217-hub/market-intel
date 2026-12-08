@@ -167,6 +167,17 @@ body.kb #ctx{bottom:56px}
 .stats div{padding:12px 4px}
 .stats b{display:block;font-size:22px}
 .stats span{font-size:12px;color:var(--muted)}
+.b-tg{background:#2aabee}
+.badge svg{width:19px;height:19px}
+/* Eingabe-Blatt (wie iOS) */
+.sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;animation:fade .2s}
+.sheet{width:100%;background:var(--bg);border-radius:14px 14px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .25s ease}
+.sheet .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sheet .bar b{font-size:17px}
+.sheet .bar button{color:var(--accent);font-size:17px}
+.field2{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
 /* Anleitungen */
 details.guide{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
 details.guide summary{list-style:none;padding:12px 16px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
@@ -199,16 +210,22 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
     <div class="hero">
       <img src="/app/ypa-180.png" alt="YPA">
       <h2>Your Personal Assistant</h2>
-      <div class="muted">Melde dich mit einem Code aus Telegram an.</div>
+      <div class="muted">Melde dich bei deinem Assistenten an.</div>
     </div>
-    <div class="card">
+    <div class="seg" style="margin:0 0 10px"><button class="on" id="lm-code" onclick="loginMode('code')">Telegram-Code</button><button id="lm-pw" onclick="loginMode('pw')">E-Mail & Passwort</button></div>
+    <form class="group hidden" id="pw-area" onsubmit="pwLogin(event)">
+      <div class="cell"><input class="field2" id="li-email" type="email" autocomplete="username" placeholder="E-Mail-Adresse"></div>
+      <div class="cell"><input class="field2" id="li-pw" type="password" autocomplete="current-password" placeholder="Passwort"></div>
+      <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
+    </form>
+    <div class="card" id="code-card">
       <button class="btn full" id="btn-code">Code anfordern</button>
       <div id="code-area" class="hidden" style="margin-top:14px">
         <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
         <button class="btn full" id="btn-login" style="margin-top:10px">Anmelden</button>
       </div>
-      <p class="small muted" id="login-msg" style="margin:10px 0 0"></p>
     </div>
+    <p class="foot" id="login-msg"></p>
     <p class="foot" id="install-hint">
       Tipp: Öffne diese Seite in Safari und tippe auf <b>Teilen → Zum Home-Bildschirm</b>. Nur dann gehen Mitteilungen.
       Melde dich danach in der App vom Home-Bildschirm an.
@@ -345,6 +362,14 @@ $("#btn-login").onclick = async () => {
   catch(e){ $("#login-msg").textContent = e.message; }
 };
 $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"").length===6) $("#btn-login").click(); });
+
+window.loginMode = (m) => {
+  $("#lm-code").classList.toggle("on", m==="code"); $("#lm-pw").classList.toggle("on", m==="pw");
+  $("#code-card").classList.toggle("hidden", m!=="code"); $("#pw-area").classList.toggle("hidden", m!=="pw"); $("#login-msg").textContent = "";
+};
+window.pwLogin = async (e) => { e.preventDefault();
+  try { await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = ""; start(); }
+  catch(err){ $("#login-msg").textContent = err.message; } };
 
 /* --- Heute --- */
 function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); const t=new Date(); t.setHours(12,0,0,0);
@@ -761,15 +786,50 @@ async function renderAccount(){
     <div class="acc-hero"><label style="cursor:pointer;display:inline-block">${avatarHtml(a)}<input type="file" accept="image/*" class="hidden" onchange="setAvatar(this)"><span class="edit">Bild ändern</span></label>
     <h2>${esc(a.name)}</h2><div class="muted small">${since?`Mitglied seit ${esc(since)}`:""}</div></div>`;
   h += `<div class="group"><button class="cell" onclick="renameAccount()"><span class="grow">Name</span><span class="val">${esc(a.name)}</span><span class="chev">›</span></button></div>`;
+  h += `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
+    <button class="cell" onclick="editEmail()"><div class="grow">E-Mail-Adresse<div class="small muted">${a.email?esc(a.email):"Noch keine – zum Hinzufügen tippen"}</div></div><span class="chev">›</span></button>
+    <button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>
+    <div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div></div>
+    <p class="foot">Wenn du dein Passwort änderst, werden alle anderen Geräte abgemeldet.</p>`;
+  window._acc = a;
   h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
-  h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color}">${x.icon}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
+  h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color}">${x.icon==="telegram"?TG_ICON:x.icon}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
   h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-gray">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
     <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   el.innerHTML = h;
 }
+const TG_ICON = '<svg viewBox="0 0 24 24"><path fill="#fff" d="M5.2 11.6 17.6 6.8c.6-.2 1.1.1.9.9l-2.1 9.9c-.2.7-.6.9-1.2.5l-3.2-2.4-1.6 1.5c-.2.2-.3.3-.7.3l.2-3.3 6-5.4c.3-.2-.1-.4-.4-.2L8 13.3l-3.2-1c-.7-.2-.7-.7.4-1.1Z"/></svg>';
+function sheet(title, body, onsave){
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<form class="sheet"><div class="bar"><button type="button" data-x>Abbrechen</button><b>${title}</b><button type="submit"><b>Sichern</b></button></div>${body}<p class="foot" data-msg></p></form>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector("[data-x]").onclick = close;
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  bg.querySelector("form").onsubmit = async (e) => { e.preventDefault();
+    try { await onsave(bg); close(); } catch(err){ bg.querySelector("[data-msg]").textContent = err.message; } };
+  const first = bg.querySelector("input"); if (first) setTimeout(()=>first.focus(), 250);
+}
+window.editEmail = () => { const a = window._acc;
+  sheet("E-Mail-Adresse", `<div class="group"><div class="cell"><input class="field2" name="email" type="email" autocomplete="email" placeholder="name@beispiel.de" value="${esc(a.email || a.email_suggest || "")}"></div>
+    ${a.has_password?`<div class="cell"><input class="field2" name="pw" type="password" autocomplete="current-password" placeholder="Aktuelles Passwort"></div>`:""}</div>
+    <p class="foot">Mit dieser Adresse und deinem Passwort meldest du dich an.</p>`,
+    async (bg) => { const f = bg.querySelector("form"); await post("/app/api/account/email", {email: f.email.value, password: f.pw ? f.pw.value : ""}); toast("E-Mail gespeichert ✓"); renderAccount(); });
+};
+window.editPassword = () => { const a = window._acc;
+  if (!a.email) { toast("Lege zuerst eine E-Mail-Adresse fest"); editEmail(); return; }
+  sheet(a.has_password ? "Passwort ändern" : "Passwort festlegen", `<input type="email" name="user" autocomplete="username" value="${esc(a.email)}" class="hidden"><div class="group">
+    ${a.has_password?`<div class="cell"><input class="field2" name="cur" type="password" autocomplete="current-password" placeholder="Aktuelles Passwort"></div>`:""}
+    <div class="cell"><input class="field2" name="n1" type="password" autocomplete="new-password" placeholder="Neues Passwort"></div>
+    <div class="cell"><input class="field2" name="n2" type="password" autocomplete="new-password" placeholder="Wiederholen"></div></div>
+    <p class="foot">Mindestens 8 Zeichen, mit Buchstaben und Zahlen. Das iPhone kann dir ein sicheres Passwort vorschlagen und speichern.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      if (f.n1.value !== f.n2.value) throw new Error("Die Passwörter stimmen nicht überein.");
+      await post("/app/api/account/password", {current: f.cur ? f.cur.value : "", new: f.n1.value}); toast("Passwort gespeichert ✓"); renderAccount(); });
+};
 window.renameAccount = async () => { const cur = $("#account h2").textContent; const n = prompt("Dein Name", cur); if (!n || n.trim()===cur) return;
   try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 window.setAvatar = async (inp) => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);

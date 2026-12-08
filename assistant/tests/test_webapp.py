@@ -69,9 +69,22 @@ def test_app_login_and_api(svc, settings):
     assert client.post("/app/api/account/avatar", files={"file": ("a.png", buf.getvalue(), "image/png")}).json()["ok"]
     assert client.get("/app/api/account/avatar").status_code == 200
 
+    # E-Mail + Passwort
+    assert client.post("/app/api/account/password", json={"new": "geheim123"}).status_code == 400  # erst E-Mail
+    assert client.post("/app/api/account/email", json={"email": "kein-mail"}).status_code == 400
+    assert client.post("/app/api/account/email", json={"email": "ich@example.org"}).json()["ok"]
+    assert client.post("/app/api/account/password", json={"new": "kurz"}).status_code == 400
+    assert client.post("/app/api/account/password", json={"new": "geheim123"}).json()["ok"]
+    assert client.post("/app/api/account/password", json={"current": "falsch1", "new": "neu12345"}).status_code == 400
+    acc = client.get("/app/api/account").json()
+    assert acc["email"] == "ich@example.org" and acc["has_password"]
+
     client.post("/app/api/logout")
     client.cookies.clear()
     assert client.get("/app/api/me").status_code == 401
+    assert client.post("/app/api/login/password", json={"email": "ich@example.org", "password": "x"}).status_code == 400
+    r = client.post("/app/api/login/password", json={"email": "ICH@example.org", "password": "geheim123"})
+    assert r.status_code == 200 and client.get("/app/api/me").status_code == 200
 
 
 def test_webpush_encrypt_roundtrip():
