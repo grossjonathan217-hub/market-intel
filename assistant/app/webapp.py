@@ -538,12 +538,12 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
                     for r in svc.store.query("SELECT * FROM app_sessions WHERE user_id = ? ORDER BY last_seen DESC",
                                              (uid,))]
         services = [
-            {"name": "Telegram", "icon": "telegram", "color": "tg", "ok": getattr(svc.wa, "owner_chat_id", None) is not None},
-            {"name": "Google Mail", "icon": "✉️", "color": "red", "ok": svc.gmail.configured,
+            {"name": "Telegram", "icon": "telegram", "color": "white", "ok": getattr(svc.wa, "owner_chat_id", None) is not None},
+            {"name": "Google Mail", "icon": "gmail", "color": "white", "ok": svc.gmail.configured,
              "detail": svc.gmail.user if svc.gmail.configured else ""},
-            {"name": "iCloud-Kalender", "icon": "📅", "color": "gray", "ok": svc.calendar.configured},
-            {"name": "WebUntis", "icon": "🏫", "color": "orange", "ok": svc.untis.configured},
-            {"name": "Govee-Licht", "icon": "💡", "color": "yellow", "ok": svc.govee.configured},
+            {"name": "iCloud-Kalender", "icon": "icloud", "color": "white", "ok": svc.calendar.configured},
+            {"name": "WebUntis", "icon": "", "color": "", "ok": svc.untis.configured},
+            {"name": "Govee-Licht", "icon": "", "color": "", "ok": svc.govee.configured},
         ]
         stats = {
             "messages": svc.store.query("SELECT COUNT(*) AS n FROM messages")[0]["n"],
