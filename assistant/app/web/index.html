@@ -127,6 +127,16 @@ nav.tabs button.on{color:var(--accent)}
 .mic svg{width:20px;height:20px}
 .mic.rec{background:var(--bad);color:#fff;border-radius:50%;animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
+/* Tastatur offen: Tab-Leiste weg, Eingabe ganz unten */
+body.kb nav.tabs{display:none}
+body.kb #composer{bottom:0;padding-bottom:8px}
+#ctx{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 108px);z-index:9;display:flex;align-items:center;gap:8px;background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:8px 10px 8px 12px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+body.kb #ctx{bottom:56px}
+#ctx .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctx button{color:var(--muted);font-size:18px;padding:0 4px}
+.del{width:22px;height:22px;border-radius:50%;background:var(--bad);color:#fff;display:grid;place-items:center;flex:none;font-weight:700;line-height:1}
+.toprow{display:flex;justify-content:space-between;align-items:center}
+.feat{font-size:15px;min-height:0;padding-top:8px;padding-bottom:8px}
 /* Anleitungen */
 details.guide{background:var(--card);border-radius:var(--radius);margin:0 0 8px;overflow:hidden}
 details.guide summary{list-style:none;padding:12px 16px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
@@ -184,11 +194,13 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
   </section>
 
   <section id="view-history" class="view"><div id="history"></div></section>
+  <section id="view-todos" class="view"><div id="todos"></div></section>
   <section id="view-light" class="view"><div id="light"></div></section>
   <section id="view-setup" class="view"><div id="setup"></div></section>
   <section id="view-more" class="view"><div id="more"></div></section>
 </main>
 
+<div id="ctx" class="hidden"><span>🧩</span><span class="grow" id="ctx-label"></span><button onclick="clearCtx()" aria-label="Hilfe beenden">✕</button></div>
 <div id="composer" class="hidden">
   <button class="round plus" id="btn-attach" title="Foto oder Datei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <input type="file" id="file" class="hidden" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.py,.json">
@@ -203,6 +215,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
   <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Heute</button>
   <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>Chat</button>
   <button data-v="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
+  <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Einstellungen</button>
 </nav>
@@ -214,6 +227,12 @@ const $ = (s) => document.querySelector(s);
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 const BRAND = '<span class="brand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span>';
+let helpCtx = null;
+function applyTab3(t){
+  document.querySelector('#tabs [data-v="light"]').classList.toggle("hidden", t==="todos");
+  document.querySelector('#tabs [data-v="todos"]').classList.toggle("hidden", t!=="todos");
+  if ((t==="todos" && current==="light") || (t!=="todos" && current==="todos")) current = "";
+}
 let lastId = 0, polling = null, current = "today", setupCache = null;
 
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
@@ -253,14 +272,16 @@ function show(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===(v==="history"?"chat":v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
+  $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
   if (v==="chat") $("#title").innerHTML = BRAND;
-  else $("#title").textContent = {today:"Heute",history:"Verlauf",light:"Licht",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
+  else $("#title").textContent = {today:"Heute",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen"}[v]||"YPA";
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") location.hash = v;
   if (v==="today") loadToday();
   if (v==="chat") { loadMessages(true); startPolling(); } else stopPolling();
   if (v==="light") renderLight();
+  if (v==="todos") renderTodos();
   if (v==="setup") loadSetup();
   if (v==="more") renderMore();
   if (v==="history") loadHistory();
@@ -324,9 +345,9 @@ async function loadToday(){
   if (d.homework.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
   el.innerHTML = h;
 }
-window.doneTodo = async (id, btn) => {
+window.doneTodo = async (id, btn, after) => {
   btn.classList.add("on");
-  try { const r = await post("/app/api/action", {action:"todo_done", arg:String(id)}); toast(r.message); setTimeout(loadToday, 400); } catch(e){ toast(e.message); }
+  try { const r = await post("/app/api/action", {action:"todo_done", arg:String(id)}); toast(r.message); setTimeout(after || loadToday, 400); } catch(e){ toast(e.message); }
 };
 
 /* --- Chat --- */
@@ -367,6 +388,7 @@ async function sendChat(text, file, voice){
   fd.append("text", text||"");
   if (file) fd.append("file", file, file.name || (voice?"aufnahme.m4a":"datei"));
   if (voice) fd.append("voice","1");
+  if (helpCtx) fd.append("context", helpCtx.text);
   try {
     const r = await api("/app/api/chat", {method:"POST", body:fd});
     await loadMessages(true);
@@ -384,6 +406,9 @@ input.addEventListener("input", () => {
   const has = input.value.trim().length > 0;
   $("#btn-send").classList.toggle("hidden", !has); $("#btn-mic").classList.toggle("hidden", has);
 });
+input.addEventListener("focus", () => { clearTimeout(input._kb); document.body.classList.add("kb"); });
+input.addEventListener("blur", () => { input._kb = setTimeout(() => document.body.classList.remove("kb"), 150); });
+$("#btn-send").addEventListener("pointerdown", e => e.preventDefault());  // Tastatur bleibt beim Senden offen
 $("#btn-send").onclick = () => { const t = input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t); };
 input.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#btn-send").click(); } });
 $("#btn-attach").onclick = () => $("#file").click();
@@ -412,7 +437,11 @@ window.act = act;
 async function renderLight(){
   const el = $("#light");
   let d = null; try { d = await api("/app/api/today"); } catch(_){ return; }
-  if (!d.lights){ el.innerHTML = `<div class="card"><h2>💡 Govee nicht eingerichtet</h2><p class="muted">Auf dem Server: <code>./deploy/einrichten.sh govee</code></p></div>`; return; }
+  if (!d.lights){ el.innerHTML = `<div class="hero" style="padding-top:30px"><div style="font-size:56px">💡</div><h2>Kein Licht verbunden</h2>
+    <div class="muted">Du hast noch keine Lampen verknüpft oder keine smarten Lampen.</div></div>
+    <div class="group"><button class="cell ic" onclick="goTab3()"><span class="badge b-blue">✓</span><span class="grow">Stattdessen To-dos anzeigen</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="helpSetup('govee')"><span class="badge b-yellow">💬</span><span class="grow">Lampen verbinden – im Chat helfen lassen</span><span class="chev">›</span></button></div>
+    <p class="foot">Govee-Lampen werden auf dem Server mit <code>./deploy/einrichten.sh govee</code> verknüpft.</p>`; return; }
   const pomo = d.pomodoro;
   el.innerHTML = `
   <div class="grid" style="margin:10px 0"><button class="tile" onclick="act('light','an')"><span class="e">💡</span>An</button>
@@ -425,6 +454,25 @@ async function renderLight(){
   ${pomo?`<button class="btn sec small" onclick="act('pomodoro','stop').then(renderLight)">Stopp</button>`:`<button class="btn small" onclick="act('pomodoro','start').then(renderLight)">Start</button>`}</div></div>
   <p class="small muted" style="padding:0 6px">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
 }
+
+window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }, 250); };
+
+/* --- To-dos --- */
+async function renderTodos(){
+  const el = $("#todos");
+  let d; try { d = await api("/app/api/today"); } catch(_){ return; }
+  const done = (t) => `<button class="check" onclick="doneTodo(${t.id},this,renderTodos)" aria-label="erledigt"></button>`;
+  const list = (title, items, fmt) => items.length ? `<div class="sec">${title}</div><div class="group">${items.map(t=>`<div class="cell">${done(t)}<div class="grow">${fmt(t)}</div></div>`).join("")}</div>` : "";
+  let h = `<div class="group" style="margin-top:10px"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
+  h += list("Hausaufgaben", d.homework, t=>`${esc(t.text)}<div class="small muted">${t.due?"bis "+dueLabel(t.due):"Fach nicht im Stundenplan"}</div>`);
+  h += list("To-dos", d.todos, t=>`${esc(t.text)}${t.due?`<div class="small muted">${dueLabel(t.due)}${t.time?" · "+esc(t.time):""}</div>`:""}`);
+  h += list("Aus deiner Notiz", d.notes, t=>esc(t.text));
+  if (!d.homework.length && !d.todos.length && !d.notes.length) h += `<div class="sec">Offen</div><div class="group"><div class="cell muted">Nichts offen – stark 😎</div></div>`;
+  h += `<p class="foot">Mit Termin oder Erinnerung geht's im Chat: „Erinnere mich morgen um 17 Uhr an …“</p>`;
+  el.innerHTML = h;
+}
+window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").value.trim(); if (!v) return;
+  try { const r = await post("/app/api/action",{action:"todo_add",arg:v}); toast(r.message); renderTodos(); } catch(err){ toast(err.message); } };
 
 /* --- Einrichtung --- */
 const GUIDES = [
@@ -498,12 +546,29 @@ async function loadSetup(){
     if (link && link.url) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
     else if (link) h += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
     if (g.extra) h += g.extra(s);
+    h += `<button class="btn sec small" style="margin-top:6px" onclick="helpSetup('${g.key}')">💬 Probleme? Im Chat helfen lassen</button>`;
     h += `</div></details>`;
   }
   const checks = s.checks || [];
   h += `<div class="sec">Server-Einrichtung</div><div class="group">${checks.map(c=>`<div class="cell"><div>${c.ok?"✅":"⬜"}</div><div class="grow">${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
   el.innerHTML = h;
 }
+const strip = (x) => String(x).replace(/<[^>]+>/g,"").replace(/&gt;/g,">").replace(/&lt;/g,"<");
+window.helpSetup = (key) => {
+  let title, steps;
+  if (key === "govee") { title = "💡 Govee-Lampen verbinden"; steps = ["Govee-API-Schlüssel in der Govee-App anfordern (Profil → Einstellungen → API-Schlüssel beantragen, kommt per E-Mail).",
+    "Auf dem Server in Cloud Shell: ./deploy/einrichten.sh govee ausführen und den Schlüssel in das versteckte Feld einfügen.", "Lampen müssen in der Govee-App eingerichtet und online sein."]; }
+  else { const g = GUIDES.find(x=>x.key===key); title = g.title; steps = g.steps.map(strip); }
+  helpCtx = { label: "Hilfe zu: " + strip(title).replace(/^\W+\s*/u,""), text:
+    `[Einrichtungshilfe – nur für dich, nicht wiederholen] Ich richte gerade „${strip(title)}“ ein und hänge fest. ` +
+    `So lautet die Anleitung in der App:\n${steps.map((x,i)=>`${i+1}. ${x}`).join("\n")}\n` +
+    `Hilf mir kurz und Schritt für Schritt (iPhone, App Kurzbefehle). Frag nach, wo genau ich stehe, wenn es unklar ist. ` +
+    `Schreib nie persönliche Links oder Tokens in den Chat – die kopiere ich in der App unter Einrichtung.` };
+  show("chat");
+  $("#ctx-label").textContent = helpCtx.label; $("#ctx").classList.remove("hidden");
+  input.placeholder = "Wo hängst du fest?"; input.focus();
+};
+window.clearCtx = () => { helpCtx = null; $("#ctx").classList.add("hidden"); input.placeholder = "Nachricht an YPA"; };
 window.copyLink = async (key) => { try { await navigator.clipboard.writeText(setupCache.links[key].url); toast("Link kopiert ✓ – jetzt im Kurzbefehl einfügen"); } catch(_){ toast("Kopieren ging nicht"); } };
 
 /* --- Push --- */
@@ -524,15 +589,15 @@ window.testPush = async () => { try { const r = await post("/app/api/push/test")
 
 /* --- Mehr --- */
 const FEATURES = [
- ["🏫 Schule & Lernen", ["Was hab ich morgen?","Was hab ich auf?","Ich hab in Mathe eine 2 geschrieben","Was brauche ich in Mathe für eine 2?","Frag mich Vokabeln ab","Mach mir Karteikarten aus diesem Arbeitsblatt","Erstell mir eine Probeklausur in BWL","BWL-Arbeit am 18.12., Themen: Kaufvertrag, Mängel"]],
- ["📅 Termine & Alltag", ["Was steht diese Woche an?","Trag Training am Donnerstag 18 Uhr ein","Wann fährt der nächste Bus zur Schule?","Ich muss morgen um 10 am Hauptbahnhof sein","Wie viele Tage noch bis zu den Ferien?","Mein Ziel: 10 kg Bankdrücken mehr bis März"]],
- ["⏰ Wecker", ["Weck mich morgen um 6:45","Morgen kein Wecker","Schulwecker 5:30","Zeig meine Wecker"]],
- ["✅ Organisation", ["Erinnere mich in 2 Stunden an die Wäsche","Jeden Sonntag 18 Uhr: Tasche packen","Was ist noch offen?","Setz Milch auf die Einkaufsliste","Merk dir: Paul hat am 3.5. Geburtstag","Ich war heute 45 Min laufen"]],
- ["💡 Smart Home", ["Licht an","Licht blau","Licht auf 30%","Chillen","Gute Nacht","Starte einen Fokus-Timer","Wecklicht um 6:30"]],
- ["📈 Finanzen & News", ["Wie steht Apple?","Was gibt's Neues?","Wie viel sind 50 Dollar in Euro?","Beobachte Tesla, sag Bescheid unter 200"]],
- ["📧 E-Mails & Web", ["Hab ich neue Mails?","Lies mir die letzte Mail vor","Schreib eine Mail an …","Recherchier die besten Laufschuhe unter 100 €","Sag mir Bescheid, wenn es wieder Tickets gibt: <Link>"]],
- ["🎨 Dateien & Kreatives", ["Mach mir ein PDF mit meinem Lernplan","Erstell eine PowerPoint über Photosynthese","Mach eine Mindmap zu BWL","Zeig meine Noten als Diagramm","Erstell ein Bild von einem Fuchs im Schnee","Rechne 17,5 % von 2.340"]],
- ["🤖 Automatisierung & Gedächtnis", ["Jeden Morgen um 7: Wetter und News","Was weißt du über mich?","Wie war meine Stimmung diesen Monat?","Recherchier im Hintergrund: …"]],
+ ["🏫","blue","Schule & Lernen",["Stundenplan, Ausfälle und Vertretungen aus Untis","Hausaufgaben aus deiner Notiz „HA“ mit Erinnerungen","Noten eintragen und Durchschnitt ausrechnen","Lernpläne für Arbeiten, Probeklausuren, Karteikarten und Vokabel-Abfrage"]],
+ ["📅","red","Termine & Alltag",["Termine lesen und eintragen (iCloud-Kalender)","Bus und Bahn: nächste Verbindungen und wann du losmusst","Countdown bis zu Ferien und Terminen","Ziele und Trainings festhalten"]],
+ ["⏰","orange","Wecker",["Wecker stellen und löschen (über Kurzbefehl)","Schulwecker automatisch zur ersten Stunde","Fokus „Nicht stören“ während der Schulzeit"]],
+ ["✅","green","Organisation",["Erinnerungen, einmalig oder wiederkehrend","To-dos und Einkaufsliste","Sich Dinge merken, z. B. Geburtstage","Tagebuch und Stimmung"]],
+ ["💡","yellow","Smart Home",["Licht an/aus, Helligkeit, Farben und Szenen","„Gute Nacht“ schaltet alles aus","Licht aus, wenn du gehst, Chillen, wenn du heimkommst","Fokus-Timer mit Lernlicht und Wecklicht"]],
+ ["📈","teal","Finanzen & News",["Aktienkurse und Kurs-Alarme","Nachrichten-Überblick","Währungen umrechnen"]],
+ ["📧","indigo","E-Mails & Web",["Neue Mails zusammenfassen und vorlesen","Mails schreiben – gesendet wird erst nach deinem „senden“","Im Web recherchieren und Seiten beobachten"]],
+ ["🎨","purple","Dateien & Kreatives",["PDFs, PowerPoints, Mindmaps und Diagramme erstellen","Bilder erzeugen","Fotos, PDFs und Dokumente lesen und erklären","Rechnen"]],
+ ["🤖","gray","Automatisierung & Gedächtnis",["Tägliche Berichte zu festen Uhrzeiten","Merkt sich, was du ihm über dich erzählst","Längere Recherchen im Hintergrund","Siri: „Hey Siri, Assistent“"]],
 ];
 function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
 window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
@@ -541,18 +606,19 @@ window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); 
 function dayName(iso){ const d=new Date(iso+"T12:00"), t=new Date(); t.setHours(12,0,0,0); const diff=Math.round((t-d)/864e5);
   if (diff===0) return "Heute"; if (diff===1) return "Gestern"; if (diff<7) return d.toLocaleDateString("de-DE",{weekday:"long"});
   return d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"long",year:(d.getFullYear()!==t.getFullYear()?"numeric":undefined)}); }
+let histEdit = false;
 async function loadHistory(){
   const el = $("#history");
   el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Lade …</div></div>';
   let r; try { r = await api("/app/api/history"); } catch(_){ return; }
-  if (!r.days.length){ el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Noch keine Unterhaltungen.</div></div>'; return; }
+  if (!r.days.length){ histEdit = false; el.innerHTML = '<div class="group" style="margin-top:10px"><div class="cell muted">Noch keine Unterhaltungen.</div></div>'; return; }
   const groups = {};
   for (const d of r.days){ const k = d.day.slice(0,7); (groups[k] = groups[k] || []).push(d); }
-  let h = `<button class="back" onclick="show('chat')">‹ Chat</button>`;
+  let h = `<div class="toprow"><button class="back" onclick="show('chat')">‹ Chat</button><button class="back" onclick="histEdit=!histEdit;loadHistory()">${histEdit?"Fertig":"Bearbeiten"}</button></div>`;
   for (const [k, days] of Object.entries(groups)){
     const m = new Date(k+"-01T12:00").toLocaleDateString("de-DE",{month:"long",year:"numeric"});
     h += `<div class="sec">${esc(m)}</div><div class="group">`;
-    for (const d of days) h += `<button class="cell" onclick="openDay(${d.first_id},${d.last_id},'${d.day}')"><div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div><div class="small muted">${esc(dayName(d.day))}</div></div><span class="val small">${d.count}</span><span class="chev">›</span></button>`;
+    for (const d of days) h += `<button class="cell" onclick="${histEdit?`delHistory(${d.first_id},${d.last_id})`:`openDay(${d.first_id},${d.last_id},'${d.day}')`}">${histEdit?'<span class="del">−</span>':""}<div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.preview)}</div><div class="small muted">${esc(dayName(d.day))}</div></div>${histEdit?"":`<span class="val small">${d.count}</span><span class="chev">›</span>`}</button>`;
     h += `</div>`;
   }
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory()">Gesamten Verlauf löschen</button></div>
@@ -562,7 +628,7 @@ async function loadHistory(){
 }
 window.delHistory = async (a, b) => {
   const all = a === undefined;
-  if (!confirm(all ? "Gesamten Verlauf löschen?" : "Diesen Tag aus dem Verlauf löschen?")) return;
+  if (!confirm(all ? "Gesamten Verlauf löschen?" : "Diese Unterhaltung löschen?")) return;
   try { await post("/app/api/history/delete", all ? {all:true} : {first_id:a, last_id:b}); toast("Gelöscht ✓"); lastId = 0; $("#title").textContent = "Verlauf"; loadHistory(); } catch(e){ toast(e.message); }
 };
 window.openDay = async (a, b, day) => {
@@ -577,7 +643,7 @@ window.openDay = async (a, b, day) => {
     last = ts;
     h += `<div class="msg ${m.role==="user"?"user":"model"}">${md(m.text)}</div>`;
   }
-  el.innerHTML = h + `</div><div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory(${a},${b})">Diesen Tag löschen</button></div>`;
+  el.innerHTML = h + `</div><div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="delHistory(${a},${b})">Unterhaltung löschen</button></div>`;
   window.scrollTo(0,0);
 };
 async function renderMore(){
@@ -592,24 +658,33 @@ async function renderMore(){
     <button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>
     <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
-  h += `<div class="sec">Was ich kann</div><div class="card"><div class="small muted">Tippe auf ein Beispiel – es wird direkt im Chat gesendet. Für Platzhalter wie „…“ lieber selbst tippen.</div><div class="feature">`;
-  for (const [title, ex] of FEATURES) h += `<h3>${title}</h3><div class="chips">${ex.map(x=>`<button class="chip" onclick="quick(this.textContent)">${esc(x)}</button>`).join("")}</div>`;
-  h += `</div></div>`;
+  h += `<div class="sec" id="tab3-sec">Dritter Tab</div><div class="card">
+    <div class="tip" style="margin-top:0">💡 Dein Licht kannst du trotzdem jederzeit über den Chat steuern, z. B. „Licht an“ oder „Gute Nacht“.</div>
+    <div class="seg" id="seg-tab3">${[["light","💡 Licht"],["todos","✅ To-dos"]].map(([k,n])=>`<button data-t="${k}" class="${(st.tab3||"light")===k?"on":""}" onclick="setTab3('${k}')">${n}</button>`).join("")}</div></div>
+    <p class="foot">Was in der Leiste unten zwischen Chat und Einrichtung stehen soll.</p>`;
+  h += `<div class="sec">Was dein Assistent kann</div>`;
+  for (const [e, c, title, items] of FEATURES) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
+  h += `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>
     <p class="foot" style="text-align:center">Your Personal Assistant</p>`;
   el.innerHTML = h;
 }
+window.setTab3 = async (t) => {
+  try { await post("/app/api/settings",{tab3:t}); } catch(e){ toast(e.message); return; }
+  document.querySelectorAll("#seg-tab3 button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
+  applyTab3(t); current = "more"; toast(t==="todos" ? "To-dos sind jetzt in der Leiste ✓" : "Licht ist wieder in der Leiste ✓");
+};
 window.setNotify = async (v) => { try { await post("/app/api/settings",{notify_via:v}); toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
 window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try { const r = await api("/app/api/status"); $("#status").innerHTML = md(r.text); } catch(e){ $("#status").textContent = e.message; } };
 window.logout = async () => { await post("/app/api/logout"); showLogin(); };
 
 /* --- Start --- */
 async function start(){
-  try { await api("/app/api/me"); } catch(_){ return; }
+  try { const me = await api("/app/api/me"); applyTab3((me.settings||{}).tab3 || "light"); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   const v = (location.hash||"").slice(1);
-  show(["today","chat","history","light","setup","more"].includes(v) ? v : "today");
+  show(["today","chat","history","light","todos","setup","more"].includes(v) ? v : "today");
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });

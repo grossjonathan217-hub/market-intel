@@ -252,6 +252,12 @@ async def run_action(svc: Services, action: str, arg: str | None) -> str:
             return "⏹️ Fokus-Timer gestoppt"
         await lights.start_pomodoro(svc)
         return "🍅 Fokus-Timer läuft (4× 25 Min)"
+    if action == "todo_add":
+        text = (arg or "").strip()[:300]
+        if not text:
+            raise HTTPException(400, "Bitte einen Text eingeben")
+        svc.store.add_todo(text)
+        return "✅ Hinzugefügt"
     if action == "todo_done":
         ok = svc.store.complete_todo(int(arg or 0))
         return "✅ Erledigt" if ok else "War schon erledigt"
@@ -435,13 +441,14 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
         text = str(form.get("text") or "").strip()
         up = form.get("file")
         voice = str(form.get("voice") or "") == "1"
+        context = str(form.get("context") or "")[:6000]
         data, mime, name = None, None, None
         if up is not None and hasattr(up, "read"):
             data = await up.read()
             mime, name = up.content_type or "application/octet-stream", up.filename or "datei"
             if len(data) > 19_000_000:
                 raise HTTPException(413, "Datei zu groß (max. ca. 19 MB)")
-        return await assistant.app_message(text, data, mime, name, voice)
+        return await assistant.app_message(text, data, mime, name, voice, context)
 
     @app.get("/app/files/{fid}/{name}")
     async def app_file(request: Request, fid: str, name: str):
@@ -492,6 +499,8 @@ def mount(app: FastAPI, svc: Services, assistant) -> None:
             cur["push"] = bool(data["push"])
         if data.get("notify_via") in ("beide", "app", "telegram"):
             cur["notify_via"] = data["notify_via"]
+        if data.get("tab3") in ("light", "todos"):
+            cur["tab3"] = data["tab3"]
         svc.store.set("app_settings", cur)
         return cur
 

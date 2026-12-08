@@ -220,7 +220,7 @@ class Assistant:
                 await voice.send_spoken(svc, reply)
 
     async def app_message(self, text: str, data: bytes | None, mime: str | None, name: str | None,
-                          voice: bool) -> dict:
+                          voice: bool, context: str = "") -> dict:
         """Nachricht aus der Web-App (Text, Sprachaufnahme, Foto oder Datei). Antwort kommt direkt zurück."""
         svc = self.svc
         attachments: list[dict] = []
@@ -255,7 +255,8 @@ class Assistant:
         else:
             file_note = ""
         async with self.lock:
-            reply = await self.handle(text, attachments or None)
+            # Kontext (z. B. Einrichtungs-Anleitung) bekommt nur die KI, im Verlauf steht nur die Frage
+            reply = await self.handle(f"{context}\n\n{text}" if context and text else text, attachments or None)
             if label:
                 svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip() + file_note)
             elif text:
