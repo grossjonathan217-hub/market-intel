@@ -167,29 +167,59 @@ section_govee() {
 
 section_untis() {
   echo; echo "━━ Untis ━━"
-  echo "  So geht's am leichtesten: WebUntis im Browser öffnen (webuntis.com → Schule suchen),"
-  echo "  dann die komplette Adresse oben aus der Adresszeile kopieren und hier einfügen."
-  echo "  Sie sieht ungefähr so aus: https://SERVER.webuntis.com/WebUntis/?school=SCHULE#/basic/login"
-  local url server school
-  read -r -p "  Adresse einfügen (Enter = überspringen und einzeln eingeben) > " url </dev/tty || true
-  if [ -n "$url" ]; then
-    server="$(printf '%s' "$url" | sed -E 's#^[a-z]+://##; s#/.*##')"
-    school="$(printf '%s' "$url" | sed -nE 's#.*[?&]school=([^&\#]+).*#\1#p')"
-    school="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote_plus(sys.argv[1]))' "$school")"
-    if [ -n "$server" ] && [ -n "$school" ]; then
+  echo "  Gib einfach den Namen deiner Schule ein (so wie er in der Untis-App steht) oder den Ort."
+  echo "  Alternativ kannst du auch die komplette WebUntis-Adresse aus dem Browser einfügen."
+  local q server school pick
+  while true; do
+    read -r -p "  Schule/Ort oder Adresse (Enter = aktuelle Einstellung behalten) > " q </dev/tty || true
+    [ -z "$q" ] && break
+    if printf '%s' "$q" | grep -q "school="; then
+      server="$(printf '%s' "$q" | sed -E 's#^[a-z]+://##; s#/.*##')"
+      school="$(printf '%s' "$q" | sed -nE 's#.*[?&]school=([^&\#]+).*#\1#p')"
+      school="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote_plus(sys.argv[1]))' "$school")"
       set_kv UNTIS_SERVER "$server"; set_kv UNTIS_SCHOOL "$school"
-      echo "  ✅ Erkannt: Server $server, Schule $school"
-    else
-      echo "  ⚠️ Konnte Server/Schule nicht erkennen (steht ?school=… in der Adresse?) – bitte einzeln eingeben."
+      echo "  ✅ Erkannt: Server $server, Schule $school"; break
     fi
-  fi
-  [ -n "$(get UNTIS_SERVER)" ] && [ -n "$(get UNTIS_SCHOOL)" ] && [ -n "$url" ] || {
+    python3 - "$q" > /tmp/untis_schools.txt <<'PY'
+import json, sys, urllib.request
+body = json.dumps({"id": "1", "method": "searchSchool", "jsonrpc": "2.0", "params": [{"search": sys.argv[1]}]}).encode()
+try:
+    r = urllib.request.urlopen(urllib.request.Request("https://mobile.webuntis.com/ms/schoolquery2", body,
+                                                      {"Content-Type": "application/json"}), timeout=20)
+    data = json.loads(r.read())
+except Exception as e:
+    print(f"ERR\t{e}"); sys.exit()
+if "error" in data:
+    msg = str(data["error"].get("message", data["error"]))
+    print("ERR\t" + ("zu viele Treffer – bitte genauer" if "too many" in msg.lower() else msg)); sys.exit()
+for s in (data.get("result") or {}).get("schools", [])[:15]:
+    host = s.get("server") or s.get("serverUrl", "").split("/")[2]
+    print(f"{host}\t{s.get('loginName')}\t{s.get('displayName')}, {s.get('address', '')}")
+PY
+    if grep -q "^ERR" /tmp/untis_schools.txt; then
+      echo "  ⚠️ $(cut -f2 /tmp/untis_schools.txt)"; continue
+    fi
+    if [ ! -s /tmp/untis_schools.txt ]; then
+      echo "  Nichts gefunden – probier den Ort oder ein anderes Wort aus dem Schulnamen."; continue
+    fi
+    echo "  Gefunden:"
+    awk -F'\t' '{printf "   %d) %s\n", NR, $3}' /tmp/untis_schools.txt
+    read -r -p "  Nummer deiner Schule (Enter = neu suchen) > " pick </dev/tty || true
+    if [ -n "$pick" ] && sed -n "${pick}p" /tmp/untis_schools.txt | grep -q .; then
+      server="$(sed -n "${pick}p" /tmp/untis_schools.txt | cut -f1)"
+      school="$(sed -n "${pick}p" /tmp/untis_schools.txt | cut -f2)"
+      set_kv UNTIS_SERVER "$server"; set_kv UNTIS_SCHOOL "$school"
+      echo "  ✅ Gewählt: $(sed -n "${pick}p" /tmp/untis_schools.txt | cut -f3)"; break
+    fi
+  done
+  if [ -z "$(get UNTIS_SERVER)" ] || [ -z "$(get UNTIS_SCHOOL)" ]; then
     ask UNTIS_SERVER "Untis-Server" "z. B. nessa.webuntis.com"
     ask UNTIS_SCHOOL "Schulname aus der Adresse (nach school=)"
-  }
+  fi
   ask UNTIS_USER "Untis-Benutzername" "derselbe wie in der Untis-App"
   ask UNTIS_PASSWORD "Untis-Passwort"
   local user pw res
+  rm -f /tmp/untis_schools.txt
   user="$(get UNTIS_USER)"; pw="$(get UNTIS_PASSWORD)"; server="$(get UNTIS_SERVER)"; school="$(get UNTIS_SCHOOL)"
   [ -n "$user" ] && [ -n "$pw" ] || return 0
   res="$(python3 - "$server" "$school" "$user" "$pw" <<'PY'
