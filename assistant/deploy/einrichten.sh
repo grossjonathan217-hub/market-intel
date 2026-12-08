@@ -162,7 +162,26 @@ section_gmail() {
 
 section_govee() {
   echo; echo "━━ Govee ━━"
-  ask GOVEE_API_KEY "Govee-API-Schlüssel" "Govee-App → Profil → Einstellungen → Apply for API Key (kommt per E-Mail)"
+  ask GOVEE_API_KEY "Govee-API-Schlüssel" "Govee-App → Profil → Einstellungen (Zahnrad) → API-Schlüssel beantragen (kommt per E-Mail)"
+  local key out
+  key="$(get GOVEE_API_KEY)"
+  [ -n "$key" ] || return 0
+  if [ "$key" != "${key// /}" ]; then key="${key// /}"; set_kv GOVEE_API_KEY "$key"; fi
+  out="$(curl -s -m 20 -H "Govee-API-Key: $key" https://openapi.api.govee.com/router/api/v1/user/devices || true)"
+  printf '%s' "$out" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("  ⚠️ Konnte Govee gerade nicht erreichen – der Bot prüft es mit /status"); sys.exit()
+if d.get("code") != 200:
+    print("  ❌ Govee lehnt den Schlüssel ab:", d.get("message") or d.get("msg") or d, "– nochmal: einrichten.sh govee"); sys.exit()
+devs = d.get("data") or []
+if not devs:
+    print("  ⚠️ Schlüssel ok, aber keine Lampen gefunden. Sind sie in der Govee-App mit DEINEM Konto verbunden?")
+for x in devs:
+    print("  ✅", x.get("deviceName") or x.get("sku"), "(" + str(x.get("sku")) + ")")
+'
 }
 
 section_untis() {

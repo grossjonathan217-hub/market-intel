@@ -188,3 +188,40 @@ async def tick(svc: Services, now: datetime) -> None:
             await fn(svc, now)
         except Exception:  # noqa: BLE001
             log.exception("Licht-Zeitsteuerung %s fehlgeschlagen", fn.__name__)
+
+
+# --- Schnelle Licht-Befehle ohne KI ---------------------------------------------------------------------
+import re as _re
+
+from .integrations.govee import COLORS as _COLORS
+
+_LAMP = r"(?:das\s+|die\s+|mein(?:e)?\s+)?(?:licht|lampen?|leds?|led-streifen)"
+_POWER = _re.compile(r"^(?:bitte\s+)?(?:mach(?:e)?\s+|schalt(?:e)?\s+)?" + _LAMP + r"\s+(?P<p>an|aus|ein|ab)(?:\s*(?:machen|schalten))?(?:\s+bitte)?$")
+_COLOR = _re.compile(r"^(?:mach(?:e)?\s+)?" + _LAMP + r"\s+(?:auf\s+|in\s+)?(?P<c>[a-zäöüß]+)(?:\s+machen)?$")
+_DIM = _re.compile(r"^(?:mach(?:e)?\s+|stell(?:e)?\s+)?" + _LAMP + r"\s+(?:auf\s+)?(?P<b>\d{1,3})\s*(?:%|prozent)$")
+
+
+async def quick_answer(svc: Services, text: str) -> str | None:
+    """„Licht an“, „Licht aus“, „Licht blau“, „Licht 30%“ – sofort, ohne KI."""
+    t = _re.sub(r"\s+", " ", (text or "").lower().strip().rstrip(".!?")).strip()
+    power = brightness = color = None
+    if m := _POWER.match(t):
+        power = m["p"] in ("an", "ein")
+    elif m := _DIM.match(t):
+        brightness = max(1, min(100, int(m["b"])))
+        power = True
+    elif (m := _COLOR.match(t)) and m["c"] in _COLORS:
+        color, power = m["c"], True
+    else:
+        return None
+    if not svc.govee.configured:
+        return "💡 Govee ist noch nicht eingerichtet – auf dem Server: ./deploy/einrichten.sh govee"
+    try:
+        lamps = await svc.govee.control(None, power, brightness, color)
+    except Exception as e:  # noqa: BLE001
+        log.exception("Licht-Schnellbefehl fehlgeschlagen")
+        return f"⚠️ Licht ging nicht: {e}"
+    if not lamps:
+        return "💡 Ich finde keine Lampe in deinem Govee-Konto."
+    what = (f"auf {brightness} %" if brightness else f"{color}" if color else "an" if power else "aus")
+    return f"💡 {', '.join(lamps)}: {what}"

@@ -96,6 +96,8 @@ class Assistant:
                     return kitchen.answer(svc, now, decision)
             quick = (alarm.quick_answer(svc, text, now) or reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
                      or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
+            if not quick:
+                quick = await lights.quick_answer(svc, text)
             if quick:
                 return quick
         try:
