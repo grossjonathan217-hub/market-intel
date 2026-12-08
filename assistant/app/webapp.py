@@ -1,0 +1,492 @@
+"""Web-App (PWA) unter /app: Login per Code aus Telegram, Chat mit demselben Gehirn, Heute-Übersicht,
+Licht-Steuerung, Einrichtungs-Anleitungen mit persönlichen Links, Push-Benachrichtigungen.
+
+Mehrnutzerfähig vorbereitet: Konten, Sitzungen und Push-Abos gehören immer einem Nutzer (user_id).
+Phase 1 hat genau einen Nutzer (dich, über deinen Telegram-Chat).
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import io
+import logging
+import os
+import re
+import secrets
+from datetime import datetime, timedelta
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+
+from . import alarm, files, homework, lights, smart, webpush
+from .services import Services
+
+log = logging.getLogger(__name__)
+WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
+COOKIE = "asid"
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS app_users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, telegram_chat INTEGER,
+                                      created TEXT);
+CREATE TABLE IF NOT EXISTS app_sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER, created TEXT, last_seen TEXT,
+                                         device TEXT);
+CREATE TABLE IF NOT EXISTS app_codes (code_hash TEXT, user_id INTEGER, expires TEXT, tries INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS push_subs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, endpoint TEXT UNIQUE,
+                                      p256dh TEXT, auth TEXT, created TEXT);
+"""
+FILE_MARK = re.compile(r"\[\[file:(/app/files/[\w\-]+/[^\]|]+)(?:\|([^\]]*))?\]\]")
+
+
+def _h(s: str) -> str:
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+def ensure(svc: Services) -> None:
+    if not svc.store.get("_app_schema"):
+        for stmt in SCHEMA.split(";"):
+            if stmt.strip():
+                svc.store.execute(stmt)
+        svc.store.set("_app_schema", 1)
+
+
+def owner_id(svc: Services) -> int:
+    """Phase 1: der Telegram-Besitzer ist Nutzer 1."""
+    ensure(svc)
+    rows = svc.store.query("SELECT id FROM app_users ORDER BY id LIMIT 1")
+    if rows:
+        return rows[0]["id"]
+    chat = getattr(svc.wa, "owner_chat_id", None)
+    return svc.store.insert("INSERT INTO app_users(name, telegram_chat, created) VALUES(?, ?, ?)",
+                            ("Ich", chat, svc.now().isoformat()))
+
+
+def files_dir(svc: Services) -> str:
+    d = os.path.join(svc.settings.data_dir, "app_files")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def save_file(svc: Services, data: bytes, filename: str) -> str:
+    fid = secrets.token_urlsafe(12)
+    safe = re.sub(r"[^\w.\-äöüÄÖÜß ]", "_", filename or "datei")[:80] or "datei"
+    d = os.path.join(files_dir(svc), fid)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, safe), "wb") as f:
+        f.write(data)
+    return f"/app/files/{fid}/{safe}"
+
+
+# --- Nachrichten an Telegram UND an die App ---------------------------------------------------------
+class TeeMessenger:
+    """Legt sich um den Telegram-Messenger: Dateien/Bilder landen zusätzlich im App-Verlauf, jede Nachricht
+    löst (wenn eingeschaltet) eine Push-Benachrichtigung aus. Alles andere wird einfach durchgereicht."""
+
+    def __init__(self, inner, svc: Services):
+        self._inner, self._svc = inner, svc
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    async def send(self, text: str, *a, **kw):
+        ok = await self._inner.send(text, *a, **kw)
+        asyncio.create_task(push_all(self._svc, text))
+        return ok
+
+    async def send_buttons(self, text: str, buttons: list[str]):
+        ok = await self._inner.send_buttons(text, buttons)
+        asyncio.create_task(push_all(self._svc, text))
+        return ok
+
+    def _file_note(self, data: bytes, filename: str, caption: str) -> None:
+        try:
+            url = save_file(self._svc, data, filename)
+            self._svc.store.add_message("model", f"📎 {caption or filename}\n[[file:{url}|{filename}]]")
+        except Exception:  # noqa: BLE001
+            log.exception("Datei für die App nicht gespeichert")
+
+    async def send_document(self, data: bytes, filename: str, mime: str, caption: str = ""):
+        self._file_note(data, filename, caption)
+        return await self._inner.send_document(data, filename, mime, caption)
+
+    async def send_photo_bytes(self, data: bytes, caption: str = "", filename: str = "bild.png"):
+        self._file_note(data, filename, caption)
+        return await self._inner.send_photo_bytes(data, caption, filename)
+
+    async def send_photo(self, url: str, caption: str = ""):
+        self._svc.store.add_message("model", f"🖼️ {caption}\n{url}".strip())
+        return await self._inner.send_photo(url, caption)
+
+
+_vapid: webpush.Vapid | None = None
+_client: httpx.AsyncClient | None = None
+
+
+def vapid(svc: Services) -> webpush.Vapid:
+    global _vapid
+    if _vapid is None:
+        _vapid = webpush.Vapid(os.path.join(svc.settings.data_dir, "vapid.pem"))
+    return _vapid
+
+
+async def push_all(svc: Services, text: str, title: str = "Assistent") -> int:
+    """Push an alle Geräte (wenn in der App eingeschaltet). Gibt die Zahl der erfolgreichen Zustellungen zurück."""
+    global _client
+    cfg = svc.store.get("app_settings") or {}
+    if not cfg.get("push", False) or cfg.get("notify_via") == "telegram":
+        return 0
+    ensure(svc)
+    subs = svc.store.query("SELECT * FROM push_subs")
+    if not subs:
+        return 0
+    _client = _client or httpx.AsyncClient()
+    body = re.sub(r"[*_`]|\[\[[^\]]*\]\]", "", text).strip()[:180] or "Neue Nachricht"
+    ok = 0
+    for s in subs:
+        try:
+            code = await webpush.send(_client, vapid(svc), dict(s), {"title": title, "body": body, "url": "/app/#chat"},
+                                      svc.settings.base_url or "mailto:assistent@example.invalid")
+        except Exception:  # noqa: BLE001
+            log.exception("Push fehlgeschlagen")
+            continue
+        if code in (404, 410):
+            svc.store.execute("DELETE FROM push_subs WHERE id = ?", (s["id"],))
+        elif code < 300:
+            ok += 1
+        else:
+            log.warning("Push-Dienst antwortet %s", code)
+    return ok
+
+
+# --- Hilfen für die Übersicht ------------------------------------------------------------------------
+def _lesson_json(x: dict) -> dict:
+    return {"start": f"{x['start']:%H:%M}", "end": f"{x['end']:%H:%M}", "subject": x.get("subject_long") or x["subject"],
+            "short": x["subject"], "room": x.get("room", ""), "cancelled": x["cancelled"], "info": x.get("info", "")}
+
+
+async def today_data(svc: Services) -> dict:
+    now = svc.now()
+    out: dict = {"now": now.isoformat(timespec="minutes"), "days": []}
+    for i, label in ((0, "Heute"), (1, "Morgen")):
+        d = now.date() + timedelta(days=i)
+        day = {"label": label, "date": d.isoformat(), "lessons": None, "events": []}
+        if svc.untis.configured:
+            try:
+                ls = await svc.lessons(d, use_cache=i > 0)
+                day["lessons"] = [_lesson_json(x) for x in ls or []]
+            except Exception:  # noqa: BLE001
+                day["lessons_error"] = True
+        out["days"].append(day)
+    if svc.calendar.configured:
+        try:
+            start = datetime.combine(now.date(), datetime.min.time(), svc.settings.tz)
+            evs = await svc.calendar.list_events(start, start + timedelta(days=2))
+            for e in evs:
+                idx = (e["start"].date() - now.date()).days
+                if 0 <= idx < 2:
+                    out["days"][idx]["events"].append({
+                        "title": e.get("summary", ""), "all_day": e.get("all_day", False),
+                        "time": "" if e.get("all_day") else f"{e['start']:%H:%M}", "location": e.get("location") or ""})
+        except Exception:  # noqa: BLE001
+            out["events_error"] = True
+    todos = svc.store.open_todos()
+    out["homework"] = [{"id": t["id"], "text": t["text"].removeprefix("📝 "), "due": t.get("due")}
+                       for t in todos if t.get("kind") == "hausaufgabe"]
+    out["notes"] = [{"id": t["id"], "text": t["text"].removeprefix("🗒️ ")} for t in todos if t.get("kind") == "notiz"]
+    out["todos"] = [{"id": t["id"], "text": t["text"], "due": t.get("due"), "time": t.get("due_time")}
+                    for t in todos if t.get("kind") not in ("hausaufgabe", "notiz")]
+    try:
+        nxt = await alarm.next_alarm(svc)
+        out["alarm"] = {"time": f"{nxt[0]:%H:%M}", "day": "heute" if nxt[0].date() == now.date() else "morgen",
+                        "reason": nxt[1].get("reason", "")} if nxt else None
+    except Exception:  # noqa: BLE001
+        out["alarm"] = None
+    if svc.weather.configured:
+        try:
+            from .routines import weather_line
+            out["weather"] = await weather_line(svc, now.date(), "Heute")
+        except Exception:  # noqa: BLE001
+            pass
+    out["lights"] = svc.govee.configured
+    out["pomodoro"] = lights.pomodoro_state(svc)
+    return out
+
+
+SHORTCUTS = [("fokus", "Fokus-Sync", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),
+             ("zuhause", "Zuhause angekommen", "/api/arrived"), ("verlassen", "Zuhause verlassen", "/api/left"),
+             ("siri", "Siri „Assistent“", "/api/ask"), ("ha", "HA-Sync", "/api/notes")]
+
+
+async def setup_data(svc: Services) -> dict:
+    from .jobs import focus_switch_times
+    from .status import setup_checks
+    base, tok = svc.settings.base_url, svc.settings.focus_token
+    links = {}
+    for key, name, path in SHORTCUTS:
+        links[key] = {"name": name, "url": f"{base}{path}?token={tok}" if base and tok else None,
+                      "seen": svc.store.get(f"shortcut_seen:{key}")}
+    try:
+        times = await focus_switch_times(svc)
+    except Exception:  # noqa: BLE001
+        times = {}
+    return {"links": links, "focus_times": times, "checks": setup_checks(svc),
+            "school_alarm": alarm.prefs(svc), "app_url": f"{base}/app/" if base else None}
+
+
+async def run_action(svc: Services, action: str, arg: str | None) -> str:
+    if action == "light":
+        if arg in ("an", "aus"):
+            names = await svc.govee.control(None, arg == "an")
+            return f"💡 {', '.join(names)}: {arg}"
+        if arg and arg.isdigit():
+            names = await svc.govee.control(None, True, int(arg))
+            return f"💡 Helligkeit {arg} %"
+        names = await svc.govee.control(None, True, None, arg)
+        return f"💡 {arg}"
+    if action == "scene":
+        res = await lights.apply_scene(svc, arg or "")
+        return res.get("error") or f"💡 Szene {arg}"
+    if action == "goodnight":
+        return await lights.goodnight_now(svc)
+    if action == "pomodoro":
+        if arg == "stop":
+            lights.stop_pomodoro(svc)
+            return "⏹️ Fokus-Timer gestoppt"
+        await lights.start_pomodoro(svc)
+        return "🍅 Fokus-Timer läuft (4× 25 Min)"
+    if action == "todo_done":
+        ok = svc.store.complete_todo(int(arg or 0))
+        return "✅ Erledigt" if ok else "War schon erledigt"
+    raise HTTPException(400, "Unbekannte Aktion")
+
+
+# --- Routen -------------------------------------------------------------------------------------------
+def mount(app: FastAPI, svc: Services, assistant) -> None:
+    ensure(svc)
+
+    def user_of(request: Request) -> int:
+        tok = request.cookies.get(COOKIE)
+        if not tok:
+            raise HTTPException(401, "Nicht angemeldet")
+        rows = svc.store.query("SELECT user_id FROM app_sessions WHERE token_hash = ?", (_h(tok),))
+        if not rows:
+            raise HTTPException(401, "Nicht angemeldet")
+        svc.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?",
+                          (svc.now().isoformat(timespec="minutes"), _h(tok)))
+        return rows[0]["user_id"]
+
+    # Statische Teile (ohne Login, enthalten keine Daten)
+    @app.get("/app", include_in_schema=False)
+    async def app_redirect():
+        return Response(status_code=307, headers={"Location": "/app/"})
+
+    @app.get("/app/", include_in_schema=False)
+    async def app_index():
+        return FileResponse(os.path.join(WEB_DIR, "index.html"), headers={"Cache-Control": "no-cache"})
+
+    @app.get("/app/sw.js", include_in_schema=False)
+    async def app_sw():
+        return FileResponse(os.path.join(WEB_DIR, "sw.js"), media_type="text/javascript",
+                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/app/"})
+
+    @app.get("/app/manifest.webmanifest", include_in_schema=False)
+    async def app_manifest():
+        return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
+
+    @app.get("/app/icon-{size}.png", include_in_schema=False)
+    async def app_icon(size: int):
+        if size not in (180, 192, 512):
+            raise HTTPException(404)
+        return Response(icon_png(size), media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+    # Login: Code kommt per Telegram
+    @app.post("/app/api/login/code")
+    async def login_code():
+        uid = owner_id(svc)
+        last = svc.store.get("app_last_code")
+        if last and (svc.now() - datetime.fromisoformat(last)).total_seconds() < 45:
+            raise HTTPException(429, "Bitte kurz warten, der Code ist schon unterwegs.")
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        svc.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
+        svc.store.insert("INSERT INTO app_codes(code_hash, user_id, expires, tries) VALUES(?, ?, ?, 0)",
+                         (_h(code), uid, (svc.now() + timedelta(minutes=10)).isoformat()))
+        svc.store.set("app_last_code", svc.now().isoformat())
+        inner = getattr(svc.wa, "_inner", svc.wa)
+        await inner.send(f"🔐 Dein Code für die Assistent-App: *{code}*\nGilt 10 Minuten. Gib ihn niemandem weiter – "
+                         "wenn du das nicht warst, ignorier die Nachricht.")
+        return {"ok": True}
+
+    @app.post("/app/api/login")
+    async def login(request: Request):
+        data = await request.json()
+        code = re.sub(r"\D", "", str(data.get("code", "")))
+        uid = owner_id(svc)
+        rows = svc.store.query("SELECT * FROM app_codes WHERE user_id = ?", (uid,))
+        if not rows or datetime.fromisoformat(rows[0]["expires"]) < svc.now():
+            raise HTTPException(400, "Code abgelaufen – fordere einen neuen an.")
+        row = rows[0]
+        if row["tries"] >= 5:
+            raise HTTPException(429, "Zu viele Versuche – fordere einen neuen Code an.")
+        if not secrets.compare_digest(_h(code), row["code_hash"]):
+            svc.store.execute("UPDATE app_codes SET tries = tries + 1 WHERE user_id = ?", (uid,))
+            raise HTTPException(400, "Falscher Code.")
+        svc.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
+        tok = secrets.token_urlsafe(32)
+        svc.store.insert("INSERT INTO app_sessions(token_hash, user_id, created, last_seen, device) VALUES(?,?,?,?,?)",
+                         (_h(tok), uid, svc.now().isoformat(), svc.now().isoformat(),
+                          request.headers.get("user-agent", "")[:120]))
+        resp = JSONResponse({"ok": True})
+        resp.set_cookie(COOKIE, tok, max_age=365 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
+        inner = getattr(svc.wa, "_inner", svc.wa)
+        asyncio.create_task(inner.send("📱 Neue Anmeldung in der Assistent-App."))
+        return resp
+
+    @app.post("/app/api/logout")
+    async def logout(request: Request):
+        tok = request.cookies.get(COOKIE)
+        if tok:
+            svc.store.execute("DELETE FROM app_sessions WHERE token_hash = ?", (_h(tok),))
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path="/app")
+        return resp
+
+    @app.get("/app/api/me")
+    async def me(request: Request):
+        uid = user_of(request)
+        return {"user_id": uid, "settings": svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}}
+
+    # Chat
+    @app.get("/app/api/messages")
+    async def messages(request: Request, after: int = 0, limit: int = 60):
+        user_of(request)
+        limit = max(1, min(int(limit), 200))
+        if after > 0:
+            rows = svc.store.query("SELECT id, ts, role, text FROM messages WHERE id > ? ORDER BY id LIMIT ?",
+                                   (after, limit))
+        else:
+            rows = list(reversed(svc.store.query("SELECT id, ts, role, text FROM messages ORDER BY id DESC LIMIT ?",
+                                                 (limit,))))
+        return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked()}
+
+    @app.post("/app/api/chat")
+    async def chat(request: Request):
+        user_of(request)
+        form = await request.form()
+        text = str(form.get("text") or "").strip()
+        up = form.get("file")
+        voice = str(form.get("voice") or "") == "1"
+        data, mime, name = None, None, None
+        if up is not None and hasattr(up, "read"):
+            data = await up.read()
+            mime, name = up.content_type or "application/octet-stream", up.filename or "datei"
+            if len(data) > 19_000_000:
+                raise HTTPException(413, "Datei zu groß (max. ca. 19 MB)")
+        return await assistant.app_message(text, data, mime, name, voice)
+
+    @app.get("/app/files/{fid}/{name}")
+    async def app_file(request: Request, fid: str, name: str):
+        user_of(request)
+        if not re.fullmatch(r"[\w\-]+", fid) or "/" in name or ".." in name:
+            raise HTTPException(404)
+        path = os.path.join(files_dir(svc), fid, name)
+        if not os.path.isfile(path):
+            raise HTTPException(404)
+        return FileResponse(path, filename=name)
+
+    # Übersicht & Aktionen
+    @app.get("/app/api/today")
+    async def today(request: Request):
+        user_of(request)
+        return await today_data(svc)
+
+    @app.post("/app/api/action")
+    async def action(request: Request):
+        user_of(request)
+        data = await request.json()
+        try:
+            msg = await run_action(svc, str(data.get("action", "")), data.get("arg"))
+        except HTTPException:
+            raise
+        except Exception as e:  # noqa: BLE001
+            log.exception("App-Aktion fehlgeschlagen")
+            return {"ok": False, "message": f"⚠️ {e}"}
+        return {"ok": True, "message": msg}
+
+    @app.get("/app/api/setup")
+    async def setup(request: Request):
+        user_of(request)
+        return await setup_data(svc)
+
+    @app.get("/app/api/status")
+    async def status(request: Request):
+        user_of(request)
+        from .status import check_all, format_setup, format_status, setup_checks
+        return {"text": format_status(await check_all(svc)) + "\n\n" + format_setup(setup_checks(svc))}
+
+    @app.post("/app/api/settings")
+    async def settings_(request: Request):
+        user_of(request)
+        data = await request.json()
+        cur = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
+        if "push" in data:
+            cur["push"] = bool(data["push"])
+        if data.get("notify_via") in ("beide", "app", "telegram"):
+            cur["notify_via"] = data["notify_via"]
+        svc.store.set("app_settings", cur)
+        return cur
+
+    # Push
+    @app.get("/app/api/push/key")
+    async def push_key(request: Request):
+        user_of(request)
+        return {"key": vapid(svc).public_key}
+
+    @app.post("/app/api/push/subscribe")
+    async def push_subscribe(request: Request):
+        uid = user_of(request)
+        sub = await request.json()
+        keys = sub.get("keys") or {}
+        if not (sub.get("endpoint", "").startswith("https://") and keys.get("p256dh") and keys.get("auth")):
+            raise HTTPException(400, "Ungültiges Push-Abo")
+        svc.store.execute("DELETE FROM push_subs WHERE endpoint = ?", (sub["endpoint"],))
+        svc.store.insert("INSERT INTO push_subs(user_id, endpoint, p256dh, auth, created) VALUES(?,?,?,?,?)",
+                         (uid, sub["endpoint"], keys["p256dh"], keys["auth"], svc.now().isoformat()))
+        cur = svc.store.get("app_settings") or {"notify_via": "beide"}
+        cur["push"] = True
+        svc.store.set("app_settings", cur)
+        return {"ok": True}
+
+    @app.post("/app/api/push/test")
+    async def push_test(request: Request):
+        user_of(request)
+        n = await push_all(svc, "🔔 So sehen Benachrichtigungen der App aus.")
+        return {"ok": n > 0, "delivered": n}
+
+
+# --- App-Symbol -----------------------------------------------------------------------------------------
+_icons: dict[int, bytes] = {}
+
+
+def icon_png(size: int) -> bytes:
+    if size in _icons:
+        return _icons[size]
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (size, size))
+    top, bottom = (99, 91, 255), (168, 85, 247)
+    draw = ImageDraw.Draw(img)
+    for y in range(size):
+        t = y / size
+        draw.line([(0, y), (size, y)], fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(size * 0.58))
+    except OSError:
+        font = ImageFont.load_default()
+    box = draw.textbbox((0, 0), "A", font=font)
+    w, h = box[2] - box[0], box[3] - box[1]
+    draw.text(((size - w) / 2 - box[0], (size - h) / 2 - box[1]), "A", fill="white", font=font)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    _icons[size] = buf.getvalue()
+    return _icons[size]
+
+
+__all__ = ["mount", "TeeMessenger", "push_all", "FILE_MARK", "UploadFile"]

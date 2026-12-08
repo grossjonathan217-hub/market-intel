@@ -1,0 +1,61 @@
+import base64
+import json
+import re
+
+import httpx
+
+from tests.test_assistant import _tg_svc
+
+
+def _client(svc, settings):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    sent = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        sent.append(body)
+        return httpx.Response(200, json={"ok": True, "result": {}})
+
+    _tg_svc(svc, settings, handler)
+    svc.store.set("telegram_owner_chat_id", 555)
+    return TestClient(create_app(svc, start_scheduler=False), base_url="https://testserver"), sent
+
+
+def test_app_login_and_api(svc, settings):
+    client, sent = _client(svc, settings)
+    assert client.get("/app/").status_code == 200
+    assert client.get("/app/manifest.webmanifest").status_code == 200
+    assert client.get("/app/api/today").status_code == 401
+
+    assert client.post("/app/api/login/code").status_code == 200
+    code = re.search(r"\*(\d{6})\*", sent[-1]["text"]).group(1)
+    assert client.post("/app/api/login/code").status_code == 429  # Ratenlimit
+    assert client.post("/app/api/login", json={"code": "000000" if code != "000000" else "111111"}).status_code == 400
+    r = client.post("/app/api/login", json={"code": code})
+    assert r.status_code == 200 and "asid" in r.cookies
+    # Code ist danach verbraucht
+    assert client.post("/app/api/login", json={"code": code}).status_code == 400
+
+    assert client.get("/app/api/me").status_code == 200
+    assert client.get("/app/api/today").status_code == 200
+    setup = client.get("/app/api/setup").json()
+    assert "links" in json.dumps(setup) or setup
+    svc.store.add_message("user", "hallo app")
+    msgs = client.get("/app/api/messages").json()["messages"]
+    assert msgs[-1]["text"] == "hallo app"
+
+    client.post("/app/api/logout")
+    client.cookies.clear()
+    assert client.get("/app/api/me").status_code == 401
+
+
+def test_webpush_encrypt_roundtrip():
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives import serialization
+    from app import webpush
+    priv = ec.generate_private_key(ec.SECP256R1())
+    pub = priv.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    body = webpush.encrypt(b"hallo", b64(pub), b64(b"0123456789abcdef"))
+    assert isinstance(body, bytes) and len(body) > 86

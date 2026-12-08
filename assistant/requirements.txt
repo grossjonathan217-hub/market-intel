@@ -7,9 +7,11 @@ APScheduler==3.11.3
 caldav==3.7.0
 calendaring-config==0.5.0
 certifi==2026.10.18
+cffi==2.1.1
 charset-normalizer==3.5.1
 click==8.5.0
 contourpy==1.4.0
+cryptography==51.0.1
 cycler==0.12.1
 defusedxml==0.7.1
 distro==1.9.0
@@ -40,6 +42,7 @@ openpyxl==3.1.5
 opentelemetry-api==1.45.0
 packaging==26.3
 pillow==13.0.0
+pycparser==3.12
 pydantic==2.13.5
 pydantic_core==2.46.5
 pyparsing==3.1.1

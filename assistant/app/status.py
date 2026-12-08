@@ -140,7 +140,10 @@ def setup_checks(svc: Services) -> list[dict]:
 
     for key, label, where in (("wecker", "iPhone: Wecker-Sync", "README 10c"),
                               ("fokus", "iPhone: Fokus-Sync (Nicht stören)", "README 10"),
-                              ("zuhause", "iPhone: Zuhause angekommen", "README 10b")):
+                              ("zuhause", "iPhone: Zuhause angekommen", "README 10b"),
+                              ("verlassen", "iPhone: Zuhause verlassen", "App → Einrichtung"),
+                              ("siri", "iPhone: Siri „Assistent“", "App → Einrichtung"),
+                              ("ha", "iPhone: HA-Notiz-Sync", "App → Einrichtung")):
         seen = svc.store.get(f"shortcut_seen:{key}")
         a = _age_days(svc, seen)
         item(label, a is not None and a < 14,

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Assistent">
+<meta name="theme-color" content="#0f0f17">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<title>Assistent</title>
+<style>
+:root{--bg:#f4f4f8;--card:#fff;--text:#16161d;--muted:#6b6b7b;--line:#e6e6ef;--accent:#635bff;--accent2:#a855f7;
+--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--bubble:#ecebff;--me:#635bff;--meText:#fff;--radius:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f17;--card:#1a1a25;--text:#f2f2f7;--muted:#9a9aab;--line:#2a2a38;
+--bubble:#23233a;--me:#635bff}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+a{color:var(--accent)}
+.hidden{display:none!important}
+header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 10px) 18px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+header h1{margin:0;font-size:28px;letter-spacing:-.5px}
+header .sub{color:var(--muted);font-size:14px}
+main{padding:6px 14px calc(env(safe-area-inset-bottom) + 90px)}
+.view{display:none}.view.active{display:block}
+.card{background:var(--card);border-radius:var(--radius);padding:14px 16px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card h2{margin:0 0 8px;font-size:17px}
+.card h3{margin:12px 0 6px;font-size:15px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.row.between{justify-content:space-between}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--line)}
+.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}.pill.warn{background:#fef3c7;color:#92400e}
+@media (prefers-color-scheme:dark){.pill.ok{background:#14532d;color:#bbf7d0}.pill.bad{background:#7f1d1d;color:#fecaca}.pill.warn{background:#78350f;color:#fde68a}}
+.lesson{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.lesson:first-of-type{border-top:0}
+.lesson .t{width:92px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
+.lesson.cancel .s{text-decoration:line-through;color:var(--bad)}
+.item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.check{width:24px;height:24px;border-radius:50%;border:2px solid var(--accent);flex:none;margin-top:1px}
+.check:active{background:var(--accent)}
+.btn{background:var(--accent);color:#fff;border-radius:12px;padding:11px 16px;font-weight:600}
+.btn.sec{background:var(--line);color:var(--text)}
+.btn.small{padding:7px 12px;font-size:14px;border-radius:10px}
+.btn:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{background:var(--card);border-radius:var(--radius);padding:16px 10px;text-align:center;font-weight:600}
+.tile .e{font-size:28px;display:block;margin-bottom:4px}
+.tile:active{transform:scale(.97)}
+.swatch{height:44px;border-radius:12px}
+input[type=range]{width:100%}
+input.code{font-size:28px;letter-spacing:8px;text-align:center;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;padding:8px 0 6px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button .i{font-size:22px;line-height:1}
+nav.tabs button.on{color:var(--accent)}
+/* Chat */
+#view-chat.active{display:flex;flex-direction:column}
+#msgs{padding-bottom:140px}
+.msg{max-width:86%;padding:9px 13px;border-radius:18px;margin:4px 0;white-space:normal;word-wrap:break-word;overflow-wrap:anywhere}
+.msg.model{background:var(--card);border-bottom-left-radius:6px}
+.msg.user{background:var(--me);color:var(--meText);margin-left:auto;border-bottom-right-radius:6px}
+.msg.user a{color:#fff}
+.msg img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
+.msg code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:6px}
+.ts{font-size:11px;color:var(--muted);text-align:center;margin:10px 0 2px}
+.typing{color:var(--muted);font-size:14px;padding:6px 4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px}
+#composer{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 58px);z-index:9;padding:8px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;gap:8px;align-items:flex-end}
+#composer textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:20px;padding:9px 14px;font:inherit;max-height:140px}
+.round{width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:19px;flex:none}
+.round.send{background:var(--accent);color:#fff;border:0}
+.round.rec{background:var(--bad);color:#fff;border:0;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+/* Anleitungen */
+details.guide{background:var(--card);border-radius:var(--radius);margin:10px 0;overflow:hidden}
+details.guide summary{list-style:none;padding:14px 16px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:10px}
+details.guide summary::-webkit-details-marker{display:none}
+details.guide .body{padding:0 16px 14px}
+details.guide ol{padding-left:22px;margin:6px 0}
+details.guide li{margin:5px 0}
+.linkbox{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
+.linkbox span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;filter:blur(3px)}
+.tip{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
+.warnbox{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 130px);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:.95}
+.feature h3{margin:14px 0 4px}
+pre.status{white-space:pre-wrap;font:14px/1.5 inherit;margin:0}
+</style>
+</head>
+<body>
+<header><h1 id="title">Assistent</h1><div class="sub" id="subtitle"></div></header>
+<main>
+  <!-- Login -->
+  <section id="view-login" class="view">
+    <div class="card">
+      <h2>👋 Anmelden</h2>
+      <p class="muted">Tippe auf „Code anfordern“. Dein Assistent schickt dir einen 6-stelligen Code in Telegram.</p>
+      <button class="btn" id="btn-code" style="width:100%">Code anfordern</button>
+      <div id="code-area" class="hidden" style="margin-top:14px">
+        <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+        <button class="btn" id="btn-login" style="width:100%;margin-top:10px">Anmelden</button>
+      </div>
+      <p class="small muted" id="login-msg"></p>
+    </div>
+    <div class="card small muted" id="install-hint">
+      📲 <b>Tipp:</b> Öffne diese Seite in Safari, tippe auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>. Dann ist es eine richtige App –
+      und nur so gehen Benachrichtigungen. Melde dich danach <i>in der App vom Home-Bildschirm</i> an.
+    </div>
+  </section>
+
+  <section id="view-today" class="view"><div id="today"></div></section>
+
+  <section id="view-chat" class="view">
+    <div id="msgs"></div>
+    <div id="typing" class="typing hidden">Assistent schreibt …</div>
+    <div id="chips" class="chips"></div>
+  </section>
+
+  <section id="view-light" class="view"><div id="light"></div></section>
+  <section id="view-setup" class="view"><div id="setup"></div></section>
+  <section id="view-more" class="view"><div id="more"></div></section>
+</main>
+
+<div id="composer" class="hidden">
+  <button class="round" id="btn-attach" title="Foto oder Datei">＋</button>
+  <input type="file" id="file" class="hidden" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.py,.json">
+  <textarea id="input" rows="1" placeholder="Nachricht"></textarea>
+  <button class="round" id="btn-mic" title="Sprachnachricht">🎤</button>
+  <button class="round send hidden" id="btn-send" title="Senden">↑</button>
+</div>
+
+<nav class="tabs hidden" id="tabs">
+  <button data-v="today"><span class="i">☀️</span>Heute</button>
+  <button data-v="chat"><span class="i">💬</span>Chat</button>
+  <button data-v="light"><span class="i">💡</span>Licht</button>
+  <button data-v="setup"><span class="i">🧩</span>Einrichtung</button>
+  <button data-v="more"><span class="i">☰</span>Mehr</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+let lastId = 0, polling = null, current = "today", setupCache = null;
+
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+async function api(path, opts={}){
+  const r = await fetch(path, {credentials:"same-origin", ...opts});
+  if (r.status === 401){ showLogin(); throw new Error("login"); }
+  let data = null; try { data = await r.json(); } catch(_) {}
+  if (!r.ok) throw new Error((data && data.detail) || ("Fehler " + r.status));
+  return data;
+}
+const post = (p, body) => api(p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
+
+/* Markdown wie im Telegram-Bot: *fett*, _kursiv_, `code`, [Text](Link), Dateien */
+function md(text){
+  const files = [];
+  text = String(text||"").replace(/\[\[file:(\/app\/files\/[\w\-]+\/[^\]|]+)(?:\|([^\]]*))?\]\]/g,(m,u,n)=>{files.push([u,n||"Datei"]);return "";});
+  text = text.replace(/\[\[\s*Kn(?:ö|oe)pfe\s*:[^\]]*\]\]/gi,"");
+  let h = esc(text.trim());
+  h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  h = h.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+  h = h.replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s).,!?:;<]|$)/g,"$1<b>$2</b>");
+  h = h.replace(/(^|[\s(>])_([^_\n]+)_(?=[\s).,!?:;<]|$)/g,"$1<i>$2</i>");
+  h = h.replace(/\n/g,"<br>");
+  for (const [u,n] of files){
+    if (/\.(png|jpe?g|gif|webp)$/i.test(u)) h += `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt="${esc(n)}" loading="lazy"></a>`;
+    else h += `<br>📎 <a href="${esc(u)}" target="_blank">${esc(n)}</a>`;
+  }
+  return h;
+}
+
+/* --- Navigation --- */
+function show(v){
+  current = v;
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  $("#composer").classList.toggle("hidden", v!=="chat");
+  $("#title").textContent = {today:"Heute",chat:"Chat",light:"Licht",setup:"Einrichtung",more:"Mehr",login:"Assistent"}[v]||"Assistent";
+  $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
+  if (v!=="login") location.hash = v;
+  if (v==="today") loadToday();
+  if (v==="chat") { loadMessages(true); startPolling(); } else stopPolling();
+  if (v==="light") renderLight();
+  if (v==="setup") loadSetup();
+  if (v==="more") renderMore();
+  window.scrollTo(0, v==="chat" ? document.body.scrollHeight : 0);
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+function showLogin(){
+  stopPolling();
+  $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
+  $("#title").textContent = "Assistent"; $("#subtitle").textContent = "";
+  $("#install-hint").classList.toggle("hidden", STANDALONE);
+}
+
+/* --- Login --- */
+$("#btn-code").onclick = async () => {
+  $("#btn-code").disabled = true;
+  try { await post("/app/api/login/code"); $("#code-area").classList.remove("hidden"); $("#login-msg").textContent = "Code ist in Telegram unterwegs 📨"; $("#code").focus(); }
+  catch(e){ $("#login-msg").textContent = e.message; }
+  setTimeout(()=>$("#btn-code").disabled=false, 45000);
+};
+$("#btn-login").onclick = async () => {
+  try { await post("/app/api/login", {code: $("#code").value}); start(); }
+  catch(e){ $("#login-msg").textContent = e.message; }
+};
+$("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"").length===6) $("#btn-login").click(); });
+
+/* --- Heute --- */
+function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); const t=new Date(); t.setHours(12,0,0,0);
+  const diff=Math.round((d-t)/864e5); return diff===0?"heute":diff===1?"morgen":diff<0?"überfällig":`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`; }
+
+async function loadToday(){
+  const el = $("#today");
+  if (!el.innerHTML) el.innerHTML = '<div class="card muted">Lade …</div>';
+  let d; try { d = await api("/app/api/today"); } catch(e){ if(e.message!=="login") el.innerHTML = `<div class="card">⚠️ ${esc(e.message)}</div>`; return; }
+  let h = "";
+  const top = [];
+  if (d.alarm) top.push(`<div class="tile"><span class="e">⏰</span>${esc(d.alarm.time)}<div class="small muted">${esc(d.alarm.day)}</div></div>`);
+  else top.push(`<div class="tile"><span class="e">⏰</span>–<div class="small muted">kein Wecker</div></div>`);
+  if (d.weather) top.push(`<div class="tile" style="font-weight:500;font-size:14px;text-align:left">${md(d.weather)}</div>`);
+  h += `<div class="grid">${top.join("")}</div>`;
+  for (const day of d.days){
+    h += `<div class="card"><div class="row between"><h2>${esc(day.label)}</h2>`;
+    if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) h += `<span class="pill">${esc(act[0].start)}–${esc(act[act.length-1].end)}</span>`; }
+    h += `</div>`;
+    if (day.lessons === null) h += `<div class="muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
+    else if (!day.lessons.length) h += `<div class="muted">Keine Schule 🎉</div>`;
+    else for (const l of day.lessons) h += `<div class="lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div><div class="s">${esc(l.subject)}${l.cancelled?" ❌":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
+    if (day.events.length){ h += `<h3>📅 Termine</h3>`; for (const e of day.events) h += `<div class="lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div>${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`; }
+    h += `</div>`;
+  }
+  const list = (title, items, fmt) => items.length ? `<div class="card"><h2>${title}</h2>${items.map(fmt).join("")}</div>` : "";
+  const done = (t) => `<button class="check" onclick="doneTodo(${t.id},this)" aria-label="erledigt"></button>`;
+  h += list("📝 Hausaufgaben", d.homework, t=>`<div class="item">${done(t)}<div>${esc(t.text)}<div class="small muted">${t.due?"bis "+dueLabel(t.due):"Fach nicht im Stundenplan"}</div></div></div>`);
+  h += list("✅ To-dos", d.todos, t=>`<div class="item">${done(t)}<div>${esc(t.text)}${t.due?`<div class="small muted">${dueLabel(t.due)}${t.time?" · "+esc(t.time):""}</div>`:""}</div></div>`);
+  h += list("🗒️ Aus deiner Notiz", d.notes, t=>`<div class="item">${done(t)}<div>${esc(t.text)}</div></div>`);
+  if (!d.homework.length && !d.todos.length) h += `<div class="card muted">Nichts offen – stark 😎</div>`;
+  if (d.homework.length) h += `<p class="small muted" style="padding:0 6px">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
+  el.innerHTML = h;
+}
+window.doneTodo = async (id, btn) => {
+  btn.style.background = "var(--accent)";
+  try { const r = await post("/app/api/action", {action:"todo_done", arg:String(id)}); toast(r.message); setTimeout(loadToday, 400); } catch(e){ toast(e.message); }
+};
+
+/* --- Chat --- */
+function fmtTs(ts){ const d=new Date(ts); return d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"})+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}); }
+let lastTs = null;
+function addMsg(m){
+  const box = $("#msgs");
+  const ts = new Date(m.ts);
+  if (!lastTs || ts - lastTs > 30*60*1000){ const t=document.createElement("div"); t.className="ts"; t.textContent=fmtTs(m.ts); box.appendChild(t); }
+  lastTs = ts;
+  const div = document.createElement("div");
+  div.className = "msg " + (m.role==="user"?"user":"model");
+  div.innerHTML = md(m.text);
+  box.appendChild(div);
+}
+async function loadMessages(initial){
+  try {
+    const r = await api(`/app/api/messages?after=${initial?0:lastId}&limit=80`);
+    if (initial){ $("#msgs").innerHTML=""; lastTs=null; }
+    const atBottom = initial || (window.innerHeight + window.scrollY >= document.body.scrollHeight - 80);
+    for (const m of r.messages){ if (initial || m.id > lastId) addMsg(m); lastId = Math.max(lastId, m.id); }
+    if (r.messages.length && atBottom) window.scrollTo(0, document.body.scrollHeight);
+  } catch(_){}
+}
+function startPolling(){ stopPolling(); polling = setInterval(()=>{ if(!document.hidden) loadMessages(false); }, 4000); }
+function stopPolling(){ if (polling) clearInterval(polling); polling = null; }
+
+async function sendChat(text, file, voice){
+  if (!text && !file) return;
+  $("#chips").innerHTML = "";
+  if (text && !voice) { addMsg({role:"user", text, ts:new Date().toISOString()}); }
+  if (file && !voice) addMsg({role:"user", text:(file.type.startsWith("image/")?"📸 ":"📎 ")+(file.name||"Datei")+(text?"\n"+text:""), ts:new Date().toISOString()});
+  if (voice) addMsg({role:"user", text:"🎤 Sprachnachricht …", ts:new Date().toISOString()});
+  window.scrollTo(0, document.body.scrollHeight);
+  $("#typing").classList.remove("hidden");
+  stopPolling();
+  const fd = new FormData();
+  fd.append("text", text||"");
+  if (file) fd.append("file", file, file.name || (voice?"aufnahme.m4a":"datei"));
+  if (voice) fd.append("voice","1");
+  try {
+    const r = await api("/app/api/chat", {method:"POST", body:fd});
+    await loadMessages(true);
+    if (r.buttons && r.buttons.length) $("#chips").innerHTML = r.buttons.map(b=>`<button class="chip" onclick="quick(this.textContent)">${esc(b)}</button>`).join("");
+  } catch(e){ if (e.message!=="login") addMsg({role:"model", text:"⚠️ "+e.message, ts:new Date().toISOString()}); }
+  $("#typing").classList.add("hidden");
+  window.scrollTo(0, document.body.scrollHeight);
+  startPolling();
+}
+window.quick = (t) => { show("chat"); sendChat(t); };
+
+const input = $("#input");
+input.addEventListener("input", () => {
+  input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px";
+  const has = input.value.trim().length > 0;
+  $("#btn-send").classList.toggle("hidden", !has); $("#btn-mic").classList.toggle("hidden", has);
+});
+$("#btn-send").onclick = () => { const t = input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t); };
+input.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#btn-send").click(); } });
+$("#btn-attach").onclick = () => $("#file").click();
+$("#file").onchange = () => { const f = $("#file").files[0]; if (f){ const t=input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t, f); } $("#file").value=""; };
+
+let rec = null, chunks = [];
+$("#btn-mic").onclick = async () => {
+  if (rec && rec.state === "recording"){ rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    const type = MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+    rec = new MediaRecorder(stream, type ? {mimeType:type} : undefined); chunks = [];
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = () => { stream.getTracks().forEach(t=>t.stop()); $("#btn-mic").classList.remove("rec"); $("#btn-mic").textContent="🎤";
+      const blob = new Blob(chunks, {type: rec.mimeType || "audio/mp4"});
+      if (blob.size > 1000) sendChat("", new File([blob], "aufnahme."+(blob.type.includes("webm")?"webm":"m4a"), {type: blob.type}), true); };
+    rec.start(); $("#btn-mic").classList.add("rec"); $("#btn-mic").textContent="■"; toast("Aufnahme läuft – nochmal tippen zum Senden");
+  } catch(e){ toast("Mikrofon nicht verfügbar: " + e.message); }
+};
+
+/* --- Licht --- */
+const SCENES = [["lernen","📚","Lernen"],["lesen","📖","Lesen"],["chillen","🛋️","Chillen"],["film","🎬","Film"],["party","🎉","Party"]];
+const COLORS = [["rot","#ef4444"],["orange","#f97316"],["gelb","#facc15"],["grün","#22c55e"],["türkis","#14b8a6"],["blau","#3b82f6"],["lila","#8b5cf6"],["pink","#ec4899"],["warmweiß","#fcd9a8"],["weiß","#ffffff"]];
+async function act(action, arg){ try { const r = await post("/app/api/action",{action,arg}); toast(r.message); return r; } catch(e){ toast(e.message); } }
+window.act = act;
+async function renderLight(){
+  const el = $("#light");
+  let d = null; try { d = await api("/app/api/today"); } catch(_){ return; }
+  if (!d.lights){ el.innerHTML = `<div class="card"><h2>💡 Govee nicht eingerichtet</h2><p class="muted">Auf dem Server: <code>./deploy/einrichten.sh govee</code></p></div>`; return; }
+  const pomo = d.pomodoro;
+  el.innerHTML = `
+  <div class="grid"><button class="tile" onclick="act('light','an')"><span class="e">💡</span>An</button>
+  <button class="tile" onclick="act('light','aus')"><span class="e">⚫</span>Aus</button></div>
+  <div class="card"><h2>Helligkeit</h2><input type="range" min="1" max="100" value="60" onchange="act('light',this.value)"></div>
+  <div class="card"><h2>Farbe</h2><div class="grid3" style="grid-template-columns:repeat(5,1fr)">${COLORS.map(([n,c])=>`<button class="swatch" style="background:${c};border:1px solid var(--line)" title="${n}" onclick="act('light','${n}')"></button>`).join("")}</div></div>
+  <div class="card"><h2>Szenen</h2><div class="grid3">${SCENES.map(([k,e,n])=>`<button class="tile" style="background:var(--bg)" onclick="act('scene','${k}')"><span class="e">${e}</span>${n}</button>`).join("")}
+  <button class="tile" style="background:var(--bg)" onclick="act('goodnight')"><span class="e">🌙</span>Gute Nacht</button></div></div>
+  <div class="card"><div class="row between"><div><h2>🍅 Fokus-Timer</h2><div class="small muted">4× 25 Min, Lernlicht, Nicht stören</div></div>
+  ${pomo?`<button class="btn sec small" onclick="act('pomodoro','stop').then(renderLight)">Stopp</button>`:`<button class="btn small" onclick="act('pomodoro','start').then(renderLight)">Start</button>`}</div></div>
+  <p class="small muted" style="padding:0 6px">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
+}
+
+/* --- Einrichtung --- */
+const GUIDES = [
+ {key:"app", title:"📲 App & Benachrichtigungen", always:true, steps:[
+   "Diese Seite in <b>Safari</b> öffnen (nicht in Telegram).",
+   "Unten auf <b>Teilen</b> (Viereck mit Pfeil) → <b>Zum Home-Bildschirm</b> → <b>Hinzufügen</b>.",
+   "Die App <b>vom Home-Bildschirm</b> öffnen und dort anmelden.",
+   "Hier unten auf <b>Benachrichtigungen einschalten</b> tippen und <b>Erlauben</b> wählen."],
+  extra: () => `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" onclick="enablePush()">Benachrichtigungen einschalten</button><button class="btn sec small" onclick="testPush()">Test</button></div>
+   ${STANDALONE?"":`<div class="warnbox">Du bist gerade im Browser. Benachrichtigungen gehen auf dem iPhone nur in der App vom Home-Bildschirm.</div>`}`},
+ {key:"fokus", title:"🔕 Nicht stören in der Schule", steps:[
+   "App <b>Kurzbefehle</b> → <b>+</b> → Name: <b>Fokus-Sync</b> (falls „Was soll dein Kurzbefehl tun?“ kommt: <b>X</b>).",
+   "Aktion <b>„Inhalte von URL abrufen“</b> → bei <b>URL</b> deinen Link (unten kopieren) einfügen.",
+   "Aktion <b>„Wenn“</b>: Bedingung auf <b>Inhalt der URL</b> stellen → <b>ist</b> → <code>an</code>.",
+   "Steht dort „Dateigröße“: antippen → oben <b>Typ: Text</b> wählen.",
+   "Zwischen „Wenn“ und „Sonst“: Aktion <b>„Fokus festlegen“</b> → <b>Nicht stören = Ein</b>.",
+   "Zwischen „Sonst“ und „Ende“: nochmal <b>„Fokus festlegen“</b> → <b>Nicht stören = Aus</b>.",
+   "Mit ▶️ testen.",
+   "<b>Automation</b> → <b>+</b> → <b>Tageszeit</b> für <b>jede</b> Uhrzeit unten · Wiederholen: <b>Mo–Fr</b> · Automation an, Benachrichtigen aus · Aktion <b>Kurzbefehl ausführen → Fokus-Sync</b>."],
+  extra: (s) => { const t = s.focus_times||{}; if (t.error) return `<div class="warnbox">${esc(t.error)}</div>`;
+    const all = [...(t.an_um||[]).map(x=>x+" (an)"), ...(t.aus_um||[]).map(x=>x+" (aus)")];
+    return all.length ? `<div class="tip"><b>Deine Uhrzeiten:</b> ${all.map(esc).join(" · ")}<br><span class="small">Ändert sich dein Stundenplan, schau hier nochmal nach.</span></div>` : ""; }},
+ {key:"wecker", title:"⏰ Wecker-Sync", steps:[
+   "Kurzbefehle → <b>+</b> → Name genau <b>Wecker-Sync</b>.",
+   "<b>„Inhalte von URL abrufen“</b> mit deinem Link (unten).",
+   "<b>„Wecker suchen“</b> → Filter <b>Beschreibung ist</b> <code>Assistent</code>.",
+   "<b>„Wenn“</b>: <b>Wecker hat einen beliebigen Wert</b> → darin <b>„Wecker löschen“</b>.",
+   "Zweites <b>„Wenn“</b>: <b>Inhalt der URL</b> (Typ Text) <b>ist nicht</b> <code>aus</code> → darin <b>„Wecker erstellen“</b>: Name <code>Assistent</code>, Zeit = <b>Inhalt der URL</b>.",
+   "Mit ▶️ testen. Fragt iOS „Darf Wecker-Sync Wecker löschen?“ → <b>Immer löschen</b>.",
+   "Automation <b>Tageszeit 21:05</b>, täglich → Kurzbefehl ausführen → Wecker-Sync.",
+   "Automation <b>Ladegerät → ist verbunden</b> → Kurzbefehl ausführen → Wecker-Sync."],
+  extra: (s) => { const p = s.school_alarm||{}; return `<div class="tip">Schulwecker: ${p.school_auto?(p.school_time?`an, <b>${esc(p.school_time)}</b> zur 1. Stunde`:"an (berechnet)"):"aus"} · Im Chat ändern: „Schulwecker 5:30“, „Morgen kein Wecker“, „Weck mich morgen um 7“.</div>`; }},
+ {key:"zuhause", title:"🏠 Zuhause angekommen", steps:[
+   "Kurzbefehle → <b>Automation</b> → <b>+</b> → <b>Ankommen</b> → Ort: dein Zuhause.",
+   "Automation an, Benachrichtigen aus.",
+   "Aktion <b>„Inhalte von URL abrufen“</b> mit deinem Link (unten).",
+   "Standort-Zugriff auf <b>Immer</b> erlauben, sonst klappt es nicht im Hintergrund."],
+  extra: () => `<div class="tip">Ab 16 Uhr geht das Licht auf „Chillen“, und du bekommst deine offenen To-dos.</div>`},
+ {key:"verlassen", title:"🚪 Zuhause verlassen", steps:[
+   "Kurzbefehle → <b>Automation</b> → <b>+</b> → <b>Verlassen</b> → Ort: dein Zuhause.",
+   "Automation an, Benachrichtigen aus.",
+   "Aktion <b>„Inhalte von URL abrufen“</b> mit deinem Link (unten)."],
+  extra: () => `<div class="tip">Alle Lichter gehen aus, wenn du gehst.</div>`},
+ {key:"siri", title:"🗣️ Siri „Assistent“", steps:[
+   "Kurzbefehle → <b>+</b> → Name genau <b>Assistent</b>.",
+   "Aktion <b>„Text diktieren“</b>.",
+   "Aktion <b>„Inhalte von URL abrufen“</b> mit deinem Link (unten) → Pfeil <b>(&gt;)</b> aufklappen → Methode <b>POST</b> → Anforderungstext <b>JSON</b> → <b>Neues Feld → Text</b>: Schlüssel <code>text</code>, Wert = Variable <b>Diktierter Text</b>.",
+   "Aktion <b>„Ergebnis anzeigen“</b> mit <b>Inhalt der URL</b>.",
+   "Testen: „Hey Siri, Assistent“ → „Was hab ich morgen?“"]},
+ {key:"ha", title:"📝 HA-Notiz", steps:[
+   "Kurzbefehle → <b>+</b> → Name <b>HA-Sync</b>.",
+   "Aktion <b>„Notizen suchen“</b> → Filter <b>Name ist</b> <code>HA</code> → Beschränken an, <b>1</b>.",
+   "Aktion <b>„Inhalte von URL abrufen“</b> mit deinem Link (unten) → aufklappen → <b>POST</b> → <b>JSON</b> → Feld <b>Text</b>: Schlüssel <code>text</code>, Wert = Variable <b>Notizen</b>.",
+   "Mit ▶️ testen – der Bot meldet neue Einträge.",
+   "<b>Automation</b> → <b>+</b> → <b>App</b> → <b>Notizen</b> → <b>Wird geschlossen</b> → Kurzbefehl ausführen → <b>HA-Sync</b>."],
+  extra: () => `<div class="tip">Aufbau der Notiz: erste Zeile <code>HA</code>, dann je Zeile <b>Fach + Aufgabe</b> (Fach ohne Text = nichts auf), darunter allgemeine To-dos. Gelöschte Zeile = erledigt.</div>`},
+];
+function ago(iso){ if(!iso) return null; const d=(Date.now()-new Date(iso))/864e5; return d<1?"heute":d<2?"gestern":`vor ${Math.floor(d)} Tagen`; }
+async function loadSetup(){
+  const el = $("#setup");
+  if (!setupCache) el.innerHTML = '<div class="card muted">Lade …</div>';
+  try { setupCache = await api("/app/api/setup"); } catch(_){ return; }
+  const s = setupCache;
+  let h = `<p class="small muted" style="padding:0 6px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
+  for (const g of GUIDES){
+    const link = s.links[g.key];
+    const seen = link && link.seen ? ago(link.seen) : null;
+    const badge = g.always ? "" : seen ? `<span class="pill ok">✓ ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
+    h += `<details class="guide"><summary><span>${g.title}</span>${badge}</summary><div class="body">`;
+    h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+    if (link && link.url) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
+    else if (link) h += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
+    if (g.extra) h += g.extra(s);
+    h += `</div></details>`;
+  }
+  const checks = s.checks || [];
+  h += `<div class="card"><h2>🧩 Server-Einrichtung</h2>${checks.map(c=>`<div class="item"><div>${c.ok?"✅":"⬜"}</div><div>${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
+  el.innerHTML = h;
+}
+window.copyLink = async (key) => { try { await navigator.clipboard.writeText(setupCache.links[key].url); toast("Link kopiert ✓ – jetzt im Kurzbefehl einfügen"); } catch(_){ toast("Kopieren ging nicht"); } };
+
+/* --- Push --- */
+function b64ToU8(b){ const p="=".repeat((4-b.length%4)%4); const s=atob((b+p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...s].map(c=>c.charCodeAt(0))); }
+window.enablePush = async () => {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast(STANDALONE?"Dein iPhone unterstützt das nicht (ab iOS 16.4)":"Erst zum Home-Bildschirm hinzufügen"); return; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("Benachrichtigungen wurden nicht erlaubt"); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const {key} = await api("/app/api/push/key");
+    const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(key)});
+    await post("/app/api/push/subscribe", sub.toJSON());
+    toast("Benachrichtigungen sind an 🔔");
+  } catch(e){ toast("Ging nicht: " + e.message); }
+};
+window.testPush = async () => { try { const r = await post("/app/api/push/test"); toast(r.ok?"Test geschickt 🔔":"Noch kein Gerät angemeldet"); } catch(e){ toast(e.message); } };
+
+/* --- Mehr --- */
+const FEATURES = [
+ ["🏫 Schule & Lernen", ["Was hab ich morgen?","Was hab ich auf?","Ich hab in Mathe eine 2 geschrieben","Was brauche ich in Mathe für eine 2?","Frag mich Vokabeln ab","Mach mir Karteikarten aus diesem Arbeitsblatt","Erstell mir eine Probeklausur in BWL","BWL-Arbeit am 18.12., Themen: Kaufvertrag, Mängel"]],
+ ["📅 Termine & Alltag", ["Was steht diese Woche an?","Trag Training am Donnerstag 18 Uhr ein","Wann fährt der nächste Bus zur Schule?","Ich muss morgen um 10 am Hauptbahnhof sein","Wie viele Tage noch bis zu den Ferien?","Mein Ziel: 10 kg Bankdrücken mehr bis März"]],
+ ["⏰ Wecker", ["Weck mich morgen um 6:45","Morgen kein Wecker","Schulwecker 5:30","Zeig meine Wecker"]],
+ ["✅ Organisation", ["Erinnere mich in 2 Stunden an die Wäsche","Jeden Sonntag 18 Uhr: Tasche packen","Was ist noch offen?","Setz Milch auf die Einkaufsliste","Merk dir: Paul hat am 3.5. Geburtstag","Ich war heute 45 Min laufen"]],
+ ["💡 Smart Home", ["Licht an","Licht blau","Licht auf 30%","Chillen","Gute Nacht","Starte einen Fokus-Timer","Wecklicht um 6:30"]],
+ ["📈 Finanzen & News", ["Wie steht Apple?","Was gibt's Neues?","Wie viel sind 50 Dollar in Euro?","Beobachte Tesla, sag Bescheid unter 200"]],
+ ["📧 E-Mails & Web", ["Hab ich neue Mails?","Lies mir die letzte Mail vor","Schreib eine Mail an …","Recherchier die besten Laufschuhe unter 100 €","Sag mir Bescheid, wenn es wieder Tickets gibt: <Link>"]],
+ ["🎨 Dateien & Kreatives", ["Mach mir ein PDF mit meinem Lernplan","Erstell eine PowerPoint über Photosynthese","Mach eine Mindmap zu BWL","Zeig meine Noten als Diagramm","Erstell ein Bild von einem Fuchs im Schnee","Rechne 17,5 % von 2.340"]],
+ ["🤖 Automatisierung & Gedächtnis", ["Jeden Morgen um 7: Wetter und News","Was weißt du über mich?","Wie war meine Stimmung diesen Monat?","Recherchier im Hintergrund: …"]],
+];
+async function renderMore(){
+  const el = $("#more");
+  let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
+  const st = me.settings || {};
+  let h = `<div class="card"><h2>🔔 Benachrichtigungen</h2>
+    <div class="small muted" style="margin-bottom:8px">Wo sollen Erinnerungen & Nachrichten klingeln?</div>
+    ${["beide","app","telegram"].map(v=>`<label class="row" style="padding:6px 0"><input type="radio" name="nv" value="${v}" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"> ${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</label>`).join("")}
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn small" onclick="enablePush()">Push einschalten</button><button class="btn sec small" onclick="testPush()">Test</button></div></div>`;
+  h += `<div class="card"><h2>✨ Was ich kann</h2><div class="small muted">Tippe auf ein Beispiel – es wird direkt im Chat gesendet. Für Platzhalter wie „…“ lieber selbst tippen.</div><div class="feature">`;
+  for (const [title, ex] of FEATURES) h += `<h3>${title}</h3><div class="chips">${ex.map(x=>`<button class="chip" onclick="quick(this.textContent)">${esc(x)}</button>`).join("")}</div>`;
+  h += `</div></div>`;
+  h += `<div class="card"><div class="row between"><h2>🩺 Status</h2><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
+  h += `<div class="card"><button class="btn sec" style="width:100%" onclick="logout()">Abmelden</button></div>`;
+  el.innerHTML = h;
+}
+window.setNotify = async (v) => { try { await post("/app/api/settings",{notify_via:v}); toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
+window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try { const r = await api("/app/api/status"); $("#status").innerHTML = md(r.text); } catch(e){ $("#status").textContent = e.message; } };
+window.logout = async () => { await post("/app/api/logout"); showLogin(); };
+
+/* --- Start --- */
+async function start(){
+  try { await api("/app/api/me"); } catch(_){ return; }
+  $("#tabs").classList.remove("hidden");
+  const v = (location.hash||"").slice(1);
+  show(["today","chat","light","setup","more"].includes(v) ? v : "today");
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
+window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (v && v!==current && !$("#tabs").classList.contains("hidden")) show(v); });
+start();
+</script>
+</body>
+</html>

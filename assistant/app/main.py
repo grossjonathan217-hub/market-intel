@@ -11,7 +11,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import agent, alarm, files, homework, improve, kitchen, lights, live, reminders, smart, voice
+from . import agent, alarm, files, homework, improve, webapp, kitchen, lights, live, reminders, smart, voice
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
 from .llm import Gemini, GeminiBusy
@@ -69,6 +69,19 @@ async def send_reply(svc: Services, reply: str) -> str:
     return reply
 
 
+async def to_mp3(data: bytes, mime: str) -> tuple[bytes, str]:
+    """iPhone-Aufnahmen (audio/mp4) für die Spracherkennung in MP3 umwandeln."""
+    if mime in ("audio/ogg", "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav"):
+        return data, mime
+    proc = await asyncio.create_subprocess_exec("ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-f", "mp3",
+                                                "-ac", "1", "-ar", "16000", "pipe:1", stdin=asyncio.subprocess.PIPE,
+                                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await asyncio.wait_for(proc.communicate(data), timeout=60)
+    if proc.returncode != 0 or not out:
+        raise RuntimeError(err.decode(errors="replace")[:200] or "ffmpeg-Fehler")
+    return out, "audio/mpeg"
+
+
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2300-\u23FF\u25A0-\u25FF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]+")
 
 
@@ -98,6 +111,14 @@ class Assistant:
             return HELP
         if cmd in ("/status", "status", "selbsttest"):
             return format_status(await check_all(svc)) + "\n\n" + format_setup(setup_checks(svc))
+        if cmd in ("/app", "app"):
+            base = svc.settings.base_url
+            if not base:
+                return "⚠️ Dafür fehlt DOMAIN in der .env (einrichten.sh server)."
+            return (f"📱 *Deine Assistent-App:* {base}/app/\n\n"
+                    "1. Link in *Safari* öffnen\n2. Teilen-Knopf → *Zum Home-Bildschirm*\n"
+                    "3. App vom Home-Bildschirm öffnen → *Code anfordern* → Code von hier eingeben\n\n"
+                    "In der App unter *Einrichtung* findest du alle Kurzbefehl-Anleitungen mit deinen Links.")
         if cmd in ("/kurzbefehle", "kurzbefehle", "/links"):
             return shortcut_links(svc)
         if cmd in ("/verbesserungen", "verbesserungen"):
@@ -197,6 +218,61 @@ class Assistant:
                 asyncio.create_task(smart.archive_document(svc, attachments[0], text))
             if voice.wants_voice(svc, was_voice):
                 await voice.send_spoken(svc, reply)
+
+    async def app_message(self, text: str, data: bytes | None, mime: str | None, name: str | None,
+                          voice: bool) -> dict:
+        """Nachricht aus der Web-App (Text, Sprachaufnahme, Foto oder Datei). Antwort kommt direkt zurück."""
+        svc = self.svc
+        attachments: list[dict] = []
+        label = None
+        if data is not None and voice:
+            try:
+                audio, amime = await to_mp3(data, mime or "audio/mp4")
+                spoken = await svc.llm.transcribe(audio, amime)
+            except Exception as e:  # noqa: BLE001
+                log.exception("App-Sprachnachricht nicht verstanden")
+                return {"reply": f"⚠️ Konnte die Sprachnachricht nicht verstehen: {e}", "buttons": []}
+            if not spoken:
+                return {"reply": "🎤 Ich habe leider nichts verstanden – sag's nochmal?", "buttons": []}
+            text = "🎤 " + spoken
+        elif data is not None:
+            url = webapp.save_file(svc, data, name or "datei")
+            if mime.startswith("image/") or mime == "application/pdf" or mime.startswith(("video/", "audio/")):
+                attachments = [{"mime": mime, "data": data}]
+                label = ("📄 PDF" if mime == "application/pdf" else "🎬 Video" if mime.startswith("video/")
+                         else "🎧 Audio" if mime.startswith("audio/") else "📸 Foto")
+            else:
+                kind = files.kind_of(mime, name)
+                if not kind:
+                    return {"reply": f"⚠️ Mit dieser Dateiart ({name or mime}) kann ich noch nichts anfangen.",
+                            "buttons": []}
+                content = files.read_bytes(data, kind)
+                smart.ensure(svc)
+                svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
+                                 (svc.now().isoformat(), name or "Datei", content[:30000]))
+                text = f"[📄 Datei „{name}“]\n{text or 'Schau dir die Datei an.'}\n\n--- Inhalt ---\n{content}"
+            file_note = f"\n[[file:{url}|{name or 'datei'}]]"
+        else:
+            file_note = ""
+        async with self.lock:
+            reply = await self.handle(text, attachments or None)
+            if label:
+                svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip() + file_note)
+            elif text:
+                stored = text[:1500] + "\n… (ganzer Inhalt im Dokument-Archiv)" if text.startswith("[📄 Datei") \
+                    and len(text) > 1500 else text
+                svc.store.add_message("user", stored + (file_note if data is not None and not voice else ""))
+            if reply == BUSY:
+                reply = "⏳ Google ist gerade überlastet – schick es bitte gleich nochmal."
+            buttons: list[str] = []
+            m = BUTTONS_RE.search(reply)
+            if m:
+                buttons = [b.strip() for b in m.group(1).split("|") if b.strip()][:3]
+                reply = reply[:m.start()].rstrip() or "👍"
+            svc.store.add_message("model", reply)
+        if attachments:
+            asyncio.create_task(smart.archive_document(svc, attachments[0], text))
+        return {"reply": reply, "buttons": buttons}
 
     async def ask(self, text: str) -> str:
         """Für Siri: Frage beantworten und als vorlesbaren Text zurückgeben (nicht an Telegram schicken)."""
@@ -335,6 +411,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         svc.llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(svc),
                          tts_model=svc.settings.gemini_tts_model, pro_model=svc.settings.gemini_pro_model)
         svc.llm.image_model = svc.settings.gemini_image_model
+    if not isinstance(svc.wa, webapp.TeeMessenger):
+        svc.wa = webapp.TeeMessenger(svc.wa, svc)
     assistant = Assistant(svc)
 
     @asynccontextmanager
@@ -344,7 +422,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             sch = setup_scheduler(svc)
             sch.start()
             log.info("Zeitplan gestartet: %s", [j.id for j in sch.get_jobs()])
-            if isinstance(svc.wa, Telegram) and svc.settings.base_url and svc.settings.telegram_webhook_secret:
+            if isinstance(getattr(svc.wa, "_inner", svc.wa), Telegram) and svc.settings.base_url and svc.settings.telegram_webhook_secret:
                 try:
                     await svc.wa.set_webhook(f"{svc.settings.base_url}/telegram/webhook",
                                              svc.settings.telegram_webhook_secret)
@@ -408,7 +486,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         got = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
         if not secret or not hmac.compare_digest(got, secret):
             raise HTTPException(401, "Falsches Telegram-Geheimnis")
-        if not isinstance(svc.wa, Telegram):
+        if not isinstance(getattr(svc.wa, "_inner", svc.wa), Telegram):
             return {"ok": True}
         msg = parse_update(await request.json())
         if not msg or not svc.store.first_time_seen(msg["id"]):
@@ -538,5 +616,6 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token)
         return await focus_switch_times(svc)
 
+    webapp.mount(app, svc, assistant)
     return app
 

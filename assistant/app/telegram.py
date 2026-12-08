@@ -82,6 +82,8 @@ class Telegram:
 
     async def _send_one(self, chat: int, text: str, extra: dict | None = None) -> bool:
         base = {"chat_id": chat, "text": text, "disable_web_page_preview": True, **(extra or {})}
+        if (self.store.get("app_settings") or {}).get("notify_via") == "app":  # Benachrichtigung kommt per App
+            base["disable_notification"] = True
         # *fett* und _kursiv_ wie bei WhatsApp; wenn Telegram das Format ablehnt -> ohne Format
         ok, _ = await self.call("sendMessage", {**base, "parse_mode": "Markdown"})
         if not ok:  # Format abgelehnt -> ohne Format, Links als „Text: Adresse“ statt [Text](Adresse)
