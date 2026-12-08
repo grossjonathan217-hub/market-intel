@@ -1619,7 +1619,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
 
 # --- App-Symbol (PNG-Dateien aus deploy/make_icons.py) ------------------------------------------------
-ICON = "funke"
+ICON = "komet"
 
 
 __all__ = ["mount", "TeeMessenger", "push_all", "FILE_MARK", "UploadFile"]

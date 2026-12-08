@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 700" width="700" height="700">
+  <defs>
+    <linearGradient id="bg" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15224f"/><stop offset="0.55" stop-color="#0b1230"/><stop offset="1" stop-color="#06081a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3f7cff" stop-opacity="0.75"/><stop offset="0.45" stop-color="#2f5fe0" stop-opacity="0.32"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ringglow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.62" stop-color="#4a8cff" stop-opacity="0"/><stop offset="0.8" stop-color="#4a8cff" stop-opacity="0.22"/><stop offset="1" stop-color="#4a8cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+      <stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/>
+    </linearGradient>
+    <radialGradient id="dot" cx="0.42" cy="0.4" r="0.65">
+      <stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#4c8ef3"/>
+    </radialGradient>
+    <mask id="crescent">
+      <rect width="700" height="700" fill="black"/>
+      <circle cx="338" cy="342" r="223" fill="white"/>
+      <circle cx="357" cy="358" r="192" fill="black"/>
+      <!-- Lücke oben rechts (zwischen Stern und rechtem Ende) -->
+      <polygon points="348,350 600,-40 760,-40 760,384" fill="black"/>
+    </mask>
+    <filter id="blur18" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="700" height="700" fill="url(#bg)"/>
+  <!-- Leuchten -->
+  <circle cx="348" cy="348" r="250" fill="url(#ringglow)"/>
+  <circle cx="500" cy="195" r="190" fill="url(#halo)"/>
+  <!-- Ring (Sichel) mit Schein -->
+  <g filter="url(#blur18)" opacity="0.55"><rect width="700" height="700" fill="#4d8dff" mask="url(#crescent)"/></g>
+  <rect width="700" height="700" fill="url(#ring)" mask="url(#crescent)"/>
+  <!-- Mittelpunkt -->
+  <circle cx="348" cy="350" r="78" fill="#4d8ef5" filter="url(#blur18)" opacity="0.35"/>
+  <circle cx="348" cy="350" r="76" fill="url(#dot)"/>
+  <!-- Großer Stern -->
+  <path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#9cc4ff" filter="url(#blur6)" opacity="0.8"/>
+  <path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/>
+  <path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#ffffff"/>
+  <!-- Kleine Funkelsterne -->
+  <g fill="#6f8fd6">
+    <path d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/>
+    <path d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/>
+    <path d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/>
+  </g>
+  <g fill="#5b78b8">
+    <circle cx="222" cy="77" r="5.5"/><circle cx="88" cy="343" r="5.5"/><circle cx="628" cy="343" r="5.5"/><circle cx="527" cy="616" r="5.5"/>
+  </g>
+</svg>
