@@ -134,3 +134,61 @@ async def overview(svc: Services, days: int = 7) -> list[dict]:
                     "alarm": a["time"] if a else ("aus" if entry and entry.get("off") else None),
                     "reason": (a or {}).get("reason"), "source": (a or {}).get("source")})
     return out
+
+
+# --- Schnelle Wecker-Befehle ohne KI (funktionieren auch, wenn Google überlastet ist) ----------------------
+import re as _re
+
+_DAY = r"(?:heute|morgen|übermorgen|uebermorgen|(?:am\s+)?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag))"
+_SET = _re.compile(
+    r"^(?:bitte\s+)?(?:weck(?:e)?\s+mich|stell(?:e)?\s+(?:mir\s+)?(?:bitte\s+)?(?:einen|den|nen|ein)?\s*wecker"
+    r"|wecker)\s*(?:für\s+|fuer\s+)?(?P<d1>" + _DAY + r")?\s*(?:früh\s+|frueh\s+)?(?:um|auf|für|fuer)\s+"
+    r"(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?:uhr)?\s*(?:für\s+|fuer\s+)?(?P<d2>" + _DAY + r")?\s*(?:früh|frueh)?"
+    r"(?:\s+bitte)?$")
+_OFF = _re.compile(r"^(?:(?P<d1>" + _DAY + r")\s+(?:keinen?|kein)\s+wecker|(?:keinen?|kein)\s+wecker\s+(?:für\s+)?"
+                   r"(?P<d2>" + _DAY + r")|wecker\s+(?:für\s+)?(?P<d3>" + _DAY + r")\s+(?:aus|ausschalten|löschen))$")
+
+
+def _day_of(word: str | None, now: datetime, hhmm: time | None = None) -> date:
+    today = now.date()
+    w = (word or "").replace("am ", "").strip()
+    if w == "heute":
+        return today
+    if w == "morgen":
+        return today + timedelta(days=1)
+    if w in ("übermorgen", "uebermorgen"):
+        return today + timedelta(days=2)
+    days = [x.lower() for x in WD]
+    if w in days:
+        ahead = (days.index(w) - today.weekday()) % 7
+        if ahead == 0 and (hhmm is None or hhmm <= now.time()):
+            ahead = 7
+        return today + timedelta(days=ahead)
+    # ohne Tag: heute, wenn die Uhrzeit noch kommt, sonst morgen
+    return today if hhmm and hhmm > now.time() else today + timedelta(days=1)
+
+
+def quick_answer(svc: Services, text: str, now: datetime | None = None) -> str | None:
+    """„Weck mich morgen um 7“, „Stell mir einen Wecker um 8:00“, „Morgen kein Wecker“ – sofort, ohne KI."""
+    now = now or svc.now()
+    t = _re.sub(r"\s+", " ", (text or "").lower().strip().rstrip(".!?")).strip()
+    link = f"\n\n📲 Sofort aufs iPhone übertragen: {svc.settings.base_url}/wecker" if svc.settings.base_url else ""
+    m = _SET.match(t)
+    if m:
+        h, mi = int(m["h"]), int(m["m"] or 0)
+        if h > 23 or mi > 59:
+            return None
+        at = time(h, mi)
+        day = _day_of(m["d1"] or m["d2"], now, at)
+        if datetime.combine(day, at, now.tzinfo) <= now:
+            return f"⏰ {h:02d}:{mi:02d} ist heute schon vorbei – sag z. B. „Weck mich morgen um {h:02d}:{mi:02d}“."
+        set_alarm(svc, day, f"{h:02d}:{mi:02d}", "von dir gestellt")
+        return (f"⏰ Wecker gestellt: *{WD[day.weekday()]}, {day:%d.%m.} um {h:02d}:{mi:02d}*.\n"
+                f"Der Kurzbefehl „Wecker-Sync“ stellt ihn abends (21:05 oder beim Laden) aufs iPhone." + link)
+    m = _OFF.match(t)
+    if m:
+        day = _day_of(m["d1"] or m["d2"] or m["d3"], now)
+        alarm_off(svc, day)
+        return (f"🔕 Kein Wecker am *{WD[day.weekday()]}, {day:%d.%m.}* – auch kein Schulwecker. "
+                f"Der Kurzbefehl löscht ihn auf dem iPhone beim nächsten Sync." + link)
+    return None

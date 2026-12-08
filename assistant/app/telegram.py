@@ -9,6 +9,7 @@ Der Bot merkt sich danach deine Chat-ID und antwortet nur noch dir.
 """
 from __future__ import annotations
 
+import re
 import hmac
 import logging
 
@@ -83,8 +84,9 @@ class Telegram:
         base = {"chat_id": chat, "text": text, "disable_web_page_preview": True, **(extra or {})}
         # *fett* und _kursiv_ wie bei WhatsApp; wenn Telegram das Format ablehnt -> ohne Format
         ok, _ = await self.call("sendMessage", {**base, "parse_mode": "Markdown"})
-        if not ok:
-            ok, _ = await self.call("sendMessage", base)
+        if not ok:  # Format abgelehnt -> ohne Format, Links als „Text: Adresse“ statt [Text](Adresse)
+            plain = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1: \2", text)
+            ok, _ = await self.call("sendMessage", {**base, "text": plain})
         return ok
 
     async def send(self, text: str, chat_id: int | None = None) -> bool:
