@@ -314,12 +314,11 @@ ExecStart=$script
 UNIT
   sudo tee /etc/systemd/system/assistent-update.timer >/dev/null <<UNIT
 [Unit]
-Description=Assistent: alle 15 Minuten nach Updates (z. B. Fehlerkorrekturen) schauen
+Description=Assistent: jede Minute auf „Update installieren“ aus der App reagieren (GitHub nur alle 10 Min.)
 
 [Timer]
-OnCalendar=*:0/15
-Persistent=true
-RandomizedDelaySec=60
+OnCalendar=minutely
+AccuracySec=10s
 
 [Install]
 WantedBy=timers.target
@@ -350,7 +349,8 @@ UNIT
   sudo systemctl daemon-reload
   sudo systemctl enable --now assistent-update.timer assistent-rebuild.timer >/dev/null 2>&1
   if systemctl is-active --quiet assistent-update.timer; then
-    echo "✅ Eingerichtet: Jede Nacht um 4:30 holt sich der Assistent neue Versionen und meldet sich, wenn es was Neues gibt."
+    echo "✅ Eingerichtet: Updates findest du jetzt in der App unter Einstellungen → Administrator → Updates."
+    echo "   Dort: „Jetzt installieren“ oder „Automatisch installieren“ einschalten."
     echo "   Nächster Lauf: $(systemctl show assistent-update.timer -p NextElapseUSecRealtime --value 2>/dev/null)"
   else
     echo "❌ Zeitplan konnte nicht gestartet werden:"; systemctl status assistent-update.timer --no-pager | tail -5

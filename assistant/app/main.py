@@ -525,6 +525,10 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         errors.record(svc, f"HTTP {request.method} {request.url.path}", exc)
         return JSONResponse({"detail": errors.FRIENDLY}, status_code=500)
 
+    from . import updates
+    from .webapp import WEB_DIR
+    APP_VERSION = updates.app_version(WEB_DIR)
+
     @app.middleware("http")
     async def protect(request: Request, call_next):
         """Schutz vor Überlastung: zu große Anfragen und zu viele Anfragen pro Minute abweisen."""
@@ -543,6 +547,9 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         resp = await call_next(request)
         if path.startswith("/app/api/"):
             resp.headers["X-YPA-Load"] = load.level()  # die App zeigt dann „Server gerade ausgelastet“
+            # Update läuft -> alle Konten sehen das drehende Logo; neue Version -> die App lädt sich selbst neu
+            resp.headers["X-YPA-Update"] = "1" if updates.state(svc.settings.data_dir)["updating"] else "0"
+            resp.headers["X-YPA-Version"] = APP_VERSION
         return resp
 
     @app.get("/health")

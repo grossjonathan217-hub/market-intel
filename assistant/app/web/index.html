@@ -60,7 +60,12 @@ header .hright{display:flex;align-items:center;gap:6px}
 @keyframes starpulse{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.14) rotate(8deg)}}
 @keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.6) rotate(20deg);opacity:.55}}
 @keyframes halo{0%,100%{opacity:.55}50%{opacity:1}}
+body.updating .brand .logo{animation:updspin 1.6s linear infinite,updglow 1.6s ease-in-out infinite}
+body.updating .offline-bar{display:none}
+@keyframes updspin{to{transform:rotate(360deg)}}
+@keyframes updglow{0%,100%{filter:drop-shadow(0 0 6px rgba(64,140,255,.5))}50%{filter:drop-shadow(0 0 16px rgba(64,156,255,1)) brightness(1.25)}}
 @media (prefers-reduced-motion:reduce){.brand .star,.brand .halo,.brand .tw{animation:none}}
+@media (prefers-reduced-motion:reduce){body.updating .brand .logo{animation:updglow 1.6s ease-in-out infinite}}
 .hbtn{width:36px;height:36px;border-radius:50%;background:var(--card2);color:var(--accent);display:grid;place-items:center}
 .hbtn svg{width:20px;height:20px}
 .back{color:var(--accent);font-size:17px;padding:6px 0;display:inline-flex;align-items:center;gap:4px}
@@ -491,6 +496,8 @@ async function api(path, opts={}){
   catch(_){ setOffline(true); throw new Error("offline"); }
   setOffline(r.headers.get("X-Offline") === "1");
   const ld = r.headers.get("X-YPA-Load"); if (ld) document.body.classList.toggle("busy", ld !== "ok");
+  const up = r.headers.get("X-YPA-Update"); if (up !== null) setUpdating(up === "1");
+  seenVersion(r.headers.get("X-YPA-Version"));
   if (r.status === 401){ showLogin(); throw new Error("login"); }
   let data = null; try { data = await r.json(); } catch(_) {}
   if (r.status === 403 && data && /Freigabe/.test(data.detail || "")){ showPending(); throw new Error("pending"); }
@@ -1711,16 +1718,43 @@ window.shareLink = async (url, text) => {
   try { await navigator.clipboard.writeText(text + "\n" + url); toast("Link kopiert ✓"); } catch(_){ prompt("Link kopieren:", url); }
 };
 function dateDE(iso, opts){ return iso ? new Date(iso).toLocaleDateString("de-DE", opts||{day:"numeric",month:"short",year:"numeric"}) : ""; }
+/* Updates: neue Version per Knopfdruck installieren (gebaut wird vom Zeitplan auf dem Server) */
+function updateSection(u){
+  if (!u) return "";
+  let h = `<div class="sec">Updates</div><div class="group">`;
+  if (!u.timer_ok) h += `<button class="cell ic" onclick="updateSetupHelp()"><span class="badge b-orange">🛠️</span><div class="grow">Einmal einrichten<div class="small muted">Der Update-Zeitplan auf dem Server fehlt noch</div></div><span class="chev">›</span></button>`;
+  else if (u.updating) h += `<div class="cell ic"><span class="badge b-blue">🔄</span><div class="grow">Update wird installiert …<div class="small muted">Dauert ein paar Minuten. Die App lädt sich danach von selbst neu – bei allen.</div></div></div>`;
+  else if (u.available.length) h += `<button class="cell ic" onclick="updateSheet()"><span class="badge b-blue spark">✨</span><div class="grow"><b>Neue Version bereit</b><div class="small muted">${u.available.length} Änderung${u.available.length===1?"":"en"} – antippen zum Ansehen und Installieren</div></div><span class="chev">›</span></button>`;
+  else h += `<div class="cell ic"><span class="badge b-green">✅</span><div class="grow">App ist aktuell<div class="small muted">Zuletzt nachgesehen: ${u.last_check ? esc(ago2(u.last_check)) : "–"}</div></div></div>`;
+  if (u.timer_ok) h += `<button class="cell ic" onclick="updateAuto()"><span class="badge b-gray">⚙️</span><div class="grow">Automatisch installieren<div class="small muted">Neue Versionen ohne Nachfrage einspielen</div></div><span class="val">${u.auto ? "An" : "Aus"}</span><span class="chev">›</span></button>`;
+  h += `</div>`;
+  if (u.failed && !u.updating) h += `<p class="foot" style="color:var(--bad)">Das letzte Update ist fehlgeschlagen – die bisherige Version läuft weiter. Versuch es nochmal oder schick mir die Datei build.log.</p>`;
+  return h;
+}
+window.updateSheet = () => { const u = window._upd;
+  sheet("Neue Version", `<div class="group">${u.available.map(x => `<div class="cell"><div class="grow small">${esc(x)}</div></div>`).join("")}</div>
+    <p class="foot">Während des Updates dreht sich oben das Logo – bei allen Konten. Danach lädt sich die App von selbst neu, niemand muss etwas tun. Kurz (etwa 10–20 Sekunden) antwortet der Bot nicht.</p>`,
+    async () => { await post("/app/api/admin/update", {action:"install"}); setUpdating(true); toast("Update startet ✓"); renderAdmin(); }, "Jetzt installieren");
+};
+window.updateAuto = async () => { const u = window._upd;
+  try { await post("/app/api/admin/update", {auto: !u.auto}); toast(!u.auto ? "Automatisch: An ✓" : "Automatisch: Aus ✓"); renderAdmin(); } catch(e){ toast(e.message); } };
+window.updateSetupHelp = () => sheet("Updates einrichten", `<p class="small">Einmal in der Oracle Cloud Shell einfügen (antippen zum Kopieren):</p>
+  <div class="msg" style="max-width:100%"><code>ssh -o StrictHostKeyChecking=accept-new -i ssh.key ubuntu@${esc(location.hostname)} "cd ~/market-intel/assistant && git pull && ./deploy/einrichten.sh autoupdate"</code></div>
+  <p class="foot">Danach erscheinen neue Versionen hier – mit „Jetzt installieren“.</p>`, async () => {}, "Fertig");
+
 async function renderAdmin(){
   const el = $("#admin");
   let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Einstellungen</button><div class="card muted">${esc(e.message)}</div>`; return; }
   window._adm = a;
   let pay = null; try { pay = await api("/app/api/admin/pay"); } catch(_){}
+  let upd = null; try { upd = await api("/app/api/admin/update"); } catch(_){}
+  window._upd = upd;
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div></div></div>`;
   const pend = a.pending || [];
   if (pend.length) h += pendBar(pend.length);
+  h += updateSection(upd);
   const preq = a.premium_requests || [];
   if (preq.length) h += `<div class="group" style="margin-top:12px">${preq.map(u=>`<button class="cell ic" onclick="adminUser(${u.id})"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium-Anfrage</b><div class="small muted">${esc(u.name)} · nach der Zahlung freischalten (${PREMIUM_PRICE})</div></div><span class="chev">›</span></button>`).join("")}</div>`;
   if (pay) h += `<div class="sec">Bezahlung & KI</div><div class="group">
@@ -2115,21 +2149,48 @@ async function start(){
   const v = (location.hash||"").slice(1);
   show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
 }
+/* Updates ohne neu Öffnen: jede API-Antwort sagt, welche Version läuft (X-YPA-Version) und ob gerade ein Update
+   installiert wird (X-YPA-Update). Dann dreht sich das Logo und leuchtet blau – bei allen Konten. Ist die neue
+   Version da, lädt sich die App von selbst neu (nie mitten beim Tippen oder in einem offenen Fenster). */
+let swReg = null, appVersion = null, updatingSince = 0, reloading = false, updPoll = null;
+function safeToReload(){
+  const a = document.activeElement;
+  if (a && /INPUT|TEXTAREA/.test(a.tagName) && a.value) return false;
+  if (document.querySelector(".sheet-bg") || (typeof rec !== "undefined" && rec && rec.state === "recording")) return false;
+  return !$("#input") || !$("#input").value;
+}
+function reloadWhenSafe(){
+  if (reloading) return;
+  if (document.hidden || safeToReload()){ reloading = true; location.reload(); return; }
+  setTimeout(reloadWhenSafe, 3000);
+}
+function setUpdating(on){
+  if (on) updatingSince = Date.now();
+  const show = on || (updatingSince && Date.now() - updatingSince < 10 * 60000 && document.body.classList.contains("offline"));
+  document.body.classList.toggle("updating", !!show);
+  $("#hbrand") && $("#hbrand").setAttribute("title", show ? "Update wird installiert …" : "");
+  if (show && !updPoll) updPoll = setInterval(() => { if (!document.hidden) refreshUnread(); }, 5000);  // schnell merken, wenn es fertig ist
+  if (!show && updPoll){ clearInterval(updPoll); updPoll = null; }
+}
+function seenVersion(v){
+  if (!v) return;
+  if (!appVersion){ appVersion = v; return; }
+  if (v === appVersion || reloading) return;
+  appVersion = v;
+  setUpdating(false);
+  toast("✨ Neue Version – wird geladen …");
+  if (swReg) swReg.update().catch(()=>{});
+  setTimeout(reloadWhenSafe, 1500);  // spätestens dann neu laden, auch wenn der Service Worker trödelt
+}
 if ("serviceWorker" in navigator){
   const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).then((reg) => {
+    swReg = reg;
     // Beim Zurückkehren in die App nach Updates schauen (höchstens alle 10 Minuten – kaum Last)
     let lastCheck = Date.now();
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 600000){ lastCheck = Date.now(); reg.update().catch(()=>{}); } });
   }).catch(()=>{});
-  // Neue Version aktiv -> einmal neu laden, damit sie sofort zu sehen ist (nicht mitten beim Tippen)
-  let reloading = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadSW || reloading) return;
-    const go = () => { if (reloading) return; reloading = true; location.reload(); };
-    const typing = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA/.test(a.tagName) && a.value; };
-    if (!typing()) go(); else document.addEventListener("visibilitychange", () => { if (document.hidden) go(); }, {once:true});
-  });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW) reloadWhenSafe(); });
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current!=="chat") refreshUnread(); if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
 // Nach unten ziehen (ganz oben auf „Heute“) = frisch von Kalender/Untis laden

@@ -370,3 +370,14 @@ Server-Grundlagen (Domain, Telegram, Gemini-Grundschlüssel) bleiben in `einrich
 - **Caddy**: HSTS, nosniff, kein Einbetten in fremde Seiten, Referrer nur intern.
 - **Geräte**: „Auf allen anderen Geräten abmelden“ unter Konto → Geräte; 90 Tage unbenutzte Geräte werden
   abgemeldet. Jede neue Anmeldung meldet Gerät und Uhrzeit (Admin: Telegram, App-Chat „Konto & Abo“ und Mitteilung).
+
+## Updates aus der App (ab ypa-v74)
+
+- Einmalig auf dem Server: `./deploy/einrichten.sh autoupdate` (systemd-Timer, jede Minute; GitHub wird nur
+  alle 10 Minuten gefragt). Der Container bekommt bewusst keinen Zugriff auf Docker – gebaut wird vom Skript.
+- Einstellungen → Administrator → **Updates**: „Neue Version bereit“ mit Liste der Änderungen und
+  „Jetzt installieren“; optional „Automatisch installieren“.
+- Während des Updates dreht sich bei allen Konten oben das Logo und leuchtet blau. Jede API-Antwort trägt
+  `X-YPA-Version`; ändert sie sich, lädt sich die App von selbst neu (nicht beim Tippen oder in offenen Fenstern).
+- Schlägt ein Update fehl, läuft die bisherige Version weiter; der Admin sieht einen Hinweis und kann es erneut
+  versuchen. Details in `build.log` bzw. `journalctl -u assistent-update`.

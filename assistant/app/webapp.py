@@ -1867,6 +1867,30 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             out["mails"] = {"setup": True, "list": []}  # noch kein Postfach verbunden: Hinweis auf „Heute“
         return out
 
+    @app.get("/app/api/admin/update")
+    async def admin_update_view(request: Request):
+        """Updates: was bei GitHub bereitliegt, ob gerade installiert wird, ob der Zeitplan auf dem Server läuft."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import updates
+        return updates.view(root.settings.data_dir)
+
+    @app.post("/app/api/admin/update")
+    async def admin_update(request: Request):
+        """„Jetzt installieren“ oder „automatisch installieren“ ein/aus. Gebaut wird vom Skript auf dem Server."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import updates
+        data = await request.json()
+        d = root.settings.data_dir
+        if "auto" in data:
+            updates.set_auto(d, bool(data["auto"]))
+        if data.get("action") == "install":
+            if not updates.view(d)["timer_ok"]:
+                raise HTTPException(409, "Der Update-Zeitplan auf dem Server ist noch nicht eingerichtet.")
+            updates.request(d)
+        return updates.view(d)
+
     @app.post("/app/api/admin/mail")
     async def admin_mail(request: Request):
         """Postfach des Besitzers in der App verbinden (Gmail-Adresse + App-Passwort) oder trennen."""
