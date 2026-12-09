@@ -347,9 +347,19 @@ def _b64(data: bytes) -> str:
 
 
 class Gemini:
+    @property
+    def api_key(self) -> str:
+        """Kostenloser Server-Schlüssel – oder der bezahlte, wenn der Admin umgeschaltet hat."""
+        from .aikey import current
+        return current(self._api_key)
+
+    @api_key.setter
+    def api_key(self, value: str) -> None:
+        self._api_key = value
+
     def __init__(self, api_key: str, model: str, tools: ToolRunner, client: httpx.AsyncClient | None = None,
                  tts_model: str = "gemini-3.1-flash-tts-preview", pro_model: str = "gemini-pro-latest"):
-        self.api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
+        self._api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
         self.pro_model = pro_model
         self.image_model = "gemini-2.5-flash-image"
         self.client = client or httpx.AsyncClient(timeout=60)

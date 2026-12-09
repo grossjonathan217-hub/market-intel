@@ -234,3 +234,30 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   löschen. Nach der Freischaltung durch den Admin geht es automatisch weiter.
   Wer eine kostenlose Nutzung gewählt und Premium nur getestet hat, fällt nach
   dem Test einfach auf seine kostenlose Nutzung zurück.
+
+## Bezahlung über PayPal (Abo in der App)
+
+- **Einrichten (Admin):** Einstellungen → Administrator → *Bezahlung & KI*.
+  1. *PayPal-Konto*: Client-ID und Secret einer REST-App aus developer.paypal.com (PayPal-Geschäftskonto).
+     Erst *Testmodus (Sandbox)*, nach erfolgreichem Testkauf *Live*. Der Server legt den Abo-Plan
+     (50 € Einrichtung + 20 € / Monat) selbst an. Das Secret liegt nur verschlüsselt auf dem Server.
+  2. *Anbieter-Angaben*: Name, ladungsfähige Anschrift, E-Mail, Kleinunternehmer ja/nein. Daraus entstehen
+     `/impressum`, `/agb` und `/widerruf`. Ohne vollständige Angaben bietet die App keine Bezahlung an.
+- **Kaufen (Kunde):** Premium-Fenster bzw. Sperrbildschirm → Preisübersicht (heute 70 €, danach 20 €/Monat)
+  → drei Häkchen (AGB gelesen; sofortiger Beginn mit Kenntnis vom Erlöschen des Widerrufsrechts; volljährig
+  oder Eltern einverstanden) → „Zahlungspflichtig abonnieren“ → PayPal oder Kredit-/Debitkarte.
+  Die Zustimmungen werden mit Zeitpunkt und genauem Wortlaut gespeichert (`pay_consents`).
+  Der Server prüft das Abo direkt bei PayPal (Status, Plan, Konto) – ein fremdes Abo lässt sich nicht übernehmen.
+- **Verlängerung:** Ist der bezahlte Zeitraum vorbei, fragt der Server PayPal beim nächsten Öffnen der App.
+  Bezahlt → verlängert; gekündigt oder Zahlung fehlgeschlagen → Premium endet.
+- **Kündigen:** „Verträge hier kündigen“ im Premium-Fenster → Bestätigungsseite → „Jetzt kündigen“. Beendet
+  das Abo bei PayPal; Premium bleibt bis zum Ende des bezahlten Monats. Bestätigung kommt im Chat.
+- **Grenzen:** Girocard geht über PayPal nicht direkt (nur PayPal-Konto, Visa/Mastercard inkl. Debit).
+  Im Apple App Store wäre für digitale Abos Apples In-App-Kauf Pflicht – PayPal gilt nur für die Web-App.
+  AGB/Widerruf/Impressum sind Vorlagen und müssen vor dem echten Verkauf rechtlich geprüft werden.
+
+## Gemini kostenlos / kostenpflichtig
+
+Admin → *Gemini-Tarif*. Kostenpflichtig geht erst, wenn ein Schlüssel aus einem Google-Projekt **mit
+Abrechnung (Karte bei Google hinterlegt)** eingetragen, von Google bestätigt und die Abrechnung angehakt ist.
+Die Karte bleibt bei Google; die App sieht sie nie. Zurückschalten auf kostenlos geht jederzeit.

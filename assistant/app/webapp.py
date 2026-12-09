@@ -610,7 +610,17 @@ REJECTED_KEY = "app_rejected"
 # Gesperrte Premium-Konten (nicht bezahlt) dürfen nur noch das hier: Status sehen, abmelden, Zahlung anfragen,
 # eigene Daten herunterladen und das Konto löschen.
 LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/premium/request", "/app/api/account/delete",
-                "/app/api/account/export", "/app/api/account"}
+                "/app/api/account/export", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
+                "/app/api/pay/confirm", "/app/api/pay/cancel"}
+CONSENTS_KEY = "pay_consents"   # Nachweis der Zustimmungen (Zeit, Text-Version) je Konto
+CONSENT_TEXTS = {
+    "agb": "Ich habe die AGB gelesen und stimme ihnen zu.",
+    "waiver": ("Ich verlange ausdrücklich, dass YPA Premium sofort nach der Zahlung beginnt. Mir ist bekannt, dass "
+               "mein Widerrufsrecht damit erlischt bzw. ich bei einem Widerruf Wertersatz für die bereits genutzte "
+               "Zeit zahle."),
+    "adult": "Ich bin volljährig oder meine Erziehungsberechtigten sind mit dem Abo einverstanden.",
+}
+CONSENT_MAX_AGE = timedelta(hours=2)
 
 
 def pending_users(root: Services) -> list[dict]:
@@ -672,6 +682,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     ensure(root)
     tenants = root.tenants
     _VAPID_DIR = root.settings.data_dir
+    from . import aikey
+    aikey._ROOT = root
 
     def user_of(request: Request) -> int:
         tok = request.cookies.get(COOKIE)
@@ -1345,6 +1357,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.get("/app/api/me")
     async def me(request: Request):
         uid, svc, _ = ctx(request)
+        if svc.guest:
+            from .tenants import folder_of_svc
+            await refresh_sub(folder_of_svc(svc))
         st = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
         if svc.guest:
             st = {**st, "tab3": "todos", "notify_via": "app"}
@@ -1352,6 +1367,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
+                "sub": sub_view(pay_entry(folder_of_svc(svc))) if svc.guest else None,
                 "locked": svc.guest and premium_locked(root, svc),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
@@ -1689,6 +1705,230 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = e
         root.store.set(PREMIUM_KEY, allp)
         return {"ok": True, "premium": premium_info(root, folder)}
+
+    # ---- Bezahlung (PayPal-Abo), Rechtstexte, Gemini-Umschaltung ----
+    from . import aikey, legal, paypal
+
+    def pay_entry(folder: str) -> dict:
+        from .tenants import PREMIUM_KEY
+        return (root.store.get(PREMIUM_KEY) or {}).get(folder) or {}
+
+    def pay_store(folder: str, e: dict) -> None:
+        from .tenants import PREMIUM_KEY
+        allp = root.store.get(PREMIUM_KEY) or {}
+        allp[folder] = e
+        root.store.set(PREMIUM_KEY, allp)
+
+    def sub_view(e: dict) -> dict | None:
+        if not e.get("sub_id"):
+            return None
+        return {"status": e.get("sub_status"), "cancelled": e.get("cancelled"), "until": e.get("until"),
+                "started": e.get("paid_since")}
+
+    async def refresh_sub(folder: str) -> None:
+        """Abo bei PayPal nachfragen, wenn der bezahlte Zeitraum abgelaufen ist (Verlängerung/Kündigung)."""
+        e = pay_entry(folder)
+        today = root.now().date().isoformat()
+        if not e.get("sub_id") or (e.get("until") or "") >= today or e.get("checked") == today:
+            return
+        try:
+            sub = await paypal.subscription(root, e["sub_id"])
+        except paypal.PayPalError as ex:
+            log.warning("PayPal-Abo %s nicht abrufbar: %s", e["sub_id"], ex)
+            return
+        e["checked"] = today
+        e["sub_status"] = sub.get("status")
+        until = paypal.paid_until(sub) if sub.get("status") in paypal.ACTIVE else None
+        if until and until > (e.get("until") or ""):
+            e["until"] = until
+        pay_store(folder, e)
+
+    @app.get("/impressum", response_class=HTMLResponse, include_in_schema=False)
+    async def impressum_page():
+        return legal.impressum(root)
+
+    @app.get("/agb", response_class=HTMLResponse, include_in_schema=False)
+    async def agb_page():
+        return legal.agb(root)
+
+    @app.get("/widerruf", response_class=HTMLResponse, include_in_schema=False)
+    async def widerruf_page():
+        return legal.widerruf(root)
+
+    @app.get("/app/api/pay/config")
+    async def pay_config(request: Request):
+        """Was die Kasse braucht: öffentliche PayPal-Client-ID, Plan, Preise, Zustimmungstexte, eigenes Abo."""
+        _, svc, _ = ctx(request)
+        from .tenants import folder_of_svc
+        e = pay_entry(folder_of_svc(svc)) if svc.guest else {}
+        pub = paypal.public(root)
+        ok = pub["ready"] and legal.complete(root)
+        return {"ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
+                "mode": pub["mode"], "setup": paypal.SETUP_FEE, "monthly": paypal.MONTHLY,
+                "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
+                "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e)}
+
+    @app.post("/app/api/pay/consent")
+    async def pay_consent(request: Request):
+        """Zustimmungen VOR der Zahlung festhalten (Zeitpunkt + genauer Wortlaut) – Nachweis für den Fall eines Streits."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+        data = await request.json()
+        if not all(data.get(k) is True for k in CONSENT_TEXTS):
+            raise HTTPException(400, "Bitte alle drei Punkte bestätigen.")
+        if not (paypal.ready(root) and legal.complete(root)):
+            raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
+        from .tenants import folder_of_svc
+        rec = {"at": paypal.stamp(root), "user": uid, "folder": folder_of_svc(svc), "agb_version": legal.AGB_VERSION,
+               "texts": CONSENT_TEXTS, "price": f"{paypal.SETUP_FEE} € einmalig + {paypal.MONTHLY} € / Monat",
+               "ip_hash": _h(request.client.host if request.client else "")[:16]}
+        allc = root.store.get(CONSENTS_KEY) or []
+        root.store.set(CONSENTS_KEY, [*allc, rec][-20000:])
+        return {"ok": True, "at": rec["at"]}
+
+    def last_consent(folder: str) -> dict | None:
+        for c in reversed(root.store.get(CONSENTS_KEY) or []):
+            if c.get("folder") == folder:
+                return c
+        return None
+
+    @app.post("/app/api/pay/confirm")
+    async def pay_confirm(request: Request):
+        """Nach der Zahlung: Abo direkt bei PayPal prüfen und Premium bis zum nächsten Abbuchungstag freischalten."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+        from .tenants import folder_of_svc, premium_info
+        folder = folder_of_svc(svc)
+        sub_id = str((await request.json()).get("subscription_id") or "").strip()
+        if not re.match(r"^I-[A-Z0-9]{6,40}$", sub_id):
+            raise HTTPException(400, "Ungültige Abo-Nummer.")
+        c = last_consent(folder)
+        if not c or root.now() - datetime.fromisoformat(c["at"]).replace(tzinfo=root.now().tzinfo) > CONSENT_MAX_AGE:
+            raise HTTPException(400, "Bitte zuerst den AGB und dem Widerrufsverzicht zustimmen.")
+        try:
+            sub = await paypal.subscription(root, sub_id)
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, str(ex)) from None
+        if not paypal.is_ours(root, sub, folder):
+            raise HTTPException(403, "Dieses Abo gehört nicht zu deinem Konto.")
+        if sub.get("status") not in paypal.ACTIVE:
+            raise HTTPException(409, "PayPal hat die Zahlung noch nicht bestätigt – bitte in einer Minute erneut "
+                                     "öffnen. Es wurde nichts doppelt abgebucht.")
+        until = paypal.paid_until(sub) or (root.now().date() + timedelta(days=31)).isoformat()
+        e = pay_entry(folder)
+        first = e.get("sub_id") != sub_id
+        e.update({"sub_id": sub_id, "sub_status": sub.get("status"), "until": max(until, e.get("until") or ""),
+                  "paid_since": e.get("paid_since") or root.now().date().isoformat(), "consent_at": c["at"]})
+        for k in ("trial", "requested", "cancelled"):
+            e.pop(k, None)
+        e.setdefault("since", root.now().date().isoformat())
+        pay_store(folder, e)
+        if tenants is not None:
+            tenants.reload(folder)
+        if first:
+            u = user_row(uid)
+            svc.store.add_message("model", (
+                "💎 *Danke! Premium ist aktiv.*\n"
+                f"Abo-Nummer: {sub_id}\nBezahlt: {paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat\n"
+                f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €)\n"
+                f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
+                "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
+                "Kündigen jederzeit zum Monatsende: Einstellungen → Premium → Verträge hier kündigen.\n"
+                "AGB: /agb · Widerrufsbelehrung: /widerruf"))
+            inner = getattr(root.wa, "_inner", root.wa)
+            asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo:* {u['name']} hat bezahlt ({sub_id})."))
+            asyncio.create_task(push_all(root, f"{u['name']} hat Premium gekauft.", "Neues Abo", "/app/#admin"))
+        return {"ok": True, "premium": premium_info(root, folder)}
+
+    @app.post("/app/api/pay/cancel")
+    async def pay_cancel(request: Request):
+        """„Verträge hier kündigen“ (§ 312k BGB): Abo bei PayPal beenden, Premium läuft bis Ende des bezahlten Monats."""
+        uid, svc, _ = ctx(request)
+        from .tenants import folder_of_svc, premium_info
+        folder = folder_of_svc(svc)
+        e = pay_entry(folder)
+        if not e.get("sub_id"):
+            raise HTTPException(404, "Du hast kein laufendes Abo.")
+        if e.get("cancelled"):
+            return {"ok": True, "premium": premium_info(root, folder), "already": True}
+        try:
+            await paypal.cancel(root, e["sub_id"])
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, f"{ex} Bitte erneut versuchen oder per E-Mail kündigen (siehe Impressum).") from None
+        e.update({"cancelled": paypal.stamp(root), "sub_status": "CANCELLED"})
+        pay_store(folder, e)
+        until = e.get("until")
+        txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nAbo-Nummer: {e['sub_id']}\n"
+               "Es wird nichts mehr abgebucht. " +
+               (f"Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
+        svc.store.add_message("model", txt)
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send(f"📭 {user_row(uid)['name']} hat Premium gekündigt ({e['sub_id']})."))
+        return {"ok": True, "premium": premium_info(root, folder), "message": txt}
+
+    @app.get("/app/api/admin/pay")
+    async def admin_pay(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from .tenants import PREMIUM_KEY
+        subs = [e for e in (root.store.get(PREMIUM_KEY) or {}).values() if e.get("sub_id")]
+        return {"paypal": paypal.public(root), "provider": legal.provider(root), "legal_ok": legal.complete(root),
+                "gemini": aikey.status(root),
+                "subs": {"active": sum(1 for e in subs if not e.get("cancelled") and e.get("sub_status") in
+                                       paypal.ACTIVE), "total": len(subs)}}
+
+    @app.post("/app/api/admin/pay/connect")
+    async def admin_pay_connect(request: Request):
+        """PayPal-Geschäftskonto verbinden: Zugangsdaten prüfen, Abo-Plan anlegen, verschlüsselt speichern."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        data = await request.json()
+        cid, sec = str(data.get("client_id") or "").strip(), str(data.get("secret") or "").strip()
+        if len(cid) < 20 or len(sec) < 20:
+            raise HTTPException(400, "Bitte Client-ID und Secret aus developer.paypal.com einfügen.")
+        try:
+            return {"ok": True, "paypal": await paypal.connect(root, cid, sec, str(data.get("mode") or "sandbox"))}
+        except paypal.PayPalError as ex:
+            raise HTTPException(400, str(ex)) from None
+
+    @app.post("/app/api/admin/provider")
+    async def admin_provider(request: Request):
+        """Anbieter-Angaben für Impressum, AGB und Widerrufsbelehrung."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        d = await request.json()
+        p = {"name": str(d.get("name") or "").strip()[:120], "address": str(d.get("address") or "").strip()[:300],
+             "email": str(d.get("email") or "").strip()[:120], "small_business": bool(d.get("small_business", True))}
+        if not (p["name"] and p["address"] and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", p["email"])):
+            raise HTTPException(400, "Bitte vollständigen Namen, ladungsfähige Anschrift und E-Mail eintragen.")
+        root.store.set(legal.KEY, p)
+        return {"ok": True, "provider": legal.provider(root), "legal_ok": legal.complete(root)}
+
+    @app.post("/app/api/admin/gemini")
+    async def admin_gemini(request: Request):
+        """Gemini kostenlos/kostenpflichtig: Schlüssel prüfen, Abrechnung bestätigen, umschalten."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        d = await request.json()
+        key = str(d.get("key") or "").strip()
+        if key:
+            if not re.match(r"^[A-Za-z0-9_\-]{30,60}$", key):
+                raise HTTPException(400, "Das sieht nicht wie ein Gemini-API-Schlüssel aus.")
+            try:
+                ok = await aikey.verify(key)
+            except httpx.HTTPError:
+                raise HTTPException(502, "Google ist gerade nicht erreichbar – bitte später erneut.") from None
+            if not ok:
+                raise HTTPException(400, "Google lehnt diesen Schlüssel ab.")
+        try:
+            st = aikey.save(root, key=key or None,
+                            billing=d["billing"] if isinstance(d.get("billing"), bool) else None,
+                            on=d["on"] if isinstance(d.get("on"), bool) else None)
+        except ValueError as ex:
+            raise HTTPException(400, str(ex)) from None
+        return {"ok": True, "gemini": st}
 
     @app.post("/app/api/features")
     async def feature_set(request: Request):

@@ -11,6 +11,7 @@ import httpx
 import websockets
 from fastapi import WebSocket, WebSocketDisconnect
 
+from .aikey import current
 from .services import Services
 
 log = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ async def find_live_model(svc: Services) -> str:
         return cached
     async with httpx.AsyncClient(timeout=20) as c:
         r = await c.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000},
-                        headers={"x-goog-api-key": svc.settings.gemini_api_key})
+                        headers={"x-goog-api-key": current(svc.settings.gemini_api_key)})
         r.raise_for_status()
     names = [m["name"].split("/", 1)[1] for m in r.json().get("models", [])
              if "bidiGenerateContent" in m.get("supportedGenerationMethods", [])]
@@ -65,7 +66,7 @@ async def bridge(ws: WebSocket, svc: Services) -> None:
     }}
     said, heard = [], []
     try:
-        async with websockets.connect(f"{LIVE_URL}?key={svc.settings.gemini_api_key}", max_size=None) as g:
+        async with websockets.connect(f"{LIVE_URL}?key={current(svc.settings.gemini_api_key)}", max_size=None) as g:
             await g.send(json.dumps(setup))
 
             async def up():
