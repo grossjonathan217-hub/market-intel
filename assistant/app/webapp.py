@@ -1593,10 +1593,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "pay_hint": svc.guest and pay_hint(folder_of_svc(svc)),
                 "locked": svc.guest and premium_locked(root, svc),
                 "features": sorted(enabled(svc)) if svc.guest else [],
-                "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
+                "limit": msg_usage(svc),
                 "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
 
     # Chat
+    def msg_usage(svc: Services) -> dict:
+        """Heutiger Nachrichtenzähler für die dünne Leiste im Chat (alle Konten, auch Admin)."""
+        if svc.guest and tenants is not None:
+            return tenants.usage(svc)
+        today = svc.now().date().isoformat()
+        return {"used": (svc.store.get("daily_msgs") or {}).get(today, 0), "limit": 0, "unlimited": True}
+
+    def count_own(svc: Services) -> None:
+        """Konten ohne Limit (Admin) zählen trotzdem mit – nur zur Anzeige."""
+        if svc.guest and tenants is not None:
+            return  # zählt tenants.allow_message
+        today = svc.now().date().isoformat()
+        svc.store.set("daily_msgs", {today: (svc.store.get("daily_msgs") or {}).get(today, 0) + 1})
+
     def hidden_sql(svc: Services) -> tuple[str, list]:
         """Im Verlauf gelöschte Bereiche nur ausblenden – der Assistent behält sein Wissen."""
         ranges = svc.store.get("app_hidden") or []
@@ -1744,6 +1758,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return {"reply": f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "
                              "deine To-dos, Erinnerungen und Notizen funktionieren natürlich trotzdem.",
                     "buttons": [], "limit": u}
+        count_own(svc)
         if svc.guest:  # Nutzerkonten teilen sich wenige KI-Plätze – der Besitzer hat immer Vorrang
             from . import load
             if not await load.gate.acquire(load.WAIT_INLINE):
@@ -1764,8 +1779,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 res["reply"] += note
                 svc.store.execute("UPDATE messages SET text = text || ? WHERE id = (SELECT MAX(id) FROM messages "
                                   "WHERE role = 'model')", (note,))
-            if isinstance(res, dict):
-                res["limit"] = tenants.usage(svc)
+        if isinstance(res, dict):
+            res["limit"] = msg_usage(svc)
         return res
 
     async def answer_later(svc: Services, assistant, text, data, mime, name, voice, context) -> None:

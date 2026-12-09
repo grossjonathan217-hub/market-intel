@@ -34,6 +34,12 @@ a{color:var(--accent);text-decoration:none}
 header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 26px) 20px 10px;background:var(--bg)}
 .offline-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);font-size:13px}
 body.offline .offline-bar{display:block}
+.quota{display:flex;align-items:center;gap:8px;margin-top:4px;height:14px;font-size:11px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.quota .qt{white-space:nowrap}
+.quota .qbar{flex:1;height:2px;border-radius:2px;background:color-mix(in srgb,var(--muted) 25%,transparent);overflow:hidden}
+.quota .qbar i{display:block;height:100%;width:0;background:#0a84ff;border-radius:2px;transition:width .3s}
+.quota.warn .qbar i{background:#ff9f0a}.quota.full .qbar i{background:#ff453a}.quota.full .qt{color:#ff453a}
+.quota.unl .qbar{display:none}
 .busy-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,#ff9500 18%,transparent);color:#c76a00;font-size:13px}
 body.busy:not(.offline) .busy-bar{display:block}
 .msg.pending{opacity:.6}
@@ -314,7 +320,7 @@ a.cell{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
-<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><button class="hbtn hidden" id="btn-new" title="Neuer Chat" aria-label="Neuer Chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
+<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><button class="hbtn hidden" id="btn-new" title="Neuer Chat" aria-label="Neuer Chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -553,7 +559,17 @@ function md(text){
 }
 
 /* --- Navigation --- */
-let cameFrom = null;
+let cameFrom = null, myQuota = null;
+function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachrichten
+  if (!L) return; myQuota = L; const q = $("#quota");
+  const n = L.used || 0, w = n === 1 ? "Nachricht" : "Nachrichten";
+  if (L.unlimited || !L.limit){ q.className = "quota unl"; q.querySelector(".qt").textContent = `${n} ${w} heute · unbegrenzt`; }
+  else { const pct = Math.min(100, Math.round(n / L.limit * 100));
+    q.className = "quota" + (n >= L.limit ? " full" : pct >= 80 ? " warn" : "");
+    q.querySelector(".qt").textContent = `${n} / ${L.limit} ${w} heute`;
+    q.querySelector(".qbar i").style.width = pct + "%"; }
+  q.classList.toggle("hidden", current !== "chat");
+}
 function show(v, from){
   document.querySelectorAll(".sheet-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   cameFrom = from || null;
@@ -565,6 +581,7 @@ function show(v, from){
   $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen",account:"Konto",admin:"Administrator"}[v]||"";
   $("#hbrand").classList.toggle("hidden", v==="more" || v==="account" || v==="admin");
   $("#btn-hist").classList.toggle("hidden", v!=="chat"); $("#btn-new").classList.toggle("hidden", v!=="chat");
+  $("#quota").classList.toggle("hidden", v!=="chat" || !myQuota);
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
   if (v!=="login") history.replaceState(null, "", "#" + v);  // kein Springen zum gleichnamigen Element
   if (v==="today") loadToday();
@@ -912,6 +929,7 @@ async function sendChat(text, file, voice){
   if (helpCtx) fd.append("context", helpCtx.text);
   try {
     const r = await api("/app/api/chat", {method:"POST", body:fd});
+    setQuota(r.limit);
     await loadMessages(true);
     if (r.queued){  // Server ausgelastet: Nachricht ist gespeichert, Antwort kommt per Abfrage + Mitteilung
       if (text) addMsg({role:"user", text, ts:new Date().toISOString(), pending:true});
@@ -2066,7 +2084,7 @@ async function start(){
     if (isGuest && !myUsage){ showUsage(); return; }
     if (me.locked){ showLocked(me); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
-    myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
+    setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
