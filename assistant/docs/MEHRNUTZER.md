@@ -36,12 +36,17 @@ irgendwelche Daten zwischen Konten sichtbar werden.
 
 - Beim ersten Öffnen der App erscheint ein Start-Bildschirm mit **Anmelden** und
   **Konto erstellen**.
-- Zum Konto erstellen braucht man Vorname, E-Mail, Passwort (mindestens 8 Zeichen),
-  einen **Einladungscode** und die Zustimmung zur Datenschutzerklärung.
-- Einladungscodes erzeugt nur der Besitzer, entweder in der App unter
-  Einstellungen → Konto → „Jemanden einladen“ oder mit `/einladen` im Chat. Ein
-  Code gilt 7 Tage für genau ein Konto und wird nur gehasht gespeichert.
-- Mit `APP_OPEN_SIGNUP=1` ist eine Registrierung ohne Code möglich. Das ist
+- Zum Konto erstellen braucht man Vorname, E-Mail, Passwort (mindestens 8 Zeichen)
+  und die Zustimmung zur Datenschutzerklärung. Ein **Einladungscode ist optional**.
+- **Ohne Code:** Das Konto wartet auf die **Freigabe durch den Besitzer**. Er bekommt
+  eine Telegram-Nachricht und bestätigt oder lehnt ab unter Admin → „Anfragen“.
+  Bis dahin sieht der Nutzer nur eine Warte-Seite (prüft alle 15 Sekunden), und es
+  wird noch kein Datentresor angelegt. Abgelehnte Konten werden sofort gelöscht.
+  Höchstens 30 offene Anfragen gleichzeitig (Schutz vor Spam).
+- **Mit Code:** Das Konto ist sofort aktiv. Codes erzeugt nur der Besitzer, entweder
+  in der App unter Einstellungen → Konto → „Jemanden einladen“ oder mit `/einladen`
+  im Chat. Ein Code gilt 7 Tage für genau ein Konto und wird nur gehasht gespeichert.
+- Mit `APP_OPEN_SIGNUP=1` sind neue Konten ohne Freigabe sofort aktiv. Das ist
   standardmäßig aus.
 - Gesetzte Schutzmaßnahmen:
   - Passwörter mit scrypt gehasht;

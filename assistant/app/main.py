@@ -410,7 +410,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
 </head><body>
 <h1>Datenschutzerklärung</h1>
 <p>„Your Personal Assistant“ ist ein privates, nicht kommerzielles Projekt. Der Besitzer des Servers kann
-weitere Personen per Einladungscode einladen. Jedes Konto ist vollständig vom anderen getrennt.</p>
+weitere Personen einladen; neue Konten werden von ihm per Einladungscode oder Bestätigung freigeschaltet. Jedes Konto ist vollständig vom anderen getrennt.</p>
 <h2>Welche Daten verarbeitet werden</h2>
 <p>Für die Anmeldung werden Vorname, E-Mail-Adresse und ein Passwort-Hash (scrypt, nie das Passwort selbst) gespeichert.
 Chats, To-dos, Erinnerungen, Notizen und das, was sich der Assistent merkt, liegen in einem eigenen,

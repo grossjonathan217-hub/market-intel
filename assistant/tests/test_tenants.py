@@ -408,3 +408,47 @@ def test_gemini_saver_for_guests(svc, settings):
     assert owner.post("/app/api/admin/settings", json={"saver": False}).json()["ok"]
     assert owner.get("/app/api/admin").json()["saver"] is False and not gsvc.llm.saving()
     assert a.post("/app/api/chat", data={"text": "Danke!"}).json()["reply"] != "Gern! 😊"
+
+
+def test_signup_without_code_needs_admin_approval(svc, settings):
+    owner, sent = _owner(svc, settings)
+    g = TestClient(owner.app, base_url="https://testserver")
+    assert g.get("/app/api/signup").json() == {"open": True, "approval": True}
+    body = {"name": "Mia", "email": "mia@example.org", "password": PW, "accept": True}
+    r = g.post("/app/api/register", json=body)
+    assert r.status_code == 200 and r.json()["pending"]
+    assert any("Neue Anmeldung" in m["text"] and "Mia" in m["text"] for m in sent)
+    # Wartet: kein Zugriff, kein Tresor, nicht in Hintergrund-Jobs oder der Kontenliste
+    assert g.get("/app/api/me").status_code == 403
+    assert g.post("/app/api/chat", data={"text": "Hallo"}).status_code == 403
+    assert g.get("/app/api/register/status").json()["status"] == "wartet"
+    assert svc.tenants.guest_accounts() == []
+    adm = owner.get("/app/api/admin").json()
+    assert adm["count"] == 0 and [p["name"] for p in adm["pending"]] == ["Mia"]
+    uid = adm["pending"][0]["id"]
+    # Passwort-Login während des Wartens führt auch nur zur Warte-Seite
+    g2 = TestClient(owner.app, base_url="https://testserver")
+    assert g2.post("/app/api/login/password", json={"email": "mia@example.org", "password": PW}).json()["pending"]
+    # Nur der Admin darf freigeben
+    assert g.post("/app/api/admin/approve", json={"id": uid, "ok": True}).status_code == 403
+    assert owner.post("/app/api/admin/approve", json={"id": uid, "ok": True}).json()["approved"]
+    assert g.get("/app/api/register/status").json()["status"] == "aktiv"
+    me = g.get("/app/api/me").json()
+    assert me["guest"] and me["name"] == "Mia"
+    assert owner.get("/app/api/admin").json()["count"] == 1
+
+    # Ablehnen löscht das Konto; die Warte-Seite erfährt es
+    h = TestClient(owner.app, base_url="https://testserver")
+    h.post("/app/api/register", json={**body, "name": "Spam", "email": "spam@example.org"})
+    sid = owner.get("/app/api/admin").json()["pending"][0]["id"]
+    assert not owner.post("/app/api/admin/approve", json={"id": sid, "ok": False}).json()["approved"]
+    assert h.get("/app/api/register/status").json()["status"] == "abgelehnt"
+    assert not svc.store.query("SELECT id FROM app_users WHERE email = 'spam@example.org'")
+    assert owner.post("/app/api/admin/approve", json={"id": sid, "ok": True}).status_code == 404
+
+    # Mit gültigem Code bleibt es wie bisher sofort aktiv – ein falscher Code wird nicht still ignoriert
+    k = TestClient(owner.app, base_url="https://testserver")
+    assert k.post("/app/api/register", json={**body, "email": "k@example.org", "invite": "ZZZZ-9999"}).status_code == 400
+    code = owner.post("/app/api/invite").json()["code"]
+    assert "pending" not in k.post("/app/api/register", json={**body, "email": "k@example.org", "invite": code}).json()
+    assert k.get("/app/api/me").status_code == 200

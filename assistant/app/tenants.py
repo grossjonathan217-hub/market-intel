@@ -172,11 +172,13 @@ class Tenants:
 
     def guest_accounts(self) -> list[tuple[int, str]]:
         return [(r["id"], r["folder"]) for r in
-                self.root.store.query("SELECT id, folder FROM app_users WHERE folder IS NOT NULL")
+                self.root.store.query("SELECT id, folder FROM app_users WHERE folder IS NOT NULL "
+                                      "AND status IS NULL")
                 if FOLDER_RE.match(r["folder"] or "")]
 
     def guest_folders(self) -> list[str]:
-        return [r["folder"] for r in self.root.store.query("SELECT folder FROM app_users WHERE folder IS NOT NULL")
+        return [r["folder"] for r in self.root.store.query("SELECT folder FROM app_users WHERE folder IS NOT NULL "
+                                                                    "AND status IS NULL")
                 if FOLDER_RE.match(r["folder"] or "")]
 
     # --- Tresor öffnen ----------------------------------------------------------------------------------

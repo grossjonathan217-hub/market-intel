@@ -76,6 +76,12 @@ def ensure(svc: Services) -> None:
                           "user_id INTEGER, ts TEXT, kind TEXT, text TEXT, files TEXT, status TEXT DEFAULT 'neu', "
                           "reply TEXT, reply_ts TEXT)")
         svc.store.set("_app_schema", 6)
+    if ver < 7:  # Registrierung ohne Code: Konto wartet auf Freigabe durch den Admin
+        try:
+            svc.store.execute("ALTER TABLE app_users ADD COLUMN status TEXT")
+        except Exception:  # noqa: BLE001
+            pass
+        svc.store.set("_app_schema", 7)
 
 
 def hash_pw(pw: str) -> str:
@@ -320,7 +326,6 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
                         "reason": nxt[1].get("reason", "")} if nxt else None
     except Exception:  # noqa: BLE001
         out["alarm"] = None
-    out["mails"] = important_mails(svc, 1800 if svc.guest else 600)  # Nutzerkonten seltener neu sortieren
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
     return out
@@ -589,14 +594,24 @@ BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
 def admin_overview(root: Services) -> dict:
     """Nur Verwaltungsdaten (Name, E-Mail, Datum, wie erstellt, zuletzt aktiv) – nie Inhalte aus den Tresoren."""
     rows = root.store.query("SELECT id, name, email, created, via FROM app_users WHERE folder IS NOT NULL "
-                            "ORDER BY created DESC")
+                            "AND status IS NULL ORDER BY created DESC")
     seen = {r["user_id"]: r for r in root.store.query(
         "SELECT user_id, MAX(last_seen) AS last_seen, COUNT(*) AS devices FROM app_sessions GROUP BY user_id")}
     users = [{**r, "via": r["via"] or "Einladungscode", "last_seen": (seen.get(r["id"]) or {}).get("last_seen"),
               "devices": (seen.get(r["id"]) or {}).get("devices", 0)} for r in rows]
     week = (root.now() - timedelta(days=7)).isoformat()
     return {"count": len(users), "active_week": sum(1 for u in users if (u["last_seen"] or "") >= week),
-            "users": users, "invites": open_invites(root)}
+            "users": users, "invites": open_invites(root), "pending": pending_users(root)}
+
+
+PENDING_MAX = 30          # so viele offene Anfragen gleichzeitig (Schutz vor Spam)
+PENDING = "wartet"
+REJECTED_KEY = "app_rejected"
+
+
+def pending_users(root: Services) -> list[dict]:
+    return root.store.query("SELECT id, name, email, created FROM app_users WHERE status = ? ORDER BY created",
+                            (PENDING,))
 
 
 INSTALL_CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:30rem;margin:0 auto;padding:28px 20px;"
@@ -615,9 +630,11 @@ def install_html(code: str, admin: bool) -> str:
         last = "<li><b>Admin</b> vom Home-Bildschirm öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
         extra = ""
     else:
-        intro = ("<h1>Your Personal Assistant</h1><p>Du wurdest eingeladen! Dein persönlicher Assistent für "
+        intro = ("<h1>Your Personal Assistant</h1><p>Dein persönlicher Assistent für "
                  "Chat, To-dos und Erinnerungen.</p>")
-        last = "<li><b>Assistent</b> vom Home-Bildschirm öffnen → <b>Konto erstellen</b> → Vorname, E-Mail, Passwort und Einladungscode eingeben.</li>"
+        last = ("<li><b>Assistent</b> vom Home-Bildschirm öffnen → <b>Konto erstellen</b> → Vorname, E-Mail und "
+                "Passwort eingeben" + (" (der Einladungscode steht schon drin)." if code else
+                                       ". Der Admin bestätigt dein Konto, danach geht es los.") + "</li>")
         extra = (f'<div class="card"><div class="muted" style="text-align:center">Dein Einladungscode</div>'
                  f'<div class="code">{code}</div><div class="muted" style="text-align:center">gilt {INVITE_DAYS} Tage, '
                  f'nur für ein Konto</div></div>' if code else "")
@@ -652,9 +669,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         tok = request.cookies.get(COOKIE)
         if not tok:
             raise HTTPException(401, "Nicht angemeldet")
-        rows = root.store.query("SELECT user_id FROM app_sessions WHERE token_hash = ?", (_h(tok),))
+        rows = root.store.query("SELECT s.user_id, u.status FROM app_sessions s JOIN app_users u ON u.id = s.user_id "
+                                "WHERE s.token_hash = ?", (_h(tok),))
         if not rows:
             raise HTTPException(401, "Nicht angemeldet")
+        if rows[0]["status"] == PENDING:
+            raise HTTPException(403, "Dein Konto wartet noch auf die Freigabe durch den Admin.")
         root.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?",
                            (root.now().isoformat(timespec="minutes"), _h(tok)))
         return rows[0]["user_id"]
@@ -719,7 +739,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.get("/app/api/signup")
     async def signup_info():
         """Für den Start-Bildschirm: braucht man für ein neues Konto einen Einladungscode?"""
-        return {"open": bool(getattr(root.settings, "app_open_signup", False))}
+        return {"open": True, "approval": not getattr(root.settings, "app_open_signup", False)}
 
     # Login: Code kommt per Telegram (nur Besitzer)
     @app.post("/app/api/login/code")
@@ -755,18 +775,22 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         root.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
         return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App.")
 
-    def new_session(request: Request, uid: int, note: str) -> JSONResponse:
+    def new_session(request: Request, uid: int, note: str, quiet: bool = False,
+                    payload: dict | None = None) -> JSONResponse:
         tok = secrets.token_urlsafe(32)
         root.store.insert("INSERT INTO app_sessions(token_hash, user_id, created, last_seen, device) VALUES(?,?,?,?,?)",
                           (_h(tok), uid, root.now().isoformat(), root.now().isoformat(),
                            request.headers.get("user-agent", "")[:120]))
-        resp = JSONResponse({"ok": True})
+        resp = JSONResponse(payload or {"ok": True})
         resp.set_cookie(COOKIE, tok, max_age=365 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
-        notify(uid, note)
+        if not quiet:
+            notify(uid, note)
         return resp
 
     def notify(uid: int, text: str) -> None:
         """Sicherheits-Hinweise nur an den Kontoinhaber selbst: Besitzer per Telegram, Gäste in ihren App-Chat."""
+        if root.store.query("SELECT 1 FROM app_users WHERE id = ? AND status = ?", (uid, PENDING)):
+            return  # wartet auf Freigabe: noch kein Tresor
         if tenants is not None and tenants.folder_of(uid):
             svc, _ = tenants.get(uid)
             asyncio.create_task(svc.wa.send(text))
@@ -787,7 +811,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             fails = {"n": 0, "since": root.now().isoformat()}
         if fails["n"] >= 5:
             raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
-        rows = root.store.query("SELECT id, pw_hash FROM app_users WHERE lower(email) = ?", (email,)) if email else []
+        rows = root.store.query("SELECT id, pw_hash, status FROM app_users WHERE lower(email) = ?",
+                                (email,)) if email else []
         row = rows[0] if rows else None
         if row and not row["pw_hash"] and not tenants_folder(row["id"]):
             raise HTTPException(400, "Noch kein Passwort festgelegt – melde dich mit dem Telegram-Code an und lege "
@@ -801,6 +826,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 notify(row["id"], "⚠️ Mehrere falsche Passwort-Versuche für dein YPA-Konto.")
             raise HTTPException(400, "E-Mail oder Passwort falsch.")
         root.store.set(key, None)
+        if row["status"] == PENDING:  # noch nicht freigegeben: nur die Warte-Seite
+            return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
 
     def tenants_folder(uid: int) -> str | None:
@@ -825,10 +852,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Bitte bestätige die Datenschutzhinweise.")
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
-        inv = use_invite(root, str(data.get("invite") or "")) if data.get("invite") else None
-        if not inv and not getattr(root.settings, "app_open_signup", False):
-            raise HTTPException(400, "Einladungscode ungültig oder abgelaufen. Frag den Besitzer der App nach einem Code.")
-        via = "Offene Registrierung"
+        inv = use_invite(root, str(data.get("invite") or "")) if str(data.get("invite") or "").strip() else None
+        if str(data.get("invite") or "").strip() and not inv:
+            raise HTTPException(400, "Einladungscode ungültig oder abgelaufen – lass das Feld einfach leer, dann "
+                                     "bestätigt der Admin dein Konto.")
+        open_signup = bool(getattr(root.settings, "app_open_signup", False))
+        approval = not inv and not open_signup
+        if approval and len(pending_users(root)) >= PENDING_MAX:
+            raise HTTPException(429, "Gerade warten sehr viele Anmeldungen – bitte versuch es später nochmal.")
+        via = "Offene Registrierung" if open_signup else "Registrierung (vom Admin bestätigt)"
         if inv:
             via = "Einladung" + (f" für „{inv['note']}“" if inv.get("note") else "")
             if inv.get("created"):
@@ -836,9 +868,20 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         owner_id(root)  # der Besitzer ist immer Konto Nr. 1
         from .tenants import new_folder
         folder = new_folder()
-        uid = root.store.insert("INSERT INTO app_users(name, created, email, pw_hash, pw_changed, folder, via) "
-                                "VALUES(?, ?, ?, ?, ?, ?, ?)",
-                                (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via))
+        uid = root.store.insert("INSERT INTO app_users(name, created, email, pw_hash, pw_changed, folder, via, status) "
+                                "VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+                                (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via,
+                                 PENDING if approval else None))
+        if approval:
+            # Erst nach der Freigabe wird der Datentresor angelegt; bis dahin sieht er nur die Warte-Seite
+            inner = getattr(root.wa, "_inner", root.wa)
+            asyncio.create_task(inner.send(
+                f"🙋 *Neue Anmeldung:* {name} ({email}) möchte die App nutzen.\n"
+                "Bestätigen oder ablehnen: Admin-App → Einstellungen → Administrator → *Anfragen*."))
+            return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
+        return welcome(request, uid, name)
+
+    def welcome(request: Request | None, uid: int, name: str):
         svc, _ = tenants.get(uid)
         ensure(svc)
         svc.store.set("app_settings", {"push": False, "notify_via": "app", "tab3": "todos"})
@@ -850,7 +893,44 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                        "⚙️ Unter *Einrichtung* kannst du Wecker, Wetter, Kalender, E-Mails und "
                                        "Stundenplan freischalten – vieles geht dort automatisch. Erzähl mir am "
                                        "besten gleich, wo du wohnst, dann richte ich Wetter und Bahn für dich ein.")
+        if request is None:
+            return None
         return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.")
+
+    @app.get("/app/api/register/status")
+    async def register_status(request: Request):
+        """Für die Warte-Seite: wurde mein Konto schon freigegeben?"""
+        tok = request.cookies.get(COOKIE) or ""
+        if tok and _h(tok) in (root.store.get(REJECTED_KEY) or {}):
+            return {"status": "abgelehnt"}
+        rows = root.store.query("SELECT u.status FROM app_sessions s JOIN app_users u ON u.id = s.user_id "
+                                "WHERE s.token_hash = ?", (_h(tok),)) if tok else []
+        if not rows:
+            raise HTTPException(401, "Nicht angemeldet")
+        return {"status": "wartet" if rows[0]["status"] == PENDING else "aktiv"}
+
+    @app.post("/app/api/admin/approve")
+    async def admin_approve(request: Request):
+        """Anmeldung ohne Code bestätigen (ok=true) oder ablehnen (ok=false)."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        data = await request.json()
+        uid = int(data.get("id") or 0)
+        rows = root.store.query("SELECT id, name FROM app_users WHERE id = ? AND status = ?", (uid, PENDING))
+        if not rows:
+            raise HTTPException(404, "Diese Anfrage gibt es nicht mehr.")
+        if data.get("ok"):
+            root.store.execute("UPDATE app_users SET status = NULL, via = ? WHERE id = ?",
+                               ("Registrierung, freigegeben am " + root.now().strftime("%d.%m.%Y"), uid))
+            welcome(None, uid, rows[0]["name"])
+            return {"ok": True, "approved": True}
+        rej = {k: v for k, v in (root.store.get(REJECTED_KEY) or {}).items()
+               if datetime.fromisoformat(v) > root.now() - timedelta(days=7)}
+        for r in root.store.query("SELECT token_hash FROM app_sessions WHERE user_id = ?", (uid,)):
+            rej[r["token_hash"]] = root.now().isoformat()
+        root.store.set(REJECTED_KEY, rej)
+        forget_user(root, uid)
+        return {"ok": True, "approved": False}
 
     def links(code: str = "") -> dict:
         base = (root.settings.base_url or "").rstrip("/")
