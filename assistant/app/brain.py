@@ -74,10 +74,17 @@ class BlockedURL(ValueError):
     pass
 
 
+def _ip_blocked(addr: str) -> bool:
+    import ipaddress
+    ip = ipaddress.ip_address(addr.split("%")[0])
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return not ip.is_global or ip.is_multicast
+
+
 async def check_public_url(url: str) -> None:
     """Nur öffentliche Webseiten: keine Adressen im Server-Netz (localhost, 10.x, 192.168.x, Cloud-Metadaten …)."""
     import asyncio
-    import ipaddress
     from urllib.parse import urlsplit
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
@@ -87,39 +94,87 @@ async def check_public_url(url: str) -> None:
         infos = await asyncio.get_running_loop().getaddrinfo(host, parts.port or (443 if parts.scheme == "https" else 80))
     except OSError:
         raise BlockedURL(f"Die Adresse {host} gibt es nicht.") from None
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if getattr(ip, "ipv4_mapped", None):
-            ip = ip.ipv4_mapped
-        if not ip.is_global or ip.is_multicast:
-            raise BlockedURL("Diese Adresse ist nicht öffentlich erreichbar und wird aus Sicherheitsgründen nicht "
-                             "abgerufen.")
+    if any(_ip_blocked(info[4][0]) for info in infos):
+        raise BlockedURL(BLOCKED_MSG)
+
+
+BLOCKED_MSG = "Diese Adresse ist nicht öffentlich erreichbar und wird aus Sicherheitsgründen nicht abgerufen."
+MAX_PAGE_BYTES = 5_000_000  # mehr liest der Bot von einer Seite nicht (normale Seiten haben 0,1–2 MB)
+
+
+class _PublicOnly:
+    """Netzwerk-Schicht für httpx: verbindet sich NUR mit der gerade geprüften öffentlichen IP.
+    So kann eine Adresse nicht zwischen Prüfung und Abruf auf ein internes Ziel umgebogen werden (DNS-Rebinding)."""
+
+    def __init__(self):
+        import httpcore
+        self._inner = httpcore.AnyIOBackend()
+
+    async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        import asyncio
+        import httpcore
+        try:
+            infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=1)  # SOCK_STREAM
+        except OSError as e:
+            raise httpcore.ConnectError(str(e)) from None
+        addrs = [i[4][0] for i in infos]
+        if not addrs or any(_ip_blocked(a) for a in addrs):
+            raise BlockedURL(BLOCKED_MSG)
+        last = None
+        for a in addrs:  # genau die geprüfte Adresse verwenden (TLS prüft weiter den Namen)
+            try:
+                return await self._inner.connect_tcp(a, port, timeout, local_address, socket_options)
+            except httpcore.ConnectError as e:
+                last = e
+        raise last
+
+    async def connect_unix_socket(self, *a, **kw):
+        raise BlockedURL(BLOCKED_MSG)
+
+    async def sleep(self, seconds):
+        await self._inner.sleep(seconds)
+
+
+def safe_client(timeout: float = 20, **kw) -> httpx.AsyncClient:
+    """httpx-Client, der nur öffentliche Adressen erreicht (für Links, die Nutzer schicken)."""
+    t = httpx.AsyncHTTPTransport()
+    t._pool._network_backend = _PublicOnly()
+    return httpx.AsyncClient(timeout=timeout, transport=t, trust_env=False, follow_redirects=False, **kw)
 
 
 async def read_url(url: str, client: httpx.AsyncClient | None = None, limit: int = 12000) -> dict:
     if not re.match(r"https?://", url):
         url = "https://" + url
     own = client is None
-    client = client or httpx.AsyncClient(timeout=20, follow_redirects=False,
-                                         headers={"User-Agent": "Mozilla/5.0 (persoenlicher-assistent)"})
+    client = client or safe_client(20, headers={"User-Agent": "Mozilla/5.0 (persoenlicher-assistent)"})
     try:
         for _ in range(6):  # Weiterleitungen selbst verfolgen und jedes Ziel prüfen
             if own:
                 await check_public_url(url)
-            r = await client.get(url)
-            if own and r.is_redirect and r.headers.get("location"):
-                url = str(r.url.join(r.headers["location"]))
-                continue
+            async with client.stream("GET", url) as r:
+                if own and r.is_redirect and r.headers.get("location"):
+                    url = str(r.url.join(r.headers["location"]))
+                    continue
+                r.raise_for_status()
+                ctype = r.headers.get("content-type", "")
+                if "html" not in ctype and "text" not in ctype:
+                    return {"error": f"Das ist keine Webseite ({ctype or 'unbekannt'}) – schick mir die Datei direkt."}
+                body, cut = b"", False
+                async for chunk in r.aiter_bytes():  # nie mehr als MAX_PAGE_BYTES in den Speicher
+                    body += chunk
+                    if len(body) >= MAX_PAGE_BYTES:
+                        body, cut = body[:MAX_PAGE_BYTES], True
+                        break
+                raw = body.decode(r.encoding or "utf-8", errors="replace")
+                final = str(r.url)
             break
+        else:
+            return {"error": "Zu viele Weiterleitungen – die Seite lässt sich nicht lesen."}
     finally:
         if own:
             await client.aclose()
-    r.raise_for_status()
-    ctype = r.headers.get("content-type", "")
-    if "html" not in ctype and "text" not in ctype:
-        return {"error": f"Das ist keine Webseite ({ctype or 'unbekannt'}) – schick mir die Datei direkt."}
-    title, text = html_to_text(r.text) if "html" in ctype else ("", r.text)
-    return {"url": str(r.url), "title": title, "text": text[:limit], "gekürzt": len(text) > limit}
+    title, text = html_to_text(raw) if "html" in ctype else ("", raw)
+    return {"url": final, "title": title, "text": text[:limit], "gekürzt": cut or len(text) > limit}
 
 
 # --- Chatverlauf durchsuchen --------------------------------------------------------

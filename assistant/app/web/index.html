@@ -908,8 +908,19 @@ function setUnread(n){
 }
 async function refreshUnread(){ try { const r = await api("/app/api/unread"); setUnread(r.total); } catch(_){} }
 setInterval(() => { if (!document.hidden && current !== "chat" && !$("#tabs").classList.contains("hidden")) refreshUnread(); }, 30000);
-function startPolling(){ stopPolling(); polling = setInterval(()=>{ if(!document.hidden) loadMessages(false); }, 4000); }
-function stopPolling(){ if (polling) clearInterval(polling); polling = null; }
+/* Neue Nachrichten abfragen: aktiv alle 4 s, nach 1 Min. ohne Aktivität nur noch alle 15 s (schont den Server).
+   Mitteilungen aufs Handy kommen davon unabhängig sofort. */
+let lastActive = Date.now();
+const markActive = () => { const idle = Date.now() - lastActive > 60000; lastActive = Date.now(); if (idle && polling) startPolling(); };
+["touchstart","keydown","scroll","pointerdown"].forEach(ev => window.addEventListener(ev, markActive, {passive:true}));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) markActive(); });
+let pollGen = 0;
+function startPolling(){ stopPolling(); const gen = ++pollGen;
+  const tick = async () => { if (gen !== pollGen) return;
+    if (!document.hidden){ const before = lastId; await loadMessages(false); if (lastId !== before) lastActive = Date.now(); }
+    if (gen === pollGen && polling) polling = setTimeout(tick, Date.now() - lastActive < 60000 || !$("#typing").classList.contains("hidden") ? 4000 : 15000); };
+  polling = setTimeout(tick, 4000); }
+function stopPolling(){ pollGen++; if (polling) clearTimeout(polling); polling = null; }
 
 async function sendChat(text, file, voice){
   if (!text && !file) return;
@@ -1670,6 +1681,8 @@ async function renderAccount(){
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
   else h += ``;
   h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-blue">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
+    ${a.sessions.length > 1 ? `<div class="group" style="margin-top:10px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="revokeOthers()">Auf allen anderen Geräten abmelden</button></div>` : ""}
+    <p class="foot">Ein verlorenes oder fremdes Gerät antippen, um es abzumelden. Geräte, die 90 Tage nicht benutzt wurden, werden automatisch abgemeldet.</p>
     <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   el.innerHTML = h;
@@ -2010,6 +2023,8 @@ window.renameAccount = async () => { const cur = $("#account h2").textContent; c
   try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 window.setAvatar = async (inp) => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);
   try { await api("/app/api/account/avatar",{method:"POST", body:fd}); avatarV = Date.now(); toast("Bild gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
+window.revokeOthers = async () => { if (!confirm("Alle anderen Geräte abmelden? Nur dieses Gerät bleibt angemeldet.")) return;
+  try { const r = await post("/app/api/sessions/revoke_all",{}); toast(`${r.n} Gerät${r.n===1?"":"e"} abgemeldet ✓`); renderAccount(); } catch(e){ toast(e.message); } };
 window.revokeDevice = async (id, name) => { if (!confirm(`${name} abmelden?`)) return;
   try { await post("/app/api/sessions/revoke",{id}); toast("Abgemeldet ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 async function renderMore(){

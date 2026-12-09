@@ -121,10 +121,15 @@ async def routines_tick(svc: Services, now: datetime) -> None:
         asyncio.create_task(_run_routine(svc, r["prompt"], f"routine:{r['id']}", routine_title(r)))
 
 
+ROUTINE_SPREAD = 120  # Sekunden: Routinen der Nutzerkonten starten zufällig verteilt (keine Lastspitze)
+
+
 async def _run_routine(svc: Services, prompt: str, key: str = "mitteilungen", title: str | None = None) -> None:
+    from . import load
     try:
         with topic_for(key, title):  # jede Routine hat ihren eigenen Chat
-            reply = await svc.llm.chat([], ROUTINE_PREFIX + prompt, svc.now())
+            async with load.guest_slot(svc, spread=ROUTINE_SPREAD):  # Nutzerkonten: verteilt über 2 Min., über die KI-Plätze
+                reply = await svc.llm.chat([], ROUTINE_PREFIX + prompt, svc.now())
             await svc.wa.send("🔁 " + reply)
     except Exception:  # noqa: BLE001
         log.exception("Routine fehlgeschlagen")
@@ -145,8 +150,10 @@ def start_background(svc: Services, task: str) -> dict:
 
 
 async def _run_background(svc: Services, tid: int, task: str) -> None:
+    from . import load
     try:
-        reply = await svc.llm.chat([], BG_PREFIX + task, svc.now())
+        async with load.guest_slot(svc):
+            reply = await svc.llm.chat([], BG_PREFIX + task, svc.now())
         status = "fertig"
     except Exception as e:  # noqa: BLE001
         log.exception("Hintergrundauftrag fehlgeschlagen")
@@ -214,10 +221,12 @@ async def job_watches(svc: Services, fetch=None) -> None:
             continue  # erster Durchlauf oder unverändert
         changes = text_diff(w["last_text"] or "", text)
         if w["condition"]:
-            raw = await svc.llm.json_task(
-                "Prüfe, ob auf dieser Webseite die Bedingung jetzt erfüllt ist. Antworte als JSON "
-                '{"erfuellt": true/false, "grund": "kurz"}.',
-                f"Bedingung: {w['condition']}\n\nÄnderungen:\n" + "\n".join(changes) + f"\n\nSeite:\n{text[:12000]}")
+            from . import load
+            async with load.guest_slot(svc):
+                raw = await svc.llm.json_task(
+                    "Prüfe, ob auf dieser Webseite die Bedingung jetzt erfüllt ist. Antworte als JSON "
+                    '{"erfuellt": true/false, "grund": "kurz"}.',
+                    f"Bedingung: {w['condition']}\n\nÄnderungen:\n" + "\n".join(changes) + f"\n\nSeite:\n{text[:12000]}")
             try:
                 verdict = json.loads(raw)
             except ValueError:

@@ -228,6 +228,8 @@ class Store:
             target.close()
 
     def _exec(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
+        if "messages" in sql and sql.lstrip()[:6].upper() in ("DELETE", "UPDATE"):
+            self._unread_cache = None  # Nachrichten verschoben/gelöscht -> Ungelesen-Zahl neu berechnen
         with self._lock:
             cur = self._conn.execute(sql, args)
             rows = cur.fetchall()
@@ -246,6 +248,8 @@ class Store:
 
     def execute(self, sql: str, args: tuple = ()) -> int:
         """Führt UPDATE/DELETE aus und gibt die Anzahl betroffener Zeilen zurück."""
+        if "messages" in sql:
+            self._unread_cache = None
         with self._lock:
             cur = self._conn.execute(sql, args)
             self._conn.commit()
@@ -369,6 +373,7 @@ class Store:
         return n
 
     def _exec_count(self, sql: str, args: tuple) -> int:
+        self._unread_cache = None
         with self._lock:
             cur = self._conn.execute(sql, args)
             self._conn.commit()
@@ -430,11 +435,16 @@ class Store:
     def unread(self) -> dict[int, int]:
         """Ungelesene Bot-Nachrichten je Chat (eine kleine Abfrage, nur neue Zeilen über den Index)."""
         rm = self._read_map_init()
+        key = (self._max_id(), json.dumps(rm, sort_keys=True))
+        hit = getattr(self, "_unread_cache", None)
+        if hit and hit[0] == key:  # nichts Neues und nichts gelesen seit der letzten Abfrage
+            return dict(hit[1])
         floor = min([int(v) for v in rm.values()] or [0])
         out: dict[int, int] = {}
         for r in self._exec("SELECT chat, id FROM messages WHERE role = 'model' AND id > ?", (floor,)):
             if r["id"] > int(rm.get(str(r["chat"]), rm.get("*", 0))):
                 out[r["chat"]] = out.get(r["chat"], 0) + 1
+        self._unread_cache = (key, dict(out))
         return out
 
     def history(self, limit: int = 20, recent_hours: int = 6) -> list[dict]:
@@ -497,6 +507,7 @@ class Store:
 
     def delete_chat(self, chat: int) -> int:
         """Chat endgültig löschen. War es der aktuelle, geht es mit einem neuen, leeren Chat weiter."""
+        self._unread_cache = None
         with self._lock:
             cur = self._conn.execute("DELETE FROM messages WHERE chat = ?", (int(chat),))
             self._conn.commit()

@@ -207,6 +207,51 @@ async def job_backup(svc: Services) -> None:
     for old in sorted(glob.glob(os.path.join(d, "assistant-*.db")))[:-BACKUP_KEEP]:
         os.remove(old)
     log.info("Datenbank gesichert: %s", dest)
+    tenants = getattr(svc, "tenants", None)
+    if tenants is not None:
+        n = await asyncio.to_thread(backup_guests, tenants, d, f"{svc.now():%Y-%m-%d}")
+        log.info("%s Nutzerkonten gesichert", n)
+
+
+def backup_guests(tenants, backup_dir: str, day: str) -> int:
+    """Jedes Nutzerkonto einzeln sichern (nacheinander, damit der Server nachts nicht ausgelastet ist).
+    Liest die Datei direkt – das Konto muss dafür nicht geöffnet werden."""
+    import glob
+    import os
+    import shutil
+    import sqlite3
+    base = os.path.join(backup_dir, "users")
+    keep = set()
+    n = 0
+    for folder in tenants.guest_folders():
+        keep.add(folder)
+        src = os.path.join(tenants.path(folder), "assistant.sqlite3")
+        if not os.path.exists(src):
+            continue
+        d = os.path.join(base, folder)
+        os.makedirs(d, exist_ok=True)
+        try:
+            con, tgt = sqlite3.connect(src, timeout=30), sqlite3.connect(os.path.join(d, f"assistant-{day}.db"))
+            try:
+                con.backup(tgt)
+                tgt.execute("PRAGMA journal_mode=DELETE")  # Sicherung = eine einzige Datei
+            finally:
+                tgt.close()
+                con.close()
+            n += 1
+        except Exception:  # noqa: BLE001 – ein kaputtes Konto darf die anderen nicht aufhalten
+            log.exception("Sicherung von %s fehlgeschlagen", folder)
+            continue
+        for old in sorted(glob.glob(os.path.join(d, "assistant-*.db")))[:-BACKUP_KEEP]:
+            for f in (old, old + "-wal", old + "-shm"):
+                if os.path.exists(f):
+                    os.remove(f)
+    # Sicherungen gelöschter Konten nicht aufheben (Datenschutz)
+    if os.path.isdir(base):
+        for name in os.listdir(base):
+            if name not in keep:
+                shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+    return n
 
 
 async def job_billing(svc: Services) -> None:
@@ -344,8 +389,12 @@ async def minute_tick(svc: Services) -> None:
         from .errors import CURRENT_USER
         for uid, folder in tenants.guest_accounts():
             token = CURRENT_USER.set(uid)  # Fehler dieses Kontos tauchen beim Admin unter seinem Namen auf
+            quiet = tenants.quiet.get(folder)
+            if quiet and now < quiet:  # in diesem Konto ist gerade nichts fällig -> gar nicht erst öffnen
+                CURRENT_USER.reset(token)
+                continue
             try:
-                gsvc, _ = tenants.open(folder)
+                gsvc, _ = tenants.open(folder, tick=True)
                 with topic_for("todos"):
                     await reminders.tick(gsvc, now)
                 from .webapp import birthday_tick
@@ -357,7 +406,71 @@ async def minute_tick(svc: Services) -> None:
                 if "screen" in enabled(gsvc):
                     with topic_for("bildschirm"):
                         await screentime.tick(gsvc, now)
+                tenants.quiet[folder] = guest_next_due(svc, gsvc, uid, now)
             except Exception:  # noqa: BLE001
                 log.exception("Erinnerungen eines App-Kontos fehlgeschlagen")
             finally:
                 CURRENT_USER.reset(token)
+
+
+QUIET_MAX = timedelta(minutes=10)  # spätestens so oft wird jedes Konto trotzdem geprüft (Sicherheitsnetz)
+
+
+def guest_next_due(root: Services, svc: Services, uid: int, now: datetime) -> datetime:
+    """Wann in diesem Nutzerkonto frühestens wieder etwas fällig ist (Erinnerung, To-do-Nachfrage, Gewohnheit,
+    Routine, Beobachtung, Morgenbrief, Geburtstag). Bis dahin wird das Konto im Minutentakt übersprungen.
+    Jede Aktion des Nutzers in der App weckt das Konto sofort wieder auf (Tenants.open)."""
+    soon = now + timedelta(minutes=1)
+    try:
+        when = [now + QUIET_MAX]
+
+        def add(t: datetime | None) -> None:
+            if t is not None:
+                when.append(max(t, soon))
+
+        def parse(v) -> datetime | None:
+            try:
+                t = datetime.fromisoformat(str(v))
+                return t if t.tzinfo else t.replace(tzinfo=now.tzinfo)
+            except (TypeError, ValueError):
+                return None
+
+        for r in svc.store.query("SELECT due_at FROM reminders WHERE active = 1"):
+            add(parse(r["due_at"]))
+        s = svc.settings
+        start, end = s.t(s.todo_nag_start), s.t(s.todo_nag_end)
+        if now.time() < start:
+            window = datetime.combine(now.date(), start, now.tzinfo)
+        elif now.time() >= end:
+            window = datetime.combine(now.date() + timedelta(days=1), start, now.tzinfo)
+        else:
+            window = now
+        for t in svc.store.open_todos():
+            n = parse(t.get("next_nag")) if t.get("next_nag") else None
+            if n is not None:
+                add(max(n, window))
+        reminded = set(svc.store.get(f"habit_reminded:{now.date().isoformat()}", []))
+        for h in reminders.habits_overview(svc, now.date()):
+            if h["remind_time"] and not h["done_today"] and h["id"] not in reminded:
+                hh, mm = h["remind_time"].split(":")[:2]
+                add(now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0))
+        if any(e.get("open_since") for e in (svc.store.get(screentime.STATE) or {}).values()):
+            return soon  # eine App läuft gerade -> jede Minute zählen
+        from .tenants import pro_extras
+        extras = pro_extras(root, svc)
+        if "routinen" in extras:
+            agent.ensure(svc)
+            for r in svc.store.query("SELECT next_run FROM ai_routines WHERE active = 1"):
+                add(parse(r["next_run"]))
+        if "beobachten" in extras:
+            last = parse(svc.store.get("watches_last"))
+            add(last + timedelta(minutes=15) if last else soon)
+        if "morgenbrief" in extras and not svc.store.get(f"morning_sent:{now.date().isoformat()}") and now.hour < 12:
+            add(max(now.replace(hour=4, minute=0, second=0, microsecond=0), soon))
+        from .webapp import BDAY_KEY, is_birthday
+        if svc.store.get(BDAY_KEY) != now.year and is_birthday(root, uid, now.date()) is not None:
+            add(now.replace(hour=8, minute=0, second=0, microsecond=0))
+        return min(when)
+    except Exception:  # noqa: BLE001 – im Zweifel lieber jede Minute prüfen
+        log.exception("Nächster Termin eines Kontos nicht bestimmbar")
+        return soon

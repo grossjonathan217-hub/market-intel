@@ -40,7 +40,7 @@ from .services import Services
 log = logging.getLogger(__name__)
 
 FOLDER_RE = re.compile(r"^[a-f0-9]{24}$")
-MAX_LOADED = 50             # so viele Tresore bleiben gleichzeitig geöffnet
+MAX_LOADED = 200            # so viele Tresore bleiben gleichzeitig geöffnet
 GUEST_DAILY_MESSAGES = 150  # Schutz vor Überlastung/Kosten: KI-Nachrichten pro Gastkonto und Tag
 
 # Funktionen, die Dienste/Geheimnisse des Besitzers bräuchten oder auf dem Server Code ausführen
@@ -354,6 +354,7 @@ class Tenants:
         self.root, self.root_assistant = root, root_assistant
         self.make_llm, self.make_assistant = make_llm, make_assistant
         self.loaded: OrderedDict[str, tuple[Services, object]] = OrderedDict()
+        self.quiet: dict[str, object] = {}  # Konto -> bis dann ist im Minutentakt nichts fällig
         root.tenants = self
         global _ROOT
         _ROOT = root
@@ -389,7 +390,9 @@ class Tenants:
             return self.root, self.root_assistant
         return self.open(folder)
 
-    def open(self, folder: str) -> tuple[Services, object]:
+    def open(self, folder: str, tick: bool = False) -> tuple[Services, object]:
+        if not tick:  # der Nutzer (oder der Admin) macht etwas in diesem Konto -> Minutentakt sofort wieder prüfen
+            self.quiet.pop(folder, None)
         if folder in self.loaded:
             self.loaded.move_to_end(folder)
             return self.loaded[folder]
@@ -442,6 +445,9 @@ class Tenants:
         d = self.path(folder)
         if os.path.isdir(d):
             shutil.rmtree(d)
+        b = os.path.join(self.root.settings.data_dir, "backups", "users", folder)
+        if os.path.isdir(b):  # auch die Sicherungen dieses Kontos (Datenschutz)
+            shutil.rmtree(b)
 
     def daily_limit(self) -> int:
         """Vom Admin einstellbar (Einstellungen → Administrator)."""

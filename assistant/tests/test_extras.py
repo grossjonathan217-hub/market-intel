@@ -147,6 +147,29 @@ def test_read_url_blocks_internal_addresses():
             asyncio.run(brain.read_url(url))
 
 
+
+def test_read_url_pins_public_ip_and_caps_size():
+    import httpx
+    # Netzwerk-Schicht selbst lehnt interne Ziele ab – auch wenn die Vorab-Prüfung umgangen würde (DNS-Rebinding)
+    async def direct():
+        async with brain.safe_client(5) as c:
+            await c.get("http://127.0.0.1:9/")
+    with pytest.raises(brain.BlockedURL):
+        asyncio.run(direct())
+    # Riesenseiten werden nur bis zur Grenze gelesen, normale Seiten bleiben vollständig lesbar
+    big = b"<html><title>Gross</title><body>" + b"x " * (brain.MAX_PAGE_BYTES)
+    def handler(req):
+        body = big if req.url.path == "/big" else "<html><title>Rezept</title><p>Mehl, Zucker, Eier</p></html>".encode()
+        return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, content=body)
+    async def run(path):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+            return await brain.read_url("https://seite.example" + path, client=c)
+    small = asyncio.run(run("/rezept"))
+    assert small["title"] == "Rezept" and "Zucker" in small["text"] and not small["gekürzt"]
+    r = asyncio.run(run("/big"))
+    assert r["title"] == "Gross" and r["gekürzt"]
+
+
 def test_pro_morning_brief_for_guest(svc, settings, pp):  # noqa: F811
     from app import pro
     owner, _ = _owner(svc, settings)

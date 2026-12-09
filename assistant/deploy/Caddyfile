@@ -1,6 +1,15 @@
 {$DOMAIN} {
 	# komprimiert Antworten (App lädt schneller, weniger Datenvolumen)
 	encode zstd gzip
+	# Sicherheits-Header: immer HTTPS, nicht in fremde Seiten einbettbar, keine Adressen an andere Seiten weitergeben
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "geolocation=(self), microphone=(self), camera=(self)"
+		-Server
+	}
 	# Schutz vor Riesen-Uploads (Fotos/PDFs bis 20 MB reichen)
 	request_body {
 		max_size 21MB

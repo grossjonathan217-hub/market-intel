@@ -65,6 +65,31 @@ class GuestGate:
 gate = GuestGate()
 
 
+class guest_slot:
+    """Hintergrund-KI eines Nutzerkontos (Routinen, Beobachten, Aufträge) teilt sich dieselben wenigen Plätze wie
+    der Chat – optional mit kleiner Zufallsverzögerung, damit nicht alle Konten zur selben Minute starten.
+    Der Besitzer wartet nie. Wartende Hintergrund-Aufgaben lösen KEINEN „ausgelastet“-Hinweis aus."""
+
+    def __init__(self, svc, spread: float = 0):
+        self.on = bool(getattr(svc, "guest", False))
+        self.spread = spread
+
+    async def __aenter__(self):
+        if not self.on:
+            return self
+        if self.spread:
+            import random
+            await asyncio.sleep(random.uniform(0, self.spread))
+        await gate.sem.acquire()
+        gate.active += 1
+        return self
+
+    async def __aexit__(self, *exc):
+        if self.on:
+            gate.release()
+        return False
+
+
 def level() -> str:
     cpu = cpu_ratio()
     ai_busy = _ai_busy_at and time.monotonic() - _ai_busy_at < AI_BUSY_WINDOW

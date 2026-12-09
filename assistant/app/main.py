@@ -492,6 +492,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     async def lifespan(app: FastAPI):
         sch = None
         if start_scheduler:
+            from . import watchdog
+            watchdog.start()  # hängt die App, startet Docker sie neu
             sch = setup_scheduler(svc)
             sch.start()
             log.info("Zeitplan gestartet: %s", [j.id for j in sch.get_jobs()])

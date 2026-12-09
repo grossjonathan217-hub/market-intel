@@ -32,6 +32,7 @@ from .services import Services
 log = logging.getLogger(__name__)
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 COOKIE = "asid"
+SESSION_IDLE = timedelta(days=90)  # so lange darf ein Gerät unbenutzt bleiben, dann muss man sich neu anmelden
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS app_users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, telegram_chat INTEGER,
                                       created TEXT);
@@ -860,14 +861,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         tok = request.cookies.get(COOKIE)
         if not tok:
             raise HTTPException(401, "Nicht angemeldet")
-        rows = root.store.query("SELECT s.user_id, u.status FROM app_sessions s JOIN app_users u ON u.id = s.user_id "
-                                "WHERE s.token_hash = ?", (_h(tok),))
+        th = _h(tok)
+        rows = root.store.query("SELECT s.user_id, s.last_seen, u.status FROM app_sessions s "
+                                "JOIN app_users u ON u.id = s.user_id WHERE s.token_hash = ?", (th,))
         if not rows:
+            raise HTTPException(401, "Nicht angemeldet")
+        now = root.now()
+        try:
+            seen = datetime.fromisoformat(rows[0]["last_seen"] or "")
+        except ValueError:
+            seen = now
+        if now - seen > SESSION_IDLE:  # 90 Tage nicht benutzt -> abgemeldet (verlorene Geräte)
+            root.store.execute("DELETE FROM app_sessions WHERE token_hash = ?", (th,))
             raise HTTPException(401, "Nicht angemeldet")
         if rows[0]["status"] == PENDING:
             raise HTTPException(403, "Dein Konto wartet noch auf die Freigabe durch den Admin.")
-        root.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?",
-                           (root.now().isoformat(timespec="minutes"), _h(tok)))
+        stamp = now.isoformat(timespec="minutes")
+        if (rows[0]["last_seen"] or "")[:16] != stamp[:16]:  # höchstens einmal pro Minute schreiben
+            root.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?", (stamp, th))
         return rows[0]["user_id"]
 
     def ctx(request: Request):
@@ -972,21 +983,36 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                           (_h(tok), uid, root.now().isoformat(), root.now().isoformat(),
                            request.headers.get("user-agent", "")[:120]))
         resp = JSONResponse(payload or {"ok": True})
-        resp.set_cookie(COOKIE, tok, max_age=365 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
-        if not quiet:
+        resp.set_cookie(COOKIE, tok, max_age=400 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
+        if not quiet and note.startswith("📱"):  # echte Anmeldung auf einem Gerät -> genau sagen, wo
+            dev = device_name(request.headers.get("user-agent", ""))
+            notify(uid, f"{note}\n🖥️ Gerät: *{dev}* · {root.now():%d.%m. %H:%M} Uhr\n"
+                        "Warst du das nicht? Einstellungen → Konto → Geräte → „Auf allen anderen Geräten abmelden“ "
+                        "und danach das Passwort ändern.", login=True)
+        elif not quiet:
             notify(uid, note)
         return resp
 
-    def notify(uid: int, text: str) -> None:
+    def notify(uid: int, text: str, login: bool = False) -> None:
         """Sicherheits-Hinweise nur an den Kontoinhaber selbst: Besitzer per Telegram, Gäste in ihren App-Chat."""
         if root.store.query("SELECT 1 FROM app_users WHERE id = ? AND status = ?", (uid, PENDING)):
             return  # wartet auf Freigabe: noch kein Tresor
+        from .db import topic_for
+
+        async def go(messenger, push_svc=None):
+            if login:  # Anmelde-Warnungen landen im Chat „Konto & Abo“
+                with topic_for("konto"):
+                    await messenger.send(text)
+            else:
+                await messenger.send(text)
+            if push_svc is not None and login:
+                await push_all(push_svc, text, "Sicherheit", "/app/#chat")
         if tenants is not None and tenants.folder_of(uid):
             svc, _ = tenants.get(uid)
-            asyncio.create_task(svc.wa.send(text))
+            asyncio.create_task(go(svc.wa))
             return
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send(text))
+        asyncio.create_task(go(inner, root))  # Admin: Telegram + App-Chat + Mitteilung aufs Handy
 
     def fails_key(email: str) -> str:
         return "app_pw_fails:" + _h(email)[:16]
@@ -1564,6 +1590,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         resp.delete_cookie(COOKIE, path="/app")
         return resp
 
+    @app.post("/app/api/sessions/revoke_all")
+    async def revoke_all(request: Request):
+        """Auf allen anderen Geräten abmelden – dieses Gerät bleibt angemeldet."""
+        uid, _, _ = ctx(request)
+        n = root.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND token_hash != ?",
+                               (uid, _h(request.cookies.get(COOKIE, ""))))
+        notify(uid, f"🔐 Du hast dich auf {n} anderen Gerät{'en' if n != 1 else ''} abgemeldet.")
+        return {"ok": True, "n": n}
+
     @app.post("/app/api/sessions/revoke")
     async def revoke(request: Request):
         uid, _, _ = ctx(request)
@@ -1631,7 +1666,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             rows = list(reversed(svc.store.query(
                 f"SELECT id, ts, role, text FROM messages WHERE chat = ? AND {hw} ORDER BY id DESC LIMIT ?",
                 (cur, *hp, limit))))
-        if seen:  # Chat ist gerade sichtbar offen -> gilt als gelesen
+        if seen and (after <= 0 or rows):  # Chat sichtbar offen -> gelesen (nur wenn wirklich etwas Neues kam)
             svc.store.mark_read(cur)
         un = svc.store.unread()
         return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked(), "chat": cur,

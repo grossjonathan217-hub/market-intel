@@ -569,3 +569,55 @@ def test_premium_without_payment_is_locked_everywhere(svc, settings):
     owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})   # bezahlt
     assert not g.get("/app/api/me").json()["locked"]
     assert g.get("/app/api/todos").status_code == 200
+
+
+def test_nightly_backup_includes_every_guest(svc, settings):
+    import sqlite3
+    from app.jobs import backup_guests
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Bea")
+    gsvc, _ = svc.tenants.get(a.get("/app/api/me").json()["user_id"])
+    gsvc.store.add_message("user", "Bitte sichern")
+    d = os.path.join(settings.data_dir, "backups")
+    assert backup_guests(svc.tenants, d, "2026-01-01") == 1
+    folder = svc.tenants.guest_folders()[0]
+    f = os.path.join(d, "users", folder, "assistant-2026-01-01.db")
+    con = sqlite3.connect(f)
+    texts = [r[0] for r in con.execute("SELECT text FROM messages")]
+    con.close()
+    assert "Bitte sichern" in texts
+    for day in range(2, 11):  # nur 7 Tage bleiben liegen
+        backup_guests(svc.tenants, d, f"2026-01-{day:02d}")
+    assert len(os.listdir(os.path.join(d, "users", folder))) == 7
+    svc.tenants.delete(folder)  # gelöschtes Konto: auch die Sicherungen sind weg
+    assert not os.path.exists(os.path.join(d, "users", folder))
+
+
+def test_minute_tick_skips_quiet_accounts(svc, settings):
+    import asyncio
+    from datetime import timedelta
+    from app import jobs, reminders
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "q@example.org", "Quentin")
+    uid = a.get("/app/api/me").json()["user_id"]
+    gsvc, _ = svc.tenants.get(uid)
+    folder = svc.tenants.folder_of(uid)
+    now = svc.now().replace(hour=23, minute=0, second=0, microsecond=0)   # nachts: keine To-do-Nachfragen
+    # nichts fällig -> 10 Minuten Ruhe; Erinnerung in 3 Minuten -> genau dann wieder prüfen
+    assert jobs.guest_next_due(svc, gsvc, uid, now) == now + jobs.QUIET_MAX
+    reminders.add_reminder(gsvc, "Tee", now + timedelta(minutes=3))
+    assert jobs.guest_next_due(svc, gsvc, uid, now) == now + timedelta(minutes=3)
+
+    opened = []
+    real_open = svc.tenants.open
+    svc.tenants.open = lambda f, tick=False: (opened.append(f), real_open(f, tick))[1]
+    try:
+        asyncio.run(jobs.minute_tick(svc))                 # erster Takt: Konto wird geprüft
+        assert opened == [folder] and folder in svc.tenants.quiet
+        svc.tenants.quiet[folder] = svc.now() + timedelta(minutes=5)
+        asyncio.run(jobs.minute_tick(svc))                 # ruhig -> nicht einmal geöffnet
+        assert opened == [folder]
+    finally:
+        svc.tenants.open = real_open
+    a.get("/app/api/me")                                    # Nutzer macht etwas -> sofort wieder wach
+    assert folder not in svc.tenants.quiet

@@ -77,6 +77,8 @@ async def _brief_due(svc: Services, now: datetime) -> bool:
         at = now.replace(hour=int(h), minute=int(m), second=0, microsecond=0)
     else:
         at = now.replace(hour=BRIEF_TIME.hour, minute=BRIEF_TIME.minute, second=0, microsecond=0)
+    import zlib
+    at += timedelta(minutes=zlib.crc32(svc.settings.data_dir.encode()) % 6)  # Konten verteilt über 0–5 Min.
     return at <= now < at + timedelta(hours=2)
 
 

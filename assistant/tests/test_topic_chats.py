@@ -67,7 +67,9 @@ class _LLM:
         return "DAX +0,8 %, wichtigste Nachricht: Zinsentscheid"
 
 
-def test_routine_gets_own_chat_for_every_account(svc, settings):
+def test_routine_gets_own_chat_for_every_account(svc, settings, monkeypatch):
+    from app import agent as _ag
+    monkeypatch.setattr(_ag, "ROUTINE_SPREAD", 0)
     owner, _ = _owner(svc, settings)
     g = _reg(owner, "r@example.org", "Rob", "1990-05-01", "beruf")
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])

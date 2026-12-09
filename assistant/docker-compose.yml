@@ -10,6 +10,11 @@ services:
     build: .
     restart: unless-stopped
     logging: *logging
+    # Grenzen: ein Fehler kann nie den ganzen Server lahmlegen (SSH bleibt immer erreichbar)
+    mem_limit: 3g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
       interval: 60s
@@ -32,6 +37,9 @@ services:
     image: docker.io/derhuerst/db-rest:6
     restart: unless-stopped
     logging: *logging
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
 
   # Caddy holt automatisch ein HTTPS-Zertifikat (WhatsApp verlangt HTTPS)
   caddy:
