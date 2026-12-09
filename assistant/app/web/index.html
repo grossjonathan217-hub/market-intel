@@ -96,6 +96,11 @@ button.cell:active{background:var(--card2)}
 .row.between{justify-content:space-between}
 .pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--card2);color:var(--muted);white-space:nowrap}
 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.tabs button,.hbtn{position:relative}
+.ubadge{position:absolute;top:2px;left:calc(50% + 4px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
+.hbtn .ubadge{top:-4px;left:auto;right:-6px;min-width:10px;height:10px;padding:0;border-radius:50%}
+.cell .ubadge.in{position:static;display:inline-block;margin:0 2px 0 6px;box-shadow:none;flex:none}
+.chat-row.unread .ct{font-weight:800}
 .pill.todo{background:color-mix(in srgb,#ff9f0a 18%,transparent);color:#ff9f0a}
 .pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
 .lesson .t{width:96px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-size:15px}
@@ -817,7 +822,9 @@ function addMsg(m){
 }
 async function loadMessages(initial){
   try {
-    const r = await api(`/app/api/messages?after=${initial?0:lastId}&limit=80`);
+    const seen = current === "chat" && !document.hidden ? 1 : 0;
+    const r = await api(`/app/api/messages?after=${initial?0:lastId}&limit=80&seen=${seen}`);
+    if (typeof r.unread === "number") setUnread(r.unread);
     if (initial){ $("#msgs").innerHTML=""; lastTs=null; }
     const atBottom = initial || (window.innerHeight + window.scrollY >= document.body.scrollHeight - 80);
     const fresh = r.messages.filter(m => initial || m.id > lastId);
@@ -828,6 +835,17 @@ async function loadMessages(initial){
     if (r.messages.length && atBottom) window.scrollTo(0, document.body.scrollHeight);
   } catch(_){}
 }
+/* Ungelesene Bot-Nachrichten in anderen Chats: rotes Symbol unten bei „Chat“ und am Verlauf-Knopf */
+function setUnread(n){
+  const tab = document.querySelector('#tabs button[data-v="chat"]'), hb = $("#btn-hist");
+  for (const [el, txt] of [[tab, n > 99 ? "99+" : String(n)], [hb, ""]]){
+    if (!el) continue; let b = el.querySelector(".ubadge");
+    if (n > 0){ if (!b){ b = document.createElement("span"); b.className = "ubadge"; el.appendChild(b); } b.textContent = txt; }
+    else if (b) b.remove();
+  }
+}
+async function refreshUnread(){ try { const r = await api("/app/api/unread"); setUnread(r.total); } catch(_){} }
+setInterval(() => { if (!document.hidden && current !== "chat" && !$("#tabs").classList.contains("hidden")) refreshUnread(); }, 30000);
 function startPolling(){ stopPolling(); polling = setInterval(()=>{ if(!document.hidden) loadMessages(false); }, 4000); }
 function stopPolling(){ if (polling) clearInterval(polling); polling = null; }
 
@@ -1513,10 +1531,11 @@ async function loadHistory(){
   for (const c of r.chats){ const k = dayName(new Date(c.ts).toISOString().slice(0,10)); (groups[k] = groups[k] || []).push(c); }
   for (const [k, cs] of Object.entries(groups)){
     h += `<div class="sec">${esc(k)}</div><div class="group">`;
-    for (const c of cs) h += swipe(`<button class="cell" onclick="openChat(${c.id})"><div class="grow" style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.id === r.current ? `<span class="pill" style="background:var(--accent);color:#fff;margin-right:6px">aktuell</span>` : ""}${esc(c.title)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.last)}</div></div><span class="val small">${new Date(c.ts).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span><span class="chev">›</span></button>`, `delChatId(${c.id},this)`);
+    for (const c of cs) h += swipe(`<button class="cell chat-row${c.unread ? " unread" : ""}" onclick="openChat(${c.id})"><div class="grow" style="min-width:0"><div class="ct" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.id === r.current ? `<span class="pill" style="background:var(--accent);color:#fff;margin-right:6px">aktuell</span>` : ""}${c.auto ? `<span class="pill" style="margin-right:6px">auto</span>` : ""}${esc(c.title)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.last)}</div></div>${c.unread ? `<span class="ubadge in">${c.unread}</span>` : ""}<span class="val small">${new Date(c.ts).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span><span class="chev">›</span></button>`, `delChatId(${c.id},this)`);
     h += `</div>`;
   }
-  h += `<p class="foot">Tippen öffnet den Chat, dort schreibst du einfach weiter. Zum Löschen nach links wischen. Gelöschte Chats sind endgültig weg – was dein Assistent über dich gelernt hat, deine To-dos, Termine und Notizen bleiben.</p>`;
+  setUnread(r.chats.reduce((a, c) => a + (c.id === r.current ? 0 : (c.unread || 0)), 0));
+  h += `<p class="foot">Chats mit „auto“ legt dein Assistent selbst an – z. B. für Tagesupdate, Erinnerungen oder deine Routinen. Ein roter Punkt heißt: dort gibt es etwas Neues.</p><p class="foot">Tippen öffnet den Chat, dort schreibst du einfach weiter. Zum Löschen nach links wischen. Gelöschte Chats sind endgültig weg – was dein Assistent über dich gelernt hat, deine To-dos, Termine und Notizen bleiben.</p>`;
   el.innerHTML = h;
   window.scrollTo(0,0);
 }
@@ -2003,6 +2022,7 @@ async function start(){
     if (me.locked){ showLocked(me); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
+    refreshUnread();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();
@@ -2010,7 +2030,7 @@ async function start(){
   show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
-document.addEventListener("visibilitychange", () => { if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && current!=="chat") refreshUnread(); if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
 // Nach unten ziehen (ganz oben auf „Heute“) = frisch von Kalender/Untis laden
 (() => { let y0 = null;
   window.addEventListener("touchstart", e => { y0 = (current==="today" && window.scrollY <= 0) ? e.touches[0].clientY : null; }, {passive:true});

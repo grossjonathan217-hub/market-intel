@@ -8,6 +8,7 @@ import logging
 from datetime import datetime, time, timedelta
 
 from . import agent, alarm
+from .db import topic_for
 from .services import Services
 
 log = logging.getLogger(__name__)
@@ -91,7 +92,9 @@ async def tick(root: Services, svc: Services, now: datetime) -> None:
         last = svc.store.get("watches_last")
         if not last or now - datetime.fromisoformat(last) >= WATCH_EVERY:
             svc.store.set("watches_last", now.isoformat())
-            await agent.job_watches(svc)
+            with topic_for("beobachtet"):
+                await agent.job_watches(svc)
     if "morgenbrief" in extras and await _brief_due(svc, now):
         svc.store.set(f"morning_sent:{now.date().isoformat()}", True)
-        await svc.wa.send(await guest_brief(svc, now))
+        with topic_for("tagesupdate"):
+            await svc.wa.send(await guest_brief(svc, now))

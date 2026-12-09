@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import brain
-from tests.test_payments import _add_method, _setup_shop, pp  # noqa: F401 – Fixture
+from tests.test_payments import _add_method, _setup_shop, all_texts, pp  # noqa: F401 – Fixture
 from tests.test_tenants import PW, _owner
 
 
@@ -28,7 +28,7 @@ def test_birthday_greeting_on_today_and_in_chat(svc, settings):
     d = g.get("/app/api/today").json()
     assert d["birthday"] == {"name": "Bea", "age": 20}
     g.get("/app/api/today")
-    msgs = [m["text"] for m in g.get("/app/api/messages").json()["messages"] if "Geburtstag" in m["text"]]
+    msgs = [t for t in all_texts(g) if "Geburtstag" in t]
     assert len(msgs) == 1 and "20. Geburtstag, Bea" in msgs[0]                 # nur einmal gratuliert
     other = _reg(owner, "c@example.org", "Cem", "1990-01-01" if f"{today:%m-%d}" != "01-01" else "1990-02-02",
                  "privat")
@@ -156,13 +156,13 @@ def test_pro_morning_brief_for_guest(svc, settings, pp):  # noqa: F811
     gsvc.store.add_todo("Müll rausbringen", svc.now().date().isoformat())
     now = svc.now().replace(hour=6, minute=45)
     asyncio.run(pro.tick(svc, gsvc, now))
-    assert not any("Guten Morgen" in m["text"] for m in g.get("/app/api/messages").json()["messages"])  # ohne Pro
+    assert not any("Guten Morgen" in t for t in all_texts(g))  # ohne Pro
     mid = _add_method(g, "paypal").json()["method"]["id"]
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
     asyncio.run(pro.tick(svc, gsvc, now))
     asyncio.run(pro.tick(svc, gsvc, now + timedelta(minutes=1)))
-    briefs = [m["text"] for m in g.get("/app/api/messages").json()["messages"] if "Guten Morgen" in m["text"]]
+    briefs = [t for t in all_texts(g) if "Guten Morgen" in t]
     assert len(briefs) == 1 and "Müll rausbringen" in briefs[0] and "Küchendienst" not in briefs[0]
     assert isinstance(now, datetime)
 

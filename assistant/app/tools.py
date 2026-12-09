@@ -368,7 +368,9 @@ DECLARATIONS = [
      "parameters": _obj({"url": S, "question": S}, ["url"])},
     {"name": "add_ai_routine", "description": "Wiederkehrender KI-Auftrag, den du selbst ausführst und mir das "
      "Ergebnis schickst (z. B. 'jeden Morgen 7:00: Wetter, Termine und 3 Nachrichten', 'freitags 15:00: "
-     "Kinoprogramm'). ", "parameters": _obj({"prompt": {**S, "description": "was genau zu tun ist"},
+     "Kinoprogramm'). Die Ergebnisse kommen automatisch in einen eigenen Chat mit dem Namen der Routine.",
+     "parameters": _obj({"prompt": {**S, "description": "was genau zu tun ist"},
+                         "name": {**S, "description": "kurzer Name, z. B. 'Börse am Abend' (wird Chat-Name)"},
                                              "time": {**S, "description": "HH:MM"},
                                              "weekdays": {**S, "description": "z. B. 'mo,mi,fr'; leer = täglich"}},
                                             ["prompt", "time"])},
@@ -1201,8 +1203,10 @@ class ToolRunner:
     async def t_summarize_youtube(self, url: str, question: str | None = None) -> dict:
         return {"antwort": await agent.youtube(self.svc, url, question)}
 
-    async def t_add_ai_routine(self, prompt: str, time: str, weekdays: str | None = None) -> dict:
-        return agent.add_routine(self.svc, prompt, time, reminders.parse_weekdays(weekdays) if weekdays else None)
+    async def t_add_ai_routine(self, prompt: str, time: str, weekdays: str | None = None,
+                               name: str | None = None) -> dict:
+        return agent.add_routine(self.svc, prompt, time, reminders.parse_weekdays(weekdays) if weekdays else None,
+                                 name)
 
     async def t_list_ai_routines(self) -> dict:
         return {"routinen": agent.list_routines(self.svc)}

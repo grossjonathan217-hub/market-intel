@@ -25,6 +25,7 @@ from email.message import EmailMessage
 
 import httpx
 
+from .db import topic_for
 from .services import Services
 
 log = logging.getLogger(__name__)
@@ -48,6 +49,19 @@ def ensure(svc: Services) -> None:
             if stmt.strip():
                 svc.store.execute(stmt)
         svc.store.set("_agent_schema", 1)
+    if svc.store.get("_agent_schema") == 1:  # Routinen bekommen einen Namen (= Name ihres Chats)
+        cols = {r["name"] for r in svc.store.query("PRAGMA table_info(ai_routines)")}
+        if "name" not in cols:
+            svc.store.execute("ALTER TABLE ai_routines ADD COLUMN name TEXT")
+        svc.store.set("_agent_schema", 2)
+
+
+def routine_title(r) -> str:
+    name = (r["name"] if "name" in r.keys() else None) or ""
+    if not name:
+        p = " ".join((r["prompt"] or "").split())
+        name = p[:28] + ("…" if len(p) > 28 else "")
+    return f"🔁 {name}"
 
 
 # --- KI-Routinen ------------------------------------------------------------------------
@@ -60,15 +74,19 @@ def _next_run(now: datetime, at: time, days: list[int]) -> datetime:
     return cand
 
 
-def add_routine(svc: Services, prompt: str, at: str, days: list[int] | None = None) -> dict:
+def add_routine(svc: Services, prompt: str, at: str, days: list[int] | None = None, name: str | None = None) -> dict:
     ensure(svc)
     t = datetime.strptime(at.strip(), "%H:%M").time()
     nxt = _next_run(svc.now(), t, days or [])
-    rid = svc.store.insert("INSERT INTO ai_routines(prompt, at, days, next_run, created) VALUES(?, ?, ?, ?, ?)",
+    name = " ".join((name or "").split())[:40] or None
+    rid = svc.store.insert("INSERT INTO ai_routines(prompt, at, days, next_run, created, name) VALUES(?, ?, ?, ?, ?, ?)",
                            (prompt, at.strip(), ",".join(map(str, days or [])), nxt.isoformat(),
-                            svc.now().isoformat()))
-    return {"ok": True, "id": rid, "erstes_mal": f"{nxt:%a %d.%m. %H:%M}",
-            "tage": ", ".join(DAY[d].capitalize() for d in days) if days else "täglich"}
+                            svc.now().isoformat(), name))
+    r = svc.store.query("SELECT * FROM ai_routines WHERE id = ?", (rid,))[0]
+    svc.store.topic_chat(f"routine:{rid}", routine_title(r))  # eigener Chat – erscheint mit dem ersten Ergebnis
+    return {"ok": True, "id": rid, "erstes_mal": f"{nxt:%a %d.%m. %H:%M}", "chat": routine_title(r),
+            "tage": ", ".join(DAY[d].capitalize() for d in days) if days else "täglich",
+            "hinweis": f"Die Ergebnisse kommen automatisch in den eigenen Chat „{routine_title(r)}“."}
 
 
 def list_routines(svc: Services) -> list[dict]:
@@ -76,7 +94,7 @@ def list_routines(svc: Services) -> list[dict]:
     out = []
     for r in svc.store.query("SELECT * FROM ai_routines WHERE active = 1 ORDER BY at"):
         days = [int(d) for d in (r["days"] or "").split(",") if d]
-        out.append({"id": r["id"], "auftrag": r["prompt"], "uhrzeit": r["at"],
+        out.append({"id": r["id"], "name": routine_title(r), "auftrag": r["prompt"], "uhrzeit": r["at"],
                     "tage": ", ".join(DAY[d].capitalize() for d in days) if days else "täglich",
                     "naechstes_mal": r["next_run"][:16].replace("T", " ")})
     return out
@@ -100,13 +118,14 @@ async def routines_tick(svc: Services, now: datetime) -> None:
         svc.store.execute("UPDATE ai_routines SET next_run = ? WHERE id = ?", (nxt.isoformat(), r["id"]))
         if now - datetime.fromisoformat(r["next_run"]) > timedelta(hours=2):
             continue  # Server war aus – nicht nachträglich
-        asyncio.create_task(_run_routine(svc, r["prompt"]))
+        asyncio.create_task(_run_routine(svc, r["prompt"], f"routine:{r['id']}", routine_title(r)))
 
 
-async def _run_routine(svc: Services, prompt: str) -> None:
+async def _run_routine(svc: Services, prompt: str, key: str = "mitteilungen", title: str | None = None) -> None:
     try:
-        reply = await svc.llm.chat([], ROUTINE_PREFIX + prompt, svc.now())
-        await svc.wa.send("🔁 " + reply)
+        with topic_for(key, title):  # jede Routine hat ihren eigenen Chat
+            reply = await svc.llm.chat([], ROUTINE_PREFIX + prompt, svc.now())
+            await svc.wa.send("🔁 " + reply)
     except Exception:  # noqa: BLE001
         log.exception("Routine fehlgeschlagen")
 
@@ -134,7 +153,8 @@ async def _run_background(svc: Services, tid: int, task: str) -> None:
         reply, status = f"Leider fehlgeschlagen: {e}", "fehler"
     svc.store.execute("UPDATE bg_tasks SET status = ?, result = ?, finished = ? WHERE id = ?",
                       (status, reply[:20000], svc.now().isoformat(), tid))
-    await svc.wa.send(f"✅ *Hintergrundauftrag #{tid} fertig:* {task[:80]}\n\n{reply}")
+    with topic_for("auftraege"):
+        await svc.wa.send(f"✅ *Hintergrundauftrag #{tid} fertig:* {task[:80]}\n\n{reply}")
 
 
 def background_status(svc: Services) -> list[dict]:

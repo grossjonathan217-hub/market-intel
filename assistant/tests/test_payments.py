@@ -131,7 +131,7 @@ def test_paid_subscription_unlocks_and_cancel_keeps_until_end(svc, settings, pp)
     assert r.status_code == 200 and r.json()["premium"]["active"] and r.json()["premium"]["until"] == "2099-02-01"
     me = g.get("/app/api/me").json()
     assert me["limit"]["unlimited"] and me["sub"]["status"] == "ACTIVE"
-    msgs = " ".join(m["text"] for m in g.get("/app/api/messages").json()["messages"])
+    msgs = " ".join(all_texts(g))
     assert "Premium ist aktiv" in msgs and "Widerrufsrechts" in msgs
     # kündigen: bei PayPal beendet, Premium bleibt bis zum bezahlten Ende
     r = g.post("/app/api/pay/cancel")
@@ -353,7 +353,7 @@ def test_admin_refund(svc, settings, pp):
     assert pp.cancelled == ["I-RITA000001"]
     me = g.get("/app/api/me").json()
     assert not me["premium"]["active"]
-    assert any("Widerruf bearbeitet" in m["text"] for m in g.get("/app/api/messages").json()["messages"])
+    assert any("Widerruf bearbeitet" in t for t in all_texts(g))
 
 
 def test_inactive_accounts_warned_then_deleted(svc, settings):
@@ -449,7 +449,7 @@ def test_buy_with_saved_method_and_monthly_billing(svc, settings, pp):
     me = g.get("/app/api/me").json()
     assert not me["premium"]["active"] and me["sub"]["failed"]
     assert g.get("/app/api/pay/methods").json()["methods"][0]["ok"] is False
-    msgs = " ".join(m["text"] for m in g.get("/app/api/messages").json()["messages"])
+    msgs = " ".join(all_texts(g))
     assert "nicht belastbar" in msgs
     # das einzige Zahlungsmittel bei laufendem Abo nicht entfernbar
     assert g.post("/app/api/pay/methods/delete", json={"id": mid}).status_code == 409
@@ -529,3 +529,14 @@ def test_trial_cancel_before_first_charge_and_unusable_method(svc, settings, pp)
     assert g.post("/app/api/pay/cancel").status_code == 200
     me = g.get("/app/api/me").json()
     assert me["pay_hint"] is True and me["premium"]["trial"] and not pp.charges   # gekündigt: Test endet einfach
+
+
+def all_texts(c) -> list[str]:
+    """Texte aus ALLEN Chats (Bot-Nachrichten landen in Themen-Chats wie „Konto & Abo“)."""
+    lst = c.get("/app/api/chats").json()
+    out = []
+    for ch in lst["chats"]:
+        c.post("/app/api/chats/switch", json={"id": ch["id"]})
+        out += [m["text"] for m in c.get("/app/api/messages", params={"seen": 0}).json()["messages"]]
+    c.post("/app/api/chats/switch", json={"id": lst["current"]})
+    return out

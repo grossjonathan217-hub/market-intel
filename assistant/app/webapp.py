@@ -731,7 +731,7 @@ def birthday_greet(root: Services, svc: Services, uid: int) -> dict | None:
     name = rows[0]["name"] if rows else ""
     if svc.store.get(BDAY_KEY) != today.year:
         svc.store.set(BDAY_KEY, today.year)
-        svc.store.add_message("model", birthday_text(name, age))
+        svc.store.note("mitteilungen", birthday_text(name, age))
     return {"name": (name or "").split(" ")[0], "age": age}
 
 
@@ -1597,7 +1597,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return " AND ".join("NOT (id BETWEEN ? AND ?)" for _ in ranges), [x for r in ranges for x in r]
 
     @app.get("/app/api/messages")
-    async def messages(request: Request, after: int = 0, limit: int = 60):
+    async def messages(request: Request, after: int = 0, limit: int = 60, seen: int = 1):
         _, svc, assistant = ctx(request)
         limit = max(1, min(int(limit), 200))
         hw, hp = hidden_sql(svc)
@@ -1609,7 +1609,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             rows = list(reversed(svc.store.query(
                 f"SELECT id, ts, role, text FROM messages WHERE chat = ? AND {hw} ORDER BY id DESC LIMIT ?",
                 (cur, *hp, limit))))
-        return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked(), "chat": cur}
+        if seen:  # Chat ist gerade sichtbar offen -> gilt als gelesen
+            svc.store.mark_read(cur)
+        un = svc.store.unread()
+        return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked(), "chat": cur,
+                "unread": sum(n for c, n in un.items() if c != cur or not seen)}
+
+    @app.get("/app/api/unread")
+    async def unread(request: Request):
+        """Ungelesene Bot-Nachrichten (für das Symbol unten im Menü) – eine kleine Abfrage."""
+        _, svc, _ = ctx(request)
+        un = svc.store.unread()
+        return {"total": sum(un.values()), "chats": {str(k): v for k, v in un.items()}}
 
     @app.get("/app/api/chats")
     async def chats_list(request: Request):
@@ -1622,7 +1633,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 continue  # früher im Verlauf ausgeblendet
             title = re.sub(r"\s+", " ", (c["title"] or "")).strip()
             out.append({"id": c["chat"], "title": title[:70] or "Chat", "last": re.sub(r"\s+", " ", c["last"] or "")[:90],
-                        "ts": c["last_ts"], "count": c["n"]})
+                        "ts": c["last_ts"], "count": c["n"], "unread": c.get("unread", 0),
+                        "auto": bool(c.get("topic"))})
         return {"current": svc.store.current_chat(), "chats": out}
 
     @app.post("/app/api/chats/new")
@@ -2033,7 +2045,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = e
         root.store.set(PREMIUM_KEY, allp)
         root.store.set(TRIAL_USED_KEY, [*used, mail_h][-5000:])
-        svc.store.add_message("model", f"💎 Dein kostenloser Premium-Test läuft bis "
+        svc.store.note("konto", f"💎 Dein kostenloser Premium-Test läuft bis "
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')}: alle Funktionen, kein "
                                        "Tageslimit. Danach endet er automatisch – zum Weiternutzen kostet Premium "
                                        "20 € / Monat. Ohne deine Bestellung wird nichts abgebucht.")
@@ -2099,7 +2111,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             e.setdefault("since", today.isoformat())
             e.pop("requested", None)
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", "💎 Premium ist aktiv – alle Funktionen, kein Tageslimit. "
+            gsvc.store.note("konto", "💎 Premium ist aktiv – alle Funktionen, kein Tageslimit. "
                                             f"Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
             tenants.reload(folder)
         allp[folder] = e
@@ -2265,7 +2277,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if tenants is not None:
             tenants.reload(folder)
         if first:
-            svc.store.add_message("model", (
+            svc.store.note("konto", (
                 "💎 *Danke! Premium ist aktiv.*\n"
                 f"Abo-Nummer: {sub_id}\nBezahlt: {paypal.MONTHLY} € erster Monat\n"
                 f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €)\n"
@@ -2500,7 +2512,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             for k in ("requested", "cancelled", "ended_ack"):
                 e.pop(k, None)
             pay_store(folder, e)
-            svc.store.add_message("model", (
+            svc.store.note("konto", (
                 "💎 *Premium bestellt.*\n"
                 f"Vertragsnummer: {number}\nDein Gratis-Test läuft bis {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')}. "
                 f"An diesem Tag werden {price} € (erster Monat) von {method_label(m)} abgebucht, danach monatlich {price} €.\n"
@@ -2550,7 +2562,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if tenants is not None:
             tenants.reload(folder)
         emoji = "💎" if plan == "premium" else "🚀"
-        svc.store.add_message("model", (
+        svc.store.note("konto", (
             f"{emoji} *Danke! {name} ist aktiv.*\n"
             f"Vertragsnummer: {number}\nBezahlt: {amount} € erster Monat (von {method_label(m)})"
             + (f" – {credit:.2f} € aus deinem Pro-Abo angerechnet" if credit else "") + "\n"
@@ -2600,7 +2612,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                        f"{method_label(m)} abgebucht werden – das Zahlungsmittel ist *nicht belastbar*. {name} ist "
                        "pausiert. Bitte unter Einstellungen → Konto → Zahlungsmittel ein anderes hinterlegen; dann "
                        "wird sofort erneut versucht.")
-                gsvc.store.add_message("model", msg)
+                gsvc.store.note("konto", msg)
                 await push_all(gsvc, msg, "Zahlung fehlgeschlagen")
             if int(e["tries"]) >= BILLING_RETRIES:
                 await do_cancel(uid, folder, "Zahlungsausfall", "Zahlungsausfall")
@@ -2626,7 +2638,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         methods_store(folder, ms)
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", f"🧾 {name + (' gestartet: ' if initial else ' – Monatsbeitrag: ')}"
+            gsvc.store.note("konto", f"🧾 {name + (' gestartet: ' if initial else ' – Monatsbeitrag: ')}"
                                             f"{amount} € von {method_label(m)} "
                                             f"abgebucht. Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
             tenants.reload(folder)
@@ -2679,7 +2691,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 if until and until >= root.now().date().isoformat() else ""))
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", txt)
+            gsvc.store.note("konto", txt)
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send(f"📭 Ein Abo wurde gekündigt ({name}, {e['sub_id']}, {kind}, über {via})."))
         return {**e, "message": txt}
@@ -2849,7 +2861,7 @@ werden.</label></p>
         if tenants is not None and tenants.folder_of(uid) and not root.store.query(
                 "SELECT 1 FROM app_users WHERE id = ? AND status = ?", (uid, PENDING)):
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", "✅ Deine Eltern haben zugestimmt – du kannst YPA jetzt nutzen.")
+            gsvc.store.note("mitteilungen", "✅ Deine Eltern haben zugestimmt – du kannst YPA jetzt nutzen.")
         return legal._page("Danke!", "<p>Deine Zustimmung ist gespeichert. Dein Kind kann YPA jetzt nutzen.</p>")
 
     @app.post("/app/api/account/birth")
@@ -2938,7 +2950,7 @@ werden.</label></p>
         pay_store(folder, e)
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", f"↩️ *Widerruf bearbeitet:* {amount:.2f} € werden über PayPal "
+            gsvc.store.note("konto", f"↩️ *Widerruf bearbeitet:* {amount:.2f} € werden über PayPal "
                                             "zurückerstattet (meist innerhalb weniger Tage). Dein Abo ist beendet.")
             tenants.reload(folder)
         return {"ok": True, "refunded": amount}
@@ -2972,7 +2984,7 @@ werden.</label></p>
                     msg = ("ℹ️ Du hast YPA lange nicht benutzt. Wenn du dich in den nächsten 30 Tagen nicht "
                            "anmeldest, wird dein Konto mit allen Daten automatisch gelöscht (Datenschutz). "
                            "Einfach einmal die App öffnen, dann bleibt alles erhalten.")
-                    gsvc.store.add_message("model", msg)
+                    gsvc.store.note("konto", msg)
                     await push_all(gsvc, msg, "Dein YPA-Konto")
                 except Exception:  # noqa: BLE001
                     log.warning("Hinweis an inaktives Konto %s nicht zustellbar", r["id"], exc_info=True)

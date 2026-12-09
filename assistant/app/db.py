@@ -5,6 +5,8 @@ import json
 import os
 import sqlite3
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
 
@@ -119,6 +121,34 @@ _MIGRATIONS = {
 }
 
 
+# Thema für Nachrichten, die der Bot VON SICH AUS schickt (Tagesupdate, Erinnerungen, Routinen …):
+# solche Nachrichten landen automatisch in einem eigenen Chat je Thema statt im offenen Gespräch.
+TOPIC: ContextVar[tuple[str, str] | None] = ContextVar("chat_topic", default=None)
+
+
+@contextmanager
+def topic(key: str, title: str):
+    """Alles, was in diesem Block in den Verlauf geschrieben wird, kommt in den Themen-Chat „title“."""
+    tok = TOPIC.set((key, title))
+    try:
+        yield
+    finally:
+        TOPIC.reset(tok)
+
+
+TOPICS = {  # automatisch angelegte Chats (Schlüssel -> Name in der App)
+    "tagesupdate": "☀️ Tagesupdate", "planung": "🗓️ Planung", "todos": "✅ To-dos & Erinnerungen",
+    "termine": "📅 Termine", "boerse": "📈 Börse & Finanzen", "beobachtet": "👀 Beobachtet",
+    "auftraege": "🧠 Aufträge", "lernen": "📚 Lernen", "konto": "💳 Konto & Abo", "system": "🛠️ System",
+    "mitteilungen": "🔔 Mitteilungen", "bildschirm": "📱 Bildschirmzeit", "licht": "💡 Licht",
+    "unterwegs": "🚌 Unterwegs",
+}
+
+
+def topic_for(key: str, title: str | None = None):
+    return topic(key, title or TOPICS.get(key, key))
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -143,6 +173,7 @@ class Store:
                 for col, typ in cols.items():
                     if col not in have:
                         self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+            self._conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat, id)")
             self._conn.commit()
 
     def backup(self, dest: str) -> None:
@@ -203,26 +234,113 @@ class Store:
     def current_chat(self) -> int:
         return int(self.get("chat_cur", 0) or 0)
 
-    def add_message(self, role: str, text: str) -> None:
-        self._insert("INSERT INTO messages(ts, role, text, chat) VALUES(?, ?, ?, ?)",
-                     (_now(), role, text, self.current_chat()))
+    def add_message(self, role: str, text: str, chat: int | None = None) -> int:
+        t = TOPIC.get()
+        if chat is None:
+            chat = self.topic_chat(*t) if t else self.current_chat()
+        return self._insert("INSERT INTO messages(ts, role, text, chat) VALUES(?, ?, ?, ?)",
+                            (_now(), role, text, chat))
 
-    def history(self, limit: int = 20) -> list[dict]:
-        rows = self._exec("SELECT role, text FROM messages WHERE chat = ? ORDER BY id DESC LIMIT ?",
-                          (self.current_chat(), limit))
+    def note(self, key: str, text: str, title: str | None = None) -> int:
+        """Bot-Nachricht direkt in den Themen-Chat legen."""
+        return self.add_message("model", text, self.topic_chat(key, title or TOPICS.get(key, key)))
+
+    def _next_chat_id(self) -> int:
+        top = self._exec("SELECT MAX(chat) AS m FROM messages")[0]["m"] or 0
+        nxt = max(int(top), int(self.get("chat_seq", 0) or 0), self.current_chat()) + 1
+        self.set("chat_seq", nxt)
+        return nxt
+
+    def _max_id(self) -> int:
+        return int(self._exec("SELECT MAX(id) AS m FROM messages")[0]["m"] or 0)
+
+    def topic_chat(self, key: str, title: str) -> int:
+        """Chat für ein Thema (legt ihn beim ersten Mal an – der Nutzer muss nichts tun)."""
+        topics = self.get("chat_topics") or {}
+        cid = topics.get(key)
+        meta = self.get("chat_meta") or {}
+        if cid is None:
+            cid = self._next_chat_id()
+            topics[key] = cid
+            self.set("chat_topics", topics)
+            self._mark_new(cid)
+        if (meta.get(str(cid)) or {}).get("title") != title:
+            meta[str(cid)] = {"title": title, "topic": key}
+            self.set("chat_meta", meta)
+        return int(cid)
+
+    # --- Gelesen / ungelesen ------------------------------------------------
+    def _read_map_init(self) -> dict:
+        """Beim ersten Mal gilt alles Bisherige als gelesen."""
+        rm = self.get("chat_read")
+        if rm is None:
+            top = self._max_id()
+            rm = {str(r["chat"]): top for r in self._exec("SELECT DISTINCT chat FROM messages")}
+            rm["*"] = top
+            self.set("chat_read", rm)
+        return rm
+
+    def mark_read(self, chat: int) -> None:
+        rm = self._read_map_init()
+        top = self._exec("SELECT MAX(id) AS m FROM messages WHERE chat = ?", (int(chat),))[0]["m"] or 0
+        changed = int(rm.get(str(chat), 0)) < top
+        if changed:
+            rm[str(chat)] = top
+        # Chats ohne eigenen Merker gibt es nur von früher – den Sammel-Merker nachziehen, damit die Abfrage klein bleibt
+        known = {int(k) for k in rm if k != "*"}
+        missing = [r["chat"] for r in self._exec("SELECT DISTINCT chat FROM messages") if r["chat"] not in known]
+        for c in missing:
+            rm[str(c)] = int(rm.get("*", 0))
+        allm = self._max_id()
+        if missing or int(rm.get("*", 0)) < allm:
+            rm["*"] = allm
+            changed = True
+        if changed:
+            self.set("chat_read", rm)
+
+    def unread(self) -> dict[int, int]:
+        """Ungelesene Bot-Nachrichten je Chat (eine kleine Abfrage, nur neue Zeilen über den Index)."""
+        rm = self._read_map_init()
+        floor = min([int(v) for v in rm.values()] or [0])
+        out: dict[int, int] = {}
+        for r in self._exec("SELECT chat, id FROM messages WHERE role = 'model' AND id > ?", (floor,)):
+            if r["id"] > int(rm.get(str(r["chat"]), rm.get("*", 0))):
+                out[r["chat"]] = out.get(r["chat"], 0) + 1
+        return out
+
+    def history(self, limit: int = 20, recent_hours: int = 6) -> list[dict]:
+        """Verlauf für die KI: der offene Chat plus automatische Nachrichten der letzten Stunden aus den
+        Themen-Chats – so versteht sie auch eine Antwort auf das Tagesupdate oder eine Erinnerung."""
+        cur = self.current_chat()
+        topics = [int(c) for c in (self.get("chat_meta") or {}) if int(c) != cur]
+        if topics:
+            from datetime import timedelta
+            cutoff = (datetime.now(timezone.utc) - timedelta(hours=recent_hours)).isoformat()
+            marks = ",".join("?" * len(topics))
+            rows = self._exec(f"SELECT role, text FROM messages WHERE chat = ? OR (chat IN ({marks}) AND role = 'model' "
+                              f"AND ts > ?) ORDER BY id DESC LIMIT ?", (cur, *topics, cutoff, limit))
+        else:
+            rows = self._exec("SELECT role, text FROM messages WHERE chat = ? ORDER BY id DESC LIMIT ?", (cur, limit))
         return [dict(r) for r in reversed(rows)]
 
     # --- Mehrere Chats: neu beginnen, wechseln, löschen -------------------------
     def new_chat(self) -> int:
         """Neuen, leeren Chat beginnen (ist der aktuelle noch leer, bleibt er es)."""
         cur = self.current_chat()
-        if not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cur,)):
+        if not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cur,)) and not self._is_topic(cur):
             return cur
-        top = self._exec("SELECT MAX(chat) AS m FROM messages")[0]["m"] or 0
-        nxt = max(int(top), int(self.get("chat_seq", 0) or 0)) + 1
-        self.set("chat_seq", nxt)
+        nxt = self._next_chat_id()
+        self._mark_new(nxt)
         self.set("chat_cur", nxt)
         return nxt
+
+    def _mark_new(self, chat: int) -> None:
+        rm = self._read_map_init()
+        rm[str(chat)] = self._max_id()
+        self.set("chat_read", rm)
+
+    def _is_topic(self, chat: int) -> bool:
+        return str(chat) in (self.get("chat_meta") or {})
 
     def switch_chat(self, chat: int) -> bool:
         if not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (int(chat),)):
@@ -237,7 +355,16 @@ class Store:
             " ORDER BY id LIMIT 1) AS title, "
             "(SELECT substr(text, 1, 160) FROM messages m3 WHERE m3.chat = m.chat ORDER BY id DESC LIMIT 1) AS last "
             "FROM messages m GROUP BY chat ORDER BY last_id DESC")
-        return [dict(r) for r in rows]
+        meta, unread = self.get("chat_meta") or {}, self.unread()
+        out = []
+        for r in rows:
+            d = dict(r)
+            m = meta.get(str(d["chat"]))
+            if m:  # automatisch angelegter Themen-Chat
+                d["title"], d["topic"] = m["title"], m.get("topic")
+            d["unread"] = unread.get(d["chat"], 0)
+            out.append(d)
+        return out
 
     def delete_chat(self, chat: int) -> int:
         """Chat endgültig löschen. War es der aktuelle, geht es mit einem neuen, leeren Chat weiter."""
@@ -245,10 +372,15 @@ class Store:
             cur = self._conn.execute("DELETE FROM messages WHERE chat = ?", (int(chat),))
             self._conn.commit()
             n = cur.rowcount
+        rm = self._read_map_init()
+        if self._is_topic(int(chat)):
+            rm[str(chat)] = self._max_id()  # Themen-Chat bleibt reserviert, beginnt aber leer und gelesen
+        else:
+            rm.pop(str(chat), None)
+        self.set("chat_read", rm)
         if int(chat) == self.current_chat():
-            top = self._exec("SELECT MAX(chat) AS m FROM messages")[0]["m"] or 0
-            nxt = max(int(top), int(self.get("chat_seq", 0) or 0), int(chat)) + 1
-            self.set("chat_seq", nxt)
+            nxt = self._next_chat_id()
+            self._mark_new(nxt)
             self.set("chat_cur", nxt)
         return n
 

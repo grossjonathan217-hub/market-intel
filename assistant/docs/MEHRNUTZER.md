@@ -336,3 +336,15 @@ Für die drei kostenlosen Module gibt es je ein Pro-Paket: unbegrenzter Chat, be
 Unter Einrichtung → „Meine Dienste“ verbindet der Besitzer Gmail, iCloud-Kalender, WebUntis, Govee und
 Wohnort/Haltestellen selbst. Die Angaben werden einmal geprüft und haben Vorrang vor der `.env`.
 Server-Grundlagen (Domain, Telegram, Gemini-Grundschlüssel) bleiben in `einrichten.sh`.
+
+## Automatische Themen-Chats und „ungelesen“ (ab ypa-v64)
+
+- Was der Bot von sich aus schickt, landet in einem eigenen Chat je Thema; der Nutzer muss nichts tun:
+  ☀️ Tagesupdate, 🗓️ Planung, ✅ To-dos & Erinnerungen, 📅 Termine, 📈 Börse & Finanzen, 👀 Beobachtet,
+  🧠 Aufträge, 📚 Lernen, 💳 Konto & Abo, 🔔 Mitteilungen, 📱 Bildschirmzeit, 💡 Licht, 🚌 Unterwegs, 🛠️ System (Admin).
+- Jede eigene KI-Routine (z. B. „Börse am Abend“) bekommt ihren eigenen Chat „🔁 Name“.
+- Antworten auf eigene Fragen bleiben im offenen Chat. Die KI sieht trotzdem die automatischen Nachrichten
+  der letzten 6 Stunden, damit Rückfragen dazu funktionieren.
+- Ungelesene Bot-Nachrichten: rote Zahl unten bei „Chat“ und im Verlauf je Chat; ein Chat gilt als gelesen,
+  sobald er sichtbar geöffnet ist. Das kostet eine kleine Abfrage alle 30 Sekunden, und nur bei offener App.
+- Gilt für alle Konten: Admin, kostenlos, Pro und Premium.

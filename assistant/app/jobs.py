@@ -13,6 +13,7 @@ from . import (agent, alarm, errors, brain, coach, improve, smart, kitchen, ligh
 from .integrations import news
 from .integrations.icloud_calendar import format_event
 from .integrations.untis import format_day, school_span
+from .db import topic_for
 from .services import Services
 
 log = logging.getLogger(__name__)
@@ -226,10 +227,36 @@ async def job_cleanup_inactive(svc: Services) -> None:
             log.info("%s inaktive Konten gelöscht", n)
 
 
+JOB_TOPICS = {  # Job -> Themen-Chat für seine Nachrichten
+    "morning": "tagesupdate", "evening": "tagesupdate", "weekly": "planung", "lights_off": "licht",
+    "market": "boerse", "price_alerts": "boerse", "market_report": "boerse", "wishlist": "beobachtet",
+    "event_reminders": "termine", "untis": "termine", "followups": "termine", "watches": "beobachtet",
+    "cards": "lernen", "week_review": "lernen", "billing": "konto", "bus": "unterwegs", "leave": "unterwegs",
+    "self_review": "system", "condense": "system", "error_report": "system", "backup": "system",
+    "inactive": "system", "learn": "system", "health": "system",
+}
+
+
+def in_topic(fn, key: str):
+    """Job so verpacken, dass alles, was er schickt, im Themen-Chat landet (Standard: Mitteilungen)."""
+    async def job(*a, **kw):
+        with topic_for(key):
+            return await fn(*a, **kw)
+    job.__name__ = getattr(fn, "__name__", "job")
+    return job
+
+
 def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     s = svc.settings
     tz = s.tz
     sch = AsyncIOScheduler(timezone=tz)
+    _add = sch.add_job
+
+    def add_job(fn, trigger, id, **kw):  # noqa: A002 - wie bei APScheduler
+        if id != "minute":  # der Minuten-Takt ordnet selbst je Aufgabe zu
+            fn = in_topic(fn, JOB_TOPICS.get(id, "mitteilungen"))
+        return _add(fn, trigger, id=id, **kw)
+    sch.add_job = add_job
     mb, lo = s.t(s.morning_brief_time), s.t(s.lights_off_time)
     common = {"args": [svc], "misfire_grace_time": 300, "coalesce": True, "max_instances": 1}
 
@@ -300,11 +327,14 @@ async def morning_at_alarm(svc: Services, now: datetime) -> None:
 
 async def minute_tick(svc: Services) -> None:
     now = svc.now()
-    for name, fn in (("Küchendienst", kitchen.tick), ("Erinnerungen", reminders.tick), ("Licht", lights.tick),
-                     ("Morgenbrief zur Weckzeit", morning_at_alarm), ("Rückfragen", smart.followup_tick),
-                     ("KI-Routinen", agent.routines_tick), ("Bildschirmzeit", screentime.tick)):
+    for name, fn, key in (("Küchendienst", kitchen.tick, "mitteilungen"), ("Erinnerungen", reminders.tick, "todos"),
+                          ("Licht", lights.tick, "licht"), ("Morgenbrief zur Weckzeit", morning_at_alarm, "tagesupdate"),
+                          ("Rückfragen", smart.followup_tick, "mitteilungen"),
+                          ("KI-Routinen", agent.routines_tick, "mitteilungen"),
+                          ("Bildschirmzeit", screentime.tick, "bildschirm")):
         try:
-            await fn(svc, now)
+            with topic_for(key):
+                await fn(svc, now)
         except Exception:  # noqa: BLE001
             log.exception("%s-Takt fehlgeschlagen", name)
     # Weitere App-Konten: ihre Erinnerungen laufen in ihrem eigenen Tresor
@@ -316,13 +346,17 @@ async def minute_tick(svc: Services) -> None:
             token = CURRENT_USER.set(uid)  # Fehler dieses Kontos tauchen beim Admin unter seinem Namen auf
             try:
                 gsvc, _ = tenants.open(folder)
-                await reminders.tick(gsvc, now)
+                with topic_for("todos"):
+                    await reminders.tick(gsvc, now)
                 from .webapp import birthday_tick
-                await birthday_tick(svc, gsvc, uid, now)
+                with topic_for("mitteilungen"):
+                    await birthday_tick(svc, gsvc, uid, now)
                 from . import pro
-                await pro.tick(svc, gsvc, now)
+                with topic_for("mitteilungen"):
+                    await pro.tick(svc, gsvc, now)
                 if "screen" in enabled(gsvc):
-                    await screentime.tick(gsvc, now)
+                    with topic_for("bildschirm"):
+                        await screentime.tick(gsvc, now)
             except Exception:  # noqa: BLE001
                 log.exception("Erinnerungen eines App-Kontos fehlgeschlagen")
             finally:
