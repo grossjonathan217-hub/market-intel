@@ -346,12 +346,12 @@ body.tier-pro .btn:not(.sec){background:linear-gradient(135deg,#1e3a8a,#3b82f6);
 body.tier-pro nav.tabs{border-top:1px solid rgba(147,197,253,.3)}
 :root[data-theme=light] body.tier-pro{--accent:#1d4ed8;--me:linear-gradient(135deg,#1e40af,#3b82f6)}
 :root[data-theme=light] body.tier-pro::before{background:radial-gradient(120% 45% at 50% 0%,#dbe7ff,transparent 70%)}
-:root[data-theme=light] body.tier-pro .card,body.tier-pro .group{background:var(--card);border-color:rgba(29,78,216,.15);box-shadow:0 10px 24px -18px rgba(29,78,216,.55)}
+:root[data-theme=light] body.tier-pro .card,:root[data-theme=light] body.tier-pro .group{background:var(--card);border-color:rgba(29,78,216,.15);box-shadow:0 10px 24px -18px rgba(29,78,216,.55)}
 :root[data-theme=light] body.tier-pro div.sec{color:#5b7fc0}
 @media (prefers-color-scheme:light){
 :root:not([data-theme=dark]) body.tier-pro{--accent:#1d4ed8;--me:linear-gradient(135deg,#1e40af,#3b82f6)}
 :root:not([data-theme=dark]) body.tier-pro::before{background:radial-gradient(120% 45% at 50% 0%,#dbe7ff,transparent 70%)}
-:root:not([data-theme=dark]) body.tier-pro .card,body.tier-pro .group{background:var(--card);border-color:rgba(29,78,216,.15);box-shadow:0 10px 24px -18px rgba(29,78,216,.55)}
+:root:not([data-theme=dark]) body.tier-pro .card,:root:not([data-theme=dark]) body.tier-pro .group{background:var(--card);border-color:rgba(29,78,216,.15);box-shadow:0 10px 24px -18px rgba(29,78,216,.55)}
 :root:not([data-theme=dark]) body.tier-pro div.sec{color:#5b7fc0}
 }
 .xpro{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:14px 0 6px;padding:15px 16px;border-radius:18px;color:#fff;
@@ -364,6 +364,71 @@ body.tier-pro nav.tabs{border-top:1px solid rgba(147,197,253,.3)}
 .xpro .badge{width:24px;height:24px;font-size:13px;border-radius:6px}
 .xpro .chev{color:#b9d0f5;font-size:20px;position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){body.tier-pro #title::after{animation:none}}
+/* Premium-Design „Onyx & Roségold“ – nur für Konten mit aktivem Premium (body.tier-premium). Tiefschwarz mit Roségold,
+   Titel in Serifenschrift, Symbole in Roségold (gleiche Zeichnungen), Premium-Karte auf Heute. Normale Konten sehen nichts davon. */
+body.tier-premium{--accent:#f2b8a2;--hl:rgba(242,184,162,.26);--me:linear-gradient(160deg,#2e2523,#1d1716);--meText:#fff;background:transparent}
+body.tier-premium::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 38% at 50% 0%,#2a1914,transparent 72%)}
+body.tier-premium header{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.tier-premium header::after{content:"";position:absolute;left:20px;right:20px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#f2b8a2,transparent)}
+body.tier-premium #title{font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-weight:600;letter-spacing:.3px;background:linear-gradient(100deg,#f8d9cc,#fff 30%,#e9a990 60%,#f8d9cc);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rgpearl 9s ease-in-out infinite alternate}
+@keyframes rgpearl{to{background-position:100% 0}}
+body.tier-premium #title::after{content:"Premium";font-family:-apple-system,system-ui,sans-serif;margin-left:10px;vertical-align:8px;font-size:10.5px;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;border-radius:99px;-webkit-text-fill-color:#f2b8a2;color:#f2b8a2;border:1px solid rgba(242,184,162,.55)}
+body.tier-premium .card,body.tier-premium .group{background:linear-gradient(180deg,#151313,#0f0e0e);border:1px solid rgba(242,184,162,.26);box-shadow:inset 0 1px 0 rgba(255,220,205,.06),0 14px 30px -22px rgba(242,184,162,.45)}
+body.tier-premium .cell+.cell::before{border-top-color:rgba(242,184,162,.16)}
+body.tier-premium div.sec{color:#d9a28d;letter-spacing:1.4px;font-size:12px}
+body.tier-premium .brand .logo{filter:sepia(.8) saturate(1.6) hue-rotate(-35deg) brightness(1.15) drop-shadow(0 0 10px rgba(242,184,162,.55))}
+body.tier-premium .btn:not(.sec){background:linear-gradient(135deg,#f4c7b4,#c98a74);color:#2b140c}
+body.tier-premium nav.tabs{border-top:1px solid rgba(242,184,162,.38)}
+body.tier-premium .quota .qt{color:#d9a28d}
+body.tier-premium .msg.user{border:1px solid rgba(242,184,162,.55);box-shadow:0 6px 16px -10px rgba(242,184,162,.6)}
+body.tier-premium .cell [style*="color:var(--accent)"]{color:var(--text)!important}
+body.tier-premium .prem-bar{background:linear-gradient(120deg,#2a1b17,#43291f)!important;border:1px solid rgba(242,184,162,.5)}
+body.tier-premium .prem-bar .muted{color:#e6c1b2!important}
+body.tier-premium .badge:not(.logo){color:#f6c9b6!important;background:radial-gradient(130% 120% at 25% 0%,rgba(246,201,182,.30),transparent 62%),linear-gradient(160deg,#4a2c24,#1f1311)!important;border:1px solid rgba(242,184,162,.42)!important;box-shadow:0 2px 8px rgba(120,60,40,.35)!important}
+body.tier-premium .badge.gl svg{filter:drop-shadow(0 0 4px rgba(246,201,182,.45))}
+body.tier-premium .badge.spark::after{filter:sepia(1) saturate(2.2) hue-rotate(-28deg) brightness(1.15)}
+body.tier-premium .avatar:not([style]){background:linear-gradient(140deg,#d99a83,#8f4a39)!important;color:#fff}
+body.tier-premium .prem-bar .badge:not(.logo){width:34px;height:34px;border-radius:10px;color:#3a1a10!important;border:0!important;overflow:hidden;
+  background:linear-gradient(135deg,#fde8de 0%,#e7a68e 28%,#fbd9cb 48%,#b86b55 72%,#f3c3b0 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 4px rgba(120,50,30,.35),0 4px 14px -2px rgba(242,184,162,.7)!important}
+body.tier-premium .prem-bar .badge:not(.logo) svg{filter:drop-shadow(0 1px 0 rgba(255,235,225,.8));stroke-width:2.2}
+body.tier-premium .prem-bar .badge:not(.logo)::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);animation:rgfacet 4.5s ease-in-out infinite}
+@keyframes rgfacet{0%,65%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+body.tier-premium .prem-bar .badge.spark::after{display:none}
+:root[data-theme=light] body.tier-premium{--accent:#b0614a;--hl:rgba(176,97,74,.22);--me:linear-gradient(160deg,#3a2c28,#241b19)}
+:root[data-theme=light] body.tier-premium::before{background:radial-gradient(120% 38% at 50% 0%,#f8e3da,transparent 72%)}
+:root[data-theme=light] body.tier-premium #title{background-image:linear-gradient(100deg,#7a3b2a,#c67b62 40%,#7a3b2a)}
+:root[data-theme=light] body.tier-premium #title::after{-webkit-text-fill-color:#b0614a;color:#b0614a}
+:root[data-theme=light] body.tier-premium .card,:root[data-theme=light] body.tier-premium .group{background:#fff;border-color:rgba(176,97,74,.24)}
+:root[data-theme=light] body.tier-premium div.sec{color:#b0614a}
+:root[data-theme=light] body.tier-premium .badge:not(.logo){color:#a35a44!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#fff3ee,#f2d6cb)!important;border-color:rgba(176,97,74,.28)!important;box-shadow:0 2px 6px rgba(176,97,74,.15)!important}
+:root[data-theme=light] body.tier-premium .prem-bar .badge:not(.logo){color:#3a1a10!important}
+@media (prefers-color-scheme:light){
+:root:not([data-theme=dark]) body.tier-premium{--accent:#b0614a;--hl:rgba(176,97,74,.22);--me:linear-gradient(160deg,#3a2c28,#241b19)}
+:root:not([data-theme=dark]) body.tier-premium::before{background:radial-gradient(120% 38% at 50% 0%,#f8e3da,transparent 72%)}
+:root:not([data-theme=dark]) body.tier-premium #title{background-image:linear-gradient(100deg,#7a3b2a,#c67b62 40%,#7a3b2a)}
+:root:not([data-theme=dark]) body.tier-premium #title::after{-webkit-text-fill-color:#b0614a;color:#b0614a}
+:root:not([data-theme=dark]) body.tier-premium .card,:root:not([data-theme=dark]) body.tier-premium .group{background:#fff;border-color:rgba(176,97,74,.24)}
+:root:not([data-theme=dark]) body.tier-premium div.sec{color:#b0614a}
+:root:not([data-theme=dark]) body.tier-premium .badge:not(.logo){color:#a35a44!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#fff3ee,#f2d6cb)!important;border-color:rgba(176,97,74,.28)!important;box-shadow:0 2px 6px rgba(176,97,74,.15)!important}
+:root:not([data-theme=dark]) body.tier-premium .prem-bar .badge:not(.logo){color:#3a1a10!important}
+}
+/* Premium-Karte auf „Heute“ */
+.xprem{display:block;width:100%;text-align:left;margin:14px 0 8px;padding:18px 16px 16px;border-radius:22px;position:relative;overflow:hidden;color:#f7e6df;--hl:rgba(242,184,162,.26);
+  background:radial-gradient(90% 70% at 100% 0%,rgba(242,184,162,.28),transparent 60%),linear-gradient(160deg,#241b19,#0e0b0b);border:1px solid rgba(242,184,162,.6);
+  box-shadow:0 20px 44px -26px rgba(242,184,162,.6),inset 0 1px 0 rgba(255,230,220,.1)}
+.xprem::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,220,205,.10) 50%,transparent 60%);animation:rgsheen 8s ease-in-out infinite;pointer-events:none}
+@keyframes rgsheen{0%,75%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.xprem .xh{display:flex;justify-content:space-between;align-items:center}.xprem .xt{font-weight:700;font-size:12px;letter-spacing:2.6px;text-transform:uppercase;color:#f2b8a2}.xprem .xd{font-size:12.5px;opacity:.75}
+.xprem .xg{font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-size:25px;font-weight:600;margin:8px 0 14px}
+.xprem .xstats{display:grid;grid-template-columns:repeat(3,1fr)}
+.xprem .xstats div{padding:4px 8px;text-align:center}.xprem .xstats div+div{border-left:1px solid var(--hl)}
+.xprem .xstats b{display:block;font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:#f2b8a2}.xprem .xstats span{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;opacity:.7}
+.xprem .xc{display:flex;gap:7px;margin-top:14px;padding-top:14px;border-top:1px solid var(--hl);flex-wrap:wrap}
+.xprem .xc span.x{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 10px 3px 3px;border-radius:99px;border:1px solid var(--hl);background:rgba(242,184,162,.08)}
+.xprem .badge{width:22px;height:22px;font-size:12px;border-radius:6px}
+.xprem .xf{margin-top:12px;font-size:11.5px;letter-spacing:.4px;opacity:.7;text-align:center}
+@media (prefers-reduced-motion:reduce){body.tier-premium #title,.xprem::before,body.tier-premium .prem-bar .badge:not(.logo)::before{animation:none}}
 </style>
 </head>
 <body>
@@ -653,7 +718,7 @@ window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e
 
 function showLogin(){
   stopPolling();
-  document.body.classList.remove("tier-pro");
+  document.body.classList.remove("tier-pro", "tier-premium");
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
   $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
@@ -757,7 +822,7 @@ async function renderToday(d, td){
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
-  h += proBar();
+  h += proBar() + premCard(d, td);
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   td = td || {today:[]};
@@ -1575,7 +1640,23 @@ const proItems = (pro) => [...PRO_BASE, ...((pro && pro.extras) || []).map(x => 
 let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
-function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); }
+const premOn = () => isGuest && myPremium && myPremium.active;
+function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); document.body.classList.toggle("tier-premium", !!premOn()); }
+/* Premium-Design „Onyx & Roségold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
+let myName = "";
+function premCard(d, td){
+  if (!premOn()) return "";
+  const P = myPremium, hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";
+  const iso = new Date().toLocaleDateString("sv-SE"), day = (d.days || []).find(x => x.date === iso || x.label === "Heute");
+  const nT = day ? (day.events || []).length : 0, nO = ((td && td.today) || []).filter(t => !t.done).length;
+  const bis = P.until ? esc(dateDE(P.until, {day:"numeric", month:"long"})) : "";
+  const chips = [["⏳","teal","Routinen"],["🧠","indigo","Aufträge"],["📈","blue","Beobachten"],["📨","yellow","Morgenbrief"]]
+    .map(([e,c,n]) => `<span class="x"><span class="badge b-${c}">${e}</span>${n}</span>`).join("");
+  return `<button class="xprem" onclick="premiumSheet()"><div class="xh"><span class="xt">${P.trial ? "Premium-Test" : "Premium aktiv"}</span><span class="xd">${bis ? `bis ${bis}` : ""}</span></div>
+    <div class="xg">${gruss}${myName ? `, ${esc(myName)}` : ""}</div>
+    <div class="xstats"><div><b>${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></div><div><b>${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></div><div><b>${d.alarm ? esc(d.alarm.time) : "–"}</b><span>Wecker</span></div></div>
+    <div class="xc">${chips}</div><div class="xf">${P.cancelled ? `Gekündigt · aktiv bis ${bis}` : "Alles freigeschaltet · kein Limit · Vorrang-Support"}</div></button>`;
+}
 const PRO_CHIPS = {routinen:["⏳","teal","Routinen"], hintergrund:["🧠","indigo","Aufträge"], beobachten:["📈","blue","Beobachten"], morgenbrief:["📨","yellow","Morgenbrief"]};
 function proBar(){
   if (!proOnly()) return "";
@@ -2184,7 +2265,7 @@ window.logout = async () => { await post("/app/api/logout"); localStorage.remove
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; setHint(me); applyTier();
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); applyTier();
     const A = me.age || {};
     if (isGuest && A.birth_missing){ showBirth(); return; }
     if (isGuest && A.needs_parent){ showParentWait(); return; }
