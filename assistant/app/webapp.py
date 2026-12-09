@@ -607,6 +607,10 @@ def admin_overview(root: Services) -> dict:
 PENDING_MAX = 30          # so viele offene Anfragen gleichzeitig (Schutz vor Spam)
 PENDING = "wartet"
 REJECTED_KEY = "app_rejected"
+# Gesperrte Premium-Konten (nicht bezahlt) dürfen nur noch das hier: Status sehen, abmelden, Zahlung anfragen,
+# eigene Daten herunterladen und das Konto löschen.
+LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/premium/request", "/app/api/account/delete",
+                "/app/api/account/export", "/app/api/account"}
 
 
 def pending_users(root: Services) -> list[dict]:
@@ -692,6 +696,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return uid, root, root_assistant
         svc, assistant = tenants.get(uid)
         ensure(svc)
+        from .tenants import LOCK_MSG, premium_locked
+        if request.url.path not in LOCK_ALLOWED and premium_locked(root, svc):
+            raise HTTPException(402, LOCK_MSG)
         return uid, svc, assistant
 
     def owner_only(svc: Services) -> None:
@@ -1341,10 +1348,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         st = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
         if svc.guest:
             st = {**st, "tab3": "todos", "notify_via": "app"}
-        from .tenants import enabled, folder_of_svc, premium_info, usage
+        from .tenants import enabled, folder_of_svc, premium_info, premium_locked, usage
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
+                "locked": svc.guest and premium_locked(root, svc),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
                 "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
@@ -1437,6 +1445,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             mime, name = up.content_type or "application/octet-stream", up.filename or "datei"
             if len(data) > 19_000_000:
                 raise HTTPException(413, "Datei zu groß (max. ca. 19 MB)")
+        from .tenants import LOCK_MSG, premium_locked
+        if tenants is not None and premium_locked(root, svc):
+            return {"reply": LOCK_MSG, "buttons": [], "locked": True}
         if tenants is not None and not tenants.allow_message(svc):
             u = tenants.usage(svc)
             reply = (f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "

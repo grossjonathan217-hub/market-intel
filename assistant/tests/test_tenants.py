@@ -540,3 +540,29 @@ def test_premium_trial_once_per_email(svc, settings):
     g2 = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "t@example.org", "Tim")
     r = g2.post("/app/api/premium/trial")
     assert r.status_code == 409 and "schon genutzt" in r.json()["detail"]
+
+
+def test_premium_without_payment_is_locked_everywhere(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "l@example.org", "Lia")
+    g.post("/app/api/usage", json={"usage": "premium"})               # Test läuft: alles offen
+    assert not g.get("/app/api/me").json()["locked"]
+    assert g.get("/app/api/todos").status_code == 200
+    folder = svc.tenants.guest_folders()[0]
+    allp = svc.store.get("premium_accounts")
+    allp[folder]["until"] = "2000-01-01"                                   # Test vorbei, nicht bezahlt
+    svc.store.set("premium_accounts", allp)
+    me = g.get("/app/api/me").json()
+    assert me["locked"]
+    for path in ("/app/api/todos", "/app/api/today", "/app/api/messages", "/app/api/setup"):
+        r = g.get(path)
+        assert r.status_code == 402 and "Zahlungsbestätigung" in r.json()["detail"], path
+    r = g.post("/app/api/chat", data={"text": "Hallo"})
+    assert r.status_code == 402
+    gsvc, _ = svc.tenants.open(folder)
+    assert not svc.tenants.allow_message(gsvc)                             # auch Kurzbefehle/Siri
+    assert g.post("/app/api/premium/request").json()["ok"]                # Zahlungsinfos anfordern geht
+    uid = owner.get("/app/api/admin").json()["premium_requests"][0]["id"]
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})   # bezahlt
+    assert not g.get("/app/api/me").json()["locked"]
+    assert g.get("/app/api/todos").status_code == 200

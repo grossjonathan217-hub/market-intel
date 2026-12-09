@@ -717,6 +717,9 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             except (UnicodeEncodeError, UnicodeDecodeError):
                 text = raw
         if asvc.guest and not svc.tenants.allow_message(asvc):
+            from .tenants import LOCK_MSG, premium_locked
+            if premium_locked(svc, asvc):
+                return LOCK_MSG
             return "Für heute ist dein Nachrichten-Limit erreicht – morgen geht's weiter."
         return await asst.ask(text)
 

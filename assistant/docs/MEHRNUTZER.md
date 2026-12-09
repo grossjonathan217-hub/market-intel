@@ -226,3 +226,11 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   tippt der Nutzer auf „Weiter nutzen“ – das ist die Anfrage an den Admin.
 - Gratis-Nutzer sehen unter Einstellungen direkt unter dem Profil eine
   Werbekarte für Premium.
+- **Premium ohne Zahlung ist gesperrt:** Wer bei der Auswahl Premium genommen
+  hat und nach dem Test (oder ohne Test) nicht bezahlt hat, sieht nur noch
+  „Warte auf Zahlungsbestätigung zum Freischalten“. Chat, Kurzbefehle/Siri und
+  alle Einstellungen sind gesperrt (Server antwortet 402); erlaubt bleiben nur
+  Status, Abmelden, Zahlungsinfos anfordern, Daten herunterladen und Konto
+  löschen. Nach der Freischaltung durch den Admin geht es automatisch weiter.
+  Wer eine kostenlose Nutzung gewählt und Premium nur getestet hat, fällt nach
+  dem Test einfach auf seine kostenlose Nutzung zurück.

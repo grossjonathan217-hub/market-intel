@@ -108,6 +108,15 @@ def is_premium(root, svc) -> bool:
     return bool(getattr(svc, "guest", False)) and premium_info(root, folder_of_svc(svc))["active"]
 
 
+LOCK_MSG = "⏳ Warte auf Zahlungsbestätigung zum Freischalten."
+
+
+def premium_locked(root, svc) -> bool:
+    """Premium gewählt, aber (nach dem Test) nicht bezahlt: das Konto ist gesperrt, bis der Admin freischaltet."""
+    return (root is not None and bool(getattr(svc, "guest", False)) and usage(svc) == "premium"
+            and not is_premium(root, svc))
+
+
 def hidden_features(root, svc) -> set:
     if is_premium(root, svc):
         return set()
@@ -304,6 +313,8 @@ class Tenants:
         """Tageslimit für KI-Nachrichten eines Gastkontos (der Besitzer und Premium haben keins)."""
         if not svc.guest:
             return True
+        if premium_locked(self.root, svc):
+            return False
         u = self.usage(svc)
         if u.get("unlimited"):
             svc.store.set("daily_msgs", {svc.now().date().isoformat(): u["used"] + 1})

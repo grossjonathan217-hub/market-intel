@@ -433,6 +433,7 @@ async function api(path, opts={}){
   if (r.status === 401){ showLogin(); throw new Error("login"); }
   let data = null; try { data = await r.json(); } catch(_) {}
   if (r.status === 403 && data && /Freigabe/.test(data.detail || "")){ showPending(); throw new Error("pending"); }
+  if (r.status === 402){ showLocked(); throw new Error("locked"); }
   if (r.status >= 500 && r.headers.get("X-Offline") !== "1") throw new Error("Es gab einen Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.");
   if (!r.ok) throw new Error((data && data.detail) || ("Fehler " + r.status));
   return data;
@@ -1126,6 +1127,35 @@ const FEATURES = [
  ["🎨","purple","Dateien & Kreatives",["PDFs, PowerPoints, Mindmaps und Diagramme erstellen","Bilder erzeugen","Fotos, PDFs und Dokumente lesen und erklären","Rechnen"]],
  ["🤖","gray","Automatisierung & Gedächtnis",["Tägliche Berichte zu festen Uhrzeiten","Merkt sich, was du ihm über dich erzählst","Längere Recherchen im Hintergrund","Siri: „Hey Siri, Assistent“"]],
 ];
+/* Premium gewählt, aber nicht bezahlt: alles gesperrt, bis der Admin die Zahlung bestätigt */
+let lockTimer = null;
+async function showLocked(me){
+  if (document.querySelector(".lock-bg")) return;
+  if (!me){ try { me = await api("/app/api/me"); } catch(_){ return; } }
+  const P = me.premium || {}; myPremium = P;
+  $("#tabs").classList.add("hidden");
+  const bg = document.createElement("div"); bg.className = "usage-bg lock-bg";
+  const draw = (requested) => { bg.innerHTML = `<div class="usage" style="text-align:center">
+    <div style="margin-top:30px"><i data-g="⏳" class="hero-ig"></i></div>
+    <h2 style="margin:14px 0 6px">Warte auf Zahlungsbestätigung zum Freischalten</h2>
+    <p class="muted" style="margin:0 0 16px">${P.trial_used?"Dein kostenloser Premium-Test ist vorbei.":"Du hast Premium gewählt."} Sobald deine Zahlung bestätigt ist, geht es hier automatisch weiter – mit allen Funktionen und ohne Tageslimit.</p>
+    ${premiumCard(false, "")}
+    ${requested?`<div class="tip" style="text-align:left"><i data-g="ok"></i> Deine Anfrage ist angekommen. Du bekommst die Zahlungsinfos.</div>`
+      :`<button class="btn full" id="lock-ask" style="margin-top:6px">Zahlungsinfos anfordern</button>`}
+    <p class="foot">Chat und Einstellungen sind bis dahin gesperrt. Deine Daten bleiben gespeichert.</p>
+    <button type="button" class="linkbtn" id="lock-out">Abmelden</button>
+    <button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>`;
+    const ask = bg.querySelector("#lock-ask");
+    if (ask) ask.onclick = async () => { ask.disabled = true; try { await post("/app/api/premium/request"); draw(true); } catch(e){ toast(e.message); ask.disabled = false; } };
+    bg.querySelector("#lock-out").onclick = async () => { clearInterval(lockTimer); await fetch("/app/api/logout", {method:"POST"}); bg.remove(); showLogin(); };
+    bg.querySelector("#lock-del").onclick = async () => { const pw = prompt("Konto und alle Daten endgültig löschen? Zur Bestätigung dein Passwort eingeben:"); if (!pw) return;
+      try { await post("/app/api/account/delete", {password: pw}); clearInterval(lockTimer); localStorage.removeItem("ypa-seen"); bg.remove(); showLogin(); toast("Konto gelöscht"); } catch(e){ toast(e.message); } };
+  };
+  draw(!!P.requested); document.body.appendChild(bg);
+  clearInterval(lockTimer);
+  lockTimer = setInterval(async () => { try { const m = await (await fetch("/app/api/me", {credentials:"same-origin"})).json();
+    if (m && !m.locked){ clearInterval(lockTimer); bg.remove(); start(); } } catch(_){} }, 20000);
+}
 /* Nutzung: nach der Registrierung einmal wählen, danach fest mit dem Konto verknüpft */
 let myUsage = null, myPremium = null;
 const PREMIUM_PRICE = "50 € einmalig + 20 € / Monat";
@@ -1144,7 +1174,7 @@ const USAGES = {
 const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt premium-opt${sel?" on":""}" ${onclick?`onclick="${onclick}"`:""}>
   <span class="ribbon">Empfohlen</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow" style="text-align:left"><b class="prem-name">Premium</b><div class="small muted">Alles drin – ohne Tageslimit.</div></div>${onclick?`<span class="radio${sel?" on":""}"></span>`:""}</div>
-  <div class="prem-price">${PREMIUM_PRICE}<span class="prem-trial">${TRIAL_TXT}</span></div>
+  <div class="prem-price">${PREMIUM_PRICE}${myPremium&&myPremium.trial_used?"":`<span class="prem-trial">${TRIAL_TXT}</span>`}</div>
   <ul class="prem-list">${PREMIUM_ITEMS.map(x=>`<li>${x}</li>`).join("")}</ul></button>`;
 function showUsage(){
   let sel = null;
@@ -1584,6 +1614,7 @@ async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} 
 async function start(){
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null;
     if (isGuest && !myUsage){ showUsage(); return; }
+    if (me.locked){ showLocked(me); return; }
     myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
