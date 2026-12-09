@@ -364,7 +364,7 @@ body.tier-pro nav.tabs{border-top:1px solid rgba(147,197,253,.3)}
 .xpro .badge{width:24px;height:24px;font-size:13px;border-radius:6px}
 .xpro .chev{color:#b9d0f5;font-size:20px;position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){body.tier-pro #title::after{animation:none}}
-/* Premium-Design „Onyx & Roségold“ – nur für Konten mit aktivem Premium (body.tier-premium). Tiefschwarz mit Roségold,
+/* Premium-Design (Aufbau; Farben siehe „Smaragd & Gold“ weiter unten) – nur für Konten mit aktivem Premium (body.tier-premium). Tiefschwarz mit Roségold,
    Titel in Serifenschrift, Symbole in Roségold (gleiche Zeichnungen), Premium-Karte auf Heute. Normale Konten sehen nichts davon. */
 body.tier-premium{--accent:#f2b8a2;--hl:rgba(242,184,162,.26);--me:linear-gradient(160deg,#2e2523,#1d1716);--meText:#fff;background:transparent}
 body.tier-premium::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 38% at 50% 0%,#2a1914,transparent 72%)}
@@ -429,6 +429,49 @@ body.tier-premium .prem-bar .badge.spark::after{display:none}
 .xprem .badge{width:22px;height:22px;font-size:12px;border-radius:6px}
 .xprem .xf{margin-top:12px;font-size:11.5px;letter-spacing:.4px;opacity:.7;text-align:center}
 @media (prefers-reduced-motion:reduce){body.tier-premium #title,.xprem::before,body.tier-premium .prem-bar .badge:not(.logo)::before{animation:none}}
+/* Premium-Farben „Smaragd & Gold“ (ersetzt Roségold): Smaragdgrün als Hauptfarbe, Gold als zweite Farbe – gleicher Aufbau wie oben */
+body.tier-premium{--accent:#e3c27a;--hl:rgba(52,211,153,.24);--me:linear-gradient(160deg,#0f3a30,#08241e)}
+body.tier-premium::before{background:radial-gradient(120% 38% at 50% 0%,#0b3b2f,transparent 72%)}
+body.tier-premium header::after{background:linear-gradient(90deg,transparent,#34d399 30%,#e3c27a 50%,#34d399 70%,transparent)}
+body.tier-premium #title{background:linear-gradient(100deg,#d9b25f,#fff3cf 30%,#e3c27a 60%,#c9973f);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+body.tier-premium #title::after{-webkit-text-fill-color:#e3c27a;color:#e3c27a;border-color:rgba(227,194,122,.6)}
+body.tier-premium .card,body.tier-premium .group{background:linear-gradient(180deg,#0e1c18,#0a1411);border-color:rgba(52,211,153,.22);box-shadow:inset 0 1px 0 rgba(200,255,230,.05),0 14px 30px -22px rgba(16,185,129,.5)}
+body.tier-premium .cell+.cell::before{border-top-color:rgba(52,211,153,.14)}
+body.tier-premium div.sec{color:#d4b56c}
+body.tier-premium .brand .logo{filter:hue-rotate(-60deg) saturate(1.2) drop-shadow(0 0 10px rgba(52,211,153,.6))}
+body.tier-premium .btn:not(.sec){background:linear-gradient(135deg,#f6dc93,#c8963a);color:#1d1405}
+body.tier-premium nav.tabs{border-top-color:rgba(52,211,153,.35)}
+body.tier-premium .quota .qt{color:#d4b56c}
+body.tier-premium .msg.user{border-color:rgba(227,194,122,.55);box-shadow:0 6px 16px -10px rgba(52,211,153,.6)}
+body.tier-premium .prem-bar{background:linear-gradient(120deg,#073a2e,#0d5240)!important;border-color:rgba(227,194,122,.5)}
+body.tier-premium .prem-bar .muted{color:#d8c79a!important}
+body.tier-premium .badge:not(.logo){color:#7ff0c4!important;background:radial-gradient(130% 120% at 25% 0%,rgba(52,211,153,.30),transparent 62%),linear-gradient(160deg,#0f4536,#071e18)!important;border-color:rgba(52,211,153,.42)!important;box-shadow:0 2px 8px rgba(6,60,45,.45)!important}
+body.tier-premium .badge.gl svg{filter:drop-shadow(0 0 4px rgba(127,240,196,.45))}
+body.tier-premium .badge.spark::after{filter:sepia(1) saturate(2.4) hue-rotate(5deg) brightness(1.2)}
+body.tier-premium .avatar:not([style]){background:linear-gradient(140deg,#2f9e7a,#0b4d3b)!important}
+body.tier-premium .prem-bar .badge:not(.logo){color:#3a2a08!important;background:linear-gradient(135deg,#fff3cf 0%,#e3c27a 28%,#fbe9b8 48%,#b8862f 72%,#f0d48e 100%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 4px rgba(110,80,20,.35),0 4px 14px -2px rgba(227,194,122,.7)!important}
+.xprem{--hl:rgba(227,194,122,.28);color:#eef7f2;border-color:rgba(227,194,122,.6);background:radial-gradient(90% 70% at 100% 0%,rgba(52,211,153,.25),transparent 60%),linear-gradient(160deg,#0d4a3b,#062a22);box-shadow:0 20px 44px -26px rgba(16,185,129,.7),inset 0 1px 0 rgba(255,245,215,.1)}
+.xprem::before{background:linear-gradient(115deg,transparent 40%,rgba(255,240,200,.10) 50%,transparent 60%)}
+.xprem .xt,.xprem .xstats b{color:#e8c97f}
+.xprem .xc span.x{background:rgba(52,211,153,.10)}
+:root[data-theme=light] body.tier-premium{--accent:#0f6b55;--hl:rgba(15,107,85,.2);--me:linear-gradient(160deg,#0f4a3b,#082c23)}
+:root[data-theme=light] body.tier-premium::before{background:radial-gradient(120% 38% at 50% 0%,#d9efe5,transparent 72%)}
+:root[data-theme=light] body.tier-premium #title{background-image:linear-gradient(100deg,#0b4d3b,#1f7a5f 40%,#0b4d3b)}
+:root[data-theme=light] body.tier-premium #title::after{-webkit-text-fill-color:#9a7322;color:#9a7322;border-color:rgba(154,115,34,.5)}
+:root[data-theme=light] body.tier-premium .card,:root[data-theme=light] body.tier-premium .group{background:#fff;border-color:rgba(15,107,85,.2)}
+:root[data-theme=light] body.tier-premium div.sec{color:#9a7322}
+:root[data-theme=light] body.tier-premium .badge:not(.logo){color:#0f6b55!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#eefaf4,#cfeee0)!important;border-color:rgba(15,107,85,.25)!important;box-shadow:0 2px 6px rgba(15,107,85,.15)!important}
+:root[data-theme=light] body.tier-premium .prem-bar .badge:not(.logo){color:#3a2a08!important;background:linear-gradient(135deg,#fff3cf 0%,#e3c27a 28%,#fbe9b8 48%,#b8862f 72%,#f0d48e 100%)!important;border:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 4px rgba(110,80,20,.35),0 4px 14px -2px rgba(227,194,122,.7)!important}
+@media (prefers-color-scheme:light){
+:root:not([data-theme=dark]) body.tier-premium{--accent:#0f6b55;--hl:rgba(15,107,85,.2);--me:linear-gradient(160deg,#0f4a3b,#082c23)}
+:root:not([data-theme=dark]) body.tier-premium::before{background:radial-gradient(120% 38% at 50% 0%,#d9efe5,transparent 72%)}
+:root:not([data-theme=dark]) body.tier-premium #title{background-image:linear-gradient(100deg,#0b4d3b,#1f7a5f 40%,#0b4d3b)}
+:root:not([data-theme=dark]) body.tier-premium #title::after{-webkit-text-fill-color:#9a7322;color:#9a7322;border-color:rgba(154,115,34,.5)}
+:root:not([data-theme=dark]) body.tier-premium .card,:root:not([data-theme=dark]) body.tier-premium .group{background:#fff;border-color:rgba(15,107,85,.2)}
+:root:not([data-theme=dark]) body.tier-premium div.sec{color:#9a7322}
+:root:not([data-theme=dark]) body.tier-premium .badge:not(.logo){color:#0f6b55!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#eefaf4,#cfeee0)!important;border-color:rgba(15,107,85,.25)!important;box-shadow:0 2px 6px rgba(15,107,85,.15)!important}
+:root:not([data-theme=dark]) body.tier-premium .prem-bar .badge:not(.logo){color:#3a2a08!important;background:linear-gradient(135deg,#fff3cf 0%,#e3c27a 28%,#fbe9b8 48%,#b8862f 72%,#f0d48e 100%)!important;border:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 4px rgba(110,80,20,.35),0 4px 14px -2px rgba(227,194,122,.7)!important}
+}
 </style>
 </head>
 <body>
@@ -1642,7 +1685,7 @@ let myPro = null;
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
 const premOn = () => isGuest && myPremium && myPremium.active;
 function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); document.body.classList.toggle("tier-premium", !!premOn()); }
-/* Premium-Design „Onyx & Roségold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
+/* Premium-Design „Smaragd & Gold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
 function premCard(d, td){
   if (!premOn()) return "";
