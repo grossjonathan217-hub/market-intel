@@ -11,8 +11,56 @@ PROVIDER = {"name": "Max Muster", "address": "Musterweg 1\n12345 Musterstadt", "
 class FakePayPal:
     def __init__(self):
         self.subs, self.cancelled, self.plans = {}, [], 0
+        self.setups, self.tokens, self.declined, self.charges, self.voided, self.refunds, self.deleted = \
+            {}, {}, set(), [], [], [], []
 
-    async def call(self, root, method, path, json=None, creds=None):
+    async def vault(self, method, path, json, rid):
+        import itertools
+        n = next(self._ids) if hasattr(self, "_ids") else None
+        if n is None:
+            self._ids = itertools.count(1)
+            n = next(self._ids)
+        if path == "/v3/vault/setup-tokens":
+            sid = f"SETUP{n}"
+            self.setups[sid] = json["payment_source"]
+            return {"id": sid}
+        if path == "/v3/vault/payment-tokens":
+            sid = json["payment_source"]["token"]["id"]
+            src = self.setups[sid]
+            tid = f"TOK{n}"
+            if "card" in src:
+                card = self.next_card if hasattr(self, "next_card") else {"brand": "VISA", "last_digits": "4242",
+                                                                         "expiry": "2030-05"}
+                self.tokens[tid] = "card"
+                return {"id": tid, "customer": {"id": "CUST1"}, "payment_source": {"card": card}}
+            self.tokens[tid] = "paypal"
+            return {"id": tid, "customer": {"id": "CUST1"}, "payment_source": {"paypal": {"email_address": "kunde@example.org"}}}
+        if method == "DELETE" and path.startswith("/v3/vault/payment-tokens/"):
+            self.deleted.append(path.rsplit("/", 1)[1])
+            return {}
+        if path == "/v2/checkout/orders":
+            src = json["payment_source"]
+            tid = (src.get("card") or src.get("paypal"))["vault_id"]
+            if tid in self.declined:
+                raise paypal.PayPalDeclined("abgelehnt")
+            amt = json["purchase_units"][0]["amount"]["value"]
+            if json["intent"] == "AUTHORIZE":
+                return {"id": f"O{n}", "status": "COMPLETED", "purchase_units": [{"payments": {"authorizations": [
+                    {"id": f"AUTH{n}", "status": "CREATED"}]}}]}
+            self.charges.append((tid, amt, rid))
+            return {"id": f"O{n}", "status": "COMPLETED", "purchase_units": [{"payments": {"captures": [
+                {"id": f"CAP{n}", "status": "COMPLETED"}]}}]}
+        if path.endswith("/void"):
+            self.voided.append(path)
+            return {}
+        if path.startswith("/v2/payments/captures/"):
+            self.refunds.append((path.split("/")[4], json["amount"]["value"]))
+            return {"status": "COMPLETED"}
+        return None
+
+    async def call(self, root, method, path, json=None, creds=None, rid=None):
+        if path.startswith(("/v3/", "/v2/")):
+            return await self.vault(method, path, json, rid)
         if path == "/v1/catalogs/products":
             return {"id": "PROD-1"}
         if path == "/v1/billing/plans":
@@ -288,14 +336,14 @@ def test_admin_refund(svc, settings, pp):
     refunds = []
     orig = pp.call
 
-    async def call(root, method, path, json=None, creds=None):
+    async def call(root, method, path, json=None, creds=None, rid=None):
         if "/transactions" in path:
             return {"transactions": [{"id": "TX1", "status": "COMPLETED", "time": "2026-12-01T10:00:00Z",
                                       "amount_with_breakdown": {"gross_amount": {"value": "70.00"}}}]}
         if path.startswith("/v1/payments/sale/"):
             refunds.append((path.split("/")[4], json["amount"]["total"]))
             return {"state": "completed"}
-        return await orig(root, method, path, json, creds)
+        return await orig(root, method, path, json, creds, rid)
     paypal._call = call
     info = owner.get(f"/app/api/admin/refund/{uid}").json()
     assert info["in_withdrawal"] and info["suggest"] == 70.0                # am selben Tag: alles zurück
@@ -327,3 +375,108 @@ def test_telegram_notes_without_names(svc, settings, pp):
     g.post("/app/api/usage", json={"usage": "premium"})
     g.post("/app/api/premium/request")
     assert not any("Theodora" in m["text"] for m in sent)
+
+
+
+def _add_method(g, kind="paypal"):
+    sid = g.post("/app/api/pay/methods/setup", json={"type": kind}).json()["id"]
+    r = g.post("/app/api/pay/methods/save", json={"setup_token": sid})
+    return r
+
+
+def test_payment_methods_saved_and_checked(svc, settings, pp):
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "m@example.org", "Mo")
+    r = _add_method(g, "paypal")
+    assert r.status_code == 200 and r.json()["method"]["ok"] is True          # 1 € reserviert + freigegeben
+    assert r.json()["method"]["label"].startswith("PayPal · ku•••@")
+    assert len(pp.voided) == 1 and not pp.charges                              # nichts abgebucht
+    r = _add_method(g, "card")
+    m = r.json()["method"]
+    assert m["ok"] and m["label"] == "Visa •••• 4242 · 05/30" and not m["default"]
+    pp.next_card = {"brand": "AMEX", "last_digits": "0005", "expiry": "2030-01"}
+    r = _add_method(g, "card")
+    assert r.status_code == 400 and "Visa" in r.json()["detail"]               # nur Visa/Mastercard
+    ms = g.get("/app/api/pay/methods").json()["methods"]
+    assert [x["ok"] for x in ms] == [True, True]
+    card = ms[1]["id"]
+    pp.declined.add(card)
+    r = g.post("/app/api/pay/methods/check", json={"id": card})
+    assert r.json()["method"]["ok"] is False                                   # nicht belastbar
+    assert g.post("/app/api/pay/methods/default", json={"id": card}).status_code == 200
+    assert g.post("/app/api/pay/methods/delete", json={"id": card}).status_code == 200
+    assert card in pp.deleted
+    # Minderjährige können keine Zahlungsmittel hinterlegen
+    from tests.test_payments import _reg
+    y = svc.now().year
+    t, _ = _reg(owner.app, "t17@example.org", "Teo", f"{y - 17}-01-01", owner.post("/app/api/invite").json()["code"])
+    assert t.post("/app/api/pay/methods/setup", json={"type": "paypal"}).status_code == 403
+
+
+def test_buy_with_saved_method_and_monthly_billing(svc, settings, pp):
+    import asyncio as _a
+    from datetime import date, timedelta
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b2@example.org", "Bea")
+    uid = g.get("/app/api/me").json()["user_id"]
+    folder = svc.tenants.folder_of(uid)
+    mid = _add_method(g, "card").json()["method"]["id"]
+    assert g.post("/app/api/pay/buy", json={"method_id": mid}).status_code == 400   # erst zustimmen
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    r = g.post("/app/api/pay/buy", json={"method_id": mid})
+    assert r.status_code == 200 and r.json()["premium"]["active"]
+    assert pp.charges[-1][1] == "70.00"
+    assert g.post("/app/api/pay/buy", json={"method_id": mid}).status_code == 409  # nicht doppelt
+    me = g.get("/app/api/me").json()
+    assert me["sub"]["billing"] == "vault" and me["sub"]["number"].startswith("YPA-")
+    # Monatsabbuchung am Fälligkeitstag
+    allp = svc.store.get("premium_accounts")
+    today = svc.now().date()
+    allp[folder]["until"] = today.isoformat()
+    svc.store.set("premium_accounts", allp)
+    assert _a.run(svc.run_billing()) == {"ok": 1}
+    assert pp.charges[-1][1] == "20.00"
+    assert svc.store.get("premium_accounts")[folder]["until"] > today.isoformat()
+    assert _a.run(svc.run_billing()) == {}                                      # einmal pro Tag
+    # nächste Fälligkeit, Karte abgelehnt: Premium pausiert, Hinweis, nicht belastbar
+    allp = svc.store.get("premium_accounts")
+    allp[folder].update(until=(today - timedelta(days=1)).isoformat(), last_try=None)
+    svc.store.set("premium_accounts", allp)
+    pp.declined.add(mid)
+    assert _a.run(svc.run_billing()) == {"declined": 1}
+    me = g.get("/app/api/me").json()
+    assert not me["premium"]["active"] and me["sub"]["failed"]
+    assert g.get("/app/api/pay/methods").json()["methods"][0]["ok"] is False
+    msgs = " ".join(m["text"] for m in g.get("/app/api/messages").json()["messages"])
+    assert "nicht belastbar" in msgs
+    # das einzige Zahlungsmittel bei laufendem Abo nicht entfernbar
+    assert g.post("/app/api/pay/methods/delete", json={"id": mid}).status_code == 409
+    # neues Zahlungsmittel: sofort erneut abgebucht, Premium wieder aktiv
+    _add_method(g, "paypal")
+    g.post("/app/api/pay/methods/default", json={"id": g.get("/app/api/pay/methods").json()["methods"][1]["id"]})
+    r = g.post("/app/api/pay/methods/check", json={"id": g.get("/app/api/pay/methods").json()["methods"][1]["id"]})
+    assert g.get("/app/api/me").json()["premium"]["active"]
+    assert date.fromisoformat(svc.store.get("premium_accounts")[folder]["until"]) > today
+    # Erstattung nimmt die Abbuchungen der App
+    r = owner.post("/app/api/admin/refund", json={"id": uid, "amount": "75"})
+    assert r.status_code == 200 and [x[1] for x in pp.refunds] == ["20.00", "20.00", "35.00"]   # neueste zuerst
+
+
+def test_billing_gives_up_after_three_failed_days(svc, settings, pp):
+    import asyncio as _a
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "f3@example.org", "Fia")
+    folder = svc.tenants.folder_of(g.get("/app/api/me").json()["user_id"])
+    mid = _add_method(g, "paypal").json()["method"]["id"]
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    g.post("/app/api/pay/buy", json={"method_id": mid})
+    pp.declined.add(mid)
+    for _ in range(3):
+        allp = svc.store.get("premium_accounts")
+        allp[folder].update(until="2000-01-01", last_try=None)
+        svc.store.set("premium_accounts", allp)
+        _a.run(svc.run_billing())
+    assert svc.store.get("premium_accounts")[folder]["cancelled"]

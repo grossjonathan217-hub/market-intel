@@ -277,3 +277,17 @@ Die Karte bleibt bei Google; die App sieht sie nie. Zurückschalten auf kostenlo
 - **Inaktive Konten:** nach 11 Monaten Hinweis, nach 12 Monaten automatische Löschung (Premium-Konten ausgenommen).
 - **Rechtliches** in den Einstellungen und auf der Anmeldeseite: Impressum, Datenschutz, AGB, Widerruf, Kündigen.
 - KI-Hinweis unter dem Chat-Eingabefeld; keine fremden Marken-Logos mehr; Telegram-Meldungen ohne Namen.
+
+## Zahlungsmittel und eigene Abbuchung (ersetzt das PayPal-Abo für neue Käufe)
+
+- **Konto → Zahlungsmittel** (nur Nutzerkonten ab 18): PayPal-Konto oder Visa/Mastercard hinterlegen
+  (PayPal Vault). Die App speichert nur Token, Marke, letzte 4 Ziffern, Ablauf bzw. PayPal-E-Mail.
+- **Belastbarkeit:** beim Hinterlegen und per „Jetzt prüfen“ wird 1 € reserviert und sofort freigegeben.
+  Anzeige „belastbar ✓“ / „nicht belastbar“ (auch nach einer abgelehnten Abbuchung oder abgelaufener Karte).
+- **Kauf:** Zustimmungen → Zahlungsmittel wählen → „Zahlungspflichtig abonnieren“ → 70 € sofort, Vertragsnummer
+  `YPA-…`. Danach bucht die App täglich um 6:15 fällige 20 € vom Standard-Zahlungsmittel ab.
+- **Abgelehnt:** Premium pausiert, Nachricht + Push an den Kunden, Zahlungsmittel „nicht belastbar“. Neues
+  Zahlungsmittel → sofort neuer Versuch. Nach 3 Fehlversuchen endet das Abo.
+- **Kündigen** stoppt die Abbuchungen; **Erstattung** im Admin erstattet die Abbuchungen über PayPal.
+- Für Karten muss beim PayPal-Geschäftskonto die Kartenzahlung („Advanced Credit and Debit Card Payments“) und
+  das Speichern von Zahlungsmitteln („Vault“) freigeschaltet sein (in der Sandbox meist schon aktiv).

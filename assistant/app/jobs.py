@@ -208,6 +208,15 @@ async def job_backup(svc: Services) -> None:
     log.info("Datenbank gesichert: %s", dest)
 
 
+async def job_billing(svc: Services) -> None:
+    """Fällige Premium-Monatsbeiträge vom hinterlegten Zahlungsmittel abbuchen."""
+    fn = getattr(svc, "run_billing", None)
+    if fn is not None:
+        r = await fn()
+        if r:
+            log.info("Abbuchungen: %s", r)
+
+
 async def job_cleanup_inactive(svc: Services) -> None:
     """Konten, die 12 Monate nicht genutzt wurden: 30 Tage vorher warnen, dann löschen (Datenschutz)."""
     fn = getattr(svc, "cleanup_inactive", None)
@@ -253,6 +262,7 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     sch.add_job(smart.job_event_followups, CronTrigger(hour=18, minute=30, timezone=tz), id="followups", **common)
     sch.add_job(errors.job_report, CronTrigger(minute="*/5", timezone=tz), id="error_report", **common)
     sch.add_job(job_backup, CronTrigger(hour=3, minute=40, timezone=tz), id="backup", **common)
+    sch.add_job(job_billing, CronTrigger(hour=6, minute=15, timezone=tz), id="billing", **common)
     sch.add_job(job_cleanup_inactive, CronTrigger(hour=4, minute=20, timezone=tz), id="inactive", **common)
     sch.add_job(brain.job_learn, CronTrigger(hour=23, minute=40, timezone=tz), id="learn", **common)
     sch.add_job(routines.job_health, CronTrigger(**at(s.health_check_time)), id="health", **common)

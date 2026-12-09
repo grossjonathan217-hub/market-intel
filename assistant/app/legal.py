@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-09.3"
+AGB_VERSION = "2026-12-09.4"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -90,8 +90,12 @@ ab. Der Vertrag kommt zustande, wenn das Abonnement in der App freigeschaltet wi
 <h2>§ 5 Preise und Zahlung</h2>
 <p>Premium kostet einmalig 50,00 € (Einrichtung) und 20,00 € pro Monat. Beim Abschluss werden die Einrichtung
 und der erste Monat sofort fällig (70,00 €), danach jeweils 20,00 € im Voraus für jeden weiteren Monat.
-{html.escape(price_note(root))} Die Zahlung erfolgt über PayPal (PayPal-Konto oder Kredit-/Debitkarte).
-Schlägt eine Abbuchung fehl, wird Premium bis zur erfolgreichen Zahlung pausiert.</p>
+{html.escape(price_note(root))} Bezahlt wird über ein in der App hinterlegtes Zahlungsmittel (PayPal-Konto,
+Visa oder Mastercard; abgewickelt über PayPal). Mit dem Abschluss ermächtigt der Kunde den Anbieter, den
+Monatsbeitrag jeweils am Fälligkeitstag von seinem als Standard gewählten Zahlungsmittel abzubuchen. Beim
+Hinterlegen wird zur Prüfung der Belastbarkeit kurz 1,00 € reserviert und sofort wieder freigegeben; dabei wird
+nichts abgebucht. Schlägt eine Abbuchung fehl, wird Premium pausiert und an bis zu drei Tagen erneut versucht;
+danach endet das Abonnement.</p>
 <h2>§ 6 Laufzeit und Kündigung</h2>
 <p>Das Abonnement läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
 über die Schaltfläche „Verträge hier kündigen“ (auch ohne Anmeldung unter <a href="/kuendigen">/kuendigen</a>),
@@ -225,8 +229,11 @@ Name, deine E-Mail oder deine IP-Adresse.</p>
 
 <h2>9. Bezahlung (Premium)</h2>
 <p>Zahlungen wickelt PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, ab – als eigener Verantwortlicher.
-Kartendaten gibst du nur bei PayPal ein; wir erhalten sie nie. Wir speichern die Abo-Nummer, den Status, den
-bezahlten Zeitraum und einen Nachweis deiner Zustimmungen (Zeitpunkt, Wortlaut, gekürzter Hash der
+Kartendaten gibst du nur bei PayPal ein; wir erhalten sie nie. Hinterlegst du ein Zahlungsmittel, speichert
+PayPal es für uns; wir speichern nur eine Kennung, die Kartenmarke, die letzten 4 Ziffern und das Ablaufdatum
+bzw. deine PayPal-E-Mail-Adresse und ob es belastbar ist. Entfernst du ein Zahlungsmittel oder löschst dein
+Konto, wird es auch bei PayPal gelöscht. Wir speichern außerdem die Vertragsnummer, den Status, den
+bezahlten Zeitraum, die Abbuchungen und einen Nachweis deiner Zustimmungen (Zeitpunkt, Wortlaut, gekürzter Hash der
 IP-Adresse) – zur Vertragserfüllung und um Rechtsansprüche nachweisen zu können (Art. 6 Abs. 1 lit. b, c und
 f DSGVO). Es gilt zusätzlich die Datenschutzerklärung von PayPal.</p>
 

@@ -578,7 +578,12 @@ REJECTED_KEY = "app_rejected"
 # eigene Daten herunterladen und das Konto löschen.
 LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/premium/request", "/app/api/account/delete",
                 "/app/api/account/export", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
-                "/app/api/pay/confirm", "/app/api/pay/cancel", "/app/api/usage"}
+                "/app/api/pay/confirm", "/app/api/pay/cancel", "/app/api/usage", "/app/api/pay/methods",
+                "/app/api/pay/methods/setup", "/app/api/pay/methods/save", "/app/api/pay/methods/check",
+                "/app/api/pay/methods/default", "/app/api/pay/methods/delete", "/app/api/pay/buy"}
+METHODS_KEY = "pay_methods"     # {Ordner: [{"id", "type", "brand", "last4", "expiry", "email", "ok", "checked", "default"}]}
+PAY_CUSTOMERS_KEY = "pay_customers"   # {Ordner: PayPal-Kunden-ID}
+BILLING_RETRIES = 3             # so viele Tage hintereinander wird eine fällige Monatszahlung versucht
 CONSENTS_KEY = "pay_consents"   # Nachweis der Zustimmungen (Zeit, Text-Version) je Konto
 CONSENT_TEXTS = {
     "agb": "Ich habe die AGB gelesen und stimme ihnen zu.",
@@ -1381,6 +1386,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         row = user_row(uid)
         if not check_pw(str((await request.json()).get("password") or ""), row["pw_hash"]):
             raise HTTPException(400, "Passwort falsch.")
+        for m in methods_of(row["folder"]):
+            await paypal.delete_token(root, m["id"])
+        methods_store(row["folder"], [])
         forget_user(root, uid)
         tenants.delete(row["folder"])
         resp = JSONResponse({"ok": True})
@@ -1796,13 +1804,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not e.get("sub_id"):
             return None
         return {"status": e.get("sub_status"), "cancelled": e.get("cancelled"), "until": e.get("until"),
-                "started": e.get("paid_since")}
+                "started": e.get("paid_since"), "billing": e.get("billing", "paypal_abo"), "number": e["sub_id"],
+                "failed": e.get("failed")}
 
     async def refresh_sub(folder: str) -> None:
         """Abo bei PayPal nachfragen, wenn der bezahlte Zeitraum abgelaufen ist (Verlängerung/Kündigung)."""
         e = pay_entry(folder)
         today = root.now().date().isoformat()
-        if not e.get("sub_id") or (e.get("until") or "") >= today or e.get("checked") == today:
+        if e.get("billing") == "vault" or not e.get("sub_id") or (e.get("until") or "") >= today \
+                or e.get("checked") == today:
             return
         try:
             sub = await paypal.subscription(root, e["sub_id"])
@@ -1919,13 +1929,317 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             asyncio.create_task(push_all(root, "Neues Premium-Abo bezahlt.", "Neues Abo", "/app/#admin"))
         return {"ok": True, "premium": premium_info(root, folder)}
 
+    # ---- Hinterlegte Zahlungsmittel und eigene Abbuchung ----
+    def methods_of(folder: str) -> list[dict]:
+        return list((root.store.get(METHODS_KEY) or {}).get(folder) or [])
+
+    def methods_store(folder: str, ms: list[dict]) -> None:
+        allm = root.store.get(METHODS_KEY) or {}
+        if ms:
+            if not any(m.get("default") for m in ms):
+                ms[0]["default"] = True
+            allm[folder] = ms
+        else:
+            allm.pop(folder, None)
+        root.store.set(METHODS_KEY, allm)
+
+    def method_label(m: dict) -> str:
+        if m["type"] == "card":
+            exp = (m.get("expiry") or "")[:7]
+            return f"{paypal.CARD_BRANDS.get(m.get('brand'), m.get('brand') or 'Karte')} •••• {m.get('last4', '')}" + \
+                   (f" · {exp[5:7]}/{exp[2:4]}" if len(exp) == 7 else "")
+        mail = m.get("email") or ""
+        if "@" in mail:
+            a, b = mail.split("@", 1)
+            mail = f"{a[:2]}•••@{b}"
+        return f"PayPal{(' · ' + mail) if mail else ''}"
+
+    def method_view(m: dict) -> dict:
+        exp = (m.get("expiry") or "")[:7]
+        expired = bool(exp) and exp < root.now().strftime("%Y-%m")
+        return {"id": m["id"], "type": m["type"], "label": method_label(m), "default": bool(m.get("default")),
+                "ok": False if expired else m.get("ok"), "checked": m.get("checked"),
+                "reason": "abgelaufen" if expired else m.get("reason")}
+
+    def adult_guest(uid: int, svc: Services) -> str:
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto bezahlt nichts.")
+        if not age_status(root, uid)["adult"]:
+            raise HTTPException(403, "Zahlungsmittel und Premium-Kauf gibt es erst ab 18 Jahren.")
+        if not (paypal.ready(root) and legal.complete(root)):
+            raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
+        from .tenants import folder_of_svc
+        return folder_of_svc(svc)
+
+    async def check_method(folder: str, mid: str) -> dict:
+        ms = methods_of(folder)
+        m = next((x for x in ms if x["id"] == mid), None)
+        if not m:
+            raise HTTPException(404, "Dieses Zahlungsmittel gibt es nicht.")
+        try:
+            ok = await paypal.verify(root, m["type"], m["id"], f"chk-{folder[:12]}-{secrets.token_hex(4)}")
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, f"Prüfung gerade nicht möglich: {ex}") from None
+        m.update(ok=ok, checked=paypal.stamp(root), reason=None if ok else "von Bank/PayPal abgelehnt")
+        methods_store(folder, ms)
+        return m
+
+    @app.get("/app/api/pay/methods")
+    async def pay_methods(request: Request):
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            return {"methods": [], "ready": False, "adult": True}
+        from .tenants import folder_of_svc
+        pub = paypal.public(root)
+        ok = pub["ready"] and legal.complete(root)
+        return {"methods": [method_view(m) for m in methods_of(folder_of_svc(svc))], "ready": ok,
+                "client_id": pub["client_id"] if ok else "", "mode": pub["mode"],
+                "adult": age_status(root, uid)["adult"]}
+
+    @app.post("/app/api/pay/methods/setup")
+    async def pay_method_setup(request: Request):
+        """Einrichtungs-Token für PayPal-Konto oder Karte (die Daten gibt der Kunde nur bei PayPal ein)."""
+        uid, svc, _ = ctx(request)
+        folder = adult_guest(uid, svc)
+        if len(methods_of(folder)) >= 5:
+            raise HTTPException(400, "Höchstens 5 Zahlungsmittel – entferne zuerst eins.")
+        kind = "card" if (await request.json()).get("type") == "card" else "paypal"
+        cust = (root.store.get(PAY_CUSTOMERS_KEY) or {}).get(folder)
+        base = (root.settings.base_url or "").rstrip("/")
+        try:
+            return {"id": await paypal.setup_token(root, kind, cust, f"{base}/app/")}
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, str(ex)) from None
+
+    @app.post("/app/api/pay/methods/save")
+    async def pay_method_save(request: Request):
+        """Bestätigtes Zahlungsmittel speichern und gleich auf Belastbarkeit prüfen."""
+        uid, svc, _ = ctx(request)
+        folder = adult_guest(uid, svc)
+        setup = str((await request.json()).get("setup_token") or "").strip()
+        if not re.match(r"^[A-Za-z0-9-]{6,64}$", setup):
+            raise HTTPException(400, "Ungültiges Zahlungsmittel.")
+        try:
+            m = await paypal.payment_token(root, setup)
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, f"PayPal konnte das Zahlungsmittel nicht speichern: {ex}") from None
+        if m["type"] == "card" and m.get("brand") not in paypal.CARD_BRANDS:
+            await paypal.delete_token(root, m["id"])
+            raise HTTPException(400, "Bitte eine Visa- oder Mastercard verwenden.")
+        if m.get("customer"):
+            cs = root.store.get(PAY_CUSTOMERS_KEY) or {}
+            cs[folder] = m["customer"]
+            root.store.set(PAY_CUSTOMERS_KEY, cs)
+        ms = [x for x in methods_of(folder) if x["id"] != m["id"]]
+        rec = {"id": m["id"], "type": m["type"], "brand": m.get("brand"), "last4": m.get("last4"),
+               "expiry": m.get("expiry"), "email": m.get("email"), "added": paypal.stamp(root),
+               "default": not ms, "ok": None}
+        methods_store(folder, [*ms, rec])
+        try:
+            rec = await check_method(folder, rec["id"])
+        except HTTPException:
+            pass
+        await retry_due(uid, folder)
+        return {"ok": True, "method": method_view(rec)}
+
+    @app.post("/app/api/pay/methods/check")
+    async def pay_method_check(request: Request):
+        uid, svc, _ = ctx(request)
+        folder = adult_guest(uid, svc)
+        m = await check_method(folder, str((await request.json()).get("id") or ""))
+        if m.get("ok"):
+            await retry_due(uid, folder)
+        return {"ok": True, "method": method_view(m)}
+
+    @app.post("/app/api/pay/methods/default")
+    async def pay_method_default(request: Request):
+        uid, svc, _ = ctx(request)
+        from .tenants import folder_of_svc
+        folder = folder_of_svc(svc)
+        mid = str((await request.json()).get("id") or "")
+        ms = methods_of(folder)
+        if not any(m["id"] == mid for m in ms):
+            raise HTTPException(404, "Dieses Zahlungsmittel gibt es nicht.")
+        for m in ms:
+            m["default"] = m["id"] == mid
+        methods_store(folder, ms)
+        return {"ok": True}
+
+    @app.post("/app/api/pay/methods/delete")
+    async def pay_method_delete(request: Request):
+        uid, svc, _ = ctx(request)
+        from .tenants import folder_of_svc
+        folder = folder_of_svc(svc)
+        mid = str((await request.json()).get("id") or "")
+        ms = methods_of(folder)
+        if not any(m["id"] == mid for m in ms):
+            raise HTTPException(404, "Dieses Zahlungsmittel gibt es nicht.")
+        e = pay_entry(folder)
+        if e.get("billing") == "vault" and not e.get("cancelled") and len(ms) == 1:
+            raise HTTPException(409, "Dein Premium-Abo wird von diesem Zahlungsmittel abgebucht. Füge zuerst ein "
+                                     "anderes hinzu oder kündige Premium.")
+        await paypal.delete_token(root, mid)
+        rest = [m for m in ms if m["id"] != mid]
+        methods_store(folder, rest)
+        return {"ok": True}
+
+    def billing_method(folder: str) -> dict | None:
+        ms = methods_of(folder)
+        return next((m for m in ms if m.get("default")), ms[0] if ms else None)
+
+    def add_month(d: date) -> date:
+        import calendar as _cal
+        y, m = d.year + d.month // 12, d.month % 12 + 1
+        return d.replace(year=y, month=m, day=min(d.day, _cal.monthrange(y, m)[1]))
+
+    @app.post("/app/api/pay/buy")
+    async def pay_buy(request: Request):
+        """Premium kaufen: 50 € Einrichtung + 20 € erster Monat sofort vom gewählten Zahlungsmittel."""
+        uid, svc, _ = ctx(request)
+        folder = adult_guest(uid, svc)
+        from .tenants import premium_info
+        mid = str((await request.json()).get("method_id") or "")
+        c = last_consent(folder)
+        if not c or root.now() - datetime.fromisoformat(c["at"]).replace(tzinfo=root.now().tzinfo) > CONSENT_MAX_AGE:
+            raise HTTPException(400, "Bitte zuerst den AGB und dem Widerrufsverzicht zustimmen.")
+        e = pay_entry(folder)
+        if e.get("billing") == "vault" and not e.get("cancelled") and premium_info(root, folder)["active"]:
+            raise HTTPException(409, "Du hast Premium schon abonniert.")
+        ms = methods_of(folder)
+        m = next((x for x in ms if x["id"] == mid), None)
+        if not m:
+            raise HTTPException(400, "Bitte wähle ein Zahlungsmittel.")
+        total = f"{float(paypal.SETUP_FEE) + float(paypal.MONTHLY):.2f}"
+        number = "YPA-" + secrets.token_hex(4).upper()
+        try:
+            cap = await paypal.charge(root, m["type"], m["id"], total, "YPA Premium: Einrichtung + erster Monat",
+                                      folder, f"{number}-1", merchant=False)
+        except paypal.PayPalDeclined:
+            m.update(ok=False, checked=paypal.stamp(root), reason="Abbuchung abgelehnt")
+            methods_store(folder, ms)
+            raise HTTPException(402, "Dein Zahlungsmittel wurde abgelehnt – es wurde nichts abgebucht. Bitte ein "
+                                     "anderes wählen.") from None
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, f"{ex} Es wurde nichts abgebucht.") from None
+        for x in ms:
+            x["default"] = x["id"] == mid
+        m.update(ok=True, checked=paypal.stamp(root), reason=None)
+        methods_store(folder, ms)
+        today = root.now().date()
+        until = add_month(today).isoformat()
+        e = pay_entry(folder)
+        e.update({"billing": "vault", "sub_id": number, "sub_status": "ACTIVE", "until": max(until, e.get("until") or ""),
+                  "paid_since": today.isoformat(), "consent_at": c["at"], "failed": None, "tries": 0,
+                  "charges": [{"at": paypal.stamp(root), "amount": float(total), "capture": cap, "what": "Einrichtung + 1. Monat"}]})
+        for k in ("trial", "requested", "cancelled", "ended_ack"):
+            e.pop(k, None)
+        e.setdefault("since", today.isoformat())
+        pay_store(folder, e)
+        if tenants is not None:
+            tenants.reload(folder)
+        svc.store.add_message("model", (
+            "💎 *Danke! Premium ist aktiv.*\n"
+            f"Vertragsnummer: {number}\nBezahlt: {paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat "
+            f"= {total} € (von {method_label(m)})\n"
+            f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €, danach monatlich)\n"
+            f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
+            "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
+            "Kündigen jederzeit zum Monatsende: Einstellungen → Premium → Verträge hier kündigen (oder /kuendigen).\n"
+            "AGB: /agb · Widerrufsbelehrung: /widerruf"))
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({number}, {total} €)."))
+        asyncio.create_task(push_all(root, "Neues Premium-Abo bezahlt.", "Neues Abo", "/app/#admin"))
+        return {"ok": True, "premium": premium_info(root, folder), "number": number}
+
+    async def charge_month(uid: int, folder: str) -> str:
+        """Fällige Monatszahlung abbuchen. Ergebnis: "ok", "declined", "error" oder "skip"."""
+        e = pay_entry(folder)
+        today = root.now().date()
+        if e.get("billing") != "vault" or e.get("cancelled") or not e.get("until") or e["until"] > today.isoformat():
+            return "skip"
+        m = billing_method(folder)
+        if not m:
+            return "declined"
+        due = e["until"]
+        try:
+            cap = await paypal.charge(root, m["type"], m["id"], paypal.MONTHLY, "YPA Premium: Monatsbeitrag",
+                                      folder, f"{e['sub_id']}-{due}", merchant=True)
+        except paypal.PayPalDeclined:
+            ms = methods_of(folder)
+            for x in ms:
+                if x["id"] == m["id"]:
+                    x.update(ok=False, checked=paypal.stamp(root), reason="Monatszahlung abgelehnt")
+            methods_store(folder, ms)
+            e = pay_entry(folder)
+            first = not e.get("failed")
+            e.update(failed=e.get("failed") or paypal.stamp(root), tries=int(e.get("tries") or 0) + 1,
+                     sub_status="PAYMENT_FAILED")
+            pay_store(folder, e)
+            if first and tenants is not None:
+                gsvc, _ = tenants.get(uid)
+                msg = (f"⚠️ *Zahlung fehlgeschlagen:* Der Monatsbeitrag ({paypal.MONTHLY} €) konnte nicht von "
+                       f"{method_label(m)} abgebucht werden – das Zahlungsmittel ist *nicht belastbar*. Premium ist "
+                       "pausiert. Bitte unter Einstellungen → Konto → Zahlungsmittel ein anderes hinterlegen; dann "
+                       "wird sofort erneut versucht.")
+                gsvc.store.add_message("model", msg)
+                await push_all(gsvc, msg, "Zahlung fehlgeschlagen")
+            if int(e["tries"]) >= BILLING_RETRIES:
+                await do_cancel(uid, folder, "Zahlungsausfall", "Zahlungsausfall")
+            return "declined"
+        except paypal.PayPalError as ex:
+            log.warning("Monatszahlung %s nicht möglich: %s", folder, ex)
+            return "error"
+        e = pay_entry(folder)
+        e["until"] = add_month(date.fromisoformat(due)).isoformat()
+        e.setdefault("charges", []).append({"at": paypal.stamp(root), "amount": float(paypal.MONTHLY), "capture": cap,
+                                           "what": f"Monat ab {date.fromisoformat(due).strftime('%d.%m.%Y')}"})
+        e.update(failed=None, tries=0, sub_status="ACTIVE")
+        pay_store(folder, e)
+        ms = methods_of(folder)
+        for x in ms:
+            if x["id"] == m["id"]:
+                x.update(ok=True, checked=paypal.stamp(root), reason=None)
+        methods_store(folder, ms)
+        if tenants is not None:
+            gsvc, _ = tenants.get(uid)
+            gsvc.store.add_message("model", f"🧾 Monatsbeitrag Premium: {paypal.MONTHLY} € von {method_label(m)} "
+                                            f"abgebucht. Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
+            tenants.reload(folder)
+        return "ok"
+
+    async def retry_due(uid: int, folder: str) -> None:
+        e = pay_entry(folder)
+        if e.get("billing") == "vault" and e.get("failed") and not e.get("cancelled"):
+            e["tries"] = 0
+            pay_store(folder, e)
+            await charge_month(uid, folder)
+
+    async def run_billing() -> dict:
+        """Täglich: fällige Monatsbeiträge abbuchen (einmal pro Tag und Konto)."""
+        out: dict[str, int] = {}
+        if tenants is None:
+            return out
+        today = root.now().date().isoformat()
+        for uid, folder in tenants.guest_accounts():
+            e = pay_entry(folder)
+            if e.get("billing") != "vault" or e.get("last_try") == today:
+                continue
+            e["last_try"] = today
+            pay_store(folder, e)
+            r = await charge_month(uid, folder)
+            out[r] = out.get(r, 0) + 1
+        return out
+
+    root.run_billing = run_billing
+
     async def do_cancel(uid: int, folder: str, via: str, kind: str = "ordentlich", reason: str = "") -> dict:
         """Abo bei PayPal beenden; Premium läuft bis zum Ende des bezahlten Zeitraums (außer bei Erstattung)."""
         e = pay_entry(folder)
         if e.get("cancelled"):
             return e
         try:
-            await paypal.cancel(root, e["sub_id"], f"Kündigung ({kind}) über {via}")
+            if e.get("billing") != "vault":  # eigene Abbuchung: einfach nicht mehr abbuchen
+                await paypal.cancel(root, e["sub_id"], f"Kündigung ({kind}) über {via}")
         except paypal.PayPalError as ex:
             raise HTTPException(502, f"{ex} Bitte erneut versuchen oder per E-Mail kündigen (siehe Impressum).") from None
         e.update({"cancelled": paypal.stamp(root), "sub_status": "CANCELLED", "cancel_kind": kind,
@@ -1934,7 +2248,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         until = e.get("until")
         txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nVertrag: YPA Premium\n"
                f"Abo-Nummer: {e['sub_id']}\nArt: {kind} Kündigung\nEs wird nichts mehr abgebucht. " +
-               (f"Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
+               (f"Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv."
+                if until and until >= root.now().date().isoformat() else ""))
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
             gsvc.store.add_message("model", txt)
@@ -2163,7 +2478,16 @@ werden.</label></p>
         refunded = []
         try:
             left = amount
-            for t in await paypal.transactions(root, e["sub_id"], e.get("paid_since") or "2020-01-01"):
+            for c in reversed(e.get("charges", []) if e.get("billing") == "vault" else []):
+                part = round(min(left, float(c["amount"]) - float(c.get("refunded", 0))), 2)
+                if part > 0:
+                    await paypal.refund_capture(root, c["capture"], f"{part:.2f}")
+                    c["refunded"] = round(float(c.get("refunded", 0)) + part, 2)
+                    refunded.append({"tx": c["capture"], "amount": part})
+                    left = round(left - part, 2)
+                    pay_store(folder, e)
+            for t in ([] if e.get("billing") == "vault" else
+                      await paypal.transactions(root, e["sub_id"], e.get("paid_since") or "2020-01-01")):
                 if left <= 0:
                     break
                 val = float(((t.get("amount_with_breakdown") or {}).get("gross_amount") or {}).get("value") or 0)

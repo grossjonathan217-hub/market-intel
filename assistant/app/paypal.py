@@ -36,6 +36,16 @@ class PayPalError(Exception):
     pass
 
 
+class PayPalDeclined(PayPalError):
+    """Bank/PayPal lehnt die Belastung ab (Zahlungsmittel nicht belastbar)."""
+
+
+DECLINE_WORDS = ("DECLINED", "INSTRUMENT_DECLINED", "PAYER_ACTION_REQUIRED", "TRANSACTION_REFUSED",
+                 "CARD_EXPIRED", "INSUFFICIENT_FUNDS", "PAYER_CANNOT_PAY", "COMPLIANCE_VIOLATION",
+                 "PAYMENT_DENIED", "MAX_NUMBER_OF_PAYMENT_ATTEMPTS_EXCEEDED")
+CARD_BRANDS = {"VISA": "Visa", "MASTERCARD": "Mastercard"}
+
+
 def _http() -> httpx.AsyncClient:
     global _client
     _client = _client or httpx.AsyncClient(timeout=20)
@@ -67,7 +77,8 @@ async def _token(base: str, client_id: str, sec: str) -> str:
     return r.json()["access_token"]
 
 
-async def _call(root, method: str, path: str, json: dict | None = None, creds: tuple | None = None) -> dict:
+async def _call(root, method: str, path: str, json: dict | None = None, creds: tuple | None = None,
+                rid: str | None = None) -> dict:
     c = config(root)
     mode = (creds[2] if creds else c.get("mode")) or "sandbox"
     base = BASES.get(mode, BASES["sandbox"])
@@ -75,9 +86,12 @@ async def _call(root, method: str, path: str, json: dict | None = None, creds: t
     tok = await _token(base, cid, sec)
     r = await _http().request(method, f"{base}{path}", json=json,
                               headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
-                                       "Prefer": "return=representation"})
+                                       "Prefer": "return=representation", **({"PayPal-Request-Id": rid} if rid else {})})
     if r.status_code == 404:
         raise PayPalError("Bei PayPal nicht gefunden.")
+    if r.status_code == 422 and any(w in r.text for w in DECLINE_WORDS):
+        log.info("PayPal lehnt Zahlungsmittel ab: %s", r.text[:300])
+        raise PayPalDeclined("Das Zahlungsmittel wurde abgelehnt.")
     if r.status_code >= 300:
         log.warning("PayPal %s %s -> %s %s", method, path, r.status_code, r.text[:300])
         raise PayPalError(f"PayPal antwortet mit Fehler {r.status_code}.")
@@ -156,3 +170,96 @@ async def transactions(root, sub_id: str, since: str) -> list[dict]:
 async def refund(root, transaction_id: str, amount: str) -> dict:
     return await _call(root, "POST", f"/v1/payments/sale/{transaction_id}/refund",
                        {"amount": {"total": amount, "currency": CURRENCY}})
+
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Hinterlegte Zahlungsmittel (PayPal Vault v3): PayPal-Konto oder Visa/Mastercard. Die App speichert nur die
+# Kennung (Token), Kartenmarke, letzte 4 Ziffern, Ablaufdatum bzw. die PayPal-E-Mail – nie Kartennummern.
+# ---------------------------------------------------------------------------------------------------------------
+
+async def setup_token(root, kind: str, customer_id: str | None, return_url: str) -> str:
+    ctx = {"return_url": return_url, "cancel_url": return_url, "brand_name": "YPA", "locale": "de-DE",
+           "shipping_preference": "NO_SHIPPING"}
+    if kind == "card":
+        src = {"card": {"verification_method": "SCA_WHEN_REQUIRED", "experience_context": ctx}}
+    else:
+        src = {"paypal": {"description": "YPA Premium – monatliche Abbuchung", "usage_type": "MERCHANT",
+                          "customer_type": "CONSUMER", "permit_multiple_payment_tokens": True,
+                          "experience_context": ctx}}
+    body = {"payment_source": src, **({"customer": {"id": customer_id}} if customer_id else {})}
+    return (await _call(root, "POST", "/v3/vault/setup-tokens", body))["id"]
+
+
+async def payment_token(root, setup_id: str) -> dict:
+    """Aus dem bestätigten Einrichtungs-Token ein dauerhaftes Zahlungsmittel machen."""
+    r = await _call(root, "POST", "/v3/vault/payment-tokens",
+                    {"payment_source": {"token": {"id": setup_id, "type": "SETUP_TOKEN"}}})
+    src = r.get("payment_source") or {}
+    if "card" in src:
+        c = src["card"]
+        return {"id": r["id"], "customer": (r.get("customer") or {}).get("id"), "type": "card",
+                "brand": (c.get("brand") or "").upper(), "last4": c.get("last_digits", ""), "expiry": c.get("expiry", "")}
+    p = src.get("paypal") or {}
+    return {"id": r["id"], "customer": (r.get("customer") or {}).get("id"), "type": "paypal",
+            "email": p.get("email_address", "")}
+
+
+async def delete_token(root, token_id: str) -> None:
+    try:
+        await _call(root, "DELETE", f"/v3/vault/payment-tokens/{token_id}")
+    except PayPalError as e:
+        log.info("Zahlungsmittel %s nicht gelöscht: %s", token_id, e)
+
+
+def _source(kind: str, token_id: str, merchant: bool) -> dict:
+    if kind == "card":
+        return {"card": {"vault_id": token_id, "stored_credential": {
+            "payment_initiator": "MERCHANT" if merchant else "CUSTOMER", "payment_type": "RECURRING",
+            "usage": "SUBSEQUENT"}}}
+    return {"paypal": {"vault_id": token_id}}
+
+
+def _unit(amount: str, desc: str, custom_id: str, invoice: str) -> dict:
+    return {"amount": {"currency_code": CURRENCY, "value": amount}, "description": desc[:127],
+            "custom_id": custom_id[:127], "invoice_id": invoice[:127]}
+
+
+async def charge(root, kind: str, token_id: str, amount: str, desc: str, custom_id: str, invoice: str,
+                 merchant: bool) -> str:
+    """Betrag sofort abbuchen. Gibt die Capture-ID zurück; PayPalDeclined, wenn nicht belastbar."""
+    r = await _call(root, "POST", "/v2/checkout/orders", {
+        "intent": "CAPTURE", "purchase_units": [_unit(amount, desc, custom_id, invoice)],
+        "payment_source": _source(kind, token_id, merchant)}, rid=invoice)
+    if r.get("status") in ("CREATED", "APPROVED"):
+        r = await _call(root, "POST", f"/v2/checkout/orders/{r['id']}/capture", {}, rid=invoice + "-c")
+    caps = ((r.get("purchase_units") or [{}])[0].get("payments") or {}).get("captures") or []
+    if r.get("status") != "COMPLETED" or not caps or caps[0].get("status") not in ("COMPLETED", "PENDING"):
+        raise PayPalDeclined("Die Abbuchung wurde abgelehnt.")
+    return caps[0]["id"]
+
+
+async def verify(root, kind: str, token_id: str, ref: str) -> bool:
+    """Belastbar? 1 € reservieren und sofort wieder freigeben – es wird nichts abgebucht."""
+    try:
+        r = await _call(root, "POST", "/v2/checkout/orders", {
+            "intent": "AUTHORIZE", "purchase_units": [_unit("1.00", "YPA – Prüfung des Zahlungsmittels (wird "
+                                                                    "sofort freigegeben)", ref, ref)],
+            "payment_source": _source(kind, token_id, False)}, rid=ref)
+        if r.get("status") in ("CREATED", "APPROVED"):
+            r = await _call(root, "POST", f"/v2/checkout/orders/{r['id']}/authorize", {}, rid=ref + "-a")
+    except PayPalDeclined:
+        return False
+    auths = ((r.get("purchase_units") or [{}])[0].get("payments") or {}).get("authorizations") or []
+    if not auths or auths[0].get("status") not in ("CREATED", "PENDING"):
+        return False
+    try:
+        await _call(root, "POST", f"/v2/payments/authorizations/{auths[0]['id']}/void", {})
+    except PayPalError as e:
+        log.warning("Prüf-Reservierung %s nicht freigegeben (verfällt von selbst): %s", auths[0]["id"], e)
+    return True
+
+
+async def refund_capture(root, capture_id: str, amount: str) -> dict:
+    return await _call(root, "POST", f"/v2/payments/captures/{capture_id}/refund",
+                       {"amount": {"value": amount, "currency_code": CURRENCY}})
