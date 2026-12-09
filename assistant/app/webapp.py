@@ -13,7 +13,7 @@ import logging
 import os
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, UploadFile
@@ -974,10 +974,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if (e.get("last") or "") >= week and not e.get("transient"):
                 for k, n in (e.get("users") or {}).items():
                     errs[int(k)] = errs.get(int(k), 0) + n
+        from .tenants import premium_info
         for u in ov["users"]:
             u["errors"] = errs.get(u["id"], 0)
+            f = tenants.folder_of(u["id"]) if tenants is not None else None
+            u["premium"] = premium_info(root, f) if f else None
+        premium_requests = [{"id": u["id"], "name": u["name"]} for u in ov["users"]
+                            if u["premium"] and u["premium"]["requested"] and not u["premium"]["active"]]
         open_errs = sum(1 for e in err.recent(root, 200) if (e.get("last") or "") >= week and not e.get("transient"))
         return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
+                "premium_requests": premium_requests,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
                 "saver": bool(root.store.get(SAVER_KEY, True)),
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
@@ -1335,9 +1341,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         st = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
         if svc.guest:
             st = {**st, "tab3": "todos", "notify_via": "app"}
-        from .tenants import enabled, usage
+        from .tenants import enabled, folder_of_svc, premium_info, usage
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
                 "usage": usage(svc) if svc.guest else None,
+                "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
                 "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
@@ -1559,19 +1566,78 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.post("/app/api/usage")
     async def usage_set(request: Request):
-        """Nutzung (Schüler / Berufstätig / Privat) einmalig wählen – danach nicht mehr änderbar."""
-        _, svc, _ = ctx(request)
+        """Nutzung (Schüler / Berufstätig / Privat / Premium) einmalig wählen – danach nicht mehr änderbar."""
+        uid, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto hat keine Nutzungsart.")
         from .tenants import USAGE_KEY, USAGES, usage
         val = str((await request.json()).get("usage") or "")
         if val not in USAGES:
-            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privatperson.")
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig, Privatperson oder Premium.")
         if usage(svc):
             raise HTTPException(409, "Die Nutzung ist fest mit deinem Konto verknüpft und kann nicht mehr geändert "
                                      "werden – nur mit einem neuen Konto (Konto löschen oder andere E-Mail-Adresse).")
         svc.store.set(USAGE_KEY, val)
+        if val == "premium":
+            premium_request(uid, svc)
         return {"ok": True, "usage": val}
+
+    def premium_request(uid: int, svc: Services) -> None:
+        from .tenants import PREMIUM_KEY, folder_of_svc
+        allp = root.store.get(PREMIUM_KEY) or {}
+        e = allp.get(folder_of_svc(svc)) or {}
+        if e.get("requested"):
+            return
+        e["requested"] = root.now().isoformat(timespec="minutes")
+        allp[folder_of_svc(svc)] = e
+        root.store.set(PREMIUM_KEY, allp)
+        name = user_row(uid)["name"]
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send(f"💎 *Premium-Anfrage:* {name} möchte Premium. Nach der Zahlung in der App "
+                                       "freischalten: Einstellungen → Administrator → Konto antippen."))
+        asyncio.create_task(push_all(root, f"{name} möchte Premium.", "Premium-Anfrage", "/app/#admin"))
+
+    @app.post("/app/api/premium/request")
+    async def premium_req(request: Request):
+        """Premium anfragen (der Admin schaltet nach der Zahlung frei)."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+        premium_request(uid, svc)
+        return {"ok": True}
+
+    @app.post("/app/api/admin/premium")
+    async def admin_premium(request: Request):
+        """Premium für ein Konto freischalten/verlängern (+1 Monat) oder beenden – nur Admin."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from .tenants import PREMIUM_KEY, premium_info
+        data = await request.json()
+        uid = int(data.get("id") or 0)
+        folder = tenants.folder_of(uid) if tenants is not None else None
+        if not folder:
+            raise HTTPException(404, "Dieses Konto gibt es nicht.")
+        allp = root.store.get(PREMIUM_KEY) or {}
+        e = allp.get(folder) or {}
+        today = root.now().date()
+        if data.get("action") == "end":
+            e.pop("until", None)
+            e.pop("requested", None)
+        else:  # einen Monat freischalten bzw. verlängern
+            cur = premium_info(root, folder)
+            start = date.fromisoformat(cur["until"]) if cur["active"] else today
+            y, m = (start.year + (start.month // 12), start.month % 12 + 1)
+            import calendar as _cal
+            e["until"] = start.replace(year=y, month=m, day=min(start.day, _cal.monthrange(y, m)[1])).isoformat()
+            e.setdefault("since", today.isoformat())
+            e.pop("requested", None)
+            gsvc, _ = tenants.get(uid)
+            gsvc.store.add_message("model", "💎 Premium ist aktiv – alle Funktionen, kein Tageslimit. "
+                                            f"Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
+            tenants.reload(folder)
+        allp[folder] = e
+        root.store.set(PREMIUM_KEY, allp)
+        return {"ok": True, "premium": premium_info(root, folder)}
 
     @app.post("/app/api/features")
     async def feature_set(request: Request):
@@ -1585,8 +1651,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         key = str(data.get("key") or "")
         if key not in FEATURES:
             raise HTTPException(400, "Unbekannte Funktion")
-        from .tenants import USAGES, usage
-        if data.get("on") and key in USAGES.get(usage(svc) or "", {}).get("hide", set()):
+        from .tenants import hidden_features
+        if data.get("on") and key in hidden_features(root, svc):
             raise HTTPException(400, "Diese Funktion gibt es in deiner Variante des Assistenten nicht.")
         cur = features(svc)
         if not data.get("on"):

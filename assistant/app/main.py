@@ -787,8 +787,9 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(gsvc),
                      tts_model=svc.settings.gemini_tts_model, pro_model=pro)
         llm.image_model = svc.settings.gemini_image_model
-        if gsvc.guest:
-            llm.saver = guest_saver
+        if gsvc.guest:  # Premium: volle Qualität, kein Sparmodus
+            from .tenants import is_premium
+            llm.saver = lambda: guest_saver() and not is_premium(svc, gsvc)
         return llm
 
     if svc.tenants is None:

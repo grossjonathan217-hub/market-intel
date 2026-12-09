@@ -72,13 +72,43 @@ USAGES = {
     "schueler": {"name": "Schüler", "hide": set()},
     "beruf": {"name": "Berufstätig", "hide": {"stundenplan"}},
     "privat": {"name": "Privatperson", "hide": {"stundenplan"}},
+    "premium": {"name": "Premium", "hide": set()},
 }
 USAGE_KEY = "usage"
+
+# Premium: alle Funktionen, kein Tageslimit, kein Sparmodus. Kostenpflichtig – der Admin schaltet nach der
+# Zahlung frei (je Monat). Gespeichert im Speicher des Besitzers (nicht im Tresor), damit Nutzer es nicht
+# selbst setzen können.
+PREMIUM_KEY = "premium_accounts"
+PREMIUM_PRICE = {"setup": 20, "monthly": 20}
+_ROOT = None  # Besitzer-Services (gesetzt von Tenants), für Premium-Abfragen aus einem Gast-Tresor
 
 
 def usage(svc) -> str | None:
     u = svc.store.get(USAGE_KEY)
     return u if u in USAGES else None
+
+
+def folder_of_svc(svc) -> str:
+    return os.path.basename(os.path.normpath(svc.settings.data_dir)) if getattr(svc, "guest", False) else ""
+
+
+def premium_info(root, folder: str) -> dict:
+    """{"active": bool, "until": "JJJJ-MM-TT"|None, "requested": ISO|None} für ein Gastkonto."""
+    e = (root.store.get(PREMIUM_KEY) or {}).get(folder or "", {})
+    until = e.get("until")
+    active = bool(until) and until >= root.now().date().isoformat()
+    return {"active": active, "until": until, "requested": e.get("requested"), "since": e.get("since")}
+
+
+def is_premium(root, svc) -> bool:
+    return bool(getattr(svc, "guest", False)) and premium_info(root, folder_of_svc(svc))["active"]
+
+
+def hidden_features(root, svc) -> set:
+    if is_premium(root, svc):
+        return set()
+    return USAGES.get(usage(svc) or "", {}).get("hide", set())
 
 
 ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen brauchen keine Zugangsdaten
@@ -101,7 +131,7 @@ def enabled(svc: Services) -> set[str]:
 def guest_denied(svc: Services) -> set[str]:
     """Gesperrte Werkzeuge für dieses Gastkonto (alles des Besitzers, außer selbst freigeschalteten Funktionen)."""
     allowed = set(ALWAYS_FOR_GUESTS)
-    hide = USAGES.get(usage(svc) or "", {}).get("hide", set())
+    hide = hidden_features(_ROOT, svc) if _ROOT is not None else USAGES.get(usage(svc) or "", {}).get("hide", set())
     for k in enabled(svc) - hide:
         allowed |= FEATURES[k]["tools"]
     return GUEST_DENY - allowed
@@ -172,6 +202,8 @@ class Tenants:
         self.make_llm, self.make_assistant = make_llm, make_assistant
         self.loaded: OrderedDict[str, tuple[Services, object]] = OrderedDict()
         root.tenants = self
+        global _ROOT
+        _ROOT = root
 
     # --- Konten -----------------------------------------------------------------------------------------
     def folder_of(self, uid: int) -> str | None:
@@ -260,14 +292,19 @@ class Tenants:
     def usage(self, svc: Services) -> dict:
         today = svc.now().date().isoformat()
         used = (svc.store.get("daily_msgs") or {}).get(today, 0)
+        if is_premium(self.root, svc):
+            return {"used": used, "limit": 0, "left": 10**6, "unlimited": True}
         limit = self.daily_limit()
         return {"used": used, "limit": limit, "left": max(0, limit - used)}
 
     def allow_message(self, svc: Services) -> bool:
-        """Tageslimit für KI-Nachrichten eines Gastkontos (der Besitzer hat keins)."""
+        """Tageslimit für KI-Nachrichten eines Gastkontos (der Besitzer und Premium haben keins)."""
         if not svc.guest:
             return True
         u = self.usage(svc)
+        if u.get("unlimited"):
+            svc.store.set("daily_msgs", {svc.now().date().isoformat(): u["used"] + 1})
+            return True
         if u["left"] <= 0:
             return False
         svc.store.set("daily_msgs", {svc.now().date().isoformat(): u["used"] + 1})
@@ -278,6 +315,8 @@ class Tenants:
         if not svc.guest:
             return ""
         u = self.usage(svc)
+        if u.get("unlimited"):
+            return ""
         for step in (0, 5, 20):
             if u["left"] <= step:
                 key = f"{svc.now().date().isoformat()}:{step}"

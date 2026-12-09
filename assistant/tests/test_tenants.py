@@ -476,3 +476,43 @@ def test_usage_chosen_once_after_signup(svc, settings):
     r = g.post("/app/api/features", json={"key": "stundenplan", "on": True, "server": "x", "school": "y"})
     assert r.status_code == 400 and "Variante" in r.json()["detail"]   # kein Untis für Berufstätige
     assert owner.post("/app/api/usage", json={"usage": "privat"}).status_code == 400
+
+
+def test_premium_unlocks_everything_without_limit(svc, settings):
+    owner, sent = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "p@example.org", "Pia")
+    assert g.post("/app/api/usage", json={"usage": "premium"}).json()["usage"] == "premium"
+    me = g.get("/app/api/me").json()
+    assert me["premium"]["requested"] and not me["premium"]["active"]          # angefragt, noch nicht bezahlt
+    assert any("Premium-Anfrage" in m["text"] for m in sent)
+    adm = owner.get("/app/api/admin").json()
+    uid = adm["premium_requests"][0]["id"]
+    # Nur der Admin schaltet frei – ein Nutzer kann sich nicht selbst Premium geben
+    assert g.post("/app/api/admin/premium", json={"id": uid, "action": "month"}).status_code == 403
+    r = owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"}).json()
+    assert r["premium"]["active"] and r["premium"]["until"] > svc.now().date().isoformat()
+    first = r["premium"]["until"]
+    assert owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"}).json()["premium"]["until"] > first
+    me = g.get("/app/api/me").json()
+    assert me["premium"]["active"] and me["limit"]["unlimited"]
+    # Kein Tageslimit
+    gsvc, _ = svc.tenants.get(uid)
+    svc.store.set("guest_daily_limit", 1)
+    assert all(svc.tenants.allow_message(gsvc) for _ in range(5))
+    # Beenden: wieder mit Limit
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "end"})
+    assert not g.get("/app/api/me").json()["premium"]["active"]
+    assert "unlimited" not in svc.tenants.usage(gsvc)
+
+
+def test_premium_shows_hidden_features(svc, settings):
+    from app.tenants import hidden_features
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Ben")
+    g.post("/app/api/usage", json={"usage": "beruf"})
+    uid = owner.get("/app/api/admin").json()["users"][0]["id"]
+    gsvc, _ = svc.tenants.get(uid)
+    assert "stundenplan" in hidden_features(svc, gsvc)
+    g.post("/app/api/premium/request")
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})
+    assert hidden_features(svc, gsvc) == set()                 # Premium: Stundenplan auch für Berufstätige

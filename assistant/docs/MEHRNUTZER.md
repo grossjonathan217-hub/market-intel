@@ -206,3 +206,16 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   (Server) und `USAGES` in `index.html` (Anzeige). Bisher: Stundenplan
   (WebUntis) nur für Schüler. Ausgeblendete Funktionen lassen sich weder
   freischalten noch vom Assistenten benutzen.
+
+## Premium (kostenpflichtig)
+
+- Vierte Auswahl nach der Registrierung, jederzeit auch später unter
+  Einstellungen → „Premium holen“. Preis in der App: 20 € einmalig + 20 € / Monat
+  (`PREMIUM_PRICE` in `index.html` und `tenants.PREMIUM_PRICE`).
+- Premium: alle Funktionen (nichts ausgeblendet), kein Tageslimit, kein
+  Gemini-Sparmodus.
+- Bezahlung läuft noch nicht über die App: Der Nutzer fragt an, der Admin bekommt
+  eine Telegram- und Push-Nachricht und schaltet nach der Zahlung frei
+  (Administrator → Konto → „1 Monat freischalten“ / „+1 Monat verlängern“ /
+  „Beenden“). Gespeichert im Besitzer-Speicher (`premium_accounts`), nicht im
+  Tresor des Nutzers. Läuft automatisch ab, wenn nicht verlängert wird.
