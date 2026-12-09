@@ -614,24 +614,27 @@ def pending_users(root: Services) -> list[dict]:
                             (PENDING,))
 
 
+YPA_CSS = '.ypa-logo{line-height:1.1;margin:14px 0 6px}.ypa{position:relative;display:inline-block;font-size:46px;font-weight:800;letter-spacing:3px;background:linear-gradient(135deg,#9fd4ff,#2f8bff 50%,#1557c9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(47,139,255,.35))}.ypa .sp,.ypa-full b::after{content:"";position:absolute;background:#6fb8ff;filter:drop-shadow(0 0 4px #2f8bff);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:twinkle 2.6s ease-in-out infinite}.ypa .s1{width:16px;height:16px;top:-6px;right:-16px}.ypa .s2{width:9px;height:9px;top:16px;right:-24px;animation-delay:.8s}.ypa .s3{width:8px;height:8px;bottom:2px;left:-12px;animation-delay:1.6s}.ypa-full{font-size:20px;font-weight:700;margin-top:10px}.ypa-full b{position:relative;color:#2f8bff;font-weight:800}.ypa-full b::after{width:8px;height:8px;top:-5px;right:-5px;background:#7fc4ff}.ypa-full b:nth-child(2)::after{animation-delay:.9s}.ypa-full b:nth-child(3)::after{animation-delay:1.8s}@keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.6) rotate(20deg);opacity:.55}}@media (prefers-reduced-motion:reduce){.ypa .sp,.ypa-full b::after{animation:none}}'
+YPA_LOGO = '<div class="ypa-logo"><div class="ypa">YPA<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i></div><div class="ypa-full"><b>Y</b>our <b>P</b>ersonal <b>A</b>ssistant</div></div>'
+
 INSTALL_CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:30rem;margin:0 auto;padding:28px 20px;"
                "line-height:1.5;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
                "color:#f2f2f7}.card{background:#1c1c1e!important}}.card{background:#fff;border-radius:14px;padding:16px 18px;"
                "margin:14px 0}h1{font-size:26px;margin:8px 0 4px}.code{font-size:30px;font-weight:700;letter-spacing:2px;"
                "text-align:center}ol{padding-left:20px;margin:0}li{margin:6px 0}.btn{display:block;text-align:center;"
                "background:#0a84ff;color:#fff;border-radius:12px;padding:14px;font-weight:600;text-decoration:none}"
-               ".muted{color:#8e8e93;font-size:14px}a{color:#0a84ff}img{border-radius:18px}")
+               ".muted{color:#8e8e93;font-size:14px}a{color:#0a84ff}img{border-radius:18px}" + YPA_CSS)
 
 
 def install_html(code: str, admin: bool) -> str:
     """Seite zum Teilen: Wie installiere ich die App? (enthält keine persönlichen Daten)"""
     if admin:  # ältere Admin-Links zeigen dieselbe App (Admin-Anmeldung oben links in der App)
-        intro = "<h1>Your Personal Assistant</h1><p>Eine App für alle – als Admin meldest du dich darin oben links an.</p>"
+        intro = YPA_LOGO + "<p>Eine App für alle – als Admin meldest du dich darin oben links an.</p>"
         last = ("<li><b>Assistent</b> vom Home-Bildschirm öffnen → oben links <b>Als Admin anmelden</b> → "
                 "<b>Code anfordern</b>. Der Code wird nur an den Entwickler geschickt.</li>")
         extra = ""
     else:
-        intro = ("<h1>Your Personal Assistant</h1><p>Dein persönlicher Assistent für "
+        intro = (YPA_LOGO + "<p>Dein persönlicher Assistent für "
                  "Chat, To-dos und Erinnerungen.</p>")
         last = ("<li><b>Assistent</b> vom Home-Bildschirm öffnen → <b>Konto erstellen</b> → Vorname, E-Mail und "
                 "Passwort eingeben" + (" (der Einladungscode steht schon drin)." if code else
@@ -639,7 +642,7 @@ def install_html(code: str, admin: bool) -> str:
         extra = (f'<div class="card"><div class="muted" style="text-align:center">Dein Einladungscode</div>'
                  f'<div class="code">{code}</div><div class="muted" style="text-align:center">gilt {INVITE_DAYS} Tage, '
                  f'nur für ein Konto</div></div>' if code else "")
-        extra += ('<div class="card"><b>🔒 Deine Daten gehören dir</b><p class="muted" style="margin:6px 0 0">'
+        extra += ('<div class="card"><b><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2f8bff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Deine Daten gehören dir</b><p class="muted" style="margin:6px 0 0">'
                   "Jedes Konto hat einen eigenen, getrennten Speicher. Niemand sonst – auch nicht andere Nutzer "
                   "oder der Administrator – kann deine Chats, To-dos oder Notizen sehen. Du kannst deine Daten "
                   'jederzeit herunterladen oder dein Konto löschen. <a href="/datenschutz">Datenschutzerklärung</a>'

@@ -225,6 +225,8 @@ details.guide li{margin:7px 0;font-size:16px}
 pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 /* Anmeldung */
 .hero{text-align:center;padding:40px 10px 24px}
+.ypa-logo{line-height:1.1;margin:14px 0 6px}.ypa{position:relative;display:inline-block;font-size:46px;font-weight:800;letter-spacing:3px;background:linear-gradient(135deg,#9fd4ff,#2f8bff 50%,#1557c9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(47,139,255,.35))}.ypa .sp,.ypa-full b::after{content:"";position:absolute;background:#6fb8ff;filter:drop-shadow(0 0 4px #2f8bff);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:twinkle 2.6s ease-in-out infinite}.ypa .s1{width:16px;height:16px;top:-6px;right:-16px}.ypa .s2{width:9px;height:9px;top:16px;right:-24px;animation-delay:.8s}.ypa .s3{width:8px;height:8px;bottom:2px;left:-12px;animation-delay:1.6s}.ypa-full{font-size:20px;font-weight:700;margin-top:10px}.ypa-full b{position:relative;color:#2f8bff;font-weight:800}.ypa-full b::after{width:8px;height:8px;top:-5px;right:-5px;background:#7fc4ff}.ypa-full b:nth-child(2)::after{animation-delay:.9s}.ypa-full b:nth-child(3)::after{animation-delay:1.8s}@media (prefers-reduced-motion:reduce){.ypa .sp,.ypa-full b::after{animation:none}}
+.hero .ypa-logo{margin:16px 0 8px}
 .admin-banner{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:14px;z-index:5;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#0b1d45,#1557c9 70%,#2f8bff);box-shadow:0 4px 14px rgba(31,110,255,.35)}
 .admin-banner i.ig{color:#cfe8ff}
 #view-login{position:relative;padding-top:44px}
@@ -254,7 +256,7 @@ a.cell{text-decoration:none;color:inherit}
     <button type="button" class="admin-banner" id="admin-banner" onclick="authStep('admin')"><i data-g="🛡️"></i> Als Admin anmelden</button>
     <div class="hero">
       <img src="/app/ypa-180.png" alt="YPA">
-      <h2 style="margin:16px 0 4px;font-size:34px;letter-spacing:1px">YPA</h2>
+      <div class="ypa-logo"><div class="ypa">YPA<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i></div><div class="ypa-full"><b>Y</b>our <b>P</b>ersonal <b>A</b>ssistant</div></div>
       <div class="muted" id="auth-sub">Dein persönlicher, privater Assistent.</div>
     </div>
     <!-- Start: beim ersten Öffnen -->
