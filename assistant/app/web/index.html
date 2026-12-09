@@ -1138,25 +1138,10 @@ async function showLocked(me){
   if (!me){ try { me = await api("/app/api/me"); } catch(_){ return; } }
   const P = me.premium || {}; myPremium = P; mySub = me.sub || null;
   $("#tabs").classList.add("hidden");
-  const bg = document.createElement("div"); bg.className = "usage-bg lock-bg";
-  const draw = (requested) => { bg.innerHTML = `<div class="usage" style="text-align:center">
-    <div style="margin-top:30px"><i data-g="⏳" class="hero-ig"></i></div>
-    <h2 style="margin:14px 0 6px">Warte auf Zahlungsbestätigung zum Freischalten</h2>
-    <p class="muted" style="margin:0 0 16px">${P.trial_used?"Dein kostenloser Premium-Test ist vorbei.":"Du hast Premium gewählt."} Sobald deine Zahlung bestätigt ist, geht es hier automatisch weiter – mit allen Funktionen und ohne Tageslimit.</p>
-    ${premiumCard(false, "")}
-    <div id="lock-pay" style="text-align:left"></div>
-    <p class="foot">Chat und Einstellungen sind bis dahin gesperrt. Deine Daten bleiben gespeichert.</p>
-    <button type="button" class="linkbtn" id="lock-out">Abmelden</button>
-    <button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>`;
-    checkout(bg.querySelector("#lock-pay"), () => { clearInterval(lockTimer); bg.remove(); toast("Danke! Premium ist aktiv ✓"); start(); });
-    bg.querySelector("#lock-out").onclick = async () => { clearInterval(lockTimer); await fetch("/app/api/logout", {method:"POST"}); bg.remove(); showLogin(); };
-    bg.querySelector("#lock-del").onclick = async () => { const pw = prompt("Konto und alle Daten endgültig löschen? Zur Bestätigung dein Passwort eingeben:"); if (!pw) return;
-      try { await post("/app/api/account/delete", {password: pw}); clearInterval(lockTimer); localStorage.removeItem("ypa-seen"); bg.remove(); showLogin(); toast("Konto gelöscht"); } catch(e){ toast(e.message); } };
-  };
-  draw(!!P.requested); document.body.appendChild(bg);
-  clearInterval(lockTimer);
+  // Premium gewählt, aber (nicht mehr) bezahlt: alle vier Module erneut anbieten – Konto bleibt
+  showUsage(P.trial_used || P.until || mySub ? "ended" : "unpaid"); clearInterval(lockTimer);
   lockTimer = setInterval(async () => { try { const m = await (await fetch("/app/api/me", {credentials:"same-origin"})).json();
-    if (m && !m.locked){ clearInterval(lockTimer); bg.remove(); start(); } } catch(_){} }, 20000);
+    if (m && !m.locked){ clearInterval(lockTimer); document.querySelectorAll(".lock-bg").forEach(x => x.parentNode.removeChild(x)); start(); } } catch(_){} }, 20000);
 }
 /* Nutzung: nach der Registrierung einmal wählen, danach fest mit dem Konto verknüpft */
 let myUsage = null, myPremium = null, mySub = null;
@@ -1234,26 +1219,34 @@ const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt pr
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow" style="text-align:left"><b class="prem-name">Premium</b><div class="small muted">Alles drin – ohne Tageslimit.</div></div>${onclick?`<span class="radio${sel?" on":""}"></span>`:""}</div>
   <div class="prem-price">${PREMIUM_PRICE}${myPremium&&myPremium.trial_used?"":`<span class="prem-trial">${TRIAL_TXT}</span>`}</div>
   <ul class="prem-list">${PREMIUM_ITEMS.map(x=>`<li>${x}</li>`).join("")}</ul></button>`;
-function showUsage(){
+function showUsage(expired){
   let sel = null;
-  const bg = document.createElement("div"); bg.className = "usage-bg";
+  const bg = document.createElement("div"); bg.className = "usage-bg" + (expired ? " lock-bg" : "");
   const draw = () => { bg.innerHTML = `<div class="usage">
-    <h2 style="margin:8px 0 4px">Wie möchtest du deinen Assistenten nutzen?</h2>
-    <p class="muted" style="margin:0 0 14px">Je nach Auswahl bekommst du die passenden Funktionen.</p>
+    <h2 style="margin:8px 0 4px">${expired === "unpaid" ? "Warte auf Zahlungsbestätigung zum Freischalten" : expired ? "Dein Premium ist abgelaufen" : "Wie möchtest du deinen Assistenten nutzen?"}</h2>
+    <p class="muted" style="margin:0 0 14px">${expired === "unpaid" ? "Bezahle Premium hier – oder nutze den Assistenten kostenlos mit einem der drei Module. Dein Konto bleibt erhalten." : expired ? "Wähle, wie es weitergeht – dein Konto und alle Daten bleiben erhalten." : "Je nach Auswahl bekommst du die passenden Funktionen."}</p>
     ${premiumCard(sel==="premium", "this.closest('.usage-bg')._pick('premium')")}
     <div class="sec" style="margin:14px 0 8px;padding-left:4px">Oder kostenlos (mit Tageslimit)</div>
     ${Object.entries(USAGES).filter(([k,u])=>!u.premium).map(([k,u])=>`<button type="button" class="usage-opt${sel===k?" on":""}" onclick="this.closest('.usage-bg')._pick('${k}')">
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-blue${sel===k?" spark":""}">${u.g}</span><div class="grow" style="text-align:left"><b>${u.name}</b><div class="small muted">${u.about}</div></div><span class="radio${sel===k?" on":""}"></span></div>
       <ul>${u.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></button>`).join("")}
-    <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Deine Auswahl wird <b>fest mit deinem Konto verknüpft</b> und kann danach <b>nicht mehr geändert</b> werden. Ändern geht nur, indem du dein Konto löschst oder dich mit einer anderen E-Mail-Adresse neu registrierst.</div>
-    <button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?`Als ${USAGES[sel].name} starten`:"Bitte auswählen"}</button>
-    ${sel==="premium"?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Es wird nichts automatisch abgebucht.</b></p>`:""}
+    <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Schüler, Berufstätig oder Privatperson wird <b>fest mit deinem Konto verknüpft</b> – zwischen diesen dreien kannst du später nicht wechseln. <b>Premium kannst du jederzeit dazubuchen</b>, ohne neues Konto: dein Modul wird einfach erweitert. Endet Premium, nutzt du dein bisheriges Modul weiter.</div>
+    ${expired && sel==="premium" ? `<div id="usage-pay" style="margin-top:12px"></div>` : `<button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?`${expired?"Weiter":"Als"} ${expired?"als ":""}${USAGES[sel].name} ${expired?"(kostenlos)":"starten"}`:"Bitte auswählen"}</button>`}
+    ${expired ? `<div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="lock-out">Abmelden</button><button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>` : ""}
+    ${sel==="premium"&&!expired?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Es wird nichts automatisch abgebucht.</b></p>`:""}
     <p class="foot" id="usage-msg" style="text-align:center"></p></div>`;
+    if (expired){
+      if (sel === "premium") checkout(bg.querySelector("#usage-pay"), () => { clearInterval(lockTimer); bg.remove(); toast("Danke! Premium ist aktiv ✓"); start(); });
+      bg.querySelector("#lock-out").onclick = async () => { clearInterval(lockTimer); await fetch("/app/api/logout", {method:"POST"}); bg.remove(); showLogin(); };
+      bg.querySelector("#lock-del").onclick = async () => { const pw = prompt("Konto und alle Daten endgültig löschen? Zur Bestätigung dein Passwort eingeben:"); if (!pw) return;
+        try { await post("/app/api/account/delete", {password: pw}); clearInterval(lockTimer); localStorage.removeItem("ypa-seen"); bg.remove(); showLogin(); toast("Konto gelöscht"); } catch(e){ toast(e.message); } };
+    }
     const ok = bg.querySelector("#usage-ok");
+    if (!ok) return;
     ok.onclick = async () => {
-      if (!sel || !confirm(`„${USAGES[sel].name}“ wirklich fest mit deinem Konto verknüpfen? Das kann später nicht mehr geändert werden.`)) return;
+      if (!sel || (sel !== "premium" && !confirm(`„${USAGES[sel].name}“ fest mit deinem Konto verknüpfen? Zwischen Schüler, Berufstätig und Privatperson kannst du danach nicht mehr wechseln – Premium kannst du jederzeit dazubuchen.`))) return;
       ok.disabled = true;
-      try { await post("/app/api/usage", {usage: sel}); bg.remove(); start(); }
+      try { await post("/app/api/usage", {usage: sel}); clearInterval(lockTimer); bg.remove(); start(); }
       catch(e){ ok.disabled = false; bg.querySelector("#usage-msg").textContent = e.message; }
     };
   };
@@ -1410,6 +1403,13 @@ const pendRows = (list) => list.length ? `<div class="group">${list.map(u=>`<div
     <div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" class="btn small sec" style="margin:0" onclick="adminApprove(${u.id},false,this)">Ablehnen</button><button type="button" class="btn small" style="margin:0" onclick="adminApprove(${u.id},true,this)">Annehmen</button></div></div>`).join("")}</div>`
   : `<div class="card muted" style="text-align:center"><i data-g="ok"></i> Keine offenen Anmeldungen.</div>`;
 const refreshAfterPending = () => { if (current === "today") loadToday(true); else if (current === "admin") renderAdmin(); else if (current === "more") renderMore(); };
+/* Premium abgelaufen, vorher gab es ein kostenloses Modul: weiter damit oder Premium verlängern? */
+window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"};
+  sheet("Premium beendet", `<div class="tip"><i data-g="💎"></i> Dein Premium ist beendet. Dein Konto und alle Daten bleiben – du nutzt jetzt wieder <b>${esc(U.name)}</b>.</div>
+    <p class="foot">Möchtest du weiter <b>${esc(U.name)}</b> (kostenlos, mit Tageslimit) nutzen – oder Premium wieder abonnieren?</p>
+    <button type="button" class="btn full pp-btn" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium wieder abonnieren</button>`,
+    async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
+};
 window.premiumSheet = async () => {
   const P = myPremium || {}, S = mySub, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
   const canTrial = !P.active && !P.trial_used, paid = P.active && !P.trial;
@@ -1720,6 +1720,7 @@ async function start(){
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; mySub = me.sub || null;
     if (isGuest && !myUsage){ showUsage(); return; }
     if (me.locked){ showLocked(me); return; }
+    if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");

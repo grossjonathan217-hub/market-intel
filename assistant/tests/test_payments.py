@@ -172,3 +172,34 @@ def test_premium_support_priority(svc, settings, monkeypatch):
     items = owner.get("/app/api/admin/feedback").json()["items"]
     assert items[0]["name"] == "Pia" and items[0]["priority"]           # Premium ganz oben
     assert not items[1]["priority"]
+
+
+def test_premium_end_keeps_account_and_offers_modules(svc, settings):
+    owner, _ = _owner(svc, settings)
+    # a) nur Premium gewählt: nach Ablauf kostenloses Modul wählen – ohne Konto zu löschen
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Ana")
+    a.post("/app/api/usage", json={"usage": "premium"})
+    fa = svc.tenants.folder_of(a.get("/app/api/me").json()["user_id"])
+    allp = svc.store.get("premium_accounts")
+    allp[fa]["until"] = "2000-01-01"
+    svc.store.set("premium_accounts", allp)
+    assert a.get("/app/api/me").json()["locked"]
+    assert a.post("/app/api/usage", json={"usage": "privat"}).status_code == 200
+    me = a.get("/app/api/me").json()
+    assert not me["locked"] and me["usage"] == "privat" and not me["premium_ended"]
+    assert a.get("/app/api/todos").status_code == 200
+    assert a.post("/app/api/usage", json={"usage": "beruf"}).status_code == 409   # freie Module bleiben fest
+    # b) Privat + Premium-Test: Modul bleibt, nach Ablauf einmal nachfragen
+    b = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Ben")
+    b.post("/app/api/usage", json={"usage": "schueler"})
+    assert b.post("/app/api/premium/trial").status_code == 200
+    me = b.get("/app/api/me").json()
+    assert me["usage"] == "schueler" and me["premium"]["active"] and not me["premium_ended"]
+    fb = svc.tenants.folder_of(me["user_id"])
+    allp = svc.store.get("premium_accounts")
+    allp[fb]["until"] = "2000-01-01"
+    svc.store.set("premium_accounts", allp)
+    me = b.get("/app/api/me").json()
+    assert not me["locked"] and me["usage"] == "schueler" and me["premium_ended"]
+    assert b.post("/app/api/premium/ended").json()["ok"]
+    assert not b.get("/app/api/me").json()["premium_ended"]

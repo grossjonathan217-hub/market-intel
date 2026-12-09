@@ -614,7 +614,7 @@ REJECTED_KEY = "app_rejected"
 # eigene Daten herunterladen und das Konto löschen.
 LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/premium/request", "/app/api/account/delete",
                 "/app/api/account/export", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
-                "/app/api/pay/confirm", "/app/api/pay/cancel"}
+                "/app/api/pay/confirm", "/app/api/pay/cancel", "/app/api/usage"}
 CONSENTS_KEY = "pay_consents"   # Nachweis der Zustimmungen (Zeit, Text-Version) je Konto
 CONSENT_TEXTS = {
     "agb": "Ich habe die AGB gelesen und stimme ihnen zu.",
@@ -1402,6 +1402,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "sub": sub_view(pay_entry(folder_of_svc(svc))) if svc.guest else None,
+                "premium_ended": svc.guest and premium_ended(svc),
                 "locked": svc.guest and premium_locked(root, svc),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
@@ -1631,10 +1632,21 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         uid, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto hat keine Nutzungsart.")
-        from .tenants import USAGE_KEY, USAGES, usage
+        from .tenants import USAGE_KEY, USAGES, folder_of_svc, usage
         val = str((await request.json()).get("usage") or "")
         if val not in USAGES:
             raise HTTPException(400, "Bitte wähle Schüler, Berufstätig, Privatperson oder Premium.")
+        from .tenants import is_premium
+        if usage(svc) == "premium" and val != "premium" and not is_premium(root, svc):
+            # Premium ist abgelaufen und es gab kein anderes Modul: kostenloses Modul wählen – Konto bleibt
+            svc.store.set(USAGE_KEY, val)
+            e = pay_entry(folder_of_svc(svc))
+            if e.get("until"):  # gerade selbst gewählt – nicht nochmal nachfragen
+                e["ended_ack"] = e["until"]
+                pay_store(folder_of_svc(svc), e)
+            if tenants is not None:
+                tenants.reload(folder_of_svc(svc))
+            return {"ok": True, "usage": val}
         if usage(svc):
             raise HTTPException(409, "Die Nutzung ist fest mit deinem Konto verknüpft und kann nicht mehr geändert "
                                      "werden – nur mit einem neuen Konto (Konto löschen oder andere E-Mail-Adresse).")
@@ -1696,6 +1708,26 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')})."))
         tenants.reload(folder)
         return {"ok": True, "premium": premium_info(root, folder)}
+
+    def premium_ended(svc: Services) -> bool:
+        """Premium (Abo oder Test) ist abgelaufen und das Konto hat ein kostenloses Modul: einmal nachfragen."""
+        from .tenants import folder_of_svc, premium_info, usage
+        if usage(svc) in (None, "premium"):
+            return False
+        e = pay_entry(folder_of_svc(svc))
+        return bool(e.get("until")) and not premium_info(root, folder_of_svc(svc))["active"] \
+            and e.get("ended_ack") != e.get("until")
+
+    @app.post("/app/api/premium/ended")
+    async def premium_ended_ack(request: Request):
+        """„Weiter mit meinem bisherigen Modul“ – die Frage nach dem Ablauf nicht erneut zeigen."""
+        _, svc, _ = ctx(request)
+        from .tenants import folder_of_svc
+        folder = folder_of_svc(svc)
+        e = pay_entry(folder)
+        e["ended_ack"] = e.get("until")
+        pay_store(folder, e)
+        return {"ok": True}
 
     @app.post("/app/api/premium/request")
     async def premium_req(request: Request):
