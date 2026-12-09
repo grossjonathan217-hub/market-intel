@@ -96,6 +96,7 @@ button.cell:active{background:var(--card2)}
 .row.between{justify-content:space-between}
 .pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--card2);color:var(--muted);white-space:nowrap}
 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.todo{background:color-mix(in srgb,#ff9f0a 18%,transparent);color:#ff9f0a}
 .pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
 .lesson .t{width:96px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-size:15px}
 .lesson.cancel .s{text-decoration:line-through;color:var(--bad)}
@@ -1023,7 +1024,10 @@ function renderGuestSetup(s){
   for (const f of FEAT){
     if (hiddenNow().includes(f.key)) continue;  // gibt es in dieser Variante nicht
     const st = s.features[f.key] || {}, on = !!st.on;
-    h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${on?`<span class="pill ok"><i data-g="✓"></i> an</span>`:`<span class="pill">aus</span>`}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
+    // Kurzbefehle sind erst „an“, wenn sie wirklich einmal benutzt wurden – vorher „einrichten“
+    const ready = on && (!f.short || !!((s.links || {})[f.key] || {}).seen);
+    const pill = ready ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : on ? `<span class="pill todo">einrichten</span>` : `<span class="pill">aus</span>`;
+    h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${pill}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
     if (f.short){
       if (!on) h += `<button class="btn small" onclick="setFeature('${f.key}', true)">Einschalten</button>`;
       else {
