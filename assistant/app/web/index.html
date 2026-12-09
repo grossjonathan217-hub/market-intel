@@ -2029,7 +2029,22 @@ async function start(){
   const v = (location.hash||"").slice(1);
   show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
 }
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).catch(()=>{});
+if ("serviceWorker" in navigator){
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("/app/sw.js", {scope:"/app/"}).then((reg) => {
+    // Beim Zurückkehren in die App nach Updates schauen (höchstens alle 10 Minuten – kaum Last)
+    let lastCheck = Date.now();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 600000){ lastCheck = Date.now(); reg.update().catch(()=>{}); } });
+  }).catch(()=>{});
+  // Neue Version aktiv -> einmal neu laden, damit sie sofort zu sehen ist (nicht mitten beim Tippen)
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadSW || reloading) return;
+    const go = () => { if (reloading) return; reloading = true; location.reload(); };
+    const typing = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA/.test(a.tagName) && a.value; };
+    if (!typing()) go(); else document.addEventListener("visibilitychange", () => { if (document.hidden) go(); }, {once:true});
+  });
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden && current!=="chat") refreshUnread(); if (!document.hidden && current==="today") loadToday(); if (!document.hidden && current==="chat") loadMessages(false); });
 // Nach unten ziehen (ganz oben auf „Heute“) = frisch von Kalender/Untis laden
 (() => { let y0 = null;
