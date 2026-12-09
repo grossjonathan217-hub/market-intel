@@ -213,6 +213,30 @@ async def job_backup(svc: Services) -> None:
         log.info("%s Nutzerkonten gesichert", n)
 
 
+BACKUP_CMD = ("mkdir -p ~/ypa-backup && ssh -o StrictHostKeyChecking=accept-new -i ssh.key ubuntu@{host} \"cd ~/market-intel/assistant && sudo tar czf - "
+              "data/backups\" > ~/ypa-backup/sicherung-$(date +%F).tar.gz && ls -lh ~/ypa-backup")
+
+
+def backup_reminder_text(svc: Services) -> str:
+    from urllib.parse import urlsplit
+    host = urlsplit(svc.settings.base_url or "").hostname or "DEINE-SERVER-ADRESSE"  # Domain zeigt auf den Server
+    return ("💾 *Wochen-Sicherung*\n"
+            "Zeit für deine Sicherungskopie (dauert 1 Minute):\n"
+            "1. Oracle Cloud Shell öffnen\n"
+            "2. Diesen Befehl einfügen (antippen zum Kopieren):\n"
+            f"`{BACKUP_CMD.format(host=host)}`\n"
+            "3. Ganz unten steht dann die neue Datei mit Datum.\n\n"
+            "_Sind mehr als 4 Dateien in der Liste, kannst du die ältesten löschen. "
+            "Die Datei enthält die Chats deiner Nutzer – an niemanden weitergeben._")
+
+
+async def job_backup_reminder(svc: Services) -> None:
+    """Sonntagabend: den Admin an die wöchentliche Kopie der Sicherungen außerhalb des Servers erinnern."""
+    if svc.store.get("backup_reminder_off"):
+        return
+    await svc.wa.send(backup_reminder_text(svc))
+
+
 def backup_guests(tenants, backup_dir: str, day: str) -> int:
     """Jedes Nutzerkonto einzeln sichern (nacheinander, damit der Server nachts nicht ausgelastet ist).
     Liest die Datei direkt – das Konto muss dafür nicht geöffnet werden."""
@@ -277,7 +301,7 @@ JOB_TOPICS = {  # Job -> Themen-Chat für seine Nachrichten
     "market": "boerse", "price_alerts": "boerse", "market_report": "boerse", "wishlist": "beobachtet",
     "event_reminders": "termine", "untis": "termine", "followups": "termine", "watches": "beobachtet",
     "cards": "lernen", "week_review": "lernen", "billing": "konto", "bus": "unterwegs", "leave": "unterwegs",
-    "self_review": "system", "condense": "system", "error_report": "system", "backup": "system",
+    "self_review": "system", "condense": "system", "error_report": "system", "backup": "system", "backup_reminder": "system",
     "inactive": "system", "learn": "system", "health": "system",
 }
 
@@ -334,6 +358,8 @@ def setup_scheduler(svc: Services) -> AsyncIOScheduler:
     sch.add_job(smart.job_event_followups, CronTrigger(hour=18, minute=30, timezone=tz), id="followups", **common)
     sch.add_job(errors.job_report, CronTrigger(minute="*/5", timezone=tz), id="error_report", **common)
     sch.add_job(job_backup, CronTrigger(hour=3, minute=40, timezone=tz), id="backup", **common)
+    sch.add_job(job_backup_reminder, CronTrigger(day_of_week="sun", hour=18, minute=7, timezone=tz),
+                id="backup_reminder", **common)
     sch.add_job(job_billing, CronTrigger(hour=6, minute=15, timezone=tz), id="billing", **common)
     sch.add_job(job_cleanup_inactive, CronTrigger(hour=4, minute=20, timezone=tz), id="inactive", **common)
     sch.add_job(brain.job_learn, CronTrigger(hour=23, minute=40, timezone=tz), id="learn", **common)

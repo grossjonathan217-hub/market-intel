@@ -40,3 +40,14 @@ def test_guest_background_ai_shares_the_slots():
         assert load.gate.waiting == 0 and load.level() in ("ok", "busy")  # kein „ausgelastet“ durch Hintergrund
         load.gate.__init__()
     asyncio.run(run())
+
+
+def test_weekly_backup_reminder_for_admin(svc):
+    import dataclasses
+    from app import jobs
+    svc.settings = dataclasses.replace(svc.settings, public_base_url="https://ypa.example.org")
+    text = jobs.backup_reminder_text(svc)
+    assert "ubuntu@ypa.example.org" in text and "`mkdir -p ~/ypa-backup" in text
+    asyncio.run(jobs.job_backup_reminder(svc))
+    texts = [r[0] for r in svc.store._exec("SELECT text FROM messages")]
+    assert any("Wochen-Sicherung" in t for t in texts)

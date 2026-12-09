@@ -160,6 +160,7 @@ nav.tabs button svg{color:color-mix(in srgb,var(--accent) 45%,var(--muted))}nav.
 .msg.user a{color:#fff;text-decoration:underline}
 .msg img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
 .msg code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:6px;font-size:15px}
+.msg code{word-break:break-all;cursor:pointer;-webkit-user-select:all;user-select:all}
 .ts{font-size:12px;color:var(--muted);text-align:center;margin:14px 0 4px;font-weight:500}
 .alarm-btn{display:inline-block;margin-top:8px;padding:9px 16px;border-radius:18px;background:var(--accent);color:#fff!important;text-decoration:none!important;font-weight:600;font-size:15px}
 .typing{display:inline-block;padding:6px 2px;margin:3px 0;font-size:16px;font-weight:500;color:transparent;
@@ -876,6 +877,9 @@ window.delTodo = async (id, btn) => {
 /* --- Chat --- */
 function fmtTs(ts){ const d=new Date(ts); return d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"})+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}); }
 let lastTs = null;
+/* Befehle/Codes im Chat: antippen = kopieren */
+document.addEventListener("click", async (e) => { const c = e.target.closest && e.target.closest(".msg code"); if (!c) return;
+  try { await navigator.clipboard.writeText(c.textContent); toast("Kopiert ✓"); } catch(_){ toast("Lang drücken zum Kopieren"); } });
 function addMsg(m){
   const box = $("#msgs");
   const ts = new Date(m.ts);
