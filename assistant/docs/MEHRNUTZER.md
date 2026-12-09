@@ -354,7 +354,7 @@ Server-Grundlagen (Domain, Telegram, Gemini-Grundschlüssel) bleiben in `einrich
 - **Minutentakt**: Nutzerkonten, in denen nichts fällig ist, werden übersprungen und nicht einmal geöffnet.
   Der Server merkt sich je Konto den nächsten Zeitpunkt (Erinnerung, To-do-Nachfrage, Gewohnheit, Routine,
   Beobachtung, Morgenbrief, Geburtstag), spätestens nach 10 Minuten wird trotzdem geprüft. Jede Aktion in der App
-  weckt das Konto sofort. Bis zu 200 Konten bleiben gleichzeitig geöffnet.
+  weckt das Konto sofort. Bis zu 60 Konten bleiben gleichzeitig geöffnet (passend zu 1 GB Arbeitsspeicher).
 - **Chat-Abfrage**: aktiv alle 4 s, nach 1 Minute ohne Aktivität alle 15 s. „Gelesen“ wird nur gespeichert, wenn
   wirklich etwas Neues kam; die Ungelesen-Zahl wird zwischengespeichert; „zuletzt aktiv“ höchstens einmal pro Minute.
 - **Hintergrund-KI der Nutzerkonten** (Routinen, Beobachten, Aufträge) nutzt dieselben 3 KI-Plätze wie der Chat,
@@ -364,7 +364,8 @@ Server-Grundlagen (Domain, Telegram, Gemini-Grundschlüssel) bleiben in `einrich
 - **Sicherungen**: jede Nacht auch alle Nutzerkonten einzeln unter `data/backups/users/`, 7 Tage. Wird ein
   Konto gelöscht, verschwinden auch seine Sicherungen. `keys/` weiterhin getrennt sichern.
 - **Wächter**: reagiert die App 3 Minuten nicht, beendet sie sich selbst und Docker startet sie neu.
-- **Container**: läuft als eingeschränkter Benutzer `app`, Speichergrenze 3 GB (Fahrplan-Dienst 1 GB),
+- **Container**: läuft als eingeschränkter Benutzer `app`, Speichergrenzen für 1 GB Arbeitsspeicher: App 640 MB, Fahrplan-Dienst 256 MB, Caddy 128 MB;
+  zusätzlich 2 GB Auslagerungsdatei (Swap) auf dem Server empfohlen,
   keine Rechte-Ausweitung.
 - **Caddy**: HSTS, nosniff, kein Einbetten in fremde Seiten, Referrer nur intern.
 - **Geräte**: „Auf allen anderen Geräten abmelden“ unter Konto → Geräte; 90 Tage unbenutzte Geräte werden

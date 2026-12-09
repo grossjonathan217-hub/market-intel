@@ -40,7 +40,7 @@ from .services import Services
 log = logging.getLogger(__name__)
 
 FOLDER_RE = re.compile(r"^[a-f0-9]{24}$")
-MAX_LOADED = 200            # so viele Tresore bleiben gleichzeitig geöffnet
+MAX_LOADED = 60             # so viele Tresore bleiben gleichzeitig geöffnet
 GUEST_DAILY_MESSAGES = 150  # Schutz vor Überlastung/Kosten: KI-Nachrichten pro Gastkonto und Tag
 
 # Funktionen, die Dienste/Geheimnisse des Besitzers bräuchten oder auf dem Server Code ausführen

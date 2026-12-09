@@ -10,8 +10,8 @@ services:
     build: .
     restart: unless-stopped
     logging: *logging
-    # Grenzen: ein Fehler kann nie den ganzen Server lahmlegen (SSH bleibt immer erreichbar)
-    mem_limit: 3g
+    # Grenzen für einen Server mit 1 GB: ein Fehler kann nie den ganzen Server lahmlegen (SSH bleibt erreichbar)
+    mem_limit: 640m
     pids_limit: 512
     security_opt:
       - no-new-privileges:true
@@ -37,7 +37,7 @@ services:
     image: docker.io/derhuerst/db-rest:6
     restart: unless-stopped
     logging: *logging
-    mem_limit: 1g
+    mem_limit: 256m
     security_opt:
       - no-new-privileges:true
 
@@ -46,6 +46,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     logging: *logging
+    mem_limit: 128m
     ports:
       - "80:80"
       - "443:443"
