@@ -598,6 +598,12 @@ async function loadToday(fresh){
 async function renderToday(d, td){
   const el = $("#today");
   let h = "";
+  if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
+    let pend = []; try { pend = (await api("/app/api/admin/pending")).pending || []; } catch(_){}
+    window._pendN = pend.length;
+    if (pend.length) h += `<div class="sec">Neue Anmeldungen · ${pend.length}</div><div class="group">${pend.map(u=>`<div class="cell" style="display:block"><div class="row" style="gap:12px;align-items:center"><span class="badge b-blue spark">🙋</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email||"")} · ${esc(dateDE(u.created))}</div></div></div>
+      <div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn small sec" style="margin:0" onclick="adminApprove(${u.id},false,this)">Ablehnen</button><button class="btn small" style="margin:0" onclick="adminApprove(${u.id},true,this)">Annehmen</button></div></div>`).join("")}</div>`;
+  }
   if (isGuest){ await checkPush();
     const steps = [["🔔","Mitteilungen einschalten", pushOn], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter")], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker")]];
     const done = steps.filter(x=>x[2]).length;
@@ -1250,7 +1256,7 @@ async function renderAdmin(){
     <div class="card" style="padding:0;margin-top:10px"><div class="stats"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div></div></div>`;
   const pend = a.pending || [];
   if (pend.length) h += `<div class="sec">Anfragen · ${pend.length}</div><div class="group">${pend.map(u=>`<div class="cell" style="display:block"><div class="row" style="gap:12px;align-items:center"><span class="badge b-orange">🙋</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow-wrap:anywhere">${esc(u.email)} · ${new Date(u.created).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</div></div></div>
-      <div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn small sec" onclick="adminApprove(${u.id},false,this)">Ablehnen</button><button class="btn small" onclick="adminApprove(${u.id},true,this)">Annehmen</button></div></div>`).join("")}</div>
+      <div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn small sec" style="margin:0" onclick="adminApprove(${u.id},false,this)">Ablehnen</button><button class="btn small" style="margin:0" onclick="adminApprove(${u.id},true,this)">Annehmen</button></div></div>`).join("")}</div>
     <p class="foot">Diese Personen haben sich ohne Einladungscode angemeldet. Erst nach deiner Bestätigung können sie die App nutzen.</p>`;
   h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Fehler & Limits</div><div class="group">
@@ -1274,9 +1280,9 @@ async function renderAdmin(){
 window.adminApprove = async (id, ok, btn) => {
   if (!ok && !confirm("Anmeldung ablehnen? Das Konto wird gelöscht.")) return;
   btn.disabled = true;
-  try { await post("/app/api/admin/approve", {id, ok}); toast(ok ? "Freigegeben ✓" : "Abgelehnt"); }
+  try { await post("/app/api/admin/approve", {id, ok}); toast(ok ? "Angenommen ✓" : "Abgelehnt"); }
   catch(e){ toast(e.message); }
-  renderAdmin();
+  if (current === "today") loadToday(true); else renderAdmin();
 };
 window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id); if (!u) return;
   sheet(esc(u.name), `<div class="group">
@@ -1455,7 +1461,7 @@ async function renderMore(){
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
   let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div><span class="chev">›</span></button></div>` : "";
-  if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Einladungen, Mitteilungen an alle</div></div><span class="chev">›</span></button></div>`;
+  if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>

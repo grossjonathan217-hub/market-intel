@@ -425,6 +425,8 @@ def test_signup_without_code_needs_admin_approval(svc, settings):
     assert svc.tenants.guest_accounts() == []
     adm = owner.get("/app/api/admin").json()
     assert adm["count"] == 0 and [p["name"] for p in adm["pending"]] == ["Mia"]
+    assert [p["name"] for p in owner.get("/app/api/admin/pending").json()["pending"]] == ["Mia"]
+    assert g.get("/app/api/admin/pending").status_code == 403          # nur der Admin
     uid = adm["pending"][0]["id"]
     # Passwort-Login während des Wartens führt auch nur zur Warte-Seite
     g2 = TestClient(owner.app, base_url="https://testserver")

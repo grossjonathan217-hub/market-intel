@@ -226,7 +226,7 @@ def vapid(svc: Services) -> webpush.Vapid:
     return _vapid
 
 
-async def push_all(svc: Services, text: str, title: str = "Assistent") -> int:
+async def push_all(svc: Services, text: str, title: str = "Assistent", url: str = "/app/#chat") -> int:
     """Push an alle Geräte (wenn in der App eingeschaltet). Gibt die Zahl der erfolgreichen Zustellungen zurück."""
     global _client
     cfg = svc.store.get("app_settings") or {}
@@ -241,7 +241,7 @@ async def push_all(svc: Services, text: str, title: str = "Assistent") -> int:
     ok = 0
     for s in subs:
         try:
-            code = await webpush.send(_client, vapid(svc), dict(s), {"title": title, "body": body, "url": "/app/#chat"},
+            code = await webpush.send(_client, vapid(svc), dict(s), {"title": title, "body": body, "url": url},
                                       svc.settings.base_url or "mailto:assistent@example.invalid")
         except Exception:  # noqa: BLE001
             log.exception("Push fehlgeschlagen")
@@ -885,7 +885,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(
                 f"🙋 *Neue Anmeldung:* {name} ({email}) möchte die App nutzen.\n"
-                "Bestätigen oder ablehnen: Admin-App → Einstellungen → Administrator → *Anfragen*."))
+                "Annehmen oder ablehnen direkt in der App: als Admin anmelden → *Heute* (oben)."))
+            asyncio.create_task(push_all(root, f"{name} möchte die App nutzen – tippe zum Annehmen oder Ablehnen.",
+                                         "Neue Anmeldung", "/app/#today"))
             return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
         return welcome(request, uid, name)
 
@@ -916,6 +918,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not rows:
             raise HTTPException(401, "Nicht angemeldet")
         return {"status": "wartet" if rows[0]["status"] == PENDING else "aktiv"}
+
+    @app.get("/app/api/admin/pending")
+    async def admin_pending(request: Request):
+        """Offene Anmeldungen (nur Admin) – für „Heute“ und die Einstellungen."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        return {"pending": pending_users(root)}
 
     @app.post("/app/api/admin/approve")
     async def admin_approve(request: Request):
