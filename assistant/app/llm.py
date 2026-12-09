@@ -19,6 +19,36 @@ API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MAX_STEPS = 15
 
+# Gemini-Sparmodus für Nutzerkonten (Admin kann ihn ausschalten): weniger Anfragen und kleinere Anfragen
+SAVER_STEPS = 6           # höchstens so viele Werkzeug-Runden pro Nachricht
+SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
+SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
+SAVER_MEMORIES = 40       # Gemerktes: die neuesten + alle zur Nachricht passenden
+
+_ACK = re.compile(r"^\s*(?:(danke|dankeschön|vielen dank|merci|thx|thanks|danke dir)|"
+                  r"(ok|okay|oki|okey|alles klar|passt|super|cool|top|perfekt|gut|nice|jo|ja ok|👍|👌|🙏|❤️))"
+                  r"[\s!.😊🙂😄👍🙏]*$", re.I)
+
+
+def ack_reply(text: str) -> str | None:
+    """Reine Danke-/Okay-Nachrichten brauchen keine KI-Anfrage."""
+    m = _ACK.match(text or "")
+    if not m:
+        return None
+    return "Gern! 😊" if m.group(1) else "👍"
+
+
+def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int = SAVER_OLD_CHARS) -> list[dict]:
+    """Nur die letzten Nachrichten, ältere lange Texte gekürzt – spart Gemini-Kontingent."""
+    hist = history[-keep:]
+    out = []
+    for i, h in enumerate(hist):
+        text = h["text"]
+        if i < len(hist) - 2 and len(text) > old_chars:
+            text = text[:old_chars] + " […]"
+        out.append({**h, "text": text})
+    return out
+
 
 DEFAULT_STYLE = ("sachlich und zuverlässig, aber locker im Ton – wie ein gut organisierter Kumpel. Kurze, klare "
                  "Sätze, ab und zu ein passendes Emoji, keine übertriebene Begeisterung, kein Geschwafel")
@@ -325,6 +355,13 @@ class Gemini:
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
         self._sleep = asyncio.sleep
+        self.saver = None  # Nutzerkonten: Funktion, die sagt, ob der Gemini-Sparmodus an ist
+
+    def saving(self) -> bool:
+        try:
+            return bool(self.saver and self.saver())
+        except Exception:  # noqa: BLE001
+            return False
 
     async def _send(self, model: str, body: dict) -> httpx.Response:
         """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
@@ -494,7 +531,11 @@ class Gemini:
         from .improve import active_rules
         from . import agent, coach
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
-        system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message),
+        saving = self.saving()
+        if saving:
+            history = trim_history(history)
+        mem_limit = SAVER_MEMORIES if saving else MEMORY_MAX
+        system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message, mem_limit),
                                store.get("persona"),
                                active_rules(svc), extra)
         used: list[tuple[str, dict]] = []
@@ -516,6 +557,7 @@ class Gemini:
         return await self._self_check(message, text, used)
 
     async def _gemini_chat(self, history, message, attachments, system, attr, used) -> str:
+        steps = SAVER_STEPS if self.saving() else MAX_STEPS
         contents = []
         for h in history:  # gleiche Rollen zusammenfassen, Verlauf muss mit 'user' beginnen
             if contents and contents[-1]["role"] == h["role"]:
@@ -531,7 +573,7 @@ class Gemini:
             contents.append({"role": "user", "parts": [{"text": message}]})
         for a in attachments or []:
             contents[-1]["parts"].append({"inlineData": {"mimeType": a["mime"], "data": _b64(a["data"])}})
-        for _ in range(MAX_STEPS):
+        for _ in range(steps):
             data = await self._generate(contents, system, attr=attr)
             cands = data.get("candidates") or []
             if not cands:
@@ -563,6 +605,8 @@ class Gemini:
             return answer
         names = {n for n, _ in used}
         mathy = re.search(r"\d\s*[-+*/^=:×]\s*\d|prozent|%|wurzel|rechne", message or "", re.I)
+        if self.saving() and not mathy:  # Sparmodus: zweiter Blick nur noch bei Rechnungen
+            return answer
         if not (names & CHECK_TOOLS or mathy):
             return answer
         facts = "\n".join(f"- {n}: {json.dumps(r, ensure_ascii=False, default=str)[:700]}" for n, r in used[-8:])

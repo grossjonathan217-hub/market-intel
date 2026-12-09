@@ -582,6 +582,7 @@ def open_invites(root: Services) -> list[dict]:
                    if datetime.fromisoformat(v["expires"]) > root.now()), key=lambda x: x["expires"])
 
 
+SAVER_KEY = "guest_saver"  # Gemini-Sparmodus für Nutzerkonten (Standard: an)
 BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
 
 
@@ -882,6 +883,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         open_errs = sum(1 for e in err.recent(root, 200) if (e.get("last") or "") >= week and not e.get("transient"))
         return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
+                "saver": bool(root.store.get(SAVER_KEY, True)),
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
                                  or [{"n": 0}])[0]["n"],
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
@@ -1038,6 +1040,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if not 10 <= n <= 2000:
                 raise HTTPException(400, "Das Limit muss zwischen 10 und 2000 liegen.")
             root.store.set("guest_daily_limit", n)
+        if "saver" in data:
+            root.store.set(SAVER_KEY, bool(data["saver"]))
         if "templates" in data and isinstance(data["templates"], dict):
             tpl = {}
             for k in ("wecker", "screen", "siri"):

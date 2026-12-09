@@ -126,6 +126,18 @@ class RateLimiter:
         return True
 
 
+
+def _saver_ack(svc, text: str) -> str | None:
+    """Sparmodus: „Danke“/„Okay“ ohne KI beantworten – aber nie, wenn der Assistent gerade etwas gefragt hat."""
+    from .llm import ack_reply
+    reply = ack_reply(text)
+    if reply is None:
+        return None
+    last = svc.store.history(1)
+    if reply == "👍" and last and last[-1]["role"] == "model" and "?" in last[-1]["text"]:
+        return None
+    return reply
+
 class Assistant:
     def __init__(self, svc: Services):
         self.svc = svc
@@ -180,6 +192,8 @@ class Assistant:
             if not quick:
                 quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
                          or await alarm.school_quick(svc, text))
+            if not quick and svc.guest and getattr(svc.llm, "saving", lambda: False)():
+                quick = _saver_ack(svc, text)
             if quick:
                 return quick
         try:
@@ -764,12 +778,17 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         _check_token(token)
         return await focus_switch_times(svc)
 
+    def guest_saver() -> bool:
+        return bool(svc.store.get(webapp.SAVER_KEY, True))
+
     def make_llm(gsvc: Services):
         # Nutzerkonten: immer das schnelle, sparsame Modell (auch für Hintergrund-Aufgaben)
         pro = svc.settings.gemini_model if gsvc.guest else svc.settings.gemini_pro_model
         llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(gsvc),
                      tts_model=svc.settings.gemini_tts_model, pro_model=pro)
         llm.image_model = svc.settings.gemini_image_model
+        if gsvc.guest:
+            llm.saver = guest_saver
         return llm
 
     if svc.tenants is None:

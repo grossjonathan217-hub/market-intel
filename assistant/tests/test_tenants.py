@@ -389,3 +389,22 @@ def test_feedback_to_admin(svc, settings):
     assert os.path.isdir(path)
     assert a.post("/app/api/account/delete", json={"password": PW}).json()["ok"]
     assert not os.path.isdir(path) and owner.get("/app/api/admin/feedback").json()["items"] == []
+
+
+def test_gemini_saver_for_guests(svc, settings):
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "s@example.org", "Sara")
+    assert owner.get("/app/api/admin").json()["saver"] is True
+    gsvc, _ = svc.tenants.get(a.get("/app/api/me").json()["user_id"])
+    assert gsvc.llm.saving() and not getattr(svc.llm, "saver", None)
+
+    # „Danke“ kostet keine KI-Anfrage – „ok“ auf eine Rückfrage aber schon
+    assert a.post("/app/api/chat", data={"text": "Danke!"}).json()["reply"] == "Gern! 😊"
+    gsvc.store.add_message("model", "Soll ich den Termin eintragen?")
+    assert a.post("/app/api/chat", data={"text": "ok"}).json()["reply"] != "👍"
+
+    # Admin kann ihn ausschalten, Nutzer nicht
+    assert a.post("/app/api/admin/settings", json={"saver": False}).status_code == 403
+    assert owner.post("/app/api/admin/settings", json={"saver": False}).json()["ok"]
+    assert owner.get("/app/api/admin").json()["saver"] is False and not gsvc.llm.saving()
+    assert a.post("/app/api/chat", data={"text": "Danke!"}).json()["reply"] != "Gern! 😊"

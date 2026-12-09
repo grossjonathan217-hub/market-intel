@@ -173,3 +173,47 @@ def test_call_page_needs_token(svc):
         assert c.get("/anruf", params={"token": "falsch"}).status_code == 403
         r = c.get("/anruf", params={"token": "geheim"})
         assert r.status_code == 200 and "Anrufen" in r.text
+
+
+async def test_guest_saver_uses_fewer_and_smaller_requests(svc, berlin):
+    from app.llm import SAVER_HISTORY, SAVER_STEPS, ack_reply, trim_history
+    assert ack_reply("Danke!") == "Gern! 😊" and ack_reply("okay 👍") == "👍"
+    assert ack_reply("Danke, wie wird das Wetter?") is None and ack_reply("ok stell einen Wecker") is None
+    long = [{"role": "user" if i % 2 == 0 else "model", "text": f"{i} " + "x" * 3000} for i in range(30)]
+    short = trim_history(long)
+    assert len(short) == SAVER_HISTORY and short[-1]["text"] == long[-1]["text"] and len(short[0]["text"]) < 1300
+
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if "tools" in calls[-1]:  # bleibt in der Werkzeug-Schleife hängen
+            return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
+                {"functionCall": {"name": "get_weather", "args": {}}}]}}]})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "OK"}]}}]})
+
+    g = Gemini("k", "m", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    g.saver = lambda: True
+    await g.chat(long, "Wie wird das Wetter?", berlin(2026, 12, 7, 12))
+    assert len(calls) == SAVER_STEPS  # keine Endlos-Runden, keine Nachkontrolle
+    first = calls[0]["contents"]
+    assert sum(len(p.get("text", "")) for c in first for p in c["parts"]) < 20000
+
+    # Rechnungen werden auch im Sparmodus nachkontrolliert
+    calls.clear()
+
+    def math(request):
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
+            {"text": "15 % von 240 sind 36 – das ist die Antwort auf deine Frage."}]}}]})
+
+    g.client = httpx.AsyncClient(transport=httpx.MockTransport(math))
+    await g.chat([], "Was sind 15% von 240?", berlin(2026, 12, 7, 12))
+    assert len(calls) == 2
+
+    # Ohne Sparmodus (z. B. dein eigener Chat) bleibt alles wie bisher
+    g.saver = None
+    calls.clear()
+    g.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    await g.chat(long[-30:], "Wie wird das Wetter?", berlin(2026, 12, 7, 12))
+    assert len(calls) > SAVER_STEPS
