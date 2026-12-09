@@ -37,7 +37,7 @@ services:
     image: docker.io/derhuerst/db-rest:6
     restart: unless-stopped
     logging: *logging
-    mem_limit: 256m
+    mem_limit: 384m  # braucht im Betrieb gut 200 MB
     security_opt:
       - no-new-privileges:true
 

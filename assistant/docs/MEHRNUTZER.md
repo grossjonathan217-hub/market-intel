@@ -364,7 +364,7 @@ Server-Grundlagen (Domain, Telegram, Gemini-Grundschlüssel) bleiben in `einrich
 - **Sicherungen**: jede Nacht auch alle Nutzerkonten einzeln unter `data/backups/users/`, 7 Tage. Wird ein
   Konto gelöscht, verschwinden auch seine Sicherungen. `keys/` weiterhin getrennt sichern.
 - **Wächter**: reagiert die App 3 Minuten nicht, beendet sie sich selbst und Docker startet sie neu.
-- **Container**: läuft als eingeschränkter Benutzer `app`, Speichergrenzen für 1 GB Arbeitsspeicher: App 640 MB, Fahrplan-Dienst 256 MB, Caddy 128 MB;
+- **Container**: läuft als eingeschränkter Benutzer `app`, Speichergrenzen für 1 GB Arbeitsspeicher: App 640 MB, Fahrplan-Dienst 384 MB, Caddy 128 MB;
   zusätzlich 2 GB Auslagerungsdatei (Swap) auf dem Server empfohlen,
   keine Rechte-Ausweitung.
 - **Caddy**: HSTS, nosniff, kein Einbetten in fremde Seiten, Referrer nur intern.
