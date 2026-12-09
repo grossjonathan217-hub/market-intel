@@ -33,8 +33,26 @@ video:
   highlight_color: "&H0000E5FF"   # gelb – aktuelles Wort
   words_per_caption: 3
 
+ai_visuals:
+  # KI-Hintergrund passend zur Geschichte: pro Szene (~4,5 s) ein eigenes KI-Bild mit Kamerafahrt
+  # oder ein echter KI-Videoclip. Fällt der KI-Anbieter aus, wird der Ersatz unten verwendet.
+  enabled: true
+  provider: auto             # auto = fal (FAL_KEY) → replicate (REPLICATE_API_TOKEN) → pollinations (kostenlos)
+  mode: images               # images  = KI-Bilder mit Zoom/Schwenk (günstig/kostenlos)
+                             # hybrid  = die ersten Szenen (Hook) als echte KI-Videos, Rest Bilder (nur fal)
+                             # video   = jede Szene echtes KI-Video (nur fal, teuer – siehe SHORTS.md)
+  hybrid_video_scenes: 2
+  scene_seconds: 4.5
+  style: "cinematic digital painting, dramatic moody lighting, rich colors, highly detailed"
+  fal_image_model: fal-ai/flux/schnell
+  fal_video_model: fal-ai/kling-video/v2.1/standard/image-to-video   # auf fal.ai änderbar
+  fal_video_params: {duration: "5"}
+  replicate_image_model: black-forest-labs/flux-schnell
+  pollinations_model: flux
+  required: false            # true = lieber kein Video als eines ohne KI-Hintergrund
+
 background:
-  # Reihenfolge: eigene Clips (shorts/assets/background) → Pexels-Stockvideos (PEXELS_API_KEY) → animierter Farbverlauf
+  # Ersatz, falls KI-Hintergrund aus ist oder ausfällt. Reihenfolge: eigene Clips (shorts/assets/background) → Pexels-Stockvideos (PEXELS_API_KEY) → animierter Farbverlauf
   pexels_queries: ["parkour city pov", "satisfying", "night drive city", "aerial nature", "rain window", "running track"]
 
 llm:

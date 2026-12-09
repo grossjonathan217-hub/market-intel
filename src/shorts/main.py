@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import random
+import shutil
 import sys
 import time
 import urllib.parse
@@ -25,7 +26,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import footage, render, state as state_mod, story as story_mod, subtitles, tts
+from . import footage, render, state as state_mod, story as story_mod, subtitles, tts, visuals
 from .upload import tiktok, youtube
 
 log = logging.getLogger("shorts")
@@ -90,21 +91,33 @@ def create_video(cfg: dict, st: dict, rng: random.Random, demo: bool = False) ->
     ass.write_text(subtitles.build_ass(words, story["title"], dur, vcfg), "utf-8")
 
     bg_dir, music_dir = CFG_DIR / "assets" / "background", CFG_DIR / "assets" / "music"
-    clips = footage.local_files(bg_dir, footage.VIDEO_EXT)
-    if not clips:
-        queries = story.get("bg_keywords", []) + fmt.get("keywords", []) + cfg["background"]["pexels_queries"]
-        clips = footage.pexels_clips(queries, OUT_DIR / "_pexels_cache", rng)
-    segs = footage.plan_segments(clips, dur + 0.6, tuple(vcfg.get("cut_every_seconds", [3.5, 6])), rng)
+    segs, visual_info = [], None
+    acfg = {**cfg.get("ai_visuals", {}), "_llm": cfg.get("llm", {})}
+    if acfg.get("enabled"):
+        try:
+            segs, visual_info = visuals.build(story, words, dur + 0.6, work, acfg, vcfg, rng)
+        except Exception as e:  # noqa: BLE001
+            log.warning("KI-Hintergrund fehlgeschlagen (%s) – Ersatz: eigene Clips/Stockvideos", e)
+            if acfg.get("required"):
+                raise
+    if not segs:
+        clips = footage.local_files(bg_dir, footage.VIDEO_EXT)
+        if not clips:
+            queries = story.get("bg_keywords", []) + fmt.get("keywords", []) + cfg["background"]["pexels_queries"]
+            clips = footage.pexels_clips(queries, OUT_DIR / "_pexels_cache", rng)
+        segs = footage.plan_segments(clips, dur + 0.6, tuple(vcfg.get("cut_every_seconds", [3.5, 6])), rng)
     music_files = footage.local_files(music_dir, footage.AUDIO_EXT)
     music = rng.choice(music_files) if music_files else None
 
     video = render.render(work / "video.mp4", audio, ass, dur, segs, music, vcfg, rng)
     final = tts.probe_duration(video)
-    meta = {**story, "voice": voice, "duration": round(final, 2), "background": [str(s[0].name) for s in segs] or "gradient",
+    background = visual_info or ([str(s[0].name) for s in segs] or "gradient")
+    meta = {**story, "voice": voice, "duration": round(final, 2), "background": background,
             "music": music.name if music else None, "demo": demo, "created": now_local(cfg).isoformat()}
     (work / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
     (work / "caption.txt").write_text(tiktok.caption(story) + "\n", "utf-8")
     audio.unlink(missing_ok=True)
+    shutil.rmtree(work / "scenes", ignore_errors=True)  # Zwischenclips löschen (Platz sparen)
     st["history"].append({"title": story["title"], "format": story["format"], "date": meta["created"]})
     log.info("Fertig: %s (%.1f s)", video, final)
     return work

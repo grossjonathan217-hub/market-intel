@@ -21,9 +21,11 @@ def render(out: Path, voice: Path, ass: Path, duration: float, segments: list[tu
     if segments:
         for path, start, length in segments:
             args += ["-ss", str(start), "-t", str(length), "-i", str(path)]
-        for i in range(len(segments)):
+        for i, (_, _, length) in enumerate(segments):
+            # tpad+trim: jedes Segment exakt so lang wie geplant, auch wenn der Clip kürzer ist (letztes Bild hält)
             vf.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                      f"setsar=1,fps={fps},format=yuv420p[s{i}]")
+                      f"setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration={length},"
+                      f"trim=duration={length},setpts=PTS-STARTPTS,format=yuv420p[s{i}]")
         vf.append("".join(f"[s{i}]" for i in range(len(segments)))
                   + f"concat=n={len(segments)}:v=1:a=0[bgraw]")
         n_v = len(segments)

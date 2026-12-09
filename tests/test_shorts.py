@@ -83,8 +83,59 @@ def test_demo_video_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "OUT_DIR", tmp_path)
     monkeypatch.setattr(main, "STATE_PATH", tmp_path / "state.json")
     monkeypatch.setattr(tts, "_edge", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
+    cfg = {**CFG, "ai_visuals": {**CFG["ai_visuals"], "enabled": False}}
     st = {"history": [], "days": {}, "uploads": [], "tokens": {}}
-    work = main.create_video(CFG, st, random.Random(1), demo=True)
+    work = main.create_video(cfg, st, random.Random(1), demo=True)
     dur = tts.probe_duration(work / "video.mp4")
     assert dur > CFG["duration"]["min_seconds"]
     assert (work / "caption.txt").read_text().startswith("Würdest du")
+
+
+# ------------------------------------------------------------------ KI-Hintergrund
+from shorts import visuals  # noqa: E402
+
+
+def test_scenes_cover_whole_video_without_gaps():
+    words = tts.estimate_words(story.DEMO_STORY["narration"], 78.0)
+    scenes = visuals.plan_scenes(words, 78.6, 4.5, 6.0)
+    assert scenes[0].start == 0 and scenes[-1].end == 78.6
+    assert all(abs(a.end - b.start) < 1e-9 for a, b in zip(scenes, scenes[1:]))
+    assert 10 <= len(scenes) <= 25
+    assert all(1.5 <= s.length <= 9 for s in scenes)
+    assert " ".join(s.text for s in scenes) == " ".join(w.text for w in words)
+
+
+def test_scene_prompts_without_llm(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    scenes = [visuals.Scene(0, 4, "Ein Dackel fährt Roller.")]
+    visuals.scene_prompts({"title": "T"}, scenes, {"style": "anime"})
+    assert scenes[0].prompt.startswith("anime") and "Dackel" in scenes[0].prompt
+
+
+def test_result_url_parsing():
+    assert visuals.result_url({"images": [{"url": "https://a/x.jpg"}]}, "image") == "https://a/x.jpg"
+    assert visuals.result_url({"video": {"url": "https://a/v.mp4"}}, "video") == "https://a/v.mp4"
+    assert visuals.result_url(["https://r/1.jpg"], "image") == "https://r/1.jpg"
+    with pytest.raises(RuntimeError):
+        visuals.result_url({"nothing": 1}, "image")
+
+
+def test_provider_selection(monkeypatch):
+    for k in ("FAL_KEY", "REPLICATE_API_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    assert visuals.choose_provider({"provider": "auto"}) == "pollinations"
+    monkeypatch.setenv("REPLICATE_API_TOKEN", "x")
+    assert visuals.choose_provider({"provider": "auto"}) == "replicate"
+    monkeypatch.setenv("FAL_KEY", "x")
+    assert visuals.choose_provider({"provider": "auto"}) == "fal"
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg fehlt")
+def test_kenburns_clip_has_requested_length(tmp_path):
+    import subprocess
+    img = tmp_path / "a.jpg"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=432x768", "-frames:v", "1", str(img)], check=True)
+    vcfg = {**CFG["video"], "width": 270, "height": 480}
+    out = visuals.kenburns(img, tmp_path / "a.mp4", 2.0, 2, vcfg)
+    assert abs(tts.probe_duration(out) - 2.0) < 0.1
