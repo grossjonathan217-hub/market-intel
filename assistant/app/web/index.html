@@ -661,9 +661,11 @@ async function renderToday(d, td){
     window._pendN = pend.length;
     if (pend.length) h += pendBar(pend.length);
   }
+  let onbLater = "";
   if (isGuest){ await checkPush();
     const steps = [["🔔","Mitteilungen einschalten", pushOn], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter")], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker")]];
     const done = steps.filter(x=>x[2]).length;
+    if (done < steps.length && localStorage.getItem("ypa-onb-hide")) onbLater = `<p class="foot" style="text-align:center;margin-top:14px"><a href="#" onclick="localStorage.removeItem('ypa-onb-hide');loadToday();scrollTo({top:0,behavior:'smooth'});return false">Erste Schritte wieder einblenden (${done} von ${steps.length})</a></p>`;
     if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok])=>`<button class="cell ic" onclick="show('setup','today')"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
@@ -703,6 +705,7 @@ async function renderToday(d, td){
   if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
   h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
+  h += onbLater;
   el.innerHTML = h;
 }
 window.adminMail = () => {
