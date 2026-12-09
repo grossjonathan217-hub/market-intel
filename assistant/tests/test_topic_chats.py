@@ -109,3 +109,38 @@ def test_ai_still_sees_recent_automatic_messages():
     s.add_message("user", "Verschieb den Termin bitte")
     texts = [h["text"] for h in s.history()]
     assert texts == ["Wie geht's?", "☀️ Heute: 15 Uhr Zahnarzt", "Verschieb den Termin bitte"]
+
+
+def test_old_messages_are_sorted_once():
+    from datetime import datetime, timedelta, timezone
+    s = Store(":memory:")
+    t0 = datetime(2026, 12, 9, 7, 0, tzinfo=timezone.utc)
+    rows = [  # (Minuten, Rolle, Text) – alles im alten einen Chat
+        (0, "model", "👋 Hallo Jo! Ich bin dein persönlicher Assistent."),
+        (1, "user", "hilfe"),
+        (2, "model", "Klar, wobei brauchst du Hilfe?"),
+        (60, "model", "☀️ *Guten Morgen!* Heute ist Mittwoch"),
+        (90, "model", "⏰ *Noch offen:*\n• Buch von Juli Zeh kaufen"),
+        (91, "user", "erledigt"),
+        (92, "model", "Super, abgehakt ✓"),
+        (200, "model", "📈 *Kursalarm:* DAX über 20.000"),
+        (300, "model", "🔁 DAX +0,8 %, Zinsentscheid"),
+        (400, "model", "🔁 *Erinnerung:* Blumen gießen"),
+        (500, "model", "💎 Premium ist aktiv"),
+        (600, "model", "🔔 *Seite hat sich geändert:* https://example.org"),
+        (700, "model", "Hast du an morgen gedacht?"),
+    ]
+    for m, role, text in rows:
+        s._insert("INSERT INTO messages(ts, role, text, chat) VALUES(?, ?, ?, 0)",
+                  ((t0 + timedelta(minutes=m)).isoformat(), role, text))
+    assert s.sort_old_into_topics() == 8
+    chats = {c["title"]: c for c in s.chats()}
+    main = [r["text"] for r in s.query("SELECT text FROM messages WHERE chat = 0 ORDER BY id")]
+    assert main == ["👋 Hallo Jo! Ich bin dein persönlicher Assistent.", "hilfe", "Klar, wobei brauchst du Hilfe?",
+                    "erledigt", "Super, abgehakt ✓"]                     # Gespräch bleibt zusammen
+    assert chats["☀️ Tagesupdate"]["n"] == 1 and chats["✅ To-dos & Erinnerungen"]["n"] == 2
+    assert chats["📈 Börse & Finanzen"]["n"] == 1 and chats["🔁 Routinen"]["n"] == 1
+    assert chats["💳 Konto & Abo"]["n"] == 1 and chats["👀 Beobachtet"]["n"] == 1
+    assert chats["🔔 Mitteilungen"]["n"] == 1
+    assert s.unread() == {}                                             # Altes leuchtet nicht rot
+    assert s.sort_old_into_topics() == 0                                # nur einmal

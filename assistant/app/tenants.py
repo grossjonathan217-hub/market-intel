@@ -398,6 +398,10 @@ class Tenants:
         r = self.root
         store = Store(os.path.join(d, "assistant.sqlite3"))
         migrate_features(r.settings.data_dir, store, folder)  # alte Passwörter auf den Konto-Schlüssel umstellen
+        try:
+            store.sort_old_into_topics()  # einmalig: alte Bot-Nachrichten in Themen-Chats
+        except Exception:  # noqa: BLE001 – nie das Öffnen des Kontos verhindern
+            log.exception("Umsortieren der alten Nachrichten fehlgeschlagen")
         f = store.get("features") or {}
         sec = lambda k, field="password": unseal(r.settings.data_dir, (f.get(k) or {}).get(field, ""), folder)  # noqa: E731
         cal, mail, un = f.get("kalender") or {}, f.get("email") or {}, f.get("stundenplan") or {}

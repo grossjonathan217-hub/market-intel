@@ -845,6 +845,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     from . import aikey
     aikey._ROOT = root
     migrate_root_secrets(root)
+    try:
+        n = root.store.sort_old_into_topics()  # einmalig: alte Bot-Nachrichten in Themen-Chats
+        if n:
+            log.info("%d alte Bot-Nachrichten in Themen-Chats einsortiert", n)
+    except Exception:  # noqa: BLE001
+        log.exception("Umsortieren der alten Nachrichten fehlgeschlagen")
     apply_admin_mail(root)
     apply_admin_services(root)
 

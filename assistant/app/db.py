@@ -145,8 +145,41 @@ TOPICS = {  # automatisch angelegte Chats (Schlüssel -> Name in der App)
 }
 
 
+# Einmaliges Umsortieren alter Bot-Nachrichten (vor den Themen-Chats lag alles in einem Chat).
+# Reihenfolge zählt: das Erste, was passt, gewinnt.
+_SORT_RULES: list[tuple[str, tuple[str, ...]]] = [
+    ("todos", ("*Erinnerung:*", "*Noch offen:*", "⏰ *", "✨ *")),
+    ("tagesupdate", ("☀️ *Guten Morgen", "🌙 *Abendcheck", "Guten Morgen!")),
+    ("planung", ("🗓️ *Deine Woche",)),
+    ("auftraege", ("✅ *Hintergrundauftrag",)),
+    ("beobachtet", ("🔔 *Es ist so weit", "🔔 *Seite hat sich", "💸 *Preisalarm")),
+    ("boerse", ("📈", "📉", "Börse", "DAX", "Kursalarm", "Marktbericht")),
+    ("termine", ("⏰ In ", "🏫 *Stundenplan-Änderung", "💬 Und, wie lief", "💪 Wie war")),
+    ("unterwegs", ("🚌", "🚆", "🚪")),
+    ("lernen", ("📇", "📚", "Karteikarten", "Vokabel")),
+    ("bildschirm", ("📱 Du bist schon",)),
+    ("licht", ("💡", "🎉 Fokus-Session", "☕ Pause!", "▶️ Weiter geht")),
+    ("konto", ("💎", "🧾", "🚀", "↩️ *Widerruf", "Zahlungsmittel", "Abbuchung", "abgebucht", "Premium-Test",
+               "Kündigung")),
+    ("system", ("⚠️ *Selbsttest", "🧩 *Einrichtung", "🛠️", "Fehlerbericht", "*Fehler*")),
+]
+
+
+def sort_key_for(text: str) -> str:
+    t = text or ""
+    if t.startswith("🔁 ") and "*Erinnerung:*" not in t[:40]:
+        return "routinen"
+    for key, needles in _SORT_RULES:
+        if any(n in t for n in needles):
+            return key
+    return "mitteilungen"
+
+
+TOPICS_EXTRA = {"routinen": "🔁 Routinen"}
+
+
 def topic_for(key: str, title: str | None = None):
-    return topic(key, title or TOPICS.get(key, key))
+    return topic(key, title or TOPICS.get(key) or TOPICS_EXTRA.get(key, key))
 
 
 def _now() -> str:
@@ -244,6 +277,62 @@ class Store:
     def note(self, key: str, text: str, title: str | None = None) -> int:
         """Bot-Nachricht direkt in den Themen-Chat legen."""
         return self.add_message("model", text, self.topic_chat(key, title or TOPICS.get(key, key)))
+
+    def sort_old_into_topics(self, gap_min: int = 15) -> int:
+        """Einmalig: alte Nachrichten, die der Bot VON SICH AUS geschickt hat, in die passenden Themen-Chats
+        verschieben. Von sich aus = keine eigene Frage in den {gap_min} Minuten davor im selben Chat.
+        Antworten auf Fragen, die Begrüßung und alles vom Nutzer bleiben, wo sie sind."""
+        if self.get("topics_sorted"):
+            return 0
+        if not self._max_id():  # neues Konto: nichts zu tun
+            self.set("topics_sorted", 1)
+            return 0
+        self._read_map_init()  # Altes gilt als gelesen – nichts leuchtet nach dem Umsortieren rot
+        from datetime import timedelta
+        topic_ids = {int(c) for c in (self.get("chat_meta") or {})}
+        last_user: dict[int, datetime] = {}
+        first_seen: set[int] = set()
+        moves: dict[str, list[int]] = {}
+        for r in self._exec("SELECT id, ts, role, text, chat FROM messages ORDER BY id"):
+            chat = r["chat"]
+            if chat in topic_ids:
+                continue
+            try:
+                ts = datetime.fromisoformat(r["ts"])
+            except (TypeError, ValueError):
+                continue
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            if r["role"] == "user":
+                last_user[chat] = ts
+                first_seen.add(chat)
+                continue
+            text = r["text"] or ""
+            if chat not in first_seen and text.startswith("👋"):  # Begrüßung bleibt im ersten Chat
+                first_seen.add(chat)
+                continue
+            first_seen.add(chat)
+            lu = last_user.get(chat)
+            if lu is not None and ts - lu <= timedelta(minutes=gap_min):
+                continue  # Antwort auf eine eigene Frage
+            if text.startswith(("📎", "🖼️")):
+                continue  # Dateien gehören zum Gespräch
+            moves.setdefault(sort_key_for(text), []).append(r["id"])
+        n = 0
+        for key, ids in moves.items():
+            cid = self.topic_chat(key, TOPICS.get(key) or TOPICS_EXTRA.get(key, key))
+            for i in range(0, len(ids), 500):
+                part = ids[i:i + 500]
+                n += self._exec_count(f"UPDATE messages SET chat = ? WHERE id IN ({','.join('?' * len(part))})",
+                                      (cid, *part))
+        self.set("topics_sorted", self._max_id() or 1)
+        return n
+
+    def _exec_count(self, sql: str, args: tuple) -> int:
+        with self._lock:
+            cur = self._conn.execute(sql, args)
+            self._conn.commit()
+            return cur.rowcount
 
     def _next_chat_id(self) -> int:
         top = self._exec("SELECT MAX(chat) AS m FROM messages")[0]["m"] or 0
