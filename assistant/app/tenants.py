@@ -66,6 +66,21 @@ FEATURES: dict[str, dict] = {
     "email": {"name": "E-Mails", "tools": {"get_emails", "read_email", "draft_email"}},
     "stundenplan": {"name": "Stundenplan", "tools": {"get_timetable", "add_homework", "get_homework"}},
 }
+# Nutzung des Assistenten: wird nach der Registrierung einmal gewählt und ist danach fest mit dem Konto verknüpft.
+# "hide": Funktionen, die es in dieser Variante nicht gibt.
+USAGES = {
+    "schueler": {"name": "Schüler", "hide": set()},
+    "beruf": {"name": "Berufstätig", "hide": {"stundenplan"}},
+    "privat": {"name": "Privatperson", "hide": {"stundenplan"}},
+}
+USAGE_KEY = "usage"
+
+
+def usage(svc) -> str | None:
+    u = svc.store.get(USAGE_KEY)
+    return u if u in USAGES else None
+
+
 ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen brauchen keine Zugangsdaten
 SECRET_FIELDS = {"password"}
 SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "siri": "siri"}  # Kurzbefehl-Schlüssel -> Funktion
@@ -86,7 +101,8 @@ def enabled(svc: Services) -> set[str]:
 def guest_denied(svc: Services) -> set[str]:
     """Gesperrte Werkzeuge für dieses Gastkonto (alles des Besitzers, außer selbst freigeschalteten Funktionen)."""
     allowed = set(ALWAYS_FOR_GUESTS)
-    for k in enabled(svc):
+    hide = USAGES.get(usage(svc) or "", {}).get("hide", set())
+    for k in enabled(svc) - hide:
         allowed |= FEATURES[k]["tools"]
     return GUEST_DENY - allowed
 

@@ -1326,8 +1326,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         st = svc.store.get("app_settings") or {"push": False, "notify_via": "beide"}
         if svc.guest:
             st = {**st, "tab3": "todos", "notify_via": "app"}
-        from .tenants import enabled
+        from .tenants import enabled, usage
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
+                "usage": usage(svc) if svc.guest else None,
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
                 "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
@@ -1547,6 +1548,22 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "templates": root.store.get("shortcut_templates") or {},
                 "limit": tenants.usage(svc), "app_url": f"{base}/app/" if base else None}
 
+    @app.post("/app/api/usage")
+    async def usage_set(request: Request):
+        """Nutzung (Schüler / Berufstätig / Privat) einmalig wählen – danach nicht mehr änderbar."""
+        _, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto hat keine Nutzungsart.")
+        from .tenants import USAGE_KEY, USAGES, usage
+        val = str((await request.json()).get("usage") or "")
+        if val not in USAGES:
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privatperson.")
+        if usage(svc):
+            raise HTTPException(409, "Die Nutzung ist fest mit deinem Konto verknüpft und kann nicht mehr geändert "
+                                     "werden – nur mit einem neuen Konto (Konto löschen oder andere E-Mail-Adresse).")
+        svc.store.set(USAGE_KEY, val)
+        return {"ok": True, "usage": val}
+
     @app.post("/app/api/features")
     async def feature_set(request: Request):
         """Eine Funktion im EIGENEN Konto freischalten/ausschalten. Zugangsdaten werden vorher geprüft und
@@ -1559,6 +1576,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         key = str(data.get("key") or "")
         if key not in FEATURES:
             raise HTTPException(400, "Unbekannte Funktion")
+        from .tenants import USAGES, usage
+        if data.get("on") and key in USAGES.get(usage(svc) or "", {}).get("hide", set()):
+            raise HTTPException(400, "Diese Funktion gibt es in deiner Variante des Assistenten nicht.")
         cur = features(svc)
         if not data.get("on"):
             cur[key] = False  # Zugangsdaten sind damit weg

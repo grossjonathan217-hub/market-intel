@@ -194,3 +194,15 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 - Eigene Integrationen für Gäste, also deren eigener Kalender oder deren eigene
   E-Mail, mit eigenen Zugangsdaten im eigenen Tresor.
 - Nächtliches Lernen (Gedächtnis-Pflege) auch für Gast-Tresore.
+
+## Nutzung (Schüler / Berufstätig / Privatperson)
+
+- Nach der Registrierung (bzw. nach der Freigabe) fragt die App einmal, wie das
+  Konto genutzt wird. Jede Variante zeigt ihre passenden Funktionen.
+- Die Auswahl liegt im Tresor des Kontos (`usage`) und ist danach fest:
+  `POST /app/api/usage` antwortet beim zweiten Mal mit 409. Ändern geht nur
+  mit einem neuen Konto (Konto löschen oder andere E-Mail-Adresse).
+- Welche Funktionen eine Variante nicht hat, steht in `tenants.USAGES[...]["hide"]`
+  (Server) und `USAGES` in `index.html` (Anzeige). Bisher: Stundenplan
+  (WebUntis) nur für Schüler. Ausgeblendete Funktionen lassen sich weder
+  freischalten noch vom Assistenten benutzen.

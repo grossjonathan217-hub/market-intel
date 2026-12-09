@@ -452,3 +452,18 @@ def test_signup_without_code_needs_admin_approval(svc, settings):
     code = owner.post("/app/api/invite").json()["code"]
     assert "pending" not in k.post("/app/api/register", json={**body, "email": "k@example.org", "invite": code}).json()
     assert k.get("/app/api/me").status_code == 200
+
+
+def test_usage_chosen_once_after_signup(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "u@example.org", "Uli")
+    assert g.get("/app/api/me").json()["usage"] is None            # App fragt nach der Nutzung
+    assert g.post("/app/api/usage", json={"usage": "chef"}).status_code == 400
+    assert g.post("/app/api/usage", json={"usage": "beruf"}).json()["usage"] == "beruf"
+    assert g.get("/app/api/me").json()["usage"] == "beruf"
+    r = g.post("/app/api/usage", json={"usage": "schueler"})       # fest verknüpft
+    assert r.status_code == 409 and "nicht mehr geändert" in r.json()["detail"]
+    assert g.get("/app/api/me").json()["usage"] == "beruf"
+    r = g.post("/app/api/features", json={"key": "stundenplan", "on": True, "server": "x", "school": "y"})
+    assert r.status_code == 400 and "Variante" in r.json()["detail"]   # kein Untis für Berufstätige
+    assert owner.post("/app/api/usage", json={"usage": "privat"}).status_code == 400
