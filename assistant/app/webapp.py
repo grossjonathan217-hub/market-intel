@@ -547,7 +547,10 @@ def guest_token(root: Services, uid: int, svc: Services, reset: bool = False) ->
 
 
 FEEDBACK_KINDS = {"idee": "💡 Verbesserungsvorschlag", "fehler": "🐞 Fehler", "frage": "❓ Frage",
-                  "sonstiges": "💬 Sonstiges"}
+                  "sonstiges": "💬 Sonstiges", "einrichtung": "🛠️ Individuelle Einrichtung"}
+PREMIUM_ONLY_KINDS = {"einrichtung"}   # Wünsche, die die App noch nicht selbst verknüpfen kann – nur Premium
+PRIORITY_REPLY_MIN = 30                # Ziel-Antwortzeit für Premium-Anfragen
+PRIORITY_REMIND_MIN = 20               # nach so vielen Minuten ohne Antwort: Erinnerung an den Admin
 FEEDBACK_MAX_FILES = 5
 FEEDBACK_MAX_BYTES = 8_000_000
 FEEDBACK_PER_DAY = 10
@@ -1037,11 +1040,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         form = await request.form()
         kind = str(form.get("kind") or "sonstiges")
         kind = kind if kind in FEEDBACK_KINDS else "sonstiges"
+        from .tenants import is_premium
+        prio = is_premium(root, svc)
+        if kind in PREMIUM_ONLY_KINDS and not prio:
+            raise HTTPException(403, "Individuelle Einrichtungen gibt es mit Premium.")
         text = str(form.get("text") or "").strip()[:4000]
         if len(text) < 5:
             raise HTTPException(400, "Beschreib dein Anliegen bitte kurz (ein, zwei Sätze).")
         ups = [f for f in form.getlist("files") if hasattr(f, "read")]
-        if not ups:
+        if not ups and not prio:  # Premium: Screenshot freiwillig
             raise HTTPException(400, "Bitte häng mindestens einen Screenshot an – so verstehen wir dein Anliegen schneller.")
         if len(ups) > FEEDBACK_MAX_FILES:
             raise HTTPException(400, f"Höchstens {FEEDBACK_MAX_FILES} Screenshots pro Nachricht.")
@@ -1071,11 +1078,32 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         import json as _json
         root.store.execute("UPDATE app_feedback SET files = ? WHERE id = ?", (_json.dumps(names), fid))
         who = user_row(uid)["name"]
-        note = f"📬 Neue Nachricht von {who}: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
         inner = getattr(root.wa, "_inner", root.wa)
+        if prio:
+            note = (f"💎 *PREMIUM – bitte innerhalb von {PRIORITY_REPLY_MIN} Min. antworten:* {who}: "
+                    f"{FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten (steht ganz oben).")
+            asyncio.create_task(remind_priority(fid, who))
+        else:
+            note = f"📬 Neue Nachricht von {who}: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
         asyncio.create_task(inner.send(note))
-        asyncio.create_task(push_all(root, note, "Neue Nutzer-Nachricht"))
-        return {"ok": True, "id": fid}
+        asyncio.create_task(push_all(root, note.replace("*", ""), "Premium-Anfrage" if prio else "Neue Nutzer-Nachricht"))
+        return {"ok": True, "id": fid, "priority": prio}
+
+    async def remind_priority(fid: int, who: str) -> None:
+        """Premium-Anfrage nach 20 Minuten noch unbeantwortet? Admin erneut erinnern."""
+        await asyncio.sleep(PRIORITY_REMIND_MIN * 60)
+        rows = root.store.query("SELECT reply FROM app_feedback WHERE id = ?", (fid,))
+        if rows and not rows[0]["reply"]:
+            inner = getattr(root.wa, "_inner", root.wa)
+            txt = f"⏰ Premium-Anfrage von {who} ist seit {PRIORITY_REMIND_MIN} Min. offen – noch {PRIORITY_REPLY_MIN - PRIORITY_REMIND_MIN} Min."
+            await inner.send(txt)
+            await push_all(root, txt, "Premium wartet")
+
+    def premium_uids() -> set[int]:
+        if tenants is None:
+            return set()
+        from .tenants import premium_info
+        return {uid for uid, f in tenants.guest_accounts() if premium_info(root, f)["active"]}
 
     @app.get("/app/api/feedback")
     async def feedback_mine(request: Request):
@@ -1092,8 +1120,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         import json as _json
         names = {r["id"]: r["name"] for r in root.store.query("SELECT id, name FROM app_users")}
         rows = root.store.query("SELECT * FROM app_feedback ORDER BY id DESC LIMIT 100")
-        return {"items": [{**r, "files": _json.loads(r["files"] or "[]"), "name": names.get(r["user_id"], "gelöschtes Konto"),
-                           "kind_label": FEEDBACK_KINDS.get(r["kind"], r["kind"])} for r in rows]}
+        prem = premium_uids()
+        items = [{**r, "files": _json.loads(r["files"] or "[]"), "name": names.get(r["user_id"], "gelöschtes Konto"),
+                  "kind_label": FEEDBACK_KINDS.get(r["kind"], r["kind"]), "priority": r["user_id"] in prem}
+                 for r in rows]
+        # Premium vor allen anderen: offene Premium-Anfragen ganz oben, danach alles nach Datum
+        items.sort(key=lambda x: (not (x["priority"] and not x["reply"] and x["status"] != "erledigt"),
+                                  -x["id"]))
+        return {"items": items}
 
     @app.get("/app/api/admin/feedback/{fid}/{name}")
     async def admin_feedback_file(request: Request, fid: int, name: str):

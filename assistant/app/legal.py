@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-09"
+AGB_VERSION = "2026-12-09.2"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -72,6 +72,13 @@ Nachrichtenlimit auf. Der Assistent nutzt künstliche Intelligenz (Google Gemini
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Der Anbieter bemüht sich um eine hohe Verfügbarkeit, schuldet aber keine ununterbrochene Erreichbarkeit;
 Wartung, Störungen bei Drittanbietern und höhere Gewalt bleiben vorbehalten.</p>
+<h2>§ 2a Premium-Support und individuelle Einrichtungen</h2>
+<p>Premium-Kunden können Wünsche, Vorschläge und Anfragen zu individuellen Einrichtungen direkt aus der App an
+den Anbieter senden. Diese Anfragen werden vor Anfragen anderer Nutzer bearbeitet. Ziel ist eine erste Antwort
+innerhalb von 30 Minuten; dies ist ein Serviceziel und keine garantierte Reaktionszeit (z. B. nachts, an Sonn-
+und Feiertagen, bei Krankheit oder Urlaub kann es länger dauern). Ein Anspruch auf Umsetzung bestimmter
+Einrichtungen oder Funktionen besteht nicht; der Anbieter prüft Machbarkeit, Sicherheit und Aufwand und teilt
+das Ergebnis mit.</p>
 <h2>§ 3 Kostenloser Test</h2>
 <p>Premium kann einmalig 7 Tage kostenlos getestet werden. Für den Test werden keine Zahlungsdaten erhoben;
 er endet automatisch und geht nicht in ein kostenpflichtiges Abonnement über.</p>

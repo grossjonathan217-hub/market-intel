@@ -147,3 +147,28 @@ def test_gemini_paid_switch_only_after_key_and_billing(svc, settings, monkeypatc
     assert aikey.current("FREE") == "FREE"
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "q@example.org", "Quinn")
     assert g.post("/app/api/admin/gemini", json={"on": True}).status_code == 403
+
+
+def test_premium_support_priority(svc, settings, monkeypatch):
+    import asyncio as _a
+
+    async def no_wait(*_a2, **_k):
+        return None
+    owner, sent = _owner(svc, settings)
+    free = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "f@example.org", "Fred")
+    prem = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "p@example.org", "Pia")
+    free.post("/app/api/usage", json={"usage": "privat"})
+    prem.post("/app/api/usage", json={"usage": "premium"})              # Test läuft = Premium aktiv
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    assert free.post("/app/api/feedback", data={"kind": "idee", "text": "Dunkler Modus bitte"},
+                     files=[("files", ("s.png", png, "image/png"))]).status_code == 200
+    # individuelle Einrichtung nur mit Premium
+    assert free.post("/app/api/feedback", data={"kind": "einrichtung", "text": "Bitte mein Smart Home verbinden"},
+                     files=[("files", ("s.png", png, "image/png"))]).status_code == 403
+    monkeypatch.setattr(_a, "sleep", no_wait)
+    r = prem.post("/app/api/feedback", data={"kind": "einrichtung", "text": "Bitte mein Smart Home verbinden"})
+    assert r.status_code == 200 and r.json()["priority"]                 # ohne Screenshot erlaubt
+    assert any("PREMIUM" in m["text"] and "30 Min" in m["text"] for m in sent)
+    items = owner.get("/app/api/admin/feedback").json()["items"]
+    assert items[0]["name"] == "Pia" and items[0]["priority"]           # Premium ganz oben
+    assert not items[1]["priority"]
