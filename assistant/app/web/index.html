@@ -327,6 +327,43 @@ a.cell{text-decoration:none;color:inherit}
 .consent a{color:var(--accent)}
 .hero img{width:96px;height:96px;border-radius:22px;box-shadow:0 8px 24px rgba(0,122,255,.25)}
 .hero h2{font-size:26px;margin:16px 0 4px}
+/* Pro-Design „Sternennacht“ – nur für Konten mit aktivem Pro (body.tier-pro). Nachtblauer Himmel mit feinen Sternen,
+   silbernes PRO-Schild, Karten wie dunkles Glas. Alle Symbole bleiben wie gewohnt; normale Konten sehen nichts davon. */
+body.tier-pro{--accent:#93c5fd;--me:linear-gradient(135deg,#1e40af,#3b82f6);background:transparent}
+body.tier-pro::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(1.2px 1.2px at 12% 6%,#fff,transparent),radial-gradient(1px 1px at 32% 3%,#cfe0ff,transparent),radial-gradient(1.4px 1.4px at 68% 8%,#fff,transparent),
+  radial-gradient(1px 1px at 84% 4%,#cfe0ff,transparent),radial-gradient(1px 1px at 52% 15%,#fff,transparent),radial-gradient(1.2px 1.2px at 22% 19%,#cfe0ff,transparent),
+  radial-gradient(1px 1px at 90% 17%,#fff,transparent),radial-gradient(1px 1px at 6% 30%,#cfe0ff,transparent),radial-gradient(1.1px 1.1px at 76% 28%,#fff,transparent),
+  radial-gradient(120% 50% at 50% 0%,#0b1f4d,transparent 70%)}
+body.tier-pro header{background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.tier-pro #title::after{content:"PRO";margin-left:10px;vertical-align:7px;font-size:11px;font-weight:800;letter-spacing:1.4px;padding:3px 9px;border-radius:6px;color:#0b1a38;
+  background:linear-gradient(110deg,#c7d2fe,#f8fafc 40%,#93c5fd 60%,#e0e7ff);background-size:200% 100%;animation:profoil 5s linear infinite}
+@keyframes profoil{to{background-position:-200% 0}}
+body.tier-pro .card,body.tier-pro .group{background:color-mix(in srgb,var(--card) 70%,#0b1f4d);border:1px solid rgba(147,197,253,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px -16px rgba(59,130,246,.7)}
+body.tier-pro div.sec{color:#8fb3e8}
+body.tier-pro .brand .logo{filter:drop-shadow(0 0 12px rgba(147,197,253,.9)) brightness(1.1)}
+body.tier-pro .btn:not(.sec){background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff}
+body.tier-pro nav.tabs{border-top:1px solid rgba(147,197,253,.3)}
+:root[data-theme=light] body.tier-pro{--accent:#1d4ed8;--me:linear-gradient(135deg,#1e40af,#3b82f6)}
+:root[data-theme=light] body.tier-pro::before{background:radial-gradient(120% 45% at 50% 0%,#dbe7ff,transparent 70%)}
+:root[data-theme=light] body.tier-pro .card,body.tier-pro .group{background:var(--card);border-color:rgba(29,78,216,.15);box-shadow:0 10px 24px -18px rgba(29,78,216,.55)}
+:root[data-theme=light] body.tier-pro div.sec{color:#5b7fc0}
+@media (prefers-color-scheme:light){
+:root:not([data-theme=dark]) body.tier-pro{--accent:#1d4ed8;--me:linear-gradient(135deg,#1e40af,#3b82f6)}
+:root:not([data-theme=dark]) body.tier-pro::before{background:radial-gradient(120% 45% at 50% 0%,#dbe7ff,transparent 70%)}
+:root:not([data-theme=dark]) body.tier-pro .card,body.tier-pro .group{background:var(--card);border-color:rgba(29,78,216,.15);box-shadow:0 10px 24px -18px rgba(29,78,216,.55)}
+:root:not([data-theme=dark]) body.tier-pro div.sec{color:#5b7fc0}
+}
+.xpro{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:14px 0 6px;padding:15px 16px;border-radius:18px;color:#fff;
+  background:linear-gradient(150deg,#0f2a66,#0a1638);border:1px solid rgba(147,197,253,.35);position:relative;overflow:hidden;box-shadow:0 14px 30px -14px rgba(59,130,246,.8)}
+.xpro::after{content:"";position:absolute;right:-30px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(147,197,253,.35),transparent 70%);pointer-events:none}
+.xpro .grow{position:relative;z-index:1}
+.xpro b{font-size:17px}.xpro .xs{font-size:13px;color:#b9d0f5;margin-top:2px}
+.xpro .xc{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.xpro .xc span.x{display:flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px 4px 4px;border-radius:99px;background:rgba(147,197,253,.14);border:1px solid rgba(147,197,253,.2)}
+.xpro .badge{width:24px;height:24px;font-size:13px;border-radius:6px}
+.xpro .chev{color:#b9d0f5;font-size:20px;position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){body.tier-pro #title::after{animation:none}}
 </style>
 </head>
 <body>
@@ -616,6 +653,7 @@ window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e
 
 function showLogin(){
   stopPolling();
+  document.body.classList.remove("tier-pro");
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
   $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
@@ -719,6 +757,7 @@ async function renderToday(d, td){
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
+  h += proBar();
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   td = td || {today:[]};
@@ -1534,6 +1573,17 @@ const PRO_TEXT = {
 };
 const proItems = (pro) => [...PRO_BASE, ...((pro && pro.extras) || []).map(x => (PRO_TEXT[myUsage] || {})[x.key] || `<b>${esc(x.name)}</b>`)];
 let myPro = null;
+/* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
+const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
+function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); }
+const PRO_CHIPS = {routinen:["⏳","teal","Routinen"], hintergrund:["🧠","indigo","Aufträge"], beobachten:["📈","blue","Beobachten"], morgenbrief:["📨","yellow","Morgenbrief"]};
+function proBar(){
+  if (!proOnly()) return "";
+  const R = myPro, bis = R.until ? esc(dateDE(R.until, {day:"numeric", month:"long"})) : "";
+  const sub = R.cancelled ? `Gekündigt · aktiv bis ${bis}` : `Kein Tageslimit · bessere KI${bis ? ` · bis ${bis}` : ""}`;
+  return `<button class="xpro" onclick="proSheet()"><div class="grow"><b>✨ ${esc(R.name || "Pro")} aktiv</b><div class="xs">${sub}</div>
+    <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
+}
 const TRIAL_TXT = "7 Tage kostenlos testen";
 const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
@@ -2086,7 +2136,7 @@ async function renderMore(){
         // Kompakte Banner statt großer Karten: erst Pro (falls es für das Modul eins gibt), dann Premium
         const pro = !R.active && R.available ? `<button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button>` : "";
         return pro + `<button class="cell ic promo-b prem-b" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium</b><div class="small muted">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Alles drin, kein Tageslimit":"Alles drin · 7 Tage gratis testen"}</div></div><span class="promo-price">${PREMIUM_PRICE}</span><span class="chev">›</span></button>`; })()}</div>`; }
-  if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {};
+  if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {}; applyTier();
     if (R.active) h += `<div class="group" style="margin-top:12px"><button class="cell ic prem-bar pro-bar" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)} aktiv</b><div class="small muted">Gültig bis ${esc(dateDE(R.until,{day:"numeric",month:"long"}))} · kein Tageslimit</div></div><span class="chev">›</span></button></div>`;
     else if (R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
@@ -2134,7 +2184,7 @@ window.logout = async () => { await post("/app/api/logout"); localStorage.remove
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; setHint(me);
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; setHint(me); applyTier();
     const A = me.age || {};
     if (isGuest && A.birth_missing){ showBirth(); return; }
     if (isGuest && A.needs_parent){ showParentWait(); return; }
