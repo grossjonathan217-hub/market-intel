@@ -5,21 +5,20 @@ schneidet sie im Hochformat 1080×1920 und lädt sie zu festen Zeitpunkten zu **
 **TikTok** hoch. Läuft kostenlos in der Cloud (GitHub Actions); dein Computer muss nicht an sein.
 
 ```
-Trend-Format wählen (shorts/formats.yaml: "In this town …", Storytime, Rache, Grusel, POV …)
+Format wählen (shorts/formats.yaml: Storytime, Rache, Dreiste Leute, Geständnis, Grusel, Wahre Fälle …)
    ↓
-KI schreibt eine NEUE Geschichte: Hook, ~200 Wörter, Cliffhanger, Loop-Ende   (Groq kostenlos / Claude)
+KI sammelt 5 Ideen, bewertet sie (Hook, Neugier, Wendung, Kommentar-Potenzial) und schreibt nur die beste aus:
+starker erster Satz, konkrete Details, Mini-Wendungen, überraschendes Ende   (Groq kostenlos / Claude)
    ↓
-Neural-Stimme mit Wort-Zeitstempeln (Microsoft edge-tts, kostenlos, 4 Stimmen im Wechsel)
+Stimmen: Erzähler + eigene KI-Stimme für jede Person mit wörtlicher Rede (passend zum Geschlecht, bis 3 Stimmen)
    ↓  zu kurz (< 66 s)? → KI verlängert die Geschichte automatisch
-KI-Video-Hintergrund: Text in Szenen geteilt (Hook ~2,5 s, danach ~4 s) → KI-Storyboard (Scroll-Stopper
-zuerst, ständige Bewegung, gleiche Hauptfigur) → Startbild (FLUX) → KI-Videomodell macht daraus einen Clip
-   ↓  alle Clips parallel
-Schnitt (ffmpeg): Szenenwechsel synchron zur Erzählung, Zoom-Punch bei jedem Schnitt, Fortschrittsbalken · Hook-Titel oben · große Wort-für-Wort-
-Untertitel mit gelber Hervorhebung · leise Musik · Lautheit auf -14 LUFS (Plattform-Standard)
+Hintergrund: DEINE Videos (z. B. Subway-Surfers-Gameplay), immer ohne deren Ton, Wechsel alle 8–15 s
    ↓
-Upload: YouTube Shorts (öffentlich) + TikTok (Entwurf oder direkt) · KI-Kennzeichnung gesetzt
+Text in der Bildmitte: nur das, was gerade gesagt wird (Wort für Wort, aktuelles Wort gelb,
+andere Personen in eigener Farbe) · Fortschrittsbalken · Lautheit -14 LUFS
+   ↓
+Upload: YouTube Shorts + TikTok (Entwurf oder direkt) · KI-Kennzeichnung gesetzt
 ```
-
 Zeitpunkte (änderbar in `shorts/config.yaml`): 07:30, 09:30, 11:30, 13:00, 14:30, 16:00, 17:30, 19:00,
 20:30, 22:00 Uhr. Ein Video pro Zeitpunkt – verteilt posten bringt mehr Reichweite als 10 auf einmal.
 
@@ -30,8 +29,10 @@ Zeitpunkte (änderbar in `shorts/config.yaml`): 07:30, 09:30, 11:30, 13:00, 14:3
 | 9 automatische Basistests (Zeitplan, Format-Rotation, KI-Antwort-Prüfung, Untertitel, TikTok-Teil-Upload, YouTube-Metadaten, kompletter Videoaufbau) | alle bestanden |
 | Komplettes Demovideo (Story → Stimme → Untertitel → Schnitt) | 78 s, 1080×1920, H.264/AAC, 42 s Renderzeit |
 | Schnitt mit Hochformat- und Querformat-Clips gemischt | korrekt zugeschnitten |
-| KI-Video-Hintergrund (mit simuliertem Videomodell): 19 von 19 Szenen als Videoclip, Hook-Schnitte alle ~2,5 s, Zoom-Punch, Fortschrittsbalken, synchron zur Erzählung | funktioniert, 92 s Schnittzeit (ohne KI-Wartezeit) |
+| (optional, derzeit aus) KI-Video-Hintergrund mit simuliertem Videomodell: 19 von 19 Szenen als Videoclip, Hook-Schnitte alle ~2,5 s, Zoom-Punch, Fortschrittsbalken, synchron zur Erzählung | funktioniert, 92 s Schnittzeit (ohne KI-Wartezeit) |
 | 7 weitere Tests: lückenlose Szenen, schneller Hook, Anbieterwahl, Ersatz bei Clip-Ausfall, Antwortformate | bestanden |
+| Mehrere Stimmen (Demo mit Erzähler, Herr Brandt, Lena): 3 verschiedene Stimmen, Untertitel exakt synchron, Farbe je Sprecher | funktioniert (94 s Video, 48 s Renderzeit) |
+| Gameplay-Aufbereitung (Querformat mit Ton → Hochformat ohne Tonspur, 2-Min-Stücke) | funktioniert |
 | edge-tts, Groq, Pollinations/fal/Replicate, Pexels, YouTube, TikTok live | **hier nicht testbar** (Netz der Testumgebung gesperrt) – funktioniert auf GitHub-Servern; bitte mit „make 1“ prüfen (Schritt 5) |
 
 ## Einrichtung
@@ -41,34 +42,27 @@ Zeitpunkte (änderbar in `shorts/config.yaml`): 07:30, 09:30, 11:30, 13:00, 14:3
 (Settings → Secrets and variables → Actions). Falls schon für market-intel angelegt: fertig.
 Alternativ `ANTHROPIC_API_KEY` (bessere Geschichten, kostet ca. 1–2 Cent pro Video).
 
-### 2. KI-Video-Hintergrund (jede Szene ein echtes KI-Video)
-Der Hintergrund besteht komplett aus KI-Videoclips, die für jede Geschichte neu erzeugt werden:
+### 2. Hintergrundvideos (dein Gameplay, ohne Ton)
+Der Ton deiner Videos wird **immer** entfernt – zu hören ist nur die Erzählstimme (+ optional Musik).
 
-- **Scroll-Stopper zuerst:** Szene 1 zeigt das überraschendste/dramatischste Motiv der ganzen Geschichte.
-- **Schnelle Schnitte im Hook:** in den ersten 8 s alle ~2,5 s ein neuer Clip, danach alle ~4 s.
-- **Immer Bewegung:** jede Szene mit Kamerafahrt (Dolly, Whip-Pan, Drohne, Crash-Zoom) und Action; wechselnde
-  Einstellungen (Nahaufnahme, Totale, POV); kräftige Farben und Kontrast; gleiche Hauptfigur in jedem Clip.
-- **Hält Zuschauer:** kurzer Zoom-„Punch“ bei jedem Schnitt, gelber Fortschrittsbalken, Ende geht in den
-  Anfang über (Loop → mehrfaches Anschauen zählt für den Algorithmus).
+**Variante A – Dateien ins Repo (einfachste):** Videos auf deinem PC aufbereiten (Hochformat, ohne Ton, klein,
+in 2-Minuten-Stücken – GitHub erlaubt max. 100 MB pro Datei):
+```
+PYTHONPATH=src python -m shorts prepare-bg meine_videos/subway1.mp4 meine_videos/minecraft.mp4
+```
+Ergebnis liegt in `shorts/assets/background/` → committen. Oder schick mir die Videos (bzw. Links),
+dann bereite ich sie auf und lade sie hoch. Faustregel: 20 Minuten Material ≈ 300 MB.
 
-Dafür brauchst du **einen** Video-Anbieter (Secret anlegen, Guthaben aufladen):
+**Variante B – Download-Links:** in `shorts/config.yaml` unter `background.urls` Direkt-Links eintragen
+(z. B. GitHub-Release-Anhänge, Dropbox mit `?dl=1`). Sie werden einmal geladen und zwischengespeichert.
 
-| Anbieter | Secret | Standardmodell (änderbar in config.yaml) |
-|---|---|---|
-| fal.ai (empfohlen) | `FAL_KEY` | Kling 2.1 Standard (Bild→Video) + FLUX für das Startbild |
-| Replicate | `REPLICATE_API_TOKEN` | Kling 2.1 + FLUX |
+Jedes Video bekommt zufällige Ausschnitte aus allen Clips (Wechsel alle 8–15 s, einstellbar mit
+`cut_every_seconds`), so sieht kein Video wie das andere aus. Je mehr verschiedenes Material, desto besser.
 
-**Kosten (Richtwerte, aktuelle Preise beim Anbieter prüfen):** ein Video hat ca. 18–20 Clips à 5 s.
-Mit Kling Standard ca. 0,25 $ pro Clip → **ca. 5 $ pro Video, ca. 50 $ pro Tag** bei 10 Videos. Günstigere
-Videomodelle auf fal.ai (z. B. Wan, LTX, Seedance Lite) kosten oft nur einen Bruchteil – Modellnamen in
-`fal_video_model` eintragen. Sparvarianten: `mode: hybrid` (nur die ersten 3 Szenen als KI-Video, Rest bewegte
-KI-Bilder, ca. 0,80 $/Video) oder weniger Videos pro Tag.
-
-Dauer: Die Clips werden parallel erzeugt (`parallel: 6`), ein Video braucht so ca. 5–12 Minuten.
-Fällt ein einzelner Clip aus, wird für diese Szene das Startbild mit Kamerafahrt verwendet. Ohne
-Video-Anbieter entstehen ersatzweise bewegte KI-Bilder (kostenlos über Pollinations) – im Lauf-Protokoll
-steht dann eine Warnung. Mit `required: true` wird in dem Fall gar kein Video erstellt.
-Den Bildstil änderst du mit `style` (z. B. „anime“, „photorealistic“, „3D animated movie style“).
+**Achtung Monetarisierung:** Fremdes Gameplay (z. B. von YouTube heruntergeladen) gilt bei TikTok/YouTube als
+„wiederverwendete Inhalte“ und kann Vergütung oder Reichweite kosten. Am sichersten: **selbst aufgenommenes**
+Gameplay (Bildschirmaufnahme am Handy). Der KI-Video-Hintergrund ist weiter eingebaut und lässt sich später mit
+`ai_visuals.enabled: true` wieder einschalten.
 
 ### 3. YouTube verbinden
 1. [console.cloud.google.com](https://console.cloud.google.com) → neues Projekt → „YouTube Data API v3“ aktivieren.
@@ -104,6 +98,11 @@ Actions → **shorts-automat** → *Run workflow* → `make 1` → nach ~3 Minut
 herunterladen und anschauen. Passt alles: nichts weiter tun, der Zeitplan läuft ab sofort automatisch.
 `make 1 --demo` testet ohne KI-Schlüssel mit einer eingebauten Beispielgeschichte.
 
+## Stimmen & Text
+- Stimmen nach Geschlecht in `config.yaml` → `voices` (`m` / `f`), `max_voices: 3` = Erzähler + 2 weitere.
+- Text-Anzeige `caption_mode`: `build` (Standard – Wörter erscheinen, während sie gesprochen werden, max. 3 Wörter),
+  `word` (immer nur genau ein Wort), `group` (3 Wörter auf einmal). Größe: `caption_size`.
+
 ## Trends aktuell halten
 Trends wechseln alle paar Wochen. In `shorts/formats.yaml` neue Formate eintragen (Beschreibung des Trends
 in 2–3 Sätzen), alte löschen oder Gewichte ändern. Die KI schreibt daraus immer eigene Geschichten.
@@ -115,7 +114,7 @@ Bereits verwendete Titel merkt sich das System (300 Stück), damit sich nichts w
 - **YouTube-Partnerprogramm:** 1.000 Abonnenten + 10 Mio. Shorts-Aufrufe in 90 Tagen.
 - **Größtes Risiko:** Beide Plattformen kürzen oder streichen die Vergütung für „massenhaft produzierte,
   sich wiederholende“ Inhalte (YouTube: *inauthentic content*, TikTok: *unoriginal content*). Deshalb:
-  wechselnde Formate, Stimmen und eigens erzeugte KI-Hintergründe pro Geschichte (macht das System), KI-Kennzeichnung an (ist eingestellt). Am meisten bringt es, regelmäßig selbst
+  wechselnde Formate, Stimmen und Hintergrund-Ausschnitte (macht das System), selbst aufgenommenes Gameplay, KI-Kennzeichnung an (ist eingestellt). Am meisten bringt es, regelmäßig selbst
   einzugreifen: Formate anpassen, ab und zu eigene Stimme/Gesicht, auf Kommentare antworten.
 - **Niemals** fremde TikToks/Shorts, Film- oder Musikausschnitte als Hintergrund nutzen → Urheberrechts-
   Strikes, Ausschluss aus den Programmen.
@@ -124,4 +123,4 @@ Bereits verwendete Titel merkt sich das System (300 Stück), damit sich nichts w
 
 ## Kosten
 GitHub Actions: öffentliches Repo kostenlos; privates Repo ca. 900–1.300 von 2.000 Freiminuten/Monat.
-Groq, edge-tts, Pexels: kostenlos. **KI-Videos sind der größte Kostenpunkt** – siehe Schritt 2. YouTube-/TikTok-API: kostenlos.
+Groq, edge-tts: kostenlos. Mit eigenem Gameplay als Hintergrund entstehen **keine weiteren Kosten**. YouTube-/TikTok-API: kostenlos.

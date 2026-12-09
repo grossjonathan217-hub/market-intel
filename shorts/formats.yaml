@@ -1,10 +1,11 @@
 # Trend-Formate. Trends wechseln alle paar Wochen – hier einfach neue Formate eintragen,
 # alte löschen oder das Gewicht (weight) ändern. Höheres Gewicht = öfter gewählt.
-# Die KI schreibt zu jedem Format eine NEUE, eigene Geschichte (keine Kopien fremder Videos).
+# Die KI sammelt pro Video 5 Ideen, bewertet sie und schreibt nur die spannendste aus.
+# Personen mit wörtlicher Rede bekommen automatisch eine eigene Stimme.
 
 formats:
   - id: in_this_town
-    weight: 3
+    weight: 2
     name: "In this town …"
     prompt: >
       Trend-Format "In this town": Ein Ich-Erzähler beschreibt immer absurdere Regeln und Bewohner seiner
@@ -47,9 +48,25 @@ formats:
     keywords: ["pov walking", "first person", "city pov"]
 
   - id: crazy_fact_story
-    weight: 1
+    weight: 2
     name: "Unglaublich, aber wahr"
     prompt: >
       Erzähle eine wahre, gut belegte, wenig bekannte Geschichte (Geschichte, Wissenschaft, Kriminalfall) als
       spannende Story. Nur Fakten, bei denen du dir sicher bist; nichts erfinden.
     keywords: ["old city", "library", "archive"]
+
+  - id: confession
+    weight: 2
+    name: "Geheimnis / Geständnis"
+    prompt: >
+      Ich-Erzähler gesteht ein Geheimnis, das er jahrelang verborgen hat (Familie, Job, Freundschaft).
+      Langsam wird enthüllt, warum – mit Dialogen der beteiligten Personen. Starke emotionale Wendung am Ende.
+    keywords: []
+
+  - id: entitled
+    weight: 2
+    name: "Dreiste Leute"
+    prompt: >
+      Begegnung mit einer unfassbar dreisten Person (Kundin, Schwiegermutter, Mitschüler, Vermieter) mit viel
+      wörtlicher Rede. Die Situation eskaliert absurd und endet mit einer befriedigenden Konsequenz.
+    keywords: []

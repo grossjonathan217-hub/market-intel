@@ -39,7 +39,7 @@ def test_story_validation_cleans_output():
     raw = story._clean_json('```json\n{"title":"Hook","narration":"Hallo **Welt** #fyp  test","caption":"c",'
                             '"hashtags":"#a, #b c"}\n```')
     s = story.validate(raw)
-    assert s["narration"] == "Hallo Welt fyp test"
+    assert s["narration"] == "Hallo Welt fyp test" and s["segments"][0]["speaker"] == "erzaehler"
     assert s["hashtags"] == ["a", "b", "c"]
     with pytest.raises(ValueError):
         story.validate({"title": "x"})
@@ -56,7 +56,7 @@ def test_subtitles_highlight_each_word_once():
     ass = subtitles.build_ass(words, "Titel", 4.0, CFG["video"])
     lines = [line for line in ass.splitlines() if line.startswith("Dialogue: 0")]
     assert len(lines) == len(words)
-    assert "TEST." in ass and "Titel" in ass
+    assert "TEST." in ass and "Titel" not in ass  # Titel standardmäßig aus: nur Gesprochenes
     groups = subtitles.group_words(words, 3)
     assert all(len(g) <= 3 for g in groups) and [w.text for w in groups[1]] == ["Test."] and groups[2][0].text == "Und"
 
@@ -88,7 +88,7 @@ def test_demo_video_end_to_end(tmp_path, monkeypatch):
     work = main.create_video(cfg, st, random.Random(1), demo=True)
     dur = tts.probe_duration(work / "video.mp4")
     assert dur > CFG["duration"]["min_seconds"]
-    assert (work / "caption.txt").read_text().startswith("Würdest du")
+    assert (work / "caption.txt").read_text().startswith("Wer hat hier")
 
 
 # ------------------------------------------------------------------ KI-Hintergrund
@@ -129,7 +129,7 @@ def test_build_makes_every_scene_an_ai_video(tmp_path, monkeypatch):
 
     def fake_animate(vprov, url, sc, dest, cfg):
         assert vprov == "fal" and url == "https://img" and sc.motion
-        if "Rathaus" in sc.text:
+        if "Richter" in sc.text:
             raise RuntimeError("Anbieter-Fehler")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=90x160:r=10", "-t", "1",
                         str(dest)], check=True)
@@ -181,3 +181,50 @@ def test_kenburns_clip_has_requested_length(tmp_path):
     vcfg = {**CFG["video"], "width": 270, "height": 480}
     out = visuals.kenburns(img, tmp_path / "a.mp4", 2.0, 2, vcfg)
     assert abs(tts.probe_duration(out) - 2.0) < 0.1
+
+
+
+# ------------------------------------------------------------------ mehrere Stimmen, Untertitel, Gameplay
+def test_segments_merge_and_normalise_speakers():
+    s = story.validate({"title": "t", "caption": "c", "narrator_gender": "weiblich",
+                        "characters": [{"name": "Tom", "gender": "m"}],
+                        "segments": [{"speaker": "Erzähler", "text": "„Hallo“ sagte ich."},
+                                     {"speaker": "narrator", "text": "Dann kam Tom."},
+                                     {"speaker": "Tom", "text": "Was willst du?"}, {"speaker": "Tom", "text": ""}]})
+    assert [x["speaker"] for x in s["segments"]] == ["erzaehler", "Tom"]
+    assert s["segments"][0]["text"] == "Hallo sagte ich. Dann kam Tom."
+    assert s["narrator_gender"] == "f" and s["characters"] == [{"name": "Tom", "gender": "m"}]
+
+
+def test_each_person_gets_own_voice_matching_gender():
+    vm = tts.assign_voices(story.DEMO_STORY, CFG["voices"], random.Random(1), 3)
+    assert set(vm) == {"erzaehler", "Herr Brandt", "Lena"}
+    assert len(set(vm.values())) == 3
+    assert vm["Lena"] in CFG["voices"]["f"] and vm["Herr Brandt"] in CFG["voices"]["m"]
+    two = tts.assign_voices(story.DEMO_STORY, CFG["voices"], random.Random(1), 2)  # Limit 2 Stimmen
+    assert len(set(two.values())) <= 3 and two["erzaehler"] not in (two["Lena"], two["Herr Brandt"])
+
+
+def test_captions_show_only_spoken_words_and_speaker_colour():
+    ws = [tts.Word("Eins", 0, .4), tts.Word("zwei", .5, .9), tts.Word("drei.", 1, 1.4),
+          tts.Word("Nein!", 1.6, 2.0, "Lena")]
+    ass = subtitles.build_ass(ws, "T", 2.5, {**CFG["video"], "caption_mode": "build"}, ["erzaehler", "Lena"])
+    lines = [x.split(",,", 2)[-1] for x in ass.splitlines() if x.startswith("Dialogue: 0")]
+    assert "ZWEI" not in lines[0] and "DREI" not in lines[1] and "DREI" in lines[2]
+    assert "&H00FFD27A" in lines[3]  # andere Farbe für Lena
+    starts = [x.split(",")[1] for x in ass.splitlines() if x.startswith("Dialogue: 0")]
+    assert starts[-1] == "0:00:01.60"  # Text erst, wenn gesprochen wird
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg fehlt")
+def test_prepare_background_removes_sound_and_makes_vertical(tmp_path):
+    import subprocess
+    from shorts import footage
+    src = tmp_path / "gameplay.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=3", "-f", "lavfi",
+                    "-i", "sine=d=3", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(src)], check=True)
+    made = footage.prepare([src], tmp_path / "bg", height=320, part_seconds=120)
+    assert len(made) == 1
+    info = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height", "-of", "csv=p=0",
+                           str(made[0])], capture_output=True, text=True).stdout.split()
+    assert info == ["video,180,320"]  # nur Bild, keine Tonspur, Hochformat

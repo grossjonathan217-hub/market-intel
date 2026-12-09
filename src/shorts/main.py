@@ -5,6 +5,7 @@ Befehle:
   python -m shorts make [N]         N Videos nur erstellen (Vorschau, kein Upload)
   python -m shorts make 1 --demo    Testvideo ohne KI-Schlüssel (eingebaute Beispielgeschichte)
   python -m shorts upload DIR       Ein fertiges Video (Ordner mit video.mp4 + meta.json) hochladen
+  python -m shorts prepare-bg V.mp4  Eigene Videos (z. B. Gameplay) als Hintergrund aufbereiten (ohne Ton)
   python -m shorts auth-youtube     Einmalig: YouTube-Zugang einrichten (auf deinem PC ausführen)
   python -m shorts auth-tiktok      Einmalig: TikTok-Zugang einrichten (auf deinem PC ausführen)
   python -m shorts due              Anzahl jetzt fälliger Videos (für den Workflow)
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CFG_DIR = ROOT / "shorts"
 STATE_PATH = Path(os.environ.get("SHORTS_STATE", ROOT / "shorts_state" / "state.json"))
 OUT_DIR = Path(os.environ.get("SHORTS_OUT", ROOT / "shorts_out"))
+BG_CACHE = Path(os.environ.get("SHORTS_BG_CACHE", ROOT / "shorts_bg_cache"))
 WORDS_PER_SEC = 2.6
 
 
@@ -67,12 +69,14 @@ def create_video(cfg: dict, st: dict, rng: random.Random, demo: bool = False) ->
     story["language"] = cfg.get("language", "de")
     log.info("Story [%s]: %s (%d Wörter)", story["format"], story["title"], len(story["narration"].split()))
 
-    voice = rng.choice(cfg["voices"])
+    voice_map = tts.assign_voices(story, cfg["voices"], rng, cfg.get("max_voices", 3))
+    voice = voice_map["erzaehler"]
     rate = cfg.get("voice_rate", "+0%")
     audio = work / "voice.mp3"
     for attempt in range(3):
-        words, dur = tts.synthesize(story["narration"], voice, rate, audio)
-        log.info("Sprachausgabe: %.1f s (%s)", dur, voice)
+        voice_map = {**tts.assign_voices(story, cfg["voices"], rng, cfg.get("max_voices", 3)), **voice_map}
+        words, dur = tts.synthesize_segments(story["segments"], voice_map, rate, audio)
+        log.info("Sprachausgabe: %.1f s (%s)", dur, ", ".join(f"{k}={v}" for k, v in voice_map.items()))
         if dur >= dcfg["min_seconds"]:
             break
         deficit = dcfg["min_seconds"] - dur
@@ -88,7 +92,8 @@ def create_video(cfg: dict, st: dict, rng: random.Random, demo: bool = False) ->
         raise RuntimeError(f"Video zu lang ({dur:.0f} s) – verworfen")
 
     ass = work / "subs.ass"
-    ass.write_text(subtitles.build_ass(words, story["title"], dur, vcfg), "utf-8")
+    speakers = list(voice_map)
+    ass.write_text(subtitles.build_ass(words, story["title"], dur, vcfg, speakers), "utf-8")
 
     bg_dir, music_dir = CFG_DIR / "assets" / "background", CFG_DIR / "assets" / "music"
     segs, visual_info = [], None
@@ -102,6 +107,7 @@ def create_video(cfg: dict, st: dict, rng: random.Random, demo: bool = False) ->
                 raise
     if not segs:
         clips = footage.local_files(bg_dir, footage.VIDEO_EXT)
+        clips += footage.download_urls(cfg["background"].get("urls", []), BG_CACHE)
         if not clips:
             queries = story.get("bg_keywords", []) + fmt.get("keywords", []) + cfg["background"]["pexels_queries"]
             clips = footage.pexels_clips(queries, OUT_DIR / "_pexels_cache", rng)
@@ -112,7 +118,7 @@ def create_video(cfg: dict, st: dict, rng: random.Random, demo: bool = False) ->
     video = render.render(work / "video.mp4", audio, ass, dur, segs, music, vcfg, rng)
     final = tts.probe_duration(video)
     background = visual_info or ([str(s[0].name) for s in segs] or "gradient")
-    meta = {**story, "voice": voice, "duration": round(final, 2), "background": background,
+    meta = {**story, "voice": voice, "voices": voice_map, "duration": round(final, 2), "background": background,
             "music": music.name if music else None, "demo": demo, "created": now_local(cfg).isoformat()}
     (work / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
     (work / "caption.txt").write_text(tiktok.caption(story) + "\n", "utf-8")
@@ -289,6 +295,11 @@ def main(argv: list[str] | None = None) -> int:
             state_mod.save(STATE_PATH, st)
             print(json.dumps(res, ensure_ascii=False, indent=1))
             return 0 if res and all("error" not in r for r in res) else 1
+        if cmd == "prepare-bg":  # eigene Videos als Hintergrund aufbereiten
+            files = [Path(a) for a in argv[1:] if not a.startswith("--")]
+            made = footage.prepare(files, CFG_DIR / "assets" / "background")
+            print(f"{len(made)} Hintergrund-Clips in shorts/assets/background")
+            return 0 if made else 1
         if cmd == "auth-youtube":
             return cmd_auth_youtube()
         if cmd == "auth-tiktok":

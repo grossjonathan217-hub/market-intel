@@ -68,6 +68,14 @@ jobs:
           echo "cmd=$CMD" >> "$GITHUB_OUTPUT"
           echo "Fällige Videos: $N"
 
+      - name: Hintergrundvideos aus Zwischenspeicher laden (nur bei Download-Links in config.yaml)
+        if: steps.due.outputs.n != '0'
+        uses: actions/cache@v4
+        with:
+          path: shorts_bg_cache
+          key: shorts-bg-${{ hashFiles('shorts/config.yaml') }}
+          restore-keys: shorts-bg-
+
       - name: ffmpeg & Schriften installieren
         if: steps.due.outputs.n != '0'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core espeak-ng > /dev/null

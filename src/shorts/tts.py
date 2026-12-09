@@ -17,6 +17,7 @@ class Word:
     text: str
     start: float  # Sekunden
     end: float
+    speaker: str = "erzaehler"
 
 
 def probe_duration(path: Path) -> float:
@@ -89,8 +90,59 @@ def synthesize(text: str, voice: str, rate: str, out: Path) -> tuple[list[Word],
         raise RuntimeError("Keine Sprachausgabe verfügbar (edge-tts fehlgeschlagen, espeak-ng nicht installiert)")
     wav = out.with_suffix(".wav")
     lang = voice.split("-")[0] if "-" in voice else "de"
-    subprocess.run(["espeak-ng", "-v", lang, "-s", "165", "-w", str(wav), text], check=True, capture_output=True)
+    female = any(n in voice for n in ("Seraphina", "Katja", "Amala", "Louisa", "Elke", "Gisela", "Tanja", "Maja"))
+    variant = f"{lang}+{'f' if female else 'm'}{1 + sum(map(ord, voice)) % 5}"  # unterscheidbare Ersatzstimmen
+    subprocess.run(["espeak-ng", "-v", variant, "-s", "165", "-w", str(wav), text], check=True, capture_output=True)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(wav), "-c:a", "libmp3lame", "-b:a", "128k", str(out)], check=True)
     wav.unlink(missing_ok=True)
     dur = probe_duration(out)
     return estimate_words(text, dur), dur
+
+
+# ------------------------------------------------------------------ mehrere Sprecher
+def assign_voices(story: dict, voices: dict | list, rng, max_voices: int = 3) -> dict[str, str]:
+    """Erzähler + eigene Stimme je Person (passend zum Geschlecht, nie gleich wie der Erzähler)."""
+    if isinstance(voices, list):  # alte Konfiguration: eine Liste
+        voices = {"m": voices, "f": voices}
+    pools = {g: list(v) for g, v in voices.items() if v}
+    ng = story.get("narrator_gender", "m") if story.get("narrator_gender", "m") in pools else next(iter(pools))
+    mapping = {"erzaehler": rng.choice(pools[ng])}
+    used = {mapping["erzaehler"]}
+    genders = {c["name"]: c.get("gender", "m") for c in story.get("characters", [])}
+    speakers = [x["speaker"] for x in story["segments"] if x["speaker"] != "erzaehler"]
+    for sp in dict.fromkeys(speakers):
+        g = genders.get(sp, "m") if genders.get(sp, "m") in pools else ng
+        fresh = [v for v in pools[g] if v not in used]
+        if fresh and len(used) < max_voices:
+            mapping[sp] = rng.choice(fresh)
+            used.add(mapping[sp])
+        else:  # Stimmen-Limit: eine vorhandene Nicht-Erzähler-Stimme gleichen Geschlechts wiederverwenden
+            others = [v for k, v in mapping.items() if k != "erzaehler" and v in pools[g]] or \
+                     [v for v in pools[g] if v != mapping["erzaehler"]] or pools[g]
+            mapping[sp] = rng.choice(others)
+    return mapping
+
+
+def synthesize_segments(segments: list[dict], voice_map: dict[str, str], rate: str, out: Path,
+                        gap: float = 0.12) -> tuple[list[Word], float]:
+    """Spricht jedes Segment mit der Stimme seines Sprechers und fügt alles exakt aneinander."""
+    parts, words, t = [], [], 0.0
+    tmp = out.parent / "_tts"
+    tmp.mkdir(exist_ok=True)
+    for i, seg in enumerate(segments):
+        voice = voice_map.get(seg["speaker"], voice_map["erzaehler"])
+        mp3 = tmp / f"{i:03d}.mp3"
+        ws, _ = synthesize(seg["text"], voice, rate, mp3)
+        wav = tmp / f"{i:03d}.wav"  # unkomprimiert → exakte Längen, keine Verschiebung der Untertitel
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(mp3), "-af", f"apad=pad_dur={gap}",
+                        "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)], check=True)
+        d = probe_duration(wav)
+        words += [Word(w.text, w.start + t, w.end + t, seg["speaker"]) for w in ws]
+        parts.append(wav)
+        t += d
+    lst = tmp / "list.txt"
+    lst.write_text("".join(f"file '{p.name}'\n" for p in parts), "utf-8")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
+                    "-c:a", "libmp3lame", "-b:a", "192k", str(out)], check=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return words, probe_duration(out)

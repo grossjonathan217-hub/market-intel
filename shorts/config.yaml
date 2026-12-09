@@ -2,11 +2,10 @@
 # Nach Änderungen einfach committen; der nächste Lauf übernimmt sie.
 
 language: de                 # Sprache der Geschichten (de, en, ...)
-voices:                      # Microsoft-Neural-Stimmen (edge-tts, kostenlos). Wird pro Video abwechselnd gewählt.
-  - de-DE-ConradNeural
-  - de-DE-KillianNeural
-  - de-DE-FlorianMultilingualNeural
-  - de-DE-SeraphinaMultilingualNeural
+voices:                      # Microsoft-Neural-Stimmen (edge-tts, kostenlos), nach Geschlecht
+  m: [de-DE-ConradNeural, de-DE-KillianNeural, de-DE-FlorianMultilingualNeural]
+  f: [de-DE-SeraphinaMultilingualNeural, de-DE-KatjaNeural, de-DE-AmalaNeural]
+max_voices: 3                # Erzähler + bis zu 2 weitere Stimmen für Personen mit wörtlicher Rede
 voice_rate: "+8%"            # etwas schneller als normal = typisches Shorts-Tempo
 
 videos_per_day: 10
@@ -24,7 +23,7 @@ video:
   width: 1080
   height: 1920
   fps: 30
-  cut_every_seconds: [3.5, 6.0]   # Hintergrund-Schnitte (Abwechslung hält Zuschauer)
+  cut_every_seconds: [8, 15]      # Hintergrund wechselt alle 8–15 s zwischen deinen Gameplay-Clips
   crf: 21
   preset: veryfast
   music_volume: 0.10         # Hintergrundmusik leise unter der Stimme (nur eigene/lizenzfreie Musik in assets/music)
@@ -32,6 +31,9 @@ video:
   caption_color: "&H00FFFFFF"     # ASS-Farbe (BGR): weiß
   highlight_color: "&H0000E5FF"   # gelb – aktuelles Wort
   words_per_caption: 3
+  caption_mode: build        # build = nur schon gesprochene Wörter (aktuelles gelb) · word = immer nur 1 Wort · group
+  caption_size: 96
+  show_title: false          # Titel oben am Anfang (aus: es steht nur da, was gerade gesagt wird)
   punch_zoom: 0.08           # kurzer Zoom bei jedem Schnitt (0 = aus)
   progress_bar: true         # gelber Fortschrittsbalken unten
   saturation: 1.15
@@ -39,7 +41,7 @@ video:
 ai_visuals:
   # Hintergrund = echte KI-Videos passend zur Geschichte: jede Szene ein eigener KI-Clip
   # (Startbild per FLUX → KI-Videomodell animiert es). Szene 1 ist der "Scroll-Stopper".
-  enabled: true
+  enabled: false             # aus: Hintergrund = deine Gameplay-Videos (shorts/assets/background)
   mode: video                # video  = jede Szene echtes KI-Video (Standard)
                              # hybrid = nur die ersten Szenen KI-Video, Rest bewegte KI-Bilder (günstiger)
                              # images = nur bewegte KI-Bilder (kostenlos mit Pollinations)
@@ -63,8 +65,11 @@ ai_visuals:
   required: false            # true = lieber kein Video als eines ohne KI-Videos
 
 background:
-  # Ersatz, falls KI-Hintergrund aus ist oder ausfällt. Reihenfolge: eigene Clips (shorts/assets/background) → Pexels-Stockvideos (PEXELS_API_KEY) → animierter Farbverlauf
-  pexels_queries: ["parkour city pov", "satisfying", "night drive city", "aerial nature", "rain window", "running track"]
+  # Hintergrund = deine Videos (z. B. Subway-Surfers-Gameplay), immer OHNE deren Ton.
+  # 1) Dateien in shorts/assets/background (vorher mit "prepare-bg" verkleinern, siehe SHORTS.md)
+  # 2) und/oder Direkt-Download-Links (z. B. GitHub-Release, Dropbox ?dl=1) – werden einmal geladen und zwischengespeichert
+  urls: []
+  pexels_queries: ["parkour city pov", "satisfying", "night drive city"]   # nur falls gar keine eigenen Clips da sind
 
 llm:
   claude_model: claude-sonnet-5-5   # nur mit ANTHROPIC_API_KEY (kostenpflichtig)
