@@ -1,0 +1,167 @@
+"""Geburtstag, wichtige E-Mails auf „Heute“, mehrere Chats, Pro-Erweiterungen und Schutz beim Webseiten-Abruf."""
+import asyncio
+from datetime import datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import brain
+from tests.test_payments import _add_method, _setup_shop, pp  # noqa: F401 – Fixture
+from tests.test_tenants import PW, _owner
+
+
+def _reg(owner, email, name, birth, usage=None):
+    g = TestClient(owner.app, base_url="https://testserver")
+    code = owner.post("/app/api/invite").json()["code"]
+    r = g.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": code,
+                                          "accept": True, "birth": birth})
+    assert r.status_code == 200, r.text
+    if usage:
+        g.post("/app/api/usage", json={"usage": usage})
+    return g
+
+
+def test_birthday_greeting_on_today_and_in_chat(svc, settings):
+    owner, _ = _owner(svc, settings)
+    today = svc.now().date()
+    g = _reg(owner, "b@example.org", "Bea Beispiel", f"{today.year - 20}-{today:%m-%d}", "privat")
+    d = g.get("/app/api/today").json()
+    assert d["birthday"] == {"name": "Bea", "age": 20}
+    g.get("/app/api/today")
+    msgs = [m["text"] for m in g.get("/app/api/messages").json()["messages"] if "Geburtstag" in m["text"]]
+    assert len(msgs) == 1 and "20. Geburtstag, Bea" in msgs[0]                 # nur einmal gratuliert
+    other = _reg(owner, "c@example.org", "Cem", "1990-01-01" if f"{today:%m-%d}" != "01-01" else "1990-02-02",
+                 "privat")
+    assert other.get("/app/api/today").json()["birthday"] is None
+
+
+def test_important_mails_on_today_can_be_ticked_off(svc, settings):
+    from app.integrations.gmail import Gmail
+    owner, _ = _owner(svc, settings)
+    g = _reg(owner, "m@example.org", "Mo", "1990-05-01", "beruf")
+    gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
+    gsvc.gmail = Gmail("mo@example.org", "app-pw")
+    gsvc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": [
+        {"uid": "11", "from": "Schule", "subject": "Elternabend", "kurz": "Termin bestätigen"},
+        {"uid": "12", "from": "Bank", "subject": "Neue Rechnung", "kurz": "Zahlung fällig"}]})
+    d = g.get("/app/api/today").json()
+    assert [m["uid"] for m in d["mails"]["list"]] == ["11", "12"]
+    assert g.post("/app/api/mails/done", json={"uid": "11"}).status_code == 200
+    assert [m["uid"] for m in g.get("/app/api/today").json()["mails"]["list"]] == ["12"]
+
+
+def test_multiple_chats_new_switch_delete(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _reg(owner, "c2@example.org", "Cleo", "1990-05-01", "privat")
+    gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
+    first = g.get("/app/api/messages").json()["chat"]
+    gsvc.store.add_message("user", "Rezept für Pfannkuchen?")
+    gsvc.store.add_message("model", "Klar: Mehl, Milch, Eier …")
+    new = g.post("/app/api/chats/new").json()["id"]
+    assert new != first and g.get("/app/api/messages").json()["messages"] == []
+    assert g.post("/app/api/chats/new").json()["id"] == new                       # leerer Chat bleibt
+    gsvc.store.add_message("user", "Wie wird das Wetter?")
+    assert [h["text"] for h in gsvc.store.history()] == ["Wie wird das Wetter?"]  # KI sieht nur diesen Chat
+    lst = g.get("/app/api/chats").json()
+    assert lst["current"] == new and lst["chats"][0]["title"] == "Wie wird das Wetter?"
+    assert any(c["title"] == "Rezept für Pfannkuchen?" for c in lst["chats"])
+    assert g.post("/app/api/chats/switch", json={"id": first}).status_code == 200
+    assert "Pfannkuchen" in g.get("/app/api/messages").json()["messages"][-2]["text"]
+    r = g.post("/app/api/chats/delete", json={"id": first}).json()
+    assert r["deleted"] >= 2 and r["current"] != first
+    assert all(c["id"] != first for c in g.get("/app/api/chats").json()["chats"])
+    assert g.post("/app/api/chats/switch", json={"id": first}).status_code == 404
+
+
+def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F811
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _reg(owner, "p@example.org", "Pia", "1990-05-01", "schueler")
+    uid = g.get("/app/api/me").json()["user_id"]
+    gsvc, _ = svc.tenants.get(uid)
+    from app.tenants import guest_denied, tier
+    me = g.get("/app/api/me").json()
+    assert me["pro"]["available"] and me["pro"]["name"] == "Schüler-Pro" and not me["pro"]["active"]
+    assert "add_ai_routine" in guest_denied(gsvc) and not me["limit"].get("unlimited")
+    mid = _add_method(g, "card").json()["method"]["id"]
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
+    r = g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"})
+    assert r.status_code == 200, r.text
+    assert pp.charges[-1][1] == "10.00"
+    me = g.get("/app/api/me").json()
+    assert me["pro"]["active"] and not me["premium"]["active"] and me["limit"]["unlimited"]
+    assert tier(svc, gsvc) == "pro" and me["sub"]["plan"] == "pro"
+    denied = guest_denied(gsvc)
+    assert "add_ai_routine" not in denied and "start_background_task" not in denied
+    assert "watch_webpage" in denied                                            # nicht im Schüler-Pro
+    assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 409
+    assert g.post("/app/api/premium/trial").status_code == 409                  # Test nicht neben Pro
+    # Monatsabbuchung für Pro: 10 €
+    folder = svc.tenants.folder_of(uid)
+    allp = svc.store.get("premium_accounts")
+    allp[folder]["until"] = svc.now().date().isoformat()
+    svc.store.set("premium_accounts", allp)
+    assert asyncio.run(svc.run_billing()) == {"ok": 1}
+    assert pp.charges[-1][1] == "10.00"
+    # Wechsel zu Premium: ungenutzter Pro-Monat wird angerechnet
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "premium"})
+    r = g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "premium"})
+    assert r.status_code == 200, r.text
+    assert 10.0 <= float(pp.charges[-1][1]) < 20.0
+    me = g.get("/app/api/me").json()
+    assert me["premium"]["active"] and not me["pro"]["active"] and tier(svc, gsvc) == "premium"
+    assert "watch_webpage" not in guest_denied(gsvc)                            # Premium: alle Extras
+    assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code in (400, 409)
+
+
+def test_premium_module_cannot_buy_pro_and_support_order(svc, settings, pp):  # noqa: F811
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    prem = _reg(owner, "q@example.org", "Quinn", "1990-05-01", "premium")
+    mid = _add_method(prem, "paypal").json()["method"]["id"]
+    prem.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
+    assert prem.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 400
+    pro = _reg(owner, "r@example.org", "Rik", "1990-05-01", "beruf")
+    mid2 = _add_method(pro, "paypal").json()["method"]["id"]
+    pro.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
+    assert pro.post("/app/api/pay/buy", json={"method_id": mid2, "plan": "pro"}).status_code == 200
+    free = _reg(owner, "s@example.org", "Sam", "1990-05-01", "privat")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    for c in (free, pro):
+        r = c.post("/app/api/feedback", data={"kind": "frage", "text": "Wie geht das bitte?"},
+                   files=[("files", ("s.png", png, "image/png"))])
+        assert r.status_code == 200, r.text
+    assert pro.post("/app/api/feedback", data={"kind": "frage", "text": "Noch eine Frage hier"},
+                    files=[("files", ("s.png", png, "image/png"))]).json()["level"] == "pro"
+    prem.post("/app/api/premium/trial")
+    prem.post("/app/api/feedback", data={"kind": "frage", "text": "Premium fragt etwas"})
+    items = owner.get("/app/api/admin/feedback").json()["items"]
+    names = [i["name"] for i in items]
+    assert names[0] == "Quinn" and names.index("Rik") < names.index("Sam")      # Premium, dann Pro, dann frei
+
+
+def test_read_url_blocks_internal_addresses():
+    for url in ("http://127.0.0.1:8765/", "http://169.254.169.254/latest/meta-data/", "http://10.0.0.5/",
+                "http://[::1]/", "file:///etc/passwd"):
+        with pytest.raises(brain.BlockedURL):
+            asyncio.run(brain.read_url(url))
+
+
+def test_pro_morning_brief_for_guest(svc, settings, pp):  # noqa: F811
+    from app import pro
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _reg(owner, "t@example.org", "Tom", "1990-05-01", "privat")
+    gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
+    gsvc.store.add_todo("Müll rausbringen", svc.now().date().isoformat())
+    now = svc.now().replace(hour=6, minute=45)
+    asyncio.run(pro.tick(svc, gsvc, now))
+    assert not any("Guten Morgen" in m["text"] for m in g.get("/app/api/messages").json()["messages"])  # ohne Pro
+    mid = _add_method(g, "paypal").json()["method"]["id"]
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
+    assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
+    asyncio.run(pro.tick(svc, gsvc, now))
+    asyncio.run(pro.tick(svc, gsvc, now + timedelta(minutes=1)))
+    briefs = [m["text"] for m in g.get("/app/api/messages").json()["messages"] if "Guten Morgen" in m["text"]]
+    assert len(briefs) == 1 and "Müll rausbringen" in briefs[0] and "Küchendienst" not in briefs[0]
+    assert isinstance(now, datetime)

@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS watchlist (
 
 # Spalten, die nach der ersten Version dazugekommen sind (werden bei alten Datenbanken ergänzt)
 _MIGRATIONS = {
+    "messages": {"chat": "INTEGER NOT NULL DEFAULT 0"},
     "todos": {"due_time": "TEXT", "remind_date": "TEXT", "kind": "TEXT", "subject": "TEXT",
               "next_nag": "TEXT", "done_at": "TEXT"},
 }
@@ -199,12 +200,57 @@ class Store:
             return cur.rowcount == 1
 
     # --- Chatverlauf ------------------------------------------------------
+    def current_chat(self) -> int:
+        return int(self.get("chat_cur", 0) or 0)
+
     def add_message(self, role: str, text: str) -> None:
-        self._insert("INSERT INTO messages(ts, role, text) VALUES(?, ?, ?)", (_now(), role, text))
+        self._insert("INSERT INTO messages(ts, role, text, chat) VALUES(?, ?, ?, ?)",
+                     (_now(), role, text, self.current_chat()))
 
     def history(self, limit: int = 20) -> list[dict]:
-        rows = self._exec("SELECT role, text FROM messages ORDER BY id DESC LIMIT ?", (limit,))
+        rows = self._exec("SELECT role, text FROM messages WHERE chat = ? ORDER BY id DESC LIMIT ?",
+                          (self.current_chat(), limit))
         return [dict(r) for r in reversed(rows)]
+
+    # --- Mehrere Chats: neu beginnen, wechseln, löschen -------------------------
+    def new_chat(self) -> int:
+        """Neuen, leeren Chat beginnen (ist der aktuelle noch leer, bleibt er es)."""
+        cur = self.current_chat()
+        if not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cur,)):
+            return cur
+        top = self._exec("SELECT MAX(chat) AS m FROM messages")[0]["m"] or 0
+        nxt = max(int(top), int(self.get("chat_seq", 0) or 0)) + 1
+        self.set("chat_seq", nxt)
+        self.set("chat_cur", nxt)
+        return nxt
+
+    def switch_chat(self, chat: int) -> bool:
+        if not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (int(chat),)):
+            return False
+        self.set("chat_cur", int(chat))
+        return True
+
+    def chats(self) -> list[dict]:
+        rows = self._exec(
+            "SELECT chat, COUNT(*) AS n, MIN(id) AS first_id, MAX(id) AS last_id, MAX(ts) AS last_ts, "
+            "(SELECT substr(text, 1, 120) FROM messages m2 WHERE m2.chat = m.chat AND m2.role = 'user' "
+            " ORDER BY id LIMIT 1) AS title, "
+            "(SELECT substr(text, 1, 160) FROM messages m3 WHERE m3.chat = m.chat ORDER BY id DESC LIMIT 1) AS last "
+            "FROM messages m GROUP BY chat ORDER BY last_id DESC")
+        return [dict(r) for r in rows]
+
+    def delete_chat(self, chat: int) -> int:
+        """Chat endgültig löschen. War es der aktuelle, geht es mit einem neuen, leeren Chat weiter."""
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM messages WHERE chat = ?", (int(chat),))
+            self._conn.commit()
+            n = cur.rowcount
+        if int(chat) == self.current_chat():
+            top = self._exec("SELECT MAX(chat) AS m FROM messages")[0]["m"] or 0
+            nxt = max(int(top), int(self.get("chat_seq", 0) or 0), int(chat)) + 1
+            self.set("chat_seq", nxt)
+            self.set("chat_cur", nxt)
+        return n
 
     # --- To-dos -----------------------------------------------------------
     def add_todo(self, text: str, due: str | None = None, due_time: str | None = None, kind: str | None = None,

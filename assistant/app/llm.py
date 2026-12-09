@@ -290,6 +290,19 @@ def guest_block(svc) -> str:
     if "wetter" not in on:
         out += ("\nNennt der Nutzer seinen Wohnort, speichere ihn mit set_home_location (dann gehen Wetter und "
                 "Bahnverbindungen ab dort).")
+    from .tenants import _ROOT, PRO_EXTRAS, PRO_PLANS, pro_extras, tier, usage
+    extras = pro_extras(_ROOT, svc) if _ROOT is not None else set()
+    if extras:
+        out += ("\nGebuchte Extras (" + ("Premium" if tier(_ROOT, svc) == "premium" else "Pro") + "): "
+                + ", ".join(PRO_EXTRAS[k]["name"] for k in PRO_EXTRAS if k in extras)
+                + ". Nutze sie aktiv, wenn es passt (z. B. eine Routine anlegen, eine Seite beobachten).")
+    else:
+        p = PRO_PLANS.get(usage(svc) or "")
+        if p:
+            out += (f"\nKein {p['name']} gebucht. Wünscht er sich etwas davon ("
+                    + ", ".join(PRO_EXTRAS[k]["name"] for k in p["extras"])
+                    + f"), sag ihm freundlich und kurz, dass es das mit {p['name']} (10 € / Monat) unter "
+                      "„Einstellungen“ gibt – aber nicht ungefragt werben.")
     return out
 
 
@@ -357,10 +370,20 @@ class Gemini:
     def api_key(self, value: str) -> None:
         self._api_key = value
 
+    @property
+    def pro_model(self) -> str:
+        picked = self.pro_pick() if self.pro_pick else None
+        return picked or self._pro_model
+
+    @pro_model.setter
+    def pro_model(self, value: str) -> None:
+        self._pro_model = value
+
     def __init__(self, api_key: str, model: str, tools: ToolRunner, client: httpx.AsyncClient | None = None,
                  tts_model: str = "gemini-3.1-flash-tts-preview", pro_model: str = "gemini-pro-latest"):
         self._api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
-        self.pro_model = pro_model
+        self._pro_model = pro_model
+        self.pro_pick = None  # Nutzerkonten: liefert bei Premium/Pro das starke Modell, sonst None
         self.image_model = "gemini-2.5-flash-image"
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS

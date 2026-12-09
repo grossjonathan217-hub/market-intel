@@ -1464,6 +1464,9 @@ class ToolRunner:
 
     async def t_get_briefing(self, kind: str) -> dict:
         from .jobs import morning_brief
+        if self.svc.guest:  # Nutzerkonten: nur aus den eigenen Diensten
+            from .pro import guest_brief
+            return {"text": await guest_brief(self.svc)}
         if kind == "abend":
             return {"text": await routines.evening_brief(self.svc)}
         if kind == "woche":

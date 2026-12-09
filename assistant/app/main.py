@@ -763,9 +763,10 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         llm = Gemini(svc.settings.gemini_api_key, svc.settings.gemini_model, ToolRunner(gsvc),
                      tts_model=svc.settings.gemini_tts_model, pro_model=pro)
         llm.image_model = svc.settings.gemini_image_model
-        if gsvc.guest:  # Premium: volle Qualität, kein Sparmodus
-            from .tenants import is_premium
-            llm.saver = lambda: guest_saver() and not is_premium(svc, gsvc)
+        if gsvc.guest:  # Premium und Pro: volle Qualität, kein Sparmodus, starkes Modell für schwierige Aufgaben
+            from .tenants import tier
+            llm.saver = lambda: guest_saver() and tier(svc, gsvc) == "free"
+            llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
         return llm
 
     if svc.tenants is None:

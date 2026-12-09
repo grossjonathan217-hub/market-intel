@@ -70,12 +70,50 @@ def html_to_text(page: str) -> tuple[str, str]:
     return (html.unescape(title.group(1).strip()) if title else ""), text
 
 
+class BlockedURL(ValueError):
+    pass
+
+
+async def check_public_url(url: str) -> None:
+    """Nur öffentliche Webseiten: keine Adressen im Server-Netz (localhost, 10.x, 192.168.x, Cloud-Metadaten …)."""
+    import asyncio
+    import ipaddress
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise BlockedURL("Nur normale Webseiten (http/https) können gelesen werden.")
+    host = parts.hostname
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, parts.port or (443 if parts.scheme == "https" else 80))
+    except OSError:
+        raise BlockedURL(f"Die Adresse {host} gibt es nicht.") from None
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        if not ip.is_global or ip.is_multicast:
+            raise BlockedURL("Diese Adresse ist nicht öffentlich erreichbar und wird aus Sicherheitsgründen nicht "
+                             "abgerufen.")
+
+
 async def read_url(url: str, client: httpx.AsyncClient | None = None, limit: int = 12000) -> dict:
     if not re.match(r"https?://", url):
         url = "https://" + url
-    client = client or httpx.AsyncClient(timeout=20, follow_redirects=True,
+    own = client is None
+    client = client or httpx.AsyncClient(timeout=20, follow_redirects=False,
                                          headers={"User-Agent": "Mozilla/5.0 (persoenlicher-assistent)"})
-    r = await client.get(url)
+    try:
+        for _ in range(6):  # Weiterleitungen selbst verfolgen und jedes Ziel prüfen
+            if own:
+                await check_public_url(url)
+            r = await client.get(url)
+            if own and r.is_redirect and r.headers.get("location"):
+                url = str(r.url.join(r.headers["location"]))
+                continue
+            break
+    finally:
+        if own:
+            await client.aclose()
     r.raise_for_status()
     ctype = r.headers.get("content-type", "")
     if "html" not in ctype and "text" not in ctype:

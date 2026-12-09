@@ -80,7 +80,22 @@ USAGE_KEY = "usage"
 # Zahlung frei (je Monat). Gespeichert im Speicher des Besitzers (nicht im Tresor), damit Nutzer es nicht
 # selbst setzen können.
 PREMIUM_KEY = "premium_accounts"
-PREMIUM_PRICE = {"setup": 50, "monthly": 20}
+PREMIUM_PRICE = {"monthly": 20}
+PRO_PRICE = {"monthly": 10}
+# Pro-Erweiterungen der drei kostenlosen Module: kein Tageslimit, volle KI, Vorrang im Support (nach Premium)
+# und je drei Extras, die zum Modul passen. Premium enthält alle Extras.
+PRO_EXTRAS: dict[str, dict] = {
+    "routinen": {"name": "Eigene KI-Routinen", "tools": {"add_ai_routine", "list_ai_routines", "delete_ai_routine"}},
+    "hintergrund": {"name": "Gründliche Aufträge im Hintergrund", "tools": {"start_background_task",
+                                                                           "background_tasks_status"}},
+    "beobachten": {"name": "Webseiten & Preise beobachten", "tools": {"watch_webpage", "list_watches", "delete_watch"}},
+    "morgenbrief": {"name": "Persönlicher Morgenbrief", "tools": {"get_briefing"}},
+}
+PRO_PLANS = {
+    "schueler": {"name": "Schüler-Pro", "extras": ["routinen", "hintergrund", "morgenbrief"]},
+    "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten"]},
+    "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief"]},
+}
 TRIAL_DAYS = 7
 TRIAL_USED_KEY = "premium_trials_used"  # E-Mail-Hashes: Test nur einmal pro E-Mail-Adresse
 _ROOT = None  # Besitzer-Services (gesetzt von Tenants), für Premium-Abfragen aus einem Gast-Tresor
@@ -95,17 +110,55 @@ def folder_of_svc(svc) -> str:
     return os.path.basename(os.path.normpath(svc.settings.data_dir)) if getattr(svc, "guest", False) else ""
 
 
+def plan_of(e: dict) -> str:
+    return "pro" if e.get("plan") == "pro" else "premium"
+
+
+def sub_active(root, folder: str) -> bool:
+    """Läuft ein bezahltes Paket (Premium oder Pro) oder der Premium-Test?"""
+    until = (root.store.get(PREMIUM_KEY) or {}).get(folder or "", {}).get("until")
+    return bool(until) and until >= root.now().date().isoformat()
+
+
 def premium_info(root, folder: str) -> dict:
-    """{"active": bool, "until": "JJJJ-MM-TT"|None, "requested": ISO|None} für ein Gastkonto."""
+    """Premium (nicht Pro): {"active": bool, "until": "JJJJ-MM-TT"|None, "requested": ISO|None, …}."""
     e = (root.store.get(PREMIUM_KEY) or {}).get(folder or "", {})
-    until = e.get("until")
+    pro = plan_of(e) == "pro"
+    until = None if pro else e.get("until")
     active = bool(until) and until >= root.now().date().isoformat()
-    return {"active": active, "until": until, "requested": e.get("requested"), "since": e.get("since"),
+    return {"active": active, "until": until, "requested": e.get("requested"), "since": None if pro else e.get("since"),
             "trial": bool(e.get("trial")) and active, "trial_used": bool(e.get("trial_used"))}
+
+
+def pro_info(root, folder: str) -> dict:
+    e = (root.store.get(PREMIUM_KEY) or {}).get(folder or "", {})
+    until = e.get("until") if plan_of(e) == "pro" else None
+    active = bool(until) and until >= root.now().date().isoformat()
+    return {"active": active, "until": until, "cancelled": e.get("cancelled") if active else None}
 
 
 def is_premium(root, svc) -> bool:
     return bool(getattr(svc, "guest", False)) and premium_info(root, folder_of_svc(svc))["active"]
+
+
+def is_pro(root, svc) -> bool:
+    return bool(getattr(svc, "guest", False)) and pro_info(root, folder_of_svc(svc))["active"]
+
+
+def tier(root, svc) -> str:
+    """"premium", "pro" oder "free" – für Limit, KI-Qualität und Support-Reihenfolge."""
+    if root is None or not getattr(svc, "guest", False):
+        return "free"
+    return "premium" if is_premium(root, svc) else "pro" if is_pro(root, svc) else "free"
+
+
+def pro_extras(root, svc) -> set[str]:
+    t = tier(root, svc)
+    if t == "premium":
+        return set(PRO_EXTRAS)
+    if t == "pro":
+        return set(PRO_PLANS.get(usage(svc) or "", {}).get("extras", []))
+    return set()
 
 
 LOCK_MSG = "⏳ Warte auf Zahlungsbestätigung zum Freischalten."
@@ -146,6 +199,8 @@ def guest_denied(svc: Services) -> set[str]:
     hide = hidden_features(_ROOT, svc) if _ROOT is not None else USAGES.get(usage(svc) or "", {}).get("hide", set())
     for k in enabled(svc) - hide:
         allowed |= FEATURES[k]["tools"]
+    for k in pro_extras(_ROOT, svc):
+        allowed |= PRO_EXTRAS[k]["tools"]
     return GUEST_DENY - allowed
 
 
@@ -304,7 +359,7 @@ class Tenants:
     def usage(self, svc: Services) -> dict:
         today = svc.now().date().isoformat()
         used = (svc.store.get("daily_msgs") or {}).get(today, 0)
-        if is_premium(self.root, svc):
+        if tier(self.root, svc) != "free":
             return {"used": used, "limit": 0, "left": 10**6, "unlimited": True}
         limit = self.daily_limit()
         return {"used": used, "limit": limit, "left": max(0, limit - used)}

@@ -317,6 +317,10 @@ async def minute_tick(svc: Services) -> None:
             try:
                 gsvc, _ = tenants.open(folder)
                 await reminders.tick(gsvc, now)
+                from .webapp import birthday_tick
+                await birthday_tick(svc, gsvc, uid, now)
+                from . import pro
+                await pro.tick(svc, gsvc, now)
                 if "screen" in enabled(gsvc):
                     await screentime.tick(gsvc, now)
             except Exception:  # noqa: BLE001

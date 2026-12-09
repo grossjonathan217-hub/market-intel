@@ -65,7 +65,7 @@ class FakePayPal:
             return {"id": "PROD-1"}
         if path == "/v1/billing/plans":
             self.plans += 1
-            assert json["payment_preferences"]["setup_fee"]["value"] == "50.00"
+            assert "setup_fee" not in json["payment_preferences"]                  # keine Einrichtungsgebühr
             assert json["billing_cycles"][0]["pricing_scheme"]["fixed_price"]["value"] == "20.00"
             return {"id": "P-PLAN1"}
         sid = path.split("/")[4]
@@ -339,17 +339,17 @@ def test_admin_refund(svc, settings, pp):
     async def call(root, method, path, json=None, creds=None, rid=None):
         if "/transactions" in path:
             return {"transactions": [{"id": "TX1", "status": "COMPLETED", "time": "2026-12-01T10:00:00Z",
-                                      "amount_with_breakdown": {"gross_amount": {"value": "70.00"}}}]}
+                                      "amount_with_breakdown": {"gross_amount": {"value": "20.00"}}}]}
         if path.startswith("/v1/payments/sale/"):
             refunds.append((path.split("/")[4], json["amount"]["total"]))
             return {"state": "completed"}
         return await orig(root, method, path, json, creds, rid)
     paypal._call = call
     info = owner.get(f"/app/api/admin/refund/{uid}").json()
-    assert info["in_withdrawal"] and info["suggest"] == 70.0                # am selben Tag: alles zurück
+    assert info["in_withdrawal"] and info["suggest"] == 20.0                # am selben Tag: alles zurück
     assert g.post("/app/api/admin/refund", json={"id": uid, "amount": "5"}).status_code == 403
-    r = owner.post("/app/api/admin/refund", json={"id": uid, "amount": "63,33"})
-    assert r.status_code == 200 and refunds == [("TX1", "63.33")]
+    r = owner.post("/app/api/admin/refund", json={"id": uid, "amount": "13,33"})
+    assert r.status_code == 200 and refunds == [("TX1", "13.33")]
     assert pp.cancelled == ["I-RITA000001"]
     me = g.get("/app/api/me").json()
     assert not me["premium"]["active"]
@@ -427,7 +427,7 @@ def test_buy_with_saved_method_and_monthly_billing(svc, settings, pp):
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
     r = g.post("/app/api/pay/buy", json={"method_id": mid})
     assert r.status_code == 200 and r.json()["premium"]["active"]
-    assert pp.charges[-1][1] == "70.00"
+    assert pp.charges[-1][1] == "20.00"
     assert g.post("/app/api/pay/buy", json={"method_id": mid}).status_code == 409  # nicht doppelt
     me = g.get("/app/api/me").json()
     assert me["sub"]["billing"] == "vault" and me["sub"]["number"].startswith("YPA-")
@@ -460,8 +460,8 @@ def test_buy_with_saved_method_and_monthly_billing(svc, settings, pp):
     assert g.get("/app/api/me").json()["premium"]["active"]
     assert date.fromisoformat(svc.store.get("premium_accounts")[folder]["until"]) > today
     # Erstattung nimmt die Abbuchungen der App
-    r = owner.post("/app/api/admin/refund", json={"id": uid, "amount": "75"})
-    assert r.status_code == 200 and [x[1] for x in pp.refunds] == ["20.00", "20.00", "35.00"]   # neueste zuerst
+    r = owner.post("/app/api/admin/refund", json={"id": uid, "amount": "55"})
+    assert r.status_code == 200 and [x[1] for x in pp.refunds] == ["20.00", "20.00", "15.00"]   # neueste zuerst
 
 
 def test_billing_gives_up_after_three_failed_days(svc, settings, pp):
@@ -505,7 +505,7 @@ def test_order_during_trial_charges_on_last_trial_day(svc, settings, pp):
     allp[folder]["until"] = svc.now().date().isoformat()                         # letzter Testtag
     svc.store.set("premium_accounts", allp)
     assert _a.run(svc.run_billing()) == {"ok": 1}
-    assert pp.charges[-1][1] == "70.00"
+    assert pp.charges[-1][1] == "20.00"
     e = svc.store.get("premium_accounts")[folder]
     assert not e.get("trial") and not e.get("first_due") and e["until"] > svc.now().date().isoformat()
     assert not g.get("/app/api/me").json()["pay_hint"]

@@ -25,7 +25,8 @@ log = logging.getLogger(__name__)
 
 KEY = "paypal"  # im Speicher des Besitzers: {"client_id", "secret" (verschlüsselt), "mode", "product_id", "plan_id"}
 BASES = {"live": "https://api-m.paypal.com", "sandbox": "https://api-m.sandbox.paypal.com"}
-SETUP_FEE = "50.00"
+SETUP_FEE = "0.00"      # keine Einrichtungsgebühr mehr (nur noch für alte PayPal-Abos)
+PRO_MONTHLY = "10.00"
 MONTHLY = "20.00"
 CURRENCY = "EUR"
 ACTIVE = {"ACTIVE"}
@@ -120,13 +121,12 @@ async def connect(root, client_id: str, sec: str, mode: str) -> dict:
         "name": "YPA Premium", "description": "Your Personal Assistant – Premium", "type": "SERVICE",
         "category": "SOFTWARE"}, creds=creds)
     plan = await _call(root, "POST", "/v1/billing/plans", {
-        "product_id": product["id"], "name": "YPA Premium (50 € einmalig + 20 € / Monat)",
+        "product_id": product["id"], "name": "YPA Premium (20 € / Monat)",
         "description": "Alle Funktionen, kein Tageslimit. Monatlich kündbar.",
         "billing_cycles": [{"frequency": {"interval_unit": "MONTH", "interval_count": 1}, "tenure_type": "REGULAR",
                             "sequence": 1, "total_cycles": 0,
                             "pricing_scheme": {"fixed_price": {"value": MONTHLY, "currency_code": CURRENCY}}}],
         "payment_preferences": {"auto_bill_outstanding": True, "payment_failure_threshold": 1,
-                                "setup_fee": {"value": SETUP_FEE, "currency_code": CURRENCY},
                                 "setup_fee_failure_action": "CANCEL"}}, creds=creds)
     cfg = {"client_id": creds[0], "secret": seal(root.settings.data_dir, creds[1]), "mode": mode,
            "product_id": product["id"], "plan_id": plan["id"], "since": root.now().isoformat(timespec="minutes")}

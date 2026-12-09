@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-09.5"
+AGB_VERSION = "2026-12-09.6"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -65,45 +65,52 @@ def agb(root) -> str:
     name = html.escape(p["name"] or "der Anbieter")
     body = f"""<p class="muted">Stand: {AGB_VERSION}</p>{_who(root)}
 <h2>§ 1 Geltungsbereich und Vertragspartner</h2>
-<p>Diese Allgemeinen Geschäftsbedingungen gelten für das kostenpflichtige Abonnement „YPA Premium“ der App
-„Your Personal Assistant“ (YPA). Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
+<p>Diese Allgemeinen Geschäftsbedingungen gelten für die kostenpflichtigen Abonnements „YPA Premium“ sowie
+„Schüler-Pro“, „Berufstätig-Pro“ und „Privat-Pro“ (zusammen „Pro“) der App „Your Personal Assistant“ (YPA).
+Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 <h2>§ 2 Leistungen</h2>
 <p>YPA Premium schaltet im eigenen Konto alle Funktionen des Assistenten frei und hebt das tägliche
-Nachrichtenlimit auf. Der Assistent nutzt künstliche Intelligenz (Google Gemini). Antworten können
+Nachrichtenlimit auf. Pro erweitert das beim Konto gewählte kostenlose Modul (Schüler, Berufstätig oder Privat):
+kein tägliches Nachrichtenlimit, kein Sparmodus der KI, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
+Vorrang im Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
+des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz (Google Gemini). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Der Anbieter bemüht sich um eine hohe Verfügbarkeit, schuldet aber keine ununterbrochene Erreichbarkeit;
 Wartung, Störungen bei Drittanbietern und höhere Gewalt bleiben vorbehalten.</p>
-<h2>§ 2a Premium-Support und individuelle Einrichtungen</h2>
+<h2>§ 2a Support und individuelle Einrichtungen</h2>
 <p>Premium-Kunden können Wünsche, Vorschläge und Anfragen zu individuellen Einrichtungen direkt aus der App an
 den Anbieter senden. Diese Anfragen werden vor Anfragen anderer Nutzer bearbeitet. Ziel ist eine erste Antwort
 innerhalb von 30 Minuten; dies ist ein Serviceziel und keine garantierte Reaktionszeit (z. B. nachts, an Sonn-
 und Feiertagen, bei Krankheit oder Urlaub kann es länger dauern). Ein Anspruch auf Umsetzung bestimmter
 Einrichtungen oder Funktionen besteht nicht; der Anbieter prüft Machbarkeit, Sicherheit und Aufwand und teilt
-das Ergebnis mit.</p>
+das Ergebnis mit. Anfragen von Pro-Kunden werden nach Premium-Anfragen und vor Anfragen von Nutzern ohne
+Abonnement bearbeitet; eine bestimmte Antwortzeit ist damit nicht verbunden.</p>
 <h2>§ 3 Kostenloser Test</h2>
 <p>Premium kann einmalig 7 Tage kostenlos getestet werden. Der Test endet automatisch und geht nicht von
 selbst in ein kostenpflichtiges Abonnement über. Bestellt der Kunde während des Tests ausdrücklich das
-Abonnement („Zahlungspflichtig abonnieren“), beginnt es am Ende des Tests; die erste Abbuchung (Einrichtung +
-erster Monat) erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
+Abonnement („Zahlungspflichtig abonnieren“), beginnt es am Ende des Tests; die erste Abbuchung (erster Monat)
+erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
 <h2>§ 4 Vertragsschluss</h2>
-<p>Die Darstellung von Premium in der App ist kein bindendes Angebot. Mit dem Klick auf „Zahlungspflichtig
+<p>Die Darstellung von Premium und Pro in der App ist kein bindendes Angebot. Mit dem Klick auf „Zahlungspflichtig
 abonnieren“ und der anschließenden Bestätigung der Zahlung bei PayPal gibt der Kunde ein verbindliches Angebot
 ab. Der Vertrag kommt zustande, wenn das Abonnement in der App freigeschaltet wird.</p>
 <h2>§ 5 Preise und Zahlung</h2>
-<p>Premium kostet einmalig 50,00 € (Einrichtung) und 20,00 € pro Monat. Beim Abschluss werden die Einrichtung
-und der erste Monat sofort fällig (70,00 €), danach jeweils 20,00 € im Voraus für jeden weiteren Monat.
+<p>Premium kostet 20,00 € pro Monat, Pro 10,00 € pro Monat; eine Einrichtungsgebühr fällt nicht an. Beim
+Abschluss wird der erste Monat sofort fällig, danach jeweils der Monatsbeitrag im Voraus für jeden weiteren Monat.
+Wechselt der Kunde während eines laufenden Pro-Monats zu Premium, endet Pro sofort und der nicht genutzte Teil des
+bezahlten Pro-Monats wird taggenau auf den ersten Premium-Monat angerechnet.
 {html.escape(price_note(root))} Bezahlt wird über ein in der App hinterlegtes Zahlungsmittel (PayPal-Konto,
 Visa oder Mastercard; abgewickelt über PayPal). Mit dem Abschluss ermächtigt der Kunde den Anbieter, den
 Monatsbeitrag jeweils am Fälligkeitstag von seinem als Standard gewählten Zahlungsmittel abzubuchen. Beim
 Hinterlegen wird zur Prüfung der Belastbarkeit kurz 1,00 € reserviert und sofort wieder freigegeben; dabei wird
-nichts abgebucht. Schlägt eine Abbuchung fehl, wird Premium pausiert und an bis zu drei Tagen erneut versucht;
+nichts abgebucht. Schlägt eine Abbuchung fehl, wird das Abonnement pausiert und an bis zu drei Tagen erneut versucht;
 danach endet das Abonnement.</p>
 <h2>§ 6 Laufzeit und Kündigung</h2>
 <p>Das Abonnement läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
 über die Schaltfläche „Verträge hier kündigen“ (auch ohne Anmeldung unter <a href="/kuendigen">/kuendigen</a>),
-in der App unter Einstellungen → Premium oder per E-Mail an den Anbieter. Nach der
-Kündigung bleibt Premium bis zum Ende des bezahlten Monats aktiv; es erfolgt keine weitere Abbuchung. Bereits
-gezahlte Beträge, insbesondere die einmalige Einrichtungsgebühr, werden nicht anteilig erstattet, soweit
+in der App unter Einstellungen oder per E-Mail an den Anbieter. Nach der
+Kündigung bleibt das Abonnement bis zum Ende des bezahlten Monats aktiv; es erfolgt keine weitere Abbuchung.
+Bereits gezahlte Beträge werden nicht anteilig erstattet, soweit
 gesetzlich nichts anderes gilt. Das Recht zur außerordentlichen Kündigung bleibt unberührt.</p>
 <h2>§ 7 Widerrufsrecht</h2>
 <p>Verbrauchern steht ein gesetzliches Widerrufsrecht zu, siehe <a href="/widerruf">Widerrufsbelehrung</a>.

@@ -210,7 +210,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 ## Premium (kostenpflichtig)
 
 - Vierte Auswahl nach der Registrierung, jederzeit auch später unter
-  Einstellungen → „Premium holen“. Preis in der App: 50 € einmalig + 20 € / Monat
+  Einstellungen → „Premium holen“. Preis in der App: 20 € / Monat (keine Einrichtungsgebühr mehr)
   (`PREMIUM_PRICE` in `index.html` und `tenants.PREMIUM_PRICE`).
 - Premium: alle Funktionen (nichts ausgeblendet), kein Tageslimit, kein
   Gemini-Sparmodus.
@@ -240,7 +240,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 - **Einrichten (Admin):** Einstellungen → Administrator → *Bezahlung & KI*.
   1. *PayPal-Konto*: Client-ID und Secret einer REST-App aus developer.paypal.com (PayPal-Geschäftskonto).
      Erst *Testmodus (Sandbox)*, nach erfolgreichem Testkauf *Live*. Der Server legt den Abo-Plan
-     (50 € Einrichtung + 20 € / Monat) selbst an. Das Secret liegt nur verschlüsselt auf dem Server.
+     (20 € / Monat, ohne Einrichtungsgebühr) selbst an. Das Secret liegt nur verschlüsselt auf dem Server.
   2. *Anbieter-Angaben*: Name, ladungsfähige Anschrift, E-Mail, Kleinunternehmer ja/nein. Daraus entstehen
      `/impressum`, `/agb` und `/widerruf`. Ohne vollständige Angaben bietet die App keine Bezahlung an.
 - **Kaufen (Kunde):** Premium-Fenster bzw. Sperrbildschirm → Preisübersicht (heute 70 €, danach 20 €/Monat)
@@ -296,3 +296,28 @@ Die Karte bleibt bei Google; die App sieht sie nie. Zurückschalten auf kostenlo
 - **Kündigen** stoppt die Abbuchungen; **Erstattung** im Admin erstattet die Abbuchungen über PayPal.
 - Für Karten muss beim PayPal-Geschäftskonto die Kartenzahlung („Advanced Credit and Debit Card Payments“) und
   das Speichern von Zahlungsmitteln („Vault“) freigeschaltet sein (in der Sandbox meist schon aktiv).
+
+## Pro-Erweiterungen (10 € / Monat)
+
+Für die drei kostenlosen Module gibt es je ein Pro-Paket: unbegrenzter Chat, bessere KI
+(Gemini-Pro-Modell), Support-Vorrang nach Premium und vor kostenlosen Nutzern, plus drei Extras:
+
+| Modul | Pro-Name | Extras |
+|---|---|---|
+| Schüler | Schüler-Pro | Eigene KI-Routinen, gründliche Aufträge im Hintergrund, Morgenbrief |
+| Berufstätig | Berufstätig-Pro | Morgenbrief, Aufträge im Hintergrund, Webseiten & Preise beobachten |
+| Privatperson | Privat-Pro | Eigene KI-Routinen, Webseiten & Preise beobachten, Morgenbrief |
+
+- Gekauft wird unter Einstellungen (Werbekarte, solange kein Pro aktiv ist).
+- Wechsel von Pro zu Premium: der ungenutzte Teil des Pro-Monats wird angerechnet.
+- Wer im Premium-Testmonat Pro kauft, beendet damit den Test.
+- Premium enthält alle Pro-Extras.
+
+## Weitere Neuerungen
+
+- **Heute**: Geburtstagsgruß (aus dem Geburtsdatum der Registrierung, einmal pro Jahr auch
+  im Chat/Push) und wichtige, noch nicht abgehakte E-Mails zum Abhaken.
+- **Mehrere Chats**: neuer Chat über das Stift-Symbol, im Verlauf wechseln oder per Wischen löschen.
+  Die KI sieht nur den aktuellen Chat.
+- **Sicherheit**: Webseiten-Abrufe (z. B. Beobachten) dürfen keine internen Adressen des Servers
+  erreichen; jede Weiterleitung wird geprüft.

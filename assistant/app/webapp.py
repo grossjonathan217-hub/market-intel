@@ -587,7 +587,8 @@ BILLING_RETRIES = 3             # so viele Tage hintereinander wird eine fällig
 CONSENTS_KEY = "pay_consents"   # Nachweis der Zustimmungen (Zeit, Text-Version) je Konto
 CONSENT_TEXTS = {
     "agb": "Ich habe die AGB gelesen und stimme ihnen zu.",
-    "waiver": ("Ich verlange ausdrücklich, dass YPA Premium sofort nach der Zahlung beginnt. Mir ist bekannt, dass "
+    "waiver": ("Ich verlange ausdrücklich, dass das gewählte Paket (YPA Premium bzw. Pro) sofort nach der Zahlung – "
+               "bei einer Bestellung im Gratis-Test mit dessen Ende – beginnt. Mir ist bekannt, dass "
                "mein Widerrufsrecht damit erlischt bzw. ich bei einem Widerruf Wertersatz für die bereits genutzte "
                "Zeit zahle."),
     "adult": "Ich bin volljährig (mindestens 18 Jahre alt).",
@@ -603,6 +604,56 @@ INACTIVE_WARN_KEY = "inactive_warned"
 def years_old(birth: str, today: date) -> int:
     b = date.fromisoformat(birth)
     return today.year - b.year - ((today.month, today.day) < (b.month, b.day))
+
+
+MAIL_DONE_KEY = "mail_done"   # abgehakte wichtige Mails (UIDs) je Tresor
+BDAY_KEY = "birthday_greeted"  # Jahr, in dem schon gratuliert wurde
+
+
+def is_birthday(root: Services, uid: int, today: date) -> int | None:
+    """Neues Alter, wenn heute Geburtstag ist (29.02. wird in Nicht-Schaltjahren am 28.02. gefeiert)."""
+    b = age_rec(root, uid).get("birth")
+    if not b:
+        return None
+    bd = date.fromisoformat(b)
+    m, d = bd.month, bd.day
+    if (m, d) == (2, 29):
+        import calendar as _cal
+        if not _cal.isleap(today.year):
+            d = 28
+    return today.year - bd.year if (today.month, today.day) == (m, d) else None
+
+
+def birthday_text(name: str, age: int) -> str:
+    first = (name or "").split(" ")[0]
+    return (f"🎉🎂 *Alles Gute zum {age}. Geburtstag{', ' + first if first else ''}!*\n"
+            "Ich wünsche dir einen richtig schönen Tag – lass dich feiern! 🥳")
+
+
+def birthday_greet(root: Services, svc: Services, uid: int) -> dict | None:
+    """Für „Heute“: Glückwunsch anzeigen und einmal im Jahr auch in den Chat schreiben."""
+    today = root.now().date()
+    age = is_birthday(root, uid, today)
+    if age is None:
+        return None
+    rows = root.store.query("SELECT name FROM app_users WHERE id = ?", (uid,))
+    name = rows[0]["name"] if rows else ""
+    if svc.store.get(BDAY_KEY) != today.year:
+        svc.store.set(BDAY_KEY, today.year)
+        svc.store.add_message("model", birthday_text(name, age))
+    return {"name": (name or "").split(" ")[0], "age": age}
+
+
+async def birthday_tick(root: Services, svc: Services, uid: int, now: datetime) -> None:
+    """Ab 8 Uhr einmal gratulieren – als Chat-Nachricht mit Mitteilung aufs Handy."""
+    if now.hour < 8 or svc.store.get(BDAY_KEY) == now.year:
+        return
+    age = is_birthday(root, uid, now.date())
+    if age is None:
+        return
+    rows = root.store.query("SELECT name FROM app_users WHERE id = ?", (uid,))
+    svc.store.set(BDAY_KEY, now.year)
+    await svc.wa.send(birthday_text(rows[0]["name"] if rows else "", age))
 
 
 def age_rec(root: Services, uid: int) -> dict:
@@ -1008,11 +1059,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if (e.get("last") or "") >= week and not e.get("transient"):
                 for k, n in (e.get("users") or {}).items():
                     errs[int(k)] = errs.get(int(k), 0) + n
-        from .tenants import premium_info
+        from .tenants import premium_info, pro_info
         for u in ov["users"]:
             u["errors"] = errs.get(u["id"], 0)
             f = tenants.folder_of(u["id"]) if tenants is not None else None
             u["premium"] = premium_info(root, f) if f else None
+            u["pro"] = pro_info(root, f) if f else None
             u["paid_sub"] = bool(f and pay_entry(f).get("sub_id"))
         premium_requests = [{"id": u["id"], "name": u["name"]} for u in ov["users"]
                             if u["premium"] and u["premium"]["requested"] and not u["premium"]["active"]]
@@ -1053,8 +1105,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         form = await request.form()
         kind = str(form.get("kind") or "sonstiges")
         kind = kind if kind in FEEDBACK_KINDS else "sonstiges"
-        from .tenants import is_premium
-        prio = is_premium(root, svc)
+        from .tenants import tier
+        level = tier(root, svc)
+        prio = level == "premium"
         if kind in PREMIUM_ONLY_KINDS and not prio:
             raise HTTPException(403, "Individuelle Einrichtungen gibt es mit Premium.")
         text = str(form.get("text") or "").strip()[:4000]
@@ -1096,11 +1149,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             note = (f"💎 *PREMIUM – bitte innerhalb von {PRIORITY_REPLY_MIN} Min. antworten:* "
                     f"{FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten (steht ganz oben).")
             asyncio.create_task(remind_priority(fid, who))
+        elif level == "pro":
+            note = (f"🚀 *PRO-Anfrage (Vorrang nach Premium):* {FEEDBACK_KINDS[kind]} – in der App unter "
+                    "Administrator → Nachrichten.")
         else:
             note = f"📬 Neue Nachricht: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
         asyncio.create_task(inner.send(note))
-        asyncio.create_task(push_all(root, note.replace("*", ""), "Premium-Anfrage" if prio else "Neue Nutzer-Nachricht"))
-        return {"ok": True, "id": fid, "priority": prio}
+        asyncio.create_task(push_all(root, note.replace("*", ""), "Premium-Anfrage" if prio else
+                                     "Pro-Anfrage" if level == "pro" else "Neue Nutzer-Nachricht"))
+        return {"ok": True, "id": fid, "priority": prio, "level": level}
 
     async def remind_priority(fid: int, who: str) -> None:
         """Premium-Anfrage nach 20 Minuten noch unbeantwortet? Admin erneut erinnern."""
@@ -1118,6 +1175,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import premium_info
         return {uid for uid, f in tenants.guest_accounts() if premium_info(root, f)["active"]}
 
+    def pro_uids() -> set[int]:
+        if tenants is None:
+            return set()
+        from .tenants import pro_info
+        return {uid for uid, f in tenants.guest_accounts() if pro_info(root, f)["active"]}
+
     @app.get("/app/api/feedback")
     async def feedback_mine(request: Request):
         uid, svc, _ = ctx(request)
@@ -1133,13 +1196,17 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         import json as _json
         names = {r["id"]: r["name"] for r in root.store.query("SELECT id, name FROM app_users")}
         rows = root.store.query("SELECT * FROM app_feedback ORDER BY id DESC LIMIT 100")
-        prem = premium_uids()
+        prem, pro = premium_uids(), pro_uids()
         items = [{**r, "files": _json.loads(r["files"] or "[]"), "name": names.get(r["user_id"], "gelöschtes Konto"),
-                  "kind_label": FEEDBACK_KINDS.get(r["kind"], r["kind"]), "priority": r["user_id"] in prem}
+                  "kind_label": FEEDBACK_KINDS.get(r["kind"], r["kind"]), "priority": r["user_id"] in prem,
+                  "pro": r["user_id"] in pro}
                  for r in rows]
-        # Premium vor allen anderen: offene Premium-Anfragen ganz oben, danach alles nach Datum
-        items.sort(key=lambda x: (not (x["priority"] and not x["reply"] and x["status"] != "erledigt"),
-                                  -x["id"]))
+        # Reihenfolge offener Anfragen: Premium, dann Pro, dann alle anderen; danach nach Datum
+        def rank(x: dict) -> int:
+            if x["reply"] or x["status"] == "erledigt":
+                return 3
+            return 0 if x["priority"] else 1 if x["pro"] else 2
+        items.sort(key=lambda x: (rank(x), -x["id"]))
         return {"items": items}
 
     @app.get("/app/api/admin/feedback/{fid}/{name}")
@@ -1417,6 +1484,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
+                "pro": pro_view(svc) if svc.guest else None,
                 "sub": sub_view(pay_entry(folder_of_svc(svc))) if svc.guest else None,
                 "premium_ended": svc.guest and premium_ended(svc),
                 "age": age_status(root, uid) if svc.guest else None,
@@ -1439,13 +1507,48 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         _, svc, assistant = ctx(request)
         limit = max(1, min(int(limit), 200))
         hw, hp = hidden_sql(svc)
+        cur = svc.store.current_chat()
         if after > 0:
-            rows = svc.store.query(f"SELECT id, ts, role, text FROM messages WHERE id > ? AND {hw} ORDER BY id LIMIT ?",
-                                   (after, *hp, limit))
+            rows = svc.store.query(f"SELECT id, ts, role, text FROM messages WHERE id > ? AND chat = ? AND {hw} "
+                                   "ORDER BY id LIMIT ?", (after, cur, *hp, limit))
         else:
             rows = list(reversed(svc.store.query(
-                f"SELECT id, ts, role, text FROM messages WHERE {hw} ORDER BY id DESC LIMIT ?", (*hp, limit))))
-        return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked()}
+                f"SELECT id, ts, role, text FROM messages WHERE chat = ? AND {hw} ORDER BY id DESC LIMIT ?",
+                (cur, *hp, limit))))
+        return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked(), "chat": cur}
+
+    @app.get("/app/api/chats")
+    async def chats_list(request: Request):
+        """Alle Chats (neueste zuerst) mit Titel = erste eigene Nachricht."""
+        _, svc, _ = ctx(request)
+        hw, hp = hidden_sql(svc)
+        out = []
+        for c in svc.store.chats():
+            if hp and not svc.store.query(f"SELECT 1 FROM messages WHERE chat = ? AND {hw} LIMIT 1", (c["chat"], *hp)):
+                continue  # früher im Verlauf ausgeblendet
+            title = re.sub(r"\s+", " ", (c["title"] or "")).strip()
+            out.append({"id": c["chat"], "title": title[:70] or "Chat", "last": re.sub(r"\s+", " ", c["last"] or "")[:90],
+                        "ts": c["last_ts"], "count": c["n"]})
+        return {"current": svc.store.current_chat(), "chats": out}
+
+    @app.post("/app/api/chats/new")
+    async def chats_new(request: Request):
+        _, svc, _ = ctx(request)
+        return {"id": svc.store.new_chat()}
+
+    @app.post("/app/api/chats/switch")
+    async def chats_switch(request: Request):
+        _, svc, _ = ctx(request)
+        if not svc.store.switch_chat(int((await request.json()).get("id", -1))):
+            raise HTTPException(404, "Diesen Chat gibt es nicht mehr.")
+        return {"ok": True}
+
+    @app.post("/app/api/chats/delete")
+    async def chats_delete(request: Request):
+        """Chat endgültig löschen. Was der Assistent über dich gelernt hat (Gedächtnis), bleibt."""
+        _, svc, _ = ctx(request)
+        n = svc.store.delete_chat(int((await request.json()).get("id", -1)))
+        return {"ok": True, "deleted": n, "current": svc.store.current_chat()}
 
     @app.get("/app/api/history")
     async def history(request: Request):
@@ -1582,8 +1685,27 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     # Übersicht & Aktionen
     @app.get("/app/api/today")
     async def today(request: Request, fresh: int = 0):
+        uid, svc, _ = ctx(request)
+        out = await today_data(svc, bool(fresh))
+        if svc.guest:
+            out["birthday"] = birthday_greet(root, svc, uid)
+        mails = important_mails(svc)
+        if mails is not None:
+            done = set(svc.store.get(MAIL_DONE_KEY) or [])
+            out["mails"] = {"list": [m for m in mails["list"] if m["uid"] not in done], "pending": mails["pending"]}
+        return out
+
+    @app.post("/app/api/mails/done")
+    async def mail_done(request: Request):
+        """Wichtige E-Mail auf „Heute“ abhaken (nur in YPA – im Postfach ändert sich nichts)."""
         _, svc, _ = ctx(request)
-        return await today_data(svc, bool(fresh))
+        uid_ = str((await request.json()).get("uid") or "")[:40]
+        cur = {m["uid"] for m in (svc.store.get("mail_important") or {}).get("list", [])}
+        done = [u for u in (svc.store.get(MAIL_DONE_KEY) or []) if u in cur]  # nur aktuelle merken
+        if uid_ and uid_ not in done:
+            done.append(uid_)
+        svc.store.set(MAIL_DONE_KEY, done)
+        return {"ok": True}
 
     @app.get("/app/api/todos")
     async def todos(request: Request):
@@ -1704,6 +1826,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         cur = premium_info(root, folder)
         if cur["active"]:
             raise HTTPException(409, "Premium ist bei dir schon aktiv.")
+        from .tenants import pro_info
+        if pro_info(root, folder)["active"]:
+            raise HTTPException(409, "Du hast schon Pro – du kannst direkt zu Premium wechseln, dein Pro-Rest wird "
+                                     "angerechnet.")
         mail_h = _h((user_row(uid)["email"] or "").strip().lower())[:24]
         used = root.store.get(TRIAL_USED_KEY) or []
         if cur["trial_used"] or mail_h in used:
@@ -1718,7 +1844,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.add_message("model", f"💎 Dein kostenloser Premium-Test läuft bis "
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')}: alle Funktionen, kein "
                                        "Tageslimit. Danach endet er automatisch – zum Weiternutzen kostet Premium "
-                                       "50 € einmalig + 20 € / Monat. Es wird nichts automatisch abgebucht.")
+                                       "20 € / Monat. Ohne deine Bestellung wird nichts abgebucht.")
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send("💎 Ein Konto testet Premium 7 Tage kostenlos (bis "
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')})."))
@@ -1731,7 +1857,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if usage(svc) in (None, "premium"):
             return False
         e = pay_entry(folder_of_svc(svc))
-        return bool(e.get("until")) and not premium_info(root, folder_of_svc(svc))["active"] \
+        return e.get("plan") != "pro" and bool(e.get("until")) and not premium_info(root, folder_of_svc(svc))["active"] \
             and e.get("ended_ack") != e.get("until")
 
     @app.post("/app/api/premium/ended")
@@ -1801,12 +1927,37 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = e
         root.store.set(PREMIUM_KEY, allp)
 
+    def pro_view(svc: Services) -> dict:
+        from .tenants import PRO_EXTRAS, PRO_PLANS, USAGE_KEY, folder_of_svc, pro_info
+        u = svc.store.get(USAGE_KEY) or ""
+        p = PRO_PLANS.get(u)
+        return {**pro_info(root, folder_of_svc(svc)), "available": bool(p), "name": p["name"] if p else "",
+                "price": float(paypal.PRO_MONTHLY),
+                "extras": [{"key": k, "name": PRO_EXTRAS[k]["name"]} for k in (p["extras"] if p else [])]}
+
+    def plan_price(plan: str) -> str:
+        return paypal.PRO_MONTHLY if plan == "pro" else paypal.MONTHLY
+
+    def plan_name(folder_or_svc, plan: str) -> str:
+        from .tenants import PRO_PLANS, USAGE_KEY
+        if plan != "pro":
+            return "YPA Premium"
+        if isinstance(folder_or_svc, str):
+            if tenants is None:
+                return "YPA Pro"
+            gsvc, _ = tenants.open(folder_or_svc)
+        else:
+            gsvc = folder_or_svc
+        return "YPA " + PRO_PLANS.get(gsvc.store.get(USAGE_KEY) or "", {}).get("name", "Pro")
+
     def sub_view(e: dict) -> dict | None:
         if not e.get("sub_id"):
             return None
         return {"status": e.get("sub_status"), "cancelled": e.get("cancelled"), "until": e.get("until"),
                 "started": e.get("paid_since"), "billing": e.get("billing", "paypal_abo"), "number": e["sub_id"],
-                "failed": e.get("failed"), "first_due": e.get("first_due")}
+                "failed": e.get("failed"), "first_due": e.get("first_due"),
+                "plan": "pro" if e.get("plan") == "pro" else "premium",
+                "price": float(plan_price("pro" if e.get("plan") == "pro" else "premium"))}
 
     async def refresh_sub(folder: str) -> None:
         """Abo bei PayPal nachfragen, wenn der bezahlte Zeitraum abgelaufen ist (Verlängerung/Kündigung)."""
@@ -1848,7 +1999,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         pub = paypal.public(root)
         ok = pub["ready"] and legal.complete(root)
         return {"ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
-                "mode": pub["mode"], "setup": paypal.SETUP_FEE, "monthly": paypal.MONTHLY,
+                "mode": pub["mode"], "monthly": paypal.MONTHLY, "pro_monthly": paypal.PRO_MONTHLY,
+                "pro_name": plan_name(svc, "pro") if svc.guest else "",
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
                 "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e),
                 "adult": (not svc.guest) or age_status(root, uid)["adult"],
@@ -1865,13 +2017,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         data = await request.json()
         if not all(data.get(k) is True for k in CONSENT_TEXTS):
             raise HTTPException(400, "Bitte alle drei Punkte bestätigen.")
+        plan = "pro" if data.get("plan") == "pro" else "premium"
         if not age_status(root, uid)["adult"]:
             raise HTTPException(403, "Premium kaufen ist erst ab 18 Jahren möglich.")
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
         from .tenants import folder_of_svc
         rec = {"at": paypal.stamp(root), "user": uid, "folder": folder_of_svc(svc), "agb_version": legal.AGB_VERSION,
-               "texts": CONSENT_TEXTS, "price": f"{paypal.SETUP_FEE} € einmalig + {paypal.MONTHLY} € / Monat",
+               "texts": CONSENT_TEXTS, "plan": plan, "price": f"{plan_price(plan)} € / Monat",
                "ip_hash": _h(request.client.host if request.client else "")[:16]}
         allc = root.store.get(CONSENTS_KEY) or []
         root.store.set(CONSENTS_KEY, [*allc, rec][-20000:])
@@ -1922,7 +2075,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if first:
             svc.store.add_message("model", (
                 "💎 *Danke! Premium ist aktiv.*\n"
-                f"Abo-Nummer: {sub_id}\nBezahlt: {paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat\n"
+                f"Abo-Nummer: {sub_id}\nBezahlt: {paypal.MONTHLY} € erster Monat\n"
                 f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €)\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
@@ -2109,17 +2262,30 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.post("/app/api/pay/buy")
     async def pay_buy(request: Request):
-        """Premium kaufen: 50 € Einrichtung + 20 € erster Monat sofort vom gewählten Zahlungsmittel."""
+        """Premium (20 €/Monat) oder Pro des eigenen Moduls (10 €/Monat) vom gewählten Zahlungsmittel abonnieren.
+        Im Premium-Test bestellt: erste Abbuchung am letzten Testtag. Von Pro auf Premium: Pro-Rest wird angerechnet."""
         uid, svc, _ = ctx(request)
         folder = adult_guest(uid, svc)
-        from .tenants import premium_info
-        mid = str((await request.json()).get("method_id") or "")
+        from .tenants import PRO_PLANS, USAGE_KEY, premium_info, pro_info
+        data = await request.json()
+        mid = str(data.get("method_id") or "")
+        plan = "pro" if data.get("plan") == "pro" else "premium"
+        if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
+            raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
         c = last_consent(folder)
-        if not c or root.now() - datetime.fromisoformat(c["at"]).replace(tzinfo=root.now().tzinfo) > CONSENT_MAX_AGE:
+        if not c or root.now() - datetime.fromisoformat(c["at"]).replace(tzinfo=root.now().tzinfo) > CONSENT_MAX_AGE \
+                or (c.get("plan") or "premium") != plan:
             raise HTTPException(400, "Bitte zuerst den AGB und dem Widerrufsverzicht zustimmen.")
         e = pay_entry(folder)
-        if e.get("billing") == "vault" and not e.get("cancelled") and premium_info(root, folder)["active"]:
+        prem, pro = premium_info(root, folder), pro_info(root, folder)
+        open_sub = e.get("billing") == "vault" and not e.get("cancelled")
+        if plan == "premium" and prem["active"] and open_sub:
             raise HTTPException(409, "Du hast Premium schon abonniert.")
+        if plan == "pro" and pro["active"] and open_sub:
+            raise HTTPException(409, "Du hast Pro schon abonniert.")
+        if plan == "pro" and prem["active"] and not prem["trial"]:
+            raise HTTPException(409, "Premium enthält schon alles aus Pro. Kündige Premium, wenn du später zu Pro "
+                                     "wechseln möchtest.")
         ms = methods_of(folder)
         m = next((x for x in ms if x["id"] == mid), None)
         if not m:
@@ -2127,69 +2293,85 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if m.get("ok") is not True:
             raise HTTPException(402, "Dieses Zahlungsmittel ist nicht belastbar – bitte unter Konto → Zahlungsmittel "
                                      "ein belastbares hinterlegen.")
-        total = f"{float(paypal.SETUP_FEE) + float(paypal.MONTHLY):.2f}"
+        price = plan_price(plan)
+        name = plan_name(svc, plan)
         number = "YPA-" + secrets.token_hex(4).upper()
-        cur = premium_info(root, folder)
-        if cur["trial"]:
-            # Gratis-Test läuft: Abo jetzt bestellen, erste Abbuchung (70 €) am letzten Testtag
+        today = root.now().date()
+        if plan == "premium" and prem["trial"]:
+            # Gratis-Test läuft: Abo jetzt bestellen, erste Abbuchung am letzten Testtag
             for x in ms:
                 x["default"] = x["id"] == mid
             methods_store(folder, ms)
-            e.update({"billing": "vault", "sub_id": number, "sub_status": "ACTIVE", "first_due": cur["until"],
-                      "consent_at": c["at"], "failed": None, "tries": 0, "ordered": paypal.stamp(root)})
+            e.update({"billing": "vault", "plan": "premium", "sub_id": number, "sub_status": "ACTIVE",
+                      "first_due": prem["until"], "consent_at": c["at"], "failed": None, "tries": 0,
+                      "ordered": paypal.stamp(root)})
             for k in ("requested", "cancelled", "ended_ack"):
                 e.pop(k, None)
             pay_store(folder, e)
             svc.store.add_message("model", (
                 "💎 *Premium bestellt.*\n"
-                f"Vertragsnummer: {number}\nDein Gratis-Test läuft bis {date.fromisoformat(cur['until']).strftime('%d.%m.%Y')}. "
-                f"An diesem Tag werden {total} € ({paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat) von "
-                f"{method_label(m)} abgebucht, danach monatlich {paypal.MONTHLY} €.\n"
+                f"Vertragsnummer: {number}\nDein Gratis-Test läuft bis {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')}. "
+                f"An diesem Tag werden {price} € (erster Monat) von {method_label(m)} abgebucht, danach monatlich {price} €.\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), Beginn nach dem Test "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
                 "Kündigen jederzeit – auch vor der ersten Abbuchung: Einstellungen → Premium → Verträge hier kündigen."))
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Premium bestellt* nach dem Test ({number})."))
-            return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": cur["until"]}
-        try:
-            cap = await paypal.charge(root, m["type"], m["id"], total, "YPA Premium: Einrichtung + erster Monat",
-                                      folder, f"{number}-1", merchant=False)
-        except paypal.PayPalDeclined:
-            m.update(ok=False, checked=paypal.stamp(root), reason="Abbuchung abgelehnt")
-            methods_store(folder, ms)
-            raise HTTPException(402, "Dein Zahlungsmittel wurde abgelehnt – es wurde nichts abgebucht. Bitte ein "
-                                     "anderes wählen.") from None
-        except paypal.PayPalError as ex:
-            raise HTTPException(502, f"{ex} Es wurde nichts abgebucht.") from None
+            return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": prem["until"]}
+        # Wechsel Pro -> Premium: bezahlte, ungenutzte Pro-Tage werden angerechnet
+        credit = 0.0
+        if plan == "premium" and pro["active"] and e.get("paid_since") and not e.get("first_due"):
+            end = date.fromisoformat(pro["until"])
+            start = date.fromisoformat(e.get("period_start") or e["paid_since"])
+            days = max(1, (end - start).days)
+            credit = round(float(paypal.PRO_MONTHLY) * max(0, (end - today).days) / days, 2)
+        amount = f"{max(0.0, float(price) - credit):.2f}"
+        cap = None
+        if float(amount) > 0:
+            try:
+                cap = await paypal.charge(root, m["type"], m["id"], amount, f"{name}: erster Monat",
+                                          folder, f"{number}-1", merchant=False)
+            except paypal.PayPalDeclined:
+                m.update(ok=False, checked=paypal.stamp(root), reason="Abbuchung abgelehnt")
+                methods_store(folder, ms)
+                raise HTTPException(402, "Dein Zahlungsmittel wurde abgelehnt – es wurde nichts abgebucht. Bitte ein "
+                                         "anderes wählen.") from None
+            except paypal.PayPalError as ex:
+                raise HTTPException(502, f"{ex} Es wurde nichts abgebucht.") from None
         for x in ms:
             x["default"] = x["id"] == mid
         m.update(ok=True, checked=paypal.stamp(root), reason=None)
         methods_store(folder, ms)
-        today = root.now().date()
         until = add_month(today).isoformat()
         e = pay_entry(folder)
-        e.update({"billing": "vault", "sub_id": number, "sub_status": "ACTIVE", "until": max(until, e.get("until") or ""),
-                  "paid_since": today.isoformat(), "consent_at": c["at"], "failed": None, "tries": 0,
-                  "charges": [{"at": paypal.stamp(root), "amount": float(total), "capture": cap, "what": "Einrichtung + 1. Monat"}]})
-        for k in ("trial", "requested", "cancelled", "ended_ack"):
+        charges = list(e.get("charges") or [])
+        if cap:
+            charges.append({"at": paypal.stamp(root), "amount": float(amount), "capture": cap,
+                            "what": f"{name}: 1. Monat" + (f" (abzgl. {credit:.2f} € Pro-Guthaben)" if credit else "")})
+        e.update({"billing": "vault", "plan": plan, "sub_id": number, "sub_status": "ACTIVE", "until": until,
+                  "paid_since": today.isoformat(), "period_start": today.isoformat(), "consent_at": c["at"],
+                  "failed": None, "tries": 0, "charges": charges})
+        for k in ("trial", "requested", "cancelled", "ended_ack", "first_due"):
             e.pop(k, None)
         e.setdefault("since", today.isoformat())
         pay_store(folder, e)
         if tenants is not None:
             tenants.reload(folder)
+        emoji = "💎" if plan == "premium" else "🚀"
         svc.store.add_message("model", (
-            "💎 *Danke! Premium ist aktiv.*\n"
-            f"Vertragsnummer: {number}\nBezahlt: {paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat "
-            f"= {total} € (von {method_label(m)})\n"
-            f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €, danach monatlich)\n"
+            f"{emoji} *Danke! {name} ist aktiv.*\n"
+            f"Vertragsnummer: {number}\nBezahlt: {amount} € erster Monat (von {method_label(m)})"
+            + (f" – {credit:.2f} € aus deinem Pro-Abo angerechnet" if credit else "") + "\n"
+            f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({price} €, danach monatlich)\n"
             f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
             "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-            "Kündigen jederzeit zum Monatsende: Einstellungen → Premium → Verträge hier kündigen (oder /kuendigen).\n"
+            "Kündigen jederzeit zum Monatsende: Einstellungen → Verträge hier kündigen (oder /kuendigen).\n"
             "AGB: /agb · Widerrufsbelehrung: /widerruf"))
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({number}, {total} €)."))
-        asyncio.create_task(push_all(root, "Neues Premium-Abo bezahlt.", "Neues Abo", "/app/#admin"))
-        return {"ok": True, "premium": premium_info(root, folder), "number": number}
+        asyncio.create_task(inner.send(f"💶 *Neues Abo: {name}* bezahlt ({number}, {amount} €)."))
+        asyncio.create_task(push_all(root, f"Neues Abo: {name}.", "Neues Abo", "/app/#admin"))
+        return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "number": number,
+                "plan": plan}
 
     async def charge_month(uid: int, folder: str) -> str:
         """Fällige Monatszahlung abbuchen. Ergebnis: "ok", "declined", "error" oder "skip"."""
@@ -2202,10 +2384,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return "declined"
         due = e["until"]
         initial = bool(e.get("first_due"))
-        amount = f"{float(paypal.SETUP_FEE) + float(paypal.MONTHLY):.2f}" if initial else paypal.MONTHLY
+        plan = "pro" if e.get("plan") == "pro" else "premium"
+        amount = plan_price(plan)
+        name = plan_name(folder, plan)
         try:
             cap = await paypal.charge(root, m["type"], m["id"], amount,
-                                      "YPA Premium: Einrichtung + erster Monat" if initial else "YPA Premium: Monatsbeitrag",
+                                      f"{name}: erster Monat" if initial else f"{name}: Monatsbeitrag",
                                       folder, f"{e['sub_id']}-{due}", merchant=True)
         except paypal.PayPalDeclined:
             ms = methods_of(folder)
@@ -2221,7 +2405,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if first and tenants is not None:
                 gsvc, _ = tenants.get(uid)
                 msg = (f"⚠️ *Zahlung fehlgeschlagen:* Der Betrag ({amount} €) konnte nicht von "
-                       f"{method_label(m)} abgebucht werden – das Zahlungsmittel ist *nicht belastbar*. Premium ist "
+                       f"{method_label(m)} abgebucht werden – das Zahlungsmittel ist *nicht belastbar*. {name} ist "
                        "pausiert. Bitte unter Einstellungen → Konto → Zahlungsmittel ein anderes hinterlegen; dann "
                        "wird sofort erneut versucht.")
                 gsvc.store.add_message("model", msg)
@@ -2235,8 +2419,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         e = pay_entry(folder)
         e["until"] = add_month(date.fromisoformat(due)).isoformat()
         e.setdefault("charges", []).append({"at": paypal.stamp(root), "amount": float(amount), "capture": cap,
-                                           "what": ("Einrichtung + " if initial else "") +
-                                                   f"Monat ab {date.fromisoformat(due).strftime('%d.%m.%Y')}"})
+                                           "what": f"Monat ab {date.fromisoformat(due).strftime('%d.%m.%Y')}"})
+        e["period_start"] = due
         e.update(failed=None, tries=0, sub_status="ACTIVE")
         if initial:
             e.pop("first_due", None)
@@ -2250,7 +2434,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         methods_store(folder, ms)
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", f"🧾 {'Premium gestartet: ' if initial else 'Monatsbeitrag Premium: '}"
+            gsvc.store.add_message("model", f"🧾 {name + (' gestartet: ' if initial else ' – Monatsbeitrag: ')}"
                                             f"{amount} € von {method_label(m)} "
                                             f"abgebucht. Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
             tenants.reload(folder)
@@ -2296,15 +2480,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                   "cancel_reason": reason[:500], "cancel_via": via})
         pay_store(folder, e)
         until = e.get("until")
-        txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nVertrag: YPA Premium\n"
+        name = plan_name(folder, "pro" if e.get("plan") == "pro" else "premium")
+        txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nVertrag: {name}\n"
                f"Abo-Nummer: {e['sub_id']}\nArt: {kind} Kündigung\nEs wird nichts mehr abgebucht. " +
-               (f"Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv."
+               (f"{name.removeprefix('YPA ')} bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv."
                 if until and until >= root.now().date().isoformat() else ""))
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
             gsvc.store.add_message("model", txt)
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send(f"📭 Ein Premium-Abo wurde gekündigt ({e['sub_id']}, {kind}, über {via})."))
+        asyncio.create_task(inner.send(f"📭 Ein Abo wurde gekündigt ({name}, {e['sub_id']}, {kind}, über {via})."))
         return {**e, "message": txt}
 
     @app.post("/app/api/pay/cancel")
@@ -2492,8 +2677,9 @@ werden.</label></p>
         if not start:
             return {"paid": 0, "suggest": 0, "days": 0, "in_withdrawal": False}
         days = (root.now().date() - date.fromisoformat(start)).days
-        paid = float(paypal.SETUP_FEE) + float(paypal.MONTHLY)
-        used = round(float(paypal.MONTHLY) * min(days, 30) / 30, 2)
+        first = (e.get("charges") or [{}])[0].get("amount")
+        paid = float(first) if first else float(plan_price("pro" if e.get("plan") == "pro" else "premium"))
+        used = round(paid * min(days, 30) / 30, 2)
         return {"paid": paid, "days": days, "in_withdrawal": days <= 14,
                 "suggest": round(paid - used, 2) if days <= 14 else 0.0}
 
@@ -2561,7 +2747,7 @@ werden.</label></p>
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
             gsvc.store.add_message("model", f"↩️ *Widerruf bearbeitet:* {amount:.2f} € werden über PayPal "
-                                            "zurückerstattet (meist innerhalb weniger Tage). Premium ist beendet.")
+                                            "zurückerstattet (meist innerhalb weniger Tage). Dein Abo ist beendet.")
             tenants.reload(folder)
         return {"ok": True, "refunded": amount}
 
@@ -2579,8 +2765,8 @@ werden.</label></p>
         removed = 0
         for r in root.store.query("SELECT id, created, folder FROM app_users WHERE folder IS NOT NULL"):
             last = seen.get(r["id"]) or r["created"] or ""
-            from .tenants import premium_info
-            if premium_info(root, r["folder"])["active"]:
+            from .tenants import sub_active
+            if sub_active(root, r["folder"]):
                 continue
             if last < del_at and str(r["id"]) in warned:
                 forget_user(root, r["id"])
