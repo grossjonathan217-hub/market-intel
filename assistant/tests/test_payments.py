@@ -480,3 +480,52 @@ def test_billing_gives_up_after_three_failed_days(svc, settings, pp):
         svc.store.set("premium_accounts", allp)
         _a.run(svc.run_billing())
     assert svc.store.get("premium_accounts")[folder]["cancelled"]
+
+
+def test_order_during_trial_charges_on_last_trial_day(svc, settings, pp):
+    import asyncio as _a
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "tr@example.org", "Tara")
+    folder = svc.tenants.folder_of(g.get("/app/api/me").json()["user_id"])
+    g.post("/app/api/usage", json={"usage": "premium"})                         # startet den Gratis-Test
+    me = g.get("/app/api/me").json()
+    assert me["premium"]["trial"] and me["pay_hint"] is True                    # „!“: Test endet sonst einfach
+    assert g.get("/app/api/pay/config").json()["trial_until"] == me["premium"]["until"]
+    mid = _add_method(g, "card").json()["method"]["id"]
+    assert g.get("/app/api/me").json()["pay_hint"] is True                       # Zahlungsmittel allein reicht nicht
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    r = g.post("/app/api/pay/buy", json={"method_id": mid})
+    assert r.status_code == 200 and r.json()["first_due"] == me["premium"]["until"]
+    assert not pp.charges                                                       # noch nichts abgebucht
+    me = g.get("/app/api/me").json()
+    assert me["pay_hint"] is False and me["premium"]["trial"] and me["sub"]["first_due"]
+    assert _a.run(svc.run_billing()) == {} and not pp.charges                    # vor dem letzten Testtag nichts
+    allp = svc.store.get("premium_accounts")
+    allp[folder]["until"] = svc.now().date().isoformat()                         # letzter Testtag
+    svc.store.set("premium_accounts", allp)
+    assert _a.run(svc.run_billing()) == {"ok": 1}
+    assert pp.charges[-1][1] == "70.00"
+    e = svc.store.get("premium_accounts")[folder]
+    assert not e.get("trial") and not e.get("first_due") and e["until"] > svc.now().date().isoformat()
+    assert not g.get("/app/api/me").json()["pay_hint"]
+
+
+def test_trial_cancel_before_first_charge_and_unusable_method(svc, settings, pp):
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "tc@example.org", "Tim")
+    g.post("/app/api/usage", json={"usage": "premium"})
+    g.post("/app/api/premium/trial")
+    mid = _add_method(g, "paypal").json()["method"]["id"]
+    pp.declined.add(mid)
+    g.post("/app/api/pay/methods/check", json={"id": mid})
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    r = g.post("/app/api/pay/buy", json={"method_id": mid})
+    assert r.status_code == 402 and "nicht belastbar" in r.json()["detail"]
+    pp.declined.discard(mid)
+    g.post("/app/api/pay/methods/check", json={"id": mid})
+    assert g.post("/app/api/pay/buy", json={"method_id": mid}).status_code == 200
+    assert g.post("/app/api/pay/cancel").status_code == 200
+    me = g.get("/app/api/me").json()
+    assert me["pay_hint"] is True and me["premium"]["trial"] and not pp.charges   # gekündigt: Test endet einfach

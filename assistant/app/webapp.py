@@ -1420,6 +1420,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "sub": sub_view(pay_entry(folder_of_svc(svc))) if svc.guest else None,
                 "premium_ended": svc.guest and premium_ended(svc),
                 "age": age_status(root, uid) if svc.guest else None,
+                "pay_hint": svc.guest and pay_hint(folder_of_svc(svc)),
                 "locked": svc.guest and premium_locked(root, svc),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
@@ -1805,7 +1806,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return None
         return {"status": e.get("sub_status"), "cancelled": e.get("cancelled"), "until": e.get("until"),
                 "started": e.get("paid_since"), "billing": e.get("billing", "paypal_abo"), "number": e["sub_id"],
-                "failed": e.get("failed")}
+                "failed": e.get("failed"), "first_due": e.get("first_due")}
 
     async def refresh_sub(folder: str) -> None:
         """Abo bei PayPal nachfragen, wenn der bezahlte Zeitraum abgelaufen ist (Verlängerung/Kündigung)."""
@@ -1842,7 +1843,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def pay_config(request: Request):
         """Was die Kasse braucht: öffentliche PayPal-Client-ID, Plan, Preise, Zustimmungstexte, eigenes Abo."""
         uid, svc, _ = ctx(request)
-        from .tenants import folder_of_svc
+        from .tenants import folder_of_svc, premium_info
         e = pay_entry(folder_of_svc(svc)) if svc.guest else {}
         pub = paypal.public(root)
         ok = pub["ready"] and legal.complete(root)
@@ -1850,7 +1851,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "mode": pub["mode"], "setup": paypal.SETUP_FEE, "monthly": paypal.MONTHLY,
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
                 "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e),
-                "adult": (not svc.guest) or age_status(root, uid)["adult"]}
+                "adult": (not svc.guest) or age_status(root, uid)["adult"],
+                "trial_until": (premium_info(root, folder_of_svc(svc)) if svc.guest else {}).get("until")
+                if svc.guest and premium_info(root, folder_of_svc(svc))["trial"] else None,
+                "has_ok_method": svc.guest and any(m.get("ok") for m in methods_of(folder_of_svc(svc)))}
 
     @app.post("/app/api/pay/consent")
     async def pay_consent(request: Request):
@@ -2083,6 +2087,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         methods_store(folder, rest)
         return {"ok": True}
 
+    def pay_hint(folder: str) -> bool:
+        """Gratis-Test läuft, aber ohne bestelltes Abo mit belastbarem Zahlungsmittel: dann endet er einfach."""
+        from .tenants import premium_info
+        if not premium_info(root, folder)["trial"]:
+            return False
+        e = pay_entry(folder)
+        ordered = e.get("billing") == "vault" and not e.get("cancelled") and e.get("first_due")
+        return not (ordered and any(m.get("ok") for m in methods_of(folder)))
+
     def billing_method(folder: str) -> dict | None:
         ms = methods_of(folder)
         return next((m for m in ms if m.get("default")), ms[0] if ms else None)
@@ -2109,8 +2122,33 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         m = next((x for x in ms if x["id"] == mid), None)
         if not m:
             raise HTTPException(400, "Bitte wähle ein Zahlungsmittel.")
+        if m.get("ok") is not True:
+            raise HTTPException(402, "Dieses Zahlungsmittel ist nicht belastbar – bitte unter Konto → Zahlungsmittel "
+                                     "ein belastbares hinterlegen.")
         total = f"{float(paypal.SETUP_FEE) + float(paypal.MONTHLY):.2f}"
         number = "YPA-" + secrets.token_hex(4).upper()
+        cur = premium_info(root, folder)
+        if cur["trial"]:
+            # Gratis-Test läuft: Abo jetzt bestellen, erste Abbuchung (70 €) am letzten Testtag
+            for x in ms:
+                x["default"] = x["id"] == mid
+            methods_store(folder, ms)
+            e.update({"billing": "vault", "sub_id": number, "sub_status": "ACTIVE", "first_due": cur["until"],
+                      "consent_at": c["at"], "failed": None, "tries": 0, "ordered": paypal.stamp(root)})
+            for k in ("requested", "cancelled", "ended_ack"):
+                e.pop(k, None)
+            pay_store(folder, e)
+            svc.store.add_message("model", (
+                "💎 *Premium bestellt.*\n"
+                f"Vertragsnummer: {number}\nDein Gratis-Test läuft bis {date.fromisoformat(cur['until']).strftime('%d.%m.%Y')}. "
+                f"An diesem Tag werden {total} € ({paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat) von "
+                f"{method_label(m)} abgebucht, danach monatlich {paypal.MONTHLY} €.\n"
+                f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), Beginn nach dem Test "
+                "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
+                "Kündigen jederzeit – auch vor der ersten Abbuchung: Einstellungen → Premium → Verträge hier kündigen."))
+            inner = getattr(root.wa, "_inner", root.wa)
+            asyncio.create_task(inner.send(f"💶 *Premium bestellt* nach dem Test ({number})."))
+            return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": cur["until"]}
         try:
             cap = await paypal.charge(root, m["type"], m["id"], total, "YPA Premium: Einrichtung + erster Monat",
                                       folder, f"{number}-1", merchant=False)
@@ -2161,8 +2199,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not m:
             return "declined"
         due = e["until"]
+        initial = bool(e.get("first_due"))
+        amount = f"{float(paypal.SETUP_FEE) + float(paypal.MONTHLY):.2f}" if initial else paypal.MONTHLY
         try:
-            cap = await paypal.charge(root, m["type"], m["id"], paypal.MONTHLY, "YPA Premium: Monatsbeitrag",
+            cap = await paypal.charge(root, m["type"], m["id"], amount,
+                                      "YPA Premium: Einrichtung + erster Monat" if initial else "YPA Premium: Monatsbeitrag",
                                       folder, f"{e['sub_id']}-{due}", merchant=True)
         except paypal.PayPalDeclined:
             ms = methods_of(folder)
@@ -2177,7 +2218,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             pay_store(folder, e)
             if first and tenants is not None:
                 gsvc, _ = tenants.get(uid)
-                msg = (f"⚠️ *Zahlung fehlgeschlagen:* Der Monatsbeitrag ({paypal.MONTHLY} €) konnte nicht von "
+                msg = (f"⚠️ *Zahlung fehlgeschlagen:* Der Betrag ({amount} €) konnte nicht von "
                        f"{method_label(m)} abgebucht werden – das Zahlungsmittel ist *nicht belastbar*. Premium ist "
                        "pausiert. Bitte unter Einstellungen → Konto → Zahlungsmittel ein anderes hinterlegen; dann "
                        "wird sofort erneut versucht.")
@@ -2191,9 +2232,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return "error"
         e = pay_entry(folder)
         e["until"] = add_month(date.fromisoformat(due)).isoformat()
-        e.setdefault("charges", []).append({"at": paypal.stamp(root), "amount": float(paypal.MONTHLY), "capture": cap,
-                                           "what": f"Monat ab {date.fromisoformat(due).strftime('%d.%m.%Y')}"})
+        e.setdefault("charges", []).append({"at": paypal.stamp(root), "amount": float(amount), "capture": cap,
+                                           "what": ("Einrichtung + " if initial else "") +
+                                                   f"Monat ab {date.fromisoformat(due).strftime('%d.%m.%Y')}"})
         e.update(failed=None, tries=0, sub_status="ACTIVE")
+        if initial:
+            e.pop("first_due", None)
+            e.pop("trial", None)
+            e["paid_since"] = root.now().date().isoformat()
         pay_store(folder, e)
         ms = methods_of(folder)
         for x in ms:
@@ -2202,7 +2248,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         methods_store(folder, ms)
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
-            gsvc.store.add_message("model", f"🧾 Monatsbeitrag Premium: {paypal.MONTHLY} € von {method_label(m)} "
+            gsvc.store.add_message("model", f"🧾 {'Premium gestartet: ' if initial else 'Monatsbeitrag Premium: '}"
+                                            f"{amount} € von {method_label(m)} "
                                             f"abgebucht. Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
             tenants.reload(folder)
         return "ok"
@@ -2222,7 +2269,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         today = root.now().date().isoformat()
         for uid, folder in tenants.guest_accounts():
             e = pay_entry(folder)
-            if e.get("billing") != "vault" or e.get("last_try") == today:
+            if e.get("billing") != "vault" or e.get("last_try") == today or e.get("cancelled") \
+                    or not e.get("until") or e["until"] > today:
                 continue
             e["last_try"] = today
             pay_store(folder, e)

@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-09.4"
+AGB_VERSION = "2026-12-09.5"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -81,8 +81,10 @@ und Feiertagen, bei Krankheit oder Urlaub kann es länger dauern). Ein Anspruch 
 Einrichtungen oder Funktionen besteht nicht; der Anbieter prüft Machbarkeit, Sicherheit und Aufwand und teilt
 das Ergebnis mit.</p>
 <h2>§ 3 Kostenloser Test</h2>
-<p>Premium kann einmalig 7 Tage kostenlos getestet werden. Für den Test werden keine Zahlungsdaten erhoben;
-er endet automatisch und geht nicht in ein kostenpflichtiges Abonnement über.</p>
+<p>Premium kann einmalig 7 Tage kostenlos getestet werden. Der Test endet automatisch und geht nicht von
+selbst in ein kostenpflichtiges Abonnement über. Bestellt der Kunde während des Tests ausdrücklich das
+Abonnement („Zahlungspflichtig abonnieren“), beginnt es am Ende des Tests; die erste Abbuchung (Einrichtung +
+erster Monat) erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
 <h2>§ 4 Vertragsschluss</h2>
 <p>Die Darstellung von Premium in der App ist kein bindendes Angebot. Mit dem Klick auf „Zahlungspflichtig
 abonnieren“ und der anschließenden Bestätigung der Zahlung bei PayPal gibt der Kunde ein verbindliches Angebot

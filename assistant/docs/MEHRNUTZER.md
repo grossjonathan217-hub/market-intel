@@ -288,6 +288,11 @@ Die Karte bleibt bei Google; die App sieht sie nie. Zurückschalten auf kostenlo
   `YPA-…`. Danach bucht die App täglich um 6:15 fällige 20 € vom Standard-Zahlungsmittel ab.
 - **Abgelehnt:** Premium pausiert, Nachricht + Push an den Kunden, Zahlungsmittel „nicht belastbar“. Neues
   Zahlungsmittel → sofort neuer Versuch. Nach 3 Fehlversuchen endet das Abo.
+- **Ohne Gratis-Test** geht Premium nur mit einem *belastbaren* Zahlungsmittel – sonst führt die App direkt zu
+  Konto → Zahlungsmittel.
+- **Während des Gratis-Tests** zeigt ein rotes „!“ (Zahlungsmittel-Balken, Konto-Zeile, Einstellungen-Tab), dass der
+  Test sonst einfach endet. Wer im Test bestellt, wird erst am letzten Testtag mit 70 € belastet, danach monatlich
+  20 €. Kündigen vor dem Testende kostet nichts.
 - **Kündigen** stoppt die Abbuchungen; **Erstattung** im Admin erstattet die Abbuchungen über PayPal.
 - Für Karten muss beim PayPal-Geschäftskonto die Kartenzahlung („Advanced Credit and Debit Card Payments“) und
   das Speichern von Zahlungsmitteln („Vault“) freigeschaltet sein (in der Sandbox meist schon aktiv).

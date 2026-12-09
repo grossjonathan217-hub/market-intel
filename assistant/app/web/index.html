@@ -71,6 +71,7 @@ div.sec{margin:22px 0 6px;padding:0 16px;font-size:13px;color:var(--muted);text-
 .cell .val{color:var(--muted);font-variant-numeric:tabular-nums}
 .cell .chev{color:var(--muted);opacity:.6;font-size:20px;line-height:1}
 button.cell:active{background:var(--card2)}
+.hint-x{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bad);color:#fff;font-weight:800;font-size:15px;flex:none;margin-left:6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 25%,transparent)}nav.tabs button{position:relative}nav.tabs .hint-x{position:absolute;top:2px;left:calc(50% + 6px);width:17px;height:17px;font-size:11px;margin:0;box-shadow:none}
 .badge{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:17px;flex:none;color:#fff}
 /* Symbol-Kacheln: eigener Stil „Nachtblau“ – dunkles Glas mit blauen Zeichnungen, passend zum Komet-Logo */
 .badge:not(.logo){position:relative;color:var(--g,#7cc0ff);background:radial-gradient(130% 120% at 25% 0%,color-mix(in srgb,var(--g,#7cc0ff) 32%,transparent),transparent 62%),linear-gradient(160deg,#173a7a,#0a1838);border:1px solid color-mix(in srgb,var(--g,#7cc0ff) 38%,transparent);box-shadow:0 2px 8px rgba(8,40,110,.35)}
@@ -1198,15 +1199,21 @@ async function checkout(box, done){
     rq.onclick = async () => { rq.disabled = true; try { await post("/app/api/premium/request"); rq.textContent = "Angefragt ✓"; } catch(err){ toast(err.message); rq.disabled = false; } };
     return; }
   if (!c.adult){ box.innerHTML = `<div class="tip"><i data-g="🔞"></i> Premium kaufen geht erst ab 18 Jahren. Den kostenlosen 7-Tage-Test kannst du trotzdem nutzen – und deine Eltern können Premium später für ihr eigenes Konto abschließen.</div>`; return; }
-  const total = euro(Number(c.setup) + Number(c.monthly)), K = c.consents;
+  if (!c.trial_until && !c.has_ok_method){
+    box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> Zum Abonnieren brauchst du zuerst ein <b>belastbares Zahlungsmittel</b> (PayPal, Visa oder Mastercard).</div><button type="button" class="btn full" data-gopm>Zahlungsmittel hinterlegen</button>`;
+    const go = () => { if (box.closest(".lock-bg")) payMethods(() => checkout(box, done));
+      else { const sb = box.closest(".sheet-bg"); if (sb) sb.remove(); show("account"); setTimeout(() => payMethods(), 350); } };
+    box.querySelector("[data-gopm]").onclick = go;
+    toast("Bitte zuerst ein belastbares Zahlungsmittel hinterlegen"); go(); return; }
+  const total = euro(Number(c.setup) + Number(c.monthly)), K = c.consents, T = c.trial_until, td = T ? dateDE(T,{day:"numeric",month:"long",year:"numeric"}) : "";
   box.innerHTML = `<div class="pay-sum"><div class="row between"><span>Einrichtung (einmalig)</span><b>${euro(c.setup)}</b></div><div class="row between"><span>Erster Monat</span><b>${euro(c.monthly)}</b></div>
-      <div class="row between pay-total"><span>Heute zu zahlen</span><b>${total}</b></div><div class="small muted">Danach ${euro(c.monthly)} pro Monat im Voraus · jederzeit zum Monatsende kündbar · ${esc(c.price_note)}</div></div>
+      <div class="row between pay-total"><span>${T ? `Am ${esc(td)} zu zahlen` : "Heute zu zahlen"}</span><b>${total}</b></div><div class="small muted">Danach ${euro(c.monthly)} pro Monat im Voraus · jederzeit zum Monatsende kündbar · ${esc(c.price_note)}</div></div>
     <label class="pay-ok"><input type="checkbox" data-c="agb"><span>Ich habe die <a href="/agb" target="_blank" rel="noopener">AGB</a> und die <a href="/widerruf" target="_blank" rel="noopener">Widerrufsbelehrung</a> gelesen und stimme den AGB zu.</span></label>
     <label class="pay-ok"><input type="checkbox" data-c="waiver"><span>${esc(K.waiver)}</span></label>
     <label class="pay-ok"><input type="checkbox" data-c="adult"><span>${esc(K.adult)}</span></label>
     <div class="sec" style="margin-top:14px">Bezahlen mit</div><div class="group" data-pms></div>
     <button type="button" class="btn full pp-btn" data-buy disabled>Zahlungspflichtig abonnieren · ${total}</button>
-    <p class="foot" data-pmsg>Heute werden ${total} abgebucht, danach jeden Monat ${euro(c.monthly)} vom gewählten Zahlungsmittel – bis du kündigst.${c.mode === "sandbox" ? " <b>Testmodus: es fließt kein echtes Geld.</b>" : ""}</p>`;
+    <p class="foot" data-pmsg>${T ? `Dein Gratis-Test läuft weiter. Erst am <b>${esc(td)}</b> (letzter Testtag) werden ${total} abgebucht – bis dahin jederzeit kostenlos kündbar. Danach` : `Heute werden ${total} abgebucht, danach`} jeden Monat ${euro(c.monthly)} vom gewählten Zahlungsmittel – bis du kündigst.${c.mode === "sandbox" ? " <b>Testmodus: es fließt kein echtes Geld.</b>" : ""}</p>`;
   const boxes = [...box.querySelectorAll("[data-c]")], buy = box.querySelector("[data-buy]"), msg = box.querySelector("[data-pmsg]");
   let sel = null;
   const drawPms = async () => { let pm; try { pm = await api("/app/api/pay/methods"); } catch(e){ msg.textContent = e.message; return; }
@@ -1221,14 +1228,28 @@ async function checkout(box, done){
   boxes.forEach(b => b.onchange = upd);
   drawPms();
   buy.onclick = async () => {
-    buy.disabled = true; msg.textContent = "Wird abgebucht …";
+    buy.disabled = true; msg.textContent = T ? "Wird bestellt …" : "Wird abgebucht …";
     try { await post("/app/api/pay/consent", {agb: true, waiver: true, adult: true});
-      const r = await post("/app/api/pay/buy", {method_id: sel}); myPremium = r.premium; done(r); }
+      const r = await post("/app/api/pay/buy", {method_id: sel}); myPremium = r.premium; refreshHint(); done(r); }
     catch(e){ msg.textContent = e.message; drawPms(); }
   };
 }
 /* Zahlungsmittel: PayPal-Konto oder Visa/Mastercard hinterlegen, auf Belastbarkeit prüfen */
 const pmPill = (m) => m.ok === true ? `<span class="pill ok">belastbar ✓</span>` : m.ok === false ? `<span class="pill" style="background:var(--bad);color:#fff">nicht belastbar</span>` : `<span class="pill">wird geprüft</span>`;
+/* „!“: Gratis-Test läuft, aber kein Abo mit belastbarem Zahlungsmittel bestellt → Test endet einfach */
+let payHint = false, payHintUntil = null;
+const hintBtn = () => payHint ? `<span class="hint-x" role="button" aria-label="Hinweis" onclick="event.stopPropagation();payHintSheet()">!</span>` : "";
+function setHint(me){ payHint = !!(me && me.pay_hint); payHintUntil = me && me.premium ? me.premium.until : null;
+  const t = document.querySelector('nav.tabs button[data-v="more"]'); if (!t) return;
+  const x = t.querySelector(".hint-x"); if (payHint && !x) t.insertAdjacentHTML("beforeend", `<span class="hint-x">!</span>`); else if (!payHint && x) x.parentNode.removeChild(x); }
+async function refreshHint(){ try { const me = await api("/app/api/me"); mySub = me.sub || null; myPremium = me.premium || myPremium; setHint(me);
+  if (current === "account") renderAccount(); else if (current === "more") renderMore(); } catch(_){} }
+window.payHintSheet = () => { const d = payHintUntil ? esc(dateDE(payHintUntil,{day:"numeric",month:"long"})) : "dem Testende";
+  sheet("Zahlungsmittel fehlt", `<div class="tip"><i data-g="⚠️"></i> Hinterlege zuerst eine <b>belastbare Zahlungsmöglichkeit</b> – sonst endet dein 7-tägiger Gratis-Tarif am <b>${d}</b> einfach.</div>
+    <p class="foot">So geht's weiter: 1. Unter <b>Zahlungsmittel</b> PayPal, Visa oder Mastercard hinterlegen (wird mit 1 € kurz geprüft und sofort freigegeben). 2. Unter <b>Premium</b> „Zahlungspflichtig abonnieren“ bestätigen – abgebucht wird erst am ${d}. Ohne beides wird nie etwas abgebucht.</p>
+    <button type="button" class="btn full" onclick="this.closest('.sheet-bg').remove();payMethods(refreshHint)">Zahlungsmittel hinterlegen</button>
+    <button type="button" class="btn full pp-btn" style="margin-top:8px" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium bestellen</button>`, async () => {}, "Später");
+};
 window.payMethods = async (after) => {
   let pm; try { pm = await api("/app/api/pay/methods"); } catch(e){ toast(e.message); return; }
   const close = () => { const b = [...document.querySelectorAll(".sheet-bg")].pop(); if (b) b.remove(); };
@@ -1297,7 +1318,7 @@ window.cancelSub = () => { const S = mySub || {}, P = myPremium || {};
       <div class="cell"><div class="grow">Art der Kündigung<div class="small muted">Ordentliche Kündigung zum Ende des bezahlten Monats</div></div></div>
       <div class="cell"><div class="grow">Premium bleibt aktiv bis<div class="small muted">${bis} – danach keine Abbuchung mehr</div></div></div></div>
     <p class="foot">Außerordentlich kündigen (mit Grund)? Schreib uns über „Feedback“ oder per E-Mail (siehe <a href="/impressum" target="_blank">Impressum</a>).</p>`,
-    async () => { const r = await post("/app/api/pay/cancel"); myPremium = r.premium; mySub = {...S, cancelled: new Date().toISOString()};
+    async () => { const r = await post("/app/api/pay/cancel"); myPremium = r.premium; mySub = {...S, cancelled: new Date().toISOString()}; refreshHint();
       alert(r.message ? r.message.replace(/\*/g, "") : "Kündigung bestätigt."); renderMore(); }, "Jetzt kündigen"), 50);
 };
 const PREMIUM_PRICE = "50 € einmalig + 20 € / Monat";
@@ -1332,7 +1353,7 @@ function showUsage(expired){
     <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Schüler, Berufstätig oder Privatperson wird <b>fest mit deinem Konto verknüpft</b> – zwischen diesen dreien kannst du später nicht wechseln. <b>Premium kannst du jederzeit dazubuchen</b>, ohne neues Konto: dein Modul wird einfach erweitert. Endet Premium, nutzt du dein bisheriges Modul weiter.</div>
     ${expired && sel==="premium" ? `<div id="usage-pay" style="margin-top:12px"></div>` : `<button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?`${expired?"Weiter":"Als"} ${expired?"als ":""}${USAGES[sel].name} ${expired?"(kostenlos)":"starten"}`:"Bitte auswählen"}</button>`}
     ${expired ? `<div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="lock-out">Abmelden</button><button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>` : ""}
-    ${sel==="premium"&&!expired?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Es wird nichts automatisch abgebucht.</b></p>`:""}
+    ${sel==="premium"&&!expired?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Ohne deine Bestellung wird nichts abgebucht.</b></p>`:""}
     <p class="foot" id="usage-msg" style="text-align:center"></p></div>`;
     if (expired){
       if (sel === "premium") checkout(bg.querySelector("#usage-pay"), () => { clearInterval(lockTimer); bg.remove(); toast("Danke! Premium ist aktiv ✓"); start(); });
@@ -1427,7 +1448,7 @@ async function renderAccount(){
     <p class="foot">Fest mit deinem Konto verknüpft. Premium kannst du jederzeit dazubuchen – dein Modul wird einfach erweitert.</p>`;
   if (a.guest){ let pm = null; try { pm = await api("/app/api/pay/methods"); } catch(_){}
     const ms = (pm && pm.methods) || [], d = ms.find(x => x.default) || ms[0];
-    h += `<div class="group"><button class="cell ic" onclick="payMethods()"><span class="badge b-blue">💳</span><div class="grow">Zahlungsmittel<div class="small muted">${d ? `${esc(d.label)}${ms.length > 1 ? ` + ${ms.length - 1} weitere` : ""}` : "PayPal, Visa oder Mastercard hinterlegen"}</div></div>${d ? pmPill(d) : ""}<span class="chev">›</span></button></div>`; }
+    h += `<div class="group"><button class="cell ic" onclick="payMethods()"><span class="badge b-blue">💳</span><div class="grow">Zahlungsmittel<div class="small muted">${d ? `${esc(d.label)}${ms.length > 1 ? ` + ${ms.length - 1} weitere` : ""}` : "PayPal, Visa oder Mastercard hinterlegen"}</div></div>${d ? pmPill(d) : ""}${hintBtn()}<span class="chev">›</span></button></div>`; }
   h += `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
     <button class="cell" onclick="editEmail()"><div class="grow">E-Mail-Adresse<div class="small muted">${a.email?esc(a.email):"Noch keine – zum Hinzufügen tippen"}</div></div><span class="chev">›</span></button>
     ${a.guest?`<button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>`:""}
@@ -1519,14 +1540,15 @@ window.premiumSheet = async () => {
   if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
   else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
-  else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – es wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
-  else info = (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Jetzt abonnieren, um ohne Unterbrechung weiterzumachen:</div>` : "") + `<div data-checkout></div>`;
+  else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (70 €), danach 20 € im Monat.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
+  else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
+  else info = (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Bestellst du jetzt, geht es ohne Unterbrechung weiter – abgebucht wird erst am <b>${dl(P.until)}</b>:</div>` : "") + `<div data-checkout></div>`;
   const label = canTrial ? "Gratis testen" : "Fertig";
   sheet("Premium", `${premiumCard(false, "")}${info}${canTrial?"":`<a class="pay-link" href="/agb" target="_blank">AGB</a>`}`, async () => {
     if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); }
   }, label);
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
-  checkout(sb && sb.querySelector("[data-checkout]"), (r) => { sb.remove(); toast("Danke! Premium ist aktiv ✓"); mySub = {status: "ACTIVE"}; myPremium = r.premium; renderMore(); });
+  checkout(sb && sb.querySelector("[data-checkout]"), (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Premium ist aktiv ✓"); myPremium = r.premium; refreshHint(); });
 };
 window.adminPayPal = () => { const P = (window._pay || {}).paypal || {};
   sheet("PayPal verbinden", `${P.ready ? `<div class="tip"><i data-g="ok"></i> Verbunden (${P.mode === "live" ? "Live – echtes Geld" : "Testmodus"}). Neu eintragen ersetzt die Verbindung; bestehende Abos laufen weiter.</div>` : ""}
@@ -1774,10 +1796,10 @@ async function renderMore(){
   const el = $("#more");
   await checkPush();
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
-  const st = me.settings || {};
+  setHint(me); const st = me.settings || {};
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
-  let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div><span class="chev">›</span></button></div>` : "";
+  let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div>${hintBtn()}<span class="chev">›</span></button></div>` : "";
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
@@ -1786,7 +1808,7 @@ async function renderMore(){
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow"><div class="pp-title">Hol dir Premium</div><div class="pp-sub">Mehr aus deinem Assistenten herausholen</div></div></div>
       <ul class="prem-list"><li><b>Kein Tageslimit</b> – statt ${me.limit?me.limit.limit:150} Nachrichten pro Tag</li><li><b>Alle Funktionen</b> – nichts ausgeblendet</li><li><b>Volle Leistung, nie gedrosselt</b></li></ul>
       <button type="button" class="btn full pp-btn">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Premium abonnieren":TRIAL_TXT}</button>
-      <div class="pp-price">danach ${PREMIUM_PRICE}${P.trial_used?"":" · nichts wird automatisch abgebucht"}</div></div>`; }
+      <div class="pp-price">danach ${PREMIUM_PRICE}${P.trial_used?"":" · ohne Bestellung keine Abbuchung"}</div></div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
@@ -1832,7 +1854,7 @@ window.logout = async () => { await post("/app/api/logout"); localStorage.remove
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; mySub = me.sub || null;
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; mySub = me.sub || null; setHint(me);
     const A = me.age || {};
     if (isGuest && A.birth_missing){ showBirth(); return; }
     if (isGuest && A.needs_parent){ showParentWait(); return; }
