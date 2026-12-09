@@ -688,14 +688,30 @@ async function renderToday(d, td){
     for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
     h += `</div>`;
   }
-  if (d.mails && (d.mails.list.length || d.mails.pending)) h += `<div class="sec">Wichtige E-Mails</div><div class="group">${d.mails.list.length ? d.mails.list.map(m => `<div class="cell ic mail-row"><button type="button" class="check" aria-label="Abhaken" onclick="mailDone('${esc(m.uid)}',this)"></button><div class="grow"><b>${esc(m.from)}</b><div class="small">${esc(m.subject || "(ohne Betreff)")}</div>${m.kurz ? `<div class="small muted">${esc(m.kurz)}</div>` : ""}</div></div>`).join("") : `<div class="cell muted small">Postfach wird gerade sortiert …</div>`}</div>
-    <p class="foot">Nur ungelesene, die wirklich wichtig sind. Abhaken blendet sie hier aus – im Postfach ändert sich nichts.</p>`;
+  if (d.mails){ const M = d.mails;
+    h += `<div class="sec">Wichtige E-Mails</div><div class="group">`;
+    if (M.setup) h += `<button class="cell ic" onclick="${isGuest ? "show('setup','today')" : "adminMail()"}"><span class="badge b-blue spark">✉️</span><div class="grow">E-Mail verbinden<div class="small muted">Dann stehen hier deine wichtigen, ungelesenen Mails zum Abhaken.</div></div><span class="chev">›</span></button>`;
+    else if (M.list.length) h += d.mails.list.map(m => `<div class="cell ic mail-row"><button type="button" class="check" aria-label="Abhaken" onclick="mailDone('${esc(m.uid)}',this)"></button><div class="grow"><b>${esc(m.from)}</b><div class="small">${esc(m.subject || "(ohne Betreff)")}</div>${m.kurz ? `<div class="small muted">${esc(m.kurz)}</div>` : ""}</div></div>`).join("");
+    else if (M.pending) h += `<div class="cell muted small">Postfach wird gerade sortiert …</div>`;
+    else if (M.error) h += `<div class="cell muted small"><i data-g="⚠️"></i> Postfach gerade nicht erreichbar – ich versuche es gleich nochmal.</div>`;
+    else h += `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`;
+    h += `</div>`;
+    if (!M.setup) h += `<p class="foot">Nur ungelesene, die wirklich wichtig sind. Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
+  }
   const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
   if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
   h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
   el.innerHTML = h;
 }
+window.adminMail = () => {
+  sheet("E-Mail verbinden", `<ol class="small" style="padding-left:20px;line-height:1.5"><li>Im Google-Konto die <b>2-Schritt-Bestätigung</b> einschalten.</li><li>Auf <b>myaccount.google.com/apppasswords</b> ein <b>App-Passwort</b> erstellen (Name z. B. „YPA“).</li><li>Gmail-Adresse und das 16-stellige App-Passwort hier eintragen.</li></ol>
+    <div class="group"><div class="cell"><input class="field2" name="user" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gmail-Adresse"></div>
+      <div class="cell"><input class="field2" name="pw" type="password" autocomplete="off" placeholder="App-Passwort (16 Zeichen)"></div></div>
+    <p class="foot"><i data-g="🔒"></i> Das App-Passwort wird verschlüsselt auf dem Server gespeichert und nie wieder angezeigt. Niemals in einen Chat kopieren. Die KI liest nur – E-Mails werden erst nach deinem „senden“ verschickt.</p>`,
+    async (bg) => { const f = bg.querySelector("form"); bg.querySelector("[data-msg]").textContent = "Prüfe die Anmeldung …";
+      const r = await post("/app/api/admin/mail", {user: f.user.value, password: f.pw.value}); toast("Postfach verbunden ✓"); loadToday(true); }, "Verbinden");
+};
 window.mailDone = async (uid, btn) => { btn.classList.add("on"); const row = btn.closest(".mail-row");
   try { await post("/app/api/mails/done", {uid}); setTimeout(() => { row.style.transition = "opacity .3s"; row.style.opacity = "0"; setTimeout(() => loadToday(), 300); }, 250); }
   catch(e){ btn.classList.remove("on"); toast(e.message); } };

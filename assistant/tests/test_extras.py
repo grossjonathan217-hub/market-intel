@@ -196,3 +196,33 @@ def test_pro_to_premium_and_back_keeps_data(svc, settings, pp):  # noqa: F811
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
     me = g.get("/app/api/me").json()
     assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "10.00"
+
+
+def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):
+    from app import webapp
+    from app.integrations.gmail import Gmail
+    owner, _ = _owner(svc, settings)
+    svc.gmail = Gmail("", "")
+    assert owner.get("/app/api/today").json()["mails"] == {"setup": True, "list": []}
+    async def bad(self, limit=10):
+        raise OSError("login failed")
+    monkeypatch.setattr(Gmail, "unread", bad)
+    r = owner.post("/app/api/admin/mail", json={"user": "chef@example.org", "password": "abcd efgh ijkl mnop"})
+    assert r.status_code == 400 and not svc.gmail.configured
+    async def ok(self, limit=10):
+        return [{"uid": "7", "from": "Schule <s@example.org>", "subject": "Zeugnis", "text": "bitte unterschreiben"}]
+    monkeypatch.setattr(Gmail, "unread", ok)
+    r = owner.post("/app/api/admin/mail", json={"user": "chef@example.org", "password": "abcd efgh ijkl mnop"})
+    assert r.status_code == 200 and svc.gmail.user == "chef@example.org" and svc.gmail.password == "abcdefghijklmnop"
+    assert "abcdefghijklmnop" not in str(svc.store.get(webapp.ADMIN_MAIL_KEY))   # nur verschlüsselt gespeichert
+    svc.gmail = Gmail("", "")
+    webapp.apply_admin_mail(svc)                                                 # nach Neustart wieder da
+    assert svc.gmail.user == "chef@example.org"
+    svc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": []})
+    m = owner.get("/app/api/today").json()["mails"]
+    assert m["list"] == [] and not m["pending"] and not m.get("setup")            # „Keine wichtigen …“
+    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "privat")
+    assert g.get("/app/api/today").json()["mails"]["setup"]                       # Gast: eigenes Postfach
+    assert g.post("/app/api/admin/mail", json={"off": True}).status_code in (403, 400)
+    assert owner.post("/app/api/admin/mail", json={"off": True}).json()["ok"]
+    assert owner.get("/app/api/today").json()["mails"]["setup"]

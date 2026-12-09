@@ -337,6 +337,19 @@ async def refresh_mails(svc: Services) -> None:
     svc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": important})
 
 
+ADMIN_MAIL_KEY = "admin_gmail"  # Postfach des Besitzers, in der App verbunden (Passwort verschlüsselt)
+
+
+def apply_admin_mail(root: Services) -> None:
+    """In der App verbundenes Postfach des Besitzers nutzen (hat Vorrang vor GMAIL_USER in der .env)."""
+    from .tenants import unseal
+    m = root.store.get(ADMIN_MAIL_KEY) or {}
+    if m.get("user"):
+        pw = unseal(root.settings.data_dir, m.get("password", ""))
+        if pw:
+            root.gmail = Gmail(m["user"], pw)
+
+
 def important_mails(svc: Services, max_age: int = 600) -> dict | None:
     """Liefert sofort den letzten Stand; ist er älter als 10 Min., wird im Hintergrund neu sortiert."""
     if not svc.gmail.configured:
@@ -350,8 +363,11 @@ def important_mails(svc: Services, max_age: int = 600) -> dict | None:
                 await refresh_mails(svc)
             except Exception:  # noqa: BLE001
                 log.warning("E-Mails nicht abrufbar", exc_info=True)
+                old = svc.store.get("mail_important") or {}
+                svc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": old.get("list", []),
+                                                 "error": True})
         _mail_tasks[svc.settings.data_dir] = asyncio.create_task(run())
-    return {"list": cur.get("list", []), "pending": not cur}
+    return {"list": cur.get("list", []), "pending": not cur, "error": bool(cur.get("error"))}
 
 
 def _todo_json(t: dict) -> dict:
@@ -753,6 +769,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     _VAPID_DIR = root.settings.data_dir
     from . import aikey
     aikey._ROOT = root
+    apply_admin_mail(root)
 
     def user_of(request: Request) -> int:
         tok = request.cookies.get(COOKIE)
@@ -1692,8 +1709,42 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         mails = important_mails(svc)
         if mails is not None:
             done = set(svc.store.get(MAIL_DONE_KEY) or [])
-            out["mails"] = {"list": [m for m in mails["list"] if m["uid"] not in done], "pending": mails["pending"]}
+            out["mails"] = {"list": [m for m in mails["list"] if m["uid"] not in done], "pending": mails["pending"],
+                            "error": mails["error"], "account": svc.gmail.user}
+        else:
+            out["mails"] = {"setup": True, "list": []}  # noch kein Postfach verbunden: Hinweis auf „Heute“
         return out
+
+    @app.post("/app/api/admin/mail")
+    async def admin_mail(request: Request):
+        """Postfach des Besitzers in der App verbinden (Gmail-Adresse + App-Passwort) oder trennen."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from .tenants import seal
+        data = await request.json()
+        if data.get("off"):
+            root.store.set(ADMIN_MAIL_KEY, None)
+            root.gmail = Gmail(root.settings.gmail_user, root.settings.gmail_app_password)
+            for k in ("mail_important", "mail_triage", MAIL_DONE_KEY):
+                root.store.set(k, None)
+            return {"ok": True, "account": root.gmail.user}
+        user = str(data.get("user") or "").strip()[:200]
+        pw = re.sub(r"\s", "", str(data.get("password") or ""))[:100]
+        if not (EMAIL_RE.match(user.lower()) and pw):
+            raise HTTPException(400, "Bitte Gmail-Adresse und App-Passwort eingeben.")
+        try:
+            await asyncio.wait_for(Gmail(user, pw).unread(1), 30)
+        except Exception:  # noqa: BLE001 – Anmeldung fehlgeschlagen: nichts speichern
+            log.info("Admin-Postfach verbinden fehlgeschlagen", exc_info=True)
+            raise HTTPException(400, "Das hat nicht geklappt – bitte Gmail-Adresse und App-Passwort prüfen "
+                                     "(nicht dein normales Google-Passwort).") from None
+        root.store.set(ADMIN_MAIL_KEY, {"user": user, "password": seal(root.settings.data_dir, pw),
+                                        "since": root.now().isoformat(timespec="minutes")})
+        for k in ("mail_important", "mail_triage", MAIL_DONE_KEY):
+            root.store.set(k, None)
+        apply_admin_mail(root)
+        important_mails(root)  # gleich im Hintergrund sortieren
+        return {"ok": True, "account": user}
 
     @app.post("/app/api/mails/done")
     async def mail_done(request: Request):
