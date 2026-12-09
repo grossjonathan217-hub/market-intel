@@ -679,6 +679,16 @@ async function renderToday(d, td){
   else if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light','today')");
   else h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
   h += `</div>`;
+  if (d.mails){ const M = d.mails;
+    h += `<div class="sec">Wichtige E-Mails</div><div class="group">`;
+    if (M.setup) h += `<button class="cell ic" onclick="${isGuest ? "show('setup','today')" : "adminMail()"}"><span class="badge b-blue spark">✉️</span><div class="grow">E-Mail verbinden<div class="small muted">Dann stehen hier deine wichtigen, ungelesenen Mails zum Abhaken.</div></div><span class="chev">›</span></button>`;
+    else if (M.list.length) h += d.mails.list.map(m => `<div class="cell ic mail-row"><button type="button" class="check" aria-label="Abhaken" onclick="mailDone('${esc(m.uid)}',this)"></button><div class="grow"><b>${esc(m.from)}</b><div class="small">${esc(m.subject || "(ohne Betreff)")}</div>${m.kurz ? `<div class="small muted">${esc(m.kurz)}</div>` : ""}</div></div>`).join("");
+    else if (M.pending) h += `<div class="cell muted small">Postfach wird gerade sortiert …</div>`;
+    else if (M.error) h += `<div class="cell muted small"><i data-g="⚠️"></i> Postfach gerade nicht erreichbar – ich versuche es gleich nochmal.</div>`;
+    else h += `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`;
+    h += `</div>`;
+    if (!M.setup) h += `<p class="foot">Nur ungelesene, die wirklich wichtig sind. Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
+  }
   for (const day of d.days){
     let range = "";
     if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) range = ` · ${esc(act[0].start)}–${esc(act[act.length-1].end)}`; }
@@ -690,16 +700,6 @@ async function renderToday(d, td){
     else for (const l of day.lessons) h += `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
     for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
     h += `</div>`;
-  }
-  if (d.mails){ const M = d.mails;
-    h += `<div class="sec">Wichtige E-Mails</div><div class="group">`;
-    if (M.setup) h += `<button class="cell ic" onclick="${isGuest ? "show('setup','today')" : "adminMail()"}"><span class="badge b-blue spark">✉️</span><div class="grow">E-Mail verbinden<div class="small muted">Dann stehen hier deine wichtigen, ungelesenen Mails zum Abhaken.</div></div><span class="chev">›</span></button>`;
-    else if (M.list.length) h += d.mails.list.map(m => `<div class="cell ic mail-row"><button type="button" class="check" aria-label="Abhaken" onclick="mailDone('${esc(m.uid)}',this)"></button><div class="grow"><b>${esc(m.from)}</b><div class="small">${esc(m.subject || "(ohne Betreff)")}</div>${m.kurz ? `<div class="small muted">${esc(m.kurz)}</div>` : ""}</div></div>`).join("");
-    else if (M.pending) h += `<div class="cell muted small">Postfach wird gerade sortiert …</div>`;
-    else if (M.error) h += `<div class="cell muted small"><i data-g="⚠️"></i> Postfach gerade nicht erreichbar – ich versuche es gleich nochmal.</div>`;
-    else h += `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`;
-    h += `</div>`;
-    if (!M.setup) h += `<p class="foot">Nur ungelesene, die wirklich wichtig sind. Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
   }
   const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
   if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
