@@ -628,7 +628,7 @@ def install_html(code: str, admin: bool) -> str:
     if admin:  # ältere Admin-Links zeigen dieselbe App (Admin-Anmeldung oben links in der App)
         intro = "<h1>Your Personal Assistant</h1><p>Eine App für alle – als Admin meldest du dich darin oben links an.</p>"
         last = ("<li><b>Assistent</b> vom Home-Bildschirm öffnen → oben links <b>Als Admin anmelden</b> → "
-                "<b>Code anfordern</b>. Der Code kommt nur per Telegram an den Admin.</li>")
+                "<b>Code anfordern</b>. Der Code wird nur an den Entwickler geschickt.</li>")
         extra = ""
     else:
         intro = ("<h1>Your Personal Assistant</h1><p>Dein persönlicher Assistent für "
@@ -830,7 +830,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         root.store.set(key, None)
         if row["id"] == owner_id(root):  # Admin-Konto: nur mit Telegram-Code (geht nur an den Besitzer)
             raise HTTPException(403, "Das ist das Admin-Konto – tippe oben links auf „Als Admin anmelden“ und "
-                                     "melde dich mit dem Telegram-Code an.")
+                                     "melde dich mit dem Code an.")
         if row["status"] == PENDING:  # noch nicht freigegeben: nur die Warte-Seite
             return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")

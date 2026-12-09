@@ -254,8 +254,8 @@ a.cell{text-decoration:none;color:inherit}
     <button type="button" class="admin-banner" id="admin-banner" onclick="authStep('admin')"><i data-g="🛡️"></i> Als Admin anmelden</button>
     <div class="hero">
       <img src="/app/ypa-180.png" alt="YPA">
-      <h2>Your Personal Assistant</h2>
-      <div class="muted" id="auth-sub">Dein persönlicher, privater Assistent.</div>
+      <div class="muted" id="auth-sub" style="margin-top:16px">Dein persönlicher, privater Assistent.</div>
+      <h2 style="margin:2px 0 4px;font-size:34px;letter-spacing:1px">YPA</h2>
     </div>
     <!-- Start: beim ersten Öffnen -->
     <div id="auth-start">
@@ -283,7 +283,7 @@ a.cell{text-decoration:none;color:inherit}
           <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
           <button class="btn full" id="btn-login" style="margin-top:10px">Als Admin anmelden</button>
         </div>
-        <p class="foot" style="padding:12px 0 0;text-align:center"><i data-g="🔒"></i> Der Code wird nur per Telegram an den Admin geschickt – so ist das System vor unbefugten Nutzern geschützt.</p>
+        <p class="foot" style="padding:12px 0 0;text-align:center"><i data-g="🔒"></i> Der Code wird nur an den Entwickler geschickt – so ist das System vor unbefugten Nutzern geschützt.</p>
       </div>
     </div>
     <!-- Konto erstellen -->
@@ -515,7 +515,7 @@ function showLogin(){
 /* --- Login --- */
 $("#btn-code").onclick = async () => {
   $("#btn-code").disabled = true;
-  try { await post("/app/api/login/code"); $("#code-area").classList.remove("hidden"); $("#login-msg").textContent = "Code wurde an den Admin geschickt."; $("#code").focus(); }
+  try { await post("/app/api/login/code"); $("#code-area").classList.remove("hidden"); $("#login-msg").textContent = "Code wurde an den Entwickler geschickt."; $("#code").focus(); }
   catch(e){ $("#login-msg").textContent = e.message; }
   setTimeout(()=>$("#btn-code").disabled=false, 45000);
 };
