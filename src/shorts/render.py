@@ -6,11 +6,25 @@ import random
 import subprocess
 from pathlib import Path
 
+from .tts import probe_duration
+
 log = logging.getLogger("shorts.render")
 
 
 def _filter_path(p: Path) -> str:
     return str(p).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+
+
+def _stretch(seg: tuple[Path, float, float], max_factor: float = 1.35) -> float:
+    """Ist der Clip kürzer als die Szene, ihn leicht verlangsamen statt das letzte Bild einzufrieren."""
+    path, start, length = seg
+    try:
+        avail = probe_duration(path) - start
+    except Exception:  # noqa: BLE001
+        return 1.0
+    if avail <= 0 or avail >= length:
+        return 1.0
+    return min(length / avail, max_factor)
 
 
 def render(out: Path, voice: Path, ass: Path, duration: float, segments: list[tuple[Path, float, float]],
@@ -21,11 +35,19 @@ def render(out: Path, voice: Path, ass: Path, duration: float, segments: list[tu
     if segments:
         for path, start, length in segments:
             args += ["-ss", str(start), "-t", str(length), "-i", str(path)]
+        punch = float(vcfg.get("punch_zoom", 0.08))
         for i, (_, _, length) in enumerate(segments):
             # tpad+trim: jedes Segment exakt so lang wie geplant, auch wenn der Clip kürzer ist (letztes Bild hält)
-            vf.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                      f"setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration={length},"
-                      f"trim=duration={length},setpts=PTS-STARTPTS,format=yuv420p[s{i}]")
+            stretch = _stretch(segments[i])
+            slow = f"setpts={stretch:.3f}*PTS," if stretch > 1.001 else ""
+            f = (f"[{i}:v]{slow}scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                 f"setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration={length},"
+                 f"trim=duration={length},setpts=PTS-STARTPTS")
+            if punch and i > 0:  # kurzer Zoom-"Punch" bei jedem Schnitt hält die Aufmerksamkeit
+                z = f"(1+{punch}*max(0\\,1-t/0.25))"
+                f += (f",scale=w='trunc({W}*{z}/2)*2':h='trunc({H}*{z}/2)*2':eval=frame,"
+                      f"crop={W}:{H},setsar=1")
+            vf.append(f + f",format=yuv420p[s{i}]")
         vf.append("".join(f"[s{i}]" for i in range(len(segments)))
                   + f"concat=n={len(segments)}:v=1:a=0[bgraw]")
         n_v = len(segments)
@@ -41,7 +63,12 @@ def render(out: Path, voice: Path, ass: Path, duration: float, segments: list[tu
     vi = n_v
     if music:
         args += ["-stream_loop", "-1", "-i", str(music)]
-    vf.append(f"[bgraw]eq=brightness=-0.06:saturation=1.1,ass='{_filter_path(ass)}'[v]")
+    bar = ""
+    if vcfg.get("progress_bar", True):  # Fortschrittsbalken unten: Zuschauer bleiben bis zum Ende
+        bar = (f",drawbox=x=0:y=ih-14:w='iw*t/{duration + 0.6:.2f}':h=14:"
+               f"color={vcfg.get('progress_color', '0xFFE500')}@0.95:t=fill")
+    vf.append(f"[bgraw]eq=brightness=-0.04:saturation={vcfg.get('saturation', 1.15)}:contrast=1.05,"
+              f"ass='{_filter_path(ass)}'{bar}[v]")
     if music:
         vol = vcfg.get("music_volume", 0.1)
         vf.append(f"[{vi + 1}:a]volume={vol},afade=t=in:d=1[m];[{vi}:a]apad=pad_dur=0.6[vo];"

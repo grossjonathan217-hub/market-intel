@@ -261,7 +261,11 @@ def cmd_status(cfg: dict) -> int:
     print(f"KI: {story_mod.provider() or 'NICHT eingerichtet'}")
     print(f"YouTube: {'verbunden' if youtube.configured() else 'nicht eingerichtet'} · "
           f"TikTok: {'verbunden' if tiktok.configured() else 'nicht eingerichtet'} ({cfg['upload'].get('tiktok_mode')})")
-    print(f"Pexels: {'ja' if os.environ.get('PEXELS_API_KEY') else 'nein'} · eigene Clips: "
+    ac = cfg.get("ai_visuals", {})
+    vp = visuals.video_provider(visuals.choose_provider(ac))
+    print(f"KI-Hintergrund: {'aus' if not ac.get('enabled') else ac.get('mode')} · KI-Videos: "
+          f"{vp or 'NICHT möglich – FAL_KEY oder REPLICATE_API_TOKEN fehlt'}")
+    print(f"Pexels (Ersatz): {'ja' if os.environ.get('PEXELS_API_KEY') else 'nein'} · eigene Clips: "
           f"{len(footage.local_files(CFG_DIR / 'assets' / 'background', footage.VIDEO_EXT))}")
     print(f"Heute: {st['days'].get(day, {})} · Zeitpunkte: {', '.join(cfg['slots'])}")
     return 0

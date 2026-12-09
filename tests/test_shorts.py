@@ -95,14 +95,56 @@ def test_demo_video_end_to_end(tmp_path, monkeypatch):
 from shorts import visuals  # noqa: E402
 
 
-def test_scenes_cover_whole_video_without_gaps():
+def test_scenes_cover_whole_video_without_gaps_and_hook_is_fast():
     words = tts.estimate_words(story.DEMO_STORY["narration"], 78.0)
-    scenes = visuals.plan_scenes(words, 78.6, 4.5, 6.0)
+    scenes = visuals.plan_scenes(words, 78.6)
     assert scenes[0].start == 0 and scenes[-1].end == 78.6
     assert all(abs(a.end - b.start) < 1e-9 for a, b in zip(scenes, scenes[1:]))
-    assert 10 <= len(scenes) <= 25
-    assert all(1.5 <= s.length <= 9 for s in scenes)
+    assert 14 <= len(scenes) <= 30
+    assert all(s.length <= 3.6 for s in scenes if s.start < 8)  # schnelle Schnitte im Hook
+    assert all(1.5 <= s.length <= 7 for s in scenes)
     assert " ".join(s.text for s in scenes) == " ".join(w.text for w in words)
+
+
+def test_video_provider_selection(monkeypatch):
+    for k in ("FAL_KEY", "REPLICATE_API_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    assert visuals.video_provider("pollinations") is None
+    monkeypatch.setenv("REPLICATE_API_TOKEN", "x")
+    assert visuals.video_provider("auto") == "replicate"
+    monkeypatch.setenv("FAL_KEY", "x")
+    assert visuals.video_provider("fal") == "fal"
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg fehlt")
+def test_build_makes_every_scene_an_ai_video(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setenv("FAL_KEY", "x")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    def fake_image(provider, prompt, seed, dest, cfg):
+        dest.write_bytes(b"x")
+        return dest, "https://img"
+
+    def fake_animate(vprov, url, sc, dest, cfg):
+        assert vprov == "fal" and url == "https://img" and sc.motion
+        if "Rathaus" in sc.text:
+            raise RuntimeError("Anbieter-Fehler")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=90x160:r=10", "-t", "1",
+                        str(dest)], check=True)
+        return dest
+
+    monkeypatch.setattr(visuals, "generate_image", fake_image)
+    monkeypatch.setattr(visuals, "animate", fake_animate)
+    monkeypatch.setattr(visuals, "kenburns", lambda img, out, *a, **k: out.write_bytes(b"k") or out)
+    words = tts.estimate_words(story.DEMO_STORY["narration"], 78.0)
+    segs, info = visuals.build(story.DEMO_STORY, words, 78.6, tmp_path, {**CFG["ai_visuals"]}, CFG["video"],
+                               random.Random(0))
+    assert abs(sum(s[2] for s in segs) - 78.6) < 0.01
+    kinds = [x["type"] for x in info["scenes"]]
+    assert kinds.count("image") >= 1 and "error" in info["scenes"][kinds.index("image")]  # Ersatz bei Fehler
+    assert info["video_clips"] == len(kinds) - kinds.count("image")
 
 
 def test_scene_prompts_without_llm(monkeypatch):

@@ -32,24 +32,35 @@ video:
   caption_color: "&H00FFFFFF"     # ASS-Farbe (BGR): weiß
   highlight_color: "&H0000E5FF"   # gelb – aktuelles Wort
   words_per_caption: 3
+  punch_zoom: 0.08           # kurzer Zoom bei jedem Schnitt (0 = aus)
+  progress_bar: true         # gelber Fortschrittsbalken unten
+  saturation: 1.15
 
 ai_visuals:
-  # KI-Hintergrund passend zur Geschichte: pro Szene (~4,5 s) ein eigenes KI-Bild mit Kamerafahrt
-  # oder ein echter KI-Videoclip. Fällt der KI-Anbieter aus, wird der Ersatz unten verwendet.
+  # Hintergrund = echte KI-Videos passend zur Geschichte: jede Szene ein eigener KI-Clip
+  # (Startbild per FLUX → KI-Videomodell animiert es). Szene 1 ist der "Scroll-Stopper".
   enabled: true
-  provider: auto             # auto = fal (FAL_KEY) → replicate (REPLICATE_API_TOKEN) → pollinations (kostenlos)
-  mode: images               # images  = KI-Bilder mit Zoom/Schwenk (günstig/kostenlos)
-                             # hybrid  = die ersten Szenen (Hook) als echte KI-Videos, Rest Bilder (nur fal)
-                             # video   = jede Szene echtes KI-Video (nur fal, teuer – siehe SHORTS.md)
-  hybrid_video_scenes: 2
-  scene_seconds: 4.5
-  style: "cinematic digital painting, dramatic moody lighting, rich colors, highly detailed"
+  mode: video                # video  = jede Szene echtes KI-Video (Standard)
+                             # hybrid = nur die ersten Szenen KI-Video, Rest bewegte KI-Bilder (günstiger)
+                             # images = nur bewegte KI-Bilder (kostenlos mit Pollinations)
+  provider: auto             # auto = fal (FAL_KEY) → replicate (REPLICATE_API_TOKEN) → pollinations (nur Bilder)
+  hybrid_video_scenes: 3
+  hook_seconds: 8            # in den ersten 8 s schnellere Schnitte …
+  hook_scene_seconds: 2.5    # … alle ~2,5 s
+  scene_seconds: 4.0         # danach alle ~4 s (KI-Clips sind 5 s lang)
+  clip_seconds: 5
+  parallel: 6                # so viele Clips gleichzeitig erzeugen (schneller)
+  style: "cinematic, high contrast, saturated colors, dramatic lighting, hyper-detailed"
+  # Modelle (auf fal.ai / replicate.com austauschbar – dort stehen Preise und Namen):
   fal_image_model: fal-ai/flux/schnell
-  fal_video_model: fal-ai/kling-video/v2.1/standard/image-to-video   # auf fal.ai änderbar
+  fal_video_model: fal-ai/kling-video/v2.1/standard/image-to-video
   fal_video_params: {duration: "5"}
   replicate_image_model: black-forest-labs/flux-schnell
+  replicate_video_model: kwaivgi/kling-v2.1
+  replicate_video_image_key: start_image
+  replicate_video_params: {duration: 5}
   pollinations_model: flux
-  required: false            # true = lieber kein Video als eines ohne KI-Hintergrund
+  required: false            # true = lieber kein Video als eines ohne KI-Videos
 
 background:
   # Ersatz, falls KI-Hintergrund aus ist oder ausfällt. Reihenfolge: eigene Clips (shorts/assets/background) → Pexels-Stockvideos (PEXELS_API_KEY) → animierter Farbverlauf

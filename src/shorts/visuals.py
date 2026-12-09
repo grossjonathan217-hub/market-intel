@@ -1,13 +1,11 @@
-"""KI-Hintergrund passend zur Geschichte: Szene für Szene eigene KI-Bilder bzw. KI-Videoclips.
+"""KI-Video-Hintergrund passend zur Geschichte – jede Szene ein eigener, echter KI-Videoclip.
 
-Ablauf: Sprechtext nach Zeit in Szenen (~4–5 s) teilen → KI schreibt pro Szene einen Bild-Prompt
-(einheitlicher Stil, gleiche Hauptfigur) → Bildgenerator erzeugt Hochkant-Bilder → jedes Bild wird mit
-Kamerafahrt (Zoom/Schwenk) zum Clip ODER (Modus video/hybrid) von einem KI-Videomodell animiert.
+Ablauf: Sprechtext in Szenen teilen (im Hook ~2,5 s, danach ~4 s) → KI-Storyboard: pro Szene ein
+auffälliges Startbild + Bewegung/Kamerafahrt, stärkstes Motiv zuerst (Scroll-Stopper) → Startbild (FLUX)
+→ KI-Videomodell animiert es (Bild→Video, 5-s-Clips). Alle Szenen werden parallel erzeugt.
 
-Anbieter:
-- pollinations: kostenlos, ohne Schlüssel (optional POLLINATIONS_TOKEN gegen Wartezeiten)
-- fal:          FAL_KEY – Bilder (FLUX) und echte KI-Videos (Bild→Video), bezahlt pro Stück
-- replicate:    REPLICATE_API_TOKEN – Bilder (FLUX), bezahlt pro Stück
+Anbieter für KI-Videos: fal.ai (FAL_KEY) oder Replicate (REPLICATE_API_TOKEN).
+Ohne Video-Anbieter (nur Pollinations, kostenlos) entstehen ersatzweise KI-Bilder mit Kamerafahrt.
 """
 from __future__ import annotations
 
@@ -35,6 +33,7 @@ class Scene:
     end: float
     text: str
     prompt: str = ""
+    motion: str = ""
 
     @property
     def length(self) -> float:
@@ -42,8 +41,10 @@ class Scene:
 
 
 # ------------------------------------------------------------------ Szenen planen
-def plan_scenes(words: list[Word], total: float, target: float = 4.5, max_len: float = 6.0) -> list[Scene]:
-    """Teilt den Text in Szenen; Schnitte bevorzugt an Satz-/Kommagrenzen. Szenen decken 0..total lückenlos ab."""
+def plan_scenes(words: list[Word], total: float, target: float = 4.0, max_len: float = 5.0,
+                hook_window: float = 8.0, hook_target: float = 2.5) -> list[Scene]:
+    """Teilt den Text in Szenen; im Hook (erste Sekunden) schnellere Schnitte. Schnitte bevorzugt an
+    Satz-/Kommagrenzen. Die Szenen decken 0..total lückenlos ab."""
     scenes: list[Scene] = []
     cur: list[Word] = []
     start = 0.0
@@ -51,8 +52,9 @@ def plan_scenes(words: list[Word], total: float, target: float = 4.5, max_len: f
         cur.append(w)
         nxt = words[i + 1].start if i + 1 < len(words) else total
         length = nxt - start
-        boundary = w.text[-1:] in ".!?" or (w.text[-1:] in ",;:" and length >= target)
-        if (boundary and length >= target * 0.7) or length >= max_len:
+        tgt = hook_target if start < hook_window else target
+        boundary = w.text[-1:] in ".!?" or (w.text[-1:] in ",;:" and length >= tgt)
+        if (boundary and length >= tgt * 0.7) or length >= (tgt if start < hook_window else max_len):
             scenes.append(Scene(start, nxt, " ".join(x.text for x in cur)))
             cur, start = [], nxt
     if cur:
@@ -65,36 +67,42 @@ def plan_scenes(words: list[Word], total: float, target: float = 4.5, max_len: f
     return scenes
 
 
-PROMPT_SYSTEM = """You are a storyboard artist for vertical short videos. For every scene of a narrated story \
-you write one image prompt in English for an AI image generator. Rules: one visual style for the whole video; \
-describe the main character identically every time (age, hair, clothes) so they stay recognisable; cinematic \
-composition for a 9:16 vertical frame, subject in the middle third; vivid, dramatic lighting; no text, letters, \
-logos or watermarks in the image; no real or famous people, no brands; nothing gory, sexual or hateful. \
+PROMPT_SYSTEM = """You are the storyboard director of a viral TikTok/Shorts channel. Your clips must stop doom-scrollers on their For You page within the first second and keep them watching. For every scene of a narrated story you write (a) a start-frame prompt for an AI image model and (b) a motion prompt for an AI image-to-video model.
+Rules:
+- Scene 1 is the SCROLL-STOPPER: the most surprising, surreal or dramatic image of the whole story (it may hint at the ending), extreme close-up or bold composition, strong motion from frame one.
+- Constant motion in every clip: dynamic camera (fast dolly-in, whip pan, orbit, crash zoom, FPV drone, handheld tracking) plus subject action. Never a static shot.
+- Vary shot types from scene to scene (extreme close-up, wide establishing, low angle, top-down, POV).
+- Bold, high-contrast, saturated cinematic look; dramatic light (neon, golden hour, lightning, volumetric fog); one consistent visual style for the whole video; the main character looks identical every time (describe age, hair, clothes in every prompt).
+- Vertical 9:16, subject in the middle third (captions sit in the centre, keep it readable).
+- No text, letters, logos or watermarks; no real or famous people, no brands; nothing gory, sexual or hateful.
 Answer only with JSON."""
 
 
 def scene_prompts(story: dict, scenes: list[Scene], cfg: dict) -> str:
-    """Füllt scene.prompt; gibt den Stil zurück. Ohne KI (Demo): einfache Prompts aus dem Text."""
-    style = cfg.get("style") or "cinematic digital painting, moody lighting, highly detailed"
-    if story_mod.provider() is None:
+    """Füllt scene.prompt (Startbild) und scene.motion (Bewegung); gibt den Stil zurück."""
+    style = cfg.get("style") or "cinematic, high contrast, saturated colors, dramatic lighting"
+    if story_mod.provider() is None:  # Demo ohne KI
         for s in scenes:
             s.prompt = f"{style}, scene: {s.text[:180]}"
+            s.motion = "fast cinematic dolly-in, dynamic movement"
         return style
-    listing = "\n".join(f"{i + 1}. {s.text}" for i, s in enumerate(scenes))
+    listing = "\n".join(f"{i + 1}. ({s.length:.1f}s) {s.text}" for i, s in enumerate(scenes))
     user = (f"Story title: {story['title']}\nPreferred style (adapt to the story mood): {style}\n\n"
             f"Scenes ({len(scenes)}):\n{listing}\n\n"
             f'Return JSON: {{"style": "<one style line incl. main character description>", '
-            f'"prompts": [<exactly {len(scenes)} strings, one per scene, max 60 words each>]}}')
+            f'"scenes": [<exactly {len(scenes)} objects {{"image": "<start frame, max 60 words>", '
+            f'"motion": "<camera + subject motion, max 30 words>"}}>]}}')
+    items: list[dict] = []
     try:
         d = story_mod._clean_json(story_mod.complete(PROMPT_SYSTEM, user, cfg.get("_llm", {})))
         style = str(d.get("style") or style)
-        prompts = [str(p) for p in d.get("prompts", [])]
+        items = [x if isinstance(x, dict) else {"image": str(x)} for x in d.get("scenes", [])]
     except Exception as e:  # noqa: BLE001
-        log.warning("Szenen-Prompts nicht erhalten (%s) – einfache Prompts", e)
-        prompts = []
+        log.warning("Storyboard nicht erhalten (%s) – einfache Prompts", e)
     for i, s in enumerate(scenes):
-        p = prompts[i] if i < len(prompts) else (prompts[-1] if prompts else s.text[:180])
-        s.prompt = f"{p}. Style: {style}. Vertical 9:16, no text."
+        it = items[i] if i < len(items) else (items[-1] if items else {"image": s.text[:180]})
+        s.prompt = f"{it.get('image', s.text[:180])}. Style: {style}. Vertical 9:16, no text."
+        s.motion = str(it.get("motion") or "fast cinematic dolly-in, dynamic subject movement")
     return style
 
 
@@ -199,36 +207,66 @@ def fal_image(prompt: str, seed: int, dest: Path, cfg: dict) -> tuple[Path, str]
     return _download(url, dest), url
 
 
-def replicate_image(prompt: str, seed: int, dest: Path, cfg: dict) -> tuple[Path, str]:
-    model = cfg.get("replicate_image_model", "black-forest-labs/flux-schnell")
+def replicate_run(model: str, inp: dict, timeout: float = 900) -> object:
     h = {"Authorization": f"Bearer {os.environ['REPLICATE_API_TOKEN'].strip()}", "Content-Type": "application/json",
          "Prefer": "wait"}
     r = requests.post(f"https://api.replicate.com/v1/models/{model}/predictions", headers=h, timeout=120,
-                      json={"input": {"prompt": prompt, "aspect_ratio": "9:16", "seed": seed, "output_format": "jpg"}})
+                      json={"input": inp})
     if r.status_code >= 400:
-        raise RuntimeError(f"Replicate: HTTP {r.status_code} {r.text[:300]}")
+        raise RuntimeError(f"Replicate {model}: HTTP {r.status_code} {r.text[:300]}")
     pred = r.json()
     t0 = time.time()
-    while pred.get("status") not in ("succeeded", "failed", "canceled") and time.time() - t0 < 300:
-        time.sleep(2)
+    while pred.get("status") not in ("succeeded", "failed", "canceled") and time.time() - t0 < timeout:
+        time.sleep(3)
         pred = requests.get(pred["urls"]["get"], headers=h, timeout=30).json()
     if pred.get("status") != "succeeded":
-        raise RuntimeError(f"Replicate: {pred.get('status')} {pred.get('error')}")
-    url = result_url(pred["output"], "image")
+        raise RuntimeError(f"Replicate {model}: {pred.get('status')} {pred.get('error')}")
+    return pred["output"]
+
+
+def replicate_image(prompt: str, seed: int, dest: Path, cfg: dict) -> tuple[Path, str]:
+    out = replicate_run(cfg.get("replicate_image_model", "black-forest-labs/flux-schnell"),
+                        {"prompt": prompt, "aspect_ratio": "9:16", "seed": seed, "output_format": "jpg"}, 300)
+    url = result_url(out, "image")
     return _download(url, dest), url
 
 
 def generate_image(provider: str, prompt: str, seed: int, dest: Path, cfg: dict) -> tuple[Path, str]:
+    """Startbild. Für KI-Videos muss das Bild per URL erreichbar sein (fal/Replicate liefern URLs)."""
     fn = {"pollinations": pollinations_image, "fal": fal_image, "replicate": replicate_image}[provider]
     return fn(prompt, seed, dest, cfg)
 
 
-def fal_animate(image_url: str, prompt: str, dest: Path, cfg: dict) -> Path:
-    """Echter KI-Videoclip aus dem Szenenbild (Bild→Video). Modell in config.yaml änderbar."""
-    payload = {"prompt": prompt[:900] + " Smooth cinematic camera motion, natural movement.", "image_url": image_url}
+def video_provider(provider: str) -> str | None:
+    """Wer kann echte KI-Videos erzeugen? fal bevorzugt, sonst Replicate."""
+    if provider == "fal" or (provider != "replicate" and os.environ.get("FAL_KEY", "").strip()):
+        return "fal" if os.environ.get("FAL_KEY", "").strip() else None
+    if os.environ.get("REPLICATE_API_TOKEN", "").strip():
+        return "replicate"
+    return None
+
+
+def _motion_prompt(sc: Scene) -> str:
+    return (f"{sc.motion}. {sc.prompt[:500]} Continuous dynamic motion from the very first frame, "
+            f"cinematic, no slow-motion, no text.")
+
+
+def fal_animate(image_url: str, sc: Scene, dest: Path, cfg: dict) -> Path:
+    payload = {"prompt": _motion_prompt(sc), "image_url": image_url}
     payload.update(cfg.get("fal_video_params", {}))
     data = fal_run(cfg.get("fal_video_model", "fal-ai/kling-video/v2.1/standard/image-to-video"), payload, timeout=900)
     return _download(result_url(data, "video"), dest, kind="video")
+
+
+def replicate_animate(image_url: str, sc: Scene, dest: Path, cfg: dict) -> Path:
+    inp = {"prompt": _motion_prompt(sc), cfg.get("replicate_video_image_key", "start_image"): image_url}
+    inp.update(cfg.get("replicate_video_params", {}))
+    out = replicate_run(cfg.get("replicate_video_model", "kwaivgi/kling-v2.1"), inp)
+    return _download(result_url(out, "video"), dest, kind="video")
+
+
+def animate(vprov: str, image_url: str, sc: Scene, dest: Path, cfg: dict) -> Path:
+    return (fal_animate if vprov == "fal" else replicate_animate)(image_url, sc, dest, cfg)
 
 
 # ------------------------------------------------------------------ Bewegung für Standbilder
@@ -256,61 +294,74 @@ def kenburns(image: Path, out: Path, duration: float, motion: int, vcfg: dict, z
 
 
 # ------------------------------------------------------------------ alles zusammen
+def _make_scene(i: int, sc: Scene, provider: str, vprov: str | None, want_video: bool, seed: int,
+                folder: Path, cfg: dict, vcfg: dict, motion_idx: int) -> tuple[Path | None, str, str | None]:
+    """Erzeugt einen Szenenclip. Rückgabe: (Clip, Typ, Fehler)."""
+    img, clip = folder / f"{i:02d}.jpg", folder / f"{i:02d}.mp4"
+    img_provider = provider if provider != "pollinations" or not vprov else vprov
+    try:
+        img, url = generate_image(img_provider, sc.prompt, seed + i, img, cfg)
+    except Exception as e:  # noqa: BLE001
+        return None, "none", f"Bild: {e}"
+    err = None
+    if want_video and vprov:
+        for attempt in range(2):
+            try:
+                animate(vprov, url, sc, clip, cfg)
+                return clip, "video", None
+            except Exception as e:  # noqa: BLE001
+                err = f"Video: {e}"
+                log.warning("Szene %d: KI-Video Versuch %d fehlgeschlagen (%s)", i + 1, attempt + 1, e)
+    kenburns(img, clip, sc.length + 0.1, motion_idx, vcfg, cfg.get("zoom", 0.14))
+    return clip, "image", err
+
+
 def build(story: dict, words: list[Word], total: float, work: Path, cfg: dict, vcfg: dict,
           rng: random.Random) -> tuple[list[tuple[Path, float, float]], dict]:
     """Erzeugt die Hintergrund-Segmente (Datei, Start, Länge) für render.render()."""
+    from concurrent.futures import ThreadPoolExecutor
+
     provider = choose_provider(cfg)
-    mode = cfg.get("mode", "images")  # images | hybrid | video
-    if mode != "images" and provider != "fal":
-        log.warning("KI-Videoclips brauchen FAL_KEY – verwende bewegte KI-Bilder")
-        mode = "images"
-    max_len = 5.0 if mode == "video" else cfg.get("scene_max_seconds", 6.0)
-    scenes = plan_scenes(words, total, cfg.get("scene_seconds", 4.5), max_len)
+    mode = cfg.get("mode", "video")  # video | hybrid | images
+    vprov = video_provider(provider) if mode != "images" else None
+    if mode != "images" and not vprov:
+        log.warning("KI-VIDEOS NICHT MÖGLICH: FAL_KEY oder REPLICATE_API_TOKEN fehlt – ersatzweise KI-Bilder mit Kamerafahrt")
+        if cfg.get("required"):
+            raise RuntimeError("KI-Video-Anbieter fehlt (FAL_KEY oder REPLICATE_API_TOKEN)")
+    clip_len = float(cfg.get("clip_seconds", 5))
+    scenes = plan_scenes(words, total, cfg.get("scene_seconds", 4.0), clip_len if vprov else 6.0,
+                         cfg.get("hook_seconds", 8.0), cfg.get("hook_scene_seconds", 2.5))
     style = scene_prompts(story, scenes, cfg)
     n_video = len(scenes) if mode == "video" else (cfg.get("hybrid_video_scenes", 2) if mode == "hybrid" else 0)
-    log.info("KI-Hintergrund: %d Szenen, Anbieter %s, Modus %s (%d echte KI-Videoclips)", len(scenes), provider, mode, n_video)
+    if not vprov:
+        n_video = 0
+    log.info("KI-Hintergrund: %d Szenen, Bilder %s, Videos %s, %d echte KI-Videoclips", len(scenes), provider,
+             vprov or "–", n_video)
 
     folder = work / "scenes"
     folder.mkdir(exist_ok=True)
-    seed = rng.randint(1, 2**31 - 1)  # gleicher Seed → einheitlicherer Look
-    segs: list[tuple[Path, float, float]] = []
-    info = {"provider": provider, "mode": mode, "style": style, "scenes": []}
-    last_img: Path | None = None
-    failures = 0
-    for i, sc in enumerate(scenes):
-        img = folder / f"{i:02d}.jpg"
-        clip = folder / f"{i:02d}.mp4"
-        url = None
-        try:
-            img, url = generate_image(provider, sc.prompt, seed + i, img, cfg)
-            last_img = img
-        except Exception as e:  # noqa: BLE001
-            failures += 1
-            log.warning("Szene %d: Bild fehlgeschlagen (%s)%s", i + 1, e, " – nehme vorheriges Bild" if last_img else "")
-            if last_img is None:
-                if failures >= 3:
-                    raise RuntimeError(f"KI-Bilder nicht verfügbar: {e}") from e
-                continue
-            img = last_img
-        used = "image"
-        if i < n_video and url:
-            try:
-                fal_animate(url, sc.prompt, clip, cfg)
-                used = "video"
-            except Exception as e:  # noqa: BLE001
-                log.warning("Szene %d: KI-Video fehlgeschlagen (%s) – Kamerafahrt auf Bild", i + 1, e)
-        if used == "image":
-            kenburns(img, clip, sc.length + 0.1, rng.randrange(len(MOTIONS)), vcfg, cfg.get("zoom", 0.14))
-        segs.append((clip, 0.0, round(sc.length, 3)))
-        info["scenes"].append({"start": round(sc.start, 2), "end": round(sc.end, 2), "type": used, "prompt": sc.prompt})
-        if provider == "pollinations" and i + 1 < len(scenes):
-            time.sleep(cfg.get("pollinations_pause_seconds", 2))
-    if not segs:
-        raise RuntimeError("Keine Szene erzeugt")
-    # Lücken durch ausgefallene Anfangsszenen: erste vorhandene Szene verlängern
-    covered = sum(s[2] for s in segs)
-    if covered < total - 0.05:
-        p, st, ln = segs[0]
-        segs[0] = (p, st, round(ln + total - covered, 3))
-    return segs, info
+    seed = rng.randint(1, 2**31 - 1)  # gleicher Grund-Seed → einheitlicherer Look
+    motions = [rng.randrange(len(MOTIONS)) for _ in scenes]
+    workers = 1 if provider == "pollinations" and not vprov else int(cfg.get("parallel", 6))
+    with ThreadPoolExecutor(max_workers=max(workers, 1)) as ex:
+        futures = [ex.submit(_make_scene, i, sc, provider, vprov, i < n_video, seed, folder, cfg, vcfg, motions[i])
+                   for i, sc in enumerate(scenes)]
+        results = [f.result() for f in futures]
 
+    segs: list[tuple[Path, float, float]] = []
+    info = {"provider": provider, "video_provider": vprov, "mode": mode, "style": style, "scenes": []}
+    errors = [r[2] for r in results if r[2]]
+    if sum(1 for r in results if r[0] is None) > len(scenes) // 3:
+        raise RuntimeError(f"Zu viele Szenen fehlgeschlagen: {errors[:3]}")
+    for sc, (clip, kind, err) in zip(scenes, results):
+        if clip is None:  # ausgefallene Szene: vorherigen Clip verlängern
+            if segs:
+                p, st, ln = segs[-1]
+                segs[-1] = (p, st, round(ln + sc.length, 3))
+                continue
+            clip, kind = next(r[0] for r in results if r[0] is not None), "reused"
+        segs.append((clip, 0.0, round(sc.length, 3)))
+        info["scenes"].append({"start": round(sc.start, 2), "end": round(sc.end, 2), "type": kind,
+                               "prompt": sc.prompt, "motion": sc.motion, **({"error": err[:200]} if err else {})})
+    info["video_clips"] = sum(1 for x in info["scenes"] if x["type"] == "video")
+    return segs, info
