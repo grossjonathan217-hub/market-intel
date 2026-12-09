@@ -125,7 +125,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   `hoch`). Er berechnet sich aus CPU-Last, Warteschlange und
   Google-Überlastung (429/5xx in den letzten 3 Minuten). Ist er nicht `ok`,
   zeigt die App oben einen orangen Hinweis.
-- **Vorrang für den Besitzer:** Nutzerkonten teilen sich 2 KI-Plätze
+- **Vorrang für den Besitzer:** Nutzerkonten teilen sich 3 KI-Plätze
   (`load.GuestGate`). Der Besitzer muss nie auf einen Platz warten.
 - **Nichts geht verloren:** Ist 20 Sekunden lang kein Platz frei (oder die
   Warteschlange voll, auch beim Besitzer), wird die Nachricht angenommen und im

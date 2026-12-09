@@ -11,7 +11,7 @@ import asyncio
 import os
 import time
 
-GUEST_SLOTS = 2          # gleichzeitige KI-Anfragen aller Nutzerkonten zusammen
+GUEST_SLOTS = 3          # gleichzeitige KI-Anfragen aller Nutzerkonten zusammen
 WAIT_INLINE = 20         # so lange wartet die App direkt auf einen Platz, danach geht's im Hintergrund weiter
 AI_BUSY_WINDOW = 180     # Sekunden nach einer Google-Überlastung gilt der Server als ausgelastet
 
