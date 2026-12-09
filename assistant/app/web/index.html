@@ -579,7 +579,7 @@ function show(v, from){
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
   $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen",account:"Konto",admin:"Administrator"}[v]||"";
-  $("#hbrand").classList.toggle("hidden", v==="more" || v==="account" || v==="admin");
+  $("#hbrand").classList.remove("hidden");
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#quota").classList.toggle("hidden", v!=="chat" || !myQuota);
   $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
