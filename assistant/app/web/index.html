@@ -254,8 +254,8 @@ a.cell{text-decoration:none;color:inherit}
     <button type="button" class="admin-banner" id="admin-banner" onclick="authStep('admin')"><i data-g="🛡️"></i> Als Admin anmelden</button>
     <div class="hero">
       <img src="/app/ypa-180.png" alt="YPA">
-      <div class="muted" id="auth-sub" style="margin-top:16px">Dein persönlicher, privater Assistent.</div>
-      <h2 style="margin:2px 0 4px;font-size:34px;letter-spacing:1px">YPA</h2>
+      <h2 style="margin:16px 0 4px;font-size:34px;letter-spacing:1px">YPA</h2>
+      <div class="muted" id="auth-sub">Dein persönlicher, privater Assistent.</div>
     </div>
     <!-- Start: beim ersten Öffnen -->
     <div id="auth-start">
@@ -291,7 +291,7 @@ a.cell{text-decoration:none;color:inherit}
       <div class="group">
         <div class="cell"><input class="field2" id="rg-name" autocomplete="given-name" placeholder="Vorname" maxlength="60"></div>
         <div class="cell"><input class="field2" id="rg-email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse"></div>
-        <div class="cell"><input class="field2" id="rg-pw" type="password" autocomplete="new-password" placeholder="Passwort (mind. 8 Zeichen, Buchstaben + Zahlen)"></div>
+        <div class="cell"><input class="field2" id="rg-pw" type="password" autocomplete="new-password" placeholder="Passwort (mind. 8 Zeichen + Zahl)"></div>
         <div class="cell" id="rg-invite-cell"><input class="field2" id="rg-invite" autocapitalize="characters" autocomplete="off" placeholder="Einladungscode (optional)"></div>
       </div>
       <p class="foot" id="rg-approval" style="padding-top:0">Ohne Einladungscode bestätigt der Admin dein Konto – meist geht das schnell.</p>
