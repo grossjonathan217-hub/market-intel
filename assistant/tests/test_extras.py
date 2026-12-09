@@ -282,3 +282,39 @@ def test_admin_services_connect_in_app(svc, settings, monkeypatch):
     assert g.get("/app/api/admin/services").status_code in (400, 403)
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     assert not gsvc.calendar.configured and gsvc.settings.home_stop == "" and gsvc.settings.school_stop == ""
+
+
+def test_inbox_view_and_marking_important(svc, settings, monkeypatch):
+    from app.integrations.gmail import Gmail
+    owner, _ = _owner(svc, settings)
+    g = _reg(owner, "ib@example.org", "Ida", "1990-05-01", "beruf")
+    gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
+    gsvc.gmail = Gmail("ida@example.org", "app-pw")
+    calls = []
+
+    async def inbox(self, limit=40):
+        calls.append(1)
+        return [{"uid": "3", "from": "Bank <b@example.org>", "subject": "Rechnung", "date": "", "seen": False},
+                {"uid": "2", "from": "Shop", "subject": "Versand", "date": "", "seen": True}]
+
+    async def read(self, uid):
+        return {"uid": uid, "from": "Shop", "subject": "Versand", "date": "", "text": "Paket kommt morgen"}
+    monkeypatch.setattr(Gmail, "inbox", inbox)
+    monkeypatch.setattr(Gmail, "read", read)
+    gsvc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": [
+        {"uid": "3", "from": "Bank", "subject": "Rechnung", "kurz": "Zahlung"}]})
+    box = g.get("/app/api/mails/inbox").json()["mails"]
+    assert [(m["uid"], m["important"], m["from"]) for m in box] == [("3", True, "Bank"), ("2", False, "Shop")]
+    g.get("/app/api/mails/inbox")
+    assert len(calls) == 1                                                     # 2 Minuten gemerkt
+    assert g.get("/app/api/mails/read", params={"uid": "2"}).json()["text"] == "Paket kommt morgen"
+    # Selbst als wichtig markieren -> steht auf „Heute“
+    assert g.post("/app/api/mails/pin", json={"uid": "2", "on": True, "from": "Shop", "subject": "Versand"}).json()["ok"]
+    assert [m["uid"] for m in g.get("/app/api/today").json()["mails"]["list"]] == ["3", "2"]
+    # KI-Vorschlag abwählen -> verschwindet von „Heute“
+    g.post("/app/api/mails/pin", json={"uid": "3", "on": False})
+    assert [m["uid"] for m in g.get("/app/api/today").json()["mails"]["list"]] == ["2"]
+    # Abhaken einer selbst markierten Mail nimmt die Markierung weg
+    g.post("/app/api/mails/done", json={"uid": "2"})
+    assert g.get("/app/api/today").json()["mails"]["list"] == []
+    assert g.get("/app/api/mails/read", params={"uid": "x;1"}).status_code == 400

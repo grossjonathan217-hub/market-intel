@@ -97,6 +97,13 @@ button.cell:active{background:var(--card2)}
 .pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--card2);color:var(--muted);white-space:nowrap}
 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .tabs button,.hbtn{position:relative}
+.promo-b .promo-price{font-size:13px;font-weight:700;white-space:nowrap;padding:3px 9px;border-radius:99px;color:#fff;margin-right:2px}
+.prem-b{background:linear-gradient(100deg,color-mix(in srgb,#2f8bff 22%,var(--card)),var(--card) 70%)!important}.prem-b .promo-price{background:linear-gradient(90deg,#2f8bff,#7a5cff)}
+.pro-b{background:linear-gradient(100deg,color-mix(in srgb,#14b8a6 22%,var(--card)),var(--card) 70%)!important}.pro-b .promo-price{background:linear-gradient(90deg,#14b8a6,#0ea5e9)}
+.mail-in .star{background:none;border:0;font-size:22px;line-height:1;color:var(--muted);padding:0 4px;flex:none}.mail-in .star.on{color:#ffcc00}
+.mail-in .mail-open{background:none;border:0;padding:0;text-align:left;color:inherit;min-width:0}.mail-in .mf,.mail-in .ms{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-in .mf{font-weight:500}.mail-in.unseen .mf{font-weight:800}.mail-in.unseen .ms{color:var(--text)}
+.mail-body{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45;max-height:55vh;overflow:auto;margin:10px 0}
 .ubadge{position:absolute;top:2px;left:calc(50% + 4px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
 .hbtn .ubadge{top:-4px;left:auto;right:-6px;min-width:10px;height:10px;padding:0;border-radius:50%}
 .cell .ubadge.in{position:static;display:inline-block;margin:0 2px 0 6px;box-shadow:none;flex:none}
@@ -424,6 +431,15 @@ const GLYPH = {"💳": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\
 GLYPH["🤖"] = '<circle cx="11" cy="13" r="2.6"/><path d="M18 13a7 7 0 1 1-3.1-5.8"/><path d="M19 2.8l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>';
 GLYPH["💬"] = '<path d="M20 11.5c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 19.5l1.3-3.6C4.5 14.6 4 13.1 4 11.5c0-4 3.6-7 8-7s8 3 8 7Z"/><path d="M12 8.2l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>';
 const SPARK = new Set(["💎","💬","🧠","🤖","🗣️","⏰","🙋","🌱","🎨","🎉","🌙","💡","ok"].map(k=>k.replace(/\uFE0F/g,"")));
+Object.assign(GLYPH, {
+  "☀️": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  "👀": '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  "🔁": '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  "🚌": '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+  "🗓️": GLYPH["📅"],
+});
+/* Farben der automatischen Chats (gleiche Optik wie die Symbole überall in der App) */
+const TOPIC_COLOR = {"☀️":"orange","🗓️":"red","✅":"green","📅":"red","📈":"teal","👀":"purple","🧠":"pink","📚":"yellow","💳":"indigo","🛠️":"gray","🔔":"blue","📱":"pink","💡":"yellow","🚌":"green","🔁":"purple"};
 const GLYPH_COLOR = {"⏰":"orange","📱":"pink","🗣️":"purple","🌤️":"teal","📅":"red","✉️":"indigo","🏫":"blue","📲":"blue","🔕":"indigo","🏠":"green","🚪":"orange","📝":"yellow","💡":"yellow"};
 const _gk = (t) => (t||"").replace(/\uFE0F/g, "");
 const _GL = Object.fromEntries(Object.entries(GLYPH).map(([k,v])=>[_gk(k), [k,v]]));
@@ -691,8 +707,9 @@ async function renderToday(d, td){
     else if (M.pending) h += `<div class="cell muted small">Postfach wird gerade sortiert …</div>`;
     else if (M.error) h += `<div class="cell muted small"><i data-g="⚠️"></i> Postfach gerade nicht erreichbar – ich versuche es gleich nochmal.</div>`;
     else h += `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`;
+    if (!M.setup) h += `<button class="cell ic" onclick="inboxSheet()"><span class="badge b-indigo">📬</span><div class="grow">Postfach<div class="small muted">Alle Mails ansehen und als wichtig markieren</div></div><span class="chev">›</span></button>`;
     h += `</div>`;
-    if (!M.setup) h += `<p class="foot">Nur ungelesene, die wirklich wichtig sind. Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
+    if (!M.setup) h += `<p class="foot">Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
   }
   for (const day of d.days){
     let range = "";
@@ -743,6 +760,35 @@ window.adminSvc = (k) => {
 };
 window.adminSvcOff = async (k) => { if (!confirm("Diesen Dienst in der App trennen? Danach gilt wieder die Einstellung vom Server (falls vorhanden).")) return;
   try { await post("/app/api/admin/services", {key: k, off: true}); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); toast("Getrennt"); setupCache = null; loadSetup(); } catch(e){ toast(e.message); } };
+/* Postfach: alle Mails (nur Kopfzeilen), Stern = wichtig -> erscheint auf „Heute“ */
+const mailWhen = (iso) => { if (!iso) return ""; const d = new Date(iso), t = new Date();
+  return d.toDateString() === t.toDateString() ? d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString("de-DE",{day:"numeric",month:"short"}); };
+window.inboxSheet = async (fresh) => {
+  let bg = document.querySelector(".sheet-bg.inbox");
+  if (!bg){ sheet("Postfach", `<div data-inbox><div class="group"><div class="cell muted">Lade dein Postfach …</div></div></div>`, async () => { loadToday(); }, "Fertig");
+    bg = [...document.querySelectorAll(".sheet-bg")].pop(); bg.classList.add("inbox"); }
+  const box = bg.querySelector("[data-inbox]");
+  let r; try { r = await api("/app/api/mails/inbox" + (fresh ? "?fresh=1" : "")); }
+  catch(e){ box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> ${esc(e.message)}</div>`; return; }
+  window._inbox = r.mails;
+  box.innerHTML = `<p class="foot" style="margin-top:0">Tippe auf den Stern, um eine Mail als <b>wichtig</b> zu markieren – sie erscheint dann auf „Heute“. Nicht markierte Mails stehen nur hier.</p>
+    <div class="group">${r.mails.length ? r.mails.map((m, i) => `<div class="cell ic mail-in${m.seen ? "" : " unseen"}"><button type="button" class="star${m.important ? " on" : ""}" aria-label="Wichtig" onclick="mailPin(${i},this)">${m.important ? "★" : "☆"}</button><button type="button" class="grow mail-open" onclick="mailOpen(${i})"><div class="row between"><b class="mf">${esc(m.from)}</b><span class="small muted">${esc(mailWhen(m.date))}</span></div><div class="small ms">${esc(m.subject || "(ohne Betreff)")}</div></button></div>`).join("") : `<div class="cell muted">Dein Posteingang ist leer.</div>`}</div>
+    <button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="inboxSheet(1)">Aktualisieren</button>`;
+};
+window.mailPin = async (i, btn) => { const m = window._inbox[i], on = !btn.classList.contains("on");
+  btn.classList.toggle("on", on); btn.textContent = on ? "★" : "☆";
+  try { await post("/app/api/mails/pin", {uid: m.uid, on, from: m.from, subject: m.subject}); m.important = on; toast(on ? "Als wichtig markiert – steht jetzt auf „Heute“" : "Nicht mehr wichtig"); }
+  catch(e){ btn.classList.toggle("on", !on); btn.textContent = on ? "☆" : "★"; toast(e.message); } };
+window.mailOpen = async (i) => { const m = window._inbox[i];
+  sheet(esc((m.subject || "(ohne Betreff)").slice(0, 40)), `<div data-mail><div class="group"><div class="cell muted">Lade …</div></div></div>`, async () => {}, "Fertig");
+  const bg = [...document.querySelectorAll(".sheet-bg")].pop(), box = bg.querySelector("[data-mail]");
+  try { const d = await api("/app/api/mails/read?uid=" + encodeURIComponent(m.uid));
+    box.innerHTML = `<div class="group"><div class="cell"><div class="grow"><b>${esc(d.from)}</b><div class="small muted">${esc(d.date ? new Date(d.date).toLocaleString("de-DE") : "")}</div></div></div></div>
+      <div class="card mail-body">${esc(d.text || "(kein Text)")}</div>
+      <button type="button" class="btn full${m.important ? " sec" : ""}" data-pin>${m.important ? "Nicht mehr wichtig" : "★ Als wichtig markieren"}</button>`;
+    box.querySelector("[data-pin]").onclick = async () => { const on = !m.important;
+      try { await post("/app/api/mails/pin", {uid: m.uid, on, from: m.from, subject: m.subject}); m.important = on; bg.remove(); toast(on ? "Als wichtig markiert ✓" : "Nicht mehr wichtig"); inboxSheet(); } catch(e){ toast(e.message); } };
+  } catch(e){ box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> ${esc(e.message)}</div>`; } };
 window.adminMail = () => {
   sheet("E-Mail verbinden", `<ol class="small" style="padding-left:20px;line-height:1.5"><li>Im Google-Konto die <b>2-Schritt-Bestätigung</b> einschalten.</li><li>Auf <b>myaccount.google.com/apppasswords</b> ein <b>App-Passwort</b> erstellen (Name z. B. „YPA“).</li><li>Gmail-Adresse und das 16-stellige App-Passwort hier eintragen.</li></ol>
     <div class="group"><div class="cell"><input class="field2" name="user" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gmail-Adresse"></div>
@@ -1531,11 +1577,14 @@ async function loadHistory(){
   for (const c of r.chats){ const k = dayName(new Date(c.ts).toISOString().slice(0,10)); (groups[k] = groups[k] || []).push(c); }
   for (const [k, cs] of Object.entries(groups)){
     h += `<div class="sec">${esc(k)}</div><div class="group">`;
-    for (const c of cs) h += swipe(`<button class="cell chat-row${c.unread ? " unread" : ""}" onclick="openChat(${c.id})"><div class="grow" style="min-width:0"><div class="ct" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.id === r.current ? `<span class="pill" style="background:var(--accent);color:#fff;margin-right:6px">aktuell</span>` : ""}${c.auto ? `<span class="pill" style="margin-right:6px">auto</span>` : ""}${esc(c.title)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.last)}</div></div>${c.unread ? `<span class="ubadge in">${c.unread}</span>` : ""}<span class="val small">${new Date(c.ts).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span><span class="chev">›</span></button>`, `delChatId(${c.id},this)`);
+    for (const c of cs){
+      const m = c.auto && c.title.match(/^(\S+)\s+(.*)$/), ico = m ? m[1] : "💬", name = m ? m[2] : c.title;
+      const last = String(c.last || "").replace(/^[^\p{L}\p{N}„"(]+/u, "").replace(/[*_]/g, "");
+      h += swipe(`<button class="cell ic chat-row${c.unread ? " unread" : ""}" onclick="openChat(${c.id})"><span class="badge b-${c.auto ? (TOPIC_COLOR[ico] || TOPIC_COLOR[ico + "\uFE0F"] || "blue") : "blue"}">${ico}</span><div class="grow" style="min-width:0"><div class="ct" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.id === r.current ? `<span class="pill" style="background:var(--accent);color:#fff;margin-right:6px">aktuell</span>` : ""}${esc(name)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last)}</div></div>${c.unread ? `<span class="ubadge in">${c.unread}</span>` : ""}<span class="val small">${new Date(c.ts).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span><span class="chev">›</span></button>`, `delChatId(${c.id},this)`); }
     h += `</div>`;
   }
   setUnread(r.chats.reduce((a, c) => a + (c.id === r.current ? 0 : (c.unread || 0)), 0));
-  h += `<p class="foot">Chats mit „auto“ legt dein Assistent selbst an – z. B. für Tagesupdate, Erinnerungen oder deine Routinen. Ein roter Punkt heißt: dort gibt es etwas Neues.</p><p class="foot">Tippen öffnet den Chat, dort schreibst du einfach weiter. Zum Löschen nach links wischen. Gelöschte Chats sind endgültig weg – was dein Assistent über dich gelernt hat, deine To-dos, Termine und Notizen bleiben.</p>`;
+  h += `<p class="foot">Chats mit eigenem Symbol legt dein Assistent selbst an – z. B. für Tagesupdate, Erinnerungen oder deine Routinen. Ein roter Punkt heißt: dort gibt es etwas Neues.</p><p class="foot">Tippen öffnet den Chat, dort schreibst du einfach weiter. Zum Löschen nach links wischen. Gelöschte Chats sind endgültig weg – was dein Assistent über dich gelernt hat, deine To-dos, Termine und Notizen bleiben.</p>`;
   el.innerHTML = h;
   window.scrollTo(0,0);
 }
@@ -1958,17 +2007,13 @@ async function renderMore(){
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
     if (P.active) h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.trial?"Premium-Test läuft":"Premium aktiv"}</b><div class="small muted">${P.trial?`Noch bis ${dl(P.until)} kostenlos · danach ${PREMIUM_PRICE}`:`Gültig bis ${dl(P.until)} · kein Tageslimit`}</div></div><span class="chev">›</span></button></div>`;
-    else h += `<div class="prem-promo" onclick="premiumSheet()"><span class="ribbon">${P.trial_used?"Premium":"7 Tage gratis"}</span>
-      <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow"><div class="pp-title">Hol dir Premium</div><div class="pp-sub">Mehr aus deinem Assistenten herausholen</div></div></div>
-      <ul class="prem-list"><li><b>Kein Tageslimit</b> – statt ${me.limit?me.limit.limit:150} Nachrichten pro Tag</li><li><b>Alle Funktionen</b> – nichts ausgeblendet</li><li><b>Volle Leistung, nie gedrosselt</b></li></ul>
-      <button type="button" class="btn full pp-btn">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Premium abonnieren":TRIAL_TXT}</button>
-      <div class="pp-price">danach ${PREMIUM_PRICE}${P.trial_used?"":" · ohne Bestellung keine Abbuchung"}</div></div>`; }
+    else h += `<div class="group promo-group" style="margin-top:22px">${(() => { const R = me.pro || {};
+        // Kompakte Banner statt großer Karten: erst Pro (falls es für das Modul eins gibt), dann Premium
+        const pro = !R.active && R.available ? `<button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button>` : "";
+        return pro + `<button class="cell ic promo-b prem-b" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium</b><div class="small muted">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Alles drin, kein Tageslimit":"Alles drin · 7 Tage gratis testen"}</div></div><span class="promo-price">${PREMIUM_PRICE}</span><span class="chev">›</span></button>`; })()}</div>`; }
   if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {};
     if (R.active) h += `<div class="group" style="margin-top:12px"><button class="cell ic prem-bar pro-bar" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)} aktiv</b><div class="small muted">Gültig bis ${esc(dateDE(R.until,{day:"numeric",month:"long"}))} · kein Tageslimit</div></div><span class="chev">›</span></button></div>`;
-    else if (R.available && !(P.active && !P.trial)) h += `<div class="pro-promo" onclick="proSheet()"><span class="ribbon pro-rib">Neu</span>
-      <div class="row" style="gap:12px;align-items:center"><span class="badge b-teal spark">🚀</span><div class="grow"><div class="pp-title">${esc(R.name)}</div><div class="pp-sub">Dein Modul – nur stärker. Für ${PRO_PRICE}.</div></div></div>
-      <ul class="prem-list">${proItems(R).map(x => `<li>${x}</li>`).join("")}</ul>
-      <button type="button" class="btn full pro-btn">${esc(R.name)} holen · ${PRO_PRICE}</button></div>`; }
+    else if (R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>

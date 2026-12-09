@@ -697,6 +697,8 @@ def years_old(birth: str, today: date) -> int:
     return today.year - b.year - ((today.month, today.day) < (b.month, b.day))
 
 
+MAIL_PIN_KEY = "mail_pinned"   # selbst als wichtig markierte Mails {uid: {from, subject, date}}
+_inbox_cache: dict[str, tuple[float, list]] = {}  # Postfach-Liste kurz merken (schont Gmail und Server)
 MAIL_DONE_KEY = "mail_done"   # abgehakte wichtige Mails (UIDs) je Tresor
 BDAY_KEY = "birthday_greeted"  # Jahr, in dem schon gratuliert wurde
 
@@ -1804,7 +1806,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         mails = important_mails(svc)
         if mails is not None:
             done = set(svc.store.get(MAIL_DONE_KEY) or [])
-            out["mails"] = {"list": [m for m in mails["list"] if m["uid"] not in done], "pending": mails["pending"],
+            pins = svc.store.get(MAIL_PIN_KEY) or {}
+            seen_uids = {m["uid"] for m in mails["list"]}
+            lst = mails["list"] + [{"uid": u, "from": p.get("from", ""), "subject": p.get("subject", ""),
+                                    "kurz": "", "pinned": True} for u, p in pins.items() if u not in seen_uids]
+            out["mails"] = {"list": [m for m in lst if m["uid"] not in done], "pending": mails["pending"] and not pins,
                             "error": mails["error"], "account": svc.gmail.user}
         else:
             out["mails"] = {"setup": True, "list": []}  # noch kein Postfach verbunden: Hinweis auf „Heute“
@@ -1912,8 +1918,75 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         uid_ = str((await request.json()).get("uid") or "")[:40]
         cur = {m["uid"] for m in (svc.store.get("mail_important") or {}).get("list", [])}
         done = [u for u in (svc.store.get(MAIL_DONE_KEY) or []) if u in cur]  # nur aktuelle merken
-        if uid_ and uid_ not in done:
+        pins = svc.store.get(MAIL_PIN_KEY) or {}
+        if pins.pop(uid_, None) is not None:  # selbst markierte: Abhaken nimmt sie wieder raus
+            svc.store.set(MAIL_PIN_KEY, pins)
+        elif uid_ and uid_ not in done:
             done.append(uid_)
+        svc.store.set(MAIL_DONE_KEY, done)
+        return {"ok": True}
+
+    @app.get("/app/api/mails/inbox")
+    async def mail_inbox(request: Request, fresh: int = 0):
+        """Das ganze Postfach (neueste 40, nur Kopfzeilen) – zum Durchsehen und als wichtig Markieren."""
+        _, svc, _ = ctx(request)
+        if not svc.gmail.configured:
+            raise HTTPException(400, "Noch kein Postfach verbunden.")
+        import time as _t
+        key = svc.settings.data_dir
+        hit = _inbox_cache.get(key)
+        if hit and not fresh and _t.monotonic() - hit[0] < 120:
+            items = hit[1]
+        else:
+            try:
+                items = await asyncio.wait_for(svc.gmail.inbox(40), 40)
+            except Exception:  # noqa: BLE001
+                log.info("Postfach nicht abrufbar", exc_info=True)
+                raise HTTPException(502, "Postfach gerade nicht erreichbar – bitte gleich nochmal.") from None
+            _inbox_cache[key] = (_t.monotonic(), items)
+            while len(_inbox_cache) > 200:
+                _inbox_cache.pop(next(iter(_inbox_cache)))
+        ai = {m["uid"] for m in (svc.store.get("mail_important") or {}).get("list", [])}
+        pins, done = svc.store.get(MAIL_PIN_KEY) or {}, set(svc.store.get(MAIL_DONE_KEY) or [])
+        clean = lambda f: re.sub(r"\s*<[^>]+>", "", f).strip('" ') or f  # noqa: E731
+        return {"account": svc.gmail.user, "mails": [
+            {**m, "from": clean(m["from"]), "important": (m["uid"] in ai and m["uid"] not in done) or m["uid"] in pins,
+             "pinned": m["uid"] in pins} for m in items]}
+
+    @app.get("/app/api/mails/read")
+    async def mail_read(request: Request, uid: str):
+        """Eine Mail lesen (im Postfach wird sie dabei NICHT als gelesen markiert)."""
+        _, svc, _ = ctx(request)
+        if not svc.gmail.configured or not re.fullmatch(r"\d{1,12}", uid):
+            raise HTTPException(400, "Unbekannte Mail")
+        try:
+            m = await asyncio.wait_for(svc.gmail.read(uid), 40)
+        except Exception:  # noqa: BLE001
+            raise HTTPException(502, "Postfach gerade nicht erreichbar – bitte gleich nochmal.") from None
+        if not m:
+            raise HTTPException(404, "Diese Mail gibt es nicht mehr.")
+        return {"uid": uid, "from": m["from"], "subject": m["subject"], "date": m["date"], "text": m["text"]}
+
+    @app.post("/app/api/mails/pin")
+    async def mail_pin(request: Request):
+        """Mail selbst als wichtig markieren (erscheint dann auf „Heute“) – oder die Markierung entfernen."""
+        _, svc, _ = ctx(request)
+        d = await request.json()
+        uid_ = str(d.get("uid") or "")
+        if not re.fullmatch(r"\d{1,12}", uid_):
+            raise HTTPException(400, "Unbekannte Mail")
+        pins = svc.store.get(MAIL_PIN_KEY) or {}
+        done = [u for u in (svc.store.get(MAIL_DONE_KEY) or []) if u != uid_]
+        if d.get("on"):
+            pins[uid_] = {"from": str(d.get("from") or "")[:120], "subject": str(d.get("subject") or "")[:200],
+                          "at": svc.now().isoformat(timespec="minutes")}
+            while len(pins) > 100:
+                pins.pop(next(iter(pins)))
+        else:
+            pins.pop(uid_, None)
+            if uid_ in {m["uid"] for m in (svc.store.get("mail_important") or {}).get("list", [])}:
+                done.append(uid_)  # von der KI als wichtig erkannt, aber für dich nicht -> ausblenden
+        svc.store.set(MAIL_PIN_KEY, pins)
         svc.store.set(MAIL_DONE_KEY, done)
         return {"ok": True}
 

@@ -79,6 +79,37 @@ class Gmail:
                     out.append(summarize_message(msg_data[0][1], uid.decode(), body_limit))
             return out
 
+    def _headers(self, limit: int) -> list[dict]:
+        """Nur Kopfzeilen (Absender, Betreff, Datum, gelesen?) der neuesten Mails – eine einzige, kleine Abfrage."""
+        with imaplib.IMAP4_SSL(IMAP_HOST) as imap:
+            imap.login(self.user, self.password)
+            imap.select("INBOX", readonly=True)
+            typ, data = imap.uid("SEARCH", "ALL")
+            uids = data[0].split()[-limit:] if typ == "OK" and data and data[0] else []
+            if not uids:
+                return []
+            typ, resp = imap.uid("FETCH", b",".join(uids), "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+            out = []
+            for item in resp or []:
+                if not isinstance(item, tuple):
+                    continue
+                meta = item[0].decode(errors="replace")
+                m = re.search(r"UID (\d+)", meta)
+                if not m:
+                    continue
+                msg = email.message_from_bytes(item[1])
+                try:
+                    date = parsedate_to_datetime(msg.get("Date")).isoformat()
+                except Exception:  # noqa: BLE001
+                    date = ""
+                out.append({"uid": m.group(1), "from": _dec(msg.get("From")), "subject": _dec(msg.get("Subject")),
+                            "date": date, "seen": "\\Seen" in meta})
+            out.sort(key=lambda x: int(x["uid"]), reverse=True)
+            return out
+
+    async def inbox(self, limit: int = 40) -> list[dict]:
+        return await asyncio.to_thread(self._headers, limit)
+
     async def unread(self, limit: int = 10) -> list[dict]:
         return await asyncio.to_thread(self._fetch, ["UNSEEN"], None, limit, 300)
 

@@ -146,31 +146,40 @@ TOPICS = {  # automatisch angelegte Chats (Schlüssel -> Name in der App)
 
 
 # Einmaliges Umsortieren alter Bot-Nachrichten (vor den Themen-Chats lag alles in einem Chat).
-# Reihenfolge zählt: das Erste, was passt, gewinnt.
-_SORT_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("todos", ("*Erinnerung:*", "*Noch offen:*", "⏰ *", "✨ *")),
-    ("tagesupdate", ("☀️ *Guten Morgen", "🌙 *Abendcheck", "Guten Morgen!")),
-    ("planung", ("🗓️ *Deine Woche",)),
+# Zuerst zählt, WOMIT die Nachricht beginnt (sicher), erst dann Stichworte im Text.
+_SORT_START: list[tuple[str, tuple[str, ...]]] = [
+    ("todos", ("⏰ *Erinnerung", "🔁 *Erinnerung", "⏰ *Noch offen", "✨ *")),
+    ("termine", ("⏰ In ", "🏫", "💬 Und, wie lief", "💪 Wie war", "📅")),
+    ("tagesupdate", ("☀️", "🌙")),
+    ("planung", ("🗓️",)),
     ("auftraege", ("✅ *Hintergrundauftrag",)),
-    ("beobachtet", ("🔔 *Es ist so weit", "🔔 *Seite hat sich", "💸 *Preisalarm")),
-    ("boerse", ("📈", "📉", "Börse", "DAX", "Kursalarm", "Marktbericht")),
-    ("termine", ("⏰ In ", "🏫 *Stundenplan-Änderung", "💬 Und, wie lief", "💪 Wie war")),
+    ("beobachtet", ("🔔 *Es ist so weit", "🔔 *Seite hat sich", "💸")),
+    ("boerse", ("📈", "📉")),
     ("unterwegs", ("🚌", "🚆", "🚪")),
-    ("lernen", ("📇", "📚", "Karteikarten", "Vokabel")),
-    ("bildschirm", ("📱 Du bist schon",)),
-    ("licht", ("💡", "🎉 Fokus-Session", "☕ Pause!", "▶️ Weiter geht")),
-    ("konto", ("💎", "🧾", "🚀", "↩️ *Widerruf", "Zahlungsmittel", "Abbuchung", "abgebucht", "Premium-Test",
-               "Kündigung")),
-    ("system", ("⚠️ *Selbsttest", "🧩 *Einrichtung", "🛠️", "Fehlerbericht", "*Fehler*")),
+    ("lernen", ("📇", "📚")),
+    ("bildschirm", ("📱",)),
+    ("licht", ("💡", "🎉 Fokus-Session", "☕ Pause", "▶️ Weiter geht", "🍅")),
+    ("konto", ("💎", "🧾", "🚀", "↩️", "💳")),
+    ("system", ("⚠️ *Selbsttest", "🧩", "🛠️", "🐞")),
+]
+_SORT_WORDS: list[tuple[str, tuple[str, ...]]] = [
+    ("konto", ("PREMIUM", "Premium", "Zahlungsmittel", "Abbuchung", "abgebucht", "Kündigung")),
+    ("boerse", ("Börse", "DAX", "Kursalarm", "Marktbericht", "Nasdaq", "S&P")),
+    ("todos", ("*Erinnerung:*", "*Noch offen:*")),
+    ("lernen", ("Karteikarten", "Vokabel")),
+    ("system", ("Fehlerbericht", "*Fehler*")),
 ]
 
 
 def sort_key_for(text: str) -> str:
-    t = text or ""
-    if t.startswith("🔁 ") and "*Erinnerung:*" not in t[:40]:
+    t = (text or "").lstrip()
+    if t.startswith("🔁 ") and "*Erinnerung" not in t[:40]:
         return "routinen"
-    for key, needles in _SORT_RULES:
-        if any(n in t for n in needles):
+    for key, starts in _SORT_START:
+        if t.startswith(starts):
+            return key
+    for key, words in _SORT_WORDS:
+        if any(w in t for w in words):
             return key
     return "mitteilungen"
 
@@ -283,9 +292,10 @@ class Store:
         verschieben. Von sich aus = keine eigene Frage in den {gap_min} Minuten davor im selben Chat.
         Antworten auf Fragen, die Begrüßung und alles vom Nutzer bleiben, wo sie sind."""
         if self.get("topics_sorted"):
-            return 0
+            return self.resort_topics()
         if not self._max_id():  # neues Konto: nichts zu tun
             self.set("topics_sorted", 1)
+            self.set("topics_sorted_v", 2)
             return 0
         self._read_map_init()  # Altes gilt als gelesen – nichts leuchtet nach dem Umsortieren rot
         from datetime import timedelta
@@ -326,6 +336,36 @@ class Store:
                 n += self._exec_count(f"UPDATE messages SET chat = ? WHERE id IN ({','.join('?' * len(part))})",
                                       (cid, *part))
         self.set("topics_sorted", self._max_id() or 1)
+        self.set("topics_sorted_v", 2)  # schon mit den aktuellen Regeln sortiert
+        return n
+
+    def resort_topics(self) -> int:
+        """Einmal nachsortieren: früher einsortierte Nachrichten mit den genaueren Regeln prüfen
+        (nur, was beim ersten Umsortieren verschoben wurde – nichts, was danach gezielt dort ankam)."""
+        if int(self.get("topics_sorted_v", 0) or 0) >= 2:
+            return 0
+        upto = int(self.get("topics_sorted", 0) or 0)
+        meta = self.get("chat_meta") or {}
+        by_key = {m.get("topic"): int(c) for c, m in meta.items()}
+        n = 0
+        if upto > 1:
+            auto = {int(c): m.get("topic") for c, m in meta.items()
+                    if m.get("topic") in TOPICS or m.get("topic") in TOPICS_EXTRA}
+            moves: dict[str, list[int]] = {}
+            for r in self._exec("SELECT id, text, chat FROM messages WHERE role = 'model' AND id <= ?", (upto,)):
+                cur_key = auto.get(r["chat"])
+                if cur_key is None:
+                    continue
+                key = sort_key_for(r["text"])
+                if key != cur_key:
+                    moves.setdefault(key, []).append(r["id"])
+            for key, ids in moves.items():
+                cid = by_key.get(key) or self.topic_chat(key, TOPICS.get(key) or TOPICS_EXTRA.get(key, key))
+                for i in range(0, len(ids), 500):
+                    part = ids[i:i + 500]
+                    n += self._exec_count(f"UPDATE messages SET chat = ? WHERE id IN ({','.join('?' * len(part))})",
+                                          (cid, *part))
+        self.set("topics_sorted_v", 2)
         return n
 
     def _exec_count(self, sql: str, args: tuple) -> int:

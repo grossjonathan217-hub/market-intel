@@ -144,3 +144,18 @@ def test_old_messages_are_sorted_once():
     assert chats["🔔 Mitteilungen"]["n"] == 1
     assert s.unread() == {}                                             # Altes leuchtet nicht rot
     assert s.sort_old_into_topics() == 0                                # nur einmal
+
+
+def test_resort_fixes_old_misfiles():
+    s = Store(":memory:")
+    s.add_message("user", "hi")
+    with topic_for("licht"):   # so war es beim ersten Umsortieren passiert
+        s.add_message("model", "💎 *PREMIUM – bitte innerhalb von 24 h* … Licht 💡 inklusive")
+        s.add_message("model", "💡 Licht aus um 23 Uhr")
+    s.set("topics_sorted", s._max_id())
+    with topic_for("licht"):   # kam nach dem Umsortieren gezielt dort an – bleibt
+        s.add_message("model", "💎 nicht verschieben")
+    assert s.sort_old_into_topics() == 1
+    chats = {c["title"]: c for c in s.chats()}
+    assert chats["💳 Konto & Abo"]["n"] == 1 and chats["💡 Licht"]["n"] == 2
+    assert s.sort_old_into_topics() == 0
