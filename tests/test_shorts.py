@@ -205,13 +205,15 @@ def test_each_person_gets_own_voice_matching_gender():
     assert len(set(two.values())) <= 3 and two["erzaehler"] not in (two["Lena"], two["Herr Brandt"])
 
 
-def test_captions_show_only_spoken_words_and_speaker_colour():
+def test_captions_show_only_spoken_words_in_one_style():
     ws = [tts.Word("Eins", 0, .4), tts.Word("zwei", .5, .9), tts.Word("drei.", 1, 1.4),
           tts.Word("Nein!", 1.6, 2.0, "Lena")]
     ass = subtitles.build_ass(ws, "T", 2.5, {**CFG["video"], "caption_mode": "build"}, ["erzaehler", "Lena"])
     lines = [x.split(",,", 2)[-1] for x in ass.splitlines() if x.startswith("Dialogue: 0")]
     assert "ZWEI" not in lines[0] and "DREI" not in lines[1] and "DREI" in lines[2]
-    assert "&H00FFD27A" in lines[3]  # andere Farbe für Lena
+    assert "&H00FFFFFF" in lines[3] and lines[3].count("&H0000E5FF") == 1  # gleicher Textstil auch für Lena
+    colored = subtitles.build_ass(ws, "T", 2.5, {**CFG["video"], "speaker_colors": ["&H00FFD27A"]}, ["erzaehler", "Lena"])
+    assert "&H00FFD27A" in colored  # nur wenn ausdrücklich eingestellt
     starts = [x.split(",")[1] for x in ass.splitlines() if x.startswith("Dialogue: 0")]
     assert starts[-1] == "0:00:01.60"  # Text erst, wenn gesprochen wird
 

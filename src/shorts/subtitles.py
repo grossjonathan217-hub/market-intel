@@ -37,14 +37,15 @@ def group_words(words: list[Word], max_words: int = 3, max_chars: int = 18) -> l
 def build_ass(words: list[Word], title: str, duration: float, vcfg: dict, speakers: list[str] | None = None) -> str:
     """Untertitel in der Bildmitte. Modus 'build' (Standard): nur Wörter, die schon gesprochen wurden,
     das aktuelle Wort hervorgehoben. 'group': ganze Wortgruppe, aktuelles Wort hervorgehoben. 'word': nur ein Wort.
-    Andere Sprecher als der Erzähler bekommen eine eigene Schriftfarbe."""
+    Alle Sprecher haben denselben Textstil; ein Sprecherwechsel beginnt nur eine neue Textzeile."""
     W, H = vcfg.get("width", 1080), vcfg.get("height", 1920)
     font = vcfg.get("font", "DejaVu Sans")
     base, hi = vcfg.get("caption_color", "&H00FFFFFF"), vcfg.get("highlight_color", "&H0000E5FF")
     mode = vcfg.get("caption_mode", "build")
-    palette = vcfg.get("speaker_colors", ["&H00FFD27A", "&H00B98CFF", "&H0080FF9E"])  # hellblau, rosa, grün (BGR)
+    # Einheitlicher Text für alle Sprecher. Optional eigene Farbe je Person über video.speaker_colors (BGR).
+    palette = vcfg.get("speaker_colors") or []
     others = [s for s in (speakers or []) if s != "erzaehler"]
-    color_of = {s: palette[i % len(palette)] for i, s in enumerate(others)}
+    color_of = {s: palette[i % len(palette)] for i, s in enumerate(others)} if palette else {}
     header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}

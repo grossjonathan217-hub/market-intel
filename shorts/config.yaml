@@ -33,6 +33,7 @@ video:
   words_per_caption: 3
   caption_mode: build        # build = nur schon gesprochene Wörter (aktuelles gelb) · word = immer nur 1 Wort · group
   caption_size: 96
+  speaker_colors: []         # leer = ein einheitlicher Text für alle Stimmen
   show_title: false          # Titel oben am Anfang (aus: es steht nur da, was gerade gesagt wird)
   punch_zoom: 0.08           # kurzer Zoom bei jedem Schnitt (0 = aus)
   progress_bar: true         # gelber Fortschrittsbalken unten

@@ -14,8 +14,8 @@ Stimmen: Erzähler + eigene KI-Stimme für jede Person mit wörtlicher Rede (pas
    ↓  zu kurz (< 66 s)? → KI verlängert die Geschichte automatisch
 Hintergrund: DEINE Videos (z. B. Subway-Surfers-Gameplay), immer ohne deren Ton, Wechsel alle 8–15 s
    ↓
-Text in der Bildmitte: nur das, was gerade gesagt wird (Wort für Wort, aktuelles Wort gelb,
-andere Personen in eigener Farbe) · Fortschrittsbalken · Lautheit -14 LUFS
+Text in der Bildmitte: ein einheitlicher Untertitel, nur das, was gerade gesagt wird (Wort für Wort,
+aktuelles Wort gelb) – egal welche Stimme spricht · Fortschrittsbalken · Lautheit -14 LUFS
    ↓
 Upload: YouTube Shorts + TikTok (Entwurf oder direkt) · KI-Kennzeichnung gesetzt
 ```
@@ -31,7 +31,7 @@ Zeitpunkte (änderbar in `shorts/config.yaml`): 07:30, 09:30, 11:30, 13:00, 14:3
 | Schnitt mit Hochformat- und Querformat-Clips gemischt | korrekt zugeschnitten |
 | (optional, derzeit aus) KI-Video-Hintergrund mit simuliertem Videomodell: 19 von 19 Szenen als Videoclip, Hook-Schnitte alle ~2,5 s, Zoom-Punch, Fortschrittsbalken, synchron zur Erzählung | funktioniert, 92 s Schnittzeit (ohne KI-Wartezeit) |
 | 7 weitere Tests: lückenlose Szenen, schneller Hook, Anbieterwahl, Ersatz bei Clip-Ausfall, Antwortformate | bestanden |
-| Mehrere Stimmen (Demo mit Erzähler, Herr Brandt, Lena): 3 verschiedene Stimmen, Untertitel exakt synchron, Farbe je Sprecher | funktioniert (94 s Video, 48 s Renderzeit) |
+| Mehrere Stimmen (Demo mit Erzähler, Herr Brandt, Lena): 3 verschiedene Stimmen, ein einheitlicher Untertitel, exakt synchron | funktioniert (94 s Video, 48 s Renderzeit) |
 | Gameplay-Aufbereitung (Querformat mit Ton → Hochformat ohne Tonspur, 2-Min-Stücke) | funktioniert |
 | edge-tts, Groq, Pollinations/fal/Replicate, Pexels, YouTube, TikTok live | **hier nicht testbar** (Netz der Testumgebung gesperrt) – funktioniert auf GitHub-Servern; bitte mit „make 1“ prüfen (Schritt 5) |
 
