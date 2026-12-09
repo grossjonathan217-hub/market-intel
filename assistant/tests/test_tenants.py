@@ -447,6 +447,13 @@ def test_signup_without_code_needs_admin_approval(svc, settings):
     assert h.get("/app/api/register/status").json()["status"] == "abgelehnt"
     assert not svc.store.query("SELECT id FROM app_users WHERE email = 'spam@example.org'")
     assert owner.post("/app/api/admin/approve", json={"id": sid, "ok": True}).status_code == 404
+    # Nicht gesperrt: mit derselben E-Mail neu anmelden geht
+    h2 = TestClient(owner.app, base_url="https://testserver")
+    r = h2.post("/app/api/register", json={**body, "name": "Spam", "email": "spam@example.org"})
+    assert r.status_code == 200 and r.json()["pending"]
+    assert [p["name"] for p in owner.get("/app/api/admin/pending").json()["pending"]] == ["Spam"]
+    owner.post("/app/api/admin/approve", json={"id": owner.get("/app/api/admin/pending").json()["pending"][0]["id"],
+                                              "ok": False})
 
     # Mit gültigem Code bleibt es wie bisher sofort aktiv – ein falscher Code wird nicht still ignoriert
     k = TestClient(owner.app, base_url="https://testserver")
