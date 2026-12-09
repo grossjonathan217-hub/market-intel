@@ -67,7 +67,7 @@ say "3/6 Alten Server anhalten (Daten bleiben dort als Sicherung)"
 old "cd $DIR && sudo systemctl disable --now assistent-update.timer assistent-rebuild.timer >/dev/null 2>&1 || true; sudo docker compose down"
 
 say "4/6 Daten und Einstellungen übertragen"
-old "cd $DIR && sudo tar czf - .env data" | new "cd $DIR && sudo tar xzf - && sudo chown \"\$USER\" .env && chmod 600 .env"
+old "cd $DIR && sudo tar czf - .env data \$(sudo test -d keys && echo keys)" | new "cd $DIR && sudo tar xzf - && sudo chown \"\$USER\" .env && chmod 600 .env"
 OLD_N="$(old "sudo find $DIR/data -type f | wc -l")"
 NEW_N="$(new "sudo find $DIR/data -type f | wc -l")"
 echo "   Dateien alt: $OLD_N  –  neu: $NEW_N"

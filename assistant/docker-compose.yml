@@ -22,6 +22,8 @@ services:
       - DB_API_BASE=http://db-rest:3000
     volumes:
       - ./data:/data
+      # Hauptschlüssel für gespeicherte Passwörter – bewusst getrennt von den Daten und ihren Sicherungen
+      - ./keys:/keys
     depends_on:
       - db-rest
 

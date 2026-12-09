@@ -340,6 +340,19 @@ async def refresh_mails(svc: Services) -> None:
 ADMIN_MAIL_KEY = "admin_gmail"  # Postfach des Besitzers, in der App verbunden (Passwort verschlüsselt)
 
 
+def migrate_root_secrets(root: Services) -> None:
+    """Geheimnisse des Besitzers (PayPal, Gemini-Schlüssel, Postfach) einmalig auf den eigenen Schlüssel umstellen."""
+    from . import aikey, paypal
+    from .tenants import reseal
+    for key, field in ((paypal.KEY, "secret"), (aikey.KEY, "key"), (ADMIN_MAIL_KEY, "password")):
+        c = root.store.get(key)
+        if isinstance(c, dict):
+            new = reseal(root.settings.data_dir, c.get(field) or "")
+            if new:
+                c[field] = new
+                root.store.set(key, c)
+
+
 def apply_admin_mail(root: Services) -> None:
     """In der App verbundenes Postfach des Besitzers nutzen (hat Vorrang vor GMAIL_USER in der .env)."""
     from .tenants import unseal
@@ -769,6 +782,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     _VAPID_DIR = root.settings.data_dir
     from . import aikey
     aikey._ROOT = root
+    migrate_root_secrets(root)
     apply_admin_mail(root)
 
     def user_of(request: Request) -> int:
@@ -2942,13 +2956,13 @@ werden.</label></p>
                 cal = ICloudCalendar(g("user"), g("password"), g("calendar"), root.settings.tz)
                 names = await asyncio.wait_for(cal.calendar_names(), 30)
                 entry |= {"user": g("user"), "calendar": g("calendar"), "calendars": ", ".join(names)[:300],
-                          "password": seal(root.settings.data_dir, g("password"))}
+                          "password": seal(root.settings.data_dir, g("password"), tenants.folder_of(uid))}
             elif key == "email":
                 if not (EMAIL_RE.match(g("user").lower()) and g("password")):
                     raise ValueError("Bitte Gmail-Adresse und App-Passwort eingeben.")
                 pw = re.sub(r"\s", "", g("password"))
                 await asyncio.wait_for(Gmail(g("user"), pw).unread(1), 30)
-                entry |= {"user": g("user"), "password": seal(root.settings.data_dir, pw)}
+                entry |= {"user": g("user"), "password": seal(root.settings.data_dir, pw, tenants.folder_of(uid))}
             elif key == "stundenplan":
                 server = re.sub(r"^https?://|/.*$", "", g("server").lower())
                 if not (server and g("school") and g("user") and g("password")):
@@ -2956,7 +2970,7 @@ werden.</label></p>
                 un = Untis(server, g("school"), g("user"), g("password"), root.settings.tz)
                 await asyncio.wait_for(un.timetable(svc.now().date()), 30)
                 entry |= {"server": server, "school": g("school"), "user": g("user"),
-                          "password": seal(root.settings.data_dir, g("password"))}
+                          "password": seal(root.settings.data_dir, g("password"), tenants.folder_of(uid))}
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Exception:  # noqa: BLE001 – Anmeldung fehlgeschlagen: Daten NICHT speichern

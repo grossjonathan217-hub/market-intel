@@ -16,6 +16,7 @@ Aufbau
 """
 from __future__ import annotations
 
+import base64
 import dataclasses
 import logging
 import os
@@ -25,6 +26,8 @@ import shutil
 from collections import OrderedDict
 
 from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from .db import Store
 from .integrations.gmail import Gmail
@@ -204,31 +207,114 @@ def guest_denied(svc: Services) -> set[str]:
     return GUEST_DENY - allowed
 
 
-# --- Verschlüsselung der Zugangsdaten (Schlüssel liegt nur auf dem Server, nicht im Tresor) ---------------
+# --- Verschlüsselung der Zugangsdaten --------------------------------------------------------------------
+# Ein Hauptschlüssel (vault.key) liegt nur auf dem Server – wenn möglich in einem eigenen Ordner (/keys),
+# getrennt von den Daten und ihren Sicherungen. Aus ihm wird für JEDES Konto ein eigener Schlüssel abgeleitet
+# (HKDF): ein entschlüsseltes Passwort eines Kontos hilft nicht bei einem anderen. Neues Format: "v2:…".
+# Alte Einträge (direkt mit dem Hauptschlüssel) bleiben lesbar und werden beim Öffnen umgestellt.
+_master: dict[str, bytes] = {}
 _fernet: dict[str, Fernet] = {}
+_sub: "OrderedDict[tuple[str, str], Fernet]" = OrderedDict()
+ROOT_CTX = "root"
+V2 = "v2:"
 
 
-def _cipher(root_dir: str) -> Fernet:
-    if root_dir not in _fernet:
-        path = os.path.join(root_dir, "vault.key")
+def key_path(root_dir: str) -> str:
+    """Wo der Hauptschlüssel liegt. /keys nur, wenn es wirklich ein eigener (dauerhafter) Mount ist –
+    sonst wäre der Schlüssel nach dem nächsten Container-Neubau weg."""
+    d = os.environ.get("VAULT_KEY_DIR") or ("/keys" if os.path.ismount("/keys") else "")
+    old = os.path.join(root_dir, "vault.key")
+    if not d:
+        return old
+    os.makedirs(d, exist_ok=True)
+    new = os.path.join(d, "vault.key")
+    if not os.path.exists(new) and os.path.exists(old):  # einmalig umziehen: erst sicher schreiben, dann löschen
+        with open(old, "rb") as f:
+            raw = f.read()
+        tmp = new + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, new)
+        with open(new, "rb") as f:
+            if f.read() == raw:
+                os.remove(old)
+                log.info("Hauptschlüssel in %s verschoben (getrennt von den Daten)", d)
+    return new
+
+
+def _master_key(root_dir: str) -> bytes:
+    if root_dir not in _master:
+        path = key_path(root_dir)
         if not os.path.exists(path):
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "wb") as f:
                 f.write(Fernet.generate_key())
         with open(path, "rb") as f:
-            _fernet[root_dir] = Fernet(f.read().strip())
+            _master[root_dir] = f.read().strip()
+    return _master[root_dir]
+
+
+def _cipher(root_dir: str) -> Fernet:
+    """Altes Format: direkt der Hauptschlüssel (nur noch zum Lesen)."""
+    if root_dir not in _fernet:
+        _fernet[root_dir] = Fernet(_master_key(root_dir))
     return _fernet[root_dir]
 
 
-def seal(root_dir: str, value: str) -> str:
-    return _cipher(root_dir).encrypt(value.encode()).decode()
+def _ctx_cipher(root_dir: str, ctx: str) -> Fernet:
+    """Eigener Schlüssel pro Konto, abgeleitet aus dem Hauptschlüssel (kostet Mikrosekunden, wird gemerkt)."""
+    k = (root_dir, ctx)
+    f = _sub.get(k)
+    if f is None:
+        raw = base64.urlsafe_b64decode(_master_key(root_dir))
+        derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=b"ypa-vault-v2",
+                       info=f"konto:{ctx}".encode()).derive(raw)
+        f = _sub[k] = Fernet(base64.urlsafe_b64encode(derived))
+        while len(_sub) > 1000:  # Speicher klein halten
+            _sub.popitem(last=False)
+    else:
+        _sub.move_to_end(k)
+    return f
 
 
-def unseal(root_dir: str, value: str) -> str:
+def seal(root_dir: str, value: str, ctx: str = ROOT_CTX) -> str:
+    return V2 + _ctx_cipher(root_dir, ctx).encrypt(value.encode()).decode()
+
+
+def unseal(root_dir: str, value: str, ctx: str = ROOT_CTX) -> str:
     try:
+        if value.startswith(V2):
+            return _ctx_cipher(root_dir, ctx).decrypt(value[len(V2):].encode()).decode()
         return _cipher(root_dir).decrypt(value.encode()).decode()
     except (InvalidToken, ValueError):
         return ""
+
+
+def reseal(root_dir: str, value: str, ctx: str = ROOT_CTX) -> str | None:
+    """Altes Format → Konto-Schlüssel. None, wenn nichts zu tun ist (oder nicht lesbar)."""
+    if not value or value.startswith(V2):
+        return None
+    plain = unseal(root_dir, value, ctx)
+    return seal(root_dir, plain, ctx) if plain else None
+
+
+def migrate_features(root_dir: str, store, ctx: str) -> int:
+    """Gespeicherte Passwörter eines Kontos einmalig auf den eigenen Schlüssel umstellen."""
+    f = store.get("features") or {}
+    n = 0
+    for entry in f.values():
+        if isinstance(entry, dict):
+            for field in SECRET_FIELDS:
+                new = reseal(root_dir, entry.get(field) or "", ctx)
+                if new:
+                    entry[field] = new
+                    n += 1
+    if n:
+        store.set("features", f)
+    return n
 
 
 class GuestMessenger:
@@ -311,8 +397,9 @@ class Tenants:
         os.makedirs(d, exist_ok=True)
         r = self.root
         store = Store(os.path.join(d, "assistant.sqlite3"))
+        migrate_features(r.settings.data_dir, store, folder)  # alte Passwörter auf den Konto-Schlüssel umstellen
         f = store.get("features") or {}
-        sec = lambda k, field="password": unseal(r.settings.data_dir, (f.get(k) or {}).get(field, ""))  # noqa: E731
+        sec = lambda k, field="password": unseal(r.settings.data_dir, (f.get(k) or {}).get(field, ""), folder)  # noqa: E731
         cal, mail, un = f.get("kalender") or {}, f.get("email") or {}, f.get("stundenplan") or {}
         city = (f.get("wetter") or {}).get("city", "")
         settings = dataclasses.replace(r.settings, data_dir=d, focus_token="", telegram_token="",

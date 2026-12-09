@@ -1,4 +1,5 @@
 .env
 data/
+keys/
 __pycache__/
 .pytest_cache/
