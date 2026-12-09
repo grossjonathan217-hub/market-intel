@@ -1,0 +1,53 @@
+# Kurzvideo-Automat – Einstellungen
+# Nach Änderungen einfach committen; der nächste Lauf übernimmt sie.
+
+language: de                 # Sprache der Geschichten (de, en, ...)
+voices:                      # Microsoft-Neural-Stimmen (edge-tts, kostenlos). Wird pro Video abwechselnd gewählt.
+  - de-DE-ConradNeural
+  - de-DE-KillianNeural
+  - de-DE-FlorianMultilingualNeural
+  - de-DE-SeraphinaMultilingualNeural
+voice_rate: "+8%"            # etwas schneller als normal = typisches Shorts-Tempo
+
+videos_per_day: 10
+# Veröffentlichungszeiten (Ortszeit). Pro Zeitpunkt wird 1 Video erstellt und hochgeladen.
+timezone: Europe/Berlin
+slots: ["07:30", "09:30", "11:30", "13:00", "14:30", "16:00", "17:30", "19:00", "20:30", "22:00"]
+max_per_run: 2               # holt verpasste Zeitpunkte nach (GitHub startet Zeitpläne manchmal verspätet)
+
+duration:
+  min_seconds: 66            # TikTok-Creator-Rewards zählt nur Videos über 1 Minute → Puffer
+  target_words: 200          # ~70–80 s gesprochener Text
+  max_seconds: 170           # YouTube Shorts: bis 3 Minuten
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  cut_every_seconds: [3.5, 6.0]   # Hintergrund-Schnitte (Abwechslung hält Zuschauer)
+  crf: 21
+  preset: veryfast
+  music_volume: 0.10         # Hintergrundmusik leise unter der Stimme (nur eigene/lizenzfreie Musik in assets/music)
+  font: DejaVu Sans          # muss installiert sein (Workflow installiert fonts-dejavu)
+  caption_color: "&H00FFFFFF"     # ASS-Farbe (BGR): weiß
+  highlight_color: "&H0000E5FF"   # gelb – aktuelles Wort
+  words_per_caption: 3
+
+background:
+  # Reihenfolge: eigene Clips (shorts/assets/background) → Pexels-Stockvideos (PEXELS_API_KEY) → animierter Farbverlauf
+  pexels_queries: ["parkour city pov", "satisfying", "night drive city", "aerial nature", "rain window", "running track"]
+
+llm:
+  claude_model: claude-sonnet-5-5   # nur mit ANTHROPIC_API_KEY (kostenpflichtig)
+  groq_model: ""                    # leer = automatisch (GROQ_API_KEY, kostenlos)
+
+upload:
+  youtube: true              # braucht YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN
+  youtube_privacy: public    # public | unlisted | private
+  youtube_category: "24"     # 24 = Unterhaltung
+  youtube_max_per_day: 6     # API-Kontingent: ca. 6 Uploads/Tag (Erhöhung kostenlos beantragbar, siehe SHORTS.md)
+  tiktok: true               # braucht TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REFRESH_TOKEN
+  tiktok_mode: inbox         # inbox = als Entwurf in die TikTok-App (dort Trend-Sound antippen & posten)
+                             # direct = direkt veröffentlichen (für öffentlich muss deine TikTok-App geprüft sein)
+  tiktok_privacy: PUBLIC_TO_EVERYONE
+  label_ai_content: true     # KI-Kennzeichnung (von TikTok & YouTube verlangt – schützt den Account)

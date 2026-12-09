@@ -1,5 +1,7 @@
 # Market Intelligence – 24/7 News- und Markt-Alerts per E-Mail
 
+> **Neu:** Kurzvideo-Automat (10 Storytime-Shorts/Tag für TikTok & YouTube) → siehe [SHORTS.md](SHORTS.md)
+
 Überwacht Nachrichten und Märkte rund um die Uhr in der Cloud (GitHub Actions) und sendet
 **jede relevante Meldung bzw. Marktkonstellation als einzelne E-Mail**. Dein Computer muss dafür
 nicht laufen. Es werden **keine Handelsaufträge** ausgeführt.

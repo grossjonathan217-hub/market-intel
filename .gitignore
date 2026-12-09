@@ -4,3 +4,5 @@ state/
 outbox/
 .pytest_cache/
 market-intel.zip
+shorts_out/
+shorts_state/

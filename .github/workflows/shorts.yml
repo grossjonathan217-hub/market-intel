@@ -1,0 +1,96 @@
+name: shorts-automat
+
+# Erstellt pro Tag 10 Kurzvideos (> 1 Minute) und lädt sie zu den eingestellten Zeitpunkten
+# (shorts/config.yaml → slots) zu YouTube Shorts und TikTok hoch.
+# Der Zeitplan prüft alle 30 Minuten, ob ein Zeitpunkt fällig ist; sonst endet der Lauf nach Sekunden.
+# Alle erstellten Videos liegen zusätzlich 7 Tage zum Download unter Actions → Lauf → Artifacts.
+# Stoppen: Actions → shorts-automat → „…“ → Disable workflow.
+
+on:
+  schedule:
+    - cron: "15,45 5-21 * * *"   # UTC; deckt 07:30–22:00 Uhr deutscher Zeit (Sommer & Winter) ab
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "run | make 3 (nur erstellen, kein Upload) | make 1 --demo | status"
+        default: "make 1"
+        required: true
+
+concurrency:
+  group: shorts-automat
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  shorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONPATH: src
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      SHORTS_REQUIRE_NEURAL_TTS: "1"   # im Echtbetrieb nie die Roboter-Ersatzstimme verwenden
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python-Pakete
+        run: pip install pyyaml requests "edge-tts>=7.0" anthropic
+
+      - name: Zustand laden (Themen-Historie, Tageszähler)
+        uses: actions/cache/restore@v4
+        with:
+          path: shorts_state
+          key: shorts-state-${{ github.run_id }}
+          restore-keys: shorts-state-
+
+      - name: Fällig?
+        id: due
+        run: |
+          CMD="${{ github.event.inputs.command || 'run' }}"
+          if [ "$CMD" = "run" ]; then N=$(python -m shorts due | tail -1); else N=1; fi
+          echo "n=$N" >> "$GITHUB_OUTPUT"
+          echo "cmd=$CMD" >> "$GITHUB_OUTPUT"
+          echo "Fällige Videos: $N"
+
+      - name: ffmpeg & Schriften installieren
+        if: steps.due.outputs.n != '0'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core espeak-ng > /dev/null
+
+      - name: Videos erstellen / hochladen
+        if: steps.due.outputs.n != '0'
+        run: |
+          if echo "${{ steps.due.outputs.cmd }}" | grep -q -- "--demo"; then export SHORTS_REQUIRE_NEURAL_TTS=0; fi
+          python -m shorts ${{ steps.due.outputs.cmd }}
+
+      - name: Zustand sichern
+        if: always() && steps.due.outputs.n != '0'
+        uses: actions/cache/save@v4
+        with:
+          path: shorts_state
+          key: shorts-state-${{ github.run_id }}
+
+      - name: Videos zum Download bereitstellen
+        if: always() && steps.due.outputs.n != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kurzvideos-${{ github.run_id }}
+          path: |
+            shorts_out/**/video.mp4
+            shorts_out/**/meta.json
+            shorts_out/**/caption.txt
+            shorts_out/**/uploads.json
+          retention-days: 7
+          if-no-files-found: ignore

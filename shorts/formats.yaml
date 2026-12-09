@@ -1,0 +1,55 @@
+# Trend-Formate. Trends wechseln alle paar Wochen – hier einfach neue Formate eintragen,
+# alte löschen oder das Gewicht (weight) ändern. Höheres Gewicht = öfter gewählt.
+# Die KI schreibt zu jedem Format eine NEUE, eigene Geschichte (keine Kopien fremder Videos).
+
+formats:
+  - id: in_this_town
+    weight: 3
+    name: "In this town …"
+    prompt: >
+      Trend-Format "In this town": Ein Ich-Erzähler beschreibt immer absurdere Regeln und Bewohner seiner
+      fiktiven Stadt ("In dieser Stadt …"), jeder Satz steigert den Wahnsinn. Jugendlicher Internet-Slang
+      sparsam einsetzen (z. B. "huzz", "no cap", "lowkey"), aber verständlich bleiben. Wiederkehrender Refrain
+      ("In dieser Stadt …") alle 2–3 Sätze. Am Ende eine Wendung, die alles davor in neues Licht rückt.
+    keywords: ["city night", "small town street", "neon city"]
+
+  - id: storytime_drama
+    weight: 3
+    name: "Storytime: Drama / Beziehung"
+    prompt: >
+      Reddit-artige Storytime in der Ich-Form ("Bin ich im Unrecht, weil …"): Beziehungs-, Familien- oder
+      Freundschaftsdrama mit klarem Konflikt, konkreten Details und Dialogzeilen. Endet mit einer Frage an die
+      Zuschauer, wer im Recht ist (fördert Kommentare).
+    keywords: ["apartment night", "rain window", "coffee shop"]
+
+  - id: revenge
+    weight: 2
+    name: "Kleine Rache"
+    prompt: >
+      Befriedigende "Petty Revenge"-Geschichte: Jemand (Chef, Nachbar, Mitbewohner) ist unfair, der Erzähler
+      rächt sich legal, clever und lustig. Aufbau: Ungerechtigkeit → Plan → Auflösung mit Genugtuung.
+    keywords: ["office", "neighborhood", "satisfying"]
+
+  - id: creepy
+    weight: 2
+    name: "Gruselgeschichte"
+    prompt: >
+      Kurze unheimliche Ich-Geschichte (Creepypasta-Stil), alltäglicher Ort, langsam steigende Spannung,
+      verstörende letzte Zeile. Kein Gore.
+    keywords: ["dark forest", "empty hallway", "night road"]
+
+  - id: pov
+    weight: 2
+    name: "POV"
+    prompt: >
+      POV-Geschichte in der Du-Form ("POV: Du wachst auf und …"): ungewöhnliche Situation, der Zuschauer erlebt
+      sie selbst, schnelle Wendungen, cliffhangerartiges Ende.
+    keywords: ["pov walking", "first person", "city pov"]
+
+  - id: crazy_fact_story
+    weight: 1
+    name: "Unglaublich, aber wahr"
+    prompt: >
+      Erzähle eine wahre, gut belegte, wenig bekannte Geschichte (Geschichte, Wissenschaft, Kriminalfall) als
+      spannende Story. Nur Fakten, bei denen du dir sicher bist; nichts erfinden.
+    keywords: ["old city", "library", "archive"]
