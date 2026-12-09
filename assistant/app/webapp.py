@@ -1578,8 +1578,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(409, "Die Nutzung ist fest mit deinem Konto verknüpft und kann nicht mehr geändert "
                                      "werden – nur mit einem neuen Konto (Konto löschen oder andere E-Mail-Adresse).")
         svc.store.set(USAGE_KEY, val)
-        if val == "premium":
-            premium_request(uid, svc)
+        if val == "premium":  # Premium gewählt: direkt 7 Tage kostenlos testen (falls noch nicht genutzt)
+            try:
+                start_trial(uid, svc)
+            except HTTPException:
+                premium_request(uid, svc)
         return {"ok": True, "usage": val}
 
     def premium_request(uid: int, svc: Services) -> None:
@@ -1596,6 +1599,42 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         asyncio.create_task(inner.send(f"💎 *Premium-Anfrage:* {name} möchte Premium. Nach der Zahlung in der App "
                                        "freischalten: Einstellungen → Administrator → Konto antippen."))
         asyncio.create_task(push_all(root, f"{name} möchte Premium.", "Premium-Anfrage", "/app/#admin"))
+
+    @app.post("/app/api/premium/trial")
+    async def premium_trial(request: Request):
+        """Premium 7 Tage kostenlos testen – einmal pro Konto und E-Mail-Adresse. Danach endet es von selbst."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+        return start_trial(uid, svc)
+
+    def start_trial(uid: int, svc: Services) -> dict:
+        from .tenants import PREMIUM_KEY, TRIAL_DAYS, TRIAL_USED_KEY, folder_of_svc, premium_info
+        folder = folder_of_svc(svc)
+        cur = premium_info(root, folder)
+        if cur["active"]:
+            raise HTTPException(409, "Premium ist bei dir schon aktiv.")
+        mail_h = _h((user_row(uid)["email"] or "").strip().lower())[:24]
+        used = root.store.get(TRIAL_USED_KEY) or []
+        if cur["trial_used"] or mail_h in used:
+            raise HTTPException(409, "Den kostenlosen Test hast du schon genutzt. Premium kannst du jederzeit anfragen.")
+        allp = root.store.get(PREMIUM_KEY) or {}
+        e = allp.get(folder) or {}
+        until = (root.now().date() + timedelta(days=TRIAL_DAYS)).isoformat()
+        e.update({"until": until, "trial": True, "trial_used": True})
+        allp[folder] = e
+        root.store.set(PREMIUM_KEY, allp)
+        root.store.set(TRIAL_USED_KEY, [*used, mail_h][-5000:])
+        svc.store.add_message("model", f"💎 Dein kostenloser Premium-Test läuft bis "
+                                       f"{date.fromisoformat(until).strftime('%d.%m.%Y')}: alle Funktionen, kein "
+                                       "Tageslimit. Danach endet er automatisch – zum Weiternutzen kostet Premium "
+                                       "50 € einmalig + 20 € / Monat. Es wird nichts automatisch abgebucht.")
+        name = user_row(uid)["name"]
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send(f"💎 {name} testet Premium 7 Tage kostenlos (bis "
+                                       f"{date.fromisoformat(until).strftime('%d.%m.%Y')})."))
+        tenants.reload(folder)
+        return {"ok": True, "premium": premium_info(root, folder)}
 
     @app.post("/app/api/premium/request")
     async def premium_req(request: Request):
@@ -1625,7 +1664,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             e.pop("requested", None)
         else:  # einen Monat freischalten bzw. verlängern
             cur = premium_info(root, folder)
-            start = date.fromisoformat(cur["until"]) if cur["active"] else today
+            start = date.fromisoformat(cur["until"]) if cur["active"] and not cur["trial"] else today
+            e.pop("trial", None)
             y, m = (start.year + (start.month // 12), start.month % 12 + 1)
             import calendar as _cal
             e["until"] = start.replace(year=y, month=m, day=min(start.day, _cal.monthrange(y, m)[1])).isoformat()

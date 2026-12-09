@@ -483,14 +483,20 @@ def test_premium_unlocks_everything_without_limit(svc, settings):
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "p@example.org", "Pia")
     assert g.post("/app/api/usage", json={"usage": "premium"}).json()["usage"] == "premium"
     me = g.get("/app/api/me").json()
-    assert me["premium"]["requested"] and not me["premium"]["active"]          # angefragt, noch nicht bezahlt
+    assert me["premium"]["active"] and me["premium"]["trial"]                  # 7 Tage kostenlos
+    assert me["premium"]["until"] == (svc.now().date() + __import__("datetime").timedelta(days=7)).isoformat()
+    assert any("testet Premium" in m["text"] for m in sent)
+    assert g.post("/app/api/premium/trial").status_code == 409                # Test nur einmal
+    g.post("/app/api/premium/request")                                         # „Weiter nutzen“
     assert any("Premium-Anfrage" in m["text"] for m in sent)
     adm = owner.get("/app/api/admin").json()
-    uid = adm["premium_requests"][0]["id"]
+    uid = adm["users"][0]["id"]
+    assert adm["users"][0]["premium"]["trial"]
     # Nur der Admin schaltet frei – ein Nutzer kann sich nicht selbst Premium geben
     assert g.post("/app/api/admin/premium", json={"id": uid, "action": "month"}).status_code == 403
     r = owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"}).json()
-    assert r["premium"]["active"] and r["premium"]["until"] > svc.now().date().isoformat()
+    assert r["premium"]["active"] and not r["premium"]["trial"]               # bezahlt: Monat ab heute
+    assert r["premium"]["until"] > svc.now().date().isoformat()
     first = r["premium"]["until"]
     assert owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"}).json()["premium"]["until"] > first
     me = g.get("/app/api/me").json()
@@ -516,3 +522,21 @@ def test_premium_shows_hidden_features(svc, settings):
     g.post("/app/api/premium/request")
     owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})
     assert hidden_features(svc, gsvc) == set()                 # Premium: Stundenplan auch für Berufstätige
+
+
+def test_premium_trial_once_per_email(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "t@example.org", "Tim")
+    g.post("/app/api/usage", json={"usage": "privat"})
+    assert g.post("/app/api/premium/trial").json()["premium"]["trial"]
+    folder = svc.tenants.guest_folders()[0]
+    # Test vorbei: endet von selbst
+    allp = svc.store.get("premium_accounts")
+    allp[folder]["until"] = "2000-01-01"
+    svc.store.set("premium_accounts", allp)
+    assert not g.get("/app/api/me").json()["premium"]["active"]
+    # Konto löschen und mit derselben E-Mail neu: kein zweiter Gratis-Test
+    g.post("/app/api/account/delete", json={"password": PW})
+    g2 = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "t@example.org", "Tim")
+    r = g2.post("/app/api/premium/trial")
+    assert r.status_code == 409 and "schon genutzt" in r.json()["detail"]

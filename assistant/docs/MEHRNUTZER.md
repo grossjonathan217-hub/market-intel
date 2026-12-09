@@ -210,7 +210,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 ## Premium (kostenpflichtig)
 
 - Vierte Auswahl nach der Registrierung, jederzeit auch später unter
-  Einstellungen → „Premium holen“. Preis in der App: 20 € einmalig + 20 € / Monat
+  Einstellungen → „Premium holen“. Preis in der App: 50 € einmalig + 20 € / Monat
   (`PREMIUM_PRICE` in `index.html` und `tenants.PREMIUM_PRICE`).
 - Premium: alle Funktionen (nichts ausgeblendet), kein Tageslimit, kein
   Gemini-Sparmodus.
@@ -219,3 +219,10 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   (Administrator → Konto → „1 Monat freischalten“ / „+1 Monat verlängern“ /
   „Beenden“). Gespeichert im Besitzer-Speicher (`premium_accounts`), nicht im
   Tresor des Nutzers. Läuft automatisch ab, wenn nicht verlängert wird.
+- **7 Tage kostenlos testen:** Wer Premium wählt (oder unter Einstellungen auf
+  „7 Tage kostenlos testen“ tippt), bekommt Premium sofort für 7 Tage. Danach
+  endet es von selbst, nichts wird abgebucht. Den Test gibt es einmal pro Konto
+  und pro E-Mail-Adresse (auch nach Löschen und Neuanmeldung). Zum Weiternutzen
+  tippt der Nutzer auf „Weiter nutzen“ – das ist die Anfrage an den Admin.
+- Gratis-Nutzer sehen unter Einstellungen direkt unter dem Profil eine
+  Werbekarte für Premium.

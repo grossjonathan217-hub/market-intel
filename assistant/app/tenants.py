@@ -80,7 +80,9 @@ USAGE_KEY = "usage"
 # Zahlung frei (je Monat). Gespeichert im Speicher des Besitzers (nicht im Tresor), damit Nutzer es nicht
 # selbst setzen können.
 PREMIUM_KEY = "premium_accounts"
-PREMIUM_PRICE = {"setup": 20, "monthly": 20}
+PREMIUM_PRICE = {"setup": 50, "monthly": 20}
+TRIAL_DAYS = 7
+TRIAL_USED_KEY = "premium_trials_used"  # E-Mail-Hashes: Test nur einmal pro E-Mail-Adresse
 _ROOT = None  # Besitzer-Services (gesetzt von Tenants), für Premium-Abfragen aus einem Gast-Tresor
 
 
@@ -98,7 +100,8 @@ def premium_info(root, folder: str) -> dict:
     e = (root.store.get(PREMIUM_KEY) or {}).get(folder or "", {})
     until = e.get("until")
     active = bool(until) and until >= root.now().date().isoformat()
-    return {"active": active, "until": until, "requested": e.get("requested"), "since": e.get("since")}
+    return {"active": active, "until": until, "requested": e.get("requested"), "since": e.get("since"),
+            "trial": bool(e.get("trial")) and active, "trial_used": bool(e.get("trial_used"))}
 
 
 def is_premium(root, svc) -> bool:

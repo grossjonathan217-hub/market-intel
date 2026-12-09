@@ -240,6 +240,16 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 .premium-opt .radio{border-color:#8fd0ff;margin-right:30px}.premium-opt .radio.on{border-color:#fff;background:radial-gradient(circle,#fff 45%,transparent 50%)}
 .prem-bar{background:linear-gradient(135deg,#0e2250,#12306e)!important;color:#fff}.prem-bar .muted{color:#b9d4ff!important}.prem-bar .chev{color:#b9d4ff}
 .sheet .premium-opt{cursor:default}
+.prem-trial{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:linear-gradient(90deg,#2f8bff,#7a5cff);color:#fff;vertical-align:2px}
+.prem-promo{position:relative;overflow:hidden;margin-top:22px;padding:16px;border-radius:var(--radius);cursor:pointer;color:#fff;background:linear-gradient(150deg,#0e2250,#0a1630 55%,#12306e);box-shadow:0 10px 28px rgba(31,110,255,.32),inset 0 1px 0 rgba(255,255,255,.12)}
+.prem-promo::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:linear-gradient(135deg,#9fd4ff,#2f8bff,#7a5cff,#9fd4ff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.prem-promo .ribbon{position:absolute;top:14px;right:-34px;transform:rotate(35deg);background:linear-gradient(90deg,#2f8bff,#7a5cff);color:#fff;font-size:11px;font-weight:700;padding:3px 36px}
+.prem-promo .pp-title{font-size:19px;font-weight:800;background:linear-gradient(135deg,#e3f2ff,#6fb8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.prem-promo .pp-sub{font-size:14px;color:#b9d4ff}.prem-promo .row .grow{padding-right:46px}
+.prem-promo ul.prem-list{list-style:none;padding-left:58px;margin:10px 0 12px;color:#dbe9ff;font-size:15px}.prem-promo ul.prem-list li{position:relative;margin:5px 0}
+.prem-promo ul.prem-list li::before{content:"";position:absolute;left:-20px;top:4px;width:11px;height:11px;background:#8fd0ff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 3px #2f8bff)}
+.prem-promo .pp-btn{background:linear-gradient(90deg,#2f8bff,#5b6cff);box-shadow:0 6px 18px rgba(47,139,255,.45)}
+.prem-promo .pp-price{text-align:center;font-size:12px;color:#b9d4ff;margin-top:8px}
 .usage-opt ul{margin:10px 0 0;padding-left:58px;font-size:14px;color:var(--muted)}.usage-opt li{margin:3px 0}
 .usage-opt .radio{width:22px;height:22px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 55%,var(--muted));flex:none}
 .usage-opt .radio.on{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 45%,transparent 50%)}
@@ -1118,7 +1128,8 @@ const FEATURES = [
 ];
 /* Nutzung: nach der Registrierung einmal wählen, danach fest mit dem Konto verknüpft */
 let myUsage = null, myPremium = null;
-const PREMIUM_PRICE = "20 € einmalig + 20 € / Monat";
+const PREMIUM_PRICE = "50 € einmalig + 20 € / Monat";
+const TRIAL_TXT = "7 Tage kostenlos testen";
 const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Beste Antwortqualität</b> – ausführlichere, genauere Antworten","Stundenplan, Kalender, E-Mails, Wetter, Bahn – alles frei","Neue Funktionen bekommst du <b>zuerst</b>"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
@@ -1133,7 +1144,7 @@ const USAGES = {
 const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt premium-opt${sel?" on":""}" ${onclick?`onclick="${onclick}"`:""}>
   <span class="ribbon">Empfohlen</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow" style="text-align:left"><b class="prem-name">Premium</b><div class="small muted">Alles drin – ohne Tageslimit.</div></div>${onclick?`<span class="radio${sel?" on":""}"></span>`:""}</div>
-  <div class="prem-price">${PREMIUM_PRICE}</div>
+  <div class="prem-price">${PREMIUM_PRICE}<span class="prem-trial">${TRIAL_TXT}</span></div>
   <ul class="prem-list">${PREMIUM_ITEMS.map(x=>`<li>${x}</li>`).join("")}</ul></button>`;
 function showUsage(){
   let sel = null;
@@ -1147,8 +1158,8 @@ function showUsage(){
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-blue${sel===k?" spark":""}">${u.g}</span><div class="grow" style="text-align:left"><b>${u.name}</b><div class="small muted">${u.about}</div></div><span class="radio${sel===k?" on":""}"></span></div>
       <ul>${u.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></button>`).join("")}
     <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Deine Auswahl wird <b>fest mit deinem Konto verknüpft</b> und kann danach <b>nicht mehr geändert</b> werden. Ändern geht nur, indem du dein Konto löschst oder dich mit einer anderen E-Mail-Adresse neu registrierst.</div>
-    <button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?"Premium anfragen":sel?`Als ${USAGES[sel].name} starten`:"Bitte auswählen"}</button>
-    ${sel==="premium"?`<p class="foot" style="text-align:center">Nach deiner Anfrage bekommst du die Zahlungsinfos. Sobald die Zahlung da ist, wird Premium freigeschaltet – bis dahin nutzt du den Assistenten schon mit dem normalen Tageslimit.</p>`:""}
+    <button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?`Als ${USAGES[sel].name} starten`:"Bitte auswählen"}</button>
+    ${sel==="premium"?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Es wird nichts automatisch abgebucht.</b></p>`:""}
     <p class="foot" id="usage-msg" style="text-align:center"></p></div>`;
     const ok = bg.querySelector("#usage-ok");
     ok.onclick = async () => {
@@ -1279,7 +1290,7 @@ async function renderAdmin(){
   const pend = a.pending || [];
   if (pend.length) h += pendBar(pend.length);
   const preq = a.premium_requests || [];
-  if (preq.length) h += `<div class="group" style="margin-top:12px">${preq.map(u=>`<button class="cell ic" onclick="adminUser(${u.id})"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium-Anfrage</b><div class="small muted">${esc(u.name)} · nach der Zahlung freischalten</div></div><span class="chev">›</span></button>`).join("")}</div>`;
+  if (preq.length) h += `<div class="group" style="margin-top:12px">${preq.map(u=>`<button class="cell ic" onclick="adminUser(${u.id})"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium-Anfrage</b><div class="small muted">${esc(u.name)} · nach der Zahlung freischalten (${PREMIUM_PRICE})</div></div><span class="chev">›</span></button>`).join("")}</div>`;
   h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Fehler & Limits</div><div class="group">
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
@@ -1293,7 +1304,7 @@ async function renderAdmin(){
 </div>
     <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Jeder mit dem Nutzer-Link kann sich anmelden – du bestätigst unter „Anfragen“. Mit Einladungscode geht es sofort."}</p>`;
   h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
-  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?' <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">Premium</span>':""}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
+  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?` <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">${u.premium.trial?"Premium-Test":"Premium"}</span>`:""}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
     : `<div class="cell muted">Noch keine weiteren Konten.</div>`;
   h += `</div><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
@@ -1306,13 +1317,18 @@ const pendRows = (list) => list.length ? `<div class="group">${list.map(u=>`<div
   : `<div class="card muted" style="text-align:center"><i data-g="ok"></i> Keine offenen Anmeldungen.</div>`;
 const refreshAfterPending = () => { if (current === "today") loadToday(true); else if (current === "admin") renderAdmin(); else if (current === "more") renderMore(); };
 window.premiumSheet = async () => {
-  const P = myPremium || {};
-  sheet("Premium", `${premiumCard(false, "")}
-    ${P.active?`<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${esc(dateDE(P.until,{day:"numeric",month:"long",year:"numeric"}))}</b>.</div>`
-      :P.requested?`<div class="tip"><i data-g="⏳"></i> Deine Anfrage ist angekommen. Du bekommst die Zahlungsinfos, danach wird Premium freigeschaltet.</div>`
-      :`<p class="foot">Nach deiner Anfrage bekommst du die Zahlungsinfos. Sobald die Zahlung da ist, wird Premium freigeschaltet. Das Abo verlängert sich monatlich und ist monatlich kündbar.</p>`}`,
-    async () => { if (P.active || P.requested) return; await post("/app/api/premium/request"); toast("Premium angefragt ✓"); myPremium = {...P, requested: new Date().toISOString()}; renderMore(); },
-    P.active || P.requested ? "Fertig" : "Anfragen");
+  const P = myPremium || {}, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
+  const canTrial = !P.active && !P.trial_used;
+  const info = P.active && !P.trial ? `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`
+    : P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b>. Danach endet er automatisch. Zum Weiternutzen: ${PREMIUM_PRICE} – tippe auf „Weiter nutzen“, dann bekommst du die Zahlungsinfos.</div>`
+    : canTrial ? `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. Es wird nichts automatisch abgebucht.</p>`
+    : P.requested ? `<div class="tip"><i data-g="⏳"></i> Deine Anfrage ist angekommen. Du bekommst die Zahlungsinfos, danach wird Premium freigeschaltet.</div>`
+    : `<p class="foot">Den kostenlosen Test hast du schon genutzt. Nach deiner Anfrage bekommst du die Zahlungsinfos, danach wird Premium freigeschaltet. Monatlich kündbar.</p>`;
+  const label = P.active && !P.trial ? "Fertig" : canTrial ? "Gratis testen" : P.trial ? "Weiter nutzen" : P.requested ? "Fertig" : "Anfragen";
+  sheet("Premium", `${premiumCard(false, "")}${info}`, async () => {
+    if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); return; }
+    if (label === "Weiter nutzen" || label === "Anfragen"){ await post("/app/api/premium/request"); toast("Angefragt ✓ – Zahlungsinfos folgen"); myPremium = {...P, requested: new Date().toISOString()}; renderMore(); }
+  }, label);
 };
 window.adminPremium = async (id, action, btn) => {
   if (action === "end" && !confirm("Premium für dieses Konto beenden?")) return;
@@ -1346,8 +1362,8 @@ window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id
     <div class="cell"><span class="grow">Zuletzt aktiv</span><span class="val small">${u.last_seen?esc(ago2(u.last_seen)):"noch nie"}</span></div>
     <div class="cell"><span class="grow">Angemeldete Geräte</span><span class="val small">${u.devices}</span></div>
     <div class="cell"><span class="grow">Fehler (7 Tage)</span><span class="val small">${u.errors||0}</span></div></div>
-    ${u.premium?`<div class="sec">Premium</div><div class="group"><div class="cell"><span class="grow">Status</span><span class="val small">${u.premium.active?`aktiv bis ${esc(dateDE(u.premium.until))}`:u.premium.requested?"angefragt":"kein Premium"}</span></div>
-      <div class="cell" style="gap:8px;justify-content:flex-end">${u.premium.active?`<button type="button" class="btn small sec" style="margin:0" onclick="adminPremium(${u.id},'end',this)">Beenden</button>`:""}<button type="button" class="btn small" style="margin:0" onclick="adminPremium(${u.id},'month',this)">${u.premium.active?"+1 Monat verlängern":"1 Monat freischalten"}</button></div></div>
+    ${u.premium?`<div class="sec">Premium</div><div class="group"><div class="cell"><span class="grow">Status</span><span class="val small">${u.premium.active?`${u.premium.trial?"Test":"aktiv"} bis ${esc(dateDE(u.premium.until))}`:u.premium.requested?(u.premium.trial_used?"Test vorbei, angefragt":"angefragt"):"kein Premium"}</span></div>
+      <div class="cell" style="gap:8px;justify-content:flex-end">${u.premium.active?`<button type="button" class="btn small sec" style="margin:0" onclick="adminPremium(${u.id},'end',this)">Beenden</button>`:""}<button type="button" class="btn small" style="margin:0" onclick="adminPremium(${u.id},'month',this)">${u.premium.active&&!u.premium.trial?"+1 Monat verlängern":"1 Monat freischalten (bezahlt)"}</button></div></div>
       <p class="foot">Erst freischalten, wenn die Zahlung angekommen ist (${PREMIUM_PRICE}). Jeden Monat nach Zahlung um einen Monat verlängern.</p>`:""}
     <p class="foot">Konto entfernen löscht das Konto und alle Daten dieser Person endgültig.</p>`,
     async () => { if (!confirm(`Konto von ${u.name} mit allen Daten endgültig löschen?`)) throw new Error("Abgebrochen.");
@@ -1520,7 +1536,13 @@ async function renderMore(){
   let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div><span class="chev">›</span></button></div>` : "";
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium;
-    h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.active?"Premium aktiv":P.requested?"Premium angefragt":"Premium holen"}</b><div class="small muted">${P.active?`Gültig bis ${esc(dateDE(P.until,{day:"numeric",month:"long",year:"numeric"}))} · kein Tageslimit`:P.requested?"Angefragt – du bekommst die Zahlungsinfos":"Alle Funktionen, kein Tageslimit, beste Antworten"}</div></div><span class="chev">›</span></button></div>`; }
+    const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
+    if (P.active) h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.trial?"Premium-Test läuft":"Premium aktiv"}</b><div class="small muted">${P.trial?`Noch bis ${dl(P.until)} kostenlos · danach ${PREMIUM_PRICE}`:`Gültig bis ${dl(P.until)} · kein Tageslimit`}</div></div><span class="chev">›</span></button></div>`;
+    else h += `<div class="prem-promo" onclick="premiumSheet()"><span class="ribbon">${P.trial_used?"Premium":"7 Tage gratis"}</span>
+      <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow"><div class="pp-title">Hol dir Premium</div><div class="pp-sub">Mehr aus deinem Assistenten herausholen</div></div></div>
+      <ul class="prem-list"><li><b>Kein Tageslimit</b> – statt ${me.limit?me.limit.limit:150} Nachrichten pro Tag</li><li><b>Alle Funktionen</b> – nichts ausgeblendet</li><li><b>Beste Antwortqualität</b></li></ul>
+      <button type="button" class="btn full pp-btn">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Premium anfragen":TRIAL_TXT}</button>
+      <div class="pp-price">danach ${PREMIUM_PRICE}${P.trial_used?"":" · nichts wird automatisch abgebucht"}</div></div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
