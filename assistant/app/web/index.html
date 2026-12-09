@@ -26,11 +26,11 @@ function setAppName(admin){
 <style>
 /* Farben im Apple-Stil. Hell = Standard, Dunkel per System oder Einstellung */
 :root{--bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--text:#000;--muted:#8e8e93;--line:rgba(60,60,67,.18);--accent:#007aff;
---ok:#34c759;--bad:#ff3b30;--warn:#ff9500;--me:#007aff;--meText:#fff;--bubble:#e9e9eb;--radius:12px;--bar:rgba(249,249,249,.86);color-scheme:light}
+--ok:#1f8bff;--bad:#ff3b30;--warn:#ff9500;--me:#007aff;--meText:#fff;--bubble:#e9e9eb;--radius:12px;--bar:rgba(249,249,249,.86);color-scheme:light}
 :root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--text:#fff;--muted:#8e8e93;--line:rgba(84,84,88,.6);--accent:#0a84ff;
---ok:#30d158;--bad:#ff453a;--warn:#ff9f0a;--me:#0a84ff;--bubble:#26252a;--bar:rgba(22,22,24,.86);color-scheme:dark}
+--ok:#64b5ff;--bad:#ff453a;--warn:#ff9f0a;--me:#0a84ff;--bubble:#26252a;--bar:rgba(22,22,24,.86);color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--text:#fff;--muted:#8e8e93;--line:rgba(84,84,88,.6);--accent:#0a84ff;
---ok:#30d158;--bad:#ff453a;--warn:#ff9f0a;--me:#0a84ff;--bubble:#26252a;--bar:rgba(22,22,24,.86);color-scheme:dark}}
+--ok:#64b5ff;--bad:#ff453a;--warn:#ff9f0a;--me:#0a84ff;--bubble:#26252a;--bar:rgba(22,22,24,.86);color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
@@ -79,14 +79,14 @@ button.cell:active{background:var(--card2)}
 .badge{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:17px;flex:none;color:#fff}
 /* Symbol-Kacheln: eigener Stil „Nachtblau“ – dunkles Glas mit blauen Zeichnungen, passend zum Komet-Logo */
 .badge:not(.logo){position:relative;color:var(--g,#7cc0ff);background:radial-gradient(130% 120% at 25% 0%,color-mix(in srgb,var(--g,#7cc0ff) 32%,transparent),transparent 62%),linear-gradient(160deg,#173a7a,#0a1838);border:1px solid color-mix(in srgb,var(--g,#7cc0ff) 38%,transparent);box-shadow:0 2px 8px rgba(8,40,110,.35)}
-.b-blue{--g:#6fb6ff}.b-teal{--g:#7fe3ff}.b-indigo{--g:#9fb0ff}.b-purple{--g:#b9a9ff}.b-green{--g:#8ff0dc}.b-orange{--g:#9fd4ff}.b-yellow{--g:#cfe6ff}.b-pink{--g:#a9c4ff}.b-gray{--g:#9fb3cf}.b-red{--g:#ff9a9a}
+.b-blue{--g:#6fb6ff}.b-teal{--g:#7fe3ff}.b-indigo{--g:#9fb0ff}.b-purple{--g:#b9a9ff}.b-green{--g:#8ff0dc}.b-orange{--g:#9fd4ff}.b-yellow{--g:#cfe6ff}.b-pink{--g:#a9c4ff}.b-gray{--g:#8fc2ff}.b-red{--g:#ff9a9a}
 :root:not([data-theme=dark]) .badge:not(.logo){background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#eef5ff,#d3e4ff);border-color:color-mix(in srgb,var(--g2,#0a6cff) 22%,transparent);box-shadow:0 2px 6px rgba(10,90,220,.12);color:var(--g2,#0a6cff)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .badge:not(.logo){background:radial-gradient(130% 120% at 25% 0%,color-mix(in srgb,var(--g,#7cc0ff) 32%,transparent),transparent 62%),linear-gradient(160deg,#173a7a,#0a1838);border-color:color-mix(in srgb,var(--g,#7cc0ff) 38%,transparent);box-shadow:0 2px 8px rgba(8,40,110,.35);color:var(--g,#7cc0ff)}}
-.b-blue{--g2:#0a6cff}.b-teal{--g2:#0b84b8}.b-indigo{--g2:#3b5bdb}.b-purple{--g2:#5a4fd6}.b-green{--g2:#0f8f86}.b-orange{--g2:#1d6fd6}.b-yellow{--g2:#2f78d0}.b-pink{--g2:#3d63e0}.b-gray{--g2:#5d708c}.b-red{--g2:#e5484d}
+.b-blue{--g2:#0a6cff}.b-teal{--g2:#0b84b8}.b-indigo{--g2:#3b5bdb}.b-purple{--g2:#5a4fd6}.b-green{--g2:#0f8f86}.b-orange{--g2:#1d6fd6}.b-yellow{--g2:#2f78d0}.b-pink{--g2:#3d63e0}.b-gray{--g2:#2f6fc0}.b-red{--g2:#e5484d}
 .badge.gl svg{width:18px;height:18px;stroke-width:2;filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 45%,transparent))}
 /* Funkeln an wichtigen Funktionen */
 .badge.spark::after{content:"";position:absolute;width:12px;height:12px;right:-5px;top:-5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z' fill='%23409cff'/%3E%3Cpath d='M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z' fill='%23e1f0ff'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 3px rgba(64,156,255,.9));animation:twinkle 2.6s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.badge.spark::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.badge.spark::after,.tile .e::after,i.ig.hero-ig.spark::after{animation:none}}
 .badge.sm{width:28px;height:28px;border-radius:7px}.gt{display:flex;align-items:center;gap:11px}
 .muted{color:var(--muted)}.small{font-size:14px}
 .row{display:flex;align-items:center;gap:10px}
@@ -106,7 +106,9 @@ button.cell:active{background:var(--card2)}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--card);border-radius:var(--radius);padding:16px 10px;text-align:center;font-weight:600;font-size:15px}
-.tile .e{font-size:26px;display:block;margin-bottom:4px}
+.tile .e{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:14px;background:linear-gradient(150deg,#16305e,#0b1a38);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 12px rgba(10,40,110,.35);position:relative}
+.tile .e .ig{width:24px;height:24px;color:#7fc4ff;filter:drop-shadow(0 0 6px rgba(111,182,255,.55))}
+.tile:nth-child(3n+1) .e::after,.tile:last-child .e::after{content:"";position:absolute;top:-5px;right:-5px;width:14px;height:14px;background:var(--spk,#cfe8ff);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 4px #7fc4ff);animation:twinkle 2.6s ease-in-out infinite}
 .tile:active{transform:scale(.97);opacity:.8}
 .swatch{height:40px;border-radius:50%;aspect-ratio:1;justify-self:center}
 .swatch:active{transform:scale(.9)}
@@ -123,6 +125,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;backgrou
 nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs svg{width:26px;height:26px}
 nav.tabs button.on{color:var(--accent)}
+nav.tabs button svg{color:color-mix(in srgb,var(--accent) 45%,var(--muted))}nav.tabs button.on svg{color:var(--accent);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 55%,transparent))}
 /* Chat */
 #msgs{padding-bottom:0}#view-chat{padding-bottom:40px}
 .msg{max-width:78%;width:fit-content;padding:8px 13px;border-radius:19px;margin:3px 0;word-wrap:break-word;overflow-wrap:anywhere;font-size:17px}
@@ -171,18 +174,21 @@ body.kb #ctx{bottom:56px}
 .sw-front.drag{transition:none}
 .sw.open .sw-front{transform:translateX(-84px)}
 .check.on{background:var(--accent);border-color:var(--accent);position:relative}
+.check{border-color:color-mix(in srgb,var(--accent) 55%,var(--muted))}
+.check.on{background:linear-gradient(150deg,#2f8bff,#0b4fc4);border-color:#2f8bff;box-shadow:0 0 10px rgba(47,139,255,.45)}
 .check.on::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .done-t{text-decoration:line-through;color:var(--muted)}
 /* Licht-Schalter */
 .power{width:100%;display:flex;align-items:center;gap:14px;padding:18px 18px;border-radius:var(--radius);background:var(--card);margin:10px 0 8px;text-align:left;transition:background .25s}
 .power .knob{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--card2);color:var(--muted);flex:none;transition:all .25s}
 .power .knob svg{width:28px;height:28px}
-.power.on{background:#007aff;color:#fff}
-.power.on .knob{background:#fff;color:#007aff;box-shadow:0 0 18px rgba(255,255,255,.6)}
+.power.on{background:linear-gradient(135deg,#0b1d45,#1557c9 60%,#2f8bff);color:#fff;box-shadow:0 8px 24px rgba(31,110,255,.35)}
+.power.on .knob{background:radial-gradient(circle at 35% 30%,#e8f4ff,#9fd0ff);color:#0b3a8a;box-shadow:0 0 22px rgba(140,200,255,.8)}
+.power .knob{background:linear-gradient(150deg,#16305e,#0b1a38);color:#7fc4ff}
 .power .st{font-size:20px;font-weight:700}
 .power .devs{font-size:14px;opacity:.9}
 /* Konto */
-.avatar{border-radius:50%;background:linear-gradient(160deg,#a1a1aa,#71717a);color:#fff;display:grid;place-items:center;font-weight:600;flex:none;overflow:hidden;background-size:cover;background-position:center}
+.avatar{border-radius:50%;background:linear-gradient(150deg,#2f8bff,#0b2a66);color:#fff;display:grid;place-items:center;font-weight:600;flex:none;overflow:hidden;background-size:cover;background-position:center}
 .acc-cell{display:flex;align-items:center;gap:14px;padding:12px 16px;width:100%;text-align:left}
 .acc-cell .avatar{width:60px;height:60px;font-size:24px}
 .acc-hero{text-align:center;padding:8px 0 18px}
@@ -224,6 +230,14 @@ details.guide li{margin:7px 0;font-size:16px}
 pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 /* Anmeldung */
 .hero{text-align:center;padding:40px 10px 24px}
+:root[data-theme=light] .tile .e,:root[data-theme=light] i.ig.hero-ig{--spk:#2f8bff}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .tile .e,:root:not([data-theme=dark]) i.ig.hero-ig{--spk:#2f8bff}}
+i.ig{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;color:var(--accent);font-style:normal}
+i.ig svg{width:100%;height:100%;stroke-width:2;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent) 40%,transparent))}
+.pill i.ig,.btn i.ig,.val i.ig{color:inherit}
+i.ig.hero-ig{width:84px;height:84px;padding:20px;box-sizing:border-box;border-radius:24px;background:linear-gradient(150deg,#1a3a72,#0a1834);color:#8fd0ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 28px rgba(10,50,140,.4);position:relative;margin-bottom:6px}
+i.ig.hero-ig svg{stroke-width:1.8;filter:drop-shadow(0 0 8px rgba(120,190,255,.7))}
+i.ig.hero-ig.spark::after{content:"";position:absolute;top:-6px;right:-6px;width:18px;height:18px;background:var(--spk,#e3f2ff);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 5px #8fd0ff);animation:twinkle 2.6s ease-in-out infinite}
 a.cell{text-decoration:none;color:inherit}
 .linkbtn{display:block;margin:14px auto 0;color:var(--accent);font-size:15px;background:none}
 .linkbtn b{font-weight:600}
@@ -235,7 +249,7 @@ a.cell{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
-<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar">⚡ Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
+<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -248,7 +262,7 @@ a.cell{text-decoration:none;color:inherit}
     <div id="auth-start">
       <button class="btn full" onclick="authStep('login')">Anmelden</button>
       <button class="btn sec full" style="margin-top:10px" onclick="authStep('register')">Konto erstellen</button>
-      <p class="foot" style="text-align:center">🔒 Deine Daten liegen in deinem eigenen, abgeschotteten Speicher. Niemand sonst – auch kein anderer Nutzer – kann sie sehen.</p>
+      <p class="foot" style="text-align:center"><i data-g="🔒"></i> Deine Daten liegen in deinem eigenen, abgeschotteten Speicher. Niemand sonst – auch kein anderer Nutzer – kann sie sehen.</p>
     </div>
     <!-- Anmelden -->
     <div id="auth-login" class="hidden">
@@ -282,7 +296,7 @@ a.cell{text-decoration:none;color:inherit}
     </form>
     <!-- Wartet auf Freigabe durch den Admin -->
     <div id="auth-pending" class="hidden">
-      <div class="card" style="text-align:center"><div style="font-size:42px">⏳</div>
+      <div class="card" style="text-align:center"><div><i data-g="⏳" class="hero-ig"></i></div>
         <b>Fast geschafft!</b><p class="muted" style="margin:6px 0 0">Dein Konto ist angelegt und wartet auf die <b>Freigabe durch den Admin</b>. Sobald er bestätigt, geht es hier automatisch weiter – du kannst die App so lange schließen.</p></div>
       <button type="button" class="linkbtn" onclick="pendingLogout()">Abmelden</button>
     </div>
@@ -311,7 +325,7 @@ a.cell{text-decoration:none;color:inherit}
   <section id="view-admin" class="view"><div id="admin"></div></section>
 </main>
 
-<div id="ctx" class="hidden"><span>🧩</span><span class="grow" id="ctx-label"></span><button onclick="clearCtx()" aria-label="Hilfe beenden">✕</button></div>
+<div id="ctx" class="hidden"><span><i data-g="🧩"></i></span><span class="grow" id="ctx-label"></span><button onclick="clearCtx()" aria-label="Hilfe beenden">✕</button></div>
 <div id="composer" class="hidden">
   <button class="round plus" id="btn-attach" title="Foto oder Datei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <input type="file" id="file" class="hidden" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.py,.json">
@@ -336,11 +350,11 @@ a.cell{text-decoration:none;color:inherit}
 "use strict";
 const $ = (s) => document.querySelector(s);
 /* Symbole: Emojis in den farbigen Kacheln werden durch klare Zeichnungen ersetzt (Lucide-Icons, ISC-Lizenz) */
-const GLYPH = {"🙋": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\"/><line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\"/>", "🔔": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "🎟️": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "🛡️": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/>", "💬": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>", "🗑️": "<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>", "🐞": "<path d=\"M12 20v-9\"/><path d=\"M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z\"/><path d=\"M14.12 3.88 16 2\"/><path d=\"M21 21a4 4 0 0 0-3.81-4\"/><path d=\"M21 5a4 4 0 0 1-3.55 3.97\"/><path d=\"M22 13h-4\"/><path d=\"M3 21a4 4 0 0 1 3.81-4\"/><path d=\"M3 5a4 4 0 0 0 3.55 3.97\"/><path d=\"M6 13H2\"/><path d=\"m8 2 1.88 1.88\"/><path d=\"M9 7.13V6a3 3 0 1 1 6 0v1.13\"/>", "📢": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>", "⚡": "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\"/>", "🔒": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "📬": "<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11\"/>", "🌱": "<path d=\"M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20\"/><path d=\"M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13\"/>", "✓": "<path d=\"M20 6 9 17l-5-5\"/>", "✅": "<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>", "✉️": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>", "📨": "<path d=\"M17 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 1-1.732\"/><path d=\"m22 5.5-6.419 4.179a2 2 0 0 1-2.162 0L7 5.5\"/><rect x=\"7\" y=\"3\" width=\"15\" height=\"12\" rx=\"2\"/>", "📱": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>", "💻": "<path d=\"M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z\"/><path d=\"M20.054 15.987H3.946\"/>", "📷": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", "📲": "<path d=\"M12 2v13\"/><path d=\"m16 6-4-4-4 4\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/>", "⬇️": "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>", "⏳": "<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>", "⏰": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/><path d=\"M6.38 18.7 4 21\"/><path d=\"M17.64 18.67 20 21\"/>", "💡": "<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>", "📍": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>", "🏫": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", "📅": "<path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 13h.01\"/><path d=\"M12 13h.01\"/><path d=\"M16 13h.01\"/><path d=\"M8 17h.01\"/><path d=\"M12 17h.01\"/><path d=\"M16 17h.01\"/>", "📈": "<path d=\"M16 7h6v6\"/><path d=\"m22 7-8.5 8.5-5-5L2 17\"/>", "📧": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8\"/>", "🎨": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>", "🤖": "<path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/>", "🧠": "<path d=\"M12 18V5\"/><path d=\"M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4\"/><path d=\"M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294\"/><path d=\"M17.996 5.125a4 4 0 0 1 2.526 5.77\"/><path d=\"M18 18a4 4 0 0 0 2-7.465\"/><path d=\"M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517\"/><path d=\"M6 18a4 4 0 0 1-2-7.465\"/><path d=\"M6.004 5.125a4 4 0 0 0-2.526 5.77\"/>", "🔓": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>", "🔕": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742\"/><path d=\"m2 2 20 20\"/><path d=\"M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05\"/>", "🏠": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "🚪": "<path d=\"M10 21H2\"/><path d=\"M10 3H7a2 2 0 0 0-2 2v16\"/><path d=\"M14 12h.01\"/><path d=\"M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z\"/><path d=\"M22 21h-3\"/>", "🗣️": "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>", "📝": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>", "🌤️": "<path d=\"M12 2v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"M20 12h2\"/><path d=\"m19.07 4.93-1.41 1.41\"/><path d=\"M15.947 12.65a4 4 0 0 0-5.925-4.128\"/><path d=\"M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6\"/>"};
+const GLYPH = {"🙋": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\"/><line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\"/>", "🔔": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "🎟️": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "🛡️": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/>", "💬": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>", "🗑️": "<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>", "🐞": "<path d=\"M12 20v-9\"/><path d=\"M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z\"/><path d=\"M14.12 3.88 16 2\"/><path d=\"M21 21a4 4 0 0 0-3.81-4\"/><path d=\"M21 5a4 4 0 0 1-3.55 3.97\"/><path d=\"M22 13h-4\"/><path d=\"M3 21a4 4 0 0 1 3.81-4\"/><path d=\"M3 5a4 4 0 0 0 3.55 3.97\"/><path d=\"M6 13H2\"/><path d=\"m8 2 1.88 1.88\"/><path d=\"M9 7.13V6a3 3 0 1 1 6 0v1.13\"/>", "📢": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>", "⚡": "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\"/>", "🔒": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "📬": "<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11\"/>", "🌱": "<path d=\"M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20\"/><path d=\"M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13\"/>", "✓": "<path d=\"M20 6 9 17l-5-5\"/>", "✅": "<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>", "✉️": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>", "📨": "<path d=\"M17 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 1-1.732\"/><path d=\"m22 5.5-6.419 4.179a2 2 0 0 1-2.162 0L7 5.5\"/><rect x=\"7\" y=\"3\" width=\"15\" height=\"12\" rx=\"2\"/>", "📱": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>", "💻": "<path d=\"M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z\"/><path d=\"M20.054 15.987H3.946\"/>", "📷": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", "📲": "<path d=\"M12 2v13\"/><path d=\"m16 6-4-4-4 4\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/>", "⬇️": "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>", "⏳": "<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>", "⏰": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/><path d=\"M6.38 18.7 4 21\"/><path d=\"M17.64 18.67 20 21\"/>", "💡": "<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>", "📍": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>", "🏫": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", "📅": "<path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 13h.01\"/><path d=\"M12 13h.01\"/><path d=\"M16 13h.01\"/><path d=\"M8 17h.01\"/><path d=\"M12 17h.01\"/><path d=\"M16 17h.01\"/>", "📈": "<path d=\"M16 7h6v6\"/><path d=\"m22 7-8.5 8.5-5-5L2 17\"/>", "📧": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8\"/>", "🎨": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>", "🤖": "<path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/>", "🧠": "<path d=\"M12 18V5\"/><path d=\"M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4\"/><path d=\"M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294\"/><path d=\"M17.996 5.125a4 4 0 0 1 2.526 5.77\"/><path d=\"M18 18a4 4 0 0 0 2-7.465\"/><path d=\"M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517\"/><path d=\"M6 18a4 4 0 0 1-2-7.465\"/><path d=\"M6.004 5.125a4 4 0 0 0-2.526 5.77\"/>", "🔓": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>", "🔕": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742\"/><path d=\"m2 2 20 20\"/><path d=\"M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05\"/>", "🏠": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "🚪": "<path d=\"M10 21H2\"/><path d=\"M10 3H7a2 2 0 0 0-2 2v16\"/><path d=\"M14 12h.01\"/><path d=\"M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z\"/><path d=\"M22 21h-3\"/>", "🗣️": "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>", "📝": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>", "🌤️": "<path d=\"M12 2v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"M20 12h2\"/><path d=\"m19.07 4.93-1.41 1.41\"/><path d=\"M15.947 12.65a4 4 0 0 0-5.925-4.128\"/><path d=\"M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6\"/>", "📚": "<path d=\"M12 5v16\" /> <path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\" />", "📖": "<path d=\"M12 5v16\" /> <path d=\"M16 13h2\" /> <path d=\"M16 9h2\" /> <path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\" /> <path d=\"M6 13h2\" /> <path d=\"M6 9h2\" />", "🛋️": "<path d=\"M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3\" /> <path d=\"M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z\" /> <path d=\"M4 18v2\" /> <path d=\"M20 18v2\" /> <path d=\"M12 4v9\" />", "🎬": "<path d=\"m12.296 3.464 3.02 3.956\" /> <path d=\"M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z\" /> <path d=\"M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" /> <path d=\"m6.18 5.276 3.1 3.899\" />", "🎉": "<path d=\"M10 2.015a3 3 0 0 1 .836 3.216\" /> <path d=\"M14.53 8.849c0-.798.37-1.596 1.755-1.596 1.126 0 1.855-.515 1.855-1.684C18.153 2.948 20.6 2 22 2\" /> <path d=\"M15 2h.01\" /> <path d=\"M21 16h.01\" /> <path d=\"M22 11.764a3 3 0 0 0-4.246.247\" /> <path d=\"M22 7h.01\" /> <path d=\"M3.828 15.828 8.13 20.13\" /> <path d=\"m5.46 11.462 7.001 7\" /> <path d=\"M6 3h.01\" /> <path d=\"M6.591 8.465a1 1 0 0 1 1.585-.249l7.595 7.454a1 1 0 0 1-.341 1.646l-12.134 4.68A1 1 0 0 1 2 20.713L6.54 8.579z\" />", "🌙": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "❓": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /> <path d=\"M12 17h.01\" />", "⚠️": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />", "⬜": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />", "📸": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />", "🍅": "<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" /> <line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" /> <circle cx=\"12\" cy=\"14\" r=\"8\" />", "ok": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m16 9-5.5 5.5L8 12\" />", "🧩": "<path d=\"M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z\" />", "📤": "<path d=\"M12 2v13\" /> <path d=\"m16 6-4-4-4 4\" /> <path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\" />", "📎": "<path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\" />", "🎤": "<path d=\"M12 19v3\" /> <path d=\"M19 10v2a7 7 0 0 1-14 0v-2\" /> <rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\" />", "📴": "<path d=\"M12 20h.01\" /> <path d=\"M8.5 16.429a5 5 0 0 1 7 0\" /> <path d=\"M5 12.859a10 10 0 0 1 5.17-2.69\" /> <path d=\"M19 12.859a10 10 0 0 0-2.007-1.523\" /> <path d=\"M2 8.82a15 15 0 0 1 4.177-2.643\" /> <path d=\"M22 8.82a15 15 0 0 0-11.288-3.764\" /> <path d=\"m2 2 20 20\" />"};
 // Eigene Zeichnung: der Komet aus dem App-Logo (für den Assistenten selbst)
 GLYPH["🤖"] = '<circle cx="11" cy="13" r="2.6"/><path d="M18 13a7 7 0 1 1-3.1-5.8"/><path d="M19 2.8l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>';
 GLYPH["💬"] = '<path d="M20 11.5c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 19.5l1.3-3.6C4.5 14.6 4 13.1 4 11.5c0-4 3.6-7 8-7s8 3 8 7Z"/><path d="M12 8.2l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>';
-const SPARK = new Set(["💬","🧠","🤖","🗣️","⏰","🙋","🌱","🎨"].map(k=>k.replace(/\uFE0F/g,"")));
+const SPARK = new Set(["💬","🧠","🤖","🗣️","⏰","🙋","🌱","🎨","🎉","🌙","💡","ok"].map(k=>k.replace(/\uFE0F/g,"")));
 const GLYPH_COLOR = {"⏰":"orange","📱":"pink","🗣️":"purple","🌤️":"teal","📅":"red","✉️":"indigo","🏫":"blue","📲":"blue","🔕":"indigo","🏠":"green","🚪":"orange","📝":"yellow","💡":"yellow"};
 const _gk = (t) => (t||"").replace(/\uFE0F/g, "");
 const _GL = Object.fromEntries(Object.entries(GLYPH).map(([k,v])=>[_gk(k), [k,v]]));
@@ -352,6 +366,9 @@ function iconize(root){
     const t = sp.innerHTML, m = t.match(/^(\S+)\s+/); const g = m && _GL[_gk(m[1])];
     if (!g) return;
     sp.classList.add("gt"); sp.innerHTML = `<span class="badge sm gl b-${GLYPH_COLOR[g[0]]||"blue"}${SPARK.has(_gk(g[0]))?" spark":""}">${glyphSvg(g[1])}</span><span>${t.slice(m[0].length)}</span>`; });
+  const fill = i => { const g = _GL[_gk(i.dataset.g)]; if (g){ i.innerHTML = glyphSvg(g[1]); i.classList.add("ig"); if (i.classList.contains("hero-ig") && SPARK.has(_gk(g[0]))) i.classList.add("spark"); } };
+  if (root.matches && root.matches("i[data-g]:not(.ig)")) fill(root);
+  root.querySelectorAll("i[data-g]:not(.ig)").forEach(fill);
 }
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) iconize(n.parentNode || n); })
   .observe(document.documentElement, {childList: true, subtree: true});
@@ -558,7 +575,7 @@ async function loadToday(fresh){
   try {
     [d, td] = await Promise.all([api("/app/api/today" + (fresh ? "?fresh=1" : "")), api("/app/api/todos").catch(() => ({today:[]}))]);
   } catch(e){
-    if (e.message !== "login" && !cached) el.innerHTML = `<div class="group"><div class="cell">⚠️ ${esc(e.message)}</div></div>`;
+    if (e.message !== "login" && !cached) el.innerHTML = `<div class="group"><div class="cell"><i data-g="⚠️"></i> ${esc(e.message)}</div></div>`;
     return;
   }
   try { localStorage.setItem(TODAY_KEY, JSON.stringify({d, td})); } catch(_){}
@@ -570,7 +587,7 @@ async function renderToday(d, td){
   if (isGuest){ await checkPush();
     const steps = [["🔔","Mitteilungen einschalten", pushOn], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter")], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker")]];
     const done = steps.filter(x=>x[2]).length;
-    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok])=>`<button class="cell ic" onclick="show('setup','today')"><span class="badge b-${ok?"green":"gray"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
+    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok])=>`<button class="cell ic" onclick="show('setup','today')"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   h += `<div class="sec">Überblick</div><div class="group">`;
@@ -589,9 +606,9 @@ async function renderToday(d, td){
     h += `<div class="sec">${esc(day.label)}${range}</div><div class="group">`;
     if (day.lessons === null && isGuest) {}
     else if (day.lessons === null) h += `<div class="cell muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
-    else if (!day.lessons.length) h += `<div class="cell muted">Keine Schule 🎉</div>`;
+    else if (!day.lessons.length) h += `<div class="cell muted">Keine Schule <i data-g="🎉"></i></div>`;
     else for (const l of day.lessons) h += `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
-    for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow">📅 ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
+    for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
     h += `</div>`;
   }
   const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
@@ -775,19 +792,19 @@ async function renderLight(){
   const el = $("#light");
   let st, d;
   try { [st, d] = await Promise.all([api("/app/api/lights"), api("/app/api/today")]); } catch(_){ return; }
-  if (!st.configured){ el.innerHTML = backBtn() + `<div class="hero" style="padding-top:30px"><div style="font-size:56px">💡</div><h2>Kein Licht verbunden</h2>
+  if (!st.configured){ el.innerHTML = backBtn() + `<div class="hero" style="padding-top:30px"><div><i data-g="💡" class="hero-ig"></i></div><h2>Kein Licht verbunden</h2>
     <div class="muted">Du hast noch keine Lampen verknüpft oder keine smarten Lampen.</div></div>
     <div class="group"><button class="cell ic" onclick="goTab3()"><span class="badge b-blue">✓</span><span class="grow">Stattdessen To-dos anzeigen</span><span class="chev">›</span></button>
-    <button class="cell ic" onclick="helpSetup('govee')"><span class="badge b-yellow">💬</span><span class="grow">Lampen verbinden – im Chat helfen lassen</span><span class="chev">›</span></button></div>
+    <button class="cell ic" onclick="helpSetup('govee')"><span class="badge b-blue">💬</span><span class="grow">Lampen verbinden – im Chat helfen lassen</span><span class="chev">›</span></button></div>
     <p class="foot">Govee-Lampen werden auf dem Server mit <code>./deploy/einrichten.sh govee</code> verknüpft.</p>`; return; }
   lightDevs = st.devices || [];
   const pomo = d.pomodoro;
   el.innerHTML = backBtn() + powerHtml() + `
   <div class="card"><h2>Helligkeit</h2><input type="range" min="1" max="100" value="60" onchange="act('light',this.value)"></div>
   <div class="card"><h2>Farbe</h2><div class="grid3" style="grid-template-columns:repeat(5,1fr)">${COLORS.map(([n,c])=>`<button class="swatch" style="background:${c};border:1px solid var(--line)" title="${n}" onclick="act('light','${n}')"></button>`).join("")}</div></div>
-  <div class="card"><h2>Szenen</h2><div class="grid3">${SCENES.map(([k,e,n])=>`<button class="tile" style="background:var(--card2)" onclick="act('scene','${k}')"><span class="e">${e}</span>${n}</button>`).join("")}
-  <button class="tile" style="background:var(--card2)" onclick="act('goodnight')"><span class="e">🌙</span>Gute Nacht</button></div></div>
-  <div class="card"><div class="row between"><div><h2>🍅 Fokus-Timer</h2><div class="small muted">4× 25 Min, Lernlicht, Nicht stören</div></div>
+  <div class="card"><h2>Szenen</h2><div class="grid3">${SCENES.map(([k,e,n])=>`<button class="tile" style="background:var(--card2)" onclick="act('scene','${k}')"><span class="e"><i data-g="${e}"></i></span>${n}</button>`).join("")}
+  <button class="tile" style="background:var(--card2)" onclick="act('goodnight')"><span class="e"><i data-g="🌙"></i></span>Gute Nacht</button></div></div>
+  <div class="card"><div class="row between"><div><h2><i data-g="🍅"></i> Fokus-Timer</h2><div class="small muted">4× 25 Min, Lernlicht, Nicht stören</div></div>
   ${pomo?`<button class="btn sec small" onclick="act('pomodoro','stop').then(renderLight)">Stopp</button>`:`<button class="btn small" onclick="act('pomodoro','start').then(renderLight)">Start</button>`}</div></div>
   <p class="foot">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
 }
@@ -797,7 +814,7 @@ window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); 
 async function renderTodos(){
   const el = $("#todos");
   let d; try { d = await api("/app/api/todos"); } catch(_){ return; }
-  let h = backBtn() + `<div class="tip">💬 To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
+  let h = backBtn() + `<div class="tip"><i data-g="💬"></i> To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
   h += `<div class="group"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
   h += `<div class="sec">Heute</div><div class="group">${d.today.length ? d.today.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (d.today.length) h += `<p class="foot">Nicht Erledigtes rutscht automatisch auf den nächsten Tag. Zum Löschen nach links wischen.</p>`;
@@ -811,7 +828,7 @@ window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").val
 /* --- Einrichtung --- */
 const GUIDES = [
  {key:"app", title:"📲 App & Benachrichtigungen", always:true, done:()=>pushOn, doneSteps:[
-   "✅ Die App ist installiert und <b>Benachrichtigungen sind an</b>. Hier musst du nichts mehr tun.",
+   '<i data-g="ok"></i> Die App ist installiert und <b>Benachrichtigungen sind an</b>. Hier musst du nichts mehr tun.',
    "Kommt nichts an? Auf <b>Test</b> tippen. Fehlt die Test-Mitteilung, iPhone-<b>Einstellungen → Mitteilungen → Assistant</b> prüfen."], steps:[
    "Diese Seite in <b>Safari</b> öffnen (nicht in Telegram).",
    "Unten auf <b>Teilen</b> (Viereck mit Pfeil) → <b>Zum Home-Bildschirm</b> → <b>Hinzufügen</b>.",
@@ -876,7 +893,7 @@ const GUIDES = [
 ];
 function ago(iso){ if(!iso) return null; const d=(Date.now()-new Date(iso))/864e5; return d<1?"heute":d<2?"gestern":`vor ${Math.floor(d)} Tagen`; }
 /* Eigene Konten: Funktionen selbst freischalten (Zugangsdaten nur verschlüsselt im eigenen Tresor) */
-const PRIV = `<div class="tip">🔒 Deine Zugangsdaten werden geprüft und <b>verschlüsselt nur in deinem Konto</b> gespeichert. Niemand sonst sieht sie. Ausschalten löscht sie sofort.</div>`;
+const PRIV = `<div class="tip"><i data-g="🔒"></i> Deine Zugangsdaten werden geprüft und <b>verschlüsselt nur in deinem Konto</b> gespeichert. Niemand sonst sieht sie. Ausschalten löscht sie sofort.</div>`;
 const FEAT = [
  {key:"wecker", title:"⏰ Wecker", short:true, about:"Dein Assistent stellt deinen iPhone-Wecker, z. B. „Weck mich morgen um 6:30“. Dazu legst du einmal einen Kurzbefehl an."},
  {key:"screen", title:"📱 Bildschirmzeit", short:true, about:"Dein Assistent merkt, wenn du zu lange auf TikTok & Co. bist, und erinnert dich an deine To-dos. Limits stellst du im Chat ein."},
@@ -900,34 +917,34 @@ function renderGuestSetup(s){
   const app = GUIDES.find(x=>x.key==="app");
   let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Schalte hier frei, was dein Assistent für dich tun soll. Alles bleibt in deinem privaten Konto.</p>`;
   const isDone = app.done();
-  h += `<details class="guide"><summary><span>${app.title}</span><span class="r">${isDone?`<span class="pill ok">✓ an</span>`:`<span class="pill">offen</span>`}</span></summary><div class="body">${isDone ? app.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol>${app.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`}${app.extra(s)}</div></details>`;
+  h += `<details class="guide"><summary><span>${app.title}</span><span class="r">${isDone?`<span class="pill ok"><i data-g="✓"></i> an</span>`:`<span class="pill">offen</span>`}</span></summary><div class="body">${isDone ? app.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol>${app.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`}${app.extra(s)}</div></details>`;
   h += `<div class="sec">Funktionen freischalten</div>`;
   for (const f of FEAT){
     const st = s.features[f.key] || {}, on = !!st.on;
-    h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${on?`<span class="pill ok">✓ an</span>`:`<span class="pill">aus</span>`}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
+    h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${on?`<span class="pill ok"><i data-g="✓"></i> an</span>`:`<span class="pill">aus</span>`}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
     if (f.short){
       if (!on) h += `<button class="btn small" onclick="setFeature('${f.key}', true)">Einschalten</button>`;
       else {
         const g = GUIDES.find(x=>x.key===f.key), link = s.links[f.key], tpl = (s.templates||{})[f.key];
-        if (link && link.seen) h += `<div class="tip">✅ Läuft – zuletzt benutzt: ${esc(ago(link.seen))}</div>`;
+        if (link && link.seen) h += `<div class="tip"><i data-g="ok"></i> Läuft – zuletzt benutzt: ${esc(ago(link.seen))}</div>`;
         if (tpl && link){
           const rest = f.key==="wecker" ? g.steps.slice(-2) : [];
-          h += `<div class="card" style="margin:0 0 10px"><b>⚡ Automatisch einrichten</b><ol style="margin:6px 0 8px;padding-left:18px"><li>Tippe auf <b>Kurzbefehl hinzufügen</b> – dein Link wird dabei kopiert.</li><li>In der Kurzbefehle-App: <b>Kurzbefehl hinzufügen</b> → bei der Frage lange tippen → <b>Einsetzen</b>.</li>${rest.map(x=>`<li>${x}</li>`).join("")}</ol>
+          h += `<div class="card" style="margin:0 0 10px"><b><i data-g="⚡"></i> Automatisch einrichten</b><ol style="margin:6px 0 8px;padding-left:18px"><li>Tippe auf <b>Kurzbefehl hinzufügen</b> – dein Link wird dabei kopiert.</li><li>In der Kurzbefehle-App: <b>Kurzbefehl hinzufügen</b> → bei der Frage lange tippen → <b>Einsetzen</b>.</li>${rest.map(x=>`<li>${x}</li>`).join("")}</ol>
             <button class="btn small" onclick="autoShortcut('${f.key}')">Kurzbefehl hinzufügen</button></div>
             <details><summary class="small muted" style="cursor:pointer;margin-bottom:6px">Lieber von Hand einrichten</summary><ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol></details>`;
         } else h += `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
         if (link) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${f.key}')">Link kopieren</button></div>${link.seen?`<div class="small muted">✓ Zuletzt benutzt: ${esc(ago(link.seen))}</div>`:""}`;
         if (f.key === "screen" || f.key === "wecker") h += g.extra(s);
         h += `<div class="warnbox">Dein Link ist <b>geheim</b>: kopieren ja, weiterschicken oder fotografieren nein.</div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sec small" onclick="helpSetup('${f.key}')">💬 Hilfe im Chat</button><button class="btn sec small" onclick="newLink()">Neuer Link</button><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sec small" onclick="helpSetup('${f.key}')"><i data-g="💬"></i> Hilfe im Chat</button><button class="btn sec small" onclick="newLink()">Neuer Link</button><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
       }
     } else if (on){
       const info = f.key==="wetter" ? `${esc(st.city||"")}${st.stop?` · Haltestelle ${esc(st.stop)}`:""}`
         : f.key==="kalender" ? `${esc(st.user||"")}${st.calendars?`<br><span class="small muted">Kalender: ${esc(st.calendars)}</span>`:""}`
         : f.key==="stundenplan" ? `${esc(st.school||"")} · ${esc(st.user||"")}` : esc(st.user||"");
-      h += `<div class="tip">✅ Verbunden: ${info}</div><div class="row" style="gap:8px;margin-top:6px"><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
+      h += `<div class="tip"><i data-g="ok"></i> Verbunden: ${info}</div><div class="row" style="gap:8px;margin-top:6px"><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
     } else {
-      if (f.key === "wetter") h += `<button class="btn small" style="margin-bottom:8px" onclick="autoLocate(this)">📍 Automatisch erkennen</button>`;
+      if (f.key === "wetter") h += `<button class="btn small" style="margin-bottom:8px" onclick="autoLocate(this)"><i data-g="📍"></i> Automatisch erkennen</button>`;
       if (f.steps) h += `<ol>${f.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
       if (f.open) h += `<a class="btn sec small" style="display:inline-block;margin-bottom:8px" href="${f.open[1]}" target="_blank" rel="noopener">${f.open[0]} ↗</a>`;
       if (f.search) h += `<div class="group"><div class="cell"><input class="field2" id="school-q" placeholder="Name deiner Schule oder Ort" onkeydown="if(event.key==='Enter'){event.preventDefault();findSchool()}"><button class="btn small" onclick="findSchool()">Suchen</button></div></div><div id="school-res"></div>`;
@@ -963,8 +980,8 @@ window.autoLocate = (btn) => {
       $("#f-wetter-city").value = r.city || ""; $("#f-wetter-stop").value = r.stop || "";
       toast("Gefunden ✓ – prüf kurz und tippe auf „Prüfen & freischalten“"); }
     catch(e){ toast(e.message); }
-    btn.disabled = false; btn.textContent = "📍 Automatisch erkennen";
-  }, () => { toast("Standort nicht erlaubt – trag deinen Ort einfach ein"); btn.disabled = false; btn.textContent = "📍 Automatisch erkennen"; },
+    btn.disabled = false; btn.innerHTML = '<i data-g="📍"></i> Automatisch erkennen';
+  }, () => { toast("Standort nicht erlaubt – trag deinen Ort einfach ein"); btn.disabled = false; btn.innerHTML = '<i data-g="📍"></i> Automatisch erkennen'; },
   {enableHighAccuracy:false, timeout:15000, maximumAge:600000});
 };
 window.findSchool = async () => {
@@ -979,7 +996,7 @@ window.findSchool = async () => {
 };
 window.pickSchool = (i) => { const x = window._schools[i];
   $("#f-stundenplan-server").value = x.server; $("#f-stundenplan-school").value = x.school;
-  $("#school-res").innerHTML = `<div class="tip">✅ ${esc(x.name)} – jetzt Benutzername und Passwort eingeben.</div>`; $("#f-stundenplan-user").focus(); };
+  $("#school-res").innerHTML = `<div class="tip"><i data-g="ok"></i> ${esc(x.name)} – jetzt Benutzername und Passwort eingeben.</div>`; $("#f-stundenplan-user").focus(); };
 window.newLink = async () => { if (!confirm("Neuen Link erzeugen? Der alte funktioniert dann nicht mehr – du musst ihn in deinen Kurzbefehlen ersetzen.")) return;
   try { await post("/app/api/features/new-link"); toast("Neuer Link ✓"); loadSetup(); } catch(e){ toast(e.message); } };
 async function loadSetup(){
@@ -994,23 +1011,23 @@ async function loadSetup(){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
     const isDone = g.done && g.done();
-    const badge = g.always ? (isDone ? `<span class="pill ok">✓ an</span>` : `<span class="pill">offen</span>`) : seen ? `<span class="pill ok">✓ ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
+    const badge = g.always ? (isDone ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">offen</span>`) : seen ? `<span class="pill ok"><i data-g="✓"></i> ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
     h += `<details class="guide"><summary><span>${g.title}</span><span class="r">${badge}</span></summary><div class="body">`;
     h += isDone ? `<div>${g.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("")}</div>` : `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
     if (link && link.url) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
     else if (link) h += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
     if (g.extra) h += g.extra(s);
-    h += `<button class="btn sec small" style="margin-top:6px" onclick="helpSetup('${g.key}')">💬 Probleme? Im Chat helfen lassen</button>`;
+    h += `<button class="btn sec small" style="margin-top:6px" onclick="helpSetup('${g.key}')"><i data-g="💬"></i> Probleme? Im Chat helfen lassen</button>`;
     h += `</div></details>`;
   }
   const checks = s.checks || [];
-  h += `<div class="sec">Server-Einrichtung</div><div class="group">${checks.map(c=>`<div class="cell"><div>${c.ok?"✅":"⬜"}</div><div class="grow">${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
+  h += `<div class="sec">Server-Einrichtung</div><div class="group">${checks.map(c=>`<div class="cell"><div>${c.ok?'<i data-g="ok"></i>':'<i data-g="⬜"></i>'}</div><div class="grow">${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
   el.innerHTML = h;
 }
 const strip = (x) => String(x).replace(/<[^>]+>/g,"").replace(/&gt;/g,">").replace(/&lt;/g,"<");
 window.helpSetup = (key) => {
   let title, steps;
-  if (key === "govee") { title = "💡 Govee-Lampen verbinden"; steps = ["Govee-API-Schlüssel in der Govee-App anfordern (Profil → Einstellungen → API-Schlüssel beantragen, kommt per E-Mail).",
+  if (key === "govee") { title = "Govee-Lampen verbinden"; steps = ["Govee-API-Schlüssel in der Govee-App anfordern (Profil → Einstellungen → API-Schlüssel beantragen, kommt per E-Mail).",
     "Auf dem Server in Cloud Shell: ./deploy/einrichten.sh govee ausführen und den Schlüssel in das versteckte Feld einfügen.", "Lampen müssen in der Govee-App eingerichtet und online sein."]; }
   else { const g = GUIDES.find(x=>x.key===key); title = g.title; steps = g.steps.map(strip); }
   helpCtx = { label: "Hilfe zu: " + strip(title).replace(/^\W+\s*/u,""), text:
@@ -1155,7 +1172,7 @@ async function renderAccount(){
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-${x.color} logo" data-k="${x.icon}"><img src="/app/logo/${x.icon}.png" alt="" onerror="logoFallback(this)"></span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
   else h += ``;
-  h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-gray">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
+  h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-blue">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
     <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   el.innerHTML = h;
@@ -1167,7 +1184,7 @@ window.inviteUser = () => {
 };
 window.showInvite = (r) => {
   sheet("Einladung", `<div class="card" style="text-align:center"><div style="font-size:30px;font-weight:700;letter-spacing:2px">${esc(r.code)}</div><div class="small muted" style="margin-top:6px">Gilt ${r.days} Tage, nur für ein Konto.</div></div>
-    <div class="group"><button type="button" class="cell" onclick="shareLink('${esc(r.link)}','Hier kannst du dir die App holen – dein Einladungscode: ${esc(r.code)}')"><span class="grow" style="color:var(--accent)">📤 Link mit Code teilen</span></button></div>
+    <div class="group"><button type="button" class="cell" onclick="shareLink('${esc(r.link)}','Hier kannst du dir die App holen – dein Einladungscode: ${esc(r.code)}')"><span class="grow" style="color:var(--accent)"><i data-g="📤"></i> Link mit Code teilen</span></button></div>
     <p class="foot">Die Person öffnet den Link in Safari, legt die App auf den Home-Bildschirm, tippt auf <b>Konto erstellen</b> und gibt den Code ein. Ihre Daten sind komplett von deinen und allen anderen getrennt.</p>`, async () => { if (current==="admin") renderAdmin(); }, "Fertig");
 };
 window.shareLink = async (url, text) => {
@@ -1198,9 +1215,9 @@ async function renderAdmin(){
     <button class="cell ic" onclick="shareLink('${esc(a.links.admin)}','YPA – Administrator-App:')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator-Link<div class="small muted">Nur für dich – Anmeldung per Telegram-Code</div></div><span class="val small">Teilen</span></button></div>
     <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Jeder mit dem Nutzer-Link kann sich anmelden – du bestätigst unter „Anfragen“. Mit Einladungscode geht es sofort."}</p>`;
   h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
-  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)">🐞 ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
+  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
     : `<div class="cell muted">Noch keine weiteren Konten.</div>`;
-  h += `</div><p class="foot">🔒 Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
+  h += `</div><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
   el.innerHTML = h;
 }
@@ -1224,7 +1241,7 @@ window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id
       await post("/app/api/admin/remove", {id}); toast("Konto entfernt"); renderAdmin(); }, "Entfernen");
 };
 /* --- Nachrichten an das Entwickler-Team (Nutzer) und Posteingang (Admin) --- */
-const FB_KINDS = [["idee","💡 Idee"],["fehler","🐞 Fehler"],["frage","❓ Frage"],["sonstiges","💬 Sonstiges"]];
+const FB_KINDS = [["idee",'<i data-g="💡"></i> Idee'],["fehler",'<i data-g="🐞"></i> Fehler'],["frage",'<i data-g="❓"></i> Frage'],["sonstiges",'<i data-g="💬"></i> Sonstiges']];
 async function shrinkImage(file){  // Screenshots verkleinern: schneller hochgeladen, weniger Speicher auf dem Server
   try {
     const bmp = await createImageBitmap(file);
@@ -1242,7 +1259,7 @@ window.feedbackSheet = () => {
     <div class="sec">Screenshots (mind. 1)</div>
     <div class="group"><label class="cell ic" style="cursor:pointer"><span class="badge b-blue">📷</span><span class="grow" style="color:var(--accent)">Screenshots auswählen</span><input type="file" accept="image/*" multiple class="hidden" onchange="fbPick(this)"></label></div>
     <div id="fb-prev" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 4px"></div>
-    <p class="foot">📸 Screenshot machen: <b>Seitentaste + Lauter-Taste</b> gleichzeitig drücken. Dann hier auswählen (bis zu 5).<br>🔒 Deine Nachricht und die Bilder sieht nur der Administrator – keine anderen Nutzer. Achte darauf, dass auf den Screenshots nichts Geheimes (Passwörter, Links mit Token) zu sehen ist.</p>`,
+    <p class="foot"><i data-g="📸"></i> Screenshot machen: <b>Seitentaste + Lauter-Taste</b> gleichzeitig drücken. Dann hier auswählen (bis zu 5).<br><i data-g="🔒"></i> Deine Nachricht und die Bilder sieht nur der Administrator – keine anderen Nutzer. Achte darauf, dass auf den Screenshots nichts Geheimes (Passwörter, Links mit Token) zu sehen ist.</p>`,
     async (bg) => {
       const text = bg.querySelector("form").text.value.trim();
       if (text.length < 5) throw new Error("Beschreib dein Anliegen bitte kurz.");
@@ -1262,10 +1279,10 @@ window.fbPick = async (input) => {
 };
 window.myFeedback = async () => {
   let r; try { r = await api("/app/api/feedback"); } catch(e){ toast(e.message); return; }
-  const st = {neu:"gesendet", gelesen:"gelesen", beantwortet:"beantwortet ✓", erledigt:"erledigt ✓"};
-  sheet("Meine Nachrichten", r.items.length ? `<div class="group">${r.items.map(x=>`<div class="cell" style="display:block"><div class="row between"><b>${esc(x.kind_label)}</b><span class="pill ${x.status==="neu"?"":"ok"}">${esc(st[x.status]||x.status)}</span></div>
+  const st = {neu:"gesendet", gelesen:"gelesen", beantwortet:'beantwortet <i data-g="✓"></i>', erledigt:'erledigt <i data-g="✓"></i>'};
+  sheet("Meine Nachrichten", r.items.length ? `<div class="group">${r.items.map(x=>`<div class="cell" style="display:block"><div class="row between"><b>${esc(x.kind_label)}</b><span class="pill ${x.status==="neu"?"":"ok"}">${st[x.status]||esc(x.status)}</span></div>
       <div class="small muted" style="margin-top:2px">${esc(dateDE(x.ts))}</div><div style="margin-top:6px;white-space:pre-wrap">${esc(x.text)}</div>
-      ${x.reply?`<div class="tip" style="margin-top:8px">💬 <b>Antwort:</b> ${esc(x.reply)}</div>`:""}</div>`).join("")}</div>`
+      ${x.reply?`<div class="tip" style="margin-top:8px"><i data-g="💬"></i> <b>Antwort:</b> ${esc(x.reply)}</div>`:""}</div>`).join("")}</div>`
     : `<div class="card muted">Noch keine Nachrichten.</div>`, async () => {}, "Fertig");
 };
 window.adminFeedback = async () => {
@@ -1273,7 +1290,7 @@ window.adminFeedback = async () => {
   window._fb = r.items;
   const pill = (s) => s==="neu" ? `<span class="pill" style="background:var(--accent);color:#fff">neu</span>` : `<span class="pill ok">${esc(s)}</span>`;
   sheet("Nachrichten von Nutzern", r.items.length ? `<div class="group">${r.items.map(x=>`<button type="button" class="cell" onclick="this.closest('.sheet-bg').remove();adminFeedbackOpen(${x.id})"><div class="grow"><div class="row between"><b>${esc(x.kind_label)}</b>${pill(x.status)}</div>
-      <div class="small muted">${esc(x.name)} · ${esc(dateDE(x.ts))} · 📷 ${x.files.length}</div><div class="small" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.text)}</div></div><span class="chev">›</span></button>`).join("")}</div>`
+      <div class="small muted">${esc(x.name)} · ${esc(dateDE(x.ts))} · <i data-g="📸"></i> ${x.files.length}</div><div class="small" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.text)}</div></div><span class="chev">›</span></button>`).join("")}</div>`
     : `<div class="card muted">Noch keine Nachrichten.</div>`, async () => {}, "Fertig");
 };
 window.adminFeedbackOpen = async (id) => {
@@ -1284,7 +1301,7 @@ window.adminFeedbackOpen = async (id) => {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 4px">${x.files.map(n=>`<a href="/app/api/admin/feedback/${x.id}/${n}" target="_blank"><img src="/app/api/admin/feedback/${x.id}/${n}" style="width:96px;height:96px;object-fit:cover;border-radius:10px"></a>`).join("")}</div>
     ${x.reply?`<div class="tip">Deine Antwort: ${esc(x.reply)}</div>`:""}
     <div class="sec">Antworten</div><div class="group"><div class="cell"><textarea class="field2" name="reply" rows="4" maxlength="3000" placeholder="Kommt bei ${esc(x.name)} im Chat an" style="resize:vertical"></textarea></div></div>
-    <div class="group" style="margin-top:12px"><button type="button" class="cell" style="justify-content:center;color:var(--ok)" onclick="adminFeedbackDone(${x.id}, this)">✓ Als erledigt markieren</button></div>
+    <div class="group" style="margin-top:12px"><button type="button" class="cell" style="justify-content:center;color:var(--ok)" onclick="adminFeedbackDone(${x.id}, this)"><i data-g="✓"></i> Als erledigt markieren</button></div>
     <p class="foot">Tipp: Für Verbesserungen kannst du die Nachricht auch einfach an Claude weitergeben.</p>`,
     async (bg) => { const reply = bg.querySelector("form").reply.value.trim();
       if (!reply) throw new Error("Schreib eine Antwort – oder markiere die Nachricht als erledigt.");
@@ -1301,7 +1318,7 @@ window.adminErrors = async () => {
       <div class="small muted">${e.users.length ? "Bei: "+esc(e.users.join(", ")) : "System / Hintergrund"}</div><div style="margin-top:4px">${state(e)}</div></summary>
       <div class="small" style="margin-top:8px;white-space:pre-wrap;word-break:break-word"><b>Wo:</b> ${esc(e.where)}\n<b>Meldung:</b> ${esc(e.msg)}\n<b>Zuerst:</b> ${esc(when(e.first))}</div></details>`).join("")}</div>
       <p class="foot">Nutzer sehen nur „Es gab einen Fehler, wird automatisch behoben“. Gemeldete Fehler behebt Claude etwa stündlich, der Server holt sich das Update von selbst. Persönliche Daten werden vorher entfernt.</p>`
-    : `<div class="card" style="text-align:center">✅ Keine Fehler aufgezeichnet.</div>`, async () => {}, "Fertig");
+    : `<div class="card" style="text-align:center"><i data-g="ok"></i> Keine Fehler aufgezeichnet.</div>`, async () => {}, "Fertig");
 };
 window.adminLimit = () => { const a = window._adm;
   sheet("Tageslimit", `<div class="group"><div class="cell"><input class="field2" name="limit" type="number" inputmode="numeric" min="10" max="2000" value="${a.limit}"></div></div>
@@ -1325,7 +1342,7 @@ window.adminTemplates = () => { const t = window._adm.templates || {};
       <li>Kurzbefehl öffnen → unten <b>ⓘ</b> → <b>Importfragen</b> (ältere iOS: <b>Einrichtung</b>) → <b>Frage hinzufügen</b> → auf das URL-Feld mit <code>LINK</code> tippen → Frage: „Füge deinen Link aus der App ein“ → Fertig.</li>
       <li>Kurzbefehl genau <b>Wecker-Sync</b> bzw. <b>Assistent</b> nennen (ohne „1“/„2“). Heißt dein Original schon so: Original kurz umbenennen und nach dem Teilen zurück.</li>
       <li>Lange drücken → Teilen → <b>iCloud-Link kopieren</b> und hier einfügen. Danach kannst du die Kopie löschen.</li></ol></div>
-    <div class="group">${row("wecker","⏰ Wecker-Sync")}${row("siri","🗣️ Assistent (Siri)")}</div>`,
+    <div class="group">${row("wecker",'<i data-g="⏰"></i> Wecker-Sync')}${row("siri",'<i data-g="🗣️"></i> Assistent (Siri)')}</div>`,
     async (bg) => { const f = bg.querySelector("form");
       await post("/app/api/admin/settings", {templates: {wecker: f.wecker.value, siri: f.siri.value}}); toast("Gespeichert ✓"); renderAdmin(); });
 };
@@ -1397,12 +1414,12 @@ async function renderMore(){
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
     ${(isGuest?[]:["beide","app","telegram"]).map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
-    ${pushOn ? `<div class="cell ic"><span class="badge b-red">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An ✓</span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-red">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
+    ${pushOn ? `<div class="cell ic"><span class="badge b-blue">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An <i data-g="✓"></i></span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-blue">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>
     <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
   if (!isGuest) h += `<div class="sec" id="tab3-sec">Dritter Tab</div><div class="card">
-    <div class="tip" style="margin-top:0">💡 Dein Licht kannst du trotzdem jederzeit über den Chat steuern, z. B. „Licht an“ oder „Gute Nacht“.</div>
-    <div class="seg" id="seg-tab3">${[["light","💡 Licht"],["todos","✅ To-dos"]].map(([k,n])=>`<button data-t="${k}" class="${(st.tab3||"light")===k?"on":""}" onclick="setTab3('${k}')">${n}</button>`).join("")}</div></div>
+    <div class="tip" style="margin-top:0"><i data-g="💡"></i> Dein Licht kannst du trotzdem jederzeit über den Chat steuern, z. B. „Licht an“ oder „Gute Nacht“.</div>
+    <div class="seg" id="seg-tab3">${[["light",'<i data-g="💡"></i> Licht'],["todos",'<i data-g="ok"></i> To-dos']].map(([k,n])=>`<button data-t="${k}" class="${(st.tab3||"light")===k?"on":""}" onclick="setTab3('${k}')">${n}</button>`).join("")}</div></div>
     <p class="foot">Was in der Leiste unten zwischen Chat und Einrichtung stehen soll.</p>`;
   if (isGuest) h += `<div class="sec">Feedback & Hilfe</div><div class="group">
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">Nachricht ans Entwickler-Team<div class="small muted">Ideen, Fehler oder Fragen – mit Screenshot</div></div><span class="chev">›</span></button>
