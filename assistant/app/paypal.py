@@ -66,6 +66,19 @@ def ready(root) -> bool:
     return bool(c.get("client_id") and c.get("secret") and c.get("plan_id"))
 
 
+def _why(r) -> str:
+    """Kurzer Grund aus PayPals Fehlerantwort (Name/Issue, keine Daten)."""
+    try:
+        j = r.json()
+    except Exception:
+        return ""
+    if not isinstance(j, dict):
+        return ""
+    d = (j.get("details") or [{}])[0]
+    why = (d.get("issue") if isinstance(d, dict) else "") or j.get("name") or j.get("error") or ""
+    return f" ({str(why)[:60]})" if why else ""
+
+
 async def _token(base: str, client_id: str, sec: str) -> str:
     auth = base64.b64encode(f"{client_id}:{sec}".encode()).decode()
     r = await _http().post(f"{base}/v1/oauth2/token", data={"grant_type": "client_credentials"},
@@ -73,7 +86,7 @@ async def _token(base: str, client_id: str, sec: str) -> str:
     if r.status_code in (401, 403):
         raise PayPalError("PayPal lehnt die Zugangsdaten ab – Client-ID und Secret prüfen (und Test/Live).")
     if r.status_code >= 300:
-        raise PayPalError(f"PayPal antwortet mit Fehler {r.status_code}.")
+        raise PayPalError(f"PayPal antwortet mit Fehler {r.status_code}{_why(r)}.")
     return r.json()["access_token"]
 
 
@@ -94,7 +107,7 @@ async def _call(root, method: str, path: str, json: dict | None = None, creds: t
         raise PayPalDeclined("Das Zahlungsmittel wurde abgelehnt.")
     if r.status_code >= 300:
         log.warning("PayPal %s %s -> %s %s", method, path, r.status_code, r.text[:300])
-        raise PayPalError(f"PayPal antwortet mit Fehler {r.status_code}.")
+        raise PayPalError(f"PayPal antwortet mit Fehler {r.status_code}{_why(r)}.")
     return r.json() if r.content else {}
 
 

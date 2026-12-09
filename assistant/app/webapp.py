@@ -2009,7 +2009,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Höchstens 5 Zahlungsmittel – entferne zuerst eins.")
         kind = "card" if (await request.json()).get("type") == "card" else "paypal"
         cust = (root.store.get(PAY_CUSTOMERS_KEY) or {}).get(folder)
-        base = (root.settings.base_url or "").rstrip("/")
+        base = (root.settings.base_url or str(request.base_url)).rstrip("/")
+        if base.startswith("http://") and "127.0.0.1" not in base and "localhost" not in base:
+            base = "https://" + base[7:]
         try:
             return {"id": await paypal.setup_token(root, kind, cust, f"{base}/app/")}
         except paypal.PayPalError as ex:

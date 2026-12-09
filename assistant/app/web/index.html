@@ -1267,7 +1267,9 @@ window.payMethods = async (after) => {
     try { const r = await post("/app/api/pay/methods/save", {setup_token: setup});
       toast(r.method.ok ? "Zahlungsmittel belastbar ✓" : "Gespeichert – aber nicht belastbar"); close(); payMethods(after); if (current === "account") renderAccount(); }
     catch(e){ msg.textContent = e.message; } };
-  const setupId = async (type) => (await post("/app/api/pay/methods/setup", {type})).id;
+  let lastErr = "";
+  const setupId = async (type) => { lastErr = ""; try { return (await post("/app/api/pay/methods/setup", {type})).id; } catch(e){ lastErr = e.message; msg.textContent = e.message; throw e; } };
+  const ppErr = (e, fb) => { const t = lastErr || (e && (e.message || String(e))) || ""; msg.textContent = `${fb}${t ? ` (${t.slice(0, 160)})` : ""}`; };
   bg.querySelectorAll("[data-add]").forEach(btn => btn.onclick = async () => {
     const type = btn.dataset.add; msg.textContent = "PayPal wird geladen …";
     try { await loadPayPal(pm.client_id); } catch(e){ msg.textContent = e.message; return; }
@@ -1277,11 +1279,11 @@ window.payMethods = async (after) => {
       window.paypal.Buttons({ fundingSource: window.paypal.FUNDING.PAYPAL, style: {shape: "pill", label: "paypal"},
         createVaultSetupToken: () => setupId("paypal"),
         onApprove: (d) => saved(d.vaultSetupToken),
-        onCancel: () => { msg.textContent = "Abgebrochen."; }, onError: () => { msg.textContent = "Bei PayPal ist etwas schiefgegangen – bitte erneut versuchen."; },
+        onCancel: () => { msg.textContent = "Abgebrochen."; }, onError: (e) => ppErr(e, "Bei PayPal ist etwas schiefgegangen"),
       }).render(addBox.querySelector("[data-ppb]"));
       return; }
     const cf = window.paypal.CardFields({ createVaultSetupToken: () => setupId("card"), onApprove: (d) => saved(d.vaultSetupToken),
-      onError: () => { msg.textContent = "Die Karte konnte nicht gespeichert werden – Angaben prüfen."; },
+      onError: (e) => ppErr(e, "Die Karte konnte nicht gespeichert werden"),
       style: {input: {"font-size": "16px"}} });
     if (!cf.isEligible()){ msg.textContent = "Karten sind beim PayPal-Konto des Anbieters noch nicht freigeschaltet – bitte PayPal nutzen."; return; }
     addBox.innerHTML = `<div class="card" style="padding:8px 10px"><div data-cf-name></div><div data-cf-num></div><div class="row" style="gap:8px"><div data-cf-exp style="flex:1"></div><div data-cf-cvv style="flex:1"></div></div>
