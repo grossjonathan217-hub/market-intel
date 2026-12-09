@@ -625,9 +625,10 @@ INSTALL_CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:30
 
 def install_html(code: str, admin: bool) -> str:
     """Seite zum Teilen: Wie installiere ich die App? (enthält keine persönlichen Daten)"""
-    if admin:
-        intro = "<h1>Administrator-App</h1><p>Die App für den Besitzer – mit dem Fach <b>Administrator</b>.</p>"
-        last = "<li><b>Admin</b> vom Home-Bildschirm öffnen → <b>Anmelden</b> → <b>Mit Telegram-Code anmelden</b> (oder E-Mail und Passwort).</li>"
+    if admin:  # ältere Admin-Links zeigen dieselbe App (Admin-Anmeldung oben links in der App)
+        intro = "<h1>Your Personal Assistant</h1><p>Eine App für alle – als Admin meldest du dich darin oben links an.</p>"
+        last = ("<li><b>Assistent</b> vom Home-Bildschirm öffnen → oben links <b>Als Admin anmelden</b> → "
+                "<b>Code anfordern</b>. Der Code kommt nur per Telegram an den Admin.</li>")
         extra = ""
     else:
         intro = ("<h1>Your Personal Assistant</h1><p>Dein persönlicher Assistent für "
@@ -643,8 +644,8 @@ def install_html(code: str, admin: bool) -> str:
                   "oder der Administrator – kann deine Chats, To-dos oder Notizen sehen. Du kannst deine Daten "
                   'jederzeit herunterladen oder dein Konto löschen. <a href="/datenschutz">Datenschutzerklärung</a>'
                   "</p></div>")
-    join = "/app/?admin=1" if admin else (f"/app/#join={code}" if code else "/app/")
-    name, q = ("Admin", "?admin=1") if admin else ("Assistent", "")
+    join = f"/app/#join={code}" if code else "/app/"
+    name, q = "Assistent", ""
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>YPA installieren</title>
 <link rel="apple-touch-icon" href="/app/ypa-180.png"><link rel="manifest" href="/app/manifest.webmanifest{q}">
@@ -715,7 +716,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         import json as _json
         with open(os.path.join(WEB_DIR, "manifest.webmanifest"), encoding="utf-8") as f:
             m = _json.load(f)
-        m.update({"name": "YPA Admin", "short_name": "Admin", "start_url": "/app/?admin=1", "id": "/app/?admin=1"})
+        # Früher eigene Admin-App: jetzt dieselbe App wie für alle (alte Home-Bildschirm-Symbole laufen weiter)
+        m.update({"start_url": "/app/?admin=1"})
         return JSONResponse(m, media_type="application/manifest+json")
 
     @app.get("/app/icon-{size}.png", include_in_schema=False)
@@ -826,6 +828,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 notify(row["id"], "⚠️ Mehrere falsche Passwort-Versuche für dein YPA-Konto.")
             raise HTTPException(400, "E-Mail oder Passwort falsch.")
         root.store.set(key, None)
+        if row["id"] == owner_id(root):  # Admin-Konto: nur mit Telegram-Code (geht nur an den Besitzer)
+            raise HTTPException(403, "Das ist das Admin-Konto – tippe oben links auf „Als Admin anmelden“ und "
+                                     "melde dich mit dem Telegram-Code an.")
         if row["status"] == PENDING:  # noch nicht freigegeben: nur die Warte-Seite
             return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
@@ -934,8 +939,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     def links(code: str = "") -> dict:
         base = (root.settings.base_url or "").rstrip("/")
-        return {"admin": f"{base}/app/installieren?admin=1",
-                "user": f"{base}/app/installieren" + (f"?code={code}" if code else "")}
+        return {"user": f"{base}/app/installieren" + (f"?code={code}" if code else "")}
 
     @app.post("/app/api/invite")
     async def invite(request: Request):

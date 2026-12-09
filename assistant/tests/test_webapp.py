@@ -84,7 +84,8 @@ def test_app_login_and_api(svc, settings):
     assert client.get("/app/api/me").status_code == 401
     assert client.post("/app/api/login/password", json={"email": "ich@example.org", "password": "x"}).status_code == 400
     r = client.post("/app/api/login/password", json={"email": "ICH@example.org", "password": "geheim123"})
-    assert r.status_code == 200 and client.get("/app/api/me").status_code == 200
+    assert r.status_code == 403 and "Als Admin anmelden" in r.json()["detail"]   # Admin nur per Telegram-Code
+    assert client.get("/app/api/me").status_code == 401
 
 
 def test_webpush_encrypt_roundtrip():
@@ -188,9 +189,9 @@ def test_today_is_cached_and_refreshable(svc, settings):
 def test_app_names(svc, settings):
     client, _ = _client(svc, settings)
     assert client.get("/app/manifest.webmanifest").json()["short_name"] == "Assistent"
-    m = client.get("/app/manifest.webmanifest?admin=1").json()
-    assert m["short_name"] == "Admin" and m["start_url"] == "/app/?admin=1"
+    m = client.get("/app/manifest.webmanifest?admin=1").json()   # alte Admin-App: jetzt dieselbe App
+    assert m["short_name"] == "Assistent" and m["start_url"] == "/app/?admin=1"
     page = client.get("/app/installieren?admin=1").text
-    assert 'content="Admin"' in page and "manifest.webmanifest?admin=1" in page
+    assert 'content="Assistent"' in page and "?admin=1" not in page and "Als Admin anmelden" in page
     page = client.get("/app/installieren?code=ABCD-EFGH").text
     assert 'content="Assistent"' in page and "ABCD-EFGH" in page

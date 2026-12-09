@@ -176,12 +176,16 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   Nutzern (nur Name) und Status (gemeldet als GitHub-Issue oder vorübergehend).
   Die Zuordnung zum Nutzer läuft über `errors.CURRENT_USER`. Pro Konto steht
   außerdem die Fehlerzahl der letzten 7 Tage.
-- **Links:**
-  - Nutzer-Link `/app/installieren`, bzw. mit `?code=…` direkt mit Einladungscode:
-    Installationsanleitung und Datenschutzhinweis.
-  - Administrator-Link `/app/installieren?admin=1`.
-  - Beide führen zur selben App. Das Fach Administrator erscheint nur nach der
-    Anmeldung als Besitzer.
+- **Eine App, ein Link:** `/app/installieren`, bzw. mit `?code=…` direkt mit
+  Einladungscode: Installationsanleitung und Datenschutzhinweis. Es gibt keine
+  eigene Admin-App mehr (alte `?admin=1`-Links öffnen dieselbe App).
+- **Zwei Kontoarten in derselben App:**
+  - Nutzer: „Anmelden“ / „Konto erstellen“ (E-Mail und Passwort).
+  - Admin: kleiner blauer Banner oben links „Als Admin anmelden“ → „Code
+    anfordern“. Der Code geht nur per Telegram an den Besitzer, gilt 10 Minuten,
+    höchstens 5 Versuche, neuer Code frühestens nach 45 Sekunden. Das
+    Admin-Konto kann sich nicht mit E-Mail und Passwort anmelden.
+  - Das Fach Administrator erscheint nur nach der Admin-Anmeldung.
 
 ## Mögliche nächste Schritte
 

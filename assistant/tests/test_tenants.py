@@ -134,7 +134,7 @@ def test_admin_overview_broadcast_remove(svc, settings):
     assert adm["count"] == 1 and adm["users"][0]["name"] == "Max"
     assert "Max" in adm["users"][0]["via"]
     assert "Max privat" not in str(adm)                       # nur Verwaltungsdaten, keine Inhalte
-    assert adm["links"]["admin"].endswith("/app/installieren?admin=1")
+    assert set(adm["links"]) == {"user"}                      # nur noch ein Link für alle
 
     r = owner.post("/app/api/admin/broadcast", json={"text": "Update heute Abend"}).json()
     assert r["sent"] == 1

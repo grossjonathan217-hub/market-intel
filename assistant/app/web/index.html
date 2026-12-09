@@ -14,13 +14,8 @@
 <link rel="apple-touch-icon" href="/app/ypa-180.png">
 <title>Your Personal Assistant</title>
 <script>
-// Name auf dem Home-Bildschirm: Admin-App heißt „Admin“, Nutzer-App „Assistent“ (wird beim Hinzufügen übernommen)
-function setAppName(admin){
-  var n = admin ? "Admin" : "Assistent";
-  document.getElementById("app-title").content = n; document.getElementById("app-name").content = n;
-  document.getElementById("app-manifest").href = "/app/manifest.webmanifest" + (admin ? "?admin=1" : "");
-}
-(function(){ if (/[?&]admin=1/.test(location.search) || localStorage.getItem("ypa-admin") === "1") setAppName(true); })();
+// Eine App für alle: Nutzer und Admin melden sich in derselben App an (Admin oben links)
+try { localStorage.removeItem("ypa-admin"); } catch(_){}
 </script>
 <script>(function(){var t=localStorage.getItem("ypa-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;})();</script>
 <style>
@@ -230,6 +225,9 @@ details.guide li{margin:7px 0;font-size:16px}
 pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 /* Anmeldung */
 .hero{text-align:center;padding:40px 10px 24px}
+.admin-banner{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:14px;z-index:5;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#0b1d45,#1557c9 70%,#2f8bff);box-shadow:0 4px 14px rgba(31,110,255,.35)}
+.admin-banner i.ig{color:#cfe8ff}
+#view-login{position:relative;padding-top:44px}
 :root[data-theme=light] .tile .e,:root[data-theme=light] i.ig.hero-ig{--spk:#2f8bff}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]) .tile .e,:root:not([data-theme=dark]) i.ig.hero-ig{--spk:#2f8bff}}
 i.ig{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;color:var(--accent);font-style:normal}
@@ -253,6 +251,7 @@ a.cell{text-decoration:none;color:inherit}
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
+    <button type="button" class="admin-banner" id="admin-banner" onclick="authStep('admin')"><i data-g="🛡️"></i> Als Admin anmelden</button>
     <div class="hero">
       <img src="/app/ypa-180.png" alt="YPA">
       <h2>Your Personal Assistant</h2>
@@ -271,15 +270,21 @@ a.cell{text-decoration:none;color:inherit}
         <div class="cell"><input class="field2" id="li-pw" type="password" autocomplete="current-password" placeholder="Passwort"></div>
         <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
       </form>
-      <button class="linkbtn" onclick="toggleCode()">Besitzer? Mit Telegram-Code anmelden</button>
-      <div class="card hidden" id="code-card">
+      <button class="linkbtn" onclick="authStep('register')">Noch kein Konto? <b>Konto erstellen</b></button>
+    </div>
+    <!-- Admin-Anmeldung: nur mit Code, der ausschließlich per Telegram an den Admin geht -->
+    <div id="auth-admin" class="hidden">
+      <div class="card" id="code-card" style="text-align:center">
+        <div><i data-g="🛡️" class="hero-ig"></i></div>
+        <b>Admin-Anmeldung</b>
+        <p class="muted small" style="margin:6px 0 14px">Fordere einen Anmelde-Code an.</p>
         <button class="btn full" id="btn-code">Code anfordern</button>
         <div id="code-area" class="hidden" style="margin-top:14px">
           <input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
-          <button class="btn full" id="btn-login" style="margin-top:10px">Anmelden</button>
+          <button class="btn full" id="btn-login" style="margin-top:10px">Als Admin anmelden</button>
         </div>
+        <p class="foot" style="padding:12px 0 0;text-align:center"><i data-g="🔒"></i> Der Code wird nur per Telegram an den Admin geschickt – so ist das System vor unbefugten Nutzern geschützt.</p>
       </div>
-      <button class="linkbtn" onclick="authStep('register')">Noch kein Konto? <b>Konto erstellen</b></button>
     </div>
     <!-- Konto erstellen -->
     <form id="auth-register" class="hidden" onsubmit="register(event)">
@@ -510,7 +515,7 @@ function showLogin(){
 /* --- Login --- */
 $("#btn-code").onclick = async () => {
   $("#btn-code").disabled = true;
-  try { await post("/app/api/login/code"); $("#code-area").classList.remove("hidden"); $("#login-msg").textContent = "Code ist in Telegram unterwegs 📨"; $("#code").focus(); }
+  try { await post("/app/api/login/code"); $("#code-area").classList.remove("hidden"); $("#login-msg").textContent = "Code wurde an den Admin geschickt."; $("#code").focus(); }
   catch(e){ $("#login-msg").textContent = e.message; }
   setTimeout(()=>$("#btn-code").disabled=false, 45000);
 };
@@ -537,14 +542,14 @@ function showPending(){
 }
 window.pendingLogout = async () => { clearInterval(pendingTimer); await fetch("/app/api/logout", {method:"POST"}); authStep("login"); };
 window.authStep = (step) => {
-  for (const k of ["start","login","register","pending"]) $("#auth-"+k).classList.toggle("hidden", k!==step);
+  for (const k of ["start","login","register","pending","admin"]) $("#auth-"+k).classList.toggle("hidden", k!==step);
   $("#auth-back").classList.toggle("hidden", step==="start" || step==="pending");
-  $("#auth-sub").textContent = {start:"Dein persönlicher, privater Assistent.", login:"Willkommen zurück!", register:"Erstelle dein eigenes, privates Konto.", pending:"Konto erstellt ✓"}[step];
+  $("#admin-banner").classList.toggle("hidden", step==="admin" || step==="pending");
+  $("#auth-sub").textContent = {start:"Dein persönlicher, privater Assistent.", login:"Willkommen zurück!", register:"Erstelle dein eigenes, privates Konto.", pending:"Konto erstellt ✓", admin:"Bereich für den Administrator."}[step];
   $("#rg-approval").classList.toggle("hidden", !signupApproval);
   $("#login-msg").textContent = "";
   localStorage.setItem("ypa-seen", "1");
 };
-window.toggleCode = () => $("#code-card").classList.toggle("hidden");
 window.pwLogin = async (e) => { e.preventDefault();
   try { const r = await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
@@ -1158,9 +1163,9 @@ async function renderAccount(){
   h += `<div class="group"><button class="cell" onclick="renameAccount()"><span class="grow">Name</span><span class="val">${esc(a.name)}</span><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
     <button class="cell" onclick="editEmail()"><div class="grow">E-Mail-Adresse<div class="small muted">${a.email?esc(a.email):"Noch keine – zum Hinzufügen tippen"}</div></div><span class="chev">›</span></button>
-    <button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>
+    ${a.guest?`<button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>`:""}
     ${a.guest?"":`<div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div>`}</div>
-    <p class="foot">Wenn du dein Passwort änderst, werden alle anderen Geräte abgemeldet.</p>`;
+    <p class="foot">${a.guest?"Wenn du dein Passwort änderst, werden alle anderen Geräte abgemeldet.":"Das Admin-Konto meldet sich nur mit dem Telegram-Code an (oben links „Als Admin anmelden“)."}</p>`;
   window._acc = a;
   h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
@@ -1211,8 +1216,8 @@ async function renderAdmin(){
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Einladen & Links</div><div class="group">
     <button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><span class="grow" style="color:var(--accent)">Jemanden einladen</span><span class="chev">›</span></button>
-    <button class="cell ic" onclick="shareLink('${esc(a.links.user)}','Your Personal Assistant – so installierst du die App:')"><span class="badge b-blue">📲</span><div class="grow">Nutzer-Link<div class="small muted">Installation + Datenschutz, ohne Administrator</div></div><span class="val small">Teilen</span></button>
-    <button class="cell ic" onclick="shareLink('${esc(a.links.admin)}','YPA – Administrator-App:')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator-Link<div class="small muted">Nur für dich – Anmeldung per Telegram-Code</div></div><span class="val small">Teilen</span></button></div>
+    <button class="cell ic" onclick="shareLink('${esc(a.links.user)}','Your Personal Assistant – so installierst du die App:')"><span class="badge b-blue">📲</span><div class="grow">App-Link<div class="small muted">Eine App für alle – du meldest dich oben links als Admin an</div></div><span class="val small">Teilen</span></button>
+</div>
     <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Jeder mit dem Nutzer-Link kann sich anmelden – du bestätigst unter „Anfragen“. Mit Einladungscode geht es sofort."}</p>`;
   h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
   h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
@@ -1445,8 +1450,7 @@ window.logout = async () => { await post("/app/api/logout"); localStorage.remove
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
   try { const me = await api("/app/api/me"); isGuest = !!me.guest;
-    if (isGuest) localStorage.removeItem("ypa-admin"); else localStorage.setItem("ypa-admin", "1");
-    setAppName(!isGuest); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
+    myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();
