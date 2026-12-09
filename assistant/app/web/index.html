@@ -708,13 +708,43 @@ async function renderToday(d, td){
   h += onbLater;
   el.innerHTML = h;
 }
+const ADMIN_SVC = [["email","✉️","blue","E-Mails (Gmail)"],["kalender","📅","purple","Kalender (iCloud)"],["stundenplan","🏫","orange","Stundenplan (WebUntis)"],["licht","💡","yellow","Licht (Govee)"],["ort","📍","teal","Wohnort & Haltestellen"]];
+window.adminSvc = (k) => {
+  if (k === "email") return adminMail();
+  const x = (window._adminSvc || {})[k] || {}, v = (f) => esc(x[f] || "");
+  const inp = (n, ph, type="text", val="") => `<div class="cell"><input class="field2" name="${n}" id="f-${k}-${n}" type="${type}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${ph}" value="${val}"></div>`;
+  const off = x.app ? `<button type="button" class="linkbtn" style="display:block;margin:6px auto 0;color:var(--bad)" onclick="adminSvcOff('${k}')">Trennen</button>` : "";
+  const fromServer = x.on && !x.app ? `<div class="tip"><i data-g="ok"></i> Ist schon über den Server eingerichtet. Wenn du hier neu verbindest, gilt ab dann die App-Einstellung.</div>` : "";
+  const lock = `<p class="foot"><i data-g="🔒"></i> Passwort/Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt. Niemals in einen Chat kopieren.</p>`;
+  let title, body, send;
+  if (k === "kalender"){ title = "Kalender (iCloud)";
+    body = `${fromServer}<ol class="small" style="padding-left:20px;line-height:1.5"><li><b>account.apple.com</b> → Anmelden und Sicherheit → <b>App-spezifische Passwörter</b> → <b>+</b>, Name „YPA“.</li><li>Apple-ID und dieses Passwort hier eintragen – <b>nicht</b> dein normales Apple-Passwort.</li></ol>
+      <div class="group">${inp("user","Apple-ID (E-Mail)","email",v("user"))}${inp("password","App-spezifisches Passwort","password")}${inp("calendar","Kalendername (optional, leer = erster)","text",v("calendar"))}</div>${x.calendars ? `<p class="foot">Gefundene Kalender: ${v("calendars")}</p>` : ""}${lock}${off}`;
+    send = (f) => ({user: f.user.value, password: f.password.value, calendar: f.calendar.value}); }
+  else if (k === "stundenplan"){ title = "Stundenplan (WebUntis)";
+    body = `${fromServer}<div class="group"><div class="cell"><input class="field2" id="school-q" placeholder="Schule suchen (z. B. Gymnasium Köln)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();findSchool()}"><button type="button" class="btn small" onclick="findSchool()">Suchen</button></div></div><div id="school-res"></div>
+      <div class="group">${inp("server","Server (z. B. nessa.webuntis.com)","text",v("server"))}${inp("school","Schule (z. B. gym-musterstadt)","text",v("school"))}${inp("user","Untis-Benutzername","text",v("user"))}${inp("password","Untis-Passwort","password")}</div>${lock}${off}`;
+    send = (f) => ({server: f.server.value, school: f.school.value, user: f.user.value, password: f.password.value}); }
+  else if (k === "licht"){ title = "Licht (Govee)";
+    body = `${fromServer}<ol class="small" style="padding-left:20px;line-height:1.5"><li>Govee-App → Profil → Einstellungen → <b>API-Schlüssel beantragen</b> (kommt per E-Mail).</li><li>Schlüssel hier einfügen. Die Lampen müssen in der Govee-App eingerichtet und online sein.</li></ol>
+      <div class="group">${inp("apikey","Govee-API-Schlüssel","password")}</div>${x.lamps ? `<p class="foot">Gefundene Lampen: ${v("lamps")}</p>` : ""}${lock}${off}`;
+    send = (f) => ({apikey: f.apikey.value}); }
+  else { title = "Wohnort & Haltestellen";
+    body = `${fromServer}<div class="group">${inp("city","Wohnort (z. B. Köln)","text",v("city"))}${inp("stop","Haltestelle zu Hause (optional)","text",v("stop"))}${inp("school_stop","Haltestelle Schule/Arbeit (optional, für Bus-Alarm)","text",v("school_stop"))}</div>
+      <p class="foot">Für Wetter, Bahnverbindungen und den Bus-Alarm.</p>${off}`;
+    send = (f) => ({city: f.city.value, stop: f.stop.value, school_stop: f.school_stop.value}); }
+  sheet(title, body, async (bg) => { const f = bg.querySelector("form"); bg.querySelector("[data-msg]").textContent = "Prüfe …";
+    await post("/app/api/admin/services", {key: k, ...send(f)}); toast(`${title} verbunden ✓`); setupCache = null; loadSetup(); }, "Verbinden");
+};
+window.adminSvcOff = async (k) => { if (!confirm("Diesen Dienst in der App trennen? Danach gilt wieder die Einstellung vom Server (falls vorhanden).")) return;
+  try { await post("/app/api/admin/services", {key: k, off: true}); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); toast("Getrennt"); setupCache = null; loadSetup(); } catch(e){ toast(e.message); } };
 window.adminMail = () => {
   sheet("E-Mail verbinden", `<ol class="small" style="padding-left:20px;line-height:1.5"><li>Im Google-Konto die <b>2-Schritt-Bestätigung</b> einschalten.</li><li>Auf <b>myaccount.google.com/apppasswords</b> ein <b>App-Passwort</b> erstellen (Name z. B. „YPA“).</li><li>Gmail-Adresse und das 16-stellige App-Passwort hier eintragen.</li></ol>
     <div class="group"><div class="cell"><input class="field2" name="user" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gmail-Adresse"></div>
       <div class="cell"><input class="field2" name="pw" type="password" autocomplete="off" placeholder="App-Passwort (16 Zeichen)"></div></div>
     <p class="foot"><i data-g="🔒"></i> Das App-Passwort wird verschlüsselt auf dem Server gespeichert und nie wieder angezeigt. Niemals in einen Chat kopieren. Die KI liest nur – E-Mails werden erst nach deinem „senden“ verschickt.</p>`,
     async (bg) => { const f = bg.querySelector("form"); bg.querySelector("[data-msg]").textContent = "Prüfe die Anmeldung …";
-      const r = await post("/app/api/admin/mail", {user: f.user.value, password: f.pw.value}); toast("Postfach verbunden ✓"); loadToday(true); }, "Verbinden");
+      const r = await post("/app/api/admin/mail", {user: f.user.value, password: f.pw.value}); toast("Postfach verbunden ✓"); loadToday(true); if (current === "setup") { setupCache = null; loadSetup(); } }, "Verbinden");
 };
 window.mailDone = async (uid, btn) => { btn.classList.add("on"); const row = btn.closest(".mail-row");
   try { await post("/app/api/mails/done", {uid}); setTimeout(() => { row.style.transition = "opacity .3s"; row.style.opacity = "0"; setTimeout(() => loadToday(), 300); }, 250); }
@@ -1115,7 +1145,13 @@ async function loadSetup(){
   const s = setupCache;
   await checkPush();
   if (s.guest){ el.innerHTML = renderGuestSetup(s); return; }
-  let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
+  let sv = {}; try { sv = await api("/app/api/admin/services"); } catch(_){}
+  window._adminSvc = sv;
+  let h = `<div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
+    const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
+    return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>
+    <p class="foot">Zugangsdaten werden vor dem Speichern geprüft und verschlüsselt auf dem Server abgelegt – nie wieder angezeigt.</p>`;
+  h += `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
   for (const g of GUIDES.filter(x => !isGuest || x.always)){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;

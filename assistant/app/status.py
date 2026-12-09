@@ -108,6 +108,7 @@ def setup_checks(svc: Services) -> list[dict]:
     import shutil
     s = svc.settings
     cmd = "einrichten.sh"
+    app = "In der App: Einrichtung → Meine Dienste"
     out = []
 
     def item(name, ok, hint=""):
@@ -116,13 +117,13 @@ def setup_checks(svc: Services) -> list[dict]:
     if hasattr(svc.wa, "owner_chat_id"):
         item("Telegram gekoppelt", svc.wa.owner_chat_id is not None, f"{cmd} telegram")
     item("KI (Gemini-Schlüssel)", bool(s.gemini_api_key), f"{cmd} gemini")
-    item("iCloud-Kalender", svc.calendar.configured, f"{cmd} icloud")
-    item("Wetter (Wohnort)", bool(s.home_city), f"{cmd} wetter")
-    item("Bus: Haltestelle zu Hause", bool(s.home_stop), f"{cmd} bus")
-    item("Bus: Haltestelle Schule (Bus-Alarm)", bool(s.school_stop), f"{cmd} bus")
-    item("Untis-Stundenplan", svc.untis.configured, f"{cmd} untis")
-    item("Govee-Licht", svc.govee.configured, f"{cmd} govee")
-    item("Gmail", svc.gmail.configured, f"{cmd} gmail")
+    item("iCloud-Kalender", svc.calendar.configured, app)
+    item("Wetter (Wohnort)", bool(s.home_city), app)
+    item("Bus: Haltestelle zu Hause", bool(s.home_stop), app)
+    item("Bus: Haltestelle Schule (Bus-Alarm)", bool(s.school_stop), app)
+    item("Untis-Stundenplan", svc.untis.configured, app)
+    item("Govee-Licht", svc.govee.configured, app)
+    item("Gmail", svc.gmail.configured, app)
     item("Sprachantworten (ffmpeg)", bool(shutil.which("ffmpeg")), "Update einspielen (docker compose up -d --build)")
     item("Passwort für iPhone-Kurzbefehle", bool(s.focus_token), f"{cmd} server")
 

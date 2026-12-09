@@ -7,6 +7,7 @@ Phase 1 hat genau einen Nutzer (dich, über deinen Telegram-Chat).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import io
 import logging
@@ -22,6 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import alarm, lights, webpush
 from .integrations.gmail import Gmail
+from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
 from .integrations.untis import Untis
 from .integrations.weather import Weather
@@ -340,6 +342,59 @@ async def refresh_mails(svc: Services) -> None:
 ADMIN_MAIL_KEY = "admin_gmail"  # Postfach des Besitzers, in der App verbunden (Passwort verschlüsselt)
 
 
+ADMIN_SVC_KEY = "admin_services"  # Dienste des Besitzers, in der App verbunden (Passwörter verschlüsselt)
+ADMIN_SVC_SECRET = {"kalender": "password", "stundenplan": "password", "licht": "key"}
+_ENV_DEFAULTS: dict[int, object] = {}  # ursprüngliche Einstellungen aus der .env (zum Zurückfallen beim Trennen)
+
+
+def apply_admin_services(root: Services) -> None:
+    """In der App verbundene Dienste des Besitzers übernehmen – sie haben Vorrang vor der .env.
+    Läuft nur beim Start und nach einer Änderung (keine Dauerlast)."""
+    from .tenants import unseal
+    base = _ENV_DEFAULTS.setdefault(id(root), root.settings)
+    a = root.store.get(ADMIN_SVC_KEY) or {}
+    sec = lambda k: unseal(root.settings.data_dir, (a.get(k) or {}).get(ADMIN_SVC_SECRET[k], ""))  # noqa: E731
+    ch: dict = {}
+    if (k := a.get("kalender")) and sec("kalender"):
+        ch |= {"icloud_user": k["user"], "icloud_app_password": sec("kalender"), "icloud_calendar": k.get("calendar", "")}
+    if (u := a.get("stundenplan")) and sec("stundenplan"):
+        ch |= {"untis_server": u["server"], "untis_school": u["school"], "untis_user": u["user"],
+               "untis_password": sec("stundenplan")}
+    if a.get("licht") and sec("licht"):
+        ch["govee_api_key"] = sec("licht")
+    if o := a.get("ort"):
+        ch |= {"home_city": o.get("city") or base.home_city, "home_stop": o.get("stop", ""),
+               "school_stop": o.get("school_stop", "")}
+    st = dataclasses.replace(base, **ch)
+    old = root.settings
+    root.settings = st
+    if (st.icloud_user, st.icloud_app_password, st.icloud_calendar) != (old.icloud_user, old.icloud_app_password,
+                                                                       old.icloud_calendar):
+        root.calendar = ICloudCalendar(st.icloud_user, st.icloud_app_password, st.icloud_calendar, st.tz)
+    if (st.untis_server, st.untis_school, st.untis_user, st.untis_password) != (
+            old.untis_server, old.untis_school, old.untis_user, old.untis_password):
+        root.untis = Untis(st.untis_server, st.untis_school, st.untis_user, st.untis_password, st.tz)
+    if st.govee_api_key != old.govee_api_key:
+        root.govee.api_key, root.govee._devices = st.govee_api_key, None  # gleiche Verbindung weiterverwenden
+    if st.home_city != old.home_city:
+        root.weather = Weather(st.home_city, st.tz_name, root.store)
+
+
+def admin_services_view(root: Services) -> dict:
+    """Stand der Admin-Dienste für die App (nie Passwörter)."""
+    a = root.store.get(ADMIN_SVC_KEY) or {}
+    s = root.settings
+    pub = lambda k: {f: v for f, v in (a.get(k) or {}).items() if f not in ("password", "key")}  # noqa: E731
+    return {
+        "email": {"on": root.gmail.configured, "app": bool(root.store.get(ADMIN_MAIL_KEY)), "user": root.gmail.user},
+        "kalender": {"on": root.calendar.configured, "app": "kalender" in a, **pub("kalender")},
+        "stundenplan": {"on": root.untis.configured, "app": "stundenplan" in a, **pub("stundenplan")},
+        "licht": {"on": root.govee.configured, "app": "licht" in a, **pub("licht")},
+        "ort": {"on": bool(s.home_city), "app": "ort" in a, "city": s.home_city, "stop": s.home_stop,
+                "school_stop": s.school_stop},
+    }
+
+
 def migrate_root_secrets(root: Services) -> None:
     """Geheimnisse des Besitzers (PayPal, Gemini-Schlüssel, Postfach) einmalig auf den eigenen Schlüssel umstellen."""
     from . import aikey, paypal
@@ -351,6 +406,13 @@ def migrate_root_secrets(root: Services) -> None:
             if new:
                 c[field] = new
                 root.store.set(key, c)
+    a = root.store.get(ADMIN_SVC_KEY) or {}
+    changed = False
+    for k, field in ADMIN_SVC_SECRET.items():
+        if isinstance(a.get(k), dict) and (new := reseal(root.settings.data_dir, a[k].get(field) or "")):
+            a[k][field], changed = new, True
+    if changed:
+        root.store.set(ADMIN_SVC_KEY, a)
 
 
 def apply_admin_mail(root: Services) -> None:
@@ -784,6 +846,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     aikey._ROOT = root
     migrate_root_secrets(root)
     apply_admin_mail(root)
+    apply_admin_services(root)
 
     def user_of(request: Request) -> int:
         tok = request.cookies.get(COOKIE)
@@ -1759,6 +1822,70 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         apply_admin_mail(root)
         important_mails(root)  # gleich im Hintergrund sortieren
         return {"ok": True, "account": user}
+
+    @app.get("/app/api/admin/services")
+    async def admin_services_get(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        return admin_services_view(root)
+
+    @app.post("/app/api/admin/services")
+    async def admin_services_set(request: Request):
+        """Dienste des Besitzers in der App verbinden: vorher kurz prüfen, dann verschlüsselt speichern.
+        Nur ein Prüf-Aufruf pro Speichern – danach keine zusätzliche Last."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from .tenants import seal
+        data = await request.json()
+        key = str(data.get("key") or "")
+        if key not in ("kalender", "stundenplan", "licht", "ort"):
+            raise HTTPException(400, "Unbekannter Dienst")
+        a = root.store.get(ADMIN_SVC_KEY) or {}
+        if data.get("off"):
+            a.pop(key, None)
+            root.store.set(ADMIN_SVC_KEY, a)
+            apply_admin_services(root)
+            return {"ok": True, "services": admin_services_view(root)}
+        g = lambda f, n=200: str(data.get(f) or "").strip()[:n]  # noqa: E731
+        dd = root.settings.data_dir
+        entry: dict = {"since": root.now().isoformat(timespec="minutes")}
+        try:
+            if key == "kalender":
+                if not (EMAIL_RE.match(g("user").lower()) and g("password")):
+                    raise ValueError("Bitte Apple-ID (E-Mail) und App-spezifisches Passwort eingeben.")
+                names = await asyncio.wait_for(ICloudCalendar(g("user"), g("password"), g("calendar"),
+                                                              root.settings.tz).calendar_names(), 30)
+                entry |= {"user": g("user"), "calendar": g("calendar"), "calendars": ", ".join(names)[:300],
+                          "password": seal(dd, g("password"))}
+            elif key == "stundenplan":
+                server = re.sub(r"^https?://|/.*$", "", g("server").lower())
+                if not (server and g("school") and g("user") and g("password")):
+                    raise ValueError("Bitte Server, Schule, Benutzername und Passwort eingeben.")
+                await asyncio.wait_for(Untis(server, g("school"), g("user"), g("password"), root.settings.tz)
+                                       .timetable(root.now().date()), 30)
+                entry |= {"server": server, "school": g("school"), "user": g("user"),
+                          "password": seal(dd, g("password"))}
+            elif key == "licht":
+                if len(g("apikey")) < 10:
+                    raise ValueError("Bitte den Govee-API-Schlüssel einfügen (kommt per E-Mail von Govee).")
+                devs = await asyncio.wait_for(Govee(g("apikey"), client=root.govee.client).devices(refresh=True), 30)
+                entry |= {"lamps": ", ".join(str(d.get("deviceName") or d.get("sku") or "") for d in devs)[:300],
+                          "key": seal(dd, g("apikey"))}
+            elif key == "ort":
+                if not g("city"):
+                    raise ValueError("Bitte gib deinen Wohnort ein.")
+                loc = await Weather(g("city"), root.settings.tz_name, root.store).locate()
+                entry |= {"city": loc.get("name") or g("city"), "stop": g("stop"), "school_stop": g("school_stop")}
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        except Exception:  # noqa: BLE001 – Anmeldung fehlgeschlagen: nichts speichern
+            log.info("Admin-Dienst %s verbinden fehlgeschlagen", key, exc_info=True)
+            raise HTTPException(400, "Das hat nicht geklappt – bitte prüf deine Angaben (bei Apple das "
+                                     "App-spezifische Passwort, nicht dein normales).") from None
+        a[key] = entry
+        root.store.set(ADMIN_SVC_KEY, a)
+        apply_admin_services(root)
+        return {"ok": True, "services": admin_services_view(root)}
 
     @app.post("/app/api/mails/done")
     async def mail_done(request: Request):

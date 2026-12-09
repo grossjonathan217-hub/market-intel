@@ -739,7 +739,7 @@ async def test_status_shows_missing_setup(svc, at, tmp_path):
             return "m"
     svc.llm = LLM()
     text = await Assistant(svc).handle("/status")
-    assert "Einrichtung" in text and "⬜ Untis-Stundenplan → _einrichten.sh untis_" in text
+    assert "Einrichtung" in text and "⬜ Untis-Stundenplan → _In der App: Einrichtung → Meine Dienste_" in text
     assert "Wecker-Sync" not in text.split("Fehlt noch")[1]  # Kurzbefehl hat sich gemeldet
     assert "Automatische Updates" not in text.split("Fehlt noch")[1]
     assert "⬜ iPhone: Zuhause angekommen" in text

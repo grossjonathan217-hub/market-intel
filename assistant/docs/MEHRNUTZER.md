@@ -321,3 +321,18 @@ Für die drei kostenlosen Module gibt es je ein Pro-Paket: unbegrenzter Chat, be
   Die KI sieht nur den aktuellen Chat.
 - **Sicherheit**: Webseiten-Abrufe (z. B. Beobachten) dürfen keine internen Adressen des Servers
   erreichen; jede Weiterleitung wird geprüft.
+
+## Verschlüsselung der Zugangsdaten (ab ypa-v62)
+
+- Ein Hauptschlüssel `vault.key` liegt im Ordner `keys/` neben `data/` (Docker-Mount `/keys`),
+  getrennt von den Daten und ihren Sicherungen. Beim ersten Start wird er automatisch aus `data/` dorthin verschoben.
+- Aus ihm wird für jedes Konto ein eigener Schlüssel abgeleitet (HKDF). Alte Einträge werden beim Öffnen
+  eines Kontos einmalig umgestellt.
+- `keys/` getrennt sichern. Ohne den Schlüssel müssen alle Nutzer ihre Passwörter neu eingeben.
+  `deploy/umzug.sh` nimmt den Ordner mit.
+
+## Admin-Dienste in der App
+
+Unter Einrichtung → „Meine Dienste“ verbindet der Besitzer Gmail, iCloud-Kalender, WebUntis, Govee und
+Wohnort/Haltestellen selbst. Die Angaben werden einmal geprüft und haben Vorrang vor der `.env`.
+Server-Grundlagen (Domain, Telegram, Gemini-Grundschlüssel) bleiben in `einrichten.sh`.

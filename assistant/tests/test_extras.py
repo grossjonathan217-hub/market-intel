@@ -226,3 +226,59 @@ def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):
     assert g.post("/app/api/admin/mail", json={"off": True}).status_code in (403, 400)
     assert owner.post("/app/api/admin/mail", json={"off": True}).json()["ok"]
     assert owner.get("/app/api/today").json()["mails"]["setup"]
+
+
+def test_admin_services_connect_in_app(svc, settings, monkeypatch):
+    from app import webapp
+    from app.integrations.govee import Govee
+    from app.integrations.icloud_calendar import ICloudCalendar
+    from app.integrations.untis import Untis
+    from app.integrations.weather import Weather
+    owner, _ = _owner(svc, settings)
+
+    async def names(self):
+        return ["Privat", "Schule"]
+
+    async def tt(self, start, end=None):
+        return []
+
+    async def devs(self, refresh=False):
+        return [{"deviceName": "Schreibtisch"}]
+
+    async def loc(self, city=None):
+        return {"name": "Köln"}
+    monkeypatch.setattr(ICloudCalendar, "calendar_names", names)
+    monkeypatch.setattr(Untis, "timetable", tt)
+    monkeypatch.setattr(Govee, "devices", devs)
+    monkeypatch.setattr(Weather, "locate", loc)
+    r = owner.post("/app/api/admin/services", json={"key": "kalender", "user": "me@example.org",
+                                                    "password": "abcd-efgh-ijkl-mnop"})
+    assert r.status_code == 200, r.text
+    assert svc.calendar.configured and svc.settings.icloud_user == "me@example.org"
+    assert r.json()["services"]["kalender"]["calendars"] == "Privat, Schule"
+    assert owner.post("/app/api/admin/services", json={"key": "stundenplan", "server": "https://nessa.webuntis.com/x",
+                                                      "school": "gym", "user": "u", "password": "p"}).status_code == 200
+    assert svc.untis.configured and svc.settings.untis_server == "nessa.webuntis.com"
+    assert owner.post("/app/api/admin/services", json={"key": "licht", "apikey": "govee-key-1234567"}).status_code == 200
+    assert svc.govee.api_key == "govee-key-1234567"
+    assert owner.post("/app/api/admin/services", json={"key": "ort", "city": "koeln", "stop": "Dom/Hbf",
+                                                      "school_stop": "Neumarkt"}).status_code == 200
+    assert (svc.settings.home_city, svc.settings.home_stop, svc.settings.school_stop) == ("Köln", "Dom/Hbf", "Neumarkt")
+    raw = str(svc.store.get(webapp.ADMIN_SVC_KEY))
+    assert "abcd-efgh" not in raw and "govee-key-1234567" not in raw                  # nur verschlüsselt
+    view = owner.get("/app/api/admin/services").json()
+    assert "password" not in str(view) and view["licht"]["lamps"] == "Schreibtisch"
+    # Neustart: Einstellungen kommen aus dem Speicher zurück
+    webapp._ENV_DEFAULTS.clear()
+    import dataclasses
+    svc.settings = dataclasses.replace(svc.settings, icloud_user="", untis_user="", govee_api_key="", home_city="")
+    webapp.apply_admin_services(svc)
+    assert svc.settings.icloud_user == "me@example.org" and svc.govee.api_key == "govee-key-1234567"
+    # Trennen fällt auf die Server-Einstellung zurück
+    assert owner.post("/app/api/admin/services", json={"key": "licht", "off": True}).status_code == 200
+    assert not svc.govee.configured
+    # Gäste bekommen davon nichts
+    g = _reg(owner, "x@example.org", "Xa", "1990-05-01", "privat")
+    assert g.get("/app/api/admin/services").status_code in (400, 403)
+    gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
+    assert not gsvc.calendar.configured and gsvc.settings.home_stop == "" and gsvc.settings.school_stop == ""
