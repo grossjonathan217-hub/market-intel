@@ -165,3 +165,34 @@ def test_pro_morning_brief_for_guest(svc, settings, pp):  # noqa: F811
     briefs = [m["text"] for m in g.get("/app/api/messages").json()["messages"] if "Guten Morgen" in m["text"]]
     assert len(briefs) == 1 and "Müll rausbringen" in briefs[0] and "Küchendienst" not in briefs[0]
     assert isinstance(now, datetime)
+
+
+def test_pro_to_premium_and_back_keeps_data(svc, settings, pp):  # noqa: F811
+    """Schüler-Pro → Premium (Pro endet automatisch) → Premium endet → Schüler kostenlos → wieder Schüler-Pro."""
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _reg(owner, "u@example.org", "Uli", "1990-05-01", "schueler")
+    uid = g.get("/app/api/me").json()["user_id"]
+    gsvc, _ = svc.tenants.get(uid)
+    gsvc.store.add_todo("Referat vorbereiten", None)
+    mid = _add_method(g, "paypal").json()["method"]["id"]
+    for plan in ("pro", "premium"):
+        g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": plan})
+        assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": plan}).status_code == 200
+    me = g.get("/app/api/me").json()
+    assert me["premium"]["active"] and not me["pro"]["active"] and me["usage"] == "schueler"
+    # Premium kündigen und auslaufen lassen
+    assert g.post("/app/api/pay/cancel").status_code == 200
+    folder = svc.tenants.folder_of(uid)
+    allp = svc.store.get("premium_accounts")
+    allp[folder]["until"] = (svc.now().date() - timedelta(days=1)).isoformat()
+    svc.store.set("premium_accounts", allp)
+    me = g.get("/app/api/me").json()
+    assert not me["premium"]["active"] and not me["locked"] and me["usage"] == "schueler"
+    assert not me["limit"].get("unlimited")                                     # wieder kostenlos
+    gsvc, _ = svc.tenants.get(uid)
+    assert any(t["text"] == "Referat vorbereiten" for t in gsvc.store.open_todos())  # Daten sind noch da
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
+    assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
+    me = g.get("/app/api/me").json()
+    assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "10.00"
