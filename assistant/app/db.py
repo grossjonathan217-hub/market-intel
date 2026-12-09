@@ -505,6 +505,15 @@ class Store:
             out.append(d)
         return out
 
+    def chat_title(self, chat: int) -> str:
+        """Name eines Chats für die Anzeige oben: Themen-Chat -> sein Name, sonst die erste eigene Frage."""
+        m = (self.get("chat_meta") or {}).get(str(int(chat)))
+        if m:
+            return m.get("title") or ""
+        r = self._exec("SELECT substr(text, 1, 80) AS t FROM messages WHERE chat = ? AND role = 'user' "
+                       "ORDER BY id LIMIT 1", (int(chat),))
+        return (r[0]["t"] if r else "") or "Neuer Chat"
+
     def delete_chat(self, chat: int) -> int:
         """Chat endgültig löschen. War es der aktuelle, geht es mit einem neuen, leeren Chat weiter."""
         self._unread_cache = None

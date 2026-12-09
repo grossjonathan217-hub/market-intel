@@ -40,6 +40,8 @@ body.offline .offline-bar{display:block}
 .quota .qbar i{display:block;height:100%;width:0;background:#0a84ff;border-radius:2px;transition:width .3s}
 .quota.warn .qbar i{background:#ff9f0a}.quota.full .qbar i{background:#ff453a}.quota.full .qt{color:#ff453a}
 .quota.unl .qbar{display:none}
+.quota .qchat{margin-left:auto;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.quota .qchat:empty{display:none}
 .busy-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,#ff9500 18%,transparent);color:#c76a00;font-size:13px}
 body.busy:not(.offline) .busy-bar{display:block}
 .msg.pending{opacity:.6}
@@ -49,14 +51,16 @@ header h1{margin:2px 0 0;font-size:34px;font-weight:700;letter-spacing:.2px}
 header .sub{color:var(--muted);font-size:15px;font-weight:500;text-transform:capitalize;margin-top:2px}
 header .hright{display:flex;align-items:center;gap:6px}
 /* YPA-Schriftzug mit Funkeln */
-.brand{position:relative;display:inline-block;padding:0 .41em 0 .3em;margin-left:-.3em;font-size:26px;font-weight:800;letter-spacing:.2px;line-height:1.2}
-.brand svg{position:absolute;filter:drop-shadow(0 0 .12em rgba(64,156,255,.85));animation:twinkle 2.4s ease-in-out infinite}
-.brand .s1{width:.7em;height:.7em;right:-.06em;top:-.18em}
-.brand .s2{width:.35em;height:.35em;right:-.44em;top:-.09em;animation-delay:.8s}
-.brand .s3{width:.32em;height:.32em;left:-.06em;top:.06em;animation-delay:1.5s}
-.brand .s4{width:.24em;height:.24em;right:-.3em;bottom:.12em;animation-delay:.4s}
+.brand{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;flex:none}
+.brand .logo{width:46px;height:46px;overflow:visible;filter:drop-shadow(0 0 6px rgba(64,140,255,.45))}
+.brand .star{transform-origin:497px 200px;transform-box:view-box;animation:starpulse 3.2s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(156,196,255,.9))}
+.brand .halo{animation:halo 3.2s ease-in-out infinite}
+.brand .tw{transform-box:fill-box;transform-origin:center;animation:twinkle 2.4s ease-in-out infinite}
+.brand .t2{animation-delay:.6s}.brand .t3{animation-delay:1.2s}.brand .t4{animation-delay:1.8s}
+@keyframes starpulse{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.14) rotate(8deg)}}
 @keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.6) rotate(20deg);opacity:.55}}
-@media (prefers-reduced-motion:reduce){.brand svg{animation:none}}
+@keyframes halo{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.brand .star,.brand .halo,.brand .tw{animation:none}}
 .hbtn{width:36px;height:36px;border-radius:50%;background:var(--card2);color:var(--accent);display:grid;place-items:center}
 .hbtn svg{width:20px;height:20px}
 .back{color:var(--accent);font-size:17px;padding:6px 0;display:inline-flex;align-items:center;gap:4px}
@@ -320,7 +324,7 @@ a.cell{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
-<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand">YPA<svg class="s1" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s2" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s3" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg><svg class="s4" viewBox="0 0 24 24"><path d="M12 0C12.7 7.5 16.5 11.3 24 12C16.5 12.7 12.7 16.5 12 24C11.3 16.5 7.5 12.7 0 12C7.5 11.3 11.3 7.5 12 0Z" fill="#409cff"/><path d="M12 6.5C12.3 10 14 11.7 17.5 12C14 12.3 12.3 14 12 17.5C11.7 14 10 12.3 6.5 12C10 11.7 11.7 10 12 6.5Z" fill="#e1f0ff"/></svg></span></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
+<header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="img" aria-label="YPA"><svg viewBox="40 40 620 620" class="logo"><defs><linearGradient id="lg-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="lg-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#4c8ef3"/></radialGradient><radialGradient id="lg-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#3f7cff" stop-opacity="0.6"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/></radialGradient><mask id="lg-cres"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs><circle class="halo" cx="500" cy="195" r="170" fill="url(#lg-halo)"/><rect width="700" height="700" fill="url(#lg-ring)" mask="url(#lg-cres)"/><circle cx="348" cy="350" r="76" fill="url(#lg-dot)"/><g class="star"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#8fb0f0"><path class="tw t1" d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path class="tw t2" d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path class="tw t3" d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g><g fill="#6f8fd6"><circle class="tw t4" cx="222" cy="77" r="7"/><circle class="tw t2" cx="88" cy="343" r="7"/><circle class="tw t3" cx="628" cy="343" r="7"/><circle class="tw t1" cx="527" cy="616" r="7"/></g></svg></span></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -420,7 +424,7 @@ a.cell{text-decoration:none;color:inherit}
 
 <nav class="tabs hidden" id="tabs">
   <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Heute</button>
-  <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>Chat</button>
+  <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>YPA</button>
   <button data-v="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
   <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
@@ -887,6 +891,7 @@ async function loadMessages(initial){
     const seen = current === "chat" && !document.hidden ? 1 : 0;
     const r = await api(`/app/api/messages?after=${initial?0:lastId}&limit=80&seen=${seen}`);
     if (typeof r.unread === "number") setUnread(r.unread);
+    if (typeof r.title === "string") $("#qchat").textContent = r.title.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[*_]/g, "").trim();
     if (initial){ $("#msgs").innerHTML=""; lastTs=null; }
     const atBottom = initial || (window.innerHeight + window.scrollY >= document.body.scrollHeight - 80);
     const fresh = r.messages.filter(m => initial || m.id > lastId);

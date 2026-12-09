@@ -1670,6 +1670,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             svc.store.mark_read(cur)
         un = svc.store.unread()
         return {"messages": [dict(r) for r in rows], "busy": assistant.lock.locked(), "chat": cur,
+                "title": svc.store.chat_title(cur) if after <= 0 else None,
                 "unread": sum(n for c, n in un.items() if c != cur or not seen)}
 
     @app.get("/app/api/unread")
