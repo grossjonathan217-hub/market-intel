@@ -199,8 +199,8 @@ body.kb #ctx{bottom:56px}
 .badge svg{width:19px;height:19px}.b-white svg{width:22px;height:22px}
 /* Eingabe-Blatt (wie iOS) */
 .sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;animation:fade .2s}
-.sheet{width:100%;background:var(--bg);border-radius:14px 14px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .25s ease}
-.sheet .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sheet{width:100%;max-width:720px;margin:0 auto;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);border-radius:14px 14px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .25s ease}
+.sheet .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 -16px 10px;padding:14px 16px 10px;position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:.5px solid var(--line)}
 .sheet .bar b{font-size:17px}
 .sheet .bar button{color:var(--accent);font-size:17px}
 .field2{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px}
