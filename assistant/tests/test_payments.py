@@ -203,3 +203,127 @@ def test_premium_end_keeps_account_and_offers_modules(svc, settings):
     assert not me["locked"] and me["usage"] == "schueler" and me["premium_ended"]
     assert b.post("/app/api/premium/ended").json()["ok"]
     assert not b.get("/app/api/me").json()["premium_ended"]
+
+
+def _reg(app, email, name, birth, invite):
+    from fastapi.testclient import TestClient
+    from tests.test_tenants import PW
+    c = TestClient(app, base_url="https://testserver")
+    r = c.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": invite,
+                                          "accept": True, "birth": birth})
+    return c, r
+
+
+def test_age_rules_and_parent_consent(svc, settings):
+    import re as _re
+    owner, _ = _owner(svc, settings)
+    inv = lambda: owner.post("/app/api/invite").json()["code"]  # noqa: E731
+    y = svc.now().year
+    _, r = _reg(owner.app, "kid@example.org", "Kid", f"{y - 10}-01-01", inv())
+    assert r.status_code == 400 and "13" in r.json()["detail"]             # unter 13: nein
+    _, r = _reg(owner.app, "x@example.org", "X", "", inv())
+    assert r.status_code == 400                                            # Geburtsdatum Pflicht
+    teen, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 14}-01-01", inv())
+    assert r.status_code == 200
+    me = teen.get("/app/api/me").json()
+    assert me["age"]["needs_parent"] and not me["age"]["adult"]
+    assert teen.get("/app/api/todos").status_code == 423                  # gesperrt bis Eltern zustimmen
+    url = teen.post("/app/api/parent/link").json()["url"]
+    tok = _re.search(r"t=([\w-]+)", url).group(1)
+    assert "Tom" in owner.get(f"/eltern?t={tok}").text
+    assert owner.post("/eltern", data={"t": tok, "name": "Mama", "email": "teen@example.org", "ok": "1"}).status_code == 400
+    assert owner.post("/eltern", data={"t": tok, "name": "Mama", "email": "mama@example.org", "ok": "1"}).status_code == 200
+    assert owner.get(f"/eltern?t={tok}").status_code == 404                # nur einmal nutzbar
+    assert teen.get("/app/api/todos").status_code == 200
+    teen.post("/app/api/usage", json={"usage": "schueler"})
+    assert teen.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True}).status_code in (403, 503)
+    assert not teen.get("/app/api/pay/config").json()["adult"]
+    # altes Konto ohne Geburtsdatum: einmal nachtragen, danach fest
+    old = _guest(owner.app, inv(), "old@example.org", "Olaf")
+    uid = old.get("/app/api/me").json()["user_id"]
+    ages = svc.store.get("app_ages")
+    ages.pop(str(uid))
+    svc.store.set("app_ages", ages)
+    assert old.get("/app/api/todos").status_code == 428
+    assert old.post("/app/api/account/birth", json={"birth": "1980-02-02"}).status_code == 200
+    assert old.post("/app/api/account/birth", json={"birth": "2000-02-02"}).status_code == 409
+    assert old.get("/app/api/todos").status_code == 200
+
+
+def test_public_cancel_page_without_login(svc, settings, pp):
+    from fastapi.testclient import TestClient
+    owner, sent = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "c@example.org", "Cleo")
+    folder = svc.tenants.folder_of(g.get("/app/api/me").json()["user_id"])
+    pp.subs["I-CLEO000001"] = {"status": "ACTIVE", "plan_id": "P-PLAN1", "custom_id": folder,
+                               "billing_info": {"next_billing_time": "2099-02-01T10:00:00Z"}}
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    g.post("/app/api/pay/confirm", json={"subscription_id": "I-CLEO000001"})
+    anon = TestClient(owner.app, base_url="https://testserver")
+    page = anon.get("/kuendigen").text
+    assert "jetzt kündigen" in page and "Art der Kündigung" in page
+    r = anon.post("/kuendigen", data={"name": "Cleo", "email": "C@example.org", "art": "ordentlich"})
+    assert r.status_code == 200 and "gekündigt" in r.text and "01.02.2099" in r.text
+    assert pp.cancelled == ["I-CLEO000001"]
+    # unbekannte Adresse: trotzdem Eingang bestätigen und Admin informieren
+    r = anon.post("/kuendigen", data={"name": "Nobody", "email": "no@example.org", "art": "außerordentlich",
+                                      "grund": "Umzug"})
+    assert r.status_code == 200 and "eingegangen" in r.text
+    assert svc.store.get("cancel_requests")[-1]["status"] == "eingegangen"
+    assert any("Kündigung über die Webseite" in m["text"] for m in sent)
+    assert "kuendigen" in owner.get("/agb").text and "Verträge hier kündigen" in owner.get("/impressum").text
+
+
+def test_admin_refund(svc, settings, pp):
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "r2@example.org", "Rita")
+    uid = g.get("/app/api/me").json()["user_id"]
+    folder = svc.tenants.folder_of(uid)
+    pp.subs["I-RITA000001"] = {"status": "ACTIVE", "plan_id": "P-PLAN1", "custom_id": folder,
+                               "billing_info": {"next_billing_time": "2099-02-01T10:00:00Z"}}
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    g.post("/app/api/pay/confirm", json={"subscription_id": "I-RITA000001"})
+    refunds = []
+    orig = pp.call
+
+    async def call(root, method, path, json=None, creds=None):
+        if "/transactions" in path:
+            return {"transactions": [{"id": "TX1", "status": "COMPLETED", "time": "2026-12-01T10:00:00Z",
+                                      "amount_with_breakdown": {"gross_amount": {"value": "70.00"}}}]}
+        if path.startswith("/v1/payments/sale/"):
+            refunds.append((path.split("/")[4], json["amount"]["total"]))
+            return {"state": "completed"}
+        return await orig(root, method, path, json, creds)
+    paypal._call = call
+    info = owner.get(f"/app/api/admin/refund/{uid}").json()
+    assert info["in_withdrawal"] and info["suggest"] == 70.0                # am selben Tag: alles zurück
+    assert g.post("/app/api/admin/refund", json={"id": uid, "amount": "5"}).status_code == 403
+    r = owner.post("/app/api/admin/refund", json={"id": uid, "amount": "63,33"})
+    assert r.status_code == 200 and refunds == [("TX1", "63.33")]
+    assert pp.cancelled == ["I-RITA000001"]
+    me = g.get("/app/api/me").json()
+    assert not me["premium"]["active"]
+    assert any("Widerruf bearbeitet" in m["text"] for m in g.get("/app/api/messages").json()["messages"])
+
+
+def test_inactive_accounts_warned_then_deleted(svc, settings):
+    import asyncio as _a
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "i@example.org", "Ida")
+    uid = g.get("/app/api/me").json()["user_id"]
+    svc.store.execute("UPDATE app_sessions SET last_seen = ? WHERE user_id = ?", ("2000-01-01T00:00", uid))
+    assert _a.run(svc.cleanup_inactive()) == 0                              # erst warnen
+    assert str(uid) in svc.store.get("inactive_warned")
+    assert _a.run(svc.cleanup_inactive()) == 1                              # dann löschen
+    assert not svc.store.query("SELECT 1 FROM app_users WHERE id = ?", (uid,))
+
+
+def test_telegram_notes_without_names(svc, settings, pp):
+    owner, sent = _owner(svc, settings)
+    _setup_shop(owner)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "t@example.org", "Theodora")
+    g.post("/app/api/usage", json={"usage": "premium"})
+    g.post("/app/api/premium/request")
+    assert not any("Theodora" in m["text"] for m in sent)

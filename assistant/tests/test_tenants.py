@@ -20,7 +20,7 @@ def _owner(svc, settings):
 def _guest(app, invite, email="gast@example.org", name="Gast"):
     g = TestClient(app, base_url="https://testserver")
     r = g.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": invite,
-                                          "accept": True})
+                                          "accept": True, "birth": "1990-05-01"})
     assert r.status_code == 200, r.text
     return g
 
@@ -28,7 +28,7 @@ def _guest(app, invite, email="gast@example.org", name="Gast"):
 def test_register_needs_valid_invite(svc, settings):
     owner, _ = _owner(svc, settings)
     g = TestClient(owner.app, base_url="https://testserver")
-    body = {"name": "X", "email": "x@example.org", "password": PW, "accept": True}
+    body = {"name": "X", "email": "x@example.org", "password": PW, "accept": True, "birth": "1990-05-01"}
     assert g.post("/app/api/register", json={**body, "invite": "AAAA-BBBB"}).status_code == 400
     code = owner.post("/app/api/invite").json()["code"]
     assert g.post("/app/api/register", json={**body, "invite": code, "password": "kurz"}).status_code == 400
@@ -414,10 +414,10 @@ def test_signup_without_code_needs_admin_approval(svc, settings):
     owner, sent = _owner(svc, settings)
     g = TestClient(owner.app, base_url="https://testserver")
     assert g.get("/app/api/signup").json() == {"open": True, "approval": True}
-    body = {"name": "Mia", "email": "mia@example.org", "password": PW, "accept": True}
+    body = {"name": "Mia", "email": "mia@example.org", "password": PW, "accept": True, "birth": "1990-05-01"}
     r = g.post("/app/api/register", json=body)
     assert r.status_code == 200 and r.json()["pending"]
-    assert any("Neue Anmeldung" in m["text"] and "Mia" in m["text"] for m in sent)
+    assert any("Neue Anmeldung" in m["text"] and "Mia" not in m["text"] for m in sent)  # ohne Namen
     # Wartet: kein Zugriff, kein Tresor, nicht in Hintergrund-Jobs oder der Kontenliste
     assert g.get("/app/api/me").status_code == 403
     assert g.post("/app/api/chat", data={"text": "Hallo"}).status_code == 403

@@ -11,13 +11,13 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-09.2"
+AGB_VERSION = "2026-12-09.3"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
        "color:#f2f2f7}.box{background:#1c1c1e!important}}h1{font-size:26px}h2{font-size:18px;margin-top:26px}"
        ".box{background:#fff;border-radius:14px;padding:14px 18px;margin:14px 0}.muted{color:#8e8e93;font-size:14px}"
-       "a{color:#0a84ff}")
+       "a{color:#0a84ff}input,textarea,button{box-sizing:border-box;max-width:100%;border-radius:10px;border:1px solid #8e8e93}")
 
 
 def provider(root) -> dict:
@@ -40,7 +40,8 @@ def _page(title: str, body: str) -> str:
     return (f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width,initial-scale=1"><title>{title}</title><style>{CSS}</style></head>'
             f'<body><h1>{title}</h1>{body}<p class="muted"><a href="/impressum">Impressum</a> · <a href="/agb">AGB</a>'
-            ' · <a href="/widerruf">Widerrufsbelehrung</a> · <a href="/datenschutz">Datenschutz</a></p></body></html>')
+            ' · <a href="/widerruf">Widerrufsbelehrung</a> · <a href="/datenschutz">Datenschutz</a>'
+            ' · <a href="/kuendigen"><b>Verträge hier kündigen</b></a></p></body></html>')
 
 
 def _who(root) -> str:
@@ -93,7 +94,8 @@ und der erste Monat sofort fällig (70,00 €), danach jeweils 20,00 € im Vora
 Schlägt eine Abbuchung fehl, wird Premium bis zur erfolgreichen Zahlung pausiert.</p>
 <h2>§ 6 Laufzeit und Kündigung</h2>
 <p>Das Abonnement läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
-in der App unter Einstellungen → Premium → „Verträge hier kündigen“ oder per E-Mail an den Anbieter. Nach der
+über die Schaltfläche „Verträge hier kündigen“ (auch ohne Anmeldung unter <a href="/kuendigen">/kuendigen</a>),
+in der App unter Einstellungen → Premium oder per E-Mail an den Anbieter. Nach der
 Kündigung bleibt Premium bis zum Ende des bezahlten Monats aktiv; es erfolgt keine weitere Abbuchung. Bereits
 gezahlte Beträge, insbesondere die einmalige Einrichtungsgebühr, werden nicht anteilig erstattet, soweit
 gesetzlich nichts anderes gilt. Das Recht zur außerordentlichen Kündigung bleibt unberührt.</p>
@@ -102,9 +104,9 @@ gesetzlich nichts anderes gilt. Das Recht zur außerordentlichen Kündigung blei
 Verlangt der Kunde ausdrücklich, dass die Leistung vor Ablauf der Widerrufsfrist beginnt, hat er im Fall des
 Widerrufs Wertersatz für die bis dahin erbrachte Leistung zu zahlen; das Widerrufsrecht erlischt mit
 vollständiger Vertragserfüllung.</p>
-<h2>§ 8 Minderjährige</h2>
-<p>Das kostenpflichtige Abonnement dürfen nur volljährige Personen abschließen oder Minderjährige mit
-Zustimmung ihrer Erziehungsberechtigten.</p>
+<h2>§ 8 Mindestalter</h2>
+<p>Die App darf ab 13 Jahren genutzt werden, unter 16 Jahren nur mit Zustimmung eines Erziehungsberechtigten.
+Das kostenpflichtige Abonnement können nur volljährige Personen abschließen.</p>
 <h2>§ 9 Pflichten des Kunden</h2>
 <p>Der Kunde nutzt den Assistenten nicht für rechtswidrige Zwecke und hält seine Zugangsdaten geheim. Bei
 schweren Verstößen kann der Anbieter das Konto nach vorheriger Abmahnung sperren.</p>
@@ -161,3 +163,114 @@ Vertrag über die Erbringung der folgenden Dienstleistung: YPA Premium<br>Bestel
 Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Kontos:<br>Datum:<br><br>
 (*) Unzutreffendes streichen.</div>"""
     return _page("Widerrufsbelehrung", body)
+
+
+PRIVACY_VERSION = "2026-12-09"
+MIN_AGE, PARENT_AGE, ADULT_AGE = 13, 16, 18
+INACTIVE_MONTHS = 12
+
+
+def datenschutz(root) -> str:
+    """Datenschutzerklärung – Verantwortlicher kommt aus den Anbieter-Angaben im Admin-Konto."""
+    body = f"""<p class="muted">Stand: {PRIVACY_VERSION}</p>
+<h2>1. Verantwortlicher</h2>{_who(root)}
+<p>Ein Datenschutzbeauftragter ist nicht bestellt (gesetzlich nicht erforderlich). Für alle Fragen zum
+Datenschutz genügt eine E-Mail an die oben genannte Adresse.</p>
+
+<h2>2. Kurz gesagt</h2>
+<ul><li>Jedes Konto hat einen eigenen, getrennten Datentresor. Kein anderer Nutzer kann deine Daten sehen.</li>
+<li>Der Betreiber liest keine Chats, To-dos oder Notizen; in der Verwaltung sieht er nur Name, E-Mail,
+Registrierungs- und Nutzungsdatum, gewählte Nutzungsart und den Premium-Status.</li>
+<li>Keine Werbung, kein Tracking, keine Analyse-Tools, kein Verkauf von Daten.</li>
+<li>Deine Nachrichten werden zur Beantwortung an eine KI (Google Gemini) geschickt.</li></ul>
+
+<h2>3. Server (Hosting)</h2>
+<p>Die App läuft auf einem Server von Oracle (Oracle Cloud Infrastructure) im Rechenzentrum
+<b>Frankfurt am Main (Deutschland)</b>. Oracle verarbeitet die Daten als Auftragsverarbeiter nach Art. 28
+DSGVO. Beim Aufruf werden technisch notwendige Verbindungsdaten (IP-Adresse, Zeitpunkt, Browser-Kennung)
+kurzzeitig in Server-Protokollen verarbeitet, um den Dienst sicher zu betreiben (Art. 6 Abs. 1 lit. f DSGVO;
+berechtigtes Interesse: Sicherheit und Missbrauchsabwehr). Die Verbindung ist verschlüsselt (HTTPS).</p>
+
+<h2>4. Konto und Anmeldung</h2>
+<p>Wir speichern Vorname, E-Mail-Adresse, Geburtsdatum, einen Passwort-Hash (nie das Passwort selbst),
+die angemeldeten Geräte (Gerätetyp, zuletzt aktiv) und die gewählte Nutzungsart. Zweck: Bereitstellung
+deines Kontos (Art. 6 Abs. 1 lit. b DSGVO). Das Geburtsdatum brauchen wir, um das Mindestalter, die
+Zustimmung der Eltern und die Volljährigkeit für kostenpflichtige Abos zu prüfen (Art. 6 Abs. 1 lit. c und
+lit. b DSGVO). Neue Konten bestätigt der Betreiber oder sie werden per Einladungscode freigeschaltet.</p>
+
+<h2>5. Inhalte im Assistenten</h2>
+<p>Chats, To-dos, Erinnerungen, Notizen, Listen, hochgeladene Dateien und das, was sich der Assistent über
+dich merkt, liegen in deinem Datentresor auf dem Server (Art. 6 Abs. 1 lit. b DSGVO). Bitte gib keine
+besonders sensiblen Daten (z. B. Gesundheitsdaten) ein, wenn das nicht nötig ist.</p>
+
+<h2>6. Künstliche Intelligenz (Google Gemini)</h2>
+<p>Um deine Nachrichten zu beantworten, werden der Nachrichtentext, der bisherige Gesprächsverlauf, gemerkte
+Fakten und von dir angehängte Dateien an Google übermittelt (Google Gemini API; Google Ireland Ltd. bzw.
+Google LLC, USA). Die Übermittlung in die USA stützt sich auf den Angemessenheitsbeschluss der EU-Kommission
+(EU-US Data Privacy Framework), unter dem Google zertifiziert ist. Rechtsgrundlage: Art. 6 Abs. 1 lit. b
+DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es findet keine automatisierte
+Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>
+
+<h2>7. Dienste, die du selbst verbindest</h2>
+<p>Nur wenn du es in der App einschaltest, greift der Assistent auf weitere Dienste zu, z. B. deinen
+Stundenplan (WebUntis, Untis GmbH), dein E-Mail-Postfach oder deinen Kalender. Deine Zugangsdaten werden
+verschlüsselt in deinem Tresor gespeichert und nur für den Abruf verwendet. Rechtsgrundlage ist deine
+Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit durch Ausschalten widerrufen kannst.</p>
+
+<h2>8. Weitere Abrufe ohne Kontodaten</h2>
+<p>Für Wetter, Orte, Bus und Bahn, Wechselkurse, Nachrichten und Aktienkurse fragt der Server öffentliche
+Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, Frankfurter, Google News, tagesschau.de, Yahoo
+Finance). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
+Name, deine E-Mail oder deine IP-Adresse.</p>
+
+<h2>9. Bezahlung (Premium)</h2>
+<p>Zahlungen wickelt PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, ab – als eigener Verantwortlicher.
+Kartendaten gibst du nur bei PayPal ein; wir erhalten sie nie. Wir speichern die Abo-Nummer, den Status, den
+bezahlten Zeitraum und einen Nachweis deiner Zustimmungen (Zeitpunkt, Wortlaut, gekürzter Hash der
+IP-Adresse) – zur Vertragserfüllung und um Rechtsansprüche nachweisen zu können (Art. 6 Abs. 1 lit. b, c und
+f DSGVO). Es gilt zusätzlich die Datenschutzerklärung von PayPal.</p>
+
+<h2>10. Mitteilungen (Push)</h2>
+<p>Schaltest du Mitteilungen ein, wird eine Geräte-Adresse gespeichert. Die Zustellung läuft über den
+Push-Dienst deines Geräts bzw. Browsers (z. B. Apple). Der Inhalt ist verschlüsselt. Ausschalten jederzeit in
+den Einstellungen (Art. 6 Abs. 1 lit. a DSGVO).</p>
+
+<h2>11. Nachrichten an den Entwickler und Fehlerberichte</h2>
+<p>Was du über „Nachricht ans Entwickler-Team“ schickst (Text, Screenshots), sieht nur der Betreiber. Der
+Betreiber wird darüber per Telegram (Telegram FZ-LLC, Dubai) benachrichtigt – ohne deinen Namen und ohne
+Inhalte. Technische Fehler werden ohne persönliche Inhalte (Namen, E-Mails und Texte werden entfernt) zur
+Fehlerbehebung in einem privaten Projekt bei GitHub (GitHub Inc., USA) erfasst (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
+<h2>12. Cookies und Speicher im Browser</h2>
+<p>Wir setzen nur ein technisch notwendiges Anmelde-Cookie und speichern App-Einstellungen (z. B. Design)
+im Speicher deines Browsers. Keine Werbe- oder Tracking-Cookies, daher kein Cookie-Banner
+(§ 25 Abs. 2 TDDDG).</p>
+
+<h2>13. Kinder und Jugendliche</h2>
+<p>YPA darf ab {MIN_AGE} Jahren genutzt werden. Unter {PARENT_AGE} Jahren wird das Konto erst freigeschaltet,
+wenn ein Elternteil über einen Bestätigungslink zugestimmt hat (Art. 8 DSGVO); dabei speichern wir Name und
+E-Mail des Elternteils und den Zeitpunkt. Kostenpflichtige Abos können nur Volljährige abschließen.</p>
+
+<h2>14. Wie lange wir speichern</h2>
+<ul><li>Inhalte und Konto: bis du sie bzw. dein Konto löschst.</li>
+<li>Konten, die {INACTIVE_MONTHS} Monate nicht genutzt wurden, werden nach vorheriger Mitteilung automatisch
+gelöscht.</li>
+<li>Datensicherungen werden nach spätestens 7 Tagen überschrieben.</li>
+<li>Zahlungs- und Abrechnungsdaten: 10 Jahre (steuerliche Aufbewahrungspflicht, § 147 AO, § 257 HGB);
+Nachweise über Zustimmungen und Kündigungen: bis zum Ablauf der Verjährung (in der Regel 3 Jahre nach
+Vertragsende).</li></ul>
+
+<h2>15. Deine Rechte</h2>
+<p>Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung
+(Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO) sowie das Recht, eine Einwilligung
+jederzeit für die Zukunft zu widerrufen. In der App kannst du unter Einstellungen → Konto alle deine Daten
+herunterladen und dein Konto mit allen Daten sofort löschen. Du kannst dich außerdem bei einer
+Datenschutz-Aufsichtsbehörde beschweren, z. B. bei der Behörde deines Bundeslandes.</p>
+
+<h2>16. Sicherheit</h2>
+<p>Verschlüsselte Verbindung (HTTPS), Passwörter nur als Hash, Zugangsdaten zu anderen Diensten
+verschlüsselt, getrennte Datentresore je Konto, Schutz vor zu vielen Anmeldeversuchen.</p>
+
+<h2>17. Änderungen</h2>
+<p>Ändert sich die Verarbeitung, passen wir diese Erklärung an und weisen in der App darauf hin.</p>"""
+    return _page("Datenschutzerklärung", body)

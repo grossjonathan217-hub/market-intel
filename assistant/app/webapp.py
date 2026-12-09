@@ -12,6 +12,7 @@ import io
 import logging
 import os
 import re
+import html as _html
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -173,46 +174,6 @@ class TeeMessenger:
 
 _vapid: webpush.Vapid | None = None
 # App-Symbole der verbundenen Dienste: App-Store-ID oder Suchbegriff (+ Wort, das im App-Namen vorkommen muss)
-LOGO_APPS = {"telegram": ("686449807", None, None), "gmail": ("422689480", None, None),
-             "icloud": ("1108185179", None, None), "untis": (None, "Untis Mobile", "untis"),
-             "govee": (None, "Govee Home", "govee")}
-_logo_fail: dict[str, float] = {}
-
-
-async def fetch_logo(svc: Services, key: str) -> str | None:
-    d = os.path.join(svc.settings.data_dir, "logos")
-    path = os.path.join(d, f"{key}.png")
-    if os.path.exists(path):
-        return path
-    now = svc.now().timestamp()
-    if now - _logo_fail.get(key, 0) < 3600:  # nach einem Fehlschlag höchstens 1× pro Stunde neu versuchen
-        return None
-    app_id, term, must = LOGO_APPS[key]
-    try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as c:
-            if app_id:
-                r = await c.get("https://itunes.apple.com/lookup", params={"id": app_id, "country": "de"})
-            else:
-                r = await c.get("https://itunes.apple.com/search",
-                                params={"term": term, "entity": "software", "country": "de", "limit": 10})
-            results = r.json().get("results", [])
-            hit = next((x for x in results if not must or must in x.get("trackName", "").lower()), None)
-            url = hit and (hit.get("artworkUrl512") or hit.get("artworkUrl100"))
-            if not url:
-                raise ValueError("kein App-Symbol gefunden")
-            url = re.sub(r"/[^/]+$", "/120x120bb.png", url)
-            img = await c.get(url)
-            img.raise_for_status()
-        os.makedirs(d, exist_ok=True)
-        with open(path, "wb") as f:
-            f.write(img.content)
-        return path
-    except Exception:  # noqa: BLE001
-        log.warning("App-Symbol %s nicht ladbar", key, exc_info=True)
-        _logo_fail[key] = now
-        return None
-
-
 _client: httpx.AsyncClient | None = None
 
 
@@ -582,6 +543,9 @@ def forget_user(root: Services, uid: int) -> None:
     root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
     root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
     root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+    ages = root.store.get(AGES_KEY) or {}
+    if ages.pop(str(uid), None) is not None:
+        root.store.set(AGES_KEY, ages)
 
 
 def open_invites(root: Services) -> list[dict]:
@@ -621,9 +585,55 @@ CONSENT_TEXTS = {
     "waiver": ("Ich verlange ausdrücklich, dass YPA Premium sofort nach der Zahlung beginnt. Mir ist bekannt, dass "
                "mein Widerrufsrecht damit erlischt bzw. ich bei einem Widerruf Wertersatz für die bereits genutzte "
                "Zeit zahle."),
-    "adult": "Ich bin volljährig oder meine Erziehungsberechtigten sind mit dem Abo einverstanden.",
+    "adult": "Ich bin volljährig (mindestens 18 Jahre alt).",
 }
 CONSENT_MAX_AGE = timedelta(hours=2)
+AGES_KEY = "app_ages"           # {uid: {"birth": JJJJ-MM-TT, "parent": {...}|None, "ptok": Hash}}
+AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/account/birth", "/app/api/parent/link",
+               "/app/api/account/delete", "/app/api/account/export", "/app/api/account"}
+CANCEL_REQ_KEY = "cancel_requests"   # Kündigungen über die öffentliche Seite (Nachweis)
+INACTIVE_WARN_KEY = "inactive_warned"
+
+
+def years_old(birth: str, today: date) -> int:
+    b = date.fromisoformat(birth)
+    return today.year - b.year - ((today.month, today.day) < (b.month, b.day))
+
+
+def age_rec(root: Services, uid: int) -> dict:
+    return (root.store.get(AGES_KEY) or {}).get(str(uid)) or {}
+
+
+def age_status(root: Services, uid: int) -> dict:
+    from .legal import ADULT_AGE, PARENT_AGE
+    r = age_rec(root, uid)
+    if not r.get("birth"):
+        return {"birth_missing": True, "needs_parent": False, "adult": False, "age": None}
+    a = years_old(r["birth"], root.now().date())
+    return {"birth_missing": False, "age": a, "adult": a >= ADULT_AGE,
+            "needs_parent": a < PARENT_AGE and not r.get("parent")}
+
+
+def parse_birth(v: str, today: date) -> str:
+    from .legal import MIN_AGE
+    try:
+        b = date.fromisoformat(str(v or "")[:10])
+    except ValueError:
+        raise HTTPException(400, "Bitte gib dein Geburtsdatum ein.") from None
+    if b > today or b.year < today.year - 110:
+        raise HTTPException(400, "Bitte prüfe dein Geburtsdatum.")
+    if years_old(b.isoformat(), today) < MIN_AGE:
+        raise HTTPException(400, f"YPA kann man ab {MIN_AGE} Jahren nutzen.")
+    return b.isoformat()
+
+
+def set_age(root: Services, uid: int, **kw) -> dict:
+    allr = root.store.get(AGES_KEY) or {}
+    r = allr.get(str(uid)) or {}
+    r.update(kw)
+    allr[str(uid)] = r
+    root.store.set(AGES_KEY, allr)
+    return r
 
 
 def pending_users(root: Services) -> list[dict]:
@@ -711,6 +721,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return uid, root, root_assistant
         svc, assistant = tenants.get(uid)
         ensure(svc)
+        if svc.guest and request.url.path not in AGE_ALLOWED:
+            st = age_status(root, uid)
+            if st["birth_missing"]:
+                raise HTTPException(428, "Bitte gib einmal dein Geburtsdatum ein.")
+            if st["needs_parent"]:
+                raise HTTPException(423, "Dein Konto wartet auf die Zustimmung deiner Eltern.")
         from .tenants import LOCK_MSG, premium_locked
         if request.url.path not in LOCK_ALLOWED and premium_locked(root, svc):
             raise HTTPException(402, LOCK_MSG)
@@ -744,17 +760,6 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         # Früher eigene Admin-App: jetzt dieselbe App wie für alle (alte Home-Bildschirm-Symbole laufen weiter)
         m.update({"start_url": "/app/?admin=1"})
         return JSONResponse(m, media_type="application/manifest+json")
-
-    @app.get("/app/icon-{size}.png", include_in_schema=False)
-    @app.get("/app/logo/{key}.png", include_in_schema=False)
-    async def service_logo(key: str):
-        """Echtes App-Symbol eines verbundenen Dienstes (einmal aus dem App Store geholt, dann gespeichert)."""
-        if key not in LOGO_APPS:
-            raise HTTPException(404)
-        path = await fetch_logo(root, key)
-        if not path:
-            raise HTTPException(404)
-        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
     @app.get("/app/ypa-{size}.png", include_in_schema=False)
     async def app_icon(size: int):
@@ -880,6 +885,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Passwort: mindestens 8 Zeichen, mit Buchstaben und Zahlen.")
         if not data.get("accept"):
             raise HTTPException(400, "Bitte bestätige die Datenschutzhinweise.")
+        birth = parse_birth(data.get("birth"), root.now().date())
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
         inv = use_invite(root, str(data.get("invite") or "")) if str(data.get("invite") or "").strip() else None
@@ -902,13 +908,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                 "VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
                                 (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via,
                                  PENDING if approval else None))
+        set_age(root, uid, birth=birth)
         if approval:
             # Erst nach der Freigabe wird der Datentresor angelegt; bis dahin sieht er nur die Warte-Seite
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(
-                f"🙋 *Neue Anmeldung:* {name} ({email}) möchte die App nutzen.\n"
+                "🙋 *Neue Anmeldung* wartet auf Freigabe.\n"
                 "Annehmen oder ablehnen direkt in der App: als Admin anmelden → *Heute* (oben)."))
-            asyncio.create_task(push_all(root, f"{name} möchte die App nutzen – tippe zum Annehmen oder Ablehnen.",
+            asyncio.create_task(push_all(root, "Neue Anmeldung – tippe zum Annehmen oder Ablehnen.",
                                          "Neue Anmeldung", "/app/#today"))
             return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
         return welcome(request, uid, name)
@@ -1001,6 +1008,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             u["errors"] = errs.get(u["id"], 0)
             f = tenants.folder_of(u["id"]) if tenants is not None else None
             u["premium"] = premium_info(root, f) if f else None
+            u["paid_sub"] = bool(f and pay_entry(f).get("sub_id"))
         premium_requests = [{"id": u["id"], "name": u["name"]} for u in ov["users"]
                             if u["premium"] and u["premium"]["requested"] and not u["premium"]["active"]]
         open_errs = sum(1 for e in err.recent(root, 200) if (e.get("last") or "") >= week and not e.get("transient"))
@@ -1080,11 +1088,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         who = user_row(uid)["name"]
         inner = getattr(root.wa, "_inner", root.wa)
         if prio:
-            note = (f"💎 *PREMIUM – bitte innerhalb von {PRIORITY_REPLY_MIN} Min. antworten:* {who}: "
+            note = (f"💎 *PREMIUM – bitte innerhalb von {PRIORITY_REPLY_MIN} Min. antworten:* "
                     f"{FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten (steht ganz oben).")
             asyncio.create_task(remind_priority(fid, who))
         else:
-            note = f"📬 Neue Nachricht von {who}: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
+            note = f"📬 Neue Nachricht: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
         asyncio.create_task(inner.send(note))
         asyncio.create_task(push_all(root, note.replace("*", ""), "Premium-Anfrage" if prio else "Neue Nutzer-Nachricht"))
         return {"ok": True, "id": fid, "priority": prio}
@@ -1095,7 +1103,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         rows = root.store.query("SELECT reply FROM app_feedback WHERE id = ?", (fid,))
         if rows and not rows[0]["reply"]:
             inner = getattr(root.wa, "_inner", root.wa)
-            txt = f"⏰ Premium-Anfrage von {who} ist seit {PRIORITY_REMIND_MIN} Min. offen – noch {PRIORITY_REPLY_MIN - PRIORITY_REMIND_MIN} Min."
+            txt = f"⏰ Eine Premium-Anfrage ist seit {PRIORITY_REMIND_MIN} Min. offen – noch {PRIORITY_REPLY_MIN - PRIORITY_REMIND_MIN} Min."
             await inner.send(txt)
             await push_all(root, txt, "Premium wartet")
 
@@ -1403,6 +1411,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "sub": sub_view(pay_entry(folder_of_svc(svc))) if svc.guest else None,
                 "premium_ended": svc.guest and premium_ended(svc),
+                "age": age_status(root, uid) if svc.guest else None,
                 "locked": svc.guest and premium_locked(root, svc),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": tenants.usage(svc) if svc.guest and tenants is not None else None,
@@ -1667,11 +1676,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         e["requested"] = root.now().isoformat(timespec="minutes")
         allp[folder_of_svc(svc)] = e
         root.store.set(PREMIUM_KEY, allp)
-        name = user_row(uid)["name"]
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send(f"💎 *Premium-Anfrage:* {name} möchte Premium. Nach der Zahlung in der App "
+        asyncio.create_task(inner.send("💎 *Premium-Anfrage* eingegangen. Nach der Zahlung in der App "
                                        "freischalten: Einstellungen → Administrator → Konto antippen."))
-        asyncio.create_task(push_all(root, f"{name} möchte Premium.", "Premium-Anfrage", "/app/#admin"))
+        asyncio.create_task(push_all(root, "Neue Premium-Anfrage.", "Premium-Anfrage", "/app/#admin"))
 
     @app.post("/app/api/premium/trial")
     async def premium_trial(request: Request):
@@ -1702,9 +1710,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')}: alle Funktionen, kein "
                                        "Tageslimit. Danach endet er automatisch – zum Weiternutzen kostet Premium "
                                        "50 € einmalig + 20 € / Monat. Es wird nichts automatisch abgebucht.")
-        name = user_row(uid)["name"]
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send(f"💎 {name} testet Premium 7 Tage kostenlos (bis "
+        asyncio.create_task(inner.send("💎 Ein Konto testet Premium 7 Tage kostenlos (bis "
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')})."))
         tenants.reload(folder)
         return {"ok": True, "premium": premium_info(root, folder)}
@@ -1824,7 +1831,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.get("/app/api/pay/config")
     async def pay_config(request: Request):
         """Was die Kasse braucht: öffentliche PayPal-Client-ID, Plan, Preise, Zustimmungstexte, eigenes Abo."""
-        _, svc, _ = ctx(request)
+        uid, svc, _ = ctx(request)
         from .tenants import folder_of_svc
         e = pay_entry(folder_of_svc(svc)) if svc.guest else {}
         pub = paypal.public(root)
@@ -1832,7 +1839,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
                 "mode": pub["mode"], "setup": paypal.SETUP_FEE, "monthly": paypal.MONTHLY,
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
-                "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e)}
+                "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e),
+                "adult": (not svc.guest) or age_status(root, uid)["adult"]}
 
     @app.post("/app/api/pay/consent")
     async def pay_consent(request: Request):
@@ -1843,6 +1851,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         data = await request.json()
         if not all(data.get(k) is True for k in CONSENT_TEXTS):
             raise HTTPException(400, "Bitte alle drei Punkte bestätigen.")
+        if not age_status(root, uid)["adult"]:
+            raise HTTPException(403, "Premium kaufen ist erst ab 18 Jahren möglich.")
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
         from .tenants import folder_of_svc
@@ -1868,6 +1878,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import folder_of_svc, premium_info
         folder = folder_of_svc(svc)
         sub_id = str((await request.json()).get("subscription_id") or "").strip()
+        if not age_status(root, uid)["adult"]:
+            raise HTTPException(403, "Premium kaufen ist erst ab 18 Jahren möglich.")
         if not re.match(r"^I-[A-Z0-9]{6,40}$", sub_id):
             raise HTTPException(400, "Ungültige Abo-Nummer.")
         c = last_consent(folder)
@@ -1894,7 +1906,6 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if tenants is not None:
             tenants.reload(folder)
         if first:
-            u = user_row(uid)
             svc.store.add_message("model", (
                 "💎 *Danke! Premium ist aktiv.*\n"
                 f"Abo-Nummer: {sub_id}\nBezahlt: {paypal.SETUP_FEE} € Einrichtung + {paypal.MONTHLY} € erster Monat\n"
@@ -1904,9 +1915,32 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "Kündigen jederzeit zum Monatsende: Einstellungen → Premium → Verträge hier kündigen.\n"
                 "AGB: /agb · Widerrufsbelehrung: /widerruf"))
             inner = getattr(root.wa, "_inner", root.wa)
-            asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo:* {u['name']} hat bezahlt ({sub_id})."))
-            asyncio.create_task(push_all(root, f"{u['name']} hat Premium gekauft.", "Neues Abo", "/app/#admin"))
+            asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({sub_id})."))
+            asyncio.create_task(push_all(root, "Neues Premium-Abo bezahlt.", "Neues Abo", "/app/#admin"))
         return {"ok": True, "premium": premium_info(root, folder)}
+
+    async def do_cancel(uid: int, folder: str, via: str, kind: str = "ordentlich", reason: str = "") -> dict:
+        """Abo bei PayPal beenden; Premium läuft bis zum Ende des bezahlten Zeitraums (außer bei Erstattung)."""
+        e = pay_entry(folder)
+        if e.get("cancelled"):
+            return e
+        try:
+            await paypal.cancel(root, e["sub_id"], f"Kündigung ({kind}) über {via}")
+        except paypal.PayPalError as ex:
+            raise HTTPException(502, f"{ex} Bitte erneut versuchen oder per E-Mail kündigen (siehe Impressum).") from None
+        e.update({"cancelled": paypal.stamp(root), "sub_status": "CANCELLED", "cancel_kind": kind,
+                  "cancel_reason": reason[:500], "cancel_via": via})
+        pay_store(folder, e)
+        until = e.get("until")
+        txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nVertrag: YPA Premium\n"
+               f"Abo-Nummer: {e['sub_id']}\nArt: {kind} Kündigung\nEs wird nichts mehr abgebucht. " +
+               (f"Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
+        if tenants is not None:
+            gsvc, _ = tenants.get(uid)
+            gsvc.store.add_message("model", txt)
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send(f"📭 Ein Premium-Abo wurde gekündigt ({e['sub_id']}, {kind}, über {via})."))
+        return {**e, "message": txt}
 
     @app.post("/app/api/pay/cancel")
     async def pay_cancel(request: Request):
@@ -1919,20 +1953,283 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(404, "Du hast kein laufendes Abo.")
         if e.get("cancelled"):
             return {"ok": True, "premium": premium_info(root, folder), "already": True}
+        r = await do_cancel(uid, folder, "App")
+        return {"ok": True, "premium": premium_info(root, folder), "message": r["message"]}
+
+    # ---- öffentliche Kündigungsseite (ohne Anmeldung, § 312k BGB) ----
+    cancel_hits: dict[str, list[float]] = {}
+
+    def cancel_form(err: str = "", v: dict | None = None) -> str:
+        v = v or {}
+        e = _html.escape
+        sel = lambda k: "checked" if v.get("art", "ordentlich") == k else ""  # noqa: E731
+        return legal._page("Verträge hier kündigen", f"""
+<p>Hier kündigst du dein Abo <b>YPA Premium</b> – ohne Anmeldung. Wir brauchen nur Angaben, um deinen Vertrag
+zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
+<form method="post" action="/kuendigen" class="box">
+<p><label>Dein Name<br><input name="name" required maxlength="80" value="{e(v.get('name', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label>E-Mail-Adresse deines YPA-Kontos<br><input name="email" type="email" required maxlength="200" value="{e(v.get('email', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label>Abo-Nummer (falls zur Hand, beginnt mit „I-“)<br><input name="sub" maxlength="40" value="{e(v.get('sub', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><b>Art der Kündigung</b><br><label><input type="radio" name="art" value="ordentlich" {sel("ordentlich")}> Ordentlich – zum Ende des bezahlten Monats</label><br>
+<label><input type="radio" name="art" value="außerordentlich" {sel("außerordentlich")}> Außerordentlich (fristlos) – bitte Grund angeben</label></p>
+<p><label>Grund (nur bei außerordentlicher Kündigung)<br><textarea name="grund" maxlength="500" rows="3" style="width:100%;padding:10px;font-size:16px">{e(v.get('grund', ''))}</textarea></label></p>
+<p><b>Zeitpunkt:</b> zum nächstmöglichen Zeitpunkt.</p>
+<p><button type="submit" style="width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#ff3b30;color:#fff">jetzt kündigen</button></p>
+</form>""")
+
+    @app.get("/kuendigen", response_class=HTMLResponse, include_in_schema=False)
+    async def cancel_page():
+        return cancel_form()
+
+    @app.post("/kuendigen", response_class=HTMLResponse, include_in_schema=False)
+    async def cancel_submit(request: Request):
+        ip = request.client.host if request.client else "?"
+        now_ts = root.now().timestamp()
+        hits = [t for t in cancel_hits.get(ip, []) if now_ts - t < 3600]
+        if len(hits) >= 10:
+            return HTMLResponse(cancel_form("Zu viele Versuche – bitte in einer Stunde erneut oder per E-Mail kündigen."), 429)
+        cancel_hits[ip] = [*hits, now_ts]
+        f = await request.form()
+        v = {k: str(f.get(k) or "").strip() for k in ("name", "email", "sub", "art", "grund")}
+        v["art"] = "außerordentlich" if v["art"] == "außerordentlich" else "ordentlich"
+        if len(v["name"]) < 2 or not EMAIL_RE.match(v["email"].lower()):
+            return HTMLResponse(cancel_form("Bitte Name und E-Mail-Adresse angeben.", v), 400)
+        at = paypal.stamp(root)
+        rec = {"at": at, "name": v["name"][:80], "email": v["email"].lower()[:200], "sub": v["sub"][:40],
+               "art": v["art"], "grund": v["grund"][:500], "ip_hash": _h(ip)[:16], "status": "eingegangen"}
+        rows = root.store.query("SELECT id, folder FROM app_users WHERE lower(email) = ? AND folder IS NOT NULL",
+                                (rec["email"],))
+        e = pay_entry(rows[0]["folder"]) if rows else {}
+        done = None
+        if rows and e.get("sub_id") and (not rec["sub"] or rec["sub"] == e["sub_id"]):
+            if e.get("cancelled"):
+                rec["status"], done = "war schon gekündigt", e
+            else:
+                try:
+                    done = await do_cancel(rows[0]["id"], rows[0]["folder"], "Kündigungsseite", rec["art"], rec["grund"])
+                    rec["status"] = "gekündigt"
+                except HTTPException:
+                    rec["status"] = "PayPal-Fehler – manuell bearbeiten"
+        reqs = root.store.get(CANCEL_REQ_KEY) or []
+        root.store.set(CANCEL_REQ_KEY, [*reqs, rec][-5000:])
+        if rec["status"] not in ("gekündigt", "war schon gekündigt"):
+            inner = getattr(root.wa, "_inner", root.wa)
+            asyncio.create_task(inner.send("📭 *Kündigung über die Webseite* eingegangen, die nicht automatisch "
+                                           "zugeordnet werden konnte – bitte in der App prüfen (Administrator)."))
+        e_ = _html.escape
+        until = (done or {}).get("until")
+        lines = [f"Eingang: {e_(at[:16].replace('T', ' '))} Uhr", "Vertrag: YPA Premium",
+                 f"Name: {e_(rec['name'])}", f"E-Mail: {e_(rec['email'])}", f"Art: {e_(rec['art'])} Kündigung",
+                 "Zeitpunkt: zum nächstmöglichen Zeitpunkt"]
+        if done:
+            lines.append(f"Abo-Nummer: {e_(done.get('sub_id', ''))}")
+            lines.append("Status: <b>gekündigt</b> – es wird nichts mehr abgebucht." +
+                         (f" Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
+        else:
+            lines.append("Status: <b>eingegangen</b> – deine Kündigung ist wirksam zugegangen. Wir ordnen sie "
+                         "deinem Vertrag zu und bestätigen sie dir umgehend.")
+        return legal._page("Kündigung eingegangen", '<div class="box">' + "<br>".join(lines) + "</div>"
+                           '<p>Bitte speichere diese Bestätigung (Bildschirmfoto oder Drucken → „Als PDF sichern“).</p>'
+                           '<p><button onclick="print()" style="padding:12px 18px;font-size:16px;border:0;'
+                           'border-radius:10px;background:#0a84ff;color:#fff">Bestätigung drucken / speichern</button></p>')
+
+    # ---- Eltern-Zustimmung (unter 16, Art. 8 DSGVO) ----
+    def parent_url(uid: int) -> str:
+        tok = secrets.token_urlsafe(24)
+        set_age(root, uid, ptok=_h(tok))
+        base = (root.settings.base_url or "").rstrip("/")
+        return f"{base}/eltern?t={tok}"
+
+    def parent_uid(tok: str) -> int | None:
+        if len(tok) < 20:
+            return None
+        th = _h(tok)
+        for k, r in (root.store.get(AGES_KEY) or {}).items():
+            if r.get("ptok") and secrets.compare_digest(r["ptok"], th):
+                return int(k)
+        return None
+
+    @app.post("/app/api/parent/link")
+    async def parent_link(request: Request):
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Nur für Nutzerkonten.")
+        if not age_status(root, uid)["needs_parent"]:
+            raise HTTPException(409, "Die Zustimmung der Eltern ist schon da oder nicht nötig.")
+        return {"url": parent_url(uid)}
+
+    def parent_page(uid: int, tok: str, err: str = "") -> str:
+        e = _html.escape
+        row = user_row(uid)
+        birth = date.fromisoformat(age_rec(root, uid)["birth"]).strftime("%d.%m.%Y")
+        return legal._page("Zustimmung der Eltern", f"""
+<p><b>{e(row['name'])}</b> (geboren am {birth}) möchte <b>YPA – Your Personal Assistant</b> nutzen, einen
+KI-Assistenten für Schule und Alltag. Weil {e(row['name'])} unter 16 ist, brauchen wir deine Zustimmung als
+Erziehungsberechtigte(r) (Art. 8 DSGVO).</p>
+<ul><li>Die Nutzung ist kostenlos (mit Tageslimit). Kostenpflichtige Abos sind erst ab 18 möglich.</li>
+<li>Nachrichten werden zur Beantwortung an Google Gemini geschickt. Details:
+<a href="/datenschutz" target="_blank">Datenschutzerklärung</a>.</li>
+<li>Du kannst die Zustimmung jederzeit per E-Mail widerrufen (siehe <a href="/impressum" target="_blank">Impressum</a>);
+dann wird das Konto gelöscht.</li></ul>
+{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
+<form method="post" action="/eltern" class="box"><input type="hidden" name="t" value="{e(tok)}">
+<p><label>Dein Name<br><input name="name" required maxlength="80" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label>Deine E-Mail-Adresse<br><input name="email" type="email" required maxlength="200" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label><input type="checkbox" name="ok" value="1" required> Ich bin erziehungsberechtigt für {e(row['name'])} und
+stimme zu, dass mein Kind YPA nutzt und seine Daten wie in der Datenschutzerklärung beschrieben verarbeitet
+werden.</label></p>
+<p><button type="submit" style="width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#0a84ff;color:#fff">Zustimmen</button></p>
+</form>""")
+
+    @app.get("/eltern", response_class=HTMLResponse, include_in_schema=False)
+    async def parent_get(t: str = ""):
+        uid = parent_uid(t)
+        if uid is None:
+            return HTMLResponse(legal._page("Link ungültig", "<p>Dieser Link ist ungültig oder wurde schon benutzt. "
+                                                             "Bitte in der App einen neuen Link erzeugen.</p>"), 404)
+        return parent_page(uid, t)
+
+    @app.post("/eltern", response_class=HTMLResponse, include_in_schema=False)
+    async def parent_post(request: Request):
+        f = await request.form()
+        tok = str(f.get("t") or "")
+        uid = parent_uid(tok)
+        if uid is None:
+            return HTMLResponse(legal._page("Link ungültig", "<p>Dieser Link ist ungültig oder wurde schon benutzt.</p>"), 404)
+        name, email = str(f.get("name") or "").strip()[:80], str(f.get("email") or "").strip().lower()[:200]
+        if len(name) < 2 or not EMAIL_RE.match(email) or f.get("ok") != "1":
+            return HTMLResponse(parent_page(uid, tok, "Bitte Name, E-Mail und das Häkchen ausfüllen."), 400)
+        if email == (user_row(uid)["email"] or "").lower():
+            return HTMLResponse(parent_page(uid, tok, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht die des Kindes."), 400)
+        ip = request.client.host if request.client else ""
+        set_age(root, uid, ptok=None, parent={"name": name, "email": email, "at": paypal.stamp(root),
+                                               "ip_hash": _h(ip)[:16], "privacy_version": legal.PRIVACY_VERSION})
+        if tenants is not None and tenants.folder_of(uid) and not root.store.query(
+                "SELECT 1 FROM app_users WHERE id = ? AND status = ?", (uid, PENDING)):
+            gsvc, _ = tenants.get(uid)
+            gsvc.store.add_message("model", "✅ Deine Eltern haben zugestimmt – du kannst YPA jetzt nutzen.")
+        return legal._page("Danke!", "<p>Deine Zustimmung ist gespeichert. Dein Kind kann YPA jetzt nutzen.</p>")
+
+    @app.post("/app/api/account/birth")
+    async def account_birth(request: Request):
+        """Geburtsdatum einmal nachtragen (ältere Konten). Danach nicht mehr änderbar."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Nur für Nutzerkonten.")
+        if age_rec(root, uid).get("birth"):
+            raise HTTPException(409, "Dein Geburtsdatum ist schon eingetragen.")
+        set_age(root, uid, birth=parse_birth((await request.json()).get("birth"), root.now().date()))
+        return {"ok": True, "age": age_status(root, uid)}
+
+    # ---- Widerruf / Erstattung (nur Admin) ----
+    def refund_suggestion(e: dict) -> dict:
+        start = e.get("paid_since")
+        if not start:
+            return {"paid": 0, "suggest": 0, "days": 0, "in_withdrawal": False}
+        days = (root.now().date() - date.fromisoformat(start)).days
+        paid = float(paypal.SETUP_FEE) + float(paypal.MONTHLY)
+        used = round(float(paypal.MONTHLY) * min(days, 30) / 30, 2)
+        return {"paid": paid, "days": days, "in_withdrawal": days <= 14,
+                "suggest": round(paid - used, 2) if days <= 14 else 0.0}
+
+    @app.get("/app/api/admin/refund/{uid}")
+    async def admin_refund_info(request: Request, uid: int):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        folder = tenants.folder_of(uid) if tenants is not None else None
+        e = pay_entry(folder) if folder else {}
+        if not e.get("sub_id"):
+            raise HTTPException(404, "Dieses Konto hat kein bezahltes Abo.")
+        return {"sub_id": e["sub_id"], "paid_since": e.get("paid_since"), "cancelled": e.get("cancelled"),
+                "refunds": e.get("refunds", []), **refund_suggestion(e)}
+
+    @app.post("/app/api/admin/refund")
+    async def admin_refund(request: Request):
+        """Widerruf/Erstattung: Betrag über PayPal zurückzahlen, Abo beenden, Premium sofort beenden."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        d = await request.json()
+        uid = int(d.get("id") or 0)
+        folder = tenants.folder_of(uid) if tenants is not None else None
+        e = pay_entry(folder) if folder else {}
+        if not e.get("sub_id"):
+            raise HTTPException(404, "Dieses Konto hat kein bezahltes Abo.")
         try:
-            await paypal.cancel(root, e["sub_id"])
+            amount = round(float(str(d.get("amount") or "0").replace(",", ".")), 2)
+        except ValueError:
+            raise HTTPException(400, "Bitte einen Betrag eingeben.") from None
+        if amount < 0:
+            raise HTTPException(400, "Bitte einen Betrag eingeben.")
+        refunded = []
+        try:
+            left = amount
+            for t in await paypal.transactions(root, e["sub_id"], e.get("paid_since") or "2020-01-01"):
+                if left <= 0:
+                    break
+                val = float(((t.get("amount_with_breakdown") or {}).get("gross_amount") or {}).get("value") or 0)
+                part = round(min(left, val), 2)
+                if part > 0:
+                    await paypal.refund(root, t["id"], f"{part:.2f}")
+                    refunded.append({"tx": t["id"], "amount": part})
+                    left = round(left - part, 2)
+            if left > 0:
+                raise HTTPException(400, f"Bei PayPal sind nur {amount - left:.2f} € erstattbar gewesen – der Rest "
+                                         "bitte direkt in PayPal prüfen.")
+            if not e.get("cancelled"):
+                await do_cancel(uid, folder, "Admin (Widerruf/Erstattung)", "Widerruf")
         except paypal.PayPalError as ex:
-            raise HTTPException(502, f"{ex} Bitte erneut versuchen oder per E-Mail kündigen (siehe Impressum).") from None
-        e.update({"cancelled": paypal.stamp(root), "sub_status": "CANCELLED"})
+            raise HTTPException(502, f"{ex} Erstattung ggf. direkt auf paypal.com (Aktivitäten → Zahlung → "
+                                     "Rückerstattung) vornehmen.") from None
+        e = pay_entry(folder)
+        e.setdefault("refunds", []).append({"at": paypal.stamp(root), "amount": amount, "parts": refunded})
+        e["until"] = None
         pay_store(folder, e)
-        until = e.get("until")
-        txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nAbo-Nummer: {e['sub_id']}\n"
-               "Es wird nichts mehr abgebucht. " +
-               (f"Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
-        svc.store.add_message("model", txt)
-        inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send(f"📭 {user_row(uid)['name']} hat Premium gekündigt ({e['sub_id']})."))
-        return {"ok": True, "premium": premium_info(root, folder), "message": txt}
+        if tenants is not None:
+            gsvc, _ = tenants.get(uid)
+            gsvc.store.add_message("model", f"↩️ *Widerruf bearbeitet:* {amount:.2f} € werden über PayPal "
+                                            "zurückerstattet (meist innerhalb weniger Tage). Premium ist beendet.")
+            tenants.reload(folder)
+        return {"ok": True, "refunded": amount}
+
+    # ---- inaktive Konten (12 Monate) ----
+    async def cleanup_inactive() -> int:
+        from .legal import INACTIVE_MONTHS
+        if tenants is None:
+            return 0
+        now = root.now()
+        warn_at = (now - timedelta(days=30 * INACTIVE_MONTHS - 30)).isoformat()
+        del_at = (now - timedelta(days=30 * INACTIVE_MONTHS)).isoformat()
+        warned = root.store.get(INACTIVE_WARN_KEY) or {}
+        seen = {r["user_id"]: r["last"] for r in root.store.query(
+            "SELECT user_id, MAX(last_seen) AS last FROM app_sessions GROUP BY user_id")}
+        removed = 0
+        for r in root.store.query("SELECT id, created, folder FROM app_users WHERE folder IS NOT NULL"):
+            last = seen.get(r["id"]) or r["created"] or ""
+            from .tenants import premium_info
+            if premium_info(root, r["folder"])["active"]:
+                continue
+            if last < del_at and str(r["id"]) in warned:
+                forget_user(root, r["id"])
+                tenants.delete(r["folder"])
+                warned.pop(str(r["id"]), None)
+                removed += 1
+            elif last < warn_at and str(r["id"]) not in warned:
+                warned[str(r["id"])] = now.isoformat(timespec="minutes")
+                try:
+                    gsvc, _ = tenants.get(r["id"])
+                    msg = ("ℹ️ Du hast YPA lange nicht benutzt. Wenn du dich in den nächsten 30 Tagen nicht "
+                           "anmeldest, wird dein Konto mit allen Daten automatisch gelöscht (Datenschutz). "
+                           "Einfach einmal die App öffnen, dann bleibt alles erhalten.")
+                    gsvc.store.add_message("model", msg)
+                    await push_all(gsvc, msg, "Dein YPA-Konto")
+                except Exception:  # noqa: BLE001
+                    log.warning("Hinweis an inaktives Konto %s nicht zustellbar", r["id"], exc_info=True)
+            elif last >= warn_at and str(r["id"]) in warned:
+                warned.pop(str(r["id"]))
+        root.store.set(INACTIVE_WARN_KEY, warned)
+        return removed
+
+    root.cleanup_inactive = cleanup_inactive
 
     @app.get("/app/api/admin/pay")
     async def admin_pay(request: Request):

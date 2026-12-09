@@ -261,3 +261,19 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 Admin → *Gemini-Tarif*. Kostenpflichtig geht erst, wenn ein Schlüssel aus einem Google-Projekt **mit
 Abrechnung (Karte bei Google hinterlegt)** eingetragen, von Google bestätigt und die Abrechnung angehakt ist.
 Die Karte bleibt bei Google; die App sieht sie nie. Zurückschalten auf kostenlos geht jederzeit.
+
+## Rechtliches (Stand Dezember 2026)
+
+- **Datenschutzerklärung** (`/datenschutz`) wird aus den Anbieter-Angaben erzeugt: Verantwortlicher, Server in
+  Frankfurt (Oracle), Gemini, PayPal, Push, Telegram (ohne Namen), GitHub-Fehlerberichte, Speicherdauer, Rechte.
+- **Alter:** Registrierung ab 13 mit Geburtsdatum. 13–15: Konto gesperrt, bis ein Elternteil über einen Link
+  (`/eltern?t=…`, einmal nutzbar) zustimmt – Name, E-Mail, Zeitpunkt werden gespeichert. Premium kaufen ab 18.
+  Ältere Konten werden einmal nach dem Geburtsdatum gefragt.
+- **Kündigen ohne Login:** `/kuendigen` (Name, E-Mail, optional Abo-Nummer, ordentlich/außerordentlich).
+  Zuordenbar → sofort bei PayPal gekündigt; sonst Eingang bestätigt und Admin per Telegram informiert.
+  Alle Kündigungen werden als Nachweis gespeichert (`cancel_requests`).
+- **Widerruf/Erstattung:** Admin → Konto → „Widerruf / Erstattung“: Vorschlag (innerhalb 14 Tagen: alles außer
+  anteiligem Wertersatz), Erstattung über PayPal, Abo und Premium enden.
+- **Inaktive Konten:** nach 11 Monaten Hinweis, nach 12 Monaten automatische Löschung (Premium-Konten ausgenommen).
+- **Rechtliches** in den Einstellungen und auf der Anmeldeseite: Impressum, Datenschutz, AGB, Widerruf, Kündigen.
+- KI-Hinweis unter dem Chat-Eingabefeld; keine fremden Marken-Logos mehr; Telegram-Meldungen ohne Namen.

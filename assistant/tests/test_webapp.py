@@ -145,20 +145,10 @@ def test_todos_daily_list(svc, settings):
     assert c and a
 
 
-def test_service_logo(svc, settings, monkeypatch):
-    import os
-
-    from app import webapp
-    d = os.path.join(svc.settings.data_dir, "logos")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "untis.png"), "wb") as f:
-        f.write(b"\x89PNG fake")
+def test_service_logo(svc, settings):
     c, _ = _client(svc, settings)
-    r = c.get("/app/logo/untis.png")
-    assert r.status_code == 200 and r.content.startswith(b"\x89PNG")
-    assert c.get("/app/logo/unbekannt.png").status_code == 404
-    webapp._logo_fail["govee"] = svc.now().timestamp()  # kein Netz im Test: Fehlschlag gemerkt → 404
-    assert c.get("/app/logo/govee.png").status_code == 404
+    # keine fremden Marken-Logos mehr (Markenrecht) – eigene Symbole in der App
+    assert c.get("/app/logo/untis.png").status_code == 404
 
 
 def test_today_is_cached_and_refreshable(svc, settings):

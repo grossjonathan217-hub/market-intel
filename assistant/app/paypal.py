@@ -142,3 +142,17 @@ def is_ours(root, sub: dict, folder: str) -> bool:
 
 def stamp(root) -> str:
     return root.now().isoformat(timespec="seconds")
+
+
+async def transactions(root, sub_id: str, since: str) -> list[dict]:
+    """Abgeschlossene Zahlungen eines Abos seit einem Datum (JJJJ-MM-TT), neueste zuerst."""
+    end = root.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = await _call(root, "GET", f"/v1/billing/subscriptions/{sub_id}/transactions"
+                                 f"?start_time={since}T00:00:00Z&end_time={end}")
+    tx = [t for t in r.get("transactions", []) if t.get("status") == "COMPLETED"]
+    return sorted(tx, key=lambda t: t.get("time", ""), reverse=True)
+
+
+async def refund(root, transaction_id: str, amount: str) -> dict:
+    return await _call(root, "POST", f"/v1/payments/sale/{transaction_id}/refund",
+                       {"amount": {"total": amount, "currency": CURRENCY}})

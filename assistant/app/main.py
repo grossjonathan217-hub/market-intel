@@ -403,34 +403,6 @@ class Assistant:
         await svc.wa.send("😕 Google ist immer noch überlastet – frag mich bitte später nochmal.")
 
 
-PRIVACY_HTML = """<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Datenschutz – Persönlicher Assistent</title>
-<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.5}</style>
-</head><body>
-<h1>Datenschutzerklärung</h1>
-<p>„Your Personal Assistant“ ist ein privates, nicht kommerzielles Projekt. Der Besitzer des Servers kann
-weitere Personen einladen; neue Konten werden von ihm per Einladungscode oder Bestätigung freigeschaltet. Jedes Konto ist vollständig vom anderen getrennt.</p>
-<h2>Welche Daten verarbeitet werden</h2>
-<p>Für die Anmeldung werden Vorname, E-Mail-Adresse und ein Passwort-Hash (scrypt, nie das Passwort selbst) gespeichert.
-Chats, To-dos, Erinnerungen, Notizen und das, was sich der Assistent merkt, liegen in einem eigenen,
-getrennten Datentresor (eigene Datenbank und eigener Ordner) pro Konto auf dem Server. Kein anderes Konto –
-auch nicht der Besitzer über die App – kann diese Daten sehen. Zur Beantwortung werden Nachrichteninhalte an
-Google Gemini übermittelt. Nur beim Besitzer greift der Assistent mit dessen Zustimmung auf Kalender, E-Mails,
-Stundenplan und Smart-Home-Geräte zu; eingeladene Konten haben keinen Zugriff auf diese Dienste.</p>
-<h2>Nachrichten an das Entwickler-Team</h2>
-<p>Schickst du über Einstellungen → „Nachricht ans Entwickler-Team“ ein Anliegen mit Screenshots, sieht diese Nachricht
-nur der Administrator (Name, Text, Bilder) – keine anderen Nutzer. Sie wird gelöscht, wenn du dein Konto löschst.</p>
-<h2>Weitergabe</h2>
-<p>Es findet keine Weitergabe an Dritte zu Werbe- oder sonstigen Zwecken statt. Zwischen Konten werden keine Daten ausgetauscht.
-Fehlermeldungen werden ohne persönliche Inhalte (Namen, E-Mails, Nachrichtentexte werden entfernt) zur Fehlerbehebung gemeldet.</p>
-<h2>Deine Rechte</h2>
-<p>In der App unter Einstellungen → Konto kannst du jederzeit alle deine Daten herunterladen (Auskunft/Übertragbarkeit)
-und dein Konto mit allen Daten endgültig löschen. Der Datentresor wird dabei sofort vom Server entfernt;
-Sicherungskopien werden nach spätestens 7 Tagen überschrieben.</p>
-</body></html>"""
-
-
 SEED_MEMORIES = [
     "Joey wird auch Joana genannt – beide Namen meinen dieselbe Person (Kalender 'Joey').",
     "Ich selbst (dein Besitzer, mit dem du chattest) heiße Jonathan, Spitzname Jonny. "
@@ -581,7 +553,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
 
     @app.get("/datenschutz", response_class=HTMLResponse)
     async def datenschutz():
-        return PRIVACY_HTML
+        from . import legal
+        return legal.datenschutz(svc)
 
     @app.get("/webhook")
     async def verify(mode: str = Query("", alias="hub.mode"), token: str = Query("", alias="hub.verify_token"),
