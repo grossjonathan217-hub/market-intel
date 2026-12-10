@@ -34,6 +34,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Namensprüfung 10.12.: DPMA und EUIPO (Klassen 9, 42) ohne störende Marke; „YPA!“ nur Lebensmittel, „YPAO“ anderes Wort.
 - [ ] Wortmarke „YPAssistant“ beim DPMA anmelden (Klassen 9, 42; 290 €; mit Elternteil).
 - [ ] Antrag ans Familiengericht (§ 112 BGB) abschicken – Dokument „Antrag Familiengericht“; danach Gewerbe online anmelden.
+- [ ] Apple-Entwicklerkonto: erst ab 18 – bis 22.06.2027 über ein Elternteil anmelden, danach App übertragen; Steuerfrage bei IHK klären.
+- [ ] ELSTER-Konto beantragen (Freischaltbrief per Post dauert ca. 2 Wochen) – nötig für Fragebogen zur steuerlichen Erfassung.
 - [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
 
 ## Spenden und Werbung
