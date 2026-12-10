@@ -621,3 +621,40 @@ def test_minute_tick_skips_quiet_accounts(svc, settings):
         svc.tenants.open = real_open
     a.get("/app/api/me")                                    # Nutzer macht etwas -> sofort wieder wach
     assert folder not in svc.tenants.quiet
+
+
+def test_admin_unlocks_pro_and_counts_tiers(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "r@example.org", "Rita")
+    uid = owner.get("/app/api/admin").json()["users"][0]["id"]
+    # Ohne Modul gibt es kein Pro
+    r = owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"})
+    assert r.status_code == 400 and "Modul" in r.json()["detail"]
+    g.post("/app/api/usage", json={"usage": "schueler"})
+    assert owner.get("/app/api/admin").json()["tiers"] == {"free": 1, "pro": 0, "premium": 0}
+    # Nur der Admin schaltet frei
+    assert g.post("/app/api/admin/pro", json={"id": uid, "action": "month"}).status_code == 403
+    r = owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"}).json()
+    assert r["pro"]["active"] and not r["premium"]["active"]
+    first = r["pro"]["until"]
+    assert owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"}).json()["pro"]["until"] > first
+    me = g.get("/app/api/me").json()
+    assert me["pro"]["active"] and me["limit"]["unlimited"]
+    adm = owner.get("/app/api/admin").json()
+    assert adm["tiers"] == {"free": 0, "pro": 1, "premium": 0}
+    # „Premium beenden“ darf ein Pro nicht beenden
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "end"})
+    assert g.get("/app/api/me").json()["pro"]["active"]
+    # Premium freischalten macht aus Pro Premium; Pro geht dann nicht zusätzlich
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})
+    me = g.get("/app/api/me").json()
+    assert me["premium"]["active"] and not me["pro"]["active"]
+    assert owner.get("/app/api/admin").json()["tiers"] == {"free": 0, "pro": 0, "premium": 1}
+    r = owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"})
+    assert r.status_code == 400 and "Premium" in r.json()["detail"]
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "end"})
+    owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"})
+    assert g.get("/app/api/me").json()["pro"]["active"]
+    owner.post("/app/api/admin/pro", json={"id": uid, "action": "end"})
+    me = g.get("/app/api/me").json()
+    assert not me["pro"]["active"] and not me["premium"]["active"]

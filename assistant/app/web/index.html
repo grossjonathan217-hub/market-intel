@@ -472,6 +472,51 @@ body.tier-premium .prem-bar .badge:not(.logo){color:#3a2a08!important;background
 :root:not([data-theme=dark]) body.tier-premium .badge:not(.logo){color:#0f6b55!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#eefaf4,#cfeee0)!important;border-color:rgba(15,107,85,.25)!important;box-shadow:0 2px 6px rgba(15,107,85,.15)!important}
 :root:not([data-theme=dark]) body.tier-premium .prem-bar .badge:not(.logo){color:#3a2a08!important;background:linear-gradient(135deg,#fff3cf 0%,#e3c27a 28%,#fbe9b8 48%,#b8862f 72%,#f0d48e 100%)!important;border:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 4px rgba(110,80,20,.35),0 4px 14px -2px rgba(227,194,122,.7)!important}
 }
+/* Admin-Design „Titan & Eisblau“ – nur für das Admin-Konto (body.tier-admin): gebürstetes Titan, eisige Blau-Violett-Verläufe,
+   silbernes ADMIN-Schild und der Admin-Überblick auf Heute. Alle Symbole bleiben wie gewohnt. */
+body.tier-admin{--accent:#7dd3fc;--me:linear-gradient(135deg,#0ea5e9,#6366f1);background:transparent}
+body.tier-admin::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 40% at 50% 0%,#0f1f2e,transparent 72%)}
+body.tier-admin header{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.tier-admin #title{background:linear-gradient(100deg,#e2e8f0,#ffffff 30%,#94a3b8 55%,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}
+body.tier-admin #title::after{content:"Admin";-webkit-text-fill-color:#0b1220;color:#0b1220;margin-left:10px;vertical-align:7px;font-size:10.5px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;border-radius:6px;background:linear-gradient(110deg,#cbd5e1,#f8fafc 40%,#94a3b8 70%,#e2e8f0)}
+body.tier-admin:has(#view-admin.active) #title::after{display:none}
+body.tier-admin .card,body.tier-admin .group{background:linear-gradient(180deg,#141a21,#0f1318);border:1px solid rgba(148,163,184,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+body.tier-admin .cell+.cell::before{border-top-color:rgba(148,163,184,.14)}
+body.tier-admin div.sec{color:#7dd3fc;letter-spacing:1.4px;font-size:12px}
+body.tier-admin .brand .logo{filter:saturate(.6) brightness(1.25) drop-shadow(0 0 10px rgba(125,211,252,.6))}
+body.tier-admin .btn:not(.sec){background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff}
+body.tier-admin nav.tabs{border-top:1px solid rgba(125,211,252,.3)}
+body.tier-admin .badge:not(.logo){color:#bae6fd!important;background:radial-gradient(130% 120% at 25% 0%,rgba(186,230,253,.25),transparent 62%),linear-gradient(160deg,#243241,#111821)!important;border:1px solid rgba(148,163,184,.4)!important}
+:root[data-theme=light] body.tier-admin{--accent:#0369a1;--me:linear-gradient(135deg,#0284c7,#4f46e5)}
+:root[data-theme=light] body.tier-admin::before{background:radial-gradient(120% 40% at 50% 0%,#e0f2fe,transparent 72%)}
+:root[data-theme=light] body.tier-admin #title{background-image:linear-gradient(100deg,#0f172a,#475569 50%,#0f172a)}
+:root[data-theme=light] body.tier-admin .card,:root[data-theme=light] body.tier-admin .group{background:#fff;border-color:rgba(15,23,42,.1);box-shadow:0 8px 20px -16px rgba(3,105,161,.35)}
+:root[data-theme=light] body.tier-admin .cell+.cell::before{border-top-color:var(--line)}
+:root[data-theme=light] body.tier-admin div.sec{color:#0369a1}
+:root[data-theme=light] body.tier-admin .badge:not(.logo){color:#0369a1!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#f1f5f9,#dbeafe)!important;border-color:rgba(3,105,161,.2)!important;box-shadow:0 2px 6px rgba(3,105,161,.12)!important}
+@media (prefers-color-scheme:light){
+:root:not([data-theme=dark]) body.tier-admin{--accent:#0369a1;--me:linear-gradient(135deg,#0284c7,#4f46e5)}
+:root:not([data-theme=dark]) body.tier-admin::before{background:radial-gradient(120% 40% at 50% 0%,#e0f2fe,transparent 72%)}
+:root:not([data-theme=dark]) body.tier-admin #title{background-image:linear-gradient(100deg,#0f172a,#475569 50%,#0f172a)}
+:root:not([data-theme=dark]) body.tier-admin .card,:root:not([data-theme=dark]) body.tier-admin .group{background:#fff;border-color:rgba(15,23,42,.1);box-shadow:0 8px 20px -16px rgba(3,105,161,.35)}
+:root:not([data-theme=dark]) body.tier-admin .cell+.cell::before{border-top-color:var(--line)}
+:root:not([data-theme=dark]) body.tier-admin div.sec{color:#0369a1}
+:root:not([data-theme=dark]) body.tier-admin .badge:not(.logo){color:#0369a1!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#f1f5f9,#dbeafe)!important;border-color:rgba(3,105,161,.2)!important;box-shadow:0 2px 6px rgba(3,105,161,.12)!important}
+}
+/* Admin-Überblick (Heute) */
+.xadm{display:block;width:100%;text-align:left;margin:14px 0 8px;padding:14px;border-radius:20px;position:relative;overflow:hidden;color:#e2e8f0;
+  background:linear-gradient(135deg,#17222e,#0d131a);box-shadow:0 0 0 1px rgba(125,211,252,.35),0 18px 40px -22px rgba(56,189,248,.7)}
+.xadm::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#38bdf8,#818cf8,#38bdf8)}
+.xadm .xh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.xadm .xt{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#7dd3fc}
+.xadm .xok{font-size:12.5px;display:flex;align-items:center;gap:6px;color:#cbd5e1;white-space:nowrap}
+.xadm .xok i{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399}.xadm .xok.warn i{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
+.xadm .xg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.xadm .xg div{border-radius:14px;padding:9px 6px;text-align:center;background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.16)}
+.xadm .xg b{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:#e0f2fe}.xadm .xg span{font-size:11.5px;color:#94a3b8}
+.xadm .xg .t-pro b{color:#7dd3fc}.xadm .xg .t-prem b{color:#e8c97f}.xadm .xg .t-err b{color:#fca5a5}
+.stats.s6{grid-template-columns:repeat(3,1fr)}.stats.s6 div:nth-child(n+4){border-top:.5px solid var(--line)}
+.pill.tier-pro{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:11px}.pill.tier-free{font-size:11px}
 </style>
 </head>
 <body>
@@ -761,7 +806,7 @@ window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e
 
 function showLogin(){
   stopPolling();
-  document.body.classList.remove("tier-pro", "tier-premium");
+  document.body.classList.remove("tier-pro", "tier-premium", "tier-admin");
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
   $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
@@ -848,12 +893,23 @@ async function loadToday(fresh){
   try { localStorage.setItem(TODAY_KEY, JSON.stringify({d, td})); } catch(_){}
   if (current === "today") await renderToday(d, td);
 }
+/* Admin-Überblick auf „Heute“: Konten nach kostenlos / Pro / Premium, Fehler und Server-Stand (höchstens jede Minute neu geladen) */
+let admCache = null;
+async function adminCard(){
+  if (!admCache || Date.now() - admCache.t > 60000){ try { admCache = {t: Date.now(), a: await api("/app/api/admin")}; } catch(_){ if (!admCache) return ""; } }
+  const a = admCache.a, T = a.tiers || {free: 0, pro: 0, premium: 0}, E = a.errors_week || 0;
+  const v = (appVersion || "").replace(/^ypa-/, "");
+  return `<button class="xadm" onclick="show('admin','today')"><div class="xh"><span class="xt">Admin-Überblick</span><span class="xok${E ? " warn" : ""}"><i></i>${E ? `${E} Fehler (7 Tage)` : "Server läuft"}${v ? ` · ${esc(v)}` : ""}</span></div>
+    <div class="xg"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 T.)</span></div><div class="t-err"><b>${E}</b><span>Fehler</span></div>
+    <div><b>${T.free}</b><span>Kostenlos</span></div><div class="t-pro"><b>${T.pro}</b><span>Pro</span></div><div class="t-prem"><b>${T.premium}</b><span>Premium</span></div></div></button>`;
+}
 async function renderToday(d, td){
   const el = $("#today");
   let h = "";
   if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
     let pend = []; try { pend = (await api("/app/api/admin/pending")).pending || []; } catch(_){}
     window._pendN = pend.length;
+    h += await adminCard();
     if (pend.length) h += pendBar(pend.length);
   }
   let onbLater = "";
@@ -1684,7 +1740,7 @@ let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
 const premOn = () => isGuest && myPremium && myPremium.active;
-function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); document.body.classList.toggle("tier-premium", !!premOn()); }
+function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
 /* Premium-Design „Smaragd & Gold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
 function premCard(d, td){
@@ -1925,7 +1981,9 @@ async function renderAdmin(){
   window._upd = upd;
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
-    <div class="card" style="padding:0;margin-top:10px"><div class="stats"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div></div></div>`;
+    <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div>
+      <div><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></div><div><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></div><div><b>${(a.tiers||{}).premium||0}</b><span>Premium</span></div></div></div>`;
+  admCache = {t: Date.now(), a};
   const pend = a.pending || [];
   if (pend.length) h += pendBar(pend.length);
   h += updateSection(upd);
@@ -1948,7 +2006,7 @@ async function renderAdmin(){
 </div>
     <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Jeder mit dem Nutzer-Link kann sich anmelden – du bestätigst unter „Anfragen“. Mit Einladungscode geht es sofort."}</p>`;
   h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
-  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?` <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">${u.premium.trial?"Premium-Test":"Premium"}</span>`:""}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
+  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?` <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">${u.premium.trial?"Premium-Test":"Premium"}</span>`:u.pro&&u.pro.active?` <span class="pill tier-pro">Pro</span>`:` <span class="pill tier-free">Kostenlos</span>`}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
     : `<div class="cell muted">Noch keine weiteren Konten.</div>`;
   h += `</div><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
@@ -2041,7 +2099,14 @@ window.adminPremium = async (id, action, btn) => {
   if (action === "end" && !confirm("Premium für dieses Konto beenden?")) return;
   btn.disabled = true;
   try { const r = await post("/app/api/admin/premium", {id, action}); toast(action === "end" ? "Premium beendet" : `Premium bis ${dateDE(r.premium.until)} ✓`);
-    const bg = btn.closest(".sheet-bg"); if (bg) bg.remove(); renderAdmin(); }
+    const bg = btn.closest(".sheet-bg"); if (bg) bg.remove(); admCache = null; renderAdmin(); }
+  catch(e){ toast(e.message); btn.disabled = false; }
+};
+window.adminPro = async (id, action, btn) => {
+  if (action === "end" && !confirm("Pro für dieses Konto beenden?")) return;
+  btn.disabled = true;
+  try { const r = await post("/app/api/admin/pro", {id, action}); toast(action === "end" ? "Pro beendet" : `Pro bis ${dateDE(r.pro.until)} ✓`);
+    const bg = btn.closest(".sheet-bg"); if (bg) bg.remove(); admCache = null; renderAdmin(); }
   catch(e){ toast(e.message); btn.disabled = false; }
 };
 window.pendingList = async () => {
@@ -2083,6 +2148,9 @@ window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id
     ${u.premium?`<div class="sec">Premium</div><div class="group"><div class="cell"><span class="grow">Status</span><span class="val small">${u.premium.active?`${u.premium.trial?"Test":"aktiv"} bis ${esc(dateDE(u.premium.until))}`:u.premium.requested?(u.premium.trial_used?"Test vorbei, angefragt":"angefragt"):"kein Premium"}</span></div>
       <div class="cell" style="gap:8px;justify-content:flex-end">${u.premium.active?`<button type="button" class="btn small sec" style="margin:0" onclick="adminPremium(${u.id},'end',this)">Beenden</button>`:""}<button type="button" class="btn small" style="margin:0" onclick="adminPremium(${u.id},'month',this)">${u.premium.active&&!u.premium.trial?"+1 Monat verlängern":"1 Monat freischalten (bezahlt)"}</button></div></div>
       <p class="foot">Erst freischalten, wenn die Zahlung angekommen ist (${PREMIUM_PRICE}). Jeden Monat nach Zahlung um einen Monat verlängern.</p>`:""}
+    ${u.pro?`<div class="sec">Pro</div><div class="group"><div class="cell"><span class="grow">Status</span><span class="val small">${u.pro.active?`aktiv bis ${esc(dateDE(u.pro.until))}${u.pro.cancelled?" (gekündigt)":""}`:u.premium&&u.premium.active&&!u.premium.trial?"in Premium enthalten":"kein Pro"}</span></div>
+      ${u.premium&&u.premium.active&&!u.premium.trial?"":`<div class="cell" style="gap:8px;justify-content:flex-end">${u.pro.active?`<button type="button" class="btn small sec" style="margin:0" onclick="adminPro(${u.id},'end',this)">Beenden</button>`:""}<button type="button" class="btn small" style="margin:0" onclick="adminPro(${u.id},'month',this)">${u.pro.active?"+1 Monat verlängern":"Pro 1 Monat freischalten (bezahlt)"}</button></div>`}</div>
+      <p class="foot">Erst freischalten, wenn die Zahlung angekommen ist (${PRO_PRICE}). Pro gibt es für das Modul der Person (Schüler, Berufstätig oder Privat).${u.premium&&u.premium.active&&u.premium.trial?" Ein laufender Premium-Test endet mit Pro.":""}</p>`:""}
     ${u.paid_sub?`<div class="group"><button type="button" class="cell ic" onclick="this.closest('.sheet-bg').remove();adminRefund(${u.id})"><span class="badge b-orange">↩️</span><div class="grow">Widerruf / Erstattung<div class="small muted">Geld über PayPal zurückzahlen und Abo beenden</div></div><span class="chev">›</span></button></div>`:""}
     <p class="foot">Konto entfernen löscht das Konto und alle Daten dieser Person endgültig.</p>`,
     async () => { if (!confirm(`Konto von ${u.name} mit allen Daten endgültig löschen?`)) throw new Error("Abgebrochen.");

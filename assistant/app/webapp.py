@@ -1197,7 +1197,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         premium_requests = [{"id": u["id"], "name": u["name"]} for u in ov["users"]
                             if u["premium"] and u["premium"]["requested"] and not u["premium"]["active"]]
         open_errs = sum(1 for e in err.recent(root, 200) if (e.get("last") or "") >= week and not e.get("transient"))
+        n_prem = sum(1 for u in ov["users"] if u["premium"] and u["premium"]["active"])
+        n_pro = sum(1 for u in ov["users"] if u["pro"] and u["pro"]["active"]
+                    and not (u["premium"] and u["premium"]["active"]))
         return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
+                "tiers": {"free": len(ov["users"]) - n_prem - n_pro, "pro": n_pro, "premium": n_prem},
                 "premium_requests": premium_requests,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
                 "saver": bool(root.store.get(SAVER_KEY, True)),
@@ -2252,13 +2256,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp = root.store.get(PREMIUM_KEY) or {}
         e = allp.get(folder) or {}
         today = root.now().date()
+        from .tenants import plan_of
         if data.get("action") == "end":
-            e.pop("until", None)
+            if plan_of(e) == "premium":
+                e.pop("until", None)
             e.pop("requested", None)
-        else:  # einen Monat freischalten bzw. verlängern
+        else:  # einen Monat freischalten bzw. verlängern (ein laufendes Pro wird dabei zu Premium)
             cur = premium_info(root, folder)
             start = date.fromisoformat(cur["until"]) if cur["active"] and not cur["trial"] else today
             e.pop("trial", None)
+            e.pop("plan", None)
             y, m = (start.year + (start.month // 12), start.month % 12 + 1)
             import calendar as _cal
             e["until"] = start.replace(year=y, month=m, day=min(start.day, _cal.monthrange(y, m)[1])).isoformat()
@@ -2271,6 +2278,49 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = e
         root.store.set(PREMIUM_KEY, allp)
         return {"ok": True, "premium": premium_info(root, folder)}
+
+    @app.post("/app/api/admin/pro")
+    async def admin_pro(request: Request):
+        """Pro (Erweiterung des Moduls) für ein Konto freischalten/verlängern (+1 Monat) oder beenden – nur Admin."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from .tenants import PREMIUM_KEY, PRO_PLANS, USAGE_KEY, plan_of, premium_info, pro_info
+        data = await request.json()
+        uid = int(data.get("id") or 0)
+        folder = tenants.folder_of(uid) if tenants is not None else None
+        if not folder:
+            raise HTTPException(404, "Dieses Konto gibt es nicht.")
+        allp = root.store.get(PREMIUM_KEY) or {}
+        e = allp.get(folder) or {}
+        today = root.now().date()
+        if data.get("action") == "end":
+            if plan_of(e) == "pro":
+                e.pop("until", None)
+        else:
+            gsvc, _ = tenants.get(uid)
+            plan = PRO_PLANS.get(gsvc.store.get(USAGE_KEY) or "")
+            if not plan:
+                raise HTTPException(400, "Für dieses Konto gibt es kein Pro – es hat noch kein Modul "
+                                         "(Schüler, Berufstätig oder Privat) gewählt.")
+            prem = premium_info(root, folder)
+            if prem["active"] and not prem["trial"]:
+                raise HTTPException(400, "Dieses Konto hat Premium – darin ist Pro schon enthalten. "
+                                         "Erst Premium beenden, dann Pro freischalten.")
+            cur = pro_info(root, folder)
+            start = date.fromisoformat(cur["until"]) if cur["active"] else today
+            y, m = (start.year + (start.month // 12), start.month % 12 + 1)
+            import calendar as _cal
+            e.pop("trial", None)  # ein laufender Premium-Test endet mit Pro
+            e["plan"] = "pro"
+            e["until"] = start.replace(year=y, month=m, day=min(start.day, _cal.monthrange(y, m)[1])).isoformat()
+            e.setdefault("since", today.isoformat())
+            e.pop("requested", None)
+            gsvc.store.note("konto", f"🚀 {plan['name']} ist aktiv – kein Tageslimit, bessere KI und deine Extras. "
+                                     f"Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
+            tenants.reload(folder)
+        allp[folder] = e
+        root.store.set(PREMIUM_KEY, allp)
+        return {"ok": True, "pro": pro_info(root, folder), "premium": premium_info(root, folder)}
 
     # ---- Bezahlung (PayPal-Abo), Rechtstexte, Gemini-Umschaltung ----
     from . import aikey, legal, paypal
