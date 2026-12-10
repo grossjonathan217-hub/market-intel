@@ -521,6 +521,10 @@ body.tier-admin .badge:not(.logo){color:#bae6fd!important;background:radial-grad
 @keyframes updrot{to{transform:rotate(360deg)}}
 body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-gradient(150deg,#34d399,#16a34a)!important;border:0!important;box-shadow:0 2px 10px rgba(34,197,94,.55)!important;font-weight:800}
 @media (prefers-reduced-motion:reduce){.upd-spin{animation-duration:2.4s}}
+.viewbar{padding:12px}.vmods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.vmods button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border-radius:12px;background:var(--card2);font-size:14px}
+.vmods button:active{opacity:.7}.vmods .vg{font-size:26px;line-height:1}
+.viewbar~.foot a{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -2017,6 +2021,30 @@ window.admList = (kind) => { const a = window._adm; if (!a) return;
   sheet(`${title} (${list.length})`, `<div class="group">${list.length ? list.map(u => admUserRow(u).replace('onclick="adminUser(', 'onclick="this.closest(\'.sheet-bg\').remove();adminUser(')).join("")
     : `<div class="cell muted">Keine Konten.</div>`}</div><p class="foot">Antippen öffnet das Konto.</p>`, async () => {}, "Fertig");
 };
+/* --- Admin: Module wie ein Nutzer ansehen (eigene Testkonten) --- */
+let viewTier = "free";
+const VIEW_MODS = ["schueler","beruf","privat"], VIEW_TIERS = [["free","Kostenlos"],["pro","Pro"],["premium","Premium"]];
+function viewBar(){
+  return `<div class="sec">Als Nutzer ansehen</div><div class="card viewbar">
+    <div class="seg" id="seg-vt">${VIEW_TIERS.map(([k,n])=>`<button type="button" data-k="${k}" class="${viewTier===k?"on":""}" onclick="viewTierSet('${k}')">${n}</button>`).join("")}</div>
+    <div class="vmods">${VIEW_MODS.map(m=>`<button type="button" onclick="viewAs('${m}')"><span class="vg">${USAGES[m].g}</span><b>${USAGES[m].name}</b></button>`).join("")}</div></div>
+    <p class="foot">Öffnet ein eigenes Testkonto, das du wie ein Nutzer verwendest – dein Admin-Konto bleibt unverändert. Kalender, E-Mails, Stundenplan und Wohnort werden übernommen. Zurück geht's in den Einstellungen. Testkonten zählen nirgends mit · <a href="#" onclick="viewReset();return false">Testkonto neu starten</a></p>`;
+}
+window.viewTierSet = k => { viewTier = k; document.querySelectorAll("#seg-vt button").forEach(b=>b.classList.toggle("on", b.dataset.k===k)); };
+async function reloadAs(view){
+  localStorage.removeItem(TODAY_KEY); outbox = []; saveOutbox();
+  try { await caches.delete("ypa-api"); } catch(_){}
+  history.replaceState(null, "", "/app/#" + view); location.reload();
+}
+window.viewAs = async (m, reset=false) => {
+  try { toast("Testkonto wird geöffnet …"); await post("/app/api/admin/view", {module:m, tier:viewTier, reset}); await reloadAs("today"); }
+  catch(e){ toast(e.message); }
+};
+window.viewReset = () => sheet("Testkonto neu starten", `<div class="group">${VIEW_MODS.map((m,i)=>`<label class="cell ic"><input type="radio" name="m" value="${m}" ${i?"":"checked"}><span class="grow">${USAGES[m].g} ${USAGES[m].name}</span></label>`).join("")}</div>
+  <p class="foot">Alle Chats, To-dos und Notizen in diesem Testkonto werden gelöscht und es startet wie neu (Stufe: ${VIEW_TIERS.find(x=>x[0]===viewTier)[1]}). Dein Admin-Konto bleibt unverändert.</p>`,
+  async (bg) => { await post("/app/api/admin/view", {module: bg.querySelector("input[name=m]:checked").value, tier: viewTier, reset: true}); await reloadAs("today"); }, "Neu starten");
+window.viewBack = async () => { try { await post("/app/api/view/back"); } catch(_){} await reloadAs("admin"); };
+
 async function renderAdmin(){
   const el = $("#admin");
   let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Einstellungen</button><div class="card muted">${esc(e.message)}</div>`; return; }
@@ -2029,6 +2057,7 @@ async function renderAdmin(){
     <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
       <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('pro')"><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></button><button onclick="admList('premium')"><b>${(a.tiers||{}).premium||0}</b><span>Premium</span></button></div></div>`;
   admCache = {t: Date.now(), a};
+  h += viewBar();
   const pend = a.pending || [];
   if (pend.length) h += pendBar(pend.length);
   h += updateSection(upd);
@@ -2365,7 +2394,9 @@ async function renderMore(){
   setHint(me); const st = me.settings || {};
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
-  let h = acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div>${hintBtn()}<span class="chev">›</span></button></div>` : "";
+  const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
+  let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
+  h += acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div>${hintBtn()}<span class="chev">›</span></button></div>` : "";
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
@@ -2417,7 +2448,7 @@ window.setTab3 = async (t) => {
 };
 window.setNotify = async (v) => { try { await post("/app/api/settings",{notify_via:v}); toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
 window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try { const r = await api("/app/api/status"); $("#status").innerHTML = md(r.text); } catch(e){ $("#status").textContent = e.message; } };
-window.logout = async () => { await post("/app/api/logout"); localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
+window.logout = async () => { const lr = await post("/app/api/logout"); if (lr && lr.back) return reloadAs("admin"); localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
 
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }

@@ -86,6 +86,13 @@ def ensure(svc: Services) -> None:
         except Exception:  # noqa: BLE001
             pass
         svc.store.set("_app_schema", 7)
+    if ver < 8:  # Admin sieht sich Module als Nutzer an: Testkonten + "Ansicht als" je Anmeldung
+        for stmt in ("ALTER TABLE app_users ADD COLUMN test TEXT", "ALTER TABLE app_sessions ADD COLUMN view_as INTEGER"):
+            try:
+                svc.store.execute(stmt)
+            except Exception:  # noqa: BLE001 – Spalte gibt es schon
+                pass
+        svc.store.set("_app_schema", 8)
 
 
 def hash_pw(pw: str) -> str:
@@ -653,7 +660,7 @@ BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
 def admin_overview(root: Services) -> dict:
     """Nur Verwaltungsdaten (Name, E-Mail, Datum, wie erstellt, zuletzt aktiv) – nie Inhalte aus den Tresoren."""
     rows = root.store.query("SELECT id, name, email, created, via FROM app_users WHERE folder IS NOT NULL "
-                            "AND status IS NULL ORDER BY created DESC")
+                            "AND status IS NULL AND test IS NULL ORDER BY created DESC")
     seen = {r["user_id"]: r for r in root.store.query(
         "SELECT user_id, MAX(last_seen) AS last_seen, COUNT(*) AS devices FROM app_sessions GROUP BY user_id")}
     users = [{**r, "via": r["via"] or "Einladungscode", "last_seen": (seen.get(r["id"]) or {}).get("last_seen"),
@@ -862,7 +869,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not tok:
             raise HTTPException(401, "Nicht angemeldet")
         th = _h(tok)
-        rows = root.store.query("SELECT s.user_id, s.last_seen, u.status FROM app_sessions s "
+        rows = root.store.query("SELECT s.user_id, s.last_seen, s.view_as, u.status FROM app_sessions s "
                                 "JOIN app_users u ON u.id = s.user_id WHERE s.token_hash = ?", (th,))
         if not rows:
             raise HTTPException(401, "Nicht angemeldet")
@@ -879,7 +886,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         stamp = now.isoformat(timespec="minutes")
         if (rows[0]["last_seen"] or "")[:16] != stamp[:16]:  # höchstens einmal pro Minute schreiben
             root.store.execute("UPDATE app_sessions SET last_seen = ? WHERE token_hash = ?", (stamp, th))
+        if rows[0]["view_as"]:
+            # Nur der Besitzer darf sich ein Testkonto ansehen – sein eigenes Konto bleibt dabei unverändert
+            if rows[0]["user_id"] == owner_id(root) and root.store.query(
+                    "SELECT 1 FROM app_users WHERE id = ? AND test IS NOT NULL AND folder IS NOT NULL",
+                    (rows[0]["view_as"],)):
+                return rows[0]["view_as"]
+            root.store.execute("UPDATE app_sessions SET view_as = NULL WHERE token_hash = ?", (th,))
         return rows[0]["user_id"]
+
+    def viewing(request: Request) -> int | None:
+        """Testkonto, das der Besitzer auf diesem Gerät gerade ansieht (sonst None)."""
+        tok = request.cookies.get(COOKIE)
+        if not tok:
+            return None
+        rows = root.store.query("SELECT user_id, view_as FROM app_sessions WHERE token_hash = ?", (_h(tok),))
+        if rows and rows[0]["view_as"] and rows[0]["user_id"] == owner_id(root):
+            return rows[0]["view_as"]
+        return None
 
     def ctx(request: Request):
         """(Nutzer-ID, Dienste seines Tresors, sein Assistent) – nie die eines anderen Nutzers."""
@@ -1218,7 +1242,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not text:
             raise HTTPException(400, "Die Nachricht ist leer.")
         n = 0
+        tests = {r["folder"] for r in root.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")}
         for folder in (tenants.guest_folders() if tenants else []):
+            if folder in tests:
+                continue
             try:
                 gsvc, _ = tenants.open(folder)
                 await gsvc.wa.send(BROADCAST_PREFIX + text)
@@ -1441,6 +1468,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.post("/app/api/logout")
     async def logout(request: Request):
         tok = request.cookies.get(COOKIE)
+        if tok and viewing(request):  # in der Testansicht: nur zurück zum Admin-Konto, nicht abmelden
+            root.store.execute("UPDATE app_sessions SET view_as = NULL WHERE token_hash = ?", (_h(tok),))
+            return JSONResponse({"ok": True, "back": True})
         if tok:
             root.store.execute("DELETE FROM app_sessions WHERE token_hash = ?", (_h(tok),))
         resp = JSONResponse({"ok": True})
@@ -1582,6 +1612,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         uid, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Das Besitzer-Konto kann hier nicht gelöscht werden.")
+        if viewing(request):
+            raise HTTPException(400, "Das ist ein Testkonto – zum Zurücksetzen unter Administrator → „Als Nutzer "
+                                     "ansehen“ neu starten.")
         row = user_row(uid)
         if not check_pw(str((await request.json()).get("password") or ""), row["pw_hash"]):
             raise HTTPException(400, "Passwort falsch.")
@@ -1622,7 +1655,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if svc.guest:
             st = {**st, "tab3": "todos", "notify_via": "app"}
         from .tenants import enabled, folder_of_svc, premium_info, premium_locked, usage
+        v = viewing(request)
+        vrow = root.store.query("SELECT test FROM app_users WHERE id = ?", (v,)) if v else []
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
+                "viewing": {"module": vrow[0]["test"]} if vrow else None,
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "pro": pro_view(svc) if svc.guest else None,
@@ -2278,6 +2314,95 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = e
         root.store.set(PREMIUM_KEY, allp)
         return {"ok": True, "premium": premium_info(root, folder)}
+
+    # --- Admin: jedes Modul wie ein Nutzer ansehen (eigene Testkonten, Admin-Konto bleibt unverändert) ----------
+    VIEW_TIERS = ("free", "pro", "premium")
+
+    def test_account(module: str) -> tuple[int, str]:
+        from .tenants import USAGE_KEY, USAGES, new_folder
+        rows = root.store.query("SELECT id, folder FROM app_users WHERE test = ? AND folder IS NOT NULL "
+                                "ORDER BY id LIMIT 1", (module,))
+        if rows:
+            return rows[0]["id"], rows[0]["folder"]
+        owner_id(root)
+        folder = new_folder()
+        name = f"Test {USAGES[module]['name']}"
+        uid = root.store.insert("INSERT INTO app_users(name, created, folder, via, test) VALUES(?, ?, ?, ?, ?)",
+                                (name, root.now().isoformat(), folder, "Admin-Testkonto", module))
+        set_age(root, uid, birth="2000-01-01")
+        welcome(None, uid, name)
+        gsvc, _ = tenants.get(uid)
+        gsvc.store.set(USAGE_KEY, module)
+        return uid, folder
+
+    def copy_admin_services(uid: int, folder: str, module: str) -> list[str]:
+        """Verbundene Dienste des Admins (Kalender, E-Mails, Stundenplan, Wohnort) verschlüsselt ins Testkonto
+        übernehmen – nur, was dort noch nie eingerichtet oder ausgeschaltet wurde."""
+        from .tenants import USAGES, features, seal
+        gsvc, _ = tenants.get(uid)
+        cur = features(gsvc)
+        s, now = root.settings, root.now().isoformat(timespec="minutes")
+        sl = lambda pw: seal(root.settings.data_dir, pw, folder)  # noqa: E731
+        avail = {}
+        if s.icloud_user and s.icloud_app_password:
+            avail["kalender"] = {"user": s.icloud_user, "calendar": s.icloud_calendar, "password": sl(s.icloud_app_password)}
+        if root.gmail.configured:
+            avail["email"] = {"user": root.gmail.user, "password": sl(root.gmail.password)}
+        if s.untis_user and s.untis_password and "stundenplan" not in USAGES[module]["hide"]:
+            avail["stundenplan"] = {"server": s.untis_server, "school": s.untis_school, "user": s.untis_user,
+                                    "password": sl(s.untis_password)}
+        if s.home_city:
+            avail["wetter"] = {"city": s.home_city, "stop": s.home_stop}
+        added = []
+        for k, v in avail.items():
+            if k not in cur:
+                cur[k] = {"since": now, **v}
+                added.append(k)
+        if added:
+            gsvc.store.set("features", cur)
+            tenants.reload(folder)
+        return added
+
+    @app.post("/app/api/admin/view")
+    async def admin_view(request: Request):
+        """Besitzer: ein Modul (Schüler/Berufstätig/Privat) als Kostenlos, Pro oder Premium ansehen und benutzen."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from .tenants import PREMIUM_KEY, PRO_PLANS
+        d = await request.json()
+        module, tier = str(d.get("module") or ""), str(d.get("tier") or "free")
+        if module not in PRO_PLANS or tier not in VIEW_TIERS:
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privat und Kostenlos, Pro oder Premium.")
+        if d.get("reset"):
+            for r in root.store.query("SELECT id, folder FROM app_users WHERE test = ?", (module,)):
+                allp = root.store.get(PREMIUM_KEY) or {}
+                if allp.pop(r["folder"] or "", None) is not None:
+                    root.store.set(PREMIUM_KEY, allp)
+                forget_user(root, r["id"])
+                if r["folder"]:
+                    tenants.delete(r["folder"])
+        uid, folder = test_account(module)
+        allp = root.store.get(PREMIUM_KEY) or {}
+        if tier == "free":
+            allp.pop(folder, None)
+        else:
+            allp[folder] = {"until": "2099-12-31", "since": root.now().date().isoformat(), "test": True,
+                            **({"plan": "pro"} if tier == "pro" else {})}
+        root.store.set(PREMIUM_KEY, allp)
+        added = copy_admin_services(uid, folder, module)
+        tenants.reload(folder)
+        root.store.execute("UPDATE app_sessions SET view_as = ? WHERE token_hash = ?",
+                           (uid, _h(request.cookies.get(COOKIE, ""))))
+        return {"ok": True, "copied": added}
+
+    @app.post("/app/api/view/back")
+    async def view_back(request: Request):
+        """Aus der Testansicht zurück zum Admin-Konto (nur auf diesem Gerät)."""
+        tok = request.cookies.get(COOKIE)
+        if not tok or not viewing(request):
+            raise HTTPException(400, "Du siehst gerade kein Testkonto an.")
+        root.store.execute("UPDATE app_sessions SET view_as = NULL WHERE token_hash = ?", (_h(tok),))
+        return {"ok": True}
 
     @app.post("/app/api/admin/pro")
     async def admin_pro(request: Request):
@@ -3171,7 +3296,8 @@ werden.</label></p>
         seen = {r["user_id"]: r["last"] for r in root.store.query(
             "SELECT user_id, MAX(last_seen) AS last FROM app_sessions GROUP BY user_id")}
         removed = 0
-        for r in root.store.query("SELECT id, created, folder FROM app_users WHERE folder IS NOT NULL"):
+        for r in root.store.query("SELECT id, created, folder FROM app_users WHERE folder IS NOT NULL "
+                                  "AND test IS NULL"):
             last = seen.get(r["id"]) or r["created"] or ""
             from .tenants import sub_active
             if sub_active(root, r["folder"]):
@@ -3401,6 +3527,8 @@ werden.</label></p>
     @app.post("/app/api/push/subscribe")
     async def push_subscribe(request: Request):
         uid, svc, _ = ctx(request)
+        if viewing(request):  # Testansicht: Mitteilungen gehen weiter an das Admin-Konto
+            return {"ok": True, "viewing": True}
         sub = await request.json()
         keys = sub.get("keys") or {}
         if not (sub.get("endpoint", "").startswith("https://") and keys.get("p256dh") and keys.get("auth")):

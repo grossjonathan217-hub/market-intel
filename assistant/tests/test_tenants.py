@@ -658,3 +658,62 @@ def test_admin_unlocks_pro_and_counts_tiers(svc, settings):
     owner.post("/app/api/admin/pro", json={"id": uid, "action": "end"})
     me = g.get("/app/api/me").json()
     assert not me["pro"]["active"] and not me["premium"]["active"]
+
+
+def test_admin_views_module_as_user_and_returns(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "v@example.org", "Vera")
+    # Nur der Admin kann ein Modul ansehen
+    assert g.post("/app/api/admin/view", json={"module": "schueler"}).status_code == 403
+    assert owner.post("/app/api/admin/view", json={"module": "x"}).status_code == 400
+    assert owner.post("/app/api/admin/view", json={"module": "schueler", "tier": "pro"}).json()["ok"]
+    me = owner.get("/app/api/me").json()
+    assert me["guest"] and me["usage"] == "schueler" and me["viewing"] == {"module": "schueler"}
+    assert me["pro"]["active"] and not me["premium"]["active"]
+    assert not g.get("/app/api/me").json().get("viewing")
+    # In der Testansicht gibt es keine Admin-Rechte und kein Löschen des Testkontos
+    assert owner.get("/app/api/admin").status_code == 403
+    assert owner.post("/app/api/account/delete", json={}).status_code == 400
+    assert owner.post("/app/api/push/subscribe", json={}).json().get("viewing")
+    # Ein Gast kann nicht „zurück“
+    assert g.post("/app/api/view/back").status_code == 400
+    assert owner.post("/app/api/view/back").json()["ok"]
+    me = owner.get("/app/api/me").json()
+    assert not me["guest"] and me["viewing"] is None
+    # Testkonten tauchen nicht in Liste, Kennzahlen oder bei Mitteilungen auf
+    adm = owner.get("/app/api/admin").json()
+    assert [u["name"] for u in adm["users"]] == ["Vera"] and adm["tiers"]["pro"] == 0
+    assert owner.post("/app/api/admin/broadcast", json={"text": "Hallo"}).json()["sent"] == 1
+    # Gleiches Modul -> gleiches Testkonto; Stufe umstellbar; Abmelden heißt nur „zurück“
+    owner.post("/app/api/admin/view", json={"module": "schueler", "tier": "premium"})
+    me = owner.get("/app/api/me").json()
+    assert me["premium"]["active"] and me["viewing"]
+    assert owner.post("/app/api/logout").json().get("back")
+    assert not owner.get("/app/api/me").json()["guest"]
+    owner.post("/app/api/admin/view", json={"module": "beruf"})
+    me = owner.get("/app/api/me").json()
+    assert me["usage"] == "beruf" and not me["premium"]["active"] and not me["pro"]["active"]
+    owner.post("/app/api/view/back")
+    n = len(svc.store.query("SELECT id FROM app_users WHERE test IS NOT NULL"))
+    assert n == 2
+    owner.post("/app/api/admin/view", json={"module": "beruf", "reset": True})
+    owner.post("/app/api/view/back")
+    assert len(svc.store.query("SELECT id FROM app_users WHERE test IS NOT NULL")) == 2
+
+
+def test_admin_view_copies_connected_services(svc, settings):
+    import dataclasses
+    owner, _ = _owner(svc, settings)
+    svc.settings = dataclasses.replace(svc.settings, icloud_user="a@icloud.com", icloud_app_password="geheim-123",
+                                       untis_server="s.webuntis.com", untis_school="x", untis_user="u",
+                                       untis_password="pw-untis", home_city="Berlin")
+    owner.post("/app/api/admin/view", json={"module": "privat"})
+    feats = owner.get("/app/api/me").json()["features"]
+    assert "kalender" in feats and "wetter" in feats and "stundenplan" not in feats  # Privat: kein Stundenplan
+    uid = svc.store.query("SELECT id FROM app_users WHERE test = 'privat'")[0]["id"]
+    gsvc, _ = svc.tenants.get(uid)
+    stored = gsvc.store.get("features")
+    assert "geheim-123" not in str(stored) and gsvc.calendar.configured
+    owner.post("/app/api/view/back")
+    owner.post("/app/api/admin/view", json={"module": "schueler"})
+    assert "stundenplan" in owner.get("/app/api/me").json()["features"]
