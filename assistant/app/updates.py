@@ -19,6 +19,7 @@ from datetime import datetime
 AVAILABLE, REQUEST, AUTO = "update_available.txt", "update_request", "update_auto"
 STATE, CHECK = "update_state.txt", "last_update_check.txt"
 MAX_UPDATE_SEC = 30 * 60      # länger dauert kein Update – danach gilt es nicht mehr als „läuft“
+DONE_SHOW_SEC = 15 * 60       # so lange zeigt die App nach einem Update das grüne Häkchen
 
 _cache: dict[str, tuple[float, dict]] = {}
 
@@ -49,7 +50,9 @@ def state(data_dir: str) -> dict:
     requested = os.path.exists(os.path.join(data_dir, REQUEST))
     running = (word in ("building", "restarting") and age is not None and age < MAX_UPDATE_SEC) or requested
     res = {"state": word or None, "updating": running, "failed": word == "fehlgeschlagen" and (age or 1e9) < 86400,
-           "requested": requested}
+           "requested": requested,
+           # gerade fertig geworden -> die App zeigt ein grünes Häkchen (15 Minuten lang)
+           "done": word == "done" and not running and age is not None and age < DONE_SHOW_SEC}
     _cache[data_dir] = (time.monotonic(), res)
     return res
 

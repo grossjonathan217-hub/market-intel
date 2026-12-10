@@ -34,6 +34,11 @@ def test_update_state_and_admin_controls(svc, settings):
         f.write("done 2026-12-09T22:00")
     updates._cache.clear()
     assert g.get("/app/api/me").headers["X-YPA-Update"] == "0"
+    v = owner.get("/app/api/admin/update").json()
+    assert v["done"] and not v["updating"]                               # grünes Häkchen in der App
+    owner.post("/app/api/admin/update", json={"action": "install"})       # nochmal: läuft wieder, kein Häkchen
+    v = owner.get("/app/api/admin/update").json()
+    assert v["updating"] and not v["done"]
 
 
 def _git(cwd, *a):

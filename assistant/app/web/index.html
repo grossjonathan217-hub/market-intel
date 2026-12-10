@@ -517,6 +517,10 @@ body.tier-admin .badge:not(.logo){color:#bae6fd!important;background:radial-grad
 .xadm .xg .t-pro b{color:#7dd3fc}.xadm .xg .t-prem b{color:#e8c97f}.xadm .xg .t-err b{color:#fca5a5}
 .stats.s6{grid-template-columns:repeat(3,1fr)}.stats.s6 div:nth-child(n+4){border-top:.5px solid var(--line)}
 .pill.tier-pro{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:11px}.pill.tier-free{font-size:11px}
+.badge.upd-busy{overflow:hidden}.upd-spin{width:16px;height:16px;border-radius:50%;border:2.4px solid currentColor;border-right-color:transparent;animation:updrot .8s linear infinite;display:block}
+@keyframes updrot{to{transform:rotate(360deg)}}
+body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-gradient(150deg,#34d399,#16a34a)!important;border:0!important;box-shadow:0 2px 10px rgba(34,197,94,.55)!important;font-weight:800}
+@media (prefers-reduced-motion:reduce){.upd-spin{animation-duration:2.4s}}
 </style>
 </head>
 <body>
@@ -1949,28 +1953,53 @@ window.shareLink = async (url, text) => {
 };
 function dateDE(iso, opts){ return iso ? new Date(iso).toLocaleDateString("de-DE", opts||{day:"numeric",month:"short",year:"numeric"}) : ""; }
 /* Updates: neue Version per Knopfdruck installieren (gebaut wird vom Zeitplan auf dem Server) */
+/* Updates: ein Punkt „Update“ – antippen startet es, währenddessen dreht sich ein Ladesymbol, danach grünes Häkchen.
+   Gebaut wird vom Zeitplan auf dem Server (deploy/auto_update.sh); die App fragt hier alle 5 Sekunden nach dem Stand. */
+let updTimer = null;
+function updateRow(u){
+  if (u.updating) return `<div class="cell ic" id="upd-row"><span class="badge b-blue upd-busy"><i class="upd-spin"></i></span><div class="grow"><b>Update läuft …</b><div class="small muted">Dauert ein paar Minuten. Die App lädt sich danach von selbst neu – bei allen.</div></div></div>`;
+  if (u.done) return `<button class="cell ic" id="upd-row" onclick="updateStart()"><span class="badge upd-ok">✓</span><div class="grow"><b>Update fertig</b><div class="small muted">Erfolgreich installiert${appVersion ? ` · ${esc(appVersion.replace(/^ypa-/, ""))}` : ""}</div></div></button>`;
+  if (!u.timer_ok) return `<button class="cell ic" id="upd-row" onclick="updateStart()"><span class="badge b-orange">🛠️</span><div class="grow"><b>Update</b><div class="small muted">Noch nicht eingerichtet – antippen für die Anleitung</div></div><span class="chev">›</span></button>`;
+  const n = (u.available || []).length;
+  const sub = u.failed ? `<span style="color:var(--bad)">Letztes Update fehlgeschlagen – die bisherige Version läuft weiter. Nochmal antippen.</span>`
+    : n ? `Neue Version bereit · ${n} Änderung${n === 1 ? "" : "en"}` : `Du hast die neueste Version · zuletzt nachgesehen ${u.last_check ? esc(ago2(u.last_check)) : "–"}`;
+  return `<button class="cell ic" id="upd-row" onclick="updateStart()"><span class="badge b-blue${n ? " spark" : ""}">🔄</span><div class="grow"><b>Update</b><div class="small muted">${sub}</div></div><span class="chev">›</span></button>`;
+}
 function updateSection(u){
   if (!u) return "";
-  let h = `<div class="sec">Updates</div><div class="group">`;
-  if (!u.timer_ok) h += `<button class="cell ic" onclick="updateSetupHelp()"><span class="badge b-orange">🛠️</span><div class="grow">Einmal einrichten<div class="small muted">Der Update-Zeitplan auf dem Server fehlt noch</div></div><span class="chev">›</span></button>`;
-  else if (u.updating) h += `<div class="cell ic"><span class="badge b-blue">🔄</span><div class="grow">Update wird installiert …<div class="small muted">Dauert ein paar Minuten. Die App lädt sich danach von selbst neu – bei allen.</div></div></div>`;
-  else if (u.available.length) h += `<button class="cell ic" onclick="updateSheet()"><span class="badge b-blue spark">✨</span><div class="grow"><b>Neue Version bereit</b><div class="small muted">${u.available.length} Änderung${u.available.length===1?"":"en"} – antippen zum Ansehen und Installieren</div></div><span class="chev">›</span></button>`;
-  else h += `<div class="cell ic"><span class="badge b-green">✅</span><div class="grow">App ist aktuell<div class="small muted">Zuletzt nachgesehen: ${u.last_check ? esc(ago2(u.last_check)) : "–"}</div></div></div>`;
-  if (u.timer_ok) h += `<button class="cell ic" onclick="updateAuto()"><span class="badge b-gray">⚙️</span><div class="grow">Automatisch installieren<div class="small muted">Neue Versionen ohne Nachfrage einspielen</div></div><span class="val">${u.auto ? "An" : "Aus"}</span><span class="chev">›</span></button>`;
+  let h = `<div class="sec">Updates</div><div class="group" id="upd-group">${updateRow(u)}`;
+  h += `<button class="cell ic" onclick="updateAuto()"><span class="badge b-gray">⚙️</span><div class="grow">Automatisch installieren<div class="small muted">Neue Versionen ohne Nachfrage einspielen</div></div><span class="val">${u.auto ? "An" : "Aus"}</span><span class="chev">›</span></button>`;
   h += `</div>`;
-  if (u.failed && !u.updating) h += `<p class="foot" style="color:var(--bad)">Das letzte Update ist fehlgeschlagen – die bisherige Version läuft weiter. Versuch es nochmal oder schick mir die Datei build.log.</p>`;
+  if ((u.available || []).length && !u.updating) h += `<p class="foot"><a href="#" onclick="updateList();return false">Änderungen ansehen</a></p>`;
+  setTimeout(() => updatePoll(u), 0);
   return h;
 }
-window.updateSheet = () => { const u = window._upd;
+function updatePoll(u){  // nur solange ein Update läuft und die Admin-Seite offen ist
+  if (updTimer){ clearInterval(updTimer); updTimer = null; }
+  if (!u || !u.updating) return;
+  updTimer = setInterval(async () => {
+    if (current !== "admin"){ clearInterval(updTimer); updTimer = null; return; }
+    let v; try { v = await api("/app/api/admin/update"); } catch(_){ return; }   // während des Neustarts kurz nicht erreichbar
+    window._upd = v; const row = $("#upd-row"); if (row) row.outerHTML = updateRow(v);
+    if (!v.updating){ clearInterval(updTimer); updTimer = null; setUpdating(false); }
+  }, 5000);
+}
+window.updateStart = async () => { const u = window._upd || {};
+  if (!u.timer_ok){ updateSetupHelp(); return; }
+  const row = $("#upd-row"); if (row) row.outerHTML = updateRow({...u, updating: true});
+  try { const v = await post("/app/api/admin/update", {action: "install"}); window._upd = v; setUpdating(true); updatePoll(v); }
+  catch(e){ toast(e.message); const r2 = $("#upd-row"); if (r2) r2.outerHTML = updateRow(u); }
+};
+window.updateList = () => { const u = window._upd;
   sheet("Neue Version", `<div class="group">${u.available.map(x => `<div class="cell"><div class="grow small">${esc(x)}</div></div>`).join("")}</div>
     <p class="foot">Während des Updates dreht sich oben das Logo – bei allen Konten. Danach lädt sich die App von selbst neu, niemand muss etwas tun. Kurz (etwa 10–20 Sekunden) antwortet der Bot nicht.</p>`,
-    async () => { await post("/app/api/admin/update", {action:"install"}); setUpdating(true); toast("Update startet ✓"); renderAdmin(); }, "Jetzt installieren");
+    async () => { updateStart(); }, "Jetzt installieren");
 };
 window.updateAuto = async () => { const u = window._upd;
   try { await post("/app/api/admin/update", {auto: !u.auto}); toast(!u.auto ? "Automatisch: An ✓" : "Automatisch: Aus ✓"); renderAdmin(); } catch(e){ toast(e.message); } };
 window.updateSetupHelp = () => sheet("Updates einrichten", `<p class="small">Einmal in der Oracle Cloud Shell einfügen (antippen zum Kopieren):</p>
   <div class="msg" style="max-width:100%"><code>ssh -o StrictHostKeyChecking=accept-new -i ssh.key ubuntu@${esc(location.hostname)} "cd ~/market-intel/assistant && git pull && ./deploy/einrichten.sh autoupdate"</code></div>
-  <p class="foot">Danach erscheinen neue Versionen hier – mit „Jetzt installieren“.</p>`, async () => {}, "Fertig");
+  <p class="foot">Der Update-Zeitplan auf dem Server fehlt noch. Einmal einrichten – danach startet „Update“ hier per Knopfdruck.</p>`, async () => {}, "Fertig");
 
 async function renderAdmin(){
   const el = $("#admin");
