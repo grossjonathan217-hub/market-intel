@@ -31,7 +31,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
       neue .ots-Datei ggf. auf die Sticks kopieren.
 - [ ] Zweiten USB-Stick mit denselben 6 Dateien als Reserve anlegen.
 - [ ] Notar: Deckblatt drucken, unterschreiben, mit Stick in verschlossenem Umschlag hinterlegen (mit Elternteil).
-- [ ] Marke „YPAssistant“ beim DPMA anmelden (vorher im DPMAregister nach ähnlichen Namen suchen; Klassen 9, 42).
+- [x] Namensprüfung 10.12.: DPMA und EUIPO (Klassen 9, 42) ohne störende Marke; „YPA!“ nur Lebensmittel, „YPAO“ anderes Wort.
+- [ ] Wortmarke „YPAssistant“ beim DPMA anmelden (Klassen 9, 42; 290 €; mit Elternteil).
 - [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
 
 ## Spenden und Werbung
