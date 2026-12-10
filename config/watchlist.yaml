@@ -31,7 +31,7 @@ settings:
 # Feste Zusammenfassungen zur Eröffnung und 30 Min vor Schluss. Zeiten in Ortszeit der Börse
 # (Sommer-/Winterzeit wird automatisch berücksichtigt). Feiertage und verkürzte Tage bitte jährlich prüfen.
 briefings:
-  enabled: true
+  enabled: false   # AUSGESCHALTET auf Wunsch – zum Einschalten auf true setzen
   max_late_min: 40   # verspätete Läufe: Briefing höchstens so viele Minuten nach Termin nachholen
   events:
     - id: london_open
@@ -69,7 +69,7 @@ briefings:
 # ---------------- Regelmäßiger Marktüberblick ----------------
 # Alle 15 Minuten wird geprüft; eine E-Mail kommt nur, wenn es relevante NEUE Lagen gibt (höchstens max_items).
 digest:
-  enabled: true
+  enabled: false            # AUSGESCHALTET auf Wunsch – zum Einschalten auf true setzen
   interval_min: 15          # Prüfabstand in Minuten (GitHub kann einige Minuten verzögern)
   window: "15:00-21:00"     # Zeitfenster in deutscher Zeit, Mo–Fr (US-Börse: 15:30–22:00)
   max_items: 5              # höchstens so viele Märkte pro E-Mail
