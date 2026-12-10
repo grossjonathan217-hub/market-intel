@@ -65,11 +65,11 @@ DEFAULT_STYLE = ("sachlich und zuverlässig, aber locker im Ton – wie ein gut 
                  "Sätze, ab und zu ein passendes Emoji, keine übertriebene Begeisterung, kein Geschwafel")
 
 
-def persona_block(persona: dict | None) -> str:
+def persona_block(persona: dict | None, tone: bool = True) -> str:
     p = persona or {}
     name = (p.get("name") or "").strip()
     who = f"Du heißt {name}. " if name else ""
-    return f"{who}Dein Grundstil: {p.get('style') or DEFAULT_STYLE}.\n" + TONE_RULES
+    return f"{who}Dein Grundstil: {p.get('style') or DEFAULT_STYLE}.\n" + (TONE_RULES if tone else "")
 
 
 TONE_RULES = (
@@ -100,8 +100,7 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
     return (
         "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
-        + persona_block(persona) +
-        f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
+        + TONE_RULES +
         "Regeln:\n"
         "- Das machst du automatisch (ohne dass ich frage): Morgenbrief um 06:45 bzw. zur Weckzeit, wenn ein "
         "Wecker gestellt ist (auf Wunsch vorgelesen); Abendcheck 21:00; Wochenvorschau sonntags 18:00; "
@@ -183,7 +182,6 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "(passender Zeitraum + query), dann delete_calendar_event bzw. update_calendar_event mit der 'id'. Passt "
         "genau ein Termin, mach es direkt; passen mehrere oder keiner, frag kurz nach. Bestätige danach, was genau "
         "gelöscht/geändert wurde. Wurde ein Lernplan entfernt und die Arbeit nur verschoben, erstelle einen neuen.\n"
-        + (calendar_rules(calendars) if calendars else "") +
         "- Liefert eine Funktion {'error': ...}, dann hat es NICHT geklappt: sag das ehrlich, nenne den Fehler "
         "wörtlich und behaupte nicht, du hättest es dir gemerkt oder notiert.\n"
         "To-dos, Erinnerungen, Hausaufgaben:\n"
@@ -268,6 +266,12 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "Vergangenheit), weise darauf hin.\n"
         "- Bist du unsicher, was ich meine (unklares Datum, Uhrzeit, Person, Kalender), stell eine kurze Rückfrage, "
         "bevor du etwas einträgst oder änderst. Bei eindeutigen Dingen nicht unnötig nachfragen.\n"
+        # Ab hier ändert sich der Text (Uhrzeit, Konto, Gemerktes). Alles davor bleibt bei jeder Anfrage gleich,
+        # damit Google den Anfang zwischenspeichern und günstiger berechnen kann (Caching).
+        + "\nAktuelle Lage:\n"
+        + persona_block(persona, tone=False)
+        + f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
+        + (calendar_rules(calendars) if calendars else "")
         + rules_block(rules)
         + memory_block(memories)
         + extra_block
@@ -402,7 +406,28 @@ class Gemini:
         self.saver = None  # Nutzerkonten: Funktion, die sagt, ob der Gemini-Sparmodus an ist
         self.light = None  # Nutzerkonten: Funktion, die sagt, ob der Kurzmodus (weiches Tageslimit) gilt
         self._light_now = False
+        self._groups: set[str] | None = None  # Nutzerkonten: ausgewählte Werkzeuggruppen (None = alle Werkzeuge)
+        self.miss_hook = None   # zählt, wenn die KI eine Werkzeuggruppe nachfordern musste
+        self.route_hook = None  # zählt Nachrichten mit Werkzeugauswahl
         self.last_tools: list[str] = []  # Werkzeuge der letzten Chat-Antwort (für das Tageslimit)
+
+    def _load_tools(self, group: str) -> dict:
+        """Die KI holt eine fehlende Werkzeuggruppe nach (wird gezählt, um die Auswahl zu verbessern)."""
+        from . import toolsel
+        if group not in toolsel.GROUPS:
+            return {"error": f"Unbekannte Gruppe. Möglich: {', '.join(toolsel.GROUPS)}"}
+        if self._groups is None:
+            self._groups = set()
+        self._groups.add(group)
+        toolsel.remember_groups(self.tools.svc.store, [group])
+        if self.miss_hook:
+            try:
+                self.miss_hook(group)
+            except Exception:  # noqa: BLE001
+                log.exception("Zähler für Werkzeug-Nachforderung")
+        names = [t for t in toolsel.GROUPS[group]["tools"]
+                 if t in {d["name"] for d in getattr(self.tools, "declarations", DECLARATIONS)}]
+        return {"ok": True, "loaded": names, "hinweis": "Die Werkzeuge stehen jetzt bereit – nutze sie direkt."}
 
     def lighting(self) -> bool:
         try:
@@ -486,6 +511,9 @@ class Gemini:
                       "generationConfig": {"temperature": 0.4}}
         if with_tools:
             decls = getattr(self.tools, "declarations", DECLARATIONS)
+            if self._groups is not None:
+                from . import toolsel
+                decls = toolsel.select(decls, self._groups)
             if self._light_now:
                 decls = [d for d in decls if d.get("name") not in LIGHT_DROP]
             body["tools"] = [{"functionDeclarations": decls}]
@@ -589,6 +617,12 @@ class Gemini:
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
+        self._groups = None
+        if getattr(svc, "guest", False):  # Nutzerkonten: nur passende Werkzeuge mitschicken
+            from . import toolsel
+            self._groups = toolsel.pick_groups(store, message, history, bool(attachments))
+            if self.route_hook:
+                self.route_hook()
         if light:
             extra = (extra + "\n" + LIGHT_NOTE).strip()
         saving = self.saving() or light
@@ -615,6 +649,9 @@ class Gemini:
             text = await self._gemini_chat(history, message, attachments, system,
                                            "pro_model" if choice == "pro" and not light else "model", used)
         self.last_tools = [n for n, _ in used]
+        if self._groups is not None:
+            from . import toolsel
+            toolsel.remember_groups(store, {toolsel.group_of(n) for n in self.last_tools} - {None})
         if light:
             return text
         return await self._self_check(message, text, used)
@@ -651,6 +688,10 @@ class Gemini:
             contents.append(content)  # unverändert zurückgeben (enthält ggf. Gedanken-Signaturen)
             responses = []
             for call in calls:
+                if call["name"] == "load_tools":
+                    result = self._load_tools((call.get("args") or {}).get("group", ""))
+                    responses.append({"functionResponse": {"name": call["name"], "response": result}})
+                    continue
                 result = await self.tools.run(call["name"], call.get("args") or {})
                 used.append((call["name"], result))
                 log.info("Tool %s(%s) -> %s", call["name"], call.get("args"), str(result)[:300])

@@ -769,6 +769,15 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     def guest_saver() -> bool:
         return bool(svc.store.get(webapp.SAVER_KEY, True))
 
+    def tool_stat(group: str | None) -> None:
+        """Zähler für die Werkzeugauswahl (Admin sieht, welche Gruppen die KI nachfordern musste)."""
+        st = svc.store.get("tool_stats") or {"routed": 0, "misses": {}}
+        if group is None:
+            st["routed"] = st.get("routed", 0) + 1
+        else:
+            st.setdefault("misses", {})[group] = st["misses"].get(group, 0) + 1
+        svc.store.set("tool_stats", st)
+
     def make_llm(gsvc: Services):
         # Nutzerkonten: immer das schnelle, sparsame Modell (auch für Hintergrund-Aufgaben)
         pro = svc.settings.gemini_model if gsvc.guest else svc.settings.gemini_pro_model
@@ -780,6 +789,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             llm.saver = lambda: guest_saver() and tier(svc, gsvc) == "free"
             llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
             llm.light = lambda: svc.tenants is not None and svc.tenants.light_mode(gsvc)
+            llm.route_hook = lambda: tool_stat(None)
+            llm.miss_hook = tool_stat
         return llm
 
     if svc.tenants is None:

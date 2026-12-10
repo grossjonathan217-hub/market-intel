@@ -774,9 +774,9 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
   if (!L) return; myQuota = L; const q = $("#quota");
   const n = L.used || 0, w = n === 1 ? "Nachricht" : "Nachrichten";
   if (L.unlimited || !L.limit){ q.className = "quota unl"; q.querySelector(".qt").textContent = `${n} ${w} heute · unbegrenzt`; }
-  else if (L.soft && n < L.soft){ const pct = Math.min(100, Math.round(n / L.soft * 100));  // weiches Limit: ausführliche Antworten
+  else if (L.soft && (L.soft_used ?? n) < L.soft){ const f = L.soft_used ?? n, pct = Math.min(100, Math.round(f / L.soft * 100));  // weiches Limit: ausführliche Antworten
     q.className = "quota" + (pct >= 80 ? " warn" : "");
-    q.querySelector(".qt").textContent = `${n} / ${L.soft} ausführliche Antworten heute`;
+    q.querySelector(".qt").textContent = `${f} / ${L.soft} ausführliche Antworten heute`;
     q.querySelector(".qbar i").style.width = pct + "%"; }
   else { const pct = Math.min(100, Math.round(n / L.limit * 100));
     q.className = "quota" + (n >= L.limit ? " full" : " warn");
@@ -2075,6 +2075,7 @@ async function renderAdmin(){
   h += `<div class="sec">Fehler & Limits</div><div class="group">
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminToolStats()"><span class="badge b-indigo">🧰</span><div class="grow">Werkzeug-Auswahl<div class="small muted">Wie oft die KI fehlende Werkzeuge nachholen musste</div></div><span class="val">${(() => { const t = a.tool_stats||{}, m = Object.values(t.misses||{}).reduce((x,y)=>x+y,0); return t.routed ? Math.round(m / t.routed * 100) + " %" : "–"; })()}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Nutzerkonten verbrauchen weniger von deinem Gemini-Kontingent</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
@@ -2323,6 +2324,12 @@ window.adminLimit = () => { const a = window._adm;
     <div class="sec">Obergrenze</div><div class="group"><div class="cell"><input class="field2" name="limit" type="number" inputmode="numeric" min="10" max="2000" value="${a.limit}"></div></div>
     <p class="foot">Schutz vor Missbrauch: mehr Nachrichten pro Tag gehen auch im Kurzmodus nicht (10–2000). Pro, Premium und du selbst habt kein Limit.</p>`,
     async (bg) => { const f = bg.querySelector("form"); await post("/app/api/admin/settings", {limit: f.limit.value, soft: f.soft.value}); toast("Gespeichert ✓"); renderAdmin(); });
+};
+window.adminToolStats = () => { const t = window._adm.tool_stats || {}, m = Object.entries(t.misses||{}).sort((x,y)=>y[1]-x[1]);
+  const total = m.reduce((x,[,n])=>x+n,0);
+  sheet("Werkzeug-Auswahl", `<p class="foot">Damit die KI günstiger ist, bekommen Nutzerkonten nur die passenden Werkzeuge. Fehlt eins, holt die KI die Gruppe selbst nach – das dauert kurz länger. Häufige Gruppen hier bitte melden, dann wird die Auswahl verbessert.</p>
+    <div class="group"><div class="cell"><span class="grow">Nachrichten mit Auswahl</span><span class="val">${t.routed||0}</span></div><div class="cell"><span class="grow">Nachforderungen</span><span class="val">${total}${t.routed ? ` (${Math.round(total/t.routed*100)} %)` : ""}</span></div></div>
+    ${m.length ? `<div class="sec">Nachgeforderte Gruppen</div><div class="group">${m.map(([g,n])=>`<div class="cell"><span class="grow">${esc(g)}</span><span class="val">${n}</span></div>`).join("")}</div>` : ""}`, async () => {}, "Fertig");
 };
 window.adminSaver = () => { const a = window._adm;
   sheet("Gemini-Sparmodus", `<div class="group"><label class="cell"><span class="grow">Sparmodus für Nutzerkonten</span><input type="checkbox" name="saver" ${a.saver?"checked":""} style="width:22px;height:22px"></label></div>

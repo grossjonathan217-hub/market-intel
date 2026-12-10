@@ -1226,6 +1226,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                     and not (u["premium"] and u["premium"]["active"]))
         return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
                 "soft": tenants.soft_limit() if tenants else 0,
+                "tool_stats": root.store.get("tool_stats") or {"routed": 0, "misses": {}},
                 "tiers": {"free": len(ov["users"]) - n_prem - n_pro, "pro": n_pro, "premium": n_prem},
                 "premium_requests": premium_requests,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,

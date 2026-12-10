@@ -471,23 +471,26 @@ class Tenants:
             return {"used": used, "limit": 0, "left": 10**6, "unlimited": True}
         limit = self.daily_limit()
         soft = min(self.soft_limit(), limit)
-        return {"used": used, "limit": limit, "left": max(0, limit - used), "soft": soft, "light": used >= soft}
+        free = (svc.store.get("daily_free") or {}).get(today, 0)  # Alltagsnachrichten: zählen nur zur Obergrenze
+        full = max(0, used - free)
+        return {"used": used, "limit": limit, "left": max(0, limit - used), "soft": soft, "soft_used": full,
+                "light": full >= soft}
 
     def light_mode(self, svc: Services) -> bool:
         """Kurzmodus für die aktuelle Nachricht (sie ist schon mitgezählt)."""
         if not svc.guest:
             return False
         u = self.usage(svc)
-        return not u.get("unlimited") and u["used"] > u["soft"]
+        return not u.get("unlimited") and u["soft_used"] > u["soft"]
 
     def refund(self, svc: Services, tools: list[str]) -> bool:
-        """Antwort hat nur Alltagsfunktionen genutzt -> zählt nicht zum Tageslimit."""
+        """Antwort hat nur Alltagsfunktionen genutzt -> zählt nicht zu den ausführlichen Antworten
+        (aber weiter zur Obergrenze, damit niemand unbegrenzt KI-Anfragen auslösen kann)."""
         if not svc.guest or not tools or not set(tools) <= FREE_TOOLS:
             return False
         today = svc.now().date().isoformat()
-        used = (svc.store.get("daily_msgs") or {}).get(today, 0)
-        if used > 0:
-            svc.store.set("daily_msgs", {today: used - 1})
+        free = (svc.store.get("daily_free") or {}).get(today, 0)
+        svc.store.set("daily_free", {today: free + 1})
         return True
 
     def allow_message(self, svc: Services) -> bool:
@@ -512,7 +515,7 @@ class Tenants:
         u = self.usage(svc)
         if u.get("unlimited"):
             return ""
-        if u["used"] == u["soft"] and u["left"] > 0:
+        if u["soft_used"] == u["soft"] and u["left"] > 0:
             key = f"{svc.now().date().isoformat()}:soft"
             if svc.store.get("limit_noted") != key:
                 svc.store.set("limit_noted", key)

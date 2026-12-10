@@ -739,8 +739,11 @@ def test_soft_limit_short_mode_and_free_everyday_tools(svc, settings):
     assert tenants.light_mode(gsvc) and gsvc.llm.lighting()
     assert tenants.usage(gsvc)["light"] and tenants.usage(gsvc)["left"] > 0
     # Nur Alltagsfunktionen -> zählt nicht; sonst schon
-    assert tenants.refund(gsvc, ["add_todo", "add_reminder"]) and tenants.usage(gsvc)["used"] == 10
-    assert not tenants.refund(gsvc, ["add_todo", "web_search"]) and tenants.usage(gsvc)["used"] == 10
+    # Alltagsnachricht: zählt nicht zu den ausführlichen Antworten, aber zur Obergrenze
+    assert tenants.refund(gsvc, ["add_todo", "add_reminder"])
+    u = tenants.usage(gsvc)
+    assert u["used"] == 11 and u["soft_used"] == 10 and not tenants.light_mode(gsvc)
+    assert not tenants.refund(gsvc, ["add_todo", "web_search"]) and tenants.usage(gsvc)["soft_used"] == 10
     assert not tenants.refund(gsvc, []) and not tenants.refund(svc, ["add_todo"])
     # Pro/Premium: kein Kurzmodus
     owner.post("/app/api/admin/premium", json={"id": me["user_id"], "action": "month"})
@@ -768,3 +771,66 @@ async def test_light_mode_filters_tools_and_skips_pro(svc):
     g._light_now = False
     await g._generate([], "s")
     assert sent[-1][1] == ["web_search", "add_todo"]
+
+
+def test_tool_selection_groups_and_cache_order(svc):
+    from app import toolsel
+    from app.llm import DECLARATIONS
+    svc.store.set("tool_groups_recent", {})
+    assert toolsel.pick_groups(svc.store, "Erinnere mich morgen um 7 an Mathe", []) == set()
+    assert "boerse" in toolsel.pick_groups(svc.store, "Wie steht die Apple-Aktie?", [])
+    hist = [{"role": "user", "text": "Mach mir Lernkarten zu Bio"}, {"role": "model", "text": "Fertig"}]
+    assert "lernen" in toolsel.pick_groups(svc.store, "noch drei mehr bitte", hist)
+    toolsel.remember_groups(svc.store, ["licht"])
+    assert "licht" in toolsel.pick_groups(svc.store, "und jetzt blau", [])
+    # Jede Werkzeug-Gruppe nennt nur echte Werkzeuge
+    names = {d["name"] for d in DECLARATIONS}
+    assert toolsel.GROUPED <= names
+    # Grundausstattung zuerst und immer gleich; Gruppen hängen hinten dran; load_tools ganz am Ende
+    base = toolsel.select(DECLARATIONS, set())
+    more = toolsel.select(DECLARATIONS, {"boerse"})
+    assert [d["name"] for d in more[:len(base) - 1]] == [d["name"] for d in base[:-1]]
+    assert base[-1]["name"] == "load_tools" and "add_todo" in {d["name"] for d in base}
+    assert "get_stock_quote" not in {d["name"] for d in base} and "get_stock_quote" in {d["name"] for d in more}
+    assert len(toolsel.select(DECLARATIONS, set(toolsel.GROUPS))) == len(DECLARATIONS)  # alles da: kein load_tools
+
+
+def test_instructions_start_identical_for_caching(svc):
+    from datetime import timedelta
+    from app.llm import system_prompt
+    a = system_prompt(svc.now(), ["Schule"], [{"id": 1, "text": "mag Pizza"}], {"name": "Max"})
+    b = system_prompt(svc.now() + timedelta(minutes=7), None, [], None)
+    cut = a.index("Aktuelle Lage:")
+    assert a[:cut] == b[:cut] and len(a[:cut]) > 10000
+
+
+async def test_ai_loads_missing_tool_group(svc):
+    from app.llm import Gemini
+
+    class Tools:
+        declarations = [{"name": "add_todo"}, {"name": "get_stock_quote"}]
+
+        def __init__(self, s):
+            self.svc = s
+            self.ran = []
+
+        async def run(self, name, args):
+            self.ran.append(name)
+            return {"ok": True}
+
+    tools = Tools(svc)
+    g = Gemini("k", "m", tools)
+    misses, sent = [], []
+    g.miss_hook = misses.append
+    g._groups = set()
+    replies = [{"candidates": [{"content": {"parts": [{"functionCall": {"name": "load_tools", "args": {"group": "boerse"}}}]}}]},
+               {"candidates": [{"content": {"parts": [{"functionCall": {"name": "get_stock_quote", "args": {}}}]}}]},
+               {"candidates": [{"content": {"parts": [{"text": "Apple steht bei 200 $."}]}}]}]
+
+    async def post(body, attr="model"):
+        sent.append([d["name"] for d in body["tools"][0]["functionDeclarations"]])
+        return replies[len(sent) - 1]
+    g._post = post
+    out = await g._gemini_chat([], "Apple?", None, "sys", "model", [])
+    assert out.startswith("Apple") and misses == ["boerse"] and tools.ran == ["get_stock_quote"]
+    assert "get_stock_quote" not in sent[0] and "get_stock_quote" in sent[1]
