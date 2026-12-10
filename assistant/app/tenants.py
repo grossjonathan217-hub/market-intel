@@ -42,6 +42,13 @@ log = logging.getLogger(__name__)
 FOLDER_RE = re.compile(r"^[a-f0-9]{24}$")
 MAX_LOADED = 60             # so viele Tresore bleiben gleichzeitig geöffnet
 GUEST_DAILY_MESSAGES = 150  # Schutz vor Überlastung/Kosten: KI-Nachrichten pro Gastkonto und Tag
+SOFT_DAILY_MESSAGES = 30    # kostenlose Stufe: so viele ausführliche Antworten am Tag, danach Kurzmodus
+# Alltagsfunktionen zählen nicht zum Tageslimit (wenn eine Antwort nur diese Werkzeuge nutzt)
+FREE_TOOLS = {"add_todo", "complete_todo", "snooze_todo", "list_todos", "add_reminder", "delete_reminder",
+              "list_reminders", "set_alarm", "alarm_off", "list_alarms", "set_alarm_preferences", "add_list_item",
+              "remove_list_item", "get_list", "add_note", "search_notes", "delete_note", "add_homework",
+              "get_homework", "add_countdown", "list_countdowns", "delete_countdown", "add_habit", "log_habit",
+              "add_calendar_event", "update_calendar_event", "delete_calendar_event", "get_calendar_events"}
 
 # Funktionen, die Dienste/Geheimnisse des Besitzers bräuchten oder auf dem Server Code ausführen
 GUEST_DENY = {
@@ -453,13 +460,35 @@ class Tenants:
         """Vom Admin einstellbar (Einstellungen → Administrator)."""
         return int(self.root.store.get("guest_daily_limit") or GUEST_DAILY_MESSAGES)
 
+    def soft_limit(self) -> int:
+        """Ausführliche Antworten pro Tag in der kostenlosen Stufe (danach Kurzmodus)."""
+        return int(self.root.store.get("guest_soft_limit") or SOFT_DAILY_MESSAGES)
+
     def usage(self, svc: Services) -> dict:
         today = svc.now().date().isoformat()
         used = (svc.store.get("daily_msgs") or {}).get(today, 0)
         if tier(self.root, svc) != "free":
             return {"used": used, "limit": 0, "left": 10**6, "unlimited": True}
         limit = self.daily_limit()
-        return {"used": used, "limit": limit, "left": max(0, limit - used)}
+        soft = min(self.soft_limit(), limit)
+        return {"used": used, "limit": limit, "left": max(0, limit - used), "soft": soft, "light": used >= soft}
+
+    def light_mode(self, svc: Services) -> bool:
+        """Kurzmodus für die aktuelle Nachricht (sie ist schon mitgezählt)."""
+        if not svc.guest:
+            return False
+        u = self.usage(svc)
+        return not u.get("unlimited") and u["used"] > u["soft"]
+
+    def refund(self, svc: Services, tools: list[str]) -> bool:
+        """Antwort hat nur Alltagsfunktionen genutzt -> zählt nicht zum Tageslimit."""
+        if not svc.guest or not tools or not set(tools) <= FREE_TOOLS:
+            return False
+        today = svc.now().date().isoformat()
+        used = (svc.store.get("daily_msgs") or {}).get(today, 0)
+        if used > 0:
+            svc.store.set("daily_msgs", {today: used - 1})
+        return True
 
     def allow_message(self, svc: Services) -> bool:
         """Tageslimit für KI-Nachrichten eines Gastkontos (der Besitzer und Premium haben keins)."""
@@ -483,6 +512,13 @@ class Tenants:
         u = self.usage(svc)
         if u.get("unlimited"):
             return ""
+        if u["used"] == u["soft"] and u["left"] > 0:
+            key = f"{svc.now().date().isoformat()}:soft"
+            if svc.store.get("limit_noted") != key:
+                svc.store.set("limit_noted", key)
+                return (f"\n\nℹ️ _Das war deine {u['soft']}. ausführliche Antwort heute. Ab jetzt antworte ich kürzer "
+                        "und ohne Recherche oder Bilder – To-dos, Erinnerungen und Wecker gehen ganz normal weiter "
+                        "und zählen nicht mit. Ab Mitternacht wieder ausführlich._")
         for step in (0, 5, 20):
             if u["left"] <= step:
                 key = f"{svc.now().date().isoformat()}:{step}"

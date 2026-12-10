@@ -703,7 +703,10 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             if premium_locked(svc, asvc):
                 return LOCK_MSG
             return "Für heute ist dein Nachrichten-Limit erreicht – morgen geht's weiter."
-        return await asst.ask(text)
+        answer = await asst.ask(text)
+        if asvc.guest:
+            svc.tenants.refund(asvc, getattr(asvc.llm, "last_tools", []))
+        return answer
 
     @app.post("/api/notes", response_class=PlainTextResponse)
     async def notes_sync(request: Request, background: BackgroundTasks, token: str = ""):
@@ -776,6 +779,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             from .tenants import tier
             llm.saver = lambda: guest_saver() and tier(svc, gsvc) == "free"
             llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
+            llm.light = lambda: svc.tenants is not None and svc.tenants.light_mode(gsvc)
         return llm
 
     if svc.tenants is None:

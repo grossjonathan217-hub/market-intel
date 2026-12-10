@@ -1135,8 +1135,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.add_message("model", f"👋 Hallo {name}! Ich bin dein persönlicher Assistent. Dein Konto ist "
                                        "komplett privat – niemand sonst kann deine Nachrichten, To-dos oder "
                                        "Notizen sehen.\n\n"
-                                       f"ℹ️ Du kannst mir bis zu {tenants.daily_limit()} Nachrichten pro Tag schreiben – "
-                                       "ich sag dir Bescheid, wenn es knapp wird.\n\n"
+                                       f"ℹ️ Jeden Tag hast du {tenants.soft_limit()} ausführliche Antworten frei, danach "
+                                       "antworte ich kürzer. To-dos, Erinnerungen und Wecker zählen nicht mit.\n\n"
                                        "⚙️ Unter *Einrichtung* kannst du Wecker, Wetter, Kalender, E-Mails und "
                                        "Stundenplan freischalten – vieles geht dort automatisch. Erzähl mir am "
                                        "besten gleich, wo du wohnst, dann richte ich Wetter und Bahn für dich ein.")
@@ -1225,6 +1225,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         n_pro = sum(1 for u in ov["users"] if u["pro"] and u["pro"]["active"]
                     and not (u["premium"] and u["premium"]["active"]))
         return {**ov, "links": links(), "limit": tenants.daily_limit() if tenants else 0,
+                "soft": tenants.soft_limit() if tenants else 0,
                 "tiers": {"free": len(ov["users"]) - n_prem - n_pro, "pro": n_pro, "premium": n_prem},
                 "premium_requests": premium_requests,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
@@ -1434,6 +1435,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if not 10 <= n <= 2000:
                 raise HTTPException(400, "Das Limit muss zwischen 10 und 2000 liegen.")
             root.store.set("guest_daily_limit", n)
+        if "soft" in data:
+            try:
+                n = int(data["soft"])
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Bitte eine Zahl eingeben.") from None
+            if not 5 <= n <= 2000:
+                raise HTTPException(400, "Die ausführlichen Antworten müssen zwischen 5 und 2000 liegen.")
+            root.store.set("guest_soft_limit", n)
         if "saver" in data:
             root.store.set(SAVER_KEY, bool(data["saver"]))
         if "templates" in data and isinstance(data["templates"], dict):
@@ -1850,6 +1859,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         else:
             res = await assistant.app_message(text, data, mime, name, voice, context)
         if svc.guest and tenants is not None:
+            tenants.refund(svc, getattr(getattr(svc, "llm", None), "last_tools", []))
             note = tenants.limit_notice(svc)
             if note and isinstance(res, dict) and res.get("reply"):
                 res["reply"] += note

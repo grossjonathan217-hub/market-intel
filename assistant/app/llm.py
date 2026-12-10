@@ -25,6 +25,17 @@ SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert b
 SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
 SAVER_MEMORIES = 40       # Gemerktes: die neuesten + alle zur Nachricht passenden
 
+# Kurzmodus (weiches Tageslimit der kostenlosen Stufe): YPA antwortet weiter, aber knapp und ohne teure Werkzeuge
+LIGHT_STEPS = 3
+LIGHT_DROP = {"web_search", "deep_research", "think_deeply", "create_image", "send_image", "run_python",
+              "read_webpage", "summarize_youtube", "create_webpage", "create_file", "make_chart", "create_diagram",
+              "create_mock_exam", "grade_mock_exam", "create_study_plan", "make_flashcards", "start_background_task",
+              "get_market_report", "get_news", "find_connections", "start_call", "watch_webpage"}
+LIGHT_NOTE = ("KURZMODUS: Die ausführlichen Antworten für heute sind aufgebraucht. Antworte kurz (höchstens 3–4 Sätze). "
+              "Recherche, Bilder, Dateien, Webseiten und Lernmaterial sind heute nicht verfügbar – wenn danach gefragt "
+              "wird, sag das freundlich und dass es ab Mitternacht (oder mit Pro) wieder geht. To-dos, Erinnerungen, "
+              "Wecker, Listen und Notizen funktionieren ganz normal.")
+
 _ACK = re.compile(r"^\s*(?:(danke|dankeschön|vielen dank|merci|thx|thanks|danke dir)|"
                   r"(ok|okay|oki|okey|alles klar|passt|super|cool|top|perfekt|gut|nice|jo|ja ok|👍|👌|🙏|❤️))"
                   r"[\s!.😊🙂😄👍🙏]*$", re.I)
@@ -389,6 +400,15 @@ class Gemini:
         self.fallbacks = FALLBACK_MODELS
         self._sleep = asyncio.sleep
         self.saver = None  # Nutzerkonten: Funktion, die sagt, ob der Gemini-Sparmodus an ist
+        self.light = None  # Nutzerkonten: Funktion, die sagt, ob der Kurzmodus (weiches Tageslimit) gilt
+        self._light_now = False
+        self.last_tools: list[str] = []  # Werkzeuge der letzten Chat-Antwort (für das Tageslimit)
+
+    def lighting(self) -> bool:
+        try:
+            return bool(self.light and self.light())
+        except Exception:  # noqa: BLE001
+            return False
 
     def saving(self) -> bool:
         try:
@@ -465,7 +485,10 @@ class Gemini:
         body: dict = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
                       "generationConfig": {"temperature": 0.4}}
         if with_tools:
-            body["tools"] = [{"functionDeclarations": getattr(self.tools, "declarations", DECLARATIONS)}]
+            decls = getattr(self.tools, "declarations", DECLARATIONS)
+            if self._light_now:
+                decls = [d for d in decls if d.get("name") not in LIGHT_DROP]
+            body["tools"] = [{"functionDeclarations": decls}]
         if attr != "model":
             try:
                 return await self._post(body, attr=attr)
@@ -564,7 +587,11 @@ class Gemini:
         from .improve import active_rules
         from . import agent, coach
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
-        saving = self.saving()
+        self._light_now = light = self.lighting()
+        self.last_tools = []
+        if light:
+            extra = (extra + "\n" + LIGHT_NOTE).strip()
+        saving = self.saving() or light
         if saving:
             history = trim_history(history)
         mem_limit = SAVER_MEMORIES if saving else MEMORY_MAX
@@ -574,7 +601,7 @@ class Gemini:
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")
         text = None
-        if choice == "claude" and getattr(svc.settings, "anthropic_api_key", ""):
+        if choice == "claude" and not light and getattr(svc.settings, "anthropic_api_key", ""):
             try:
                 from .claude import Claude
                 if getattr(self, "_claude", None) is None:
@@ -586,11 +613,14 @@ class Gemini:
                 text = None
         if text is None:
             text = await self._gemini_chat(history, message, attachments, system,
-                                           "pro_model" if choice == "pro" else "model", used)
+                                           "pro_model" if choice == "pro" and not light else "model", used)
+        self.last_tools = [n for n, _ in used]
+        if light:
+            return text
         return await self._self_check(message, text, used)
 
     async def _gemini_chat(self, history, message, attachments, system, attr, used) -> str:
-        steps = SAVER_STEPS if self.saving() else MAX_STEPS
+        steps = LIGHT_STEPS if self._light_now else SAVER_STEPS if self.saving() else MAX_STEPS
         contents = []
         for h in history:  # gleiche Rollen zusammenfassen, Verlauf muss mit 'user' beginnen
             if contents and contents[-1]["role"] == h["role"]:

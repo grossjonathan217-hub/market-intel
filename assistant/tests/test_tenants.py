@@ -717,3 +717,54 @@ def test_admin_view_copies_connected_services(svc, settings):
     owner.post("/app/api/view/back")
     owner.post("/app/api/admin/view", json={"module": "schueler"})
     assert "stundenplan" in owner.get("/app/api/me").json()["features"]
+
+
+def test_soft_limit_short_mode_and_free_everyday_tools(svc, settings):
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "s@example.org", "Sina")
+    me = a.get("/app/api/me").json()
+    assert me["limit"]["soft"] == 30 and not me["limit"]["light"]
+    assert owner.post("/app/api/admin/settings", json={"soft": 3}).status_code == 400
+    assert owner.post("/app/api/admin/settings", json={"soft": 10}).json()["ok"]
+    assert a.post("/app/api/admin/settings", json={"soft": 99}).status_code == 403
+    assert owner.get("/app/api/admin").json()["soft"] == 10
+    tenants = svc.tenants
+    gsvc, _ = tenants.get(me["user_id"])
+    today = gsvc.now().date().isoformat()
+    # bis zur 10. Nachricht ausführlich, ab der 11. Kurzmodus (die aktuelle ist schon mitgezählt)
+    gsvc.store.set("daily_msgs", {today: 10})
+    assert not tenants.light_mode(gsvc) and gsvc.llm.lighting() is False
+    assert "ausführliche Antwort" in tenants.limit_notice(gsvc) and tenants.limit_notice(gsvc) == ""
+    gsvc.store.set("daily_msgs", {today: 11})
+    assert tenants.light_mode(gsvc) and gsvc.llm.lighting()
+    assert tenants.usage(gsvc)["light"] and tenants.usage(gsvc)["left"] > 0
+    # Nur Alltagsfunktionen -> zählt nicht; sonst schon
+    assert tenants.refund(gsvc, ["add_todo", "add_reminder"]) and tenants.usage(gsvc)["used"] == 10
+    assert not tenants.refund(gsvc, ["add_todo", "web_search"]) and tenants.usage(gsvc)["used"] == 10
+    assert not tenants.refund(gsvc, []) and not tenants.refund(svc, ["add_todo"])
+    # Pro/Premium: kein Kurzmodus
+    owner.post("/app/api/admin/premium", json={"id": me["user_id"], "action": "month"})
+    gsvc.store.set("daily_msgs", {today: 500})
+    assert not tenants.light_mode(gsvc)
+
+
+async def test_light_mode_filters_tools_and_skips_pro(svc):
+    from app.llm import Gemini, LIGHT_DROP
+
+    class Tools:
+        declarations = [{"name": "web_search"}, {"name": "add_todo"}]
+        svc = None
+
+    g = Gemini("k", "m", Tools())
+    sent = []
+
+    async def post(body, attr="model"):
+        sent.append((attr, [d["name"] for d in body["tools"][0]["functionDeclarations"]]))
+        return {}
+    g._post = post
+    g._light_now = True
+    await g._generate([], "s")
+    assert sent[-1] == ("model", ["add_todo"]) and "web_search" in LIGHT_DROP
+    g._light_now = False
+    await g._generate([], "s")
+    assert sent[-1][1] == ["web_search", "add_todo"]
