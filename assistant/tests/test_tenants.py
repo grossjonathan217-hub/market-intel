@@ -836,18 +836,33 @@ async def test_ai_loads_missing_tool_group(svc):
     assert "get_stock_quote" not in sent[0] and "get_stock_quote" in sent[1]
 
 
-def test_free_upgrade_before_launch(svc, settings):
+def test_free_upgrade_before_launch(svc, settings, monkeypatch):
     from app.tenants import tier
     owner, _ = _owner(svc, settings)
     a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "f@example.org", "Finn")
     me = a.get("/app/api/me").json()
     gsvc, _ = svc.tenants.get(me["user_id"])
     assert a.get("/app/api/pay/config").json()["free"] and owner.get("/app/api/admin").json()["free_upgrades"]
+    from app import webapp
+    from app.integrations.gmail import Gmail
+    sent = []
+    monkeypatch.setattr(webapp, "MAIL_SEND", lambda user, pw, msg: sent.append(msg))
+    svc.gmail = Gmail("ypa@example.org", "pw")
     r = a.post("/app/api/pay/free", json={"plan": "premium"}).json()
+    fid = r["free_id"]
     assert r["premium"]["active"] and r["premium"]["free"] and tier(svc, gsvc) == "premium"
+    assert r["mail_sent"] and sent[-1]["To"] == "f@example.org" and fid in sent[-1]["Subject"]
+    assert fid in sent[-1].get_content() and "Kündigen" in sent[-1].get_content()
+    assert a.get("/app/api/me").json()["premium"]["free_id"] == fid
     assert a.get("/app/api/me").json()["limit"]["unlimited"]
-    r = a.post("/app/api/pay/free", json={"plan": "free"}).json()
-    assert not r["premium"]["active"] and tier(svc, gsvc) == "free"
+    # Kündigen nur mit der richtigen Abo-ID
+    assert a.post("/app/api/pay/free", json={"plan": "free", "sub_id": "YPA-XXXX-XXXX"}).status_code == 400
+    r = a.post("/app/api/pay/free", json={"plan": "free", "sub_id": fid.lower()}).json()
+    assert not r["premium"]["active"] and tier(svc, gsvc) == "free" and "Kündigung bestätigt" in sent[-1]["Subject"]
+    # auch über die öffentliche Kündigungsseite
+    fid = a.post("/app/api/pay/free", json={"plan": "premium"}).json()["free_id"]
+    owner.post("/kuendigen", data={"name": "Finn", "email": "f@example.org", "sub": fid, "art": "ordentlich"})
+    assert tier(svc, gsvc) == "free"
     assert a.post("/app/api/pay/free", json={"plan": "free"}).status_code == 400
     assert owner.post("/app/api/pay/free", json={"plan": "premium"}).status_code == 400
     # Admin schaltet es vor dem Start ab

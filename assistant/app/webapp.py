@@ -656,6 +656,13 @@ def open_invites(root: Services) -> list[dict]:
 SAVER_KEY = "guest_saver"  # Gemini-Sparmodus für Nutzerkonten (Standard: an)
 FREE_UPGRADE_KEY = "free_upgrades"  # vor dem Start: Pro/Premium ohne Zahlung freischalten (Standard: an)
 FREE_UNTIL = "2099-12-31"
+FREE_ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+MAIL_SEND = None  # Tests setzen hier eine Ersatzfunktion; sonst Versand über das verbundene Gmail-Postfach
+
+
+def new_free_id() -> str:
+    part = lambda: "".join(secrets.choice(FREE_ID_CHARS) for _ in range(4))  # noqa: E731
+    return f"YPA-{part()}-{part()}"
 BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
 
 
@@ -1534,7 +1541,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             "memories": len(svc.store.memories()),
         }
         email = user["email"]
-        return {"name": user["name"] or "Ich", "since": user["created"], "avatar": os.path.exists(avatar_path(svc)),
+        return {"free_upgrades": bool(root.store.get(FREE_UPGRADE_KEY, True)),
+                "name": user["name"] or "Ich", "since": user["created"], "avatar": os.path.exists(avatar_path(svc)),
                 "email": email, "email_suggest": "" if email or svc.guest else (svc.gmail.user or ""),
                 "has_password": bool(user["pw_hash"]), "pw_changed": user["pw_changed"], "guest": svc.guest,
                 "sessions": sessions, "services": services, "stats": stats}
@@ -2557,17 +2565,57 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 if svc.guest and premium_info(root, folder_of_svc(svc))["trial"] else None,
                 "has_ok_method": svc.guest and any(m.get("ok") for m in methods_of(folder_of_svc(svc)))}
 
+    async def mail_user(uid: int, subject: str, body: str) -> bool:
+        """E-Mail an die Adresse des Nutzerkontos – über das in der App verbundene Postfach des Admins."""
+        rows = root.store.query("SELECT email FROM app_users WHERE id = ?", (uid,))
+        to = (rows[0]["email"] if rows else "") or ""
+        if not to or not root.gmail.configured:
+            return False
+        from email.message import EmailMessage
+        from .agent import _smtp_send
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = root.gmail.user, to, subject
+        msg.set_content(body)
+        try:
+            await asyncio.to_thread(MAIL_SEND or _smtp_send, root.gmail.user, root.gmail.password, msg)
+            return True
+        except Exception:  # noqa: BLE001
+            log.exception("Bestätigungs-Mail konnte nicht gesendet werden")
+            return False
+
+    def free_mail(kind: str, name: str, pkg: str, fid: str) -> tuple[str, str]:
+        base = (root.settings.base_url or "").rstrip("/")
+        when = root.now().strftime("%d.%m.%Y, %H:%M Uhr")
+        if kind == "start":
+            return (f"Bestätigung: YPA {pkg} ist aktiv – Abo-ID {fid}", (
+                f"Hallo {name},\n\ndein Upgrade auf YPA {pkg} ist aktiv (seit {when}).\n\n"
+                f"Deine Abo-ID: {fid}\n\n"
+                "Bitte bewahre diese E-Mail auf: Zum Kündigen brauchst du die Abo-ID.\n"
+                f"Kündigen: in der App unter Einstellungen → {pkg} → „Abo kündigen“"
+                + (f" oder auf {base}/kuendigen" if base else "") + ".\n\n"
+                "Kosten: Vor dem offiziellen Start kostet das Abo nichts, es wird nichts abgebucht. Bevor Bezahlen "
+                "eingeführt wird, fragen wir dich vorher.\n\nViele Grüße\nYPAssistant"))
+        return (f"Kündigung bestätigt: YPA {pkg} – Abo-ID {fid}", (
+            f"Hallo {name},\n\ndein Abo YPA {pkg} (Abo-ID {fid}) ist gekündigt ({when}).\n"
+            "Du nutzt jetzt wieder die kostenlose Version. Es wurde nichts abgebucht.\n\nViele Grüße\nYPAssistant"))
+
+    def user_name(uid: int) -> str:
+        rows = root.store.query("SELECT name FROM app_users WHERE id = ?", (uid,))
+        return ((rows[0]["name"] if rows else "") or "").split(" ")[0] or "du"
+
     @app.post("/app/api/pay/free")
     async def pay_free(request: Request):
-        """Vor dem Start: Pro oder Premium ohne Zahlung freischalten – oder zurück zu Kostenlos (plan=free)."""
+        """Vor dem Start: Pro oder Premium ohne Zahlung freischalten (mit Abo-ID per E-Mail) –
+        oder kündigen (plan=free, nur mit der Abo-ID)."""
         uid, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto braucht kein Upgrade.")
-        if not root.store.get(FREE_UPGRADE_KEY, True):
-            raise HTTPException(403, "Kostenlose Upgrades sind beendet – bitte über die Kasse abonnieren.")
         from .tenants import PREMIUM_KEY, PRO_PLANS, USAGE_KEY, folder_of_svc, premium_info, pro_info
+        data = await request.json()
         folder = folder_of_svc(svc)
-        plan = str((await request.json()).get("plan") or "")
+        plan = str(data.get("plan") or "")
+        if plan != "free" and not root.store.get(FREE_UPGRADE_KEY, True):
+            raise HTTPException(403, "Kostenlose Upgrades sind beendet – bitte über die Kasse abonnieren.")
         if plan not in ("pro", "premium", "free"):
             raise HTTPException(400, "Unbekanntes Paket.")
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
@@ -2577,15 +2625,29 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if e.get("sub_id") and not e.get("cancelled") and not e.get("free_upgrade"):
             raise HTTPException(409, "Du hast schon ein bezahltes Abo.")
         keep = {k: e[k] for k in ("trial_used", "requested") if k in e}
+        pkg_of = lambda en: plan_name(folder, "pro").removeprefix("YPA ") if en.get("plan") == "pro" else "Premium"  # noqa: E731
         if plan == "free":
             if not e.get("free_upgrade"):
                 raise HTTPException(400, "Du hast kein kostenloses Upgrade.")
+            given = re.sub(r"\s+", "", str(data.get("sub_id") or "")).upper()
+            if given != e.get("free_id", ""):
+                raise HTTPException(400, "Die Abo-ID stimmt nicht. Du findest sie in der Bestätigungs-E-Mail.")
             allp[folder] = keep
-        else:
-            allp[folder] = {**keep, "until": FREE_UNTIL, "since": root.now().date().isoformat(), "free_upgrade": True,
-                            **({"plan": "pro"} if plan == "pro" else {})}
+            root.store.set(PREMIUM_KEY, allp)
+            sub, body = free_mail("end", user_name(uid), pkg_of(e), e["free_id"])
+            sent = await mail_user(uid, sub, body)
+            svc.store.note("konto", body)
+            return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "mail_sent": sent}
+        fid = e.get("free_id") if e.get("free_upgrade") and e.get("free_id") else new_free_id()
+        new = {**keep, "until": FREE_UNTIL, "since": root.now().date().isoformat(), "free_upgrade": True, "free_id": fid,
+               **({"plan": "pro"} if plan == "pro" else {})}
+        allp[folder] = new
         root.store.set(PREMIUM_KEY, allp)
-        return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder)}
+        sub, body = free_mail("start", user_name(uid), pkg_of(new), fid)
+        sent = await mail_user(uid, sub, body)
+        svc.store.note("konto", body)
+        return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "free_id": fid,
+                "mail_sent": sent}
 
     @app.post("/app/api/pay/consent")
     async def pay_consent(request: Request):
@@ -3098,7 +3160,7 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
 <form method="post" action="/kuendigen" class="box">
 <p><label>Dein Name<br><input name="name" required maxlength="80" value="{e(v.get('name', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
 <p><label>E-Mail-Adresse deines YPA-Kontos<br><input name="email" type="email" required maxlength="200" value="{e(v.get('email', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
-<p><label>Abo-Nummer (falls zur Hand, beginnt mit „I-“)<br><input name="sub" maxlength="40" value="{e(v.get('sub', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label>Abo-ID bzw. Abo-Nummer (aus der Bestätigungs-E-Mail, beginnt mit „YPA-“ oder „I-“)<br><input name="sub" maxlength="40" value="{e(v.get('sub', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
 <p><b>Art der Kündigung</b><br><label><input type="radio" name="art" value="ordentlich" {sel("ordentlich")}> Ordentlich – zum Ende des bezahlten Monats</label><br>
 <label><input type="radio" name="art" value="außerordentlich" {sel("außerordentlich")}> Außerordentlich (fristlos) – bitte Grund angeben</label></p>
 <p><label>Grund (nur bei außerordentlicher Kündigung)<br><textarea name="grund" maxlength="500" rows="3" style="width:100%;padding:10px;font-size:16px">{e(v.get('grund', ''))}</textarea></label></p>
@@ -3130,7 +3192,17 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
                                 (rec["email"],))
         e = pay_entry(rows[0]["folder"]) if rows else {}
         done = None
-        if rows and e.get("sub_id") and (not rec["sub"] or rec["sub"] == e["sub_id"]):
+        given = re.sub(r"\s+", "", rec["sub"]).upper()
+        if rows and e.get("free_upgrade") and e.get("free_id") and given == e["free_id"]:
+            from .tenants import PREMIUM_KEY
+            allp = root.store.get(PREMIUM_KEY) or {}
+            allp[rows[0]["folder"]] = {k: e[k] for k in ("trial_used", "requested") if k in e}
+            root.store.set(PREMIUM_KEY, allp)
+            rec["status"], done = "gekündigt", {"sub_id": e["free_id"]}
+            sub, body = free_mail("end", user_name(rows[0]["id"]), "Pro" if e.get("plan") == "pro" else "Premium",
+                                  e["free_id"])
+            await mail_user(rows[0]["id"], sub, body)
+        elif rows and e.get("sub_id") and (not rec["sub"] or rec["sub"] == e["sub_id"]):
             if e.get("cancelled"):
                 rec["status"], done = "war schon gekündigt", e
             else:

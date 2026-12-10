@@ -1607,10 +1607,13 @@ async function checkout(box, done, plan = "premium"){
   if (!box) return;
   let c; try { c = await api("/app/api/pay/config"); } catch(e){ box.innerHTML = `<p class="foot">${esc(e.message)}</p>`; return; }
   if (c.free){  // vor dem Start: ohne Zahlung freischalten
-    box.innerHTML = `<div class="tip"><i data-g="🎁"></i> Vor dem offiziellen Start kannst du kostenlos upgraden. Es wird nichts abgebucht – bevor Bezahlen eingeführt wird, fragen wir dich vorher.</div><button type="button" class="btn full pp-btn" data-free>Kostenlos freischalten</button><p class="foot" data-fmsg></p>`;
+    box.innerHTML = `<button type="button" class="btn full pp-btn" data-free>Upgrade durchführen</button><p class="foot" data-fmsg>Du bekommst eine Bestätigung per E-Mail mit deiner Abo-ID. Bewahre sie auf – du brauchst sie zum Kündigen.</p>`;
     const fb = box.querySelector("[data-free]");
     fb.onclick = async () => { fb.disabled = true;
-      try { const r = await post("/app/api/pay/free", {plan}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; refreshHint(); done(r); }
+      try { const r = await post("/app/api/pay/free", {plan}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; refreshHint();
+        alert(`Upgrade durchgeführt ✓\n\nDeine Abo-ID: ${r.free_id}\n\n` + (r.mail_sent ? "Wir haben dir eine Bestätigung per E-Mail geschickt. Bewahre sie auf – du brauchst die Abo-ID zum Kündigen."
+          : "Die Bestätigungs-E-Mail konnte gerade nicht gesendet werden. Bitte notiere dir die Abo-ID oder mach einen Screenshot – du brauchst sie zum Kündigen. Du findest sie auch in den Einstellungen."));
+        done(r); }
       catch(e){ box.querySelector("[data-fmsg]").textContent = e.message; fb.disabled = false; } };
     return; }
   if (!c.ready){
@@ -1926,7 +1929,7 @@ async function renderAccount(){
   h += `<div class="group"><button class="cell" onclick="renameAccount()"><span class="grow">Name</span><span class="val">${esc(a.name)}</span><span class="chev">›</span></button></div>`;
   if (a.guest && myUsage && USAGES[myUsage]) h += `<div class="group"><div class="cell"><span class="grow">Nutzung</span><span class="val">${USAGES[myUsage].name}</span></div></div>
     <p class="foot">Fest mit deinem Konto verknüpft. Premium kannst du jederzeit dazubuchen – dein Modul wird einfach erweitert.</p>`;
-  if (a.guest){ let pm = null; try { pm = await api("/app/api/pay/methods"); } catch(_){}
+  if (a.guest && !a.free_upgrades){ let pm = null; try { pm = await api("/app/api/pay/methods"); } catch(_){}
     const ms = (pm && pm.methods) || [], d = ms.find(x => x.default) || ms[0];
     h += `<div class="group"><button class="cell ic" onclick="payMethods()"><span class="badge b-blue">💳</span><div class="grow">Zahlungsmittel<div class="small muted">${d ? `${esc(d.label)}${ms.length > 1 ? ` + ${ms.length - 1} weitere` : ""}` : "PayPal, Visa oder Mastercard hinterlegen"}</div></div>${d ? pmPill(d) : ""}${hintBtn()}<span class="chev">›</span></button></div>`; }
   h += `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
@@ -2113,16 +2116,17 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     <button type="button" class="btn full pp-btn" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium wieder abonnieren</button>`,
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
-const freeInfo = (nm) => `<div class="tip"><i data-g="🎁"></i> <b>${esc(nm)}</b> ist kostenlos freigeschaltet (Testphase vor dem Start). Es wird nichts abgebucht.</div><button type="button" class="btn full sec" onclick="freeDowngrade(this)">Zurück zu Kostenlos</button>`;
-window.freeDowngrade = async (btn) => { if (!confirm("Zurück zur kostenlosen Version?")) return;
-  try { const r = await post("/app/api/pay/free", {plan: "free"}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro};
-    const sb = btn.closest(".sheet-bg"); if (sb) sb.remove(); toast("Zurück auf Kostenlos ✓"); refreshHint(); start(); }
-  catch(e){ toast(e.message); } };
+const freeInfo = (nm, fid) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.${fid ? ` Abo-ID: <b>${esc(fid)}</b>` : ""}</div><button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();freeCancel('${esc(nm)}')">Abo kündigen</button>`;
+window.freeCancel = (nm) => setTimeout(() => {
+  sheet("Abo kündigen", `<div class="group"><div class="cell"><input class="field2" name="sid" autocapitalize="characters" autocomplete="off" placeholder="Abo-ID, z. B. YPA-AB12-CD34"></div></div>
+    <p class="foot">Gib die Abo-ID aus deiner Bestätigungs-E-Mail ein. Danach nutzt du wieder die kostenlose Version von ${esc(nm)} – du bekommst eine Bestätigung per E-Mail.</p>`,
+    async (bg) => { const r = await post("/app/api/pay/free", {plan: "free", sub_id: bg.querySelector("form").sid.value});
+      myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; toast("Abo gekündigt ✓"); refreshHint(); start(); }, "Jetzt kündigen"); }, 50);
 window.premiumSheet = async () => {
   const P = myPremium || {}, S = mySub, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
   const proOn = myPro && myPro.active, canTrial = !P.active && !P.trial_used && !proOn, paid = P.active && !P.trial;
   let info;
-  if (P.free) info = freeInfo("Premium");
+  if (P.free) info = freeInfo("Premium", P.free_id);
   else if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
   else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
@@ -2144,7 +2148,7 @@ window.proSheet = async () => {
     <div class="prem-price">${PRO_PRICE}<span class="prem-trial">keine Einrichtungsgebühr</span></div>
     <ul class="prem-list">${proItems(R).map(x => `<li>${x}</li>`).join("")}</ul></div>`;
   let info;
-  if (R.active && R.free) info = freeInfo(R.name);
+  if (R.active && R.free) info = freeInfo(R.name, R.free_id);
   else if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
   else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;

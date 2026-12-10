@@ -6,6 +6,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## Vor dem Start (Release)
 - [ ] Zahlungen einrichten: Anbieter empfehlen (PayPal oder besser), dann „Kostenlos upgraden“ im Admin ausschalten.
       Entscheiden, was mit kostenlos freigeschalteten Konten passiert (Hinweis an Nutzer, Frist, Umstieg aufs Abo).
+      Diese Konten haben eine Abo-ID „YPA-XXXX-XXXX“ (per E-Mail verschickt); damit kündigen sie in der App oder auf /kuendigen.
+- [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails raus.
 - [ ] Pro-Modell-Kontingent für Pro und Premium besprechen (Kostenpunkt 6, Schutz vor Verlust pro Nutzer).
 - [ ] Pro-Preis klären: 10 € je Modul oder 8–10 € für alle Module.
 

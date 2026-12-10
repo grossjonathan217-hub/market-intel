@@ -138,7 +138,8 @@ def premium_info(root, folder: str) -> dict:
     active = bool(until) and until >= root.now().date().isoformat()
     return {"active": active, "until": until, "requested": e.get("requested"), "since": None if pro else e.get("since"),
             "trial": bool(e.get("trial")) and active, "trial_used": bool(e.get("trial_used")),
-            "free": bool(e.get("free_upgrade")) and active and not pro}
+            "free": bool(e.get("free_upgrade")) and active and not pro,
+            "free_id": e.get("free_id") if e.get("free_upgrade") and active and not pro else None}
 
 
 def pro_info(root, folder: str) -> dict:
@@ -146,7 +147,8 @@ def pro_info(root, folder: str) -> dict:
     until = e.get("until") if plan_of(e) == "pro" else None
     active = bool(until) and until >= root.now().date().isoformat()
     return {"active": active, "until": until, "cancelled": e.get("cancelled") if active else None,
-            "free": bool(e.get("free_upgrade")) and active}
+            "free": bool(e.get("free_upgrade")) and active,
+            "free_id": e.get("free_id") if e.get("free_upgrade") and active else None}
 
 
 def is_premium(root, svc) -> bool:
