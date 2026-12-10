@@ -515,7 +515,7 @@ body.tier-admin .badge:not(.logo){color:#bae6fd!important;background:radial-grad
 .xadm .xg div{border-radius:14px;padding:9px 6px;text-align:center;background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.16)}
 .xadm .xg b{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:#e0f2fe}.xadm .xg span{font-size:11.5px;color:#94a3b8}
 .xadm .xg .t-pro b{color:#7dd3fc}.xadm .xg .t-prem b{color:#e8c97f}.xadm .xg .t-err b{color:#fca5a5}
-.stats.s6{grid-template-columns:repeat(3,1fr)}.stats.s6 div:nth-child(n+4){border-top:.5px solid var(--line)}
+.stats.s6{grid-template-columns:repeat(3,1fr)}.stats.s6>:nth-child(n+4){border-top:.5px solid var(--line)}.stats button{display:block;width:100%;padding:12px 4px;text-align:center}.stats button:active{background:var(--card2)}
 .pill.tier-pro{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:11px}.pill.tier-free{font-size:11px}
 .badge.upd-busy{overflow:hidden}.upd-spin{width:16px;height:16px;border-radius:50%;border:2.4px solid currentColor;border-right-color:transparent;animation:updrot .8s linear infinite;display:block}
 @keyframes updrot{to{transform:rotate(360deg)}}
@@ -2001,6 +2001,22 @@ window.updateSetupHelp = () => sheet("Updates einrichten", `<p class="small">Ein
   <div class="msg" style="max-width:100%"><code>ssh -o StrictHostKeyChecking=accept-new -i ssh.key ubuntu@${esc(location.hostname)} "cd ~/market-intel/assistant && git pull && ./deploy/einrichten.sh autoupdate"</code></div>
   <p class="foot">Der Update-Zeitplan auf dem Server fehlt noch. Einmal einrichten – danach startet „Update“ hier per Knopfdruck.</p>`, async () => {}, "Fertig");
 
+/* Konten-Listen der Admin-Seite: unten nur Konten über Einladungscode, oben jede Kennzahl antippbar */
+const admTier = (u) => u.premium && u.premium.active ? "premium" : u.pro && u.pro.active ? "pro" : "free";
+const admInvited = (u) => /^Einladung/.test(u.via || "");
+const admUserRow = (u) => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?` <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">${u.premium.trial?"Premium-Test":"Premium"}</span>`:u.pro&&u.pro.active?` <span class="pill tier-pro">Pro</span>`:` <span class="pill tier-free">Kostenlos</span>`}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`;
+window.admList = (kind) => { const a = window._adm; if (!a) return;
+  if (kind === "invites"){
+    sheet(`Offene Einladungen (${a.invites.length})`, a.invites.length ? `<div class="group">${a.invites.map(i => `<div class="cell"><div class="grow">${esc(i.note || "Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires, {day:"numeric", month:"short"}))}</div></div></div>`).join("")}</div>`
+      : `<div class="group"><div class="cell muted">Keine offenen Einladungen.</div></div>`, async () => {}, "Fertig");
+    return; }
+  const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const [title, list] = {all: ["Alle Konten", a.users], active: ["Aktiv in den letzten 7 Tagen", a.users.filter(u => (u.last_seen || "") >= week)],
+    free: ["Kostenlose Konten", a.users.filter(u => admTier(u) === "free")], pro: ["Pro-Konten", a.users.filter(u => admTier(u) === "pro")],
+    premium: ["Premium-Konten", a.users.filter(u => admTier(u) === "premium")]}[kind] || ["Konten", []];
+  sheet(`${title} (${list.length})`, `<div class="group">${list.length ? list.map(u => admUserRow(u).replace('onclick="adminUser(', 'onclick="this.closest(\'.sheet-bg\').remove();adminUser(')).join("")
+    : `<div class="cell muted">Keine Konten.</div>`}</div><p class="foot">Antippen öffnet das Konto.</p>`, async () => {}, "Fertig");
+};
 async function renderAdmin(){
   const el = $("#admin");
   let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Einstellungen</button><div class="card muted">${esc(e.message)}</div>`; return; }
@@ -2010,8 +2026,8 @@ async function renderAdmin(){
   window._upd = upd;
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
-    <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 Tage)</span></div><div><b>${a.invites.length}</b><span>offene Einladungen</span></div>
-      <div><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></div><div><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></div><div><b>${(a.tiers||{}).premium||0}</b><span>Premium</span></div></div></div>`;
+    <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
+      <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('pro')"><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></button><button onclick="admList('premium')"><b>${(a.tiers||{}).premium||0}</b><span>Premium</span></button></div></div>`;
   admCache = {t: Date.now(), a};
   const pend = a.pending || [];
   if (pend.length) h += pendBar(pend.length);
@@ -2034,10 +2050,11 @@ async function renderAdmin(){
     <button class="cell ic" onclick="shareLink('${esc(a.links.user)}','Your Personal Assistant – so installierst du die App:')"><span class="badge b-blue">📲</span><div class="grow">App-Link<div class="small muted">Eine App für alle – du meldest dich oben links als Admin an</div></div><span class="val small">Teilen</span></button>
 </div>
     <p class="foot">${a.open_signup ? "Registrierung ist offen – jeder mit dem Link kann ein Konto erstellen." : "Jeder mit dem Nutzer-Link kann sich anmelden – du bestätigst unter „Anfragen“. Mit Einladungscode geht es sofort."}</p>`;
-  h += `<div class="sec">Konten (${a.count})</div><div class="group">`;
-  h += a.users.length ? a.users.map(u => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?` <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">${u.premium.trial?"Premium-Test":"Premium"}</span>`:u.pro&&u.pro.active?` <span class="pill tier-pro">Pro</span>`:` <span class="pill tier-free">Kostenlos</span>`}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`).join("")
-    : `<div class="cell muted">Noch keine weiteren Konten.</div>`;
-  h += `</div><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
+  const invited = a.users.filter(admInvited);
+  h += `<div class="sec">Über Einladungscode (${invited.length})</div><div class="group">`;
+  h += invited.length ? invited.map(admUserRow).join("")
+    : `<div class="cell muted">Noch niemand ist über einen Einladungscode beigetreten.</div>`;
+  h += `</div><p class="foot">Alle Konten siehst du oben – einfach auf „Konten“, „Pro“ usw. tippen.</p><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
   el.innerHTML = h;
 }
