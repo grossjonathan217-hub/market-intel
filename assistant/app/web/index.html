@@ -2117,6 +2117,9 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
 const freeInfo = (nm, fid) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.${fid ? ` Abo-ID: <b>${esc(fid)}</b>` : ""}</div><button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();freeCancel('${esc(nm)}')">Abo kündigen</button>`;
+window.copyAboId = async (id) => {
+  try { await navigator.clipboard.writeText(id); toast("Abo-ID kopiert ✓"); }
+  catch(_){ prompt("Abo-ID zum Kopieren:", id); } };
 window.freeCancel = (nm) => setTimeout(() => {
   sheet("Abo kündigen", `<div class="group"><div class="cell"><input class="field2" name="sid" autocapitalize="characters" autocomplete="off" placeholder="Abo-ID, z. B. YPA-AB12-CD34"></div></div>
     <p class="foot">Gib die Abo-ID aus deiner Bestätigungs-E-Mail ein. Danach nutzt du wieder die kostenlose Version von ${esc(nm)} – du bekommst eine Bestätigung per E-Mail.</p>`,
@@ -2437,14 +2440,21 @@ async function renderMore(){
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
-    if (P.active) h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.trial?"Premium-Test läuft":"Premium aktiv"}</b><div class="small muted">${P.trial?`Noch bis ${dl(P.until)} kostenlos · danach ${PREMIUM_PRICE}`:`Gültig bis ${dl(P.until)} · kein Tageslimit`}</div></div><span class="chev">›</span></button></div>`;
+    if (P.active) h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.trial?"Premium-Test läuft":"Premium aktiv"}</b><div class="small muted">${P.trial?`Noch bis ${dl(P.until)} kostenlos · danach ${PREMIUM_PRICE}`:`${P.free ? "Aktiv ohne Ablaufdatum" : `Gültig bis ${dl(P.until)}`} · kein Tageslimit`}</div></div><span class="chev">›</span></button></div>`;
     else h += `<div class="group promo-group" style="margin-top:22px">${(() => { const R = me.pro || {};
         // Kompakte Banner statt großer Karten: erst Pro (falls es für das Modul eins gibt), dann Premium
         const pro = !R.active && R.available ? `<button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button>` : "";
         return pro + `<button class="cell ic promo-b prem-b" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium</b><div class="small muted">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Alles drin, kein Tageslimit":"Alles drin · 7 Tage gratis testen"}</div></div><span class="promo-price">${PREMIUM_PRICE}</span><span class="chev">›</span></button>`; })()}</div>`; }
   if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {}; applyTier();
-    if (R.active) h += `<div class="group" style="margin-top:12px"><button class="cell ic prem-bar pro-bar" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)} aktiv</b><div class="small muted">Gültig bis ${esc(dateDE(R.until,{day:"numeric",month:"long"}))} · kein Tageslimit</div></div><span class="chev">›</span></button></div>`;
+    if (R.active) h += `<div class="group" style="margin-top:12px"><button class="cell ic prem-bar pro-bar" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)} aktiv</b><div class="small muted">${R.free ? "Aktiv ohne Ablaufdatum" : `Gültig bis ${esc(dateDE(R.until,{day:"numeric",month:"long"}))}`} · kein Tageslimit</div></div><span class="chev">›</span></button></div>`;
     else if (R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
+  if (isGuest){ const R = me.pro || {}, P = me.premium || {}, S = me.sub || {};  // Aktuelles Abonnement (nur Pro/Premium)
+    const onPrem = P.active && !P.trial, onPro = !onPrem && R.active;
+    const aid = onPrem ? (P.free_id || S.number) : onPro ? (R.free_id || S.number) : null;
+    if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
+      <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">Paket</span><span class="val">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span></div>
+      ${aid ? `<button class="cell ic" onclick="copyAboId('${esc(aid)}')"><span class="badge b-gray">🆔</span><div class="grow">Abo-ID<div class="small muted" style="font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(aid)}</div></div><span class="val" style="color:var(--accent)">Kopieren</span></button>` : ""}</div>
+      <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.</p>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
