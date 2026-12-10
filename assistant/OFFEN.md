@@ -26,6 +26,14 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Pitch üben (90–120 Sekunden, einmal aufnehmen).
 - [ ] Ab Februar 2027 wöchentlich nach der Ausschreibung schauen; Frist und Unterlagen eintragen.
 
+## Urheber-Nachweis (Sicherung vom 10.12.2026 liegt auf USB-Stick 1)
+- [ ] Am 11.12. den Zeitstempel prüfen: auf opentimestamps.org erst SHA256SUMS.txt.ots, dann SHA256SUMS.txt hineinziehen;
+      neue .ots-Datei ggf. auf die Sticks kopieren.
+- [ ] Zweiten USB-Stick mit denselben 6 Dateien als Reserve anlegen.
+- [ ] Notar: Deckblatt drucken, unterschreiben, mit Stick in verschlossenem Umschlag hinterlegen (mit Elternteil).
+- [ ] Marke „YPAssistant“ beim DPMA anmelden (vorher im DPMAregister nach ähnlichen Namen suchen; Klassen 9, 42).
+- [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
+
 ## Spenden und Werbung
 - [ ] GoFundMe-Ziel: 5.000 € lassen (500 € als Rücklage erklären) oder auf 4.500 € senken; Werbebilder ggf. anpassen.
 - [ ] Danach der Reihe nach: Jugend gründet → Rotary/Lions/Sparkasse → Poster mit QR-Code zur GoFundMe-Seite
