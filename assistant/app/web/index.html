@@ -2454,8 +2454,7 @@ async function renderMore(){
     const onPrem = P.active && !P.trial, onPro = !onPrem && R.active;
     const aid = onPrem ? (P.free_id || S.number) : onPro ? (R.free_id || S.number) : null;
     if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
-      <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">Paket</span><span class="val">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span></div>
-      <div class="cell ic"><span class="badge b-green">✓</span><span class="grow">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
+      <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
       ${aid ? `<button class="cell ic" onclick="aboInfo('${esc(aid)}')"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
