@@ -147,6 +147,7 @@ def pro_info(root, folder: str) -> dict:
     until = e.get("until") if plan_of(e) == "pro" else None
     active = bool(until) and until >= root.now().date().isoformat()
     return {"active": active, "until": until, "cancelled": e.get("cancelled") if active else None,
+            "since": e.get("since") if active else None,
             "free": bool(e.get("free_upgrade")) and active,
             "free_id": e.get("free_id") if e.get("free_upgrade") and active else None}
 

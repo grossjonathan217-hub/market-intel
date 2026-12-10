@@ -2116,9 +2116,22 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     <button type="button" class="btn full pp-btn" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium wieder abonnieren</button>`,
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
-const freeInfo = (nm, fid) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.${fid ? ` Abo-ID: <b>${esc(fid)}</b>` : ""}</div><button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();freeCancel('${esc(nm)}')">Abo kündigen</button>`;
-window.aboInfo = (id) => sheet("Infos zum Abo", `<div class="group"><button type="button" class="cell ic" onclick="copyAboId('${esc(id)}')"><span class="badge b-gray">🆔</span><div class="grow">Abo-ID<div class="small muted" style="font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(id)}</div></div><span class="val" style="color:var(--accent)">Kopieren</span></button></div>
-  <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.</p>`, async () => {}, "Fertig");
+const freeInfo = (nm) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.</div><p class="foot">Abo-ID, Abbuchungen und Kündigen: Einstellungen → Aktuelles Abonnement → Infos zum Abo.</p>`;
+window.aboInfo = () => { const A = window._abo; if (!A) return;
+  const dl = (d) => d ? esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"})) : "–";
+  const row = (ic, t, v) => `<div class="cell ic"><span class="badge b-gray">${ic}</span><span class="grow">${t}</span><span class="val">${v}</span></div>`;
+  sheet("Infos zum Abo", `<div class="group"><button type="button" class="cell ic" onclick="copyAboId('${esc(A.id)}')"><span class="badge b-gray">🆔</span><div class="grow">Abo-ID<div class="small muted" style="font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(A.id)}</div></div><span class="val" style="color:var(--accent)">Kopieren</span></button>
+      ${row("📅", "Aktiv seit", dl(A.since))}
+      ${row("💶", "Preis", A.free ? "0 € <span class=\"small muted\">(Testphase vor dem Start)</span>" : esc(A.price))}
+      ${row("🔁", "Nächste Abbuchung", A.free ? "Keine" : A.cancelled ? "Keine (gekündigt)" : dl(A.next))}</div>
+    <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.${A.free ? " Vor dem Start wird nichts abgebucht; bevor Bezahlen eingeführt wird, fragen wir dich vorher." : ""}</p>
+    <div class="group">${A.free ? `<button type="button" class="cell ic" data-resend><span class="badge b-blue">✉️</span><span class="grow" style="color:var(--accent)">Bestätigungs-E-Mail erneut senden</span></button>` : ""}
+      ${A.cancelled ? "" : `<button type="button" class="cell ic" onclick="this.closest('.sheet-bg').remove();${A.free ? `freeCancel('${esc(A.name)}')` : "cancelSub()"}"><span class="badge b-red">✕</span><span class="grow" style="color:var(--bad)">Abo kündigen</span></button>`}</div>`, async () => {}, "Fertig");
+  const rb = [...document.querySelectorAll(".sheet-bg")].pop().querySelector("[data-resend]");
+  if (rb) rb.onclick = async () => { rb.disabled = true;
+    try { const r = await post("/app/api/pay/free/resend", {}); toast(r.mail_sent ? "E-Mail gesendet ✓" : "E-Mail konnte gerade nicht gesendet werden"); }
+    catch(e){ toast(e.message); } finally { setTimeout(() => rb.disabled = false, 3000); } };
+};
 window.copyAboId = async (id) => {
   try { await navigator.clipboard.writeText(id); toast("Abo-ID kopiert ✓"); }
   catch(_){ prompt("Abo-ID zum Kopieren:", id); } };
@@ -2131,9 +2144,9 @@ window.premiumSheet = async () => {
   const P = myPremium || {}, S = mySub, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
   const proOn = myPro && myPro.active, canTrial = !P.active && !P.trial_used && !proOn, paid = P.active && !P.trial;
   let info;
-  if (P.free) info = freeInfo("Premium", P.free_id);
+  if (P.free) info = freeInfo("Premium");
   else if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
+  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Einstellungen → Aktuelles Abonnement → Infos zum Abo.</p>`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
   else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (20 €), danach 20 € im Monat.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
   else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
@@ -2153,9 +2166,9 @@ window.proSheet = async () => {
     <div class="prem-price">${PRO_PRICE}<span class="prem-trial">keine Einrichtungsgebühr</span></div>
     <ul class="prem-list">${proItems(R).map(x => `<li>${x}</li>`).join("")}</ul></div>`;
   let info;
-  if (R.active && R.free) info = freeInfo(R.name, R.free_id);
+  if (R.active && R.free) info = freeInfo(R.name);
   else if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
+  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Einstellungen → Aktuelles Abonnement → Infos zum Abo.</p><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;
   else info = `<div data-checkout></div>`;
   sheet(esc(R.name), `${card}${info}<a class="pay-link" href="/agb" target="_blank">AGB</a>`, async () => {}, "Fertig");
@@ -2453,9 +2466,12 @@ async function renderMore(){
   if (isGuest){ const R = me.pro || {}, P = me.premium || {}, S = me.sub || {};  // Aktuelles Abonnement (nur Pro/Premium)
     const onPrem = P.active && !P.trial, onPro = !onPrem && R.active;
     const aid = onPrem ? (P.free_id || S.number) : onPro ? (R.free_id || S.number) : null;
+    window._abo = (onPrem || onPro) ? {id: aid, name: onPrem ? "Premium" : (R.name || "Pro"), free: onPrem ? !!P.free : !!R.free,
+      since: onPrem ? P.since : R.since, price: onPrem ? PREMIUM_PRICE : PRO_PRICE, paidSub: !!S.number && !(onPrem ? P.free : R.free),
+      next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
     if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
       <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
-      ${aid ? `<button class="cell ic" onclick="aboInfo('${esc(aid)}')"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
+      ${aid ? `<button class="cell ic" onclick="aboInfo()"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>

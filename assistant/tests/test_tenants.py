@@ -855,6 +855,10 @@ def test_free_upgrade_before_launch(svc, settings, monkeypatch):
     assert fid in sent[-1].get_content() and "Kündigen" in sent[-1].get_content()
     assert a.get("/app/api/me").json()["premium"]["free_id"] == fid
     assert a.get("/app/api/me").json()["limit"]["unlimited"]
+    # Bestätigung nochmal schicken (mit Sperre gegen Dauerklicken)
+    assert a.post("/app/api/pay/free/resend", json={}).json()["mail_sent"] and fid in sent[-1]["Subject"]
+    assert a.post("/app/api/pay/free/resend", json={}).status_code == 429
+    assert a.get("/app/api/me").json()["premium"]["since"] == svc.now().date().isoformat()
     # Kündigen nur mit der richtigen Abo-ID
     assert a.post("/app/api/pay/free", json={"plan": "free", "sub_id": "YPA-XXXX-XXXX"}).status_code == 400
     r = a.post("/app/api/pay/free", json={"plan": "free", "sub_id": fid.lower()}).json()

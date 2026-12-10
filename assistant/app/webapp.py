@@ -2649,6 +2649,23 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "free_id": fid,
                 "mail_sent": sent}
 
+    @app.post("/app/api/pay/free/resend")
+    async def pay_free_resend(request: Request):
+        """Bestätigungs-E-Mail mit der Abo-ID nochmal schicken (höchstens alle 2 Minuten)."""
+        uid, svc, _ = ctx(request)
+        from .tenants import folder_of_svc
+        folder = folder_of_svc(svc) if svc.guest else None
+        e = pay_entry(folder) if folder else {}
+        if not (e.get("free_upgrade") and e.get("free_id")):
+            raise HTTPException(404, "Du hast kein Abo mit Abo-ID.")
+        last = svc.store.get("free_mail_resent") or 0
+        if root.now().timestamp() - last < 120:
+            raise HTTPException(429, "Bitte warte kurz – die E-Mail wurde gerade erst geschickt.")
+        svc.store.set("free_mail_resent", root.now().timestamp())
+        pkg = plan_name(folder, "pro").removeprefix("YPA ") if e.get("plan") == "pro" else "Premium"
+        sub, body = free_mail("start", user_name(uid), pkg, e["free_id"])
+        return {"ok": True, "mail_sent": await mail_user(uid, sub, body)}
+
     @app.post("/app/api/pay/consent")
     async def pay_consent(request: Request):
         """Zustimmungen VOR der Zahlung festhalten (Zeitpunkt + genauer Wortlaut) – Nachweis für den Fall eines Streits."""
