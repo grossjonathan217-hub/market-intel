@@ -2117,6 +2117,8 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
 const freeInfo = (nm, fid) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.${fid ? ` Abo-ID: <b>${esc(fid)}</b>` : ""}</div><button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();freeCancel('${esc(nm)}')">Abo kündigen</button>`;
+window.aboInfo = (id) => sheet("Infos zum Abo", `<div class="group"><button type="button" class="cell ic" onclick="copyAboId('${esc(id)}')"><span class="badge b-gray">🆔</span><div class="grow">Abo-ID<div class="small muted" style="font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(id)}</div></div><span class="val" style="color:var(--accent)">Kopieren</span></button></div>
+  <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.</p>`, async () => {}, "Fertig");
 window.copyAboId = async (id) => {
   try { await navigator.clipboard.writeText(id); toast("Abo-ID kopiert ✓"); }
   catch(_){ prompt("Abo-ID zum Kopieren:", id); } };
@@ -2453,8 +2455,8 @@ async function renderMore(){
     const aid = onPrem ? (P.free_id || S.number) : onPro ? (R.free_id || S.number) : null;
     if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
       <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">Paket</span><span class="val">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span></div>
-      ${aid ? `<button class="cell ic" onclick="copyAboId('${esc(aid)}')"><span class="badge b-gray">🆔</span><div class="grow">Abo-ID<div class="small muted" style="font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(aid)}</div></div><span class="val" style="color:var(--accent)">Kopieren</span></button>` : ""}</div>
-      <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.</p>`; }
+      <div class="cell ic"><span class="badge b-green">✓</span><span class="grow">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
+      ${aid ? `<button class="cell ic" onclick="aboInfo('${esc(aid)}')"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
