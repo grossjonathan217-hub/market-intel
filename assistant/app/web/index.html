@@ -2122,7 +2122,7 @@ window.aboInfo = () => { const A = window._abo; if (!A) return;
   const row = (ic, t, v) => `<div class="cell ic"><span class="badge b-gray">${ic}</span><span class="grow">${t}</span><span class="val">${v}</span></div>`;
   sheet("Infos zum Abo", `<div class="group"><button type="button" class="cell ic" onclick="copyAboId('${esc(A.id)}')"><span class="badge b-gray">🆔</span><div class="grow">Abo-ID<div class="small muted" style="font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(A.id)}</div></div><span class="val" style="color:var(--accent)">Kopieren</span></button>
       ${row("📅", "Aktiv seit", dl(A.since))}
-      ${row("💶", "Preis", A.free ? "0 € <span class=\"small muted\">(Testphase vor dem Start)</span>" : esc(A.price))}
+      ${row("💶", "Preis", A.free ? "0 €" : esc(A.price))}
       ${row("🔁", "Nächste Abbuchung", A.free ? "Keine" : A.cancelled ? "Keine (gekündigt)" : dl(A.next))}</div>
     <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.${A.free ? " Vor dem Start wird nichts abgebucht; bevor Bezahlen eingeführt wird, fragen wir dich vorher." : ""}</p>
     <div class="group">${A.free ? `<button type="button" class="cell ic" data-resend><span class="badge b-blue">✉️</span><span class="grow" style="color:var(--accent)">Bestätigungs-E-Mail erneut senden</span></button>` : ""}
