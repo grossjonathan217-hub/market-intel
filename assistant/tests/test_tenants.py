@@ -834,3 +834,23 @@ async def test_ai_loads_missing_tool_group(svc):
     out = await g._gemini_chat([], "Apple?", None, "sys", "model", [])
     assert out.startswith("Apple") and misses == ["boerse"] and tools.ran == ["get_stock_quote"]
     assert "get_stock_quote" not in sent[0] and "get_stock_quote" in sent[1]
+
+
+def test_free_upgrade_before_launch(svc, settings):
+    from app.tenants import tier
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "f@example.org", "Finn")
+    me = a.get("/app/api/me").json()
+    gsvc, _ = svc.tenants.get(me["user_id"])
+    assert a.get("/app/api/pay/config").json()["free"] and owner.get("/app/api/admin").json()["free_upgrades"]
+    r = a.post("/app/api/pay/free", json={"plan": "premium"}).json()
+    assert r["premium"]["active"] and r["premium"]["free"] and tier(svc, gsvc) == "premium"
+    assert a.get("/app/api/me").json()["limit"]["unlimited"]
+    r = a.post("/app/api/pay/free", json={"plan": "free"}).json()
+    assert not r["premium"]["active"] and tier(svc, gsvc) == "free"
+    assert a.post("/app/api/pay/free", json={"plan": "free"}).status_code == 400
+    assert owner.post("/app/api/pay/free", json={"plan": "premium"}).status_code == 400
+    # Admin schaltet es vor dem Start ab
+    assert owner.post("/app/api/admin/settings", json={"free_upgrades": False}).json()["ok"]
+    assert not a.get("/app/api/pay/config").json()["free"]
+    assert a.post("/app/api/pay/free", json={"plan": "premium"}).status_code == 403

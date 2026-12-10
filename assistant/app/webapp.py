@@ -654,6 +654,8 @@ def open_invites(root: Services) -> list[dict]:
 
 
 SAVER_KEY = "guest_saver"  # Gemini-Sparmodus für Nutzerkonten (Standard: an)
+FREE_UPGRADE_KEY = "free_upgrades"  # vor dem Start: Pro/Premium ohne Zahlung freischalten (Standard: an)
+FREE_UNTIL = "2099-12-31"
 BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
 
 
@@ -1231,6 +1233,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "premium_requests": premium_requests,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
                 "saver": bool(root.store.get(SAVER_KEY, True)),
+                "free_upgrades": bool(root.store.get(FREE_UPGRADE_KEY, True)),
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
                                  or [{"n": 0}])[0]["n"],
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
@@ -1446,6 +1449,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             root.store.set("guest_soft_limit", n)
         if "saver" in data:
             root.store.set(SAVER_KEY, bool(data["saver"]))
+        if "free_upgrades" in data:
+            root.store.set(FREE_UPGRADE_KEY, bool(data["free_upgrades"]))
         if "templates" in data and isinstance(data["templates"], dict):
             tpl = {}
             for k in ("wecker", "screen", "siri"):
@@ -2542,7 +2547,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         e = pay_entry(folder_of_svc(svc)) if svc.guest else {}
         pub = paypal.public(root)
         ok = pub["ready"] and legal.complete(root)
-        return {"ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
+        return {"free": bool(root.store.get(FREE_UPGRADE_KEY, True)), "ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
                 "mode": pub["mode"], "monthly": paypal.MONTHLY, "pro_monthly": paypal.PRO_MONTHLY,
                 "pro_name": plan_name(svc, "pro") if svc.guest else "",
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
@@ -2551,6 +2556,36 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "trial_until": (premium_info(root, folder_of_svc(svc)) if svc.guest else {}).get("until")
                 if svc.guest and premium_info(root, folder_of_svc(svc))["trial"] else None,
                 "has_ok_method": svc.guest and any(m.get("ok") for m in methods_of(folder_of_svc(svc)))}
+
+    @app.post("/app/api/pay/free")
+    async def pay_free(request: Request):
+        """Vor dem Start: Pro oder Premium ohne Zahlung freischalten – oder zurück zu Kostenlos (plan=free)."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto braucht kein Upgrade.")
+        if not root.store.get(FREE_UPGRADE_KEY, True):
+            raise HTTPException(403, "Kostenlose Upgrades sind beendet – bitte über die Kasse abonnieren.")
+        from .tenants import PREMIUM_KEY, PRO_PLANS, USAGE_KEY, folder_of_svc, premium_info, pro_info
+        folder = folder_of_svc(svc)
+        plan = str((await request.json()).get("plan") or "")
+        if plan not in ("pro", "premium", "free"):
+            raise HTTPException(400, "Unbekanntes Paket.")
+        if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
+            raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
+        allp = root.store.get(PREMIUM_KEY) or {}
+        e = allp.get(folder) or {}
+        if e.get("sub_id") and not e.get("cancelled") and not e.get("free_upgrade"):
+            raise HTTPException(409, "Du hast schon ein bezahltes Abo.")
+        keep = {k: e[k] for k in ("trial_used", "requested") if k in e}
+        if plan == "free":
+            if not e.get("free_upgrade"):
+                raise HTTPException(400, "Du hast kein kostenloses Upgrade.")
+            allp[folder] = keep
+        else:
+            allp[folder] = {**keep, "until": FREE_UNTIL, "since": root.now().date().isoformat(), "free_upgrade": True,
+                            **({"plan": "pro"} if plan == "pro" else {})}
+        root.store.set(PREMIUM_KEY, allp)
+        return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder)}
 
     @app.post("/app/api/pay/consent")
     async def pay_consent(request: Request):

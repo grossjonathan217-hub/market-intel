@@ -1,0 +1,35 @@
+# Was ist noch zu tun
+
+Kurze Liste der offenen Punkte. Wenn gefragt wird „Was ist noch zu tun?“: diese Liste nennen.
+Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwörter oder Server-Adressen hier eintragen.
+
+## Vor dem Start (Release)
+- [ ] Zahlungen einrichten: Anbieter empfehlen (PayPal oder besser), dann „Kostenlos upgraden“ im Admin ausschalten.
+      Entscheiden, was mit kostenlos freigeschalteten Konten passiert (Hinweis an Nutzer, Frist, Umstieg aufs Abo).
+- [ ] Pro-Modell-Kontingent für Pro und Premium besprechen (Kostenpunkt 6, Schutz vor Verlust pro Nutzer).
+- [ ] Pro-Preis klären: 10 € je Modul oder 8–10 € für alle Module.
+
+## KI-Kosten
+- [ ] Nach dem Update: Admin → „Werkzeug-Auswahl“ prüfen; oft nachgeforderte Gruppen melden → Schlagwörter verbessern.
+- [ ] Echte Gemini-Abrechnung mit den Schätzungen im Businessplan vergleichen (Kosten pro Nachricht, Caching-Rabatt).
+- [ ] Optional: Anweisungen kürzen und je Modul laden (Kostenpunkt 3).
+- Abgelehnt: Schlagwort-Abkürzungen ohne KI (Kostenpunkt 4).
+
+## Fehler / Prüfen
+- [ ] „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
+- [ ] Test `test_free_slots` (tests/test_agent.py) schlägt fehl – auch schon vor den letzten Änderungen.
+
+## Startup Teens (Dokument „YPA – Startup Teens Vorbereitung“)
+- [ ] Offene Fragen im Businessplan füllen: aktuelle Nutzerzahl, Quellen-Links einmal öffnen und Werte prüfen.
+- [ ] Pitch üben (90–120 Sekunden, einmal aufnehmen).
+- [ ] Ab Februar 2027 wöchentlich nach der Ausschreibung schauen; Frist und Unterlagen eintragen.
+
+## Spenden und Werbung
+- [ ] GoFundMe-Ziel: 5.000 € lassen (500 € als Rücklage erklären) oder auf 4.500 € senken; Werbebilder ggf. anpassen.
+- [ ] Danach der Reihe nach: Jugend gründet → Rotary/Lions/Sparkasse → Poster mit QR-Code zur GoFundMe-Seite
+      (soll erklären, warum spenden, und stark dazu anregen; kein PayPal).
+
+## Optional
+- [ ] GitHub-Repository privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen).
+- [ ] „Unterstützen“-Knopf in der App.
+- [ ] Ältere Punkte: PayPal-„#weiter“-Ablauf, Speicher von db-rest prüfen, bezahlte Gemini-Stufe.

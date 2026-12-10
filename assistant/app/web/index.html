@@ -1606,6 +1606,13 @@ function loadPayPal(cid){
 async function checkout(box, done, plan = "premium"){
   if (!box) return;
   let c; try { c = await api("/app/api/pay/config"); } catch(e){ box.innerHTML = `<p class="foot">${esc(e.message)}</p>`; return; }
+  if (c.free){  // vor dem Start: ohne Zahlung freischalten
+    box.innerHTML = `<div class="tip"><i data-g="🎁"></i> Vor dem offiziellen Start kannst du kostenlos upgraden. Es wird nichts abgebucht – bevor Bezahlen eingeführt wird, fragen wir dich vorher.</div><button type="button" class="btn full pp-btn" data-free>Kostenlos freischalten</button><p class="foot" data-fmsg></p>`;
+    const fb = box.querySelector("[data-free]");
+    fb.onclick = async () => { fb.disabled = true;
+      try { const r = await post("/app/api/pay/free", {plan}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; refreshHint(); done(r); }
+      catch(e){ box.querySelector("[data-fmsg]").textContent = e.message; fb.disabled = false; } };
+    return; }
   if (!c.ready){
     box.innerHTML = `<div class="tip"><i data-g="⏳"></i> Die Online-Bezahlung wird gerade eingerichtet. Fordere die Zahlungsinfos an – du bekommst sie direkt.</div><button type="button" class="btn full" data-req>${myPremium&&myPremium.requested?"Angefragt ✓":"Zahlungsinfos anfordern"}</button>`;
     const rq = box.querySelector("[data-req]"); if (myPremium && myPremium.requested) rq.disabled = true;
@@ -2076,6 +2083,7 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminToolStats()"><span class="badge b-indigo">🧰</span><div class="grow">Werkzeug-Auswahl<div class="small muted">Wie oft die KI fehlende Werkzeuge nachholen musste</div></div><span class="val">${(() => { const t = a.tool_stats||{}, m = Object.values(t.misses||{}).reduce((x,y)=>x+y,0); return t.routed ? Math.round(m / t.routed * 100) + " %" : "–"; })()}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminFree()"><span class="badge b-orange">🎁</span><div class="grow">Kostenlos upgraden<div class="small muted">Vor dem Start: Pro und Premium ohne Zahlung</div></div><span class="val">${a.free_upgrades ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Nutzerkonten verbrauchen weniger von deinem Gemini-Kontingent</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
@@ -2105,11 +2113,17 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     <button type="button" class="btn full pp-btn" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium wieder abonnieren</button>`,
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
+const freeInfo = (nm) => `<div class="tip"><i data-g="🎁"></i> <b>${esc(nm)}</b> ist kostenlos freigeschaltet (Testphase vor dem Start). Es wird nichts abgebucht.</div><button type="button" class="btn full sec" onclick="freeDowngrade(this)">Zurück zu Kostenlos</button>`;
+window.freeDowngrade = async (btn) => { if (!confirm("Zurück zur kostenlosen Version?")) return;
+  try { const r = await post("/app/api/pay/free", {plan: "free"}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro};
+    const sb = btn.closest(".sheet-bg"); if (sb) sb.remove(); toast("Zurück auf Kostenlos ✓"); refreshHint(); start(); }
+  catch(e){ toast(e.message); } };
 window.premiumSheet = async () => {
   const P = myPremium || {}, S = mySub, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
   const proOn = myPro && myPro.active, canTrial = !P.active && !P.trial_used && !proOn, paid = P.active && !P.trial;
   let info;
-  if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
+  if (P.free) info = freeInfo("Premium");
+  else if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
   else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
   else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (20 €), danach 20 € im Monat.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
@@ -2130,7 +2144,8 @@ window.proSheet = async () => {
     <div class="prem-price">${PRO_PRICE}<span class="prem-trial">keine Einrichtungsgebühr</span></div>
     <ul class="prem-list">${proItems(R).map(x => `<li>${x}</li>`).join("")}</ul></div>`;
   let info;
-  if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
+  if (R.active && R.free) info = freeInfo(R.name);
+  else if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
   else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;
   else info = `<div data-checkout></div>`;
@@ -2330,6 +2345,11 @@ window.adminToolStats = () => { const t = window._adm.tool_stats || {}, m = Obje
   sheet("Werkzeug-Auswahl", `<p class="foot">Damit die KI günstiger ist, bekommen Nutzerkonten nur die passenden Werkzeuge. Fehlt eins, holt die KI die Gruppe selbst nach – das dauert kurz länger. Häufige Gruppen hier bitte melden, dann wird die Auswahl verbessert.</p>
     <div class="group"><div class="cell"><span class="grow">Nachrichten mit Auswahl</span><span class="val">${t.routed||0}</span></div><div class="cell"><span class="grow">Nachforderungen</span><span class="val">${total}${t.routed ? ` (${Math.round(total/t.routed*100)} %)` : ""}</span></div></div>
     ${m.length ? `<div class="sec">Nachgeforderte Gruppen</div><div class="group">${m.map(([g,n])=>`<div class="cell"><span class="grow">${esc(g)}</span><span class="val">${n}</span></div>`).join("")}</div>` : ""}`, async () => {}, "Fertig");
+};
+window.adminFree = () => { const a = window._adm;
+  sheet("Kostenlos upgraden", `<div class="group"><label class="cell"><span class="grow">Pro und Premium ohne Zahlung</span><input type="checkbox" name="free" ${a.free_upgrades?"checked":""} style="width:22px;height:22px"></label></div>
+    <p class="foot">Solange das an ist, schaltet jeder Nutzer Pro oder Premium mit einem Tipp frei – ohne Zahlungsmittel und ohne Abbuchung. Vor dem Start ausschalten: Dann läuft wieder die normale Kasse. Schon freigeschaltete Konten behalten ihr Paket, bis du entscheidest, wie es weitergeht.</p>`,
+    async (bg) => { await post("/app/api/admin/settings", {free_upgrades: bg.querySelector("form").free.checked}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.adminSaver = () => { const a = window._adm;
   sheet("Gemini-Sparmodus", `<div class="group"><label class="cell"><span class="grow">Sparmodus für Nutzerkonten</span><input type="checkbox" name="saver" ${a.saver?"checked":""} style="width:22px;height:22px"></label></div>
