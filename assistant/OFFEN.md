@@ -33,6 +33,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Notar: Deckblatt drucken, unterschreiben, mit Stick in verschlossenem Umschlag hinterlegen (mit Elternteil).
 - [x] Namensprüfung 10.12.: DPMA und EUIPO (Klassen 9, 42) ohne störende Marke; „YPA!“ nur Lebensmittel, „YPAO“ anderes Wort.
 - [ ] Wortmarke „YPAssistant“ beim DPMA anmelden (Klassen 9, 42; 290 €; mit Elternteil).
+- [ ] Antrag ans Familiengericht (§ 112 BGB) abschicken – Dokument „Antrag Familiengericht“; danach Gewerbe online anmelden.
 - [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
 
 ## Spenden und Werbung
