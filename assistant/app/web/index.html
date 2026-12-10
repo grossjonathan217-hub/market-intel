@@ -479,7 +479,7 @@ body.tier-admin::before{content:"";position:fixed;inset:0;z-index:-1;pointer-eve
 body.tier-admin header{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 body.tier-admin #title{background:linear-gradient(100deg,#e2e8f0,#ffffff 30%,#94a3b8 55%,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}
 body.tier-admin #title::after{content:"Admin";-webkit-text-fill-color:#0b1220;color:#0b1220;margin-left:10px;vertical-align:7px;font-size:10.5px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;border-radius:6px;background:linear-gradient(110deg,#cbd5e1,#f8fafc 40%,#94a3b8 70%,#e2e8f0)}
-body.tier-admin:has(#view-admin.active) #title::after{display:none}
+body.tier-admin:has(#view-admin.active) #title::after,body.tier-admin:has(#view-more.active) #title::after{display:none}
 body.tier-admin .card,body.tier-admin .group{background:linear-gradient(180deg,#141a21,#0f1318);border:1px solid rgba(148,163,184,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 body.tier-admin .cell+.cell::before{border-top-color:rgba(148,163,184,.14)}
 body.tier-admin div.sec{color:#7dd3fc;letter-spacing:1.4px;font-size:12px}
