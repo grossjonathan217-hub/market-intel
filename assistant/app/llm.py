@@ -19,7 +19,7 @@ API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MAX_STEPS = 15
 
-# Gemini-Sparmodus für Nutzerkonten (Admin kann ihn ausschalten): weniger Anfragen und kleinere Anfragen
+# Gemini-Sparmodus für alle Konten (Admin kann ihn ausschalten): weniger Anfragen und kleinere Anfragen
 SAVER_STEPS = 6           # höchstens so viele Werkzeug-Runden pro Nachricht
 SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
 SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
@@ -613,16 +613,14 @@ class Gemini:
         svc = self.tools.svc
         store = svc.store
         from .improve import active_rules
-        from . import agent, coach
+        from . import agent, coach, toolsel
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
-        self._groups = None
-        if getattr(svc, "guest", False):  # Nutzerkonten: nur passende Werkzeuge mitschicken
-            from . import toolsel
-            self._groups = toolsel.pick_groups(store, message, history, bool(attachments))
-            if self.route_hook:
-                self.route_hook()
+        # alle Konten (auch Admin): nur passende Werkzeuge mitschicken
+        self._groups = toolsel.pick_groups(store, message, history, bool(attachments))
+        if self.route_hook:
+            self.route_hook()
         if light:
             extra = (extra + "\n" + LIGHT_NOTE).strip()
         saving = self.saving() or light
@@ -646,8 +644,8 @@ class Gemini:
                 log.warning("Claude nicht verfügbar (%s) – nutze Gemini", e)
                 text = None
         if text is None:
-            text = await self._gemini_chat(history, message, attachments, system,
-                                           "pro_model" if choice == "pro" and not light else "model", used)
+            # Chat immer mit dem sparsamen Modell; das starke Modell nur für schwere Aufgaben (deep, json_task)
+            text = await self._gemini_chat(history, message, attachments, system, "model", used)
         self.last_tools = [n for n, _ in used]
         if self._groups is not None:
             from . import toolsel

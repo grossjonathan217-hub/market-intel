@@ -45,7 +45,12 @@ async def test_pro_model_falls_back(svc, berlin):
     g._sleep = lambda s: __import__("asyncio").sleep(0)
     g.fallbacks = ()
     svc.store.set("ai_model", "pro")
+    # Chat nutzt immer das sparsame Modell – auch wenn „pro“ gewählt ist
     assert await g.chat([], "Hallo", berlin(2026, 12, 7, 12)) == "Hi!"
+    assert used and not any("pro-x" in u for u in used)
+    # Schwere Aufgaben versuchen das starke Modell und fallen bei vollem Limit zurück
+    used.clear()
+    assert await g.deep("Erklär Photosynthese ausführlich") == "Hi!"
     assert any("pro-x" in u for u in used) and "flash" in used[-1]
 
 

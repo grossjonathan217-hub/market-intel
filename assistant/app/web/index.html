@@ -2087,7 +2087,7 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminToolStats()"><span class="badge b-indigo">🧰</span><div class="grow">Werkzeug-Auswahl<div class="small muted">Wie oft die KI fehlende Werkzeuge nachholen musste</div></div><span class="val">${(() => { const t = a.tool_stats||{}, m = Object.values(t.misses||{}).reduce((x,y)=>x+y,0); return t.routed ? Math.round(m / t.routed * 100) + " %" : "–"; })()}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminFree()"><span class="badge b-orange">🎁</span><div class="grow">Kostenlos upgraden<div class="small muted">Vor dem Start: Pro und Premium ohne Zahlung</div></div><span class="val">${a.free_upgrades ? "An" : "Aus"}</span><span class="chev">›</span></button>
-    <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Nutzerkonten verbrauchen weniger von deinem Gemini-Kontingent</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Einladen & Links</div><div class="group">
@@ -2374,12 +2374,12 @@ window.adminFree = () => { const a = window._adm;
     async (bg) => { await post("/app/api/admin/settings", {free_upgrades: bg.querySelector("form").free.checked}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.adminSaver = () => { const a = window._adm;
-  sheet("Gemini-Sparmodus", `<div class="group"><label class="cell"><span class="grow">Sparmodus für Nutzerkonten</span><input type="checkbox" name="saver" ${a.saver?"checked":""} style="width:22px;height:22px"></label></div>
+  sheet("Gemini-Sparmodus", `<div class="group"><label class="cell"><span class="grow">Sparmodus für alle Konten</span><input type="checkbox" name="saver" ${a.saver?"checked":""} style="width:22px;height:22px"></label></div>
     <div class="card small"><b>Was er macht</b><ul style="margin:6px 0 0;padding-left:18px">
       <li>„Danke“ und „Okay“ werden ohne KI beantwortet.</li>
       <li>Die KI bekommt nur die letzten 10 Nachrichten mit (gespeichert bleibt alles) und lange ältere Texte gekürzt.</li>
-      <li>Weniger Zwischenschritte pro Antwort, Nachkontrolle nur noch bei Rechnungen.</li></ul>
-      <p style="margin:8px 0 0">Spart grob 30–50 % Gemini pro Nutzer-Nachricht. Antworten an Nutzer können bei einfachen Fragen etwas knapper sein. <b>Dein eigener Chat ist nie betroffen.</b></p></div>`,
+      <li>Weniger Zwischenschritte pro Antwort, Nachkontrolle nur noch bei Rechnungen.</li><li>Nur passende Werkzeuge werden mitgeschickt; der Chat nutzt immer das sparsame Modell, das starke nur bei schweren Aufgaben (Pro/Premium).</li></ul>
+      <p style="margin:8px 0 0">Spart grob 30–50 % Gemini pro Nutzer-Nachricht. Antworten an Nutzer können bei einfachen Fragen etwas knapper sein. Gilt für alle Stufen und deinen eigenen Chat. <b>Die Tageslimits ändern sich nicht.</b></p></div>`,
     async (bg) => { await post("/app/api/admin/settings", {saver: bg.querySelector("form").saver.checked}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.adminTemplates = () => { const t = window._adm.templates || {};

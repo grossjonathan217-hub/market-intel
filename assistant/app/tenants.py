@@ -86,7 +86,7 @@ USAGES = {
 }
 USAGE_KEY = "usage"
 
-# Premium: alle Funktionen, kein Tageslimit, kein Sparmodus. Kostenpflichtig – der Admin schaltet nach der
+# Premium: alle Funktionen, kein Tageslimit. Kostenpflichtig – der Admin schaltet nach der
 # Zahlung frei (je Monat). Gespeichert im Speicher des Besitzers (nicht im Tresor), damit Nutzer es nicht
 # selbst setzen können.
 PREMIUM_KEY = "premium_accounts"

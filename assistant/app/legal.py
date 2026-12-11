@@ -71,7 +71,7 @@ Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 <h2>§ 2 Leistungen</h2>
 <p>YPA Premium schaltet im eigenen Konto alle Funktionen des Assistenten frei und hebt das tägliche
 Nachrichtenlimit auf. Pro erweitert das beim Konto gewählte kostenlose Modul (Schüler, Berufstätig oder Privat):
-kein tägliches Nachrichtenlimit, kein Sparmodus der KI, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
+kein tägliches Nachrichtenlimit, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
 Vorrang im Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
 des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz (Google Gemini). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).

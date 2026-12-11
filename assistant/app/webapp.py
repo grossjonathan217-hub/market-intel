@@ -653,7 +653,7 @@ def open_invites(root: Services) -> list[dict]:
                    if datetime.fromisoformat(v["expires"]) > root.now()), key=lambda x: x["expires"])
 
 
-SAVER_KEY = "guest_saver"  # Gemini-Sparmodus für Nutzerkonten (Standard: an)
+SAVER_KEY = "guest_saver"  # Gemini-Sparmodus für alle Konten inkl. Admin (Standard: an)
 FREE_UPGRADE_KEY = "free_upgrades"  # vor dem Start: Pro/Premium ohne Zahlung freischalten (Standard: an)
 FREE_UNTIL = "2099-12-31"
 FREE_ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

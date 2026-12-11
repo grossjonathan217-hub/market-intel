@@ -354,8 +354,8 @@ DECLARATIONS = [
     {"name": "list_goals", "description": "Meine Ziele mit Plan und letztem Fortschritt."},
     {"name": "close_goal", "description": "Ziel erreicht/abbrechen.", "parameters": _obj({"goal_id": I}, ["goal_id"])},
     {"name": "week_review", "description": "Wochenrückblick jetzt erstellen."},
-    {"name": "set_ai_model", "description": "KI-Modell für den Chat: gratis (Gemini Flash), pro (Gemini Pro, "
-     "kleines Gratis-Limit), claude (Claude, braucht ANTHROPIC_API_KEY + Guthaben).",
+    {"name": "set_ai_model", "description": "KI-Modell für den Chat: gratis (Gemini Flash), pro (wie gratis – das starke "
+     "Modell kommt automatisch bei schweren Aufgaben), claude (Claude, braucht ANTHROPIC_API_KEY + Guthaben).",
      "parameters": _obj({"model": {**S, "enum": ["gratis", "pro", "claude"]}}, ["model"])},
     {"name": "self_check_toggle", "description": "Selbstkontrolle (zweiter Prüfblick bei Fakten/Zahlen) an/aus.",
      "parameters": _obj({"on": B}, ["on"])},
@@ -1176,8 +1176,8 @@ class ToolRunner:
             return {"error": "Für Claude fehlt der Schlüssel. Auf dem Server: ./deploy/einrichten.sh claude "
                              "(braucht Guthaben auf platform.claude.com)."}
         self.svc.store.set("ai_model", model)
-        names = {"gratis": "Gemini Flash (gratis)", "pro": "Gemini Pro (stärker, kleines Gratis-Limit – sonst "
-                 "automatisch Flash)", "claude": f"Claude ({self.svc.settings.claude_model}) – kostet Guthaben, "
+        names = {"gratis": "Gemini Flash (gratis)", "pro": "Gemini Flash – das starke Modell wird automatisch "
+                 "für schwere Aufgaben genutzt", "claude": f"Claude ({self.svc.settings.claude_model}) – kostet Guthaben, "
                  "bei Problemen automatisch Gemini"}
         return {"ok": True, "modell": names.get(model, model)}
 

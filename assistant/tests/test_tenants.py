@@ -399,7 +399,7 @@ def test_gemini_saver_for_guests(svc, settings):
     a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "s@example.org", "Sara")
     assert owner.get("/app/api/admin").json()["saver"] is True
     gsvc, _ = svc.tenants.get(a.get("/app/api/me").json()["user_id"])
-    assert gsvc.llm.saving() and not getattr(svc.llm, "saver", None)
+    assert gsvc.llm.saving() and svc.llm.saving()  # Sparmodus gilt für alle Konten, auch den Admin
 
     # „Danke“ kostet keine KI-Anfrage – „ok“ auf eine Rückfrage aber schon
     assert a.post("/app/api/chat", data={"text": "Danke!"}).json()["reply"] == "Gern! 😊"
@@ -409,7 +409,7 @@ def test_gemini_saver_for_guests(svc, settings):
     # Admin kann ihn ausschalten, Nutzer nicht
     assert a.post("/app/api/admin/settings", json={"saver": False}).status_code == 403
     assert owner.post("/app/api/admin/settings", json={"saver": False}).json()["ok"]
-    assert owner.get("/app/api/admin").json()["saver"] is False and not gsvc.llm.saving()
+    assert owner.get("/app/api/admin").json()["saver"] is False and not gsvc.llm.saving() and not svc.llm.saving()
     assert a.post("/app/api/chat", data={"text": "Danke!"}).json()["reply"] != "Gern! 😊"
 
 
