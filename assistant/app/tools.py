@@ -15,7 +15,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, market, reminders, routines, school, screentime
+from . import agent, alarm, brain, coach, files, improve, smart, kitchen, lights, links, market, reminders, routines, school, screentime
 from .integrations import news
 from .integrations.db_transport import format_journeys
 from .integrations import weather as wx
@@ -407,6 +407,16 @@ DECLARATIONS = [
                          "day_end": {**S, "description": "HH:MM"}})},
     {"name": "draft_email", "description": "E-Mail-Entwurf über mein Gmail anlegen. Wird erst verschickt, wenn ich "
      "'senden' schreibe.", "parameters": _obj({"to": S, "subject": S, "body": S}, ["to", "subject", "body"])},
+    {"name": "home_actions", "description": "Apple-Home-Aktionen auflisten (eigene Kurzbefehle für Licht, Szenen, "
+     "Geräte aus der Home-App – z. B. Philips Hue)."},
+    {"name": "run_home_action", "description": "Apple-Home-Aktion starten (z. B. „Lernmodus“, „Licht aus“). In der "
+     "App erscheint ein Knopf, der den Kurzbefehl startet.", "parameters": _obj({"name": S}, ["name"])},
+    {"name": "add_home_action", "description": "Neue Apple-Home-Aktion anlegen (Name + Name des Kurzbefehls, "
+     "Standard „YPA <Name>“).", "parameters": _obj({"name": S, "shortcut": S}, ["name"])},
+    {"name": "remove_home_action", "description": "Apple-Home-Aktion löschen.", "parameters": _obj({"name": S}, ["name"])},
+    {"name": "request_integration", "description": "Wunsch für eine neue Verknüpfung mit einem Dienst/Gerät, das YPA "
+     "noch nicht kann (z. B. Spotify, Moodle, Saugroboter). Geht ans Entwickler-Team.",
+     "parameters": _obj({"name": S, "purpose": {**S, "description": "Wofür, in einem Satz"}}, ["name"])},
     {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
      "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},
 ]
@@ -797,6 +807,46 @@ class ToolRunner:
 
     async def t_complete_todo(self, todo_id: int) -> dict:
         return {"ok": self.svc.store.complete_todo(int(todo_id))}
+
+    # --- Eigene Verknüpfungen (Apple Home, Wünsche) -----------------------------
+    def _root(self):
+        from . import tenants
+        return tenants._ROOT if getattr(self.svc, "guest", False) else self.svc
+
+    def _home_ok(self) -> dict | None:
+        if links.allowed(self._root(), self.svc, "apple_home"):
+            return None
+        return {"error": "Apple Home ist in diesem Konto noch nicht freigeschaltet (gibt es mit Premium). Sag das "
+                         "freundlich – keine Anleitung."}
+
+    async def t_home_actions(self) -> dict:
+        return self._home_ok() or {"aktionen": links.home_actions(self.svc),
+                                   "hinweis": "Neue Aktionen: Einrichtung → Meine Verknüpfungen → Apple Home."}
+
+    async def t_run_home_action(self, name: str) -> dict:
+        if err := self._home_ok():
+            return err
+        a = links.find_action(self.svc, name)
+        if not a:
+            names = [x["name"] for x in links.home_actions(self.svc)]
+            return {"error": f"Die Apple-Home-Aktion „{name}“ gibt es noch nicht.", "vorhanden": names,
+                    "hinweis": "Biete an, sie anzulegen (add_home_action)."}
+        runs = getattr(self.svc, "home_runs", None)
+        if runs is None:
+            runs = self.svc.home_runs = []
+        if a not in runs:
+            runs.append(a)
+        return {"ok": True, "aktion": a["name"], "hinweis": "Unter deiner Antwort erscheint ein Knopf „▶ "
+                f"{a['name']}“ – sag kurz, dass ein Tipp darauf die Aktion startet. Keine Links nennen."}
+
+    async def t_add_home_action(self, name: str, shortcut: str | None = None) -> dict:
+        return self._home_ok() or links.add_home_action(self.svc, name, shortcut)
+
+    async def t_remove_home_action(self, name: str) -> dict:
+        return self._home_ok() or links.remove_home_action(self.svc, name)
+
+    async def t_request_integration(self, name: str, purpose: str | None = None) -> dict:
+        return links.wish(self._root(), self.svc, name, purpose or "")
 
     # --- Gmail ------------------------------------------------------------
     async def t_get_emails(self, query: str | None = None, limit: int = 8) -> dict:

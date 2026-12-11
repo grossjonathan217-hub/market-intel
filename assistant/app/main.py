@@ -342,9 +342,12 @@ class Assistant:
             before = (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             # Kontext (z. B. Einrichtungs-Anleitung) bekommt nur die KI, im Verlauf steht nur die Frage
             svc.mail_setup_hint = False
+            svc.home_runs = []
             reply = await self.handle(f"{context}\n\n{text}" if context and text else text, attachments or None)
             if getattr(svc, "mail_setup_hint", False) and MAIL_SETUP not in reply:
                 reply += "\n" + MAIL_SETUP  # App: blauer Link „E-Mail verbinden“ unter der Antwort
+            for a in getattr(svc, "home_runs", None) or []:  # App: Knopf, der den Apple-Home-Kurzbefehl startet
+                reply += f"\n[[home:{a['shortcut']}|{a['name']}]]"
             alarm_changed = before != (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             if label:
                 svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip() + file_note)

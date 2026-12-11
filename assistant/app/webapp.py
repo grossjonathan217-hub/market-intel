@@ -1270,6 +1270,57 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"code": code, "days": INVITE_DAYS, "link": links(code)["user"]}
 
     # --- Administrator (nur Besitzer) ---------------------------------------------------------------------
+    # --- Eigene Verknüpfungen (Apple Home, Wünsche) ---
+    @app.get("/app/api/links")
+    async def links_me(request: Request):
+        _, svc, _ = ctx(request)
+        from . import links
+        return {"home_allowed": links.allowed(root, svc, "apple_home"), "can_wish": links.can_wish(root, svc),
+                "actions": links.home_actions(svc), "wishes": links.my_wishes(root, svc),
+                "status": links.STATUS}
+
+    @app.post("/app/api/links/home")
+    async def links_home(request: Request):
+        _, svc, _ = ctx(request)
+        from . import links
+        if not links.allowed(root, svc, "apple_home"):
+            raise HTTPException(403, "Apple Home ist in deinem Konto noch nicht freigeschaltet.")
+        data = await request.json()
+        res = (links.remove_home_action(svc, data.get("name", "")) if data.get("remove")
+               else links.add_home_action(svc, data.get("name", ""), data.get("shortcut") or None))
+        if res.get("error"):
+            raise HTTPException(400, res["error"])
+        return res
+
+    @app.post("/app/api/links/wish")
+    async def links_wish(request: Request):
+        _, svc, _ = ctx(request)
+        from . import links
+        data = await request.json()
+        res = links.wish(root, svc, str(data.get("name") or ""), str(data.get("purpose") or ""))
+        if res.get("error"):
+            raise HTTPException(400, res["error"].split(" Sag ")[0])
+        return res
+
+    @app.get("/app/api/admin/links")
+    async def admin_links(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import links
+        return links.admin_list(root)
+
+    @app.post("/app/api/admin/links")
+    async def admin_links_set(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import links
+        data = await request.json()
+        res = links.admin_update(root, str(data.get("key") or ""), data.get("status"), data.get("modules"),
+                                 data.get("seen"))
+        if res.get("error"):
+            raise HTTPException(400, res["error"])
+        return res
+
     @app.get("/app/api/admin/aicost")
     async def admin_aicost(request: Request):
         _, svc, _ = ctx(request)
@@ -1313,6 +1364,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
                 "saver": bool(root.store.get(SAVER_KEY, True)),
                 "free_upgrades": bool(root.store.get(FREE_UPGRADE_KEY, True)),
+                "links_new": __import__("app.links", fromlist=["x"]).admin_list(root)["new"],
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
                                  or [{"n": 0}])[0]["n"],
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}

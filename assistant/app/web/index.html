@@ -755,6 +755,8 @@ function md(text){
   text = text.replace(/\[\[\s*Kn(?:ö|oe)pfe\s*:[^\]]*\]\]/gi,"");
   let mailLink = false;
   text = text.replace(/\[\[setup:email\]\]/g, () => { mailLink = true; return ""; });
+  const homes = [];  // Apple-Home-Aktion: Knopf startet den Kurzbefehl
+  text = text.replace(/\[\[home:([^\]|]{1,60})\|([^\]]{1,60})\]\]/g, (m, s, n) => { homes.push([s, n]); return ""; });
   let h = esc(text.trim());
   // Wecker-Link (wie in Telegram) als Knopf: startet direkt den Kurzbefehl „Wecker-Sync“
   h = h.replace(/(?:📲[^\n]*?:\s*)?https?:\/\/[^\s<)]+\/wecker\b/g,
@@ -770,6 +772,7 @@ function md(text){
     if (/\.(png|jpe?g|gif|webp)$/i.test(u)) h += `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt="${esc(n)}" loading="lazy"></a>`;
     else h += `<br>📎 <a href="${esc(u)}" target="_blank">${esc(n)}</a>`;
   }
+  for (const [s, n] of homes) h += `<br><a class="alarm-btn" href="shortcuts://run-shortcut?name=${encodeURIComponent(s)}">▶ ${esc(n)}</a>`;
   if (mailLink) h += `<br><a class="setup-link" href="#" onclick="goMailSetup();return false">E-Mail in der Einrichtung verbinden ›</a>`;
   return h;
 }
@@ -1457,6 +1460,7 @@ function renderGuestSetup(s){
     }
     h += `</div></details>`;
   }
+  h += `<div id="mylinks"></div>`;
   h += `<p class="foot">Hängst du irgendwo? Frag einfach im Chat, z. B. „Wie richte ich den Wecker ein?“. Passwörter aber nie in den Chat schreiben.</p>`;
   return h;
 }
@@ -1508,7 +1512,7 @@ async function loadSetup(){
   try { setupCache = await api("/app/api/setup"); } catch(_){ return; }
   const s = setupCache;
   await checkPush();
-  if (s.guest){ el.innerHTML = renderGuestSetup(s); return; }
+  if (s.guest){ el.innerHTML = renderGuestSetup(s); loadMyLinks(); return; }
   let sv = {}; try { sv = await api("/app/api/admin/services"); } catch(_){}
   window._adminSvc = sv;
   let h = `<div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
@@ -1529,10 +1533,81 @@ async function loadSetup(){
     h += `<button class="btn sec small" style="margin-top:6px" onclick="helpSetup('${g.key}')"><i data-g="💬"></i> Probleme? Im Chat helfen lassen</button>`;
     h += `</div></details>`;
   }
+  h += `<div id="mylinks"></div>`;
   const checks = s.checks || [];
   h += `<div class="sec">Server-Einrichtung</div><div class="group">${checks.map(c=>`<div class="cell"><div>${c.ok?'<i data-g="ok"></i>':'<i data-g="⬜"></i>'}</div><div class="grow">${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
   el.innerHTML = h;
+  loadMyLinks();
 }
+/* --- Meine Verknüpfungen: Apple Home (Kurzbefehle) + Wünsche für neue Verknüpfungen --- */
+const WISH_PILL = {bereit:'<span class="pill ok"><i data-g="✓"></i> bereit</span>', fertig:'<span class="pill">bald</span>',
+  neu:'<span class="pill todo">⏳ in Prüfung</span>', in_arbeit:'<span class="pill todo">🔧 wird gebaut</span>', abgelehnt:'<span class="pill">✕ nicht möglich</span>'};
+async function loadMyLinks(){
+  const el = document.getElementById("mylinks"); if (!el) return;
+  let d; try { d = await api("/app/api/links"); } catch(_){ return; }
+  window._links = d;
+  let h = `<div class="sec">Meine Verknüpfungen</div>`;
+  h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">einrichten</span>`) : `<span class="pill">Mit Premium</span>`}</span></summary><div class="body">
+    <p style="margin:2px 0 10px">Steuere Licht und Geräte aus der Home-App (z. B. Philips Hue, IKEA, Nanoleaf) – per Chat: „Starte Lernmodus“.</p>`;
+  if (!d.home_allowed) h += `<div class="tip">Gibt es mit Premium.</div>`;
+  else {
+    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“</div></div><button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
+      : `<div class="small muted" style="margin-bottom:8px">Noch keine Aktion.</div>`;
+    h += `<button class="btn small" style="margin-top:8px" onclick="homeAdd()">＋ Aktion hinzufügen</button>
+      <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">So geht's</summary><ol>
+      <li>In der <b>Home-App</b> eine Szene anlegen (z. B. „Lernmodus“: Schreibtischlampe hell, Rest aus).</li>
+      <li><b>Kurzbefehle-App</b> → <b>+</b> → Aktion <b>„Zuhause steuern“</b> → deine Szene wählen.</li>
+      <li>Den Kurzbefehl <b>genau</b> so nennen wie in YPA angezeigt (z. B. „YPA Lernmodus“).</li>
+      <li>Hier auf <b>▶</b> tippen und testen. Danach geht's auch im Chat.</li></ol></details>`;
+  }
+  h += `</div></details>`;
+  if (d.wishes.length || d.can_wish){
+    h += `<div class="sec">Gewünschte Verknüpfungen</div>`;
+    if (d.wishes.length) h += `<div class="group">${d.wishes.map(w=>`<div class="cell"><span>${esc(w.icon)}</span><div class="grow">${esc(w.name)}</div>${WISH_PILL[w.status]||""}</div>`).join("")}</div>`;
+    if (d.can_wish) h += `<button class="btn sec small" style="margin-top:8px" onclick="wishLink()">＋ Neue Verknüpfung wünschen</button>
+      <p class="foot">Dein Wunsch geht an das YPA-Team. Sobald die Verknüpfung fertig und geprüft ist, erscheint sie hier.</p>`;
+  }
+  el.innerHTML = h;
+}
+window.homeAdd = () => {
+  sheet("Apple-Home-Aktion", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="40" placeholder="Name, z. B. Lernmodus" oninput="this.form.sc.placeholder='YPA '+(this.value||'…')"></div>
+    <div class="cell"><input class="field2" name="sc" maxlength="60" placeholder="YPA …"></div></div>
+    <p class="foot">Zweites Feld leer lassen = Kurzbefehl heißt „YPA &lt;Name&gt;“. Genau so musst du ihn in der Kurzbefehle-App nennen.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      const r = await post("/app/api/links/home", {name: f.name.value, shortcut: f.sc.value.trim()});
+      toast(`Gespeichert ✓ – Kurzbefehl „${r.kurzbefehl}“ anlegen`); loadMyLinks(); });
+};
+window.homeDel = async (i) => { const a = window._links.actions[i]; if (!confirm(`„${a.name}“ entfernen?`)) return;
+  try { await post("/app/api/links/home", {name: a.name, remove: true}); loadMyLinks(); } catch(e){ toast(e.message); } };
+window.wishLink = () => {
+  sheet("Neue Verknüpfung", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="60" placeholder="Was? z. B. Spotify, Philips Hue"></div>
+    <div class="cell"><input class="field2" name="purpose" maxlength="140" placeholder="Wofür? z. B. Musik beim Lernen starten"></div></div>
+    <p class="foot">Die KI baut nichts selbst – das YPA-Team prüft deinen Wunsch und baut ihn sicher ein.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      await post("/app/api/links/wish", {name: f.name.value, purpose: f.purpose.value}); toast("Wunsch gesendet ✓"); loadMyLinks(); }, "Senden");
+};
+window.adminLinks = async () => {
+  let d; try { d = await api("/app/api/admin/links"); } catch(e){ toast(e.message); return; }
+  window._alinks = d;
+  const mods = (it) => it.modules.length ? it.modules.map(m => d.modules[m]).join(", ") : "für niemanden";
+  sheet("Neue Verknüpfungen", `<div class="group">${d.items.map((it,i)=>`<button type="button" class="cell ic" onclick="adminLink(${i})"><span class="badge b-indigo">${esc(it.icon)}</span><div class="grow">${esc(it.name)}${it.new?' <span class="pill" style="background:var(--bad);color:#fff">NEU</span>':""}<div class="small muted">${it.builtin ? "eingebaut" : `${it.accounts} ${it.accounts===1?"Konto":"Konten"}`} · ${esc(d.status[it.status]||it.status)} · ${esc(mods(it))}</div></div><span class="chev">›</span></button>`).join("")}</div>
+    <p class="foot">Neue Wünsche kommen von Premium-Nutzern (und dir). Schick mir einen Screenshot, dann baue ich die Verknüpfung. Danach hier „Fertig“ setzen und die Module freigeben.</p>`, async () => {}, "Fertig");
+};
+window.adminLink = (i) => { const d = window._alinks, it = d.items[i];
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  if (it.new) post("/app/api/admin/links", {key: it.key, seen: true}).catch(()=>{});
+  sheet(`${it.icon} ${esc(it.name)}`, `<div class="card small">${it.builtin ? "Eingebaut – läuft ohne neuen Code." : `Gewünscht von <b>${it.accounts}</b> ${it.accounts===1?"Konto":"Konten"}${it.first?` · seit ${esc(String(it.first).slice(0,10))}`:""}`}
+      ${it.purpose.length ? `<div style="margin-top:6px"><b>Wofür:</b><ul style="margin:4px 0 0;padding-left:18px">${it.purpose.map(p=>`<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
+      ${it.can.length ? `<div style="margin-top:6px"><b>Kann:</b> ${it.can.map(esc).join(" · ")}</div>` : ""}</div>
+    ${it.builtin ? "" : `<div class="sec">Status</div><div class="group"><div class="cell"><select class="field2" name="status">${Object.entries(d.status).map(([k,v])=>`<option value="${k}" ${k===it.status?"selected":""}>${esc(v)}</option>`).join("")}</select></div></div>`}
+    <div class="sec">Freigeben für</div><div class="group">${Object.entries(d.modules).map(([k,v])=>`<label class="cell"><span class="grow">${esc(v)}</span><input type="checkbox" name="m_${k}" ${it.modules.includes(k)?"checked":""} style="width:22px;height:22px"></label>`).join("")}</div>
+    <button type="button" class="btn sec small" style="margin-top:10px" onclick="this.form.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false)">Für alle sperren</button>
+    <p class="foot">Freigegeben wird erst, wenn der Status „Fertig“ ist. Du selbst kannst alles immer nutzen.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      const modules = Object.keys(d.modules).filter(k => f["m_" + k].checked);
+      await post("/app/api/admin/links", {key: it.key, modules, ...(f.status ? {status: f.status.value} : {})});
+      toast("Gespeichert ✓"); renderAdmin(); });
+};
 const strip = (x) => String(x).replace(/<[^>]+>/g,"").replace(/&gt;/g,">").replace(/&lt;/g,"<");
 window.helpSetup = (key) => {
   let title, steps;
@@ -2122,7 +2197,8 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminPayPal()"><span class="badge b-blue">💶</span><div class="grow">PayPal-Konto (Einnahmen)<div class="small muted">${pay.paypal.ready ? `Verbunden · ${pay.paypal.mode === "live" ? "Live" : "Testmodus"} · ${pay.subs.active} aktive Abos` : "Noch nicht verbunden – Kunden können noch nicht bezahlen"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminProvider()"><span class="badge b-gray">📄</span><div class="grow">Anbieter-Angaben<div class="small muted">${pay.legal_ok ? `Impressum, AGB, Widerruf · ${esc(pay.provider.name)}` : "Fehlen noch – ohne sie ist keine Bezahlung möglich"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminGemini()"><span class="badge b-indigo spark">✨</span><div class="grow">Gemini-Tarif<div class="small muted">${pay.gemini.mode === "kostenpflichtig" ? "Kostenpflichtig – höhere Limits, Abrechnung über Google" : "Kostenlos – Umschalten nach Hinterlegen der Karte bei Google"}</div></div><span class="val">${pay.gemini.mode === "kostenpflichtig" ? "Bezahlt" : "Gratis"}</span><span class="chev">›</span></button></div>`;
-  h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button></div>`;
+  h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminLinks()"><span class="badge b-indigo">🔗</span><div class="grow">Neue Verknüpfungen<div class="small muted">Wünsche von Nutzern – pro Modul freigeben</div></div>${a.links_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.links_new} neu</span>`:""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Fehler & Limits</div><div class="group">
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>

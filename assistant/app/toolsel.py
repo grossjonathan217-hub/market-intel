@@ -42,6 +42,12 @@ GROUPS: dict[str, dict] = {
                   "stop_focus_timer"],
         "kw": r"licht|lampe|\bhell|dunkel|farbe|szene|fokus|pomodoro|konzentr",
     },
+    "verknuepfungen": {
+        "label": "Eigene Verknüpfungen: Apple Home (Hue & Co. über Kurzbefehle), neue Dienste wünschen",
+        "tools": ["home_actions", "run_home_action", "add_home_action", "remove_home_action", "request_integration"],
+        "kw": r"verknüpf|verbind|einricht|hue|philips|homekit|apple home|home-app|smart ?home|ikea|nanoleaf|"
+              r"steckdose|heizung|thermostat|spotify|moodle|saug|licht|lampe|szene",
+    },
     "bildschirm": {
         "label": "Bildschirmzeit: App-Limits und Nutzung",
         "tools": ["set_screen_limit", "remove_screen_limit", "get_screen_time"],

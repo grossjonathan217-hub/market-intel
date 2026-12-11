@@ -23,6 +23,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Optional: Anweisungen kürzen und je Modul laden (Kostenpunkt 3).
 - Abgelehnt: Schlagwort-Abkürzungen ohne KI (Kostenpunkt 4).
 
+## Verknüpfungen
+- [x] Stufe 1: Apple Home über Kurzbefehle (Premium und Admin) – Einrichtung → Meine Verknüpfungen.
+- [x] Stufe 3: Wünsche → Admin → „Neue Verknüpfungen“ → pro Modul freigeben.
+- [ ] Apple Home einmal selbst testen: Szene in der Home-App, Kurzbefehl „YPA <Name>“, in YPA auf ▶ tippen.
+- [ ] Neue Wünsche im Admin ansehen und Claude per Screenshot Bescheid geben, welche gebaut werden sollen.
+
 ## Fehler / Prüfen
 - [ ] Test `test_free_slots` (tests/test_agent.py) schlägt fehl – auch schon vor den letzten Änderungen.
 

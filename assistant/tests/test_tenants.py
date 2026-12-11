@@ -914,3 +914,54 @@ def test_password_forgot_and_reset(svc, settings, monkeypatch):
     for _ in range(2):
         anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"})
     assert anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"}).status_code == 429
+
+
+def test_links_home_and_wishes(svc, settings):
+    from app import links
+    owner, sent = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "l@example.org", "Lea")
+    # Ohne Premium: Apple Home gesperrt, keine Wünsche
+    d = g.get("/app/api/links").json()
+    assert not d["home_allowed"] and not d["can_wish"]
+    assert g.post("/app/api/links/home", json={"name": "Lernmodus"}).status_code == 403
+    assert g.post("/app/api/links/wish", json={"name": "Spotify"}).status_code == 400
+    # Admin-Endpunkte nur für den Besitzer
+    assert g.get("/app/api/admin/links").status_code == 403
+    assert g.post("/app/api/admin/links", json={"key": "spotify", "modules": ["privat"]}).status_code == 403
+    # Premium: Apple Home erlaubt
+    g.post("/app/api/usage", json={"usage": "premium"})
+    d = g.get("/app/api/links").json()
+    assert d["home_allowed"] and d["can_wish"]
+    r = g.post("/app/api/links/home", json={"name": "Lernmodus"}).json()
+    assert r["kurzbefehl"] == "YPA Lernmodus"
+    assert g.get("/app/api/links").json()["actions"] == [{"name": "Lernmodus", "shortcut": "YPA Lernmodus"}]
+    # Wunsch landet beim Admin als NEU
+    assert g.post("/app/api/links/wish", json={"name": "Spotify", "purpose": "Musik beim Lernen"}).json()["ok"]
+    adm = owner.get("/app/api/admin/links").json()
+    sp = next(i for i in adm["items"] if i["key"] == "spotify")
+    assert adm["new"] == 1 and sp["new"] and sp["accounts"] == 1 and sp["purpose"] == ["Musik beim Lernen"]
+    assert owner.get("/app/api/admin").json()["links_new"] == 1
+    assert g.get("/app/api/links").json()["wishes"][0]["status"] == "neu"
+    # Admin baut und gibt nur für Privat frei -> Premium-Nutzer noch nicht „bereit“
+    assert owner.post("/app/api/admin/links", json={"key": "spotify", "seen": True, "status": "fertig",
+                                                     "modules": ["privat", "quatsch"]}).json()["ok"]
+    adm = owner.get("/app/api/admin/links").json()
+    assert adm["new"] == 0 and next(i for i in adm["items"] if i["key"] == "spotify")["modules"] == ["privat"]
+    assert g.get("/app/api/links").json()["wishes"][0]["status"] == "fertig"
+    owner.post("/app/api/admin/links", json={"key": "spotify", "modules": ["premium"]})
+    assert g.get("/app/api/links").json()["wishes"][0]["status"] == "bereit"
+    # Eingebautes: Status fest, Freigabe änderbar; Admin darf immer
+    assert owner.post("/app/api/admin/links", json={"key": "apple_home", "status": "neu"}).status_code == 400
+    owner.post("/app/api/admin/links", json={"key": "apple_home", "modules": []})
+    assert not g.get("/app/api/links").json()["home_allowed"]
+    assert links.allowed(svc, svc, "apple_home")  # Admin immer
+
+
+async def test_home_action_tool_adds_button(svc):
+    from app.tools import ToolRunner
+    tb = ToolRunner(svc)
+    svc.home_runs = []
+    assert (await tb.run("add_home_action", {"name": "Licht aus"}))["kurzbefehl"] == "YPA Licht aus"
+    r = await tb.run("run_home_action", {"name": "licht"})
+    assert r.get("ok") and svc.home_runs == [{"name": "Licht aus", "shortcut": "YPA Licht aus"}]
+    assert "error" in await tb.run("run_home_action", {"name": "Kino"})
