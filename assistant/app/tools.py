@@ -415,15 +415,59 @@ DECLARATIONS = [
 WEEKDAYS_DE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
 
-def _parse_date(value: str | None, default: date) -> date:
-    return date.fromisoformat(value) if value else default
+MAIL_SETUP = "[[setup:email]]"  # App zeigt darunter einen blauen Link zur E-Mail-Einrichtung
 
 
-def _parse_time(value: str | None) -> time | None:
-    if not value:
+def mail_missing(svc) -> dict:
+    """Kein Postfach verbunden: kurzer Hinweis, die App hängt den Link zur Einrichtung an."""
+    svc.mail_setup_hint = True
+    return {"error": "Verbinde dich erst mit deiner E-Mail.",
+            "hinweis": "Sag genau das kurz: „Verbinde dich erst mit deiner E-Mail.“ Unter deiner Antwort erscheint "
+                       "automatisch ein Link zur Einrichtung – keine Anleitung und keine Befehle nennen."}
+
+
+class AskUser(ValueError):
+    """Eingabe unklar: freundliche Rückfrage statt Programmfehler."""
+
+
+def _parse_date(value: str | None, default: date, what: str = "An welchem Tag") -> date:
+    """YYYY-MM-DD, TT.MM.(JJJJ), heute/morgen/übermorgen – sonst freundliche Rückfrage."""
+    if not value or not str(value).strip():
+        return default
+    v = str(value).strip().lower()
+    rel = {"heute": 0, "morgen": 1, "übermorgen": 2, "uebermorgen": 2}
+    if v in rel:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Berlin")).date() + timedelta(days=rel[v])
+    try:
+        return date.fromisoformat(v[:10])
+    except ValueError:
+        pass
+    m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?", v)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
+        year = (int(y) + (2000 if len(y) == 2 else 0)) if y else default.year
+        try:
+            res = date(year, mo, d)
+            if not y and default and res < default:
+                res = date(year + 1, mo, d)
+            return res
+        except ValueError:
+            pass
+    raise AskUser(f"Ich habe das Datum „{value}“ nicht verstanden. {what} genau? (z. B. 12.12. oder morgen) – "
+                  "frag bitte freundlich nach.")
+
+
+def _parse_time(value: str | None, what: str = "Um wie viel Uhr") -> time | None:
+    """HH:MM, H, H.MM, „8 Uhr“, „8:30 Uhr“ – sonst freundliche Rückfrage."""
+    if value is None or not str(value).strip():
         return None
-    h, m = value.strip().split(":")[:2]
-    return time(int(h), int(m))
+    v = str(value).strip().lower().replace("uhr", "").strip()
+    m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?", v)
+    if m and int(m.group(1)) < 24 and int(m.group(2) or 0) < 60:
+        return time(int(m.group(1)), int(m.group(2) or 0))
+    raise AskUser(f"Ich habe die Uhrzeit „{value}“ nicht verstanden. {what} genau? (z. B. 8:00) – "
+                  "frag bitte freundlich nach.")
 
 
 def grade_report(rows: list[dict]) -> dict:
@@ -507,6 +551,8 @@ class ToolRunner:
             if isinstance(res, dict) and res.get("sources"):
                 self._log_sources(name, args or {}, res["sources"])
             return res
+        except AskUser as e:  # unklare Eingabe: kein Programmfehler, die KI fragt nach
+            return {"error": str(e), "rueckfrage": True}
         except Exception as e:  # noqa: BLE001 – Fehler an Gemini zurückgeben, damit es dir erklärt wird
             log.exception("Tool %s fehlgeschlagen", name)
             improve.log_tool_error(self.svc, name, str(e))
@@ -703,6 +749,7 @@ class ToolRunner:
 
     async def t_create_study_plan(self, exam_title: str, exam_date: str, topics: list[str] | None = None,
                                   sessions: int | None = None) -> dict:
+        exam_date = _parse_date(exam_date, self.svc.now().date(), "Wann ist die Arbeit").isoformat()
         times = await school.study_times(self.svc, exam_date)
         return school.create_study_plan(self.svc, exam_title, exam_date, topics, int(sessions) if sessions else None,
                                         times)
@@ -754,12 +801,14 @@ class ToolRunner:
     # --- Gmail ------------------------------------------------------------
     async def t_get_emails(self, query: str | None = None, limit: int = 8) -> dict:
         if not self.svc.gmail.configured:
-            return {"error": "Gmail ist noch nicht eingerichtet (GMAIL_USER / GMAIL_APP_PASSWORD)"}
+            return mail_missing(self.svc)
         limit = min(int(limit or 8), 20)
         mails = await (self.svc.gmail.search(query, limit) if query else self.svc.gmail.unread(limit))
         return {"emails": mails}
 
     async def t_read_email(self, uid: str) -> dict:
+        if not self.svc.gmail.configured:
+            return mail_missing(self.svc)
         mail = await self.svc.gmail.read(str(uid))
         return {"email": mail} if mail else {"error": "Mail nicht gefunden"}
 
@@ -781,7 +830,10 @@ class ToolRunner:
     async def t_plan_departure(self, destination: str, arrival_time: str, date: str | None = None,
                                origin: str | None = None, title: str | None = None) -> dict:
         d = _parse_date(date, self.svc.now().date())
-        arrival = datetime.combine(d, _parse_time(arrival_time), self.svc.settings.tz)
+        t = _parse_time(arrival_time, "Um wie viel Uhr musst du dort sein")
+        if t is None:
+            raise AskUser("Es fehlt die Ankunftszeit – frag freundlich, um wie viel Uhr ich dort sein muss.")
+        arrival = datetime.combine(d, t, self.svc.settings.tz)
         return await routines.plan_departure(self.svc, destination, arrival, origin, title)
 
     # --- Wetter & Countdowns -------------------------------------------------
@@ -850,7 +902,10 @@ class ToolRunner:
                             origin: str | None = None, prep_minutes: int | None = None,
                             travel_minutes: int | None = None, title: str | None = None) -> dict:
         d = self._alarm_day(date)
-        arrival = datetime.combine(d, _parse_time(arrival_time), self.svc.settings.tz)
+        t = _parse_time(arrival_time, "Um wie viel Uhr musst du dort sein")
+        if t is None:
+            raise AskUser("Es fehlt die Ankunftszeit – frag freundlich, um wie viel Uhr ich dort sein muss.")
+        arrival = datetime.combine(d, t, self.svc.settings.tz)
         return await alarm.plan_wakeup(self.svc, destination, arrival, origin, prep_minutes, travel_minutes, title)
 
     async def t_set_alarm(self, time: str, date: str | None = None, reason: str | None = None) -> dict:

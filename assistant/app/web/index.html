@@ -32,6 +32,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 a{color:var(--accent);text-decoration:none}
 .hidden{display:none!important}
 header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 26px) 20px 10px;background:var(--bg)}
+.setup-link{font-size:13px;color:var(--accent,#0a84ff);text-decoration:none;display:inline-block;margin-top:6px}
 .offline-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);font-size:13px}
 body.offline .offline-bar{display:block}
 .quota{display:flex;align-items:center;gap:8px;margin-top:4px;height:14px;font-size:11px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -551,6 +552,7 @@ body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-grad
         <div class="cell"><input class="field2" id="li-pw" type="password" autocomplete="current-password" placeholder="Passwort"></div>
         <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
       </form>
+      <button class="linkbtn" type="button" onclick="pwForgot()">Passwort vergessen?</button>
       <button class="linkbtn" onclick="authStep('register')">Noch kein Konto? <b>Konto erstellen</b></button>
     </div>
     <!-- Admin-Anmeldung: nur mit Code, der ausschließlich per Telegram an den Admin geht -->
@@ -712,7 +714,8 @@ const post = async (p, body) => {
     // Offline: To-do-Aktionen merken und später übertragen
     if (e.message === "offline" && p === "/app/api/action" && body && /^todo_/.test(body.action)) {
       outbox.push({kind:"post", path:p, body}); saveOutbox();
-      return {message:"📴 Offline gespeichert – wird übertragen, sobald du wieder Netz hast."};
+      return {message: body.action === "todo_add" ? "📴 Kein Internet – das To-do wird eingetragen, sobald du wieder Internet hast."
+                                                 : "📴 Kein Internet – wird übernommen, sobald du wieder Internet hast."};
     }
     if (e.message === "offline") throw new Error("Keine Verbindung – bitte gleich nochmal versuchen.");
     throw e;
@@ -750,6 +753,8 @@ function md(text){
   const files = [];
   text = String(text||"").replace(/\[\[file:(\/app\/files\/[\w\-]+\/[^\]|]+)(?:\|([^\]]*))?\]\]/g,(m,u,n)=>{files.push([u,n||"Datei"]);return "";});
   text = text.replace(/\[\[\s*Kn(?:ö|oe)pfe\s*:[^\]]*\]\]/gi,"");
+  let mailLink = false;
+  text = text.replace(/\[\[setup:email\]\]/g, () => { mailLink = true; return ""; });
   let h = esc(text.trim());
   // Wecker-Link (wie in Telegram) als Knopf: startet direkt den Kurzbefehl „Wecker-Sync“
   h = h.replace(/(?:📲[^\n]*?:\s*)?https?:\/\/[^\s<)]+\/wecker\b/g,
@@ -765,8 +770,20 @@ function md(text){
     if (/\.(png|jpe?g|gif|webp)$/i.test(u)) h += `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt="${esc(n)}" loading="lazy"></a>`;
     else h += `<br>📎 <a href="${esc(u)}" target="_blank">${esc(n)}</a>`;
   }
+  if (mailLink) h += `<br><a class="setup-link" href="#" onclick="goMailSetup();return false">E-Mail in der Einrichtung verbinden ›</a>`;
   return h;
 }
+/* Link aus dem Chat: direkt zur E-Mail-Einrichtung (Nutzer: Abschnitt E-Mails, Admin: Postfach verbinden) */
+window.goMailSetup = () => {
+  show("setup");
+  let n = 0;
+  const t = setInterval(() => {
+    const d = document.getElementById("feat-email");
+    if (d){ clearInterval(t); d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    if (setupCache && !setupCache.guest){ clearInterval(t); adminSvc("email"); return; }
+    if (++n > 30) clearInterval(t);
+  }, 100);
+};
 
 /* --- Navigation --- */
 let cameFrom = null, myQuota = null;
@@ -872,6 +889,25 @@ window.pwLogin = async (e) => { e.preventDefault();
   try { const r = await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
   catch(err){ $("#login-msg").textContent = err.message; } };
+/* Passwort vergessen: Code per E-Mail, dann neues Passwort */
+window.pwForgot = () => {
+  sheet("Passwort vergessen", `<div class="group"><div class="cell"><input class="field2" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse deines Kontos" value="${esc($("#li-email").value||"")}"></div></div>
+    <p class="foot">Wir schicken dir einen 6-stelligen Code an diese Adresse. Schau auch im Spam-Ordner nach.</p>`,
+    async (bg) => { const email = bg.querySelector("form").email.value.trim();
+      await post("/app/api/password/forgot", {email}); setTimeout(() => pwResetStep(email), 300); }, "Code senden");
+};
+window.pwResetStep = (email) => {
+  sheet("Neues Passwort", `<input type="email" name="user" autocomplete="username" value="${esc(email)}" class="hidden"><div class="group">
+    <div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code aus der E-Mail"></div>
+    <div class="cell"><input class="field2" name="n1" type="password" autocomplete="new-password" placeholder="Neues Passwort"></div>
+    <div class="cell"><input class="field2" name="n2" type="password" autocomplete="new-password" placeholder="Wiederholen"></div></div>
+    <p class="foot">Falls ein Konto mit <b>${esc(email)}</b> existiert, ist der Code unterwegs (gilt 15 Minuten). Mindestens 8 Zeichen, mit Buchstaben und Zahlen.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      if (f.n1.value !== f.n2.value) throw new Error("Die Passwörter stimmen nicht überein.");
+      const r = await post("/app/api/password/reset", {email, code: f.code.value, new: f.n1.value});
+      toast("Passwort geändert ✓");
+      if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }, "Speichern");
+};
 window.register = async (e) => { e.preventDefault();
   const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
     invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value};
@@ -1180,7 +1216,9 @@ async function sendChat(text, file, voice){
   } catch(e){
     if (e.message==="offline" && text && !file && !voice){
       outbox.push({kind:"chat", text}); saveOutbox();
-      addMsg({role:"model", text:"📴 Du bist offline. Ich schicke deine Nachricht automatisch ab, sobald du wieder Netz hast.", ts:new Date().toISOString()});
+      const plan = /erinner|to-?do|aufgabe|notier|merk dir|wecker|termin|eintragen|hausaufgabe/i.test(text);
+      addMsg({role:"model", text: plan ? "📴 Du hast gerade kein Internet. Ich trage das automatisch ein, sobald du wieder Internet hast."
+                                       : "📴 Du hast gerade kein Internet. Ich schicke deine Nachricht automatisch ab, sobald du wieder Internet hast.", ts:new Date().toISOString()});
     } else if (e.message==="offline") addMsg({role:"model", text:"📴 Offline – Fotos und Sprachnachrichten gehen nur mit Netz.", ts:new Date().toISOString()});
     else if (e.message!=="login") addMsg({role:"model", text:"⚠️ "+e.message, ts:new Date().toISOString()});
   }
@@ -1271,11 +1309,14 @@ window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); 
 /* --- To-dos --- */
 async function renderTodos(){
   const el = $("#todos");
-  let d; try { d = await api("/app/api/todos"); } catch(_){ return; }
+  let d; try { d = await api("/app/api/todos"); } catch(_){ d = window._todosLast; if (!d) return; }
+  window._todosLast = d;
   let h = backBtn() + `<div class="tip"><i data-g="💬"></i> To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
   h += `<div class="group"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
   h += `<div class="sec">Heute</div><div class="group">${d.today.length ? d.today.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (d.today.length) h += `<p class="foot">Nicht Erledigtes rutscht automatisch auf den nächsten Tag. Zum Löschen nach links wischen.</p>`;
+  const waiting = outbox.filter(it => it.kind === "post" && it.body && it.body.action === "todo_add");
+  if (waiting.length) h += `<div class="sec">Wartet auf Internet</div><div class="group">${waiting.map(it => `<div class="cell ic"><span class="check" style="border-style:dashed"></span><span class="grow muted">${esc(it.body.arg)}</span><span class="small muted">⏳</span></div>`).join("")}</div><p class="foot">📴 Wird eingetragen, sobald du wieder Internet hast.</p>`;
   if (d.later.length) h += `<details class="guide" style="margin-top:22px"><summary><span>Geplant</span><span class="r"><span class="pill">${d.later.length}</span></span></summary><div class="body" style="padding:0">${d.later.map(todoRow).join("")}</div></details>`;
   for (const day of d.history) h += `<div class="sec">${day===d.history[0]?"Verlauf · ":""}${esc(dayName(day.day))}</div><div class="group">${day.items.map(todoRow).join("")}</div>`;
   el.innerHTML = h;
@@ -2087,6 +2128,7 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminToolStats()"><span class="badge b-indigo">🧰</span><div class="grow">Werkzeug-Auswahl<div class="small muted">Wie oft die KI fehlende Werkzeuge nachholen musste</div></div><span class="val">${(() => { const t = a.tool_stats||{}, m = Object.values(t.misses||{}).reduce((x,y)=>x+y,0); return t.routed ? Math.round(m / t.routed * 100) + " %" : "–"; })()}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminFree()"><span class="badge b-orange">🎁</span><div class="grow">Kostenlos upgraden<div class="small muted">Vor dem Start: Pro und Premium ohne Zahlung</div></div><span class="val">${a.free_upgrades ? "An" : "Aus"}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminCost()"><span class="badge b-blue">📊</span><div class="grow">KI-Kosten (echt)<div class="small muted">Was jede Stufe dich wirklich kostet</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
@@ -2381,6 +2423,14 @@ window.adminSaver = () => { const a = window._adm;
       <li>Nachkontrolle bei Spar und Mittel nur noch bei Rechnungen.</li><li>Nur passende Werkzeuge werden mitgeschickt; der Chat nutzt immer das sparsame Modell, das starke nur bei schweren Aufgaben (Pro/Premium).</li></ul>
       <p style="margin:8px 0 0">Spart grob 30–50 % Gemini pro Nachricht. Ausgeschaltet bekommen alle Konten die volle Stufe. Gilt für alle Stufen und deinen eigenen Chat. <b>Die Tageslimits ändern sich nicht.</b></p></div>`,
     async (bg) => { await post("/app/api/admin/settings", {saver: bg.querySelector("form").saver.checked}); toast("Gespeichert ✓"); renderAdmin(); });
+};
+window.adminCost = async () => {
+  let d; try { d = await api("/app/api/admin/aicost"); } catch(e){ toast(e.message); return; }
+  const table = (rows) => rows.length ? `<div class="group">${rows.map(r => `<div class="cell" style="display:block"><div class="row" style="justify-content:space-between"><b>${esc(r.name)}</b><b>${r.eur.toFixed(2).replace(".", ",")} €</b></div>
+      <div class="small muted">${r.users} ${r.users === 1 ? "Konto" : "Konten"} · ${r.calls} KI-Anfragen · ${r.per_user.toFixed(2).replace(".", ",")} € pro Konto · ${String(r.per_call_ct).replace(".", ",")} Cent pro Anfrage</div></div>`).join("")}</div>`
+    : `<div class="card small muted">Noch keine Daten.</div>`;
+  sheet("KI-Kosten (echt)", `<div class="sec">Dieser Monat (bis Tag ${d.day})</div>${table(d.rows)}<div class="sec">Letzter Monat</div>${table(d.last_rows)}
+    <p class="foot">Gezählt werden die Tokens, die Google bei jeder Antwort meldet, umgerechnet mit den Google-Listenpreisen (geschätzt, 1 $ ≈ 0,92 €). Mit dem kostenlosen Gemini-Schlüssel zahlst du tatsächlich 0 € – dann siehst du, was es bezahlt kosten würde.</p>`, async () => {}, "Fertig");
 };
 window.adminTemplates = () => { const t = window._adm.templates || {};
   const row = (k, name) => `<div class="cell" style="display:block"><div class="small muted">${name}</div><input class="field2" name="${k}" type="url" placeholder="https://www.icloud.com/shortcuts/…" value="${esc(t[k]||"")}"></div>`;

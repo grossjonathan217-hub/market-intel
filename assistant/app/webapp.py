@@ -1082,6 +1082,68 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
 
+    # --- Passwort vergessen: 6-stelliger Code per E-Mail (über das im Admin verbundene Postfach) ---
+    def reset_key(email: str) -> str:
+        return "pw_reset:" + _h(email)[:16]
+
+    @app.post("/app/api/password/forgot")
+    async def password_forgot(request: Request):
+        data = await request.json()
+        email = str(data.get("email") or "").strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise HTTPException(400, "Bitte gib deine E-Mail-Adresse ein.")
+        if not root.gmail.configured:
+            raise HTTPException(400, "Das Zurücksetzen per E-Mail ist gerade nicht möglich. Schreib bitte dem "
+                                     "Entwickler-Team, dann helfen wir dir.")
+        key = reset_key(email)
+        st = root.store.get(key) or {}
+        sent = [t for t in st.get("sent", []) if (root.now() - datetime.fromisoformat(t)).total_seconds() < 3600]
+        if len(sent) >= 3:
+            raise HTTPException(429, "Du hast schon mehrere Codes angefordert – warte bitte eine Stunde.")
+        rows = root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,))
+        uid = rows[0]["id"] if rows else None
+        if uid is not None and uid != owner_id(root):  # Admin setzt nichts per E-Mail zurück (Telegram-Code)
+            code = f"{secrets.randbelow(10**6):06d}"
+            root.store.set(key, {"uid": uid, "code": _h(code), "tries": 0, "sent": sent + [root.now().isoformat()],
+                                 "expires": (root.now() + timedelta(minutes=15)).isoformat()})
+            await mail_user(uid, "Dein YPA-Code zum Zurücksetzen des Passworts", (
+                f"Hallo,\n\ndein Code zum Zurücksetzen deines YPA-Passworts lautet:\n\n    {code}\n\n"
+                "Er gilt 15 Minuten. Gib ihn in der App ein und lege ein neues Passwort fest.\n\n"
+                "Du hast das nicht angefordert? Dann ignoriere diese E-Mail – dein Passwort bleibt unverändert.\n\n"
+                "Dein YPA-Team"))
+        # Immer dieselbe Antwort: man soll nicht herausfinden können, welche Adressen ein Konto haben
+        return {"ok": True}
+
+    @app.post("/app/api/password/reset")
+    async def password_reset(request: Request):
+        data = await request.json()
+        email = str(data.get("email") or "").strip().lower()
+        code = re.sub(r"\D", "", str(data.get("code", "")))
+        key = reset_key(email)
+        st = root.store.get(key) or {}
+        if not st.get("code") or datetime.fromisoformat(st["expires"]) < root.now():
+            raise HTTPException(400, "Der Code ist abgelaufen – fordere einen neuen an.")
+        if st.get("tries", 0) >= 5:
+            raise HTTPException(429, "Zu viele Versuche – fordere einen neuen Code an.")
+        if not secrets.compare_digest(_h(code), st["code"]):
+            st["tries"] = st.get("tries", 0) + 1
+            root.store.set(key, st)
+            raise HTTPException(400, "Falscher Code.")
+        new = str(data.get("new") or "")
+        if not _pw_ok(new):
+            raise HTTPException(400, "Mindestens 8 Zeichen, mit Buchstaben und Zahlen.")
+        uid = st["uid"]
+        root.store.set(key, {"sent": st.get("sent", [])})
+        root.store.execute("UPDATE app_users SET pw_hash = ?, pw_changed = ? WHERE id = ?",
+                           (hash_pw(new), root.now().isoformat(), uid))
+        root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))  # überall abmelden
+        root.store.set(fails_key(email), None)
+        notify(uid, "🔐 Dein Passwort wurde mit einem E-Mail-Code zurückgesetzt. Warst du das nicht? Melde dich sofort.")
+        rows = root.store.query("SELECT status FROM app_users WHERE id = ?", (uid,))
+        if rows and rows[0]["status"] == PENDING:
+            return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
+        return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App (Passwort zurückgesetzt).")
+
     def tenants_folder(uid: int) -> str | None:
         return tenants.folder_of(uid) if tenants is not None else None
 
@@ -1208,6 +1270,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"code": code, "days": INVITE_DAYS, "link": links(code)["user"]}
 
     # --- Administrator (nur Besitzer) ---------------------------------------------------------------------
+    @app.get("/app/api/admin/aicost")
+    async def admin_aicost(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import aicost
+        now = root.now()
+        last = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        return {"month": now.strftime("%Y-%m"), "rows": aicost.report(root.store, now.strftime("%Y-%m")),
+                "last_month": last, "last_rows": aicost.report(root.store, last), "day": now.day}
+
     @app.get("/app/api/admin")
     async def admin(request: Request):
         _, svc, _ = ctx(request)

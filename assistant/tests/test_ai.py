@@ -257,3 +257,21 @@ async def test_ai_stages_per_tier(svc, berlin):
     g.saver = lambda: False
     g.level = lambda: "spar"
     assert g.stage() == "voll"
+
+
+async def test_real_ai_costs_counted(svc, berlin):
+    from app import aicost
+
+    def handler(request):
+        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [{"text": "Hi!"}]}}],
+                                         "usageMetadata": {"promptTokenCount": 10000, "candidatesTokenCount": 500}})
+
+    g = Gemini("k", "gemini-3.5-flash-lite", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    g.usage_hook = lambda m, u: aicost.record(svc.store, "2026-12", "pro", "konto-a", m, u)
+    await g.chat([], "Hallo", berlin(2026, 12, 7, 12))
+    await g.chat([], "Hallo", berlin(2026, 12, 7, 12))
+    rows = aicost.report(svc.store, "2026-12")
+    assert rows[0]["tier"] == "pro" and rows[0]["users"] == 1 and rows[0]["calls"] == 2
+    # 2 × (10.000 × 0,10 $ + 500 × 0,40 $) / 1 Mio. = 0,0024 $ ≈ 0,0022 €
+    assert rows[0]["per_call_ct"] > 0 and rows[0]["eur"] < 0.01
+    assert aicost.price("gemini-pro-latest") == (2.00, 12.00)

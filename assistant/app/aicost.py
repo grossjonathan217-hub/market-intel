@@ -1,0 +1,58 @@
+"""Echte KI-Kosten: zählt die von Google gemeldeten Tokens je Stufe und Monat (für die Admin-Ansicht).
+
+Die Preise sind Google-Listenpreise in US-Dollar pro 1 Mio. Tokens (geschätzt, Stand Dez. 2026). Mit dem
+kostenlosen Gemini-Schlüssel zahlst du tatsächlich nichts – dann zeigt die Ansicht, was es bezahlt kosten würde.
+"""
+from __future__ import annotations
+
+import hashlib
+
+# (Eingabe, Ausgabe) in USD pro 1 Mio. Tokens – die erste passende Teilzeichenkette gewinnt
+PRICES = [("tts", 0.50, 10.0), ("image", 0.30, 30.0), ("flash-lite", 0.10, 0.40), ("pro", 2.00, 12.00),
+          ("flash", 0.30, 2.50)]
+USD_EUR = 0.92
+KEY = "ai_cost:"
+TIERS = {"free": "Kostenlos", "pro": "Pro", "premium": "Premium", "admin": "Admin (du)"}
+
+
+def price(model: str) -> tuple[float, float]:
+    m = (model or "").lower()
+    for part, pin, pout in PRICES:
+        if part in m:
+            return pin, pout
+    return PRICES[-1][1], PRICES[-1][2]
+
+
+def record(store, month: str, tier: str, user: str, model: str, usage: dict | None) -> None:
+    """Eine Gemini-Antwort verbuchen (usageMetadata aus der Antwort)."""
+    if not usage:
+        return
+    tin = int(usage.get("promptTokenCount") or 0)
+    tout = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
+    pin, pout = price(model)
+    usd = tin / 1e6 * pin + tout / 1e6 * pout
+    data = store.get(KEY + month) or {}
+    row = data.setdefault(tier, {"calls": 0, "in": 0, "out": 0, "usd": 0.0, "users": []})
+    row["calls"] += 1
+    row["in"] += tin
+    row["out"] += tout
+    row["usd"] = round(row["usd"] + usd, 6)
+    uid = hashlib.sha256(user.encode()).hexdigest()[:10]
+    if uid not in row["users"]:
+        row["users"].append(uid)
+    store.set(KEY + month, data)
+
+
+def report(store, month: str) -> list[dict]:
+    data = store.get(KEY + month) or {}
+    out = []
+    for tier, name in TIERS.items():
+        row = data.get(tier)
+        if not row:
+            continue
+        eur = row["usd"] * USD_EUR
+        users = max(1, len(row["users"]))
+        out.append({"tier": tier, "name": name, "users": len(row["users"]), "calls": row["calls"],
+                    "eur": round(eur, 2), "per_user": round(eur / users, 2),
+                    "per_call_ct": round(eur * 100 / row["calls"], 3) if row["calls"] else 0})
+    return out

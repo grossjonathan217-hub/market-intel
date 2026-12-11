@@ -70,3 +70,36 @@ async def test_unknown_tool_args_ignored(svc):
     r = await ToolRunner(svc).run("list_todos", {"due": "heute"})
     assert "error" not in r, r
     assert any("Mathe" in str(t) for t in r["todos"])
+
+
+@pytest.mark.asyncio
+async def test_unclear_date_time_asks_back(svc):
+    from datetime import date as _d
+    from datetime import time as _t
+
+    from app.tools import _parse_date, _parse_time
+    assert _parse_time("8 Uhr") == _t(8, 0) and _parse_time("7.45") == _t(7, 45)
+    assert _parse_date("20.12.", _d(2026, 12, 11)) == _d(2026, 12, 20)
+    assert _parse_date("3.1.", _d(2026, 12, 11)) == _d(2027, 1, 3)
+    tr = ToolRunner(svc)
+    for name, args in (("plan_departure", {"destination": "Schule", "arrival_time": "irgendwann"}),
+                       ("plan_wakeup", {"destination": "Schule", "arrival_time": "bald"}),
+                       ("create_study_plan", {"exam_title": "Mathe", "exam_date": "nächste Woche"})):
+        r = await tr.run(name, args)
+        assert r.get("rueckfrage") and "nicht verstanden" in r["error"], (name, r)
+
+
+def test_quick_buttons_without_ai():
+    from app.llm import TOO_MUCH, TOO_MUCH_END
+    from app.main import quick_buttons
+    assert quick_buttons("Soll ich das eintragen?") == ["Ja", "Nein"]
+    assert quick_buttons("Wie heißt du?") == [] and quick_buttons("Erledigt ✅") == []
+    assert quick_buttons(f"{TOO_MUCH}\n\nTeil 1 fertig.\n\n{TOO_MUCH_END}") == ["Weiter"]
+
+
+@pytest.mark.asyncio
+async def test_mail_missing_shows_setup_link(svc):
+    from app.tools import MAIL_SETUP
+    r = await ToolRunner(svc).run("get_emails", {})
+    assert r["error"] == "Verbinde dich erst mit deiner E-Mail." and svc.mail_setup_hint
+    assert MAIL_SETUP == "[[setup:email]]"

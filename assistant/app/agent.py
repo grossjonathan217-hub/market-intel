@@ -414,7 +414,8 @@ def draft_email(svc: Services, to: str, subject: str, body: str) -> dict:
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", to.strip()):
         return {"error": "Ungültige E-Mail-Adresse"}
     if not svc.gmail.configured:
-        return {"error": "Gmail ist nicht eingerichtet (./deploy/einrichten.sh gmail)."}
+        from .tools import mail_missing
+        return mail_missing(svc)
     svc.store.set("email_draft", {"to": to.strip(), "subject": subject, "body": body,
                                   "at": svc.now().isoformat()})
     return {"entwurf": {"an": to, "betreff": subject, "text": body},

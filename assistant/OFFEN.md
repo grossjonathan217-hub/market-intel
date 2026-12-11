@@ -3,23 +3,27 @@
 Kurze Liste der offenen Punkte. Wenn gefragt wird „Was ist noch zu tun?“: diese Liste nennen.
 Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwörter oder Server-Adressen hier eintragen.
 
+## ⚠️ ZUERST
+- [ ] ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
+
 ## Vor dem Start (Release)
 - [ ] Zahlungen einrichten: Anbieter empfehlen (PayPal oder besser), dann „Kostenlos upgraden“ im Admin ausschalten.
       Entscheiden, was mit kostenlos freigeschalteten Konten passiert (Hinweis an Nutzer, Frist, Umstieg aufs Abo).
       Diese Konten haben eine Abo-ID „YPA-XXXX-XXXX“ (per E-Mail verschickt); damit kündigen sie in der App oder auf /kuendigen.
-- [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails raus.
+- [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
+      „Passwort vergessen“-Codes raus (App-Passwort ging beim privaten Konto nicht → eigene Gmail nur für YPA anlegen).
 - [x] KI-Sparen für alle (11.12.): Sparmodus + Werkzeugauswahl für alle Stufen und Admin; Chat immer sparsames Modell, starkes nur bei schweren Aufgaben. Tageslimits unverändert.
   KI-Stufen: kostenlos = Spar, Pro + Admin = Mittel, Premium = Voll (Verlauf 15). Bei zu vielen Schritten: „Wow, das war etwas viel …“ + „weiter“.
 - [ ] Pro-Preis klären: 10 € je Modul oder 8–10 € für alle Module.
 
 ## KI-Kosten
+- [ ] Admin → „KI-Kosten (echt)“ nach 2–4 Wochen ansehen und mit den Schätzungen im Businessplan vergleichen.
 - [ ] Nach dem Update: Admin → „Werkzeug-Auswahl“ prüfen; oft nachgeforderte Gruppen melden → Schlagwörter verbessern.
 - [ ] Echte Gemini-Abrechnung mit den Schätzungen im Businessplan vergleichen (Kosten pro Nachricht, Caching-Rabatt).
 - [ ] Optional: Anweisungen kürzen und je Modul laden (Kostenpunkt 3).
 - Abgelehnt: Schlagwort-Abkürzungen ohne KI (Kostenpunkt 4).
 
 ## Fehler / Prüfen
-- [ ] „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
 - [ ] Test `test_free_slots` (tests/test_agent.py) schlägt fehl – auch schon vor den letzten Änderungen.
 
 ## Startup Teens (Dokument „YPA – Startup Teens Vorbereitung“)

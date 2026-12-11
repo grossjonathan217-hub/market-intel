@@ -277,6 +277,7 @@ def test_limit_errors_and_onboarding(svc, settings, monkeypatch):
 
 def test_overload_warns_and_loses_nothing(svc, settings, monkeypatch):
     import asyncio
+
     from app import load, main
     owner, _ = _owner(svc, settings)
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "a@example.org", "Anna")
@@ -327,6 +328,7 @@ def test_overload_warns_and_loses_nothing(svc, settings, monkeypatch):
 
 def test_guest_gate():
     import asyncio
+
     from app.load import GuestGate
 
     async def run():
@@ -573,6 +575,7 @@ def test_premium_without_payment_is_locked_everywhere(svc, settings):
 
 def test_nightly_backup_includes_every_guest(svc, settings):
     import sqlite3
+
     from app.jobs import backup_guests
     owner, _ = _owner(svc, settings)
     a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "b@example.org", "Bea")
@@ -596,6 +599,7 @@ def test_nightly_backup_includes_every_guest(svc, settings):
 def test_minute_tick_skips_quiet_accounts(svc, settings):
     import asyncio
     from datetime import timedelta
+
     from app import jobs, reminders
     owner, _ = _owner(svc, settings)
     a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "q@example.org", "Quentin")
@@ -752,7 +756,7 @@ def test_soft_limit_short_mode_and_free_everyday_tools(svc, settings):
 
 
 async def test_light_mode_filters_tools_and_skips_pro(svc):
-    from app.llm import Gemini, LIGHT_DROP
+    from app.llm import LIGHT_DROP, Gemini
 
     class Tools:
         declarations = [{"name": "web_search"}, {"name": "add_todo"}]
@@ -797,6 +801,7 @@ def test_tool_selection_groups_and_cache_order(svc):
 
 def test_instructions_start_identical_for_caching(svc):
     from datetime import timedelta
+
     from app.llm import system_prompt
     a = system_prompt(svc.now(), ["Schule"], [{"id": 1, "text": "mag Pizza"}], {"name": "Max"})
     b = system_prompt(svc.now() + timedelta(minutes=7), None, [], None)
@@ -873,3 +878,39 @@ def test_free_upgrade_before_launch(svc, settings, monkeypatch):
     assert owner.post("/app/api/admin/settings", json={"free_upgrades": False}).json()["ok"]
     assert not a.get("/app/api/pay/config").json()["free"]
     assert a.post("/app/api/pay/free", json={"plan": "premium"}).status_code == 403
+
+
+def test_password_forgot_and_reset(svc, settings, monkeypatch):
+    import re as _re
+
+    from app import webapp
+    from app.integrations.gmail import Gmail
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "vergessen@example.org", "Vera")
+    anon = TestClient(owner.app, base_url="https://testserver")
+    # Ohne verbundenes Postfach: ehrlicher Hinweis
+    r = anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"})
+    assert r.status_code == 400 and "nicht möglich" in r.json()["detail"]
+    sent = []
+    monkeypatch.setattr(webapp, "MAIL_SEND", lambda user, pw, msg: sent.append(msg))
+    svc.gmail = Gmail("ypa@example.org", "pw")
+    # Unbekannte Adresse: gleiche Antwort, aber keine Mail
+    assert anon.post("/app/api/password/forgot", json={"email": "gibtsnicht@example.org"}).json()["ok"] and not sent
+    assert anon.post("/app/api/password/forgot", json={"email": "Vergessen@example.org"}).json()["ok"]
+    assert sent[-1]["To"] == "vergessen@example.org"
+    code = _re.search(r"\b(\d{6})\b", sent[-1].get_content()).group(1)
+    wrong = "000000" if code != "000000" else "111111"
+    body = {"email": "vergessen@example.org", "new": "neuesPasswort9"}
+    assert anon.post("/app/api/password/reset", json={**body, "code": wrong}).status_code == 400
+    assert anon.post("/app/api/password/reset", json={**body, "code": code, "new": "kurz"}).status_code == 400
+    assert anon.post("/app/api/password/reset", json={**body, "code": code}).json()["ok"]
+    assert anon.get("/app/api/me").status_code == 200          # direkt angemeldet
+    assert a.get("/app/api/me").status_code == 401             # alte Geräte abgemeldet
+    assert anon.post("/app/api/password/reset", json={**body, "code": code}).status_code == 400  # nur einmal
+    fresh = TestClient(owner.app, base_url="https://testserver")
+    assert fresh.post("/app/api/login/password", json={"email": "vergessen@example.org",
+                                                      "password": "neuesPasswort9"}).status_code == 200
+    # Höchstens 3 Codes pro Stunde
+    for _ in range(2):
+        anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"})
+    assert anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"}).status_code == 429

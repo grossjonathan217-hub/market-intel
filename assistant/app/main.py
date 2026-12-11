@@ -11,7 +11,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from . import (agent, alarm, errors, files, homework, improve, kitchen, lights, live, load, reminders, screentime,
+from . import (agent, aicost, alarm, errors, files, homework, improve, kitchen, lights, live, load, reminders, screentime,
                smart, voice, webapp)
 from .config import settings
 from .jobs import focus_state, focus_switch_times, setup_scheduler
@@ -20,7 +20,7 @@ from .services import Services, build_services
 from .status import check_all, format_setup, format_status, setup_checks
 from .telegram import Telegram, parse_update
 from .tenants import Tenants
-from .tools import ToolRunner
+from .tools import MAIL_SETUP, ToolRunner
 from .whatsapp import parse_incoming, parse_statuses, verify_signature
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -52,6 +52,19 @@ HELP = (
 
 
 BUSY = "⏳ Google ist gerade überlastet – ich versuche es gleich automatisch nochmal und melde mich dann."
+
+
+YES_NO_RE = re.compile(r"(?:soll ich|sollen wir|möchtest du|willst du|darf ich|magst du|passt (?:das|es|dir das)|"
+                       r"einverstanden|ist das (?:ok|okay|richtig|so gut)|okay so)[^?\n]*\?\s*$", re.I)
+
+
+def quick_buttons(reply: str) -> list[str]:
+    """Schnellantwort-Knöpfe ohne KI: „Weiter“ nach zu vielen Schritten, „Ja/Nein“ bei Ja-Nein-Fragen am Ende."""
+    from .llm import TOO_MUCH
+    if TOO_MUCH in reply:
+        return ["Weiter"]
+    tail = reply.strip().rsplit("\n", 1)[-1][-240:]
+    return ["Ja", "Nein"] if YES_NO_RE.search(tail) else []
 
 
 BUTTONS_RE = re.compile(r"\n*\[\[\s*Kn(?:ö|oe)pfe\s*:\s*(.+?)\]\]\s*$", re.S | re.I)
@@ -328,7 +341,10 @@ class Assistant:
         try:
             before = (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             # Kontext (z. B. Einrichtungs-Anleitung) bekommt nur die KI, im Verlauf steht nur die Frage
+            svc.mail_setup_hint = False
             reply = await self.handle(f"{context}\n\n{text}" if context and text else text, attachments or None)
+            if getattr(svc, "mail_setup_hint", False) and MAIL_SETUP not in reply:
+                reply += "\n" + MAIL_SETUP  # App: blauer Link „E-Mail verbinden“ unter der Antwort
             alarm_changed = before != (svc.store.get(alarm.KEY), svc.store.get(alarm.PREF_KEY))
             if label:
                 svc.store.add_message("user", f"[{label} gesendet] {text or ''}".strip() + file_note)
@@ -343,6 +359,8 @@ class Assistant:
             if m:
                 buttons = [b.strip() for b in m.group(1).split("|") if b.strip()][:3]
                 reply = reply[:m.start()].rstrip() or "👍"
+            if not buttons:
+                buttons = quick_buttons(reply)
             if alarm_changed and "/wecker" not in reply and svc.settings.base_url:
                 # Wie in Telegram: Wecker sofort per Kurzbefehl „Wecker-Sync“ aufs iPhone bringen
                 if "laden" not in reply.lower():
@@ -788,6 +806,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             from .tenants import tier
             llm.saver = guest_saver  # Sparmodus für alle Stufen; Tageslimits bleiben je Stufe
             llm.level = lambda: {"premium": "voll", "pro": "mittel"}.get(tier(svc, gsvc), "spar")
+            llm.usage_hook = lambda model, usage: aicost.record(
+                svc.store, svc.now().strftime("%Y-%m"), tier(svc, gsvc), str(gsvc.settings.data_dir), model, usage)
             llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
             llm.light = lambda: svc.tenants is not None and svc.tenants.light_mode(gsvc)
             llm.route_hook = lambda: tool_stat(None)
@@ -797,6 +817,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     if hasattr(svc.llm, "saver") and svc.llm.saver is None:  # Admin: gleiche Sparmaßnahmen, kein Limit
         svc.llm.saver = guest_saver
         svc.llm.level = lambda: "mittel"
+        svc.llm.usage_hook = lambda model, usage: aicost.record(
+            svc.store, svc.now().strftime("%Y-%m"), "admin", "admin", model, usage)
         svc.llm.route_hook = lambda: tool_stat(None)
         svc.llm.miss_hook = tool_stat
     if svc.tenants is None:

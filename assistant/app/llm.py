@@ -35,7 +35,7 @@ PROFILES = {
 TOO_MUCH = "Wow, das war etwas viel auf einmal 😅 Ich fange erst mit einem Teil an und mache gleich den anderen."
 TOO_MUCH_NOTE = ("Die Arbeitsschritte für diese Nachricht sind aufgebraucht. Sag in 1–3 kurzen Sätzen, was du schon "
                  "erledigt hast und was noch fehlt. Rufe keine Werkzeuge auf.")
-TOO_MUCH_END = "Schreib einfach „weiter“, dann mache ich mit dem Rest weiter."
+TOO_MUCH_END = "Tipp auf „Weiter“ (oder schreib „weiter“), dann mache ich mit dem Rest weiter."
 
 # Kurzmodus (weiches Tageslimit der kostenlosen Stufe): YPA antwortet weiter, aber knapp und ohne teure Werkzeuge
 LIGHT_STEPS = 3
@@ -416,6 +416,7 @@ class Gemini:
         self.fallbacks = FALLBACK_MODELS
         self._sleep = asyncio.sleep
         self.saver = None  # Funktion, die sagt, ob der Gemini-Sparmodus an ist (Admin-Schalter)
+        self.usage_hook = None  # Funktion(model, usageMetadata): echte Kosten zählen (Admin-Ansicht)
         self.level = None  # Funktion: KI-Stufe „spar“, „mittel“ oder „voll“ bei eingeschaltetem Sparmodus
         self.light = None  # Nutzerkonten: Funktion, die sagt, ob der Kurzmodus (weiches Tageslimit) gilt
         self._light_now = False
@@ -466,6 +467,15 @@ class Gemini:
             lv = "spar"
         return lv if lv in PROFILES else "spar"
 
+    def _track(self, model: str, r: httpx.Response) -> None:
+        """Verbrauch (Tokens) an die Kostenanzeige melden – darf nie eine Antwort verhindern."""
+        if self.usage_hook is None or r.status_code >= 400:
+            return
+        try:
+            self.usage_hook(model, r.json().get("usageMetadata"))
+        except Exception:  # noqa: BLE001
+            log.debug("Kostenzählung übersprungen", exc_info=True)
+
     async def _send(self, model: str, body: dict) -> httpx.Response:
         """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
         r = None
@@ -478,6 +488,7 @@ class Gemini:
                 await self._sleep(delay)
                 continue
             if r.status_code not in RETRY_STATUS or delay is None:
+                self._track(model, r)
                 return r
             log.warning("Gemini %s antwortet %s – neuer Versuch in %ss", model, r.status_code, delay)
             await self._sleep(delay)
@@ -504,6 +515,7 @@ class Gemini:
                     continue
                 r2 = await self.client.post(API.format(model=fb), json=body, headers={"x-goog-api-key": self.api_key})
                 if r2.status_code < 400:
+                    self._track(fb, r2)
                     log.warning("Gemini %s nicht verfügbar (%s) – Antwort kam von %s", model, r.status_code, fb)
                     return r2.json()
         if r.status_code == 429 or r.status_code in RETRY_STATUS:
