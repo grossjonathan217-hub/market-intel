@@ -61,3 +61,12 @@ async def test_sources_logged_and_returned(svc, monkeypatch):
 async def test_set_voice_replies_no_crash(svc):
     r = await ToolRunner(svc).run("set_voice_replies", {"mode": "aus"})
     assert "error" not in r, r
+
+
+@pytest.mark.asyncio
+async def test_unknown_tool_args_ignored(svc):
+    # Auto-Fehler #1: die KI schickte list_todos ein erfundenes Argument „due“
+    svc.store.add_todo("Mathe lernen")
+    r = await ToolRunner(svc).run("list_todos", {"due": "heute"})
+    assert "error" not in r, r
+    assert any("Mathe" in str(t) for t in r["todos"])

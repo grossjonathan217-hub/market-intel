@@ -5,6 +5,7 @@ Gemini entscheidet anhand deiner Nachricht, welche Funktion es braucht, z. B.
 """
 from __future__ import annotations
 
+import inspect
 import re
 import logging
 import uuid
@@ -442,6 +443,17 @@ def grade_report(rows: list[dict]) -> dict:
     return {"subjects": subjects, "overall_average": round(sum(avgs) / len(avgs), 2) if avgs else None}
 
 
+
+def _known_args(fn, args: dict) -> dict:
+    """Nur Argumente durchreichen, die das Werkzeug kennt – die KI erfindet manchmal zusätzliche (z. B. „due“)."""
+    params = inspect.signature(fn).parameters
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return args
+    dropped = set(args) - set(params)
+    if dropped:
+        log.info("Unbekannte Argumente ignoriert für %s: %s", getattr(fn, "__name__", fn), sorted(dropped))
+    return {k: v for k, v in args.items() if k in params}
+
 class ToolRunner:
     def __init__(self, svc: Services):
         self.svc = svc
@@ -491,7 +503,7 @@ class ToolRunner:
         if fn is None:
             return {"error": f"Unbekannte Funktion {name}"}
         try:
-            res = await fn(**(args or {}))
+            res = await fn(**_known_args(fn, args or {}))
             if isinstance(res, dict) and res.get("sources"):
                 self._log_sources(name, args or {}, res["sources"])
             return res
