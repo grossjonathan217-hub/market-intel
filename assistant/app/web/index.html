@@ -1541,14 +1541,15 @@ async function loadSetup(){
 }
 /* --- Meine Verknüpfungen: Apple Home (Kurzbefehle) + Wünsche für neue Verknüpfungen --- */
 const WISH_PILL = {bereit:'<span class="pill ok"><i data-g="✓"></i> bereit</span>', fertig:'<span class="pill">bald</span>',
-  neu:'<span class="pill todo">⏳ in Prüfung</span>', in_arbeit:'<span class="pill todo">🔧 wird gebaut</span>', abgelehnt:'<span class="pill">✕ nicht möglich</span>'};
+  neu:'<span class="pill todo">⏳ in Prüfung · meist 1–3 Wochen</span>', in_arbeit:'<span class="pill todo">🔧 wird gebaut · bald fertig</span>', abgelehnt:'<span class="pill">✕ nicht möglich</span>'};
 async function loadMyLinks(){
   const el = document.getElementById("mylinks"); if (!el) return;
   let d; try { d = await api("/app/api/links"); } catch(_){ return; }
   window._links = d;
   let h = `<div class="sec">Meine Verknüpfungen</div>`;
   h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">einrichten</span>`) : `<span class="pill">Mit Premium</span>`}</span></summary><div class="body">
-    <p style="margin:2px 0 10px">Steuere Licht und Geräte aus der Home-App (z. B. Philips Hue, IKEA, Nanoleaf) – per Chat: „Starte Lernmodus“.</p>`;
+    <p style="margin:2px 0 10px">Steuere Licht und Geräte aus der Home-App (z. B. Philips Hue, IKEA, Nanoleaf) – per Chat: „Starte Lernmodus“.</p>
+    <div class="tip">⚡ Der schnellste Weg für Licht und Geräte: geht <b>sofort</b>, Einrichtung 2–5 Minuten.</div>`;
   if (!d.home_allowed) h += `<div class="tip">Gibt es mit Premium.</div>`;
   else {
     h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“</div></div><button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
@@ -1582,9 +1583,13 @@ window.homeDel = async (i) => { const a = window._links.actions[i]; if (!confirm
 window.wishLink = () => {
   sheet("Neue Verknüpfung", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="60" placeholder="Was? z. B. Spotify, Philips Hue"></div>
     <div class="cell"><input class="field2" name="purpose" maxlength="140" placeholder="Wofür? z. B. Musik beim Lernen starten"></div></div>
-    <p class="foot">Die KI baut nichts selbst – das YPA-Team prüft deinen Wunsch und baut ihn sicher ein.</p>`,
+    <div class="card small"><b>Welcher Weg ist einfacher?</b><ul style="margin:6px 0 0;padding-left:18px">
+      <li><b>Licht, Steckdosen, Rollläden, Heizung</b> (alles in der Home-App): nimm <b>Apple Home</b> – geht <b>sofort</b>, du richtest es in 2–5 Minuten selbst ein.</li>
+      <li><b>Alles andere</b> (z. B. Spotify, Lern-Apps): Wunsch ans YPA-Team – dauert <b>meist 1–3 Wochen</b>, ohne Garantie.</li></ul></div>
+    <p class="foot">Die KI baut nichts selbst – das YPA-Team prüft deinen Wunsch und baut ihn sicher ein. Wenn er fertig ist, erscheint er hier als „bereit“.</p>`,
     async (bg) => { const f = bg.querySelector("form");
-      await post("/app/api/links/wish", {name: f.name.value, purpose: f.purpose.value}); toast("Wunsch gesendet ✓"); loadMyLinks(); }, "Senden");
+      const r = await post("/app/api/links/wish", {name: f.name.value, purpose: f.purpose.value});
+      toast(r.einfacher === "Apple Home" ? "Wunsch gesendet ✓ – schneller geht's mit Apple Home (sofort)" : "Wunsch gesendet ✓ – dauert meist 1–3 Wochen"); loadMyLinks(); }, "Senden");
 };
 window.adminLinks = async () => {
   let d; try { d = await api("/app/api/admin/links"); } catch(e){ toast(e.message); return; }

@@ -415,7 +415,8 @@ DECLARATIONS = [
      "Standard „YPA <Name>“).", "parameters": _obj({"name": S, "shortcut": S}, ["name"])},
     {"name": "remove_home_action", "description": "Apple-Home-Aktion löschen.", "parameters": _obj({"name": S}, ["name"])},
     {"name": "request_integration", "description": "Wunsch für eine neue Verknüpfung mit einem Dienst/Gerät, das YPA "
-     "noch nicht kann (z. B. Spotify, Moodle, Saugroboter). Geht ans Entwickler-Team.",
+     "noch nicht kann (z. B. Spotify, Moodle, Saugroboter). Geht ans Entwickler-Team. Antwort enthält, welcher Weg "
+     "einfacher ist und wie lange er dauert – das dem Nutzer klar sagen.",
      "parameters": _obj({"name": S, "purpose": {**S, "description": "Wofür, in einem Satz"}}, ["name"])},
     {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
      "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},

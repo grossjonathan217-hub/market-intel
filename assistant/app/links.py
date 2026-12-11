@@ -27,6 +27,24 @@ BUILTIN = {"apple_home": {"name": "Apple Home (Kurzbefehle)", "icon": "🏠", "s
                           "modules": ["premium"], "can": ["Szenen und Geräte aus der Home-App starten",
                                                           "Philips Hue, IKEA, Nanoleaf, Eve …"]}}
 MAX_ACTIONS = 20
+# Ehrliche Zeitangaben für die Nutzer (an einer Stelle, damit Chat und App dasselbe sagen)
+HOME_TIME = "sofort – du richtest es in 2–5 Minuten selbst ein"
+WISH_TIME = "meist 1–3 Wochen, ohne Garantie (manches ist auch gar nicht möglich)"
+HOME_RE = re.compile(r"hue|philips|ikea|tr[aå]dfri|dirigera|nanoleaf|eve\b|homekit|apple home|home-app|matter|"
+                     r"licht|lampe|leuchte|steckdose|rollladen|rolladen|jalousie|thermostat|heizung|tado|"
+                     r"aqara|meross|wiz\b|lifx|elgato|ventilator|klima", re.I)
+
+
+def advice(name: str, purpose: str = "") -> dict:
+    """Welcher Weg ist für dieses Gerät/diesen Dienst einfacher – und wie lange dauert er?"""
+    if HOME_RE.search(f"{name} {purpose}"):
+        return {"einfacher": "Apple Home", "dauer_apple_home": HOME_TIME, "dauer_wunsch": WISH_TIME,
+                "sag": ("Empfiehl klar Apple Home als einfacheren und schnelleren Weg (sofort, 2–5 Minuten "
+                        "Einrichtung, wenn das Gerät in der Home-App ist). Der Wunsch ans Team dauert meist "
+                        "1–3 Wochen ohne Garantie.")}
+    return {"einfacher": "Wunsch ans Team", "dauer_wunsch": WISH_TIME,
+            "sag": ("Sag ehrlich: Das geht nur über den Wunsch ans YPA-Team und dauert meist 1–3 Wochen, ohne "
+                    "Garantie. Sobald es fertig ist, erscheint es in der Einrichtung unter Meine Verknüpfungen.")}
 MARK_RE = re.compile(r"\[\[home:([^\]|]{1,60})\|([^\]]{1,60})\]\]")
 
 
@@ -101,9 +119,9 @@ def wish(root, svc, name: str, purpose: str = "") -> dict:
                           "Neue Verknüpfungen.")
     status = item.get("status", "neu")
     return {"ok": True, "verknuepfung": item["name"], "status": STATUS.get(status, status),
-            "hinweis": ("Sag: Der Wunsch ist beim Entwickler-Team angekommen; sobald die Verknüpfung fertig ist, "
-                        "erscheint sie in der Einrichtung. Falls das Gerät in der Apple-Home-App ist, geht es "
-                        "schon jetzt über Apple Home (Einrichtung → Meine Verknüpfungen).")}
+            **advice(name, p),
+            "hinweis": ("Sag: Der Wunsch ist beim YPA-Team angekommen; sobald die Verknüpfung fertig ist, "
+                        "erscheint sie in der Einrichtung.")}
 
 
 def _tell_admin(root, text: str) -> None:

@@ -936,7 +936,8 @@ def test_links_home_and_wishes(svc, settings):
     assert r["kurzbefehl"] == "YPA Lernmodus"
     assert g.get("/app/api/links").json()["actions"] == [{"name": "Lernmodus", "shortcut": "YPA Lernmodus"}]
     # Wunsch landet beim Admin als NEU
-    assert g.post("/app/api/links/wish", json={"name": "Spotify", "purpose": "Musik beim Lernen"}).json()["ok"]
+    w = g.post("/app/api/links/wish", json={"name": "Spotify", "purpose": "Musik beim Lernen"}).json()
+    assert w["ok"] and w["einfacher"] == "Wunsch ans Team"
     adm = owner.get("/app/api/admin/links").json()
     sp = next(i for i in adm["items"] if i["key"] == "spotify")
     assert adm["new"] == 1 and sp["new"] and sp["accounts"] == 1 and sp["purpose"] == ["Musik beim Lernen"]
@@ -965,3 +966,11 @@ async def test_home_action_tool_adds_button(svc):
     r = await tb.run("run_home_action", {"name": "licht"})
     assert r.get("ok") and svc.home_runs == [{"name": "Licht aus", "shortcut": "YPA Licht aus"}]
     assert "error" in await tb.run("run_home_action", {"name": "Kino"})
+
+
+def test_links_advice_says_easier_way_and_time():
+    from app import links
+    a = links.advice("Philips Hue", "Licht beim Lernen")
+    assert a["einfacher"] == "Apple Home" and "sofort" in a["dauer_apple_home"] and "1–3 Wochen" in a["dauer_wunsch"]
+    b = links.advice("Spotify", "Musik")
+    assert b["einfacher"] == "Wunsch ans Team" and "1–3 Wochen" in b["dauer_wunsch"]
