@@ -2377,9 +2377,9 @@ window.adminSaver = () => { const a = window._adm;
   sheet("Gemini-Sparmodus", `<div class="group"><label class="cell"><span class="grow">Sparmodus für alle Konten</span><input type="checkbox" name="saver" ${a.saver?"checked":""} style="width:22px;height:22px"></label></div>
     <div class="card small"><b>Was er macht</b><ul style="margin:6px 0 0;padding-left:18px">
       <li>„Danke“ und „Okay“ werden ohne KI beantwortet.</li>
-      <li>Die KI bekommt nur die letzten 10 Nachrichten mit (gespeichert bleibt alles) und lange ältere Texte gekürzt.</li>
-      <li>Weniger Zwischenschritte pro Antwort, Nachkontrolle nur noch bei Rechnungen.</li><li>Nur passende Werkzeuge werden mitgeschickt; der Chat nutzt immer das sparsame Modell, das starke nur bei schweren Aufgaben (Pro/Premium).</li></ul>
-      <p style="margin:8px 0 0">Spart grob 30–50 % Gemini pro Nutzer-Nachricht. Antworten an Nutzer können bei einfachen Fragen etwas knapper sein. Gilt für alle Stufen und deinen eigenen Chat. <b>Die Tageslimits ändern sich nicht.</b></p></div>`,
+      <li>Stufen: <b>Kostenlos = Spar</b> (10 Nachrichten Verlauf, 40 Gemerktes, 6 Schritte), <b>Pro und du = Mittel</b> (15 / 80 / 10), <b>Premium = Voll</b> (15 / 150 / 15). Gespeichert bleibt immer alles.</li>
+      <li>Nachkontrolle bei Spar und Mittel nur noch bei Rechnungen.</li><li>Nur passende Werkzeuge werden mitgeschickt; der Chat nutzt immer das sparsame Modell, das starke nur bei schweren Aufgaben (Pro/Premium).</li></ul>
+      <p style="margin:8px 0 0">Spart grob 30–50 % Gemini pro Nachricht. Ausgeschaltet bekommen alle Konten die volle Stufe. Gilt für alle Stufen und deinen eigenen Chat. <b>Die Tageslimits ändern sich nicht.</b></p></div>`,
     async (bg) => { await post("/app/api/admin/settings", {saver: bg.querySelector("form").saver.checked}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.adminTemplates = () => { const t = window._adm.templates || {};

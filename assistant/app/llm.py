@@ -25,6 +25,18 @@ SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert b
 SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
 SAVER_MEMORIES = 40       # Gemerktes: die neuesten + alle zur Nachricht passenden
 
+# KI-Stufen (bei eingeschaltetem Sparmodus): kostenlos = spar, Pro und Admin = mittel, Premium = voll.
+# history: letzte Nachrichten, old_chars: ältere lange Texte kürzen (None = nie), memories: Gemerktes, steps: Werkzeug-Runden
+PROFILES = {
+    "spar": {"history": SAVER_HISTORY, "old_chars": SAVER_OLD_CHARS, "memories": SAVER_MEMORIES, "steps": SAVER_STEPS},
+    "mittel": {"history": 15, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 80, "steps": 10},
+    "voll": {"history": 15, "old_chars": None, "memories": 150, "steps": MAX_STEPS},
+}
+TOO_MUCH = "Wow, das war etwas viel auf einmal 😅 Ich fange erst mit einem Teil an und mache gleich den anderen."
+TOO_MUCH_NOTE = ("Die Arbeitsschritte für diese Nachricht sind aufgebraucht. Sag in 1–3 kurzen Sätzen, was du schon "
+                 "erledigt hast und was noch fehlt. Rufe keine Werkzeuge auf.")
+TOO_MUCH_END = "Schreib einfach „weiter“, dann mache ich mit dem Rest weiter."
+
 # Kurzmodus (weiches Tageslimit der kostenlosen Stufe): YPA antwortet weiter, aber knapp und ohne teure Werkzeuge
 LIGHT_STEPS = 3
 LIGHT_DROP = {"web_search", "deep_research", "think_deeply", "create_image", "send_image", "run_python",
@@ -49,13 +61,13 @@ def ack_reply(text: str) -> str | None:
     return "Gern! 😊" if m.group(1) else "👍"
 
 
-def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int = SAVER_OLD_CHARS) -> list[dict]:
+def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int | None = SAVER_OLD_CHARS) -> list[dict]:
     """Nur die letzten Nachrichten, ältere lange Texte gekürzt – spart Gemini-Kontingent."""
     hist = history[-keep:]
     out = []
     for i, h in enumerate(hist):
         text = h["text"]
-        if i < len(hist) - 2 and len(text) > old_chars:
+        if old_chars is not None and i < len(hist) - 2 and len(text) > old_chars:
             text = text[:old_chars] + " […]"
         out.append({**h, "text": text})
     return out
@@ -403,7 +415,8 @@ class Gemini:
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
         self._sleep = asyncio.sleep
-        self.saver = None  # Nutzerkonten: Funktion, die sagt, ob der Gemini-Sparmodus an ist
+        self.saver = None  # Funktion, die sagt, ob der Gemini-Sparmodus an ist (Admin-Schalter)
+        self.level = None  # Funktion: KI-Stufe „spar“, „mittel“ oder „voll“ bei eingeschaltetem Sparmodus
         self.light = None  # Nutzerkonten: Funktion, die sagt, ob der Kurzmodus (weiches Tageslimit) gilt
         self._light_now = False
         self._groups: set[str] | None = None  # Nutzerkonten: ausgewählte Werkzeuggruppen (None = alle Werkzeuge)
@@ -440,6 +453,18 @@ class Gemini:
             return bool(self.saver and self.saver())
         except Exception:  # noqa: BLE001
             return False
+
+    def stage(self) -> str:
+        """KI-Stufe: Kurzmodus und Sparmodus aus zuerst, sonst die Stufe des Kontos (Standard: spar)."""
+        if self._light_now:
+            return "spar"
+        if not self.saving():
+            return "voll"
+        try:
+            lv = self.level() if self.level else "spar"
+        except Exception:  # noqa: BLE001
+            lv = "spar"
+        return lv if lv in PROFILES else "spar"
 
     async def _send(self, model: str, body: dict) -> httpx.Response:
         """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
@@ -612,8 +637,8 @@ class Gemini:
             return "⚠️ Gemini ist noch nicht eingerichtet (GEMINI_API_KEY fehlt)."
         svc = self.tools.svc
         store = svc.store
-        from .improve import active_rules
         from . import agent, coach, toolsel
+        from .improve import active_rules
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
@@ -623,10 +648,9 @@ class Gemini:
             self.route_hook()
         if light:
             extra = (extra + "\n" + LIGHT_NOTE).strip()
-        saving = self.saving() or light
-        if saving:
-            history = trim_history(history)
-        mem_limit = SAVER_MEMORIES if saving else MEMORY_MAX
+        prof = PROFILES[self.stage()]
+        history = trim_history(history, prof["history"], prof["old_chars"])
+        mem_limit = min(prof["memories"], MEMORY_MAX)
         system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message, mem_limit),
                                store.get("persona"),
                                active_rules(svc), extra)
@@ -655,7 +679,7 @@ class Gemini:
         return await self._self_check(message, text, used)
 
     async def _gemini_chat(self, history, message, attachments, system, attr, used) -> str:
-        steps = LIGHT_STEPS if self._light_now else SAVER_STEPS if self.saving() else MAX_STEPS
+        steps = LIGHT_STEPS if self._light_now else PROFILES[self.stage()]["steps"]
         contents = []
         for h in history:  # gleiche Rollen zusammenfassen, Verlauf muss mit 'user' beginnen
             if contents and contents[-1]["role"] == h["role"]:
@@ -695,7 +719,19 @@ class Gemini:
                 log.info("Tool %s(%s) -> %s", call["name"], call.get("args"), str(result)[:300])
                 responses.append({"functionResponse": {"name": call["name"], "response": result}})
             contents.append({"role": "user", "parts": responses})
-        return "Das war mir zu kompliziert – kannst du es anders formulieren?"
+        return await self._too_much(contents, system)
+
+    async def _too_much(self, contents: list[dict], system: str) -> str:
+        """Schritte aufgebraucht: freundlich sagen, was schon erledigt ist – den Rest mit „weiter“."""
+        summary = ""
+        try:
+            contents[-1]["parts"].append({"text": TOO_MUCH_NOTE})
+            body = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
+                    "generationConfig": {"temperature": 0.3}}
+            summary = self._text(await self._post(body))
+        except Exception:  # noqa: BLE001 – dann eben ohne Zusammenfassung
+            log.exception("Zusammenfassung nach zu vielen Schritten")
+        return "\n\n".join(x for x in (TOO_MUCH, summary, TOO_MUCH_END) if x)
 
     async def _self_check(self, message: str, answer: str, used: list) -> str:
         """Zweiter Blick auf Antworten mit Fakten/Zahlen/Terminen, bevor sie rausgehen."""
@@ -707,7 +743,7 @@ class Gemini:
             return answer
         names = {n for n, _ in used}
         mathy = re.search(r"\d\s*[-+*/^=:×]\s*\d|prozent|%|wurzel|rechne", message or "", re.I)
-        if self.saving() and not mathy:  # Sparmodus: zweiter Blick nur noch bei Rechnungen
+        if self.stage() != "voll" and not mathy:  # Spar/Mittel: zweiter Blick nur noch bei Rechnungen
             return answer
         if not (names & CHECK_TOOLS or mathy):
             return answer

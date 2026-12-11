@@ -787,6 +787,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         if gsvc.guest:  # Premium und Pro: kein Tageslimit, starkes Modell für schwierige Aufgaben
             from .tenants import tier
             llm.saver = guest_saver  # Sparmodus für alle Stufen; Tageslimits bleiben je Stufe
+            llm.level = lambda: {"premium": "voll", "pro": "mittel"}.get(tier(svc, gsvc), "spar")
             llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
             llm.light = lambda: svc.tenants is not None and svc.tenants.light_mode(gsvc)
             llm.route_hook = lambda: tool_stat(None)
@@ -795,6 +796,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
 
     if hasattr(svc.llm, "saver") and svc.llm.saver is None:  # Admin: gleiche Sparmaßnahmen, kein Limit
         svc.llm.saver = guest_saver
+        svc.llm.level = lambda: "mittel"
         svc.llm.route_hook = lambda: tool_stat(None)
         svc.llm.miss_hook = tool_stat
     if svc.tenants is None:

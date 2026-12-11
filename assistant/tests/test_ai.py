@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 
 from app import coach, smart
-from app.llm import Gemini
+from app.llm import TOO_MUCH, TOO_MUCH_END, Gemini
 from app.main import send_reply
 from app.tools import DECLARATIONS, ToolRunner
 
@@ -199,8 +199,12 @@ async def test_guest_saver_uses_fewer_and_smaller_requests(svc, berlin):
 
     g = Gemini("k", "m", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     g.saver = lambda: True
+    reply = await g.chat(long, "Wie wird das Wetter?", berlin(2026, 12, 7, 12))
+    # keine Endlos-Runden, keine Nachkontrolle – nur eine kurze Zusammenfassung ohne Werkzeuge
+    assert len(calls) == SAVER_STEPS + 1 and "tools" not in calls[-1]
+    assert reply.startswith(TOO_MUCH) and "OK" in reply and reply.endswith(TOO_MUCH_END)
+    calls.clear()
     await g.chat(long, "Wie wird das Wetter?", berlin(2026, 12, 7, 12))
-    assert len(calls) == SAVER_STEPS  # keine Endlos-Runden, keine Nachkontrolle
     first = calls[0]["contents"]
     assert sum(len(p.get("text", "")) for c in first for p in c["parts"]) < 20000
 
@@ -222,3 +226,34 @@ async def test_guest_saver_uses_fewer_and_smaller_requests(svc, berlin):
     g.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     await g.chat(long[-30:], "Wie wird das Wetter?", berlin(2026, 12, 7, 12))
     assert len(calls) > SAVER_STEPS
+
+
+async def test_ai_stages_per_tier(svc, berlin):
+    from app.llm import PROFILES
+    calls = []
+
+    def loop(request):
+        body = json.loads(request.content)
+        calls.append(body)
+        if "tools" in body:
+            return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
+                {"functionCall": {"name": "get_weather", "args": {}}}]}}]})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Teil 1 erledigt."}]}}]})
+
+    g = Gemini("k", "m", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(loop)))
+    g.saver = lambda: True
+    svc.store.set("self_check", False)  # Nachkontrolle hier ausblenden, nur Schritte zählen
+    long = [{"role": "user" if i % 2 == 0 else "model", "text": f"{i} " + "y" * 3000} for i in range(30)]
+    for level, steps in (("spar", 6), ("mittel", 10), ("voll", 15)):
+        g.level = lambda lv=level: lv
+        calls.clear()
+        await g.chat(long, "Mach alles auf einmal", berlin(2026, 12, 7, 12))
+        assert len(calls) == steps + 1 == PROFILES[level]["steps"] + 1
+        hist = [c for c in calls[0]["contents"] if c["role"] == "model"]
+        assert len(calls[0]["contents"]) <= PROFILES[level]["history"] + 2  # + Chat-Beginn + neue Nachricht
+        cut = any(p.get("text", "").endswith("[…]") for c in calls[0]["contents"] for p in c["parts"])
+        assert cut == (level != "voll"), (level, hist[:1])
+    # Sparmodus aus (Admin-Schalter) -> volle Stufe für alle
+    g.saver = lambda: False
+    g.level = lambda: "spar"
+    assert g.stage() == "voll"

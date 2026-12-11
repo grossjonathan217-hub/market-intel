@@ -9,6 +9,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
       Diese Konten haben eine Abo-ID „YPA-XXXX-XXXX“ (per E-Mail verschickt); damit kündigen sie in der App oder auf /kuendigen.
 - [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails raus.
 - [x] KI-Sparen für alle (11.12.): Sparmodus + Werkzeugauswahl für alle Stufen und Admin; Chat immer sparsames Modell, starkes nur bei schweren Aufgaben. Tageslimits unverändert.
+  KI-Stufen: kostenlos = Spar, Pro + Admin = Mittel, Premium = Voll (Verlauf 15). Bei zu vielen Schritten: „Wow, das war etwas viel …“ + „weiter“.
 - [ ] Pro-Preis klären: 10 € je Modul oder 8–10 € für alle Module.
 
 ## KI-Kosten

@@ -74,4 +74,5 @@ class Claude:
                                 "content": json.dumps(res, ensure_ascii=False, default=str)[:20000],
                                 "is_error": bool(isinstance(res, dict) and res.get("error"))})
             msgs.append({"role": "user", "content": results})
-        return "Das war mir zu kompliziert – kannst du es anders formulieren?"
+        from .llm import TOO_MUCH, TOO_MUCH_END
+        return f"{TOO_MUCH}\n\n{TOO_MUCH_END}"
