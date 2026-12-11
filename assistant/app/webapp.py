@@ -1315,10 +1315,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         owner_only(svc)
         from . import links
         data = await request.json()
-        res = links.admin_update(root, str(data.get("key") or ""), data.get("status"), data.get("modules"),
-                                 data.get("seen"))
+        key = str(data.get("key") or "")
+        res = links.admin_update(root, key, data.get("status"), data.get("modules"), data.get("seen"))
         if res.get("error"):
             raise HTTPException(400, res["error"])
+        res["notified"] = await links.notify_ready(root, tenants, key)  # Wünschende bekommen Bescheid
         return res
 
     @app.get("/app/api/admin/aicost")

@@ -32,7 +32,7 @@ HOME_TIME = "sofort – du richtest es in 2–5 Minuten selbst ein"
 WISH_TIME = "meist 1–3 Wochen, ohne Garantie (manches ist auch gar nicht möglich)"
 HOME_RE = re.compile(r"hue|philips|ikea|tr[aå]dfri|dirigera|nanoleaf|eve\b|homekit|apple home|home-app|matter|"
                      r"licht|lampe|leuchte|steckdose|rollladen|rolladen|jalousie|thermostat|heizung|tado|"
-                     r"aqara|meross|wiz\b|lifx|elgato|ventilator|klima", re.I)
+                     r"aqara|meross|wiz\b|lifx|elgato|ventilator|klima", re.IGNORECASE)
 
 
 def advice(name: str, purpose: str = "") -> dict:
@@ -44,7 +44,7 @@ def advice(name: str, purpose: str = "") -> dict:
                         "1–3 Wochen ohne Garantie.")}
     return {"einfacher": "Wunsch ans Team", "dauer_wunsch": WISH_TIME,
             "sag": ("Sag ehrlich: Das geht nur über den Wunsch ans YPA-Team und dauert meist 1–3 Wochen, ohne "
-                    "Garantie. Sobald es fertig ist, erscheint es in der Einrichtung unter Meine Verknüpfungen.")}
+                    "Garantie. Sobald es fertig ist, erscheint es in der Einrichtung und YPA schickt eine Nachricht im Chat.")}
 MARK_RE = re.compile(r"\[\[home:([^\]|]{1,60})\|([^\]]{1,60})\]\]")
 
 
@@ -121,7 +121,7 @@ def wish(root, svc, name: str, purpose: str = "") -> dict:
     return {"ok": True, "verknuepfung": item["name"], "status": STATUS.get(status, status),
             **advice(name, p),
             "hinweis": ("Sag: Der Wunsch ist beim YPA-Team angekommen; sobald die Verknüpfung fertig ist, "
-                        "erscheint sie in der Einrichtung.")}
+                        "bekommst du eine Nachricht im Chat und findest sie in der Einrichtung.")}
 
 
 def _tell_admin(root, text: str) -> None:
@@ -145,6 +145,34 @@ def my_wishes(root, svc) -> list[dict]:
             out.append({"key": k, "name": it["name"], "icon": it.get("icon", "🔗"),
                         "status": "bereit" if ready else it.get("status", "neu")})
     return out
+
+
+NOTIFIED_KEY = "integrations_notified"  # im Tresor des Kontos: schon gemeldete fertige Wünsche
+READY_TEXT = ("🔗 Gute Nachricht: Deine gewünschte Verknüpfung *{name}* ist fertig! "
+              "Du findest sie unter Einrichtung → Meine Verknüpfungen.")
+
+
+async def notify_ready(root, tenants, key: str) -> int:
+    """Sagt jedem Konto, das sich diese Verknüpfung gewünscht hat, einmal Bescheid, sobald sie fertig UND für
+    sein Modul freigegeben ist (Chat-Nachricht mit Push). Gibt die Zahl der benachrichtigten Konten zurück."""
+    item = all_items(root).get(key)
+    if not item or item.get("status") != "fertig" or not tenants:
+        return 0
+    n = 0
+    for folder in tenants.guest_folders():
+        try:
+            gsvc, _ = tenants.open(folder)
+            if key not in (gsvc.store.get(WISH_KEY) or []):
+                continue
+            done = gsvc.store.get(NOTIFIED_KEY) or []
+            if key in done or not allowed(root, gsvc, key):
+                continue
+            gsvc.store.set(NOTIFIED_KEY, done + [key])
+            await gsvc.wa.send(READY_TEXT.format(name=item["name"]))
+            n += 1
+        except Exception:  # Ein kaputtes Konto soll die anderen nicht aufhalten
+            log.exception("Fertig-Meldung für eine Verknüpfung fehlgeschlagen")
+    return n
 
 
 def admin_list(root) -> dict:

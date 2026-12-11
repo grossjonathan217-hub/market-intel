@@ -949,8 +949,13 @@ def test_links_home_and_wishes(svc, settings):
     adm = owner.get("/app/api/admin/links").json()
     assert adm["new"] == 0 and next(i for i in adm["items"] if i["key"] == "spotify")["modules"] == ["privat"]
     assert g.get("/app/api/links").json()["wishes"][0]["status"] == "fertig"
-    owner.post("/app/api/admin/links", json={"key": "spotify", "modules": ["premium"]})
+    ready = lambda: [m for m in g.get("/app/api/messages").json()["messages"] if "Spotify* ist fertig" in m["text"]
+                     or "Spotify ist fertig" in m["text"]]
+    assert not ready()                                              # noch nicht für Premium freigegeben
+    assert owner.post("/app/api/admin/links", json={"key": "spotify", "modules": ["premium"]}).json()["notified"] == 1
     assert g.get("/app/api/links").json()["wishes"][0]["status"] == "bereit"
+    assert len(ready()) == 1                                        # Nachricht im Chat
+    assert owner.post("/app/api/admin/links", json={"key": "spotify", "modules": ["premium"]}).json()["notified"] == 0
     # Eingebautes: Status fest, Freigabe änderbar; Admin darf immer
     assert owner.post("/app/api/admin/links", json={"key": "apple_home", "status": "neu"}).status_code == 400
     owner.post("/app/api/admin/links", json={"key": "apple_home", "modules": []})
