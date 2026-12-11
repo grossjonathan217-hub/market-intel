@@ -27,13 +27,13 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Ab Februar 2027 wöchentlich nach der Ausschreibung schauen; Frist und Unterlagen eintragen.
 
 ## Urheber-Nachweis (Sicherung vom 10.12.2026 liegt auf USB-Stick 1)
-- [ ] Am 11.12. den Zeitstempel prüfen: auf opentimestamps.org erst SHA256SUMS.txt.ots, dann SHA256SUMS.txt hineinziehen;
-      neue .ots-Datei ggf. auf die Sticks kopieren.
+- [x] Zeitstempel am 11.12. geprüft.
 - [ ] Zweiten USB-Stick mit denselben 6 Dateien als Reserve anlegen.
 - [ ] Notar: Deckblatt drucken, unterschreiben, mit Stick in verschlossenem Umschlag hinterlegen (mit Elternteil).
 - [x] Namensprüfung 10.12.: DPMA und EUIPO (Klassen 9, 42) ohne störende Marke; „YPA!“ nur Lebensmittel, „YPAO“ anderes Wort.
 - [ ] Wortmarke „YPAssistant“ beim DPMA anmelden (Klassen 9, 42; 290 €; mit Elternteil).
-- [ ] Antrag ans Familiengericht (§ 112 BGB) abschicken – Dokument „Antrag Familiengericht“; danach Gewerbe online anmelden.
+- [x] Antrag ans Familiengericht (§ 112 BGB) erledigt (11.12.).
+- [ ] Auf Antwort vom Familiengericht warten (nach 2–3 Wochen nachfragen, Aktenzeichen notieren); danach Gewerbe online anmelden.
 - [ ] Apple-Entwicklerkonto: erst ab 18 – bis 22.06.2027 über ein Elternteil anmelden, danach App übertragen; Steuerfrage bei IHK klären.
 - [ ] ELSTER-Konto beantragen (Freischaltbrief per Post dauert ca. 2 Wochen) – nötig für Fragebogen zur steuerlichen Erfassung.
 - [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
