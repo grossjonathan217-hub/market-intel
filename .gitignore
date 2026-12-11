@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+state/
+outbox/
+.pytest_cache/
+market-intel.zip
