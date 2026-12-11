@@ -44,9 +44,10 @@ GROUPS: dict[str, dict] = {
     },
     "verknuepfungen": {
         "label": "Eigene Verknüpfungen: Apple Home (Hue & Co. über Kurzbefehle), neue Dienste wünschen",
-        "tools": ["home_actions", "run_home_action", "add_home_action", "remove_home_action", "request_integration"],
+        "tools": ["home_actions", "run_home_action", "add_home_action", "remove_home_action", "request_integration",
+                  "schedule_home_action"],
         "kw": r"verknüpf|verbind|einricht|hue|philips|homekit|apple home|home-app|smart ?home|ikea|nanoleaf|"
-              r"steckdose|heizung|thermostat|spotify|moodle|saug|licht|lampe|szene",
+              r"steckdose|heizung|thermostat|spotify|moodle|saug|licht|lampe|szene|zeitplan|automati",
     },
     "bildschirm": {
         "label": "Bildschirmzeit: App-Limits und Nutzung",

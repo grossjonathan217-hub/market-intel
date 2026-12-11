@@ -162,6 +162,14 @@ nav.tabs button svg{color:color-mix(in srgb,var(--accent) 45%,var(--muted))}nav.
 #msgs{padding-bottom:0}#view-chat{padding-bottom:40px}
 .msg{max-width:78%;width:fit-content;padding:8px 13px;border-radius:19px;margin:3px 0;word-wrap:break-word;overflow-wrap:anywhere;font-size:17px}
 .msg.model{background:var(--bubble)}
+.say{display:block;margin-top:6px;border:0;background:none;color:var(--accent);font-size:13px;padding:0;cursor:pointer}
+.say.busy{opacity:.5}
+.act-menu{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60}
+.act-menu .group{margin:0 0 8px}
+.bars{display:flex;gap:4px;align-items:flex-end;height:60px;margin:8px 0 2px}
+.bars i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}
+.bars i.zero{background:var(--sep)}
+.pbar{height:6px;border-radius:3px;background:var(--sep);overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--accent)}
 .msg.user{background:var(--me);color:var(--meText);margin-left:auto}
 .msg.user a{color:#fff;text-decoration:underline}
 .msg img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
@@ -676,7 +684,7 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 document.addEventListener("DOMContentLoaded", () => iconize(document));
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-let helpCtx = null, tab3 = "light";
+let helpCtx = null, tab3 = "light", premF = null;
 function applyTab3(t){
   tab3 = t;
   document.querySelector('#tabs [data-v="light"]').classList.toggle("hidden", t==="todos");
@@ -1149,6 +1157,8 @@ function addMsg(m){
   const div = document.createElement("div");
   div.className = "msg " + (m.role==="user"?"user":"model") + (m.pending?" pending":"");
   div.innerHTML = md(m.text);
+  if (m.role !== "user" && !m.pending && premF && premF.has && String(m.text||"").trim().length > 1)
+    div.insertAdjacentHTML("beforeend", `<button class="say" onclick="sayMsg(this)">🔊 Vorlesen</button>`);
   box.appendChild(div);
 }
 async function loadMessages(initial){
@@ -1206,11 +1216,13 @@ async function sendChat(text, file, voice){
   fd.append("text", text||"");
   if (file) fd.append("file", file, file.name || (voice?"aufnahme.m4a":"datei"));
   if (voice) fd.append("voice","1");
-  if (helpCtx) fd.append("context", helpCtx.text);
+  const oneCtx = window._oneCtx; window._oneCtx = null;
+  if (oneCtx || helpCtx) fd.append("context", oneCtx || helpCtx.text);
   try {
     const r = await api("/app/api/chat", {method:"POST", body:fd});
     setQuota(r.limit);
     await loadMessages(true);
+    if (premF && premF.has && premF.assistant && premF.assistant.vorlesen && r.reply){ const b = [...document.querySelectorAll("#msgs .say")].pop(); if (b) sayMsg(b); }
     if (r.queued){  // Server ausgelastet: Nachricht ist gespeichert, Antwort kommt per Abfrage + Mitteilung
       if (text) addMsg({role:"user", text, ts:new Date().toISOString(), pending:true});
       if (r.notice) addMsg({role:"model", text:r.notice, ts:new Date().toISOString(), pending:true});
@@ -1253,7 +1265,33 @@ if (window.visualViewport) visualViewport.addEventListener("resize", () => {
 $("#btn-send").addEventListener("pointerdown", e => e.preventDefault());  // Tastatur bleibt beim Senden offen
 $("#btn-send").onclick = () => { const t = input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t); };
 input.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#btn-send").click(); } });
-$("#btn-attach").onclick = () => $("#file").click();
+$("#btn-attach").onclick = () => attachMenu();
+function attachMenu(){
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  const P = premF && premF.has, pill = P ? "" : `<span class="pill">Premium</span>`;
+  bg.innerHTML = `<div class="act-menu"><div class="group">
+    <button class="cell ic" data-a="file"><span class="badge b-blue">📎</span><span class="grow">Foto oder Datei</span></button>
+    <button class="cell ic" data-a="tasks"><span class="badge b-green">📋</span><div class="grow">Foto → Aufgaben<div class="small muted">Tafel, Zettel, Brief: Termine & To-dos eintragen</div></div>${pill}</button>
+    <button class="cell ic" data-a="doc"><span class="badge b-indigo">📁</span><div class="grow">Als Dokument ablegen<div class="small muted">YPA merkt es sich, ohne Chat</div></div>${pill}</button></div>
+    <div class="group"><button class="cell" data-a="x" style="justify-content:center"><b style="color:var(--accent)">Abbrechen</b></button></div></div>`;
+  document.body.appendChild(bg);
+  bg.onclick = (e) => { const a = e.target.closest("[data-a]"); if (!a && e.target !== bg) return; bg.remove(); if (!a) return;
+    const k = a.dataset.a;
+    if (k === "file") $("#file").click();
+    else if ((k === "tasks" || k === "doc") && !P) premiumSheet();
+    else if (k === "tasks") photoTasks();
+    else if (k === "doc") docUploadPick(); };
+}
+window.photoTasks = () => {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*,application/pdf";
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return;
+    window._oneCtx = "[Foto → Aufgaben – nur für dich, nicht wiederholen] Lies das Foto/PDF genau. Trag ALLE Termine "
+      + "(add_calendar_event, falls Kalender verbunden, sonst add_reminder), Hausaufgaben (add_homework) und Aufgaben "
+      + "(add_todo) mit Datum und Uhrzeit ein, die darauf stehen. Fehlt ein Datum oder ist etwas unleserlich, frag kurz "
+      + "nach statt zu raten. Antworte am Ende mit einer kurzen Liste: was du eingetragen hast (mit Datum).";
+    sendChat("📋 Bitte trag ein, was auf dem Foto steht.", f); };
+  inp.click();
+};
 $("#file").onchange = () => { const f = $("#file").files[0]; if (f){ const t=input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t, f); } $("#file").value=""; };
 
 let rec = null, chunks = [];
@@ -1552,7 +1590,7 @@ async function loadMyLinks(){
     <div class="tip">⚡ Der schnellste Weg für Licht und Geräte: geht <b>sofort</b>, Einrichtung 2–5 Minuten.</div>`;
   if (!d.home_allowed) h += `<div class="tip">Gibt es mit Premium.</div>`;
   else {
-    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“</div></div><button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
+    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“${a.plan ? ` · ⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days]||"")} ${esc(a.plan.at)}` : ""}</div></div><button class="btn sec small" onclick="homePlan(${i})" title="Zeitplan">⏰</button> <button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
       : `<div class="small muted" style="margin-bottom:8px">Noch keine Aktion.</div>`;
     h += `<button class="btn small" style="margin-top:8px" onclick="homeAdd()">＋ Aktion hinzufügen</button>
       <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">So geht's</summary><ol>
@@ -1578,6 +1616,20 @@ window.homeAdd = () => {
       const r = await post("/app/api/links/home", {name: f.name.value, shortcut: f.sc.value.trim()});
       toast(`Gespeichert ✓ – Kurzbefehl „${r.kurzbefehl}“ anlegen`); loadMyLinks(); });
 };
+window.homePlan = (i) => { const a = window._links.actions[i], p = a.plan || {at: "16:00", days: "taeglich"};
+  sheet("⏰ Zeitplan", `<p class="foot" style="padding-top:0">„${esc(a.name)}“ startet dann jeden Tag von selbst – dein iPhone erledigt das, YPA muss nicht offen sein.</p>
+    <div class="group"><div class="cell"><span class="grow">Uhrzeit</span><input class="field2" name="at" type="time" value="${esc(p.at)}" style="max-width:120px"></div>
+    <div class="cell"><span class="grow">Wann</span><select class="field2" name="days" style="max-width:150px">${[["taeglich","Täglich"],["werktags","Mo–Fr"],["wochenende","Sa + So"]].map(([k,v])=>`<option value="${k}" ${p.days===k?"selected":""}>${v}</option>`).join("")}</select></div></div>
+    <div id="plan-steps"></div>
+    ${a.plan ? `<button type="button" class="btn sec small" style="margin-top:10px" onclick="homeUnplan(${i})">Zeitplan entfernen</button>` : ""}`,
+    async (bg) => { const f = bg.querySelector("form");
+      const r = await post("/app/api/links/home", {name: a.name, schedule: true, time: f.at.value, days: f.days.value});
+      loadMyLinks();
+      sheet("So richtest du es ein", `<div class="card small"><ol style="margin:0;padding-left:18px">${r.anleitung.map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ol></div>
+        <p class="foot">Einmal 1–2 Minuten einrichten, danach läuft es von allein.</p>`, async () => {}, "Fertig"); }, "Weiter"); };
+window.homeUnplan = async (i) => { const a = window._links.actions[i];
+  try { await post("/app/api/links/home", {name: a.name, unschedule: true}); document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+    toast("Entfernt – die Automation in der Kurzbefehle-App bitte dort auch löschen"); loadMyLinks(); } catch(e){ toast(e.message); } };
 window.homeDel = async (i) => { const a = window._links.actions[i]; if (!confirm(`„${a.name}“ entfernen?`)) return;
   try { await post("/app/api/links/home", {name: a.name, remove: true}); loadMyLinks(); } catch(e){ toast(e.message); } };
 window.wishLink = () => {
@@ -1628,7 +1680,7 @@ window.helpSetup = (key) => {
   $("#ctx-label").textContent = helpCtx.label; $("#ctx").classList.remove("hidden");
   input.placeholder = "Wo hängst du fest?"; input.focus();
 };
-window.clearCtx = () => { helpCtx = null; $("#ctx").classList.add("hidden"); input.placeholder = "Nachricht an YPA"; };
+window.clearCtx = () => { helpCtx = null; $("#ctx").classList.add("hidden"); input.placeholder = "Nachricht an " + ((premF && premF.assistant && premF.assistant.name) || "YPA"); };
 window.copyLink = async (key) => { try { await navigator.clipboard.writeText(setupCache.links[key].url); toast("Link kopiert ✓ – jetzt im Kurzbefehl einfügen"); } catch(_){ toast("Kopieren ging nicht"); } };
 
 /* --- Push --- */
@@ -1908,7 +1960,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",
@@ -2063,7 +2115,7 @@ async function renderAccount(){
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
   if (a.guest) h += `<div class="sec">Datenschutz</div><div class="group">
     <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Niemand sonst kann sie sehen.</div></div></div>
-    <a class="cell ic" href="/app/api/account/export" download="ypa-meine-daten.json"><span class="badge b-blue">⬇️</span><span class="grow" style="color:var(--accent)">Meine Daten herunterladen</span></a>
+    <a class="cell ic" href="/app/api/account/export.zip" download="ypa-meine-daten.zip"><span class="badge b-blue">⬇️</span><div class="grow" style="color:var(--accent)">Meine Daten herunterladen<div class="small muted">ZIP: Chat zum Lesen, alle Daten und deine Dateien</div></div></a>
     <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
   else h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
@@ -2577,7 +2629,7 @@ async function renderMore(){
   const el = $("#more");
   await checkPush();
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
-  setHint(me); const st = me.settings || {};
+  setHint(me); const st = me.settings || {}; await loadPremF();
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
@@ -2608,6 +2660,7 @@ async function renderMore(){
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>
       <p class="foot">Für den Chat mit deinem Assistenten gibt es ein Tageslimit. Um Mitternacht geht es wieder bei 0 los. To-dos, Erinnerungen und Notizen in der App zählen nicht dazu.</p>`; }
+  h += premiumSection();
   h += `<div class="sec">Darstellung</div><div class="card">
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;
   h += `<div class="sec">Mitteilungen</div><div class="group">
@@ -2636,6 +2689,110 @@ async function renderMore(){
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
   el.innerHTML = h;
 }
+/* --- Premium-Funktionen: eigener Assistent, YPA meldet sich, Dokumente, Lernfortschritt --- */
+async function loadPremF(){ try { premF = await api("/app/api/premium/features"); } catch(_){ premF = null; }
+  const n = premF && premF.assistant && premF.assistant.name; if (input && !helpCtx) input.placeholder = "Nachricht an " + (n || "YPA");
+  return premF; }
+function premiumSection(){
+  const P = premF && premF.has, lock = P ? `<span class="chev">›</span>` : `<span class="pill">Premium</span>`;
+  const A = (premF && premF.assistant) || {}, pr = (premF && premF.proactive) || {};
+  const row = (fn, c, e, t, sub) => `<button class="cell ic" onclick="${P ? fn : "premiumSheet()"}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${sub}</div></div>${lock}</button>`;
+  return `<div class="sec">💎 Premium-Funktionen</div><div class="group">
+    ${row("assistantSheet()", "indigo", "🤖", "Mein Assistent", P ? esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"} · Stimme ${(A.stimmen||{})[A.stimme] || A.stimme || ""}`) : "Name, Charakter und Stimme selbst wählen")}
+    ${row("proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", P ? `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "sonntags" : "aus"}` : "Abendcheck und Wochenrückblick")}
+    ${row("docsSheet()", "blue", "📁", "Meine Dokumente", "Fotos, PDFs und Dateien – YPA findet alles wieder")}
+    ${row("progressSheet()", "green", "📈", "Lernfortschritt", "Karteikarten, Abfragen, Lerntage und Serie")}</div>
+    ${P ? "" : `<p class="foot">Mit Premium bekommst du außerdem „Foto → Aufgaben“ (Plus-Knopf im Chat) und Vorlesen mit eigener Stimme.</p>`}`;
+}
+window.sayMsg = async (btn) => {
+  if (btn.classList.contains("busy")) return;
+  if (window._audio){ window._audio.pause(); window._audio = null; if (btn.dataset.on){ delete btn.dataset.on; btn.textContent = "🔊 Vorlesen"; return; } }
+  document.querySelectorAll(".say[data-on]").forEach(b => { delete b.dataset.on; b.textContent = "🔊 Vorlesen"; });
+  const text = btn.parentNode.innerText.replace(/🔊 Vorlesen|⏹ Stopp|… lädt/g, "").trim();
+  btn.classList.add("busy"); btn.textContent = "… lädt";
+  try { const r = await fetch("/app/api/speak", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text})});
+    if (!r.ok){ let m = "Vorlesen ging nicht"; try { m = (await r.json()).detail || m; } catch(_){} throw new Error(m); }
+    const a = new Audio(URL.createObjectURL(await r.blob())); window._audio = a; btn.dataset.on = "1"; btn.textContent = "⏹ Stopp";
+    a.onended = () => { delete btn.dataset.on; btn.textContent = "🔊 Vorlesen"; window._audio = null; };
+    await a.play();
+  } catch(e){ toast(e.message); btn.textContent = "🔊 Vorlesen"; }
+  btn.classList.remove("busy");
+};
+window.assistantSheet = () => { const A = premF.assistant;
+  const chars = Object.entries(A.charaktere).concat([["eigen","Eigener Stil"]]);
+  sheet("Mein Assistent", `<div class="sec">Name</div><div class="group"><div class="cell"><input class="field2" name="name" maxlength="24" placeholder="YPA" value="${esc(A.name)}"></div></div>
+    <div class="sec">Charakter</div><div class="group">${chars.map(([k,v])=>`<label class="cell"><span class="grow">${esc(v)}</span><input type="radio" name="ch" value="${k}" ${A.charakter===k?"checked":""} onchange="this.form.querySelector('#own').classList.toggle('hidden', this.value!=='eigen')" style="width:20px;height:20px;accent-color:var(--accent)"></label>`).join("")}</div>
+    <div id="own" class="group ${A.charakter==="eigen"?"":"hidden"}" style="margin-top:8px"><div class="cell"><textarea class="field2" name="own" rows="3" maxlength="200" placeholder="z. B. Redet wie ein Pirat, ist aber immer hilfsbereit">${esc(A.eigener_stil||"")}</textarea></div></div>
+    <div class="sec">Stimme</div><div class="group">${Object.entries(A.stimmen).map(([k,v])=>`<label class="cell"><span class="grow">${esc(v)} <span class="small muted">(${k})</span></span><button type="button" class="btn sec small" onclick="voiceTry('${k}', this)">▶</button><input type="radio" name="v" value="${k}" ${A.stimme===k?"checked":""} style="width:20px;height:20px;margin-left:10px;accent-color:var(--accent)"></label>`).join("")}</div>
+    <div class="group" style="margin-top:12px"><label class="cell"><span class="grow">Antworten automatisch vorlesen</span><input type="checkbox" name="auto" ${A.vorlesen?"checked":""} style="width:22px;height:22px"></label></div>
+    <p class="foot">Unter jeder Antwort gibt es außerdem „🔊 Vorlesen“. Bis zu 60 Mal am Tag.</p>`,
+    async (bg) => { const f = bg.querySelector("form"), ch = (f.querySelector("input[name=ch]:checked")||{}).value, v = (f.querySelector("input[name=v]:checked")||{}).value;
+      premF.assistant = await post("/app/api/assistant", {name: f.name.value, charakter: ch, eigener_stil: f.own.value, stimme: v, vorlesen: f.auto.checked});
+      toast("Gespeichert ✓"); loadPremF(); if (current === "more") renderMore(); }); };
+window.voiceTry = async (v, btn) => { btn.disabled = true;
+  const n = (document.querySelector(".sheet input[name=name]")||{}).value || "YPA";
+  try { const r = await fetch("/app/api/speak", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text: `Hallo! Ich bin ${n}, dein persönlicher Assistent. So klinge ich.`, voice: v})});
+    if (!r.ok) throw new Error((await r.json()).detail || "Ging nicht");
+    if (window._audio) window._audio.pause(); window._audio = new Audio(URL.createObjectURL(await r.blob())); await window._audio.play(); }
+  catch(e){ toast(e.message); } btn.disabled = false; };
+window.proactiveSheet = () => { const p = premF.proactive;
+  sheet("YPA meldet sich", `<div class="group"><label class="cell"><div class="grow">🌙 Abendcheck<div class="small muted">Was morgen wichtig ist – nur, wenn es etwas gibt</div></div><input type="checkbox" name="abend" ${p.abend?"checked":""} style="width:22px;height:22px"></label>
+      <div class="cell"><span class="grow">Uhrzeit</span><input class="field2" name="zeit" type="time" min="16:00" max="22:59" value="${esc(p.abend_zeit)}" style="max-width:120px"></div>
+      <label class="cell"><div class="grow">📊 Wochenrückblick<div class="small muted">Sonntags um 18 Uhr: was lief gut, ein Tipp für die Woche</div></div><input type="checkbox" name="woche" ${p.woche?"checked":""} style="width:22px;height:22px"></label></div>
+    <button type="button" class="btn sec small" style="margin-top:10px" onclick="proactiveTest(this)">Abendcheck jetzt ausprobieren</button><div id="pro-test"></div>
+    <p class="foot">Beispiel: „Morgen ist die Mathe-Arbeit – soll ich dich heute noch kurz abfragen?“ Steht nichts an, kommt auch keine Nachricht.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      premF.proactive = await post("/app/api/premium/proactive", {abend: f.abend.checked, woche: f.woche.checked, abend_zeit: f.zeit.value});
+      toast("Gespeichert ✓"); if (current === "more") renderMore(); }); };
+window.proactiveTest = async (btn) => { btn.disabled = true;
+  try { const r = await post("/app/api/premium/proactive/test"); $("#pro-test").innerHTML = `<div class="card small" style="margin-top:8px">${md(r.text)}</div>`; } catch(e){ toast(e.message); }
+  btn.disabled = false; };
+window.docsSheet = async () => {
+  let d; try { d = await api("/app/api/docs"); } catch(e){ toast(e.message); return; }
+  window._docs = d.docs;
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  sheet("Meine Dokumente", `<input class="field2" id="doc-q" placeholder="🔍 Suchen" oninput="docFilter(this.value)" style="margin-bottom:10px">
+    <button type="button" class="btn small" onclick="docUploadPick()">＋ Dokument ablegen</button>
+    <div id="doc-list" style="margin-top:12px"></div>
+    <p class="foot">Alles, was du im Chat schickst oder hier ablegst, liest YPA und merkt es sich. Frag später einfach: „Was stand im Elternbrief zum Ausflug?“</p>`, async () => {}, "Fertig");
+  docFilter("");
+};
+window.docFilter = (q) => { q = q.toLowerCase().trim();
+  const list = (window._docs||[]).filter(x => !q || (x.titel + " " + x.ausschnitt).toLowerCase().includes(q));
+  $("#doc-list").innerHTML = list.length ? `<div class="group">${list.map(x=>`<button type="button" class="cell" onclick="docOpen(${x.id})"><span>${x.file && /\.(png|jpe?g|gif|webp|heic)$/i.test(x.file) ? "🖼️" : "📄"}</span><div class="grow">${esc(x.titel)}<div class="small muted">${esc(dateDE(x.datum,{day:"numeric",month:"short",year:"numeric"}))} · ${esc(x.ausschnitt.slice(0,70))}…</div></div><span class="chev">›</span></button>`).join("")}</div>`
+    : `<div class="card small muted">${q ? "Nichts gefunden." : "Noch keine Dokumente. Schick YPA ein Foto oder PDF – oder leg hier eins ab."}</div>`; };
+window.docOpen = async (id) => {
+  let d; try { d = await api("/app/api/docs/" + id); } catch(e){ toast(e.message); return; }
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  sheet(esc(d.title).slice(0, 40), `${d.file ? `<a class="btn sec small" href="${esc(d.file)}" target="_blank">Original öffnen</a> ` : ""}<button type="button" class="btn sec small" onclick="docAsk(${d.id})">💬 Im Chat fragen</button>
+    <div class="card small" style="margin-top:10px;white-space:pre-wrap;max-height:50vh;overflow:auto">${esc(d.text)}</div>
+    <div class="sec">Name</div><div class="group"><div class="cell"><input class="field2" name="title" maxlength="120" placeholder="Name des Dokuments" value="${esc(d.title)}"></div></div>
+    <button type="button" class="btn sec small" style="margin-top:10px;color:var(--bad)" onclick="docDel(${d.id})">Löschen</button>`,
+    async (bg) => { await post("/app/api/docs/edit", {id: d.id, title: bg.querySelector("form").title.value}); toast("Gespeichert ✓"); docsSheet(); }); };
+window.docDel = async (id) => { if (!confirm("Dokument löschen? YPA vergisst dann auch den Inhalt.")) return;
+  try { await post("/app/api/docs/edit", {id, delete: true}); toast("Gelöscht"); docsSheet(); } catch(e){ toast(e.message); } };
+window.docAsk = (id) => { const d = (window._docs||[]).find(x => x.id === id);
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); show("chat");
+  input.value = `Zum Dokument „${d ? d.titel : id}“: `; input.focus(); input.dispatchEvent(new Event("input")); };
+window.docUploadPick = () => { const inp = document.createElement("input"); inp.type = "file";
+  inp.accept = "image/*,application/pdf,.docx,.pptx,.xlsx,.csv,.txt,.md";
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; toast("Lese das Dokument …");
+    const fd = new FormData(); fd.append("file", f, f.name);
+    try { const r = await api("/app/api/docs/upload", {method:"POST", body: fd}); toast(`Abgelegt ✓ „${r.doc.title}“`); if (document.getElementById("doc-list")) docsSheet(); }
+    catch(e){ toast(e.message); } };
+  inp.click(); };
+window.progressSheet = async () => {
+  let p; try { p = await api("/app/api/learn/progress"); } catch(e){ toast(e.message); return; }
+  const max = Math.max(1, ...p.tage.map(x => x.n));
+  const item = (x, sub) => `<div class="cell" style="display:block"><div class="row between"><b>${esc(x.name)}</b><span>${x.prozent} %</span></div><div class="pbar"><i style="width:${x.prozent}%"></i></div><div class="small muted" style="margin-top:4px">${sub}</div></div>`;
+  sheet("Lernfortschritt", `<div class="card"><div class="row between"><div><div style="font-size:28px;font-weight:700">🔥 ${p.serie}</div><div class="small muted">${p.serie === 1 ? "Tag" : "Tage"} in Folge gelernt</div></div>
+      <div style="text-align:right"><div style="font-size:28px;font-weight:700">${p.prozent} %</div><div class="small muted">${p.sicher} von ${p.gesamt} sitzen sicher</div></div></div>
+      <div class="bars">${p.tage.map(x=>`<i class="${x.n?"":"zero"}" style="height:${Math.round(x.n/max*100)}%" title="${esc(x.tag)}: ${x.n}"></i>`).join("")}</div><div class="small muted">Die letzten 14 Tage</div></div>
+    ${p.stapel.length ? `<div class="sec">Karteikarten</div><div class="group">${p.stapel.map(x => item(x, `${x.sicher} von ${x.karten} sicher · ${x.faellig ? x.faellig + " heute fällig" : "heute nichts fällig"}`)).join("")}</div>` : ""}
+    ${p.sets.length ? `<div class="sec">Abfragen</div><div class="group">${p.sets.map(x => item(x, `${x.sicher} von ${x.karten} sicher · ${x.neu} noch nie gefragt`)).join("")}</div>` : ""}
+    ${!p.gesamt ? `<div class="card small muted">Noch nichts zum Lernen. Sag im Chat z. B. „Mach mir Karteikarten zu Englisch Unit 3“.</div>` : ""}
+    ${p.faellig ? `<button type="button" class="btn small" style="margin-top:12px" onclick="learnNow()">Jetzt ${p.faellig} fällige Karten lernen</button>` : ""}`, async () => {}, "Fertig"); };
+window.learnNow = () => { document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); show("chat"); setTimeout(() => sendChat("Frag mich meine fälligen Karteikarten ab."), 300); };
 window.setTab3 = async (t) => {
   try { await post("/app/api/settings",{tab3:t}); } catch(e){ toast(e.message); return; }
   document.querySelectorAll("#seg-tab3 button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
@@ -2656,7 +2813,7 @@ async function start(){
     if (me.locked){ showLocked(me); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
-    refreshUnread();
+    refreshUnread(); loadPremF();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox();

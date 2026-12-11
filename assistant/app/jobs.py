@@ -426,9 +426,10 @@ async def minute_tick(svc: Services) -> None:
                 from .webapp import birthday_tick
                 with topic_for("mitteilungen"):
                     await birthday_tick(svc, gsvc, uid, now)
-                from . import pro
+                from . import premium, pro
                 with topic_for("mitteilungen"):
                     await pro.tick(svc, gsvc, now)
+                await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
                 if "screen" in enabled(gsvc):
                     with topic_for("bildschirm"):
                         await screentime.tick(gsvc, now)
@@ -493,6 +494,9 @@ def guest_next_due(root: Services, svc: Services, uid: int, now: datetime) -> da
             add(last + timedelta(minutes=15) if last else soon)
         if "morgenbrief" in extras and not svc.store.get(f"morning_sent:{now.date().isoformat()}") and now.hour < 12:
             add(max(now.replace(hour=4, minute=0, second=0, microsecond=0), soon))
+        from . import premium
+        for t in premium.next_due(root, svc, now):
+            add(t)
         from .webapp import BDAY_KEY, is_birthday
         if svc.store.get(BDAY_KEY) != now.year and is_birthday(root, uid, now.date()) is not None:
             add(now.replace(hour=8, minute=0, second=0, microsecond=0))

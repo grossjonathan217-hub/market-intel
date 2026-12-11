@@ -29,6 +29,11 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Apple Home einmal selbst testen: Szene in der Home-App, Kurzbefehl „YPA <Name>“, in YPA auf ▶ tippen.
 - [ ] Neue Wünsche im Admin ansehen und Claude per Screenshot Bescheid geben, welche gebaut werden sollen.
 
+## Premium-Ausbau
+- [x] YPA meldet sich von selbst (Abendcheck, Wochenrückblick), Dokumente, Foto → Aufgaben, Lernfortschritt, eigener Assistent mit Stimme, Apple-Home-Zeitplan, Daten-Export als ZIP.
+- [ ] Familien-Abo: Preis festlegen, danach bauen lassen.
+- [ ] Vorlesen auf dem iPhone einmal testen (Einstellungen → Mein Assistent → ▶).
+
 ## Fehler / Prüfen
 - [ ] Test `test_free_slots` (tests/test_agent.py) schlägt fehl – auch schon vor den letzten Änderungen.
 

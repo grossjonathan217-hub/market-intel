@@ -685,7 +685,7 @@ REJECTED_KEY = "app_rejected"
 # Gesperrte Premium-Konten (nicht bezahlt) dürfen nur noch das hier: Status sehen, abmelden, Zahlung anfragen,
 # eigene Daten herunterladen und das Konto löschen.
 LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/premium/request", "/app/api/account/delete",
-                "/app/api/account/export", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
+                "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
                 "/app/api/pay/confirm", "/app/api/pay/cancel", "/app/api/usage", "/app/api/pay/methods",
                 "/app/api/pay/methods/setup", "/app/api/pay/methods/save", "/app/api/pay/methods/check",
                 "/app/api/pay/methods/default", "/app/api/pay/methods/delete", "/app/api/pay/buy"}
@@ -704,7 +704,7 @@ CONSENT_TEXTS = {
 CONSENT_MAX_AGE = timedelta(hours=2)
 AGES_KEY = "app_ages"           # {uid: {"birth": JJJJ-MM-TT, "parent": {...}|None, "ptok": Hash}}
 AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/account/birth", "/app/api/parent/link",
-               "/app/api/account/delete", "/app/api/account/export", "/app/api/account"}
+               "/app/api/account/delete", "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account"}
 CANCEL_REQ_KEY = "cancel_requests"   # Kündigungen über die öffentliche Seite (Nachweis)
 INACTIVE_WARN_KEY = "inactive_warned"
 
@@ -1286,8 +1286,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not links.allowed(root, svc, "apple_home"):
             raise HTTPException(403, "Apple Home ist in deinem Konto noch nicht freigeschaltet.")
         data = await request.json()
-        res = (links.remove_home_action(svc, data.get("name", "")) if data.get("remove")
-               else links.add_home_action(svc, data.get("name", ""), data.get("shortcut") or None))
+        if data.get("unschedule"):
+            res = links.unschedule_home_action(svc, data.get("name", ""))
+        elif data.get("schedule"):
+            res = links.schedule_home_action(svc, data.get("name", ""), str(data.get("time") or ""),
+                                             str(data.get("days") or "taeglich"))
+        elif data.get("remove"):
+            res = links.remove_home_action(svc, data.get("name", ""))
+        else:
+            res = links.add_home_action(svc, data.get("name", ""), data.get("shortcut") or None)
         if res.get("error"):
             raise HTTPException(400, res["error"])
         return res
@@ -1753,6 +1760,149 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         body = {"konto": {"name": user["name"], "email": user["email"], "seit": user["created"]},
                 "daten": export_data(svc)}
         return JSONResponse(body, headers={"Content-Disposition": 'attachment; filename="ypa-meine-daten.json"'})
+
+    @app.get("/app/api/account/export.zip")
+    async def account_export_zip(request: Request):
+        """Alle eigenen Daten als ZIP: Chat zum Lesen, alle Daten als JSON und alle eigenen Dateien."""
+        uid, svc, _ = ctx(request)
+        from . import premium
+        user = user_row(uid)
+        acc = {"name": user["name"], "email": user["email"], "seit": user["created"]}
+        data = await asyncio.to_thread(premium.export_zip, svc, acc, files_dir(svc))
+        return Response(data, media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="ypa-meine-daten.zip"'})
+
+    # --- Premium-Funktionen ---------------------------------------------------------------------------------
+    def premium_only(svc):
+        from . import premium
+        if not premium.has(root, svc):
+            raise HTTPException(403, "Das gibt es mit Premium.")
+
+    @app.get("/app/api/premium/features")
+    async def premium_features(request: Request):
+        _, svc, _ = ctx(request)
+        from . import premium
+        return {"has": premium.has(root, svc), "proactive": premium.proactive(svc),
+                "assistant": premium.assistant_get(svc)}
+
+    @app.post("/app/api/premium/proactive")
+    async def premium_proactive(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        try:
+            return premium.set_proactive(svc, await request.json())
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/app/api/premium/proactive/test")
+    async def premium_proactive_test(request: Request):
+        """Abendcheck jetzt einmal zeigen (zum Ausprobieren)."""
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        text = await premium.evening_check(svc)
+        return {"text": text or "🌙 Für morgen steht nichts Besonderes an – dann bekommst du abends auch keine "
+                                 "Nachricht. Kein Spam 🙂"}
+
+    @app.post("/app/api/assistant")
+    async def assistant_set(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        try:
+            return premium.assistant_set(svc, await request.json())
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/app/api/speak")
+    async def speak(request: Request):
+        """Text vorlesen (eigene Stimme) – Premium, max. 60 Mal am Tag."""
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium, voice
+        data = await request.json()
+        text = voice.speakable(str(data.get("text") or ""))[:voice.MAX_SPOKEN]
+        if not text:
+            raise HTTPException(400, "Nichts zum Vorlesen.")
+        v = data.get("voice") if data.get("voice") in premium.VOICES else (
+            voice.settings(svc).get("voice") or svc.settings.gemini_tts_voice)
+        if not premium.speak_allowed(svc):
+            raise HTTPException(429, "Für heute ist genug vorgelesen – morgen geht es weiter.")
+        if svc.llm is None:
+            raise HTTPException(503, "Vorlesen ist gerade nicht möglich.")
+        try:
+            pcm = await svc.llm.speak(text, v)
+        except Exception as e:
+            log.exception("Vorlesen fehlgeschlagen")
+            raise HTTPException(502, "Vorlesen hat gerade nicht geklappt – versuch es gleich nochmal.") from e
+        return Response(voice.pcm_to_wav(pcm), media_type="audio/wav")
+
+    @app.get("/app/api/docs")
+    async def docs_list(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        return {"docs": premium.docs_list(svc)}
+
+    @app.get("/app/api/docs/{doc_id}")
+    async def doc_get(doc_id: int, request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        d = premium.doc_get(svc, doc_id)
+        if not d:
+            raise HTTPException(404, "Dokument nicht gefunden.")
+        return d
+
+    @app.post("/app/api/docs/edit")
+    async def doc_edit(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        data = await request.json()
+        ok = (premium.doc_delete(svc, int(data.get("id") or 0)) if data.get("delete")
+              else premium.doc_rename(svc, int(data.get("id") or 0), str(data.get("title") or "")))
+        if not ok:
+            raise HTTPException(400, "Das ging nicht.")
+        return {"ok": True}
+
+    @app.post("/app/api/docs/upload")
+    async def doc_upload(request: Request):
+        """Dokument ablegen, ohne es im Chat zu besprechen: YPA liest es und merkt es sich."""
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import files, premium, smart
+        form = await request.form()
+        f = form.get("file")
+        if f is None or not hasattr(f, "read"):
+            raise HTTPException(400, "Keine Datei.")
+        data = await f.read()
+        name, mime = (f.filename or "Dokument"), (f.content_type or "")
+        if len(data) > 19_000_000:
+            raise HTTPException(400, "Die Datei ist zu groß (max. ca. 19 MB).")
+        url = save_file(svc, data, name)
+        premium.ensure_docs(svc)
+        if mime.startswith("image/") or mime == "application/pdf":
+            doc_id = await smart.archive_document(svc, {"mime": mime, "data": data})
+            if not doc_id:
+                raise HTTPException(502, "Ich konnte das Dokument gerade nicht lesen – versuch es gleich nochmal.")
+        else:
+            kind = files.kind_of(mime, name)
+            if not kind:
+                raise HTTPException(400, "Diese Dateiart kann ich nicht lesen (Fotos, PDF, Word, Excel, Text …).")
+            text = files.read_bytes(data, kind)
+            doc_id = svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
+                                      (svc.now().isoformat(), name, text[:30000]))
+        premium.set_doc_file(svc, doc_id, url)
+        return {"ok": True, "doc": premium.doc_get(svc, doc_id)}
+
+    @app.get("/app/api/learn/progress")
+    async def learn_progress(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import premium
+        return premium.progress(svc)
 
     @app.post("/app/api/account/delete")
     async def account_delete(request: Request):

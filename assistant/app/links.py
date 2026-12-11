@@ -218,10 +218,11 @@ def add_home_action(svc, name: str, shortcut: str | None = None) -> dict:
     if not name:
         return {"error": "Wie soll die Aktion heißen? (z. B. Lernmodus, Licht aus)"}
     shortcut = (shortcut or f"YPA {name}").strip()[:60]
+    old = next((a for a in home_actions(svc) if a["name"].lower() == name.lower()), {})
     acts = [a for a in home_actions(svc) if a["name"].lower() != name.lower()]
     if len(acts) >= MAX_ACTIONS:
         return {"error": f"Höchstens {MAX_ACTIONS} Apple-Home-Aktionen."}
-    acts.append({"name": name, "shortcut": shortcut})
+    acts.append({"name": name, "shortcut": shortcut, **({"plan": old["plan"]} if old.get("plan") else {})})
     svc.store.set(HOME_KEY, acts)
     return {"ok": True, "aktion": name, "kurzbefehl": shortcut,
             "anleitung": ["Kurzbefehle-App → + → Aktion „Zuhause steuern“ → Szene/Gerät wählen.",
@@ -236,6 +237,53 @@ def remove_home_action(svc, name: str) -> dict:
         return {"error": f"Die Aktion „{name}“ gibt es nicht."}
     svc.store.set(HOME_KEY, rest)
     return {"ok": True}
+
+
+DAYS = {"taeglich": "Täglich", "werktags": "Mo–Fr", "wochenende": "Sa + So"}
+
+
+def schedule_steps(a: dict, at: str, days: str) -> list[str]:
+    when = {"taeglich": "Täglich", "werktags": "Wöchentlich → Mo, Di, Mi, Do, Fr",
+            "wochenende": "Wöchentlich → Sa, So"}.get(days, "Täglich")
+    return ["Kurzbefehle-App öffnen → unten „Automation“ → „+“ (bzw. „Neue Automation“).",
+            f"„Tageszeit“ wählen → {at} Uhr → Wiederholen: {when}.",
+            "„Sofort ausführen“ wählen (sonst fragt das iPhone jedes Mal nach) → Weiter.",
+            f"Aktion „Kurzbefehl ausführen“ → „{a['shortcut']}“ auswählen → Fertig.",
+            "Ab jetzt startet dein iPhone die Szene von selbst – YPA muss dafür nicht offen sein."]
+
+
+def schedule_home_action(svc, name: str, at: str, days: str = "taeglich") -> dict:
+    """Zeitplan für eine Apple-Home-Aktion merken und die Anleitung für die iPhone-Automation liefern."""
+    a = find_action(svc, name)
+    if not a:
+        return {"error": f"Die Apple-Home-Aktion „{name}“ gibt es noch nicht.",
+                "hinweis": "Erst mit add_home_action anlegen."}
+    try:
+        h, m = (int(x) for x in str(at).replace(".", ":").split(":")[:2])
+        if not (0 <= h < 24 and 0 <= m < 60):
+            raise ValueError
+    except ValueError:
+        return {"error": "Um wie viel Uhr? (z. B. 16:00)"}
+    at = f"{h:02d}:{m:02d}"
+    days = days if days in DAYS else "taeglich"
+    acts = home_actions(svc)
+    for x in acts:
+        if x["name"] == a["name"]:
+            x["plan"] = {"at": at, "days": days}
+    svc.store.set(HOME_KEY, acts)
+    return {"ok": True, "aktion": a["name"], "zeit": at, "tage": DAYS[days], "anleitung": schedule_steps(a, at, days),
+            "hinweis": ("Erkläre die Schritte kurz. Ehrlich sagen: Den Zeitplan führt das iPhone selbst aus "
+                        "(Automation in der Kurzbefehle-App) – einmal 1–2 Minuten einrichten, danach läuft es von "
+                        "allein. Er ist auch unter Einrichtung → Meine Verknüpfungen → ⏰ zu finden.")}
+
+
+def unschedule_home_action(svc, name: str) -> dict:
+    acts = home_actions(svc)
+    for x in acts:
+        if x["name"].lower() == (name or "").strip().lower():
+            x.pop("plan", None)
+    svc.store.set(HOME_KEY, acts)
+    return {"ok": True, "hinweis": "Die Automation in der Kurzbefehle-App muss man dort selbst löschen."}
 
 
 def find_action(svc, name: str) -> dict | None:

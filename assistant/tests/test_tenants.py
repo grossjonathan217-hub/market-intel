@@ -979,3 +979,97 @@ def test_links_advice_says_easier_way_and_time():
     assert a["einfacher"] == "Apple Home" and "sofort" in a["dauer_apple_home"] and "1–3 Wochen" in a["dauer_wunsch"]
     b = links.advice("Spotify", "Musik")
     assert b["einfacher"] == "Wunsch ans Team" and "1–3 Wochen" in b["dauer_wunsch"]
+
+
+def _premium_guest(svc, settings, email="prem@example.org", name="Pia"):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], email, name)
+    return owner, g
+
+
+def test_premium_features_gated_and_settings(svc, settings):
+    owner, g = _premium_guest(svc, settings)
+    assert not g.get("/app/api/premium/features").json()["has"]
+    for path, body in (("/app/api/premium/proactive", {"abend": False}), ("/app/api/assistant", {"name": "Max"}),
+                       ("/app/api/speak", {"text": "Hallo"})):
+        assert g.post(path, json=body).status_code == 403
+    assert g.get("/app/api/docs").status_code == 403 and g.get("/app/api/learn/progress").status_code == 403
+    g.post("/app/api/usage", json={"usage": "premium"})
+    f = g.get("/app/api/premium/features").json()
+    assert f["has"] and f["proactive"]["abend"] and f["assistant"]["stimme"] == "Kore"
+    assert g.post("/app/api/premium/proactive", json={"abend_zeit": "03:00"}).status_code == 400
+    assert g.post("/app/api/premium/proactive", json={"abend_zeit": "20:15", "woche": False}).json()["woche"] is False
+    a = g.post("/app/api/assistant", json={"name": "Max", "charakter": "witzig", "stimme": "Puck",
+                                           "vorlesen": True}).json()
+    assert a["name"] == "Max" and a["charakter"] == "witzig" and a["stimme"] == "Puck" and a["vorlesen"]
+    assert g.post("/app/api/assistant", json={"charakter": "eigen", "eigener_stil": ""}).status_code == 400
+    a = g.post("/app/api/assistant", json={"charakter": "eigen", "eigener_stil": "wie ein Pirat"}).json()
+    assert a["charakter"] == "eigen" and a["eigener_stil"] == "wie ein Pirat"
+    assert owner.get("/app/api/premium/features").json()["has"]    # Admin immer
+
+
+async def test_evening_check_only_when_something_is_up(svc):
+    from datetime import timedelta
+
+    from app import premium
+    now = svc.now()
+    assert await premium.evening_check(svc, now) is None              # nichts los -> keine Nachricht
+    tmr = (now.date() + timedelta(days=1)).isoformat()
+    svc.store.add_todo("Mathe-Arbeit lernen", due=tmr)
+    text = await premium.evening_check(svc, now)
+    assert text and "Mathe-Arbeit" in text and "abfragen" in text
+
+
+def test_learning_progress_and_streak(svc):
+    from datetime import timedelta
+
+    from app import coach, premium
+    coach.ensure(svc)
+    today = svc.now().date()
+    for i, (front, box) in enumerate((("a", 5), ("b", 0), ("c", 4), ("d", 1))):
+        svc.store.execute("INSERT INTO cards(deck, front, back, box, due) VALUES(?, ?, ?, ?, ?)",
+                          ("Englisch", front, front.upper(), box, (today - timedelta(days=i % 2)).isoformat()))
+    svc.store.set(premium.STUDY_KEY, {(today - timedelta(days=1)).isoformat(): 3,
+                                      (today - timedelta(days=2)).isoformat(): 1})
+    p = premium.progress(svc)
+    assert p["serie"] == 2 and p["stapel"][0]["prozent"] == 50 and p["gesamt"] == 4
+    coach.grade_card(svc, svc.store.query("SELECT id FROM cards LIMIT 1")[0]["id"], True)
+    p = premium.progress(svc)
+    assert p["serie"] == 3 and p["heute"] == 1 and len(p["tage"]) == 14
+
+
+def test_documents_and_export_zip(svc, settings):
+    import io
+    import json
+    import zipfile
+    _, g = _premium_guest(svc, settings, "doc@example.org", "Dora")
+    g.post("/app/api/usage", json={"usage": "premium"})
+    r = g.post("/app/api/docs/upload", files={"file": ("brief.txt", b"Ausflug am Freitag nach Mainz", "text/plain")})
+    doc = r.json()["doc"]
+    assert doc["title"] == "brief.txt" and doc["file"].startswith("/app/files/")
+    lst = g.get("/app/api/docs").json()["docs"]
+    assert lst[0]["titel"] == "brief.txt" and "Mainz" in lst[0]["ausschnitt"]
+    assert g.post("/app/api/docs/edit", json={"id": doc["id"], "title": "Elternbrief"}).json()["ok"]
+    assert g.get(f"/app/api/docs/{doc['id']}").json()["title"] == "Elternbrief"
+    g.post("/app/api/action", json={"action": "todo_add", "arg": "Doras Aufgabe"})
+    z = zipfile.ZipFile(io.BytesIO(g.get("/app/api/account/export.zip").content))
+    names = z.namelist()
+    assert "chat.html" in names and "daten.json" in names and any(n.startswith("dateien/") for n in names)
+    data = json.loads(z.read("daten.json"))
+    assert data["konto"]["name"] == "Dora" and "Doras Aufgabe" in str(data["todos"])
+    assert "features" not in data["einstellungen"] and "Elternbrief" in str(data["documents"])
+    assert g.post("/app/api/docs/edit", json={"id": doc["id"], "delete": True}).json()["ok"]
+    assert g.get("/app/api/docs").json()["docs"] == []
+
+
+def test_home_action_schedule(svc):
+    from app import links
+    links.add_home_action(svc, "Lernmodus")
+    assert "error" in links.schedule_home_action(svc, "Lernmodus", "25:00")
+    r = links.schedule_home_action(svc, "lern", "16.00", "werktags")
+    assert r["zeit"] == "16:00" and r["tage"] == "Mo–Fr" and any("YPA Lernmodus" in x for x in r["anleitung"])
+    assert links.home_actions(svc)[0]["plan"] == {"at": "16:00", "days": "werktags"}
+    links.add_home_action(svc, "Lernmodus", "YPA Lernen")      # Plan bleibt beim Ändern erhalten
+    assert links.home_actions(svc)[0]["plan"]["at"] == "16:00"
+    links.unschedule_home_action(svc, "Lernmodus")
+    assert "plan" not in links.home_actions(svc)[0]

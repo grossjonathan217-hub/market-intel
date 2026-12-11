@@ -327,12 +327,13 @@ class Assistant:
                             "buttons": []}
                 content = files.read_bytes(data, kind)
                 smart.ensure(svc)
-                svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
-                                 (svc.now().isoformat(), name or "Datei", content[:30000]))
+                from .premium import set_doc_file
+                set_doc_file(svc, svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
+                                                   (svc.now().isoformat(), name or "Datei", content[:30000])), url)
                 text = f"[📄 Datei „{name}“]\n{text or 'Schau dir die Datei an.'}\n\n--- Inhalt ---\n{content}"
             file_note = f"\n[[file:{url}|{name or 'datei'}]]"
         else:
-            file_note = ""
+            file_note, url = "", None
         self.waiting += 1
         try:
             await self.lock.acquire()
@@ -373,7 +374,7 @@ class Assistant:
         finally:
             self.lock.release()
         if attachments:
-            asyncio.create_task(smart.archive_document(svc, attachments[0], text))
+            asyncio.create_task(smart.archive_document(svc, attachments[0], text, url))
         return {"reply": reply, "buttons": buttons, "alarm_sync": alarm_changed}
 
     async def ask(self, text: str) -> str:

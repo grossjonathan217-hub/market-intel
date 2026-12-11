@@ -103,6 +103,8 @@ def grade_card(svc: Services, card_id: int, correct: bool) -> dict:
     due = svc.now().date() + timedelta(days=BOX_DAYS[box] if correct else 0)
     svc.store.execute("UPDATE cards SET box = ?, due = ?, reviews = reviews + 1, wrong = wrong + ? WHERE id = ?",
                       (box, due.isoformat(), 0 if correct else 1, c["id"]))
+    from .premium import log_study
+    log_study(svc)
     return {"richtige_antwort": c["back"], "naechstes_mal": "heute nochmal" if not correct else f"{due:%d.%m.}",
             "noch_faellig_heute": len(due_cards(svc)) - (0 if correct else 0)}
 

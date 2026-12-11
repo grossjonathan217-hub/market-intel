@@ -32,7 +32,8 @@ def ensure(svc: Services) -> None:
 
 
 # --- Dokument-Gedächtnis ----------------------------------------------------------
-async def archive_document(svc: Services, attachment: dict, caption: str | None = None) -> int | None:
+async def archive_document(svc: Services, attachment: dict, caption: str | None = None,
+                           file: str | None = None) -> int | None:
     ensure(svc)
     try:
         raw = await svc.llm.read_file(attachment)
@@ -43,8 +44,12 @@ async def archive_document(svc: Services, attachment: dict, caption: str | None 
     title = re.sub(r"^(titel|title)\s*:\s*", "", title.strip(" #*"), flags=re.I)[:120] or "Dokument"
     if caption:
         text = f"(Nachricht dazu: {caption})\n{text}"
-    return svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
-                            (svc.now().isoformat(), title, text.strip()[:30000]))
+    doc_id = svc.store.insert("INSERT INTO documents(ts, title, text) VALUES(?, ?, ?)",
+                              (svc.now().isoformat(), title, text.strip()[:30000]))
+    if file:
+        from .premium import set_doc_file
+        set_doc_file(svc, doc_id, file)
+    return doc_id
 
 
 def search_documents(svc: Services, query: str) -> list[dict]:

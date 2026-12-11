@@ -414,6 +414,10 @@ DECLARATIONS = [
     {"name": "add_home_action", "description": "Neue Apple-Home-Aktion anlegen (Name + Name des Kurzbefehls, "
      "Standard „YPA <Name>“).", "parameters": _obj({"name": S, "shortcut": S}, ["name"])},
     {"name": "remove_home_action", "description": "Apple-Home-Aktion löschen.", "parameters": _obj({"name": S}, ["name"])},
+    {"name": "schedule_home_action", "description": "Apple-Home-Aktion zu einer festen Zeit automatisch starten "
+     "(z. B. jeden Tag 16:00 Lernmodus). Liefert die Schritte für die iPhone-Automation.",
+     "parameters": _obj({"name": S, "time": {**S, "description": "HH:MM"},
+                         "days": {**S, "enum": ["taeglich", "werktags", "wochenende"]}}, ["name", "time"])},
     {"name": "request_integration", "description": "Wunsch für eine neue Verknüpfung mit einem Dienst/Gerät, das YPA "
      "noch nicht kann (z. B. Spotify, Moodle, Saugroboter). Geht ans Entwickler-Team. Antwort enthält, welcher Weg "
      "einfacher ist und wie lange er dauert – das dem Nutzer klar sagen.",
@@ -796,6 +800,8 @@ class ToolRunner:
 
     async def t_quiz_record(self, item_id: int, correct: bool) -> dict:
         col = "right_count" if correct else "wrong_count"
+        from .premium import log_study
+        log_study(self.svc)
         return {"ok": bool(self.svc.store.execute(f"UPDATE learn_items SET {col} = {col} + 1 WHERE id = ?",
                                                   (int(item_id),)))}
 
@@ -845,6 +851,11 @@ class ToolRunner:
 
     async def t_remove_home_action(self, name: str) -> dict:
         return self._home_ok() or links.remove_home_action(self.svc, name)
+
+    async def t_schedule_home_action(self, name: str, time: str, days: str | None = None) -> dict:
+        if err := self._home_ok():
+            return err
+        return links.schedule_home_action(self.svc, name, time, days or "taeglich")
 
     async def t_request_integration(self, name: str, purpose: str | None = None) -> dict:
         return links.wish(self._root(), self.svc, name, purpose or "")
