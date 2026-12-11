@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-09.6"
+AGB_VERSION = "2026-12-11.1"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -65,7 +65,8 @@ def agb(root) -> str:
     name = html.escape(p["name"] or "der Anbieter")
     body = f"""<p class="muted">Stand: {AGB_VERSION}</p>{_who(root)}
 <h2>§ 1 Geltungsbereich und Vertragspartner</h2>
-<p>Diese Allgemeinen Geschäftsbedingungen gelten für die kostenpflichtigen Abonnements „YPA Premium“ sowie
+<p>Diese Allgemeinen Geschäftsbedingungen gelten für die kostenpflichtigen Abonnements „YPA Premium“,
+„YPA Familie“ und „YPA Familie Plus“ (zusammen „Familien-Abo“) sowie
 „Schüler-Pro“, „Berufstätig-Pro“ und „Privat-Pro“ (zusammen „Pro“) der App „Your Personal Assistant“ (YPA).
 Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 <h2>§ 2 Leistungen</h2>
@@ -77,6 +78,12 @@ des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz (Google Gemin
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Der Anbieter bemüht sich um eine hohe Verfügbarkeit, schuldet aber keine ununterbrochene Erreichbarkeit;
 Wartung, Störungen bei Drittanbietern und höhere Gewalt bleiben vorbehalten.</p>
+<p>Das Familien-Abo schaltet Premium für das Konto des Kunden (Hauptkonto) und bis zu drei (Familie) bzw. fünf
+(Familie Plus) weitere Konten frei. Das Hauptkonto lädt weitere Personen über Einladungslinks ein; jeder Link gilt
+für genau eine Anmeldung und ist danach verbraucht. Jedes Konto bleibt getrennt und privat – das Hauptkonto sieht
+keine Inhalte der anderen Konten. Vertragspartner und Zahlungspflichtiger ist allein der Kunde des Hauptkontos.
+Endet das Familien-Abo oder entfernt das Hauptkonto ein Mitglied, endet Premium für das betroffene Konto; seine
+Daten bleiben erhalten.</p>
 <h2>§ 2a Support und individuelle Einrichtungen</h2>
 <p>Premium-Kunden können Wünsche, Vorschläge und Anfragen zu individuellen Einrichtungen direkt aus der App an
 den Anbieter senden. Diese Anfragen werden vor Anfragen anderer Nutzer bearbeitet. Ziel ist eine erste Antwort
@@ -95,7 +102,8 @@ erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
 abonnieren“ und der anschließenden Bestätigung der Zahlung bei PayPal gibt der Kunde ein verbindliches Angebot
 ab. Der Vertrag kommt zustande, wenn das Abonnement in der App freigeschaltet wird.</p>
 <h2>§ 5 Preise und Zahlung</h2>
-<p>Premium kostet 20,00 € pro Monat, Pro 10,00 € pro Monat; eine Einrichtungsgebühr fällt nicht an. Beim
+<p>Premium kostet 20,00 € pro Monat, Familie 40,00 € pro Monat, Familie Plus 50,00 € pro Monat, Pro 10,00 € pro
+Monat; eine Einrichtungsgebühr fällt nicht an. Beim
 Abschluss wird der erste Monat sofort fällig, danach jeweils der Monatsbeitrag im Voraus für jeden weiteren Monat.
 Wechselt der Kunde während eines laufenden Pro-Monats zu Premium, endet Pro sofort und der nicht genutzte Teil des
 bezahlten Pro-Monats wird taggenau auf den ersten Premium-Monat angerechnet.

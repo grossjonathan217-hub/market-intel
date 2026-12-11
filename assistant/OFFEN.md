@@ -31,7 +31,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 
 ## Premium-Ausbau
 - [x] YPA meldet sich von selbst (Abendcheck, Wochenrückblick), Dokumente, Foto → Aufgaben, Lernfortschritt, eigener Assistent mit Stimme, Apple-Home-Zeitplan, Daten-Export als ZIP.
-- [ ] Familien-Abo: Preis festlegen, danach bauen lassen.
+- [x] Familien-Abo gebaut: Familie (4 Konten, 40 €) und Familie Plus (6 Konten, 50 €), Einladungslinks für je eine Anmeldung.
+- [ ] AGB mit Familien-Abo vor dem echten Verkauf rechtlich prüfen lassen.
 - [ ] Vorlesen auf dem iPhone einmal testen (Einstellungen → Mein Assistent → ▶).
 
 ## Fehler / Prüfen

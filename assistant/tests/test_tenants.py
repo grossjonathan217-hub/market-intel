@@ -1073,3 +1073,65 @@ def test_home_action_schedule(svc):
     assert links.home_actions(svc)[0]["plan"]["at"] == "16:00"
     links.unschedule_home_action(svc, "Lernmodus")
     assert "plan" not in links.home_actions(svc)[0]
+
+
+def test_family_subscription_and_single_use_links(svc, settings):
+    from app.tenants import FAMILY_KEY
+    owner, _ = _owner(svc, settings)
+    head = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "mama@example.org", "Mara")
+    head.post("/app/api/usage", json={"usage": "privat"})
+    assert head.get("/app/api/family").json()["role"] == "none"
+    assert head.post("/app/api/family/invite", json={}).status_code == 400          # erst Abo abschließen
+    r = head.post("/app/api/pay/free", json={"plan": "familie"}).json()
+    assert r["premium"]["active"] and r["premium"]["family"] == "familie"
+    f = head.get("/app/api/family").json()
+    assert f["role"] == "head" and f["slots"] == 4 and f["free"] == 3
+    # drei Links gehen, der vierte nicht (4 Konten = du + 3)
+    for n in ("Lea", "Ben", "Oma"):
+        f = head.post("/app/api/family/invite", json={"note": n}).json()
+    assert f["free"] == 0 and len(f["invites"]) == 3 and "installieren?code=F" in f["invites"][0]["link"]
+    assert head.post("/app/api/family/invite", json={}).status_code == 400
+    lea_code = next(i["code"] for i in f["invites"] if i["note"] == "Lea")
+    # Anmeldung mit dem Link: sofort Premium, ohne Admin-Freigabe
+    lea = TestClient(owner.app, base_url="https://testserver")
+    body = {"name": "Lea", "email": "lea2@example.org", "password": PW, "invite": lea_code, "accept": True,
+            "birth": "2010-05-01"}
+    assert lea.post("/app/api/register", json=body).status_code == 200
+    me = lea.get("/app/api/me").json()
+    assert me["premium"]["active"] and me["premium"]["family_member"] and me["usage"] == "premium"
+    assert me["premium"]["free_id"] is None and me["limit"]["unlimited"]
+    assert lea.get("/app/api/family").json()["role"] == "member"
+    # Link ist verbraucht – eine zweite Anmeldung damit geht nicht
+    other = TestClient(owner.app, base_url="https://testserver")
+    r = other.post("/app/api/register", json={**body, "email": "x@example.org"})
+    assert r.status_code == 400 and "schon benutzt" in r.json()["detail"]
+    f = head.get("/app/api/family").json()
+    used = next(i for i in f["invites"] if i["code"] == lea_code)
+    assert used["used"] and used["used_name"] == "Lea" and len(f["members"]) == 1
+    # Mitglied kann nicht einladen; Hauptkonto entfernt Mitglied -> Premium weg, Konto bleibt (Modul neu wählen)
+    assert lea.post("/app/api/family/invite", json={}).status_code == 400
+    assert head.post("/app/api/family/revoke", json={"code": lea_code}).status_code == 400  # benutzt
+    head.post("/app/api/family/revoke", json={"code": next(i["code"] for i in f["invites"] if i["note"] == "Ben")})
+    assert head.get("/app/api/family").json()["free"] == 1
+    head.post("/app/api/family/remove", json={"id": f["members"][0]["id"]})
+    me = lea.get("/app/api/me").json()
+    assert not me["premium"]["active"] and me["locked"] and me["family_ended"]
+    assert lea.post("/app/api/usage", json={"usage": "schueler"}).json()["usage"] == "schueler"
+    assert not svc.store.get(FAMILY_KEY)
+    # Ende des Familien-Abos: offene Links gelten nicht mehr
+    oma = next(i["code"] for i in head.get("/app/api/family").json()["invites"] if i["note"] == "Oma")
+    sid = head.post("/app/api/pay/free", json={"plan": "familie"}).json()["free_id"]
+    head.post("/app/api/pay/free", json={"plan": "free", "sub_id": sid})
+    r = other.post("/app/api/register", json={**body, "email": "y@example.org", "invite": oma})
+    assert r.status_code == 400
+
+
+def test_family_plus_has_six_slots_and_price(svc, settings):
+    owner, _ = _owner(svc, settings)
+    head = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "papa@example.org", "Paul")
+    head.post("/app/api/usage", json={"usage": "beruf"})
+    head.post("/app/api/pay/free", json={"plan": "familie_plus"})
+    f = head.get("/app/api/family").json()
+    assert f["slots"] == 6 and f["free"] == 5 and f["plan_name"] == "Familie Plus"
+    c = head.get("/app/api/pay/config").json()
+    assert c["family"]["familie"]["price"] == "40.00" and c["family"]["familie_plus"]["price"] == "50.00"

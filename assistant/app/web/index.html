@@ -1761,7 +1761,7 @@ async function showLocked(me){
   const P = me.premium || {}; myPremium = P; mySub = me.sub || null;
   $("#tabs").classList.add("hidden");
   // Premium gewählt, aber (nicht mehr) bezahlt: alle vier Module erneut anbieten – Konto bleibt
-  showUsage(P.trial_used || P.until || mySub ? "ended" : "unpaid"); clearInterval(lockTimer);
+  showUsage(me.family_ended ? "family" : P.trial_used || P.until || mySub ? "ended" : "unpaid"); clearInterval(lockTimer);
   lockTimer = setInterval(async () => { try { const m = await (await fetch("/app/api/me", {credentials:"same-origin"})).json();
     if (m && !m.locked){ clearInterval(lockTimer); document.querySelectorAll(".lock-bg").forEach(x => x.parentNode.removeChild(x)); start(); } } catch(_){} }, 20000);
 }
@@ -1795,15 +1795,15 @@ async function checkout(box, done, plan = "premium"){
     rq.onclick = async () => { rq.disabled = true; try { await post("/app/api/premium/request"); rq.textContent = "Angefragt ✓"; } catch(err){ toast(err.message); rq.disabled = false; } };
     return; }
   if (!c.adult){ box.innerHTML = `<div class="tip"><i data-g="🔞"></i> Premium kaufen geht erst ab 18 Jahren. Den kostenlosen 7-Tage-Test kannst du trotzdem nutzen – und deine Eltern können Premium später für ihr eigenes Konto abschließen.</div>`; return; }
-  const isPro = plan === "pro", T = isPro ? null : c.trial_until;
+  const fam = (c.family || {})[plan], isPro = plan === "pro", T = isPro || fam ? null : c.trial_until;
   if (!T && !c.has_ok_method){
     box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> Zum Abonnieren brauchst du zuerst ein <b>belastbares Zahlungsmittel</b> (PayPal, Visa oder Mastercard).</div><button type="button" class="btn full" data-gopm>Zahlungsmittel hinterlegen</button>`;
     const go = () => { if (box.closest(".lock-bg")) payMethods(() => checkout(box, done));
       else { const sb = box.closest(".sheet-bg"); if (sb) sb.remove(); show("account"); setTimeout(() => payMethods(), 350); } };
     box.querySelector("[data-gopm]").onclick = go;
     toast("Bitte zuerst ein belastbares Zahlungsmittel hinterlegen"); go(); return; }
-  const price = isPro ? c.pro_monthly : c.monthly, total = euro(price), K = c.consents, td = T ? dateDE(T,{day:"numeric",month:"long",year:"numeric"}) : "";
-  const pname = isPro ? (c.pro_name || "YPA Pro").replace(/^YPA /, "") : "Premium", fromPro = !isPro && myPro && myPro.active;
+  const price = fam ? fam.price : isPro ? c.pro_monthly : c.monthly, total = euro(price), K = c.consents, td = T ? dateDE(T,{day:"numeric",month:"long",year:"numeric"}) : "";
+  const pname = fam ? fam.name : isPro ? (c.pro_name || "YPA Pro").replace(/^YPA /, "") : "Premium", fromPro = !isPro && !fam && myPro && myPro.active;
   box.innerHTML = `${isPro && myPremium && myPremium.trial ? `<div class="tip"><i data-g="⚠️"></i> Mit ${esc(pname)} endet dein Premium-Test sofort, ${esc(pname)} startet direkt.</div>` : ""}<div class="pay-sum"><div class="row between"><span>${esc(pname)} · erster Monat</span><b>${total}</b></div>${fromPro ? `<div class="small muted" style="margin-top:4px">Dein restliches Pro-Guthaben wird taggenau abgezogen – Pro endet mit dem Wechsel.</div>` : ""}
       <div class="row between pay-total"><span>${T ? `Am ${esc(td)} zu zahlen` : "Heute zu zahlen"}</span><b>${total}</b></div><div class="small muted">Keine Einrichtungsgebühr · danach ${euro(price)} pro Monat im Voraus · jederzeit zum Monatsende kündbar · ${esc(c.price_note)}</div></div>
     <label class="pay-ok"><input type="checkbox" data-c="agb"><span>Ich habe die <a href="/agb" target="_blank" rel="noopener">AGB</a> und die <a href="/widerruf" target="_blank" rel="noopener">Widerrufsbelehrung</a> gelesen und stimme den AGB zu.</span></label>
@@ -1986,7 +1986,7 @@ function showUsage(expired){
   const bg = document.createElement("div"); bg.className = "usage-bg" + (expired ? " lock-bg" : "");
   const draw = () => { const isPro = !!sel && sel.endsWith(":pro"), base = sel ? sel.split(":")[0] : null;
     bg.innerHTML = `<div class="usage">
-    <h2 style="margin:8px 0 4px">${expired === "unpaid" ? "Warte auf Zahlungsbestätigung zum Freischalten" : expired ? "Dein Premium ist abgelaufen" : "Wie möchtest du deinen Assistenten nutzen?"}</h2>
+    <h2 style="margin:8px 0 4px">${expired === "unpaid" ? "Warte auf Zahlungsbestätigung zum Freischalten" : expired === "family" ? "Dein Familien-Abo ist beendet" : expired ? "Dein Premium ist abgelaufen" : "Wie möchtest du deinen Assistenten nutzen?"}</h2>
     <p class="muted" style="margin:0 0 14px">${expired === "unpaid" ? "Bezahle Premium hier – oder nutze eines der drei Module kostenlos oder als Pro. Dein Konto bleibt erhalten." : expired ? "Wähle, wie es weitergeht – dein Konto und alle Daten bleiben erhalten." : "Je nach Auswahl bekommst du die passenden Funktionen."}</p>
     <div class="sec" style="margin:4px 0 8px;padding-left:4px">Kostenlos (mit Tageslimit) – oder als Pro</div>
     ${Object.entries(USAGES).filter(([k,u])=>!u.premium).map(([k,u])=>`<div class="usage-pair"><button type="button" class="usage-opt${sel===k?" on":""}" onclick="this.closest('.usage-bg')._pick('${k}')">
@@ -2327,12 +2327,71 @@ window.premiumSheet = async () => {
   else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
   else info = (proOn ? `<div class="tip"><i data-g="🚀"></i> Du hast <b>${esc(myPro.name)}</b>. Wechselst du zu Premium, bekommst du alles – dein restliches Pro-Guthaben wird angerechnet.</div>` : "") + (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Bestellst du jetzt, geht es ohne Unterbrechung weiter – abgebucht wird erst am <b>${dl(P.until)}</b>:</div>` : "") + `<div data-checkout></div>`;
   const label = canTrial ? "Gratis testen" : "Fertig";
-  sheet("Premium", `${premiumCard(false, "")}${info}${canTrial?"":`<a class="pay-link" href="/agb" target="_blank">AGB</a>`}`, async () => {
+  const famLink = P.family_member || P.family ? "" : `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">Für die ganze Familie?<div class="small muted">Familie (4 Konten) oder Familie Plus (6 Konten)</div></div><span class="chev">›</span></button>`;
+  sheet("Premium", `${premiumCard(false, "")}${info}${famLink}${canTrial?"":`<a class="pay-link" href="/agb" target="_blank">AGB</a>`}`, async () => {
     if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); }
   }, label);
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   checkout(sb && sb.querySelector("[data-checkout]"), (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Premium ist aktiv ✓"); myPremium = r.premium; refreshHint(); });
 };
+/* --- Familien-Abo: Hauptkonto bezahlt und verschickt Einladungslinks (jeder gilt für genau EINE Anmeldung) --- */
+const FAM_ITEMS = ["<b>Premium für jedes Konto</b> – alle Funktionen, kein Tageslimit", "<b>Jeder hat sein eigenes, privates Konto</b> – niemand sieht die Chats oder To-dos der anderen",
+  "<b>Einladen per Link</b> – jeder Link gilt für genau eine Anmeldung", "Du bezahlst, alle anderen zahlen nichts"];
+window.familySheet = async () => {
+  let F; try { F = await api("/app/api/family"); } catch(e){ toast(e.message); return; }
+  window._fam = F; document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  const dl = (d) => esc(dateDE(d,{day:"numeric",month:"short"}));
+  if (F.role === "member"){
+    sheet("Familien-Abo", `<div class="card"><b>👨‍👩‍👧 Du bist in der Familie von ${esc(F.head_name)}</b><div class="small muted" style="margin-top:6px">${esc(F.plan_name || "Familie")} · ${F.active ? "Premium ist für dich aktiv – du zahlst nichts." : "Das Familien-Abo läuft gerade nicht."}</div></div>
+      <p class="foot">Deine Daten gehören nur dir: ${esc(F.head_name)} sieht weder deine Chats noch deine To-dos oder Notizen.</p>
+      <button type="button" class="btn sec small" style="color:var(--bad)" onclick="familyLeave()">Familie verlassen</button>`, async () => {}, "Fertig");
+    return; }
+  if (F.role === "head"){
+    const open = F.invites.filter(i => !i.used), used = F.invites.filter(i => i.used);
+    sheet(esc(F.plan_name), `<div class="card"><div class="row between"><b>${F.members.length + 1} von ${F.slots} Konten</b><span class="small muted">${F.free > 0 ? F.free + " Platz" + (F.free === 1 ? "" : "e") + " frei" : "voll"}</span></div>
+        <div class="pbar"><i style="width:${Math.round((F.members.length + 1) / F.slots * 100)}%"></i></div></div>
+      <div class="sec">Mitglieder</div><div class="group"><div class="cell ic"><span class="badge b-orange">👑</span><span class="grow">Du (bezahlst)</span></div>
+        ${F.members.map(m => `<div class="cell ic"><span class="badge b-green">👤</span><span class="grow">${esc(m.name)}</span><button type="button" class="btn sec small" onclick="familyRemove(${m.id}, '${esc(m.name)}')">Entfernen</button></div>`).join("")}</div>
+      <div class="sec">Einladungslinks</div>
+      <div class="tip"><i data-g="🔗"></i> Jeder Link gilt für <b>genau eine Anmeldung</b>. Sobald sich jemand damit ein Konto erstellt hat, ist der Link <b>verbraucht und nicht mehr gültig</b>. Für jede Person einen eigenen Link verschicken.</div>
+      ${open.length ? `<div class="group">${open.map(i => `<div class="cell" style="display:block"><div class="row between"><b>${esc(i.note || "Einladung")}</b><span class="pill todo">offen</span></div>
+          <div class="small muted" style="margin:4px 0 8px">Code ${esc(i.code)} · erstellt ${dl(i.created)} · gilt, bis sich jemand damit anmeldet</div>
+          <button type="button" class="btn small" onclick="shareLink('${esc(i.link)}', 'Ich lade dich in mein YPA-Familien-Abo ein – Premium für dich, kostenlos. Der Link gilt nur für eine Anmeldung:')">Link senden</button>
+          <button type="button" class="btn sec small" onclick="familyRevoke('${esc(i.code)}')">Löschen</button></div>`).join("")}</div>` : ""}
+      ${F.free > 0 ? `<button type="button" class="btn small" style="margin-top:10px" onclick="familyInvite()">＋ Neuen Einladungslink erstellen</button>`
+        : `<p class="foot">Alle Plätze sind vergeben.${F.plan === "familie" ? " Mehr Platz gibt es mit Familie Plus (bis zu 6 Konten)." : ""}</p>`}
+      ${used.length ? `<div class="sec">Benutzte Links</div><div class="group">${used.map(i => `<div class="cell" style="opacity:.75"><div class="grow">${esc(i.note || "Einladung")} <span class="small muted">· ${esc(i.code)}</span><div class="small muted">✓ Benutzt von ${esc(i.used_name || "?")} am ${dl(i.used_at)}${i.left ? " · ausgetreten" : ""} – nicht mehr gültig</div></div><span class="pill">verbraucht</span></div>`).join("")}</div>` : ""}
+      <p class="foot">Kündigen und Abo-Infos findest du wie gewohnt unter Einstellungen → Aktuelles Abonnement. Endet das Familien-Abo, endet Premium auch für alle Mitglieder – ihre Daten bleiben erhalten.</p>`, async () => {}, "Fertig");
+    return; }
+  let sel = "familie";
+  const card = (k) => { const p = F.plans[k];
+    return `<label class="usage-opt premium-opt ${k === sel ? "on" : ""}" data-fp="${k}" style="display:block;cursor:pointer">${k === "familie" ? '<span class="ribbon">Beliebt</span>' : ""}
+      <div class="row" style="gap:12px;align-items:center"><span class="badge b-orange spark">👨‍👩‍👧</span><div class="grow" style="text-align:left"><b class="prem-name">${esc(p.name)}</b><div class="small muted">Bis zu ${p.slots} Konten (du + ${p.slots - 1})</div></div>
+      <input type="radio" name="fp" value="${k}" ${k === sel ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--accent)"></div>
+      <div class="prem-price">${euro(p.price)} / Monat<span class="prem-trial">≈ ${euro((parseFloat(p.price) / p.slots).toFixed(2))} pro Person</span></div></label>`; };
+  sheet("Familien-Abo", `${card("familie")}${card("familie_plus")}
+    <ul class="prem-list" style="margin:10px 4px">${FAM_ITEMS.map(x => `<li>${x}</li>`).join("")}</ul>
+    <p class="foot">So geht's: Du schließt das Abo ab und bist das Hauptkonto. Danach erstellst du unter Einstellungen → Familien-Abo für jede Person einen eigenen Einladungslink. Jeder Link gilt nur für <b>eine</b> Anmeldung – danach ist er ungültig.</p>
+    ${myPremium && myPremium.active && !myPremium.trial && !myPremium.free ? `<div class="tip"><i data-g="💎"></i> Du hast schon Premium. Zum Wechseln aufs Familien-Abo schreib uns kurz (Einstellungen → Nachricht ans Entwickler-Team) – wir rechnen den Rest an.</div>` : `<div data-checkout></div>`}
+    <a class="pay-link" href="/agb" target="_blank">AGB</a>`, async () => {}, "Fertig");
+  const sb = [...document.querySelectorAll(".sheet-bg")].pop();
+  const draw = () => { const box = sb.querySelector("[data-checkout]"); if (!box) return;
+    checkout(box, (r) => { sb.remove(); toast(`${F.plans[sel].name} ist aktiv ✓ – jetzt Einladungslinks erstellen`); myPremium = r.premium; refreshHint(); familySheet(); }, sel); };
+  sb.querySelectorAll("[data-fp]").forEach(el => el.onclick = () => { if (sel === el.dataset.fp) return; sel = el.dataset.fp;
+    sb.querySelectorAll("[data-fp]").forEach(x => { x.classList.toggle("on", x.dataset.fp === sel); x.querySelector("input").checked = x.dataset.fp === sel; }); draw(); });
+  draw();
+};
+window.familyInvite = () => {
+  sheet("Neuer Einladungslink", `<div class="group"><div class="cell"><input class="field2" name="note" maxlength="40" placeholder="Für wen? z. B. Mama, Lea (optional)"></div></div>
+    <p class="foot">Der Link gilt für genau eine Anmeldung. Danach ist er verbraucht und funktioniert nicht mehr.</p>`,
+    async (bg) => { const F = await post("/app/api/family/invite", {note: bg.querySelector("form").note.value});
+      const i = F.invites.find(x => !x.used); setTimeout(() => { familySheet().then(() => { if (i) shareLink(i.link, "Ich lade dich in mein YPA-Familien-Abo ein – Premium für dich, kostenlos. Der Link gilt nur für eine Anmeldung:"); }); }, 50); }, "Erstellen"); };
+window.familyRevoke = async (code) => { if (!confirm("Diesen Link löschen? Er funktioniert dann nicht mehr.")) return;
+  try { await post("/app/api/family/revoke", {code}); toast("Link gelöscht"); familySheet(); } catch(e){ toast(e.message); } };
+window.familyRemove = async (id, name) => { if (!confirm(`${name} aus der Familie entfernen? ${name} behält das Konto und alle Daten, aber kein Premium mehr über dich.`)) return;
+  try { await post("/app/api/family/remove", {id}); toast("Entfernt – ein Platz ist frei"); familySheet(); } catch(e){ toast(e.message); } };
+window.familyLeave = async () => { if (!confirm("Familie wirklich verlassen? Dein Konto und alle Daten bleiben, aber Premium über die Familie endet.")) return;
+  try { await post("/app/api/family/leave"); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); toast("Familie verlassen"); start(); } catch(e){ toast(e.message); } };
 window.proSheet = async () => {
   const R = myPro || {}; if (!R.available) return premiumSheet();
   const S = mySub, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
@@ -2638,7 +2697,7 @@ async function renderMore(){
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
-    if (P.active) h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.trial?"Premium-Test läuft":"Premium aktiv"}</b><div class="small muted">${P.trial?`Noch bis ${dl(P.until)} kostenlos · danach ${PREMIUM_PRICE}`:`${P.free ? "Aktiv ohne Ablaufdatum" : `Gültig bis ${dl(P.until)}`} · kein Tageslimit`}</div></div><span class="chev">›</span></button></div>`;
+    if (P.active) h += `<div class="group" style="margin-top:22px"><button class="cell ic prem-bar" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${P.trial?"Premium-Test läuft":P.family_member?"Premium über die Familie":"Premium aktiv"}</b><div class="small muted">${P.trial?`Noch bis ${dl(P.until)} kostenlos · danach ${PREMIUM_PRICE}`:P.family_member?"Du zahlst nichts · kein Tageslimit":`${P.free ? "Aktiv ohne Ablaufdatum" : `Gültig bis ${dl(P.until)}`} · kein Tageslimit`}</div></div><span class="chev">›</span></button></div>`;
     else h += `<div class="group promo-group" style="margin-top:22px">${(() => { const R = me.pro || {};
         // Kompakte Banner statt großer Karten: erst Pro (falls es für das Modul eins gibt), dann Premium
         const pro = !R.active && R.available ? `<button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button>` : "";
@@ -2647,19 +2706,24 @@ async function renderMore(){
     if (R.active) h += `<div class="group" style="margin-top:12px"><button class="cell ic prem-bar pro-bar" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)} aktiv</b><div class="small muted">${R.free ? "Aktiv ohne Ablaufdatum" : `Gültig bis ${esc(dateDE(R.until,{day:"numeric",month:"long"}))}`} · kein Tageslimit</div></div><span class="chev">›</span></button></div>`;
     else if (R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
   if (isGuest){ const R = me.pro || {}, P = me.premium || {}, S = me.sub || {};  // Aktuelles Abonnement (nur Pro/Premium)
-    const onPrem = P.active && !P.trial, onPro = !onPrem && R.active;
+    const onPrem = P.active && !P.trial && !P.family_member, onPro = !onPrem && !P.family_member && R.active;
+    const famN = {familie: "Familie", familie_plus: "Familie Plus"}[P.family], famP = {familie: "40 € / Monat", familie_plus: "50 € / Monat"}[P.family];
     const aid = onPrem ? (P.free_id || S.number) : onPro ? (R.free_id || S.number) : null;
-    window._abo = (onPrem || onPro) ? {id: aid, name: onPrem ? "Premium" : (R.name || "Pro"), free: onPrem ? !!P.free : !!R.free,
-      since: onPrem ? P.since : R.since, price: onPrem ? PREMIUM_PRICE : PRO_PRICE, paidSub: !!S.number && !(onPrem ? P.free : R.free),
+    window._abo = (onPrem || onPro) ? {id: aid, name: onPrem ? (famN || "Premium") : (R.name || "Pro"), free: onPrem ? !!P.free : !!R.free,
+      since: onPrem ? P.since : R.since, price: onPrem ? (famP || PREMIUM_PRICE) : PRO_PRICE, paidSub: !!S.number && !(onPrem ? P.free : R.free),
       next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
     if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
-      <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? "Premium" : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
+      <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? (famN || "Premium") : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
       ${aid ? `<button class="cell ic" onclick="aboInfo()"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
   if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
   else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>
       <p class="foot">Für den Chat mit deinem Assistenten gibt es ein Tageslimit. Um Mitternacht geht es wieder bei 0 los. To-dos, Erinnerungen und Notizen in der App zählen nicht dazu.</p>`; }
+  if (isGuest){ let F = null; try { F = await api("/app/api/family"); } catch(_){} window._fam = F;
+    if (F) h += `<div class="group" style="margin-top:12px"><button class="cell ic" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">${F.role === "head" ? `<b>${esc(F.plan_name)}</b>` : "Familien-Abo"}<div class="small muted">${
+      F.role === "head" ? `${F.members.length + 1} von ${F.slots} Konten · ${F.free > 0 ? F.free + " frei" : "alle Plätze vergeben"}`
+      : F.role === "member" ? `Du bist in der Familie von ${esc(F.head_name)}` : "Premium für bis zu 4 oder 6 Konten"}</div></div><span class="chev">›</span></button></div>`; }
   h += premiumSection();
   h += `<div class="sec">Darstellung</div><div class="card">
     <div class="seg" id="seg-theme">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>`;

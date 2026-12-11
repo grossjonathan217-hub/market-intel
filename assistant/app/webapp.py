@@ -9,11 +9,11 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import hashlib
+import html as _html
 import io
 import logging
 import os
 import re
-import html as _html
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -1167,8 +1167,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         birth = parse_birth(data.get("birth"), root.now().date())
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
-        inv = use_invite(root, str(data.get("invite") or "")) if str(data.get("invite") or "").strip() else None
-        if str(data.get("invite") or "").strip() and not inv:
+        from .tenants import FAMILY_INV_KEY, family_invite_valid, family_norm
+        code_in = str(data.get("invite") or "").strip()
+        fam = family_invite_valid(root, code_in) if code_in else None
+        if code_in and not fam and family_norm(code_in) in (root.store.get(FAMILY_INV_KEY) or {}):
+            raise HTTPException(400, "Dieser Familien-Link wurde schon benutzt oder das Familien-Abo läuft nicht "
+                                     "mehr. Bitte um einen neuen Link.")
+        inv = fam or (use_invite(root, code_in) if code_in else None)
+        if code_in and not inv:
             raise HTTPException(400, "Einladungscode ungültig oder abgelaufen – lass das Feld einfach leer, dann "
                                      "bestätigt der Admin dein Konto.")
         open_signup = bool(getattr(root.settings, "app_open_signup", False))
@@ -1176,7 +1182,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if approval and len(pending_users(root)) >= PENDING_MAX:
             raise HTTPException(429, "Gerade warten sehr viele Anmeldungen – bitte versuch es später nochmal.")
         via = "Offene Registrierung" if open_signup else "Registrierung (vom Admin bestätigt)"
-        if inv:
+        if fam:
+            via = "Familien-Einladung"
+        elif inv:
             via = "Einladung" + (f" für „{inv['note']}“" if inv.get("note") else "")
             if inv.get("created"):
                 via += " vom " + datetime.fromisoformat(inv["created"]).strftime("%d.%m.%Y")
@@ -1197,6 +1205,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             asyncio.create_task(push_all(root, "Neue Anmeldung – tippe zum Annehmen oder Ablehnen.",
                                          "Neue Anmeldung", "/app/#today"))
             return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
+        if fam:  # Familien-Link: Link ist ab jetzt verbraucht, das Konto hat Premium über die Familie
+            from .tenants import USAGE_KEY, family_join
+            if family_join(root, code_in, folder, uid, name):
+                gsvc, _ = tenants.get(uid)
+                gsvc.store.set(USAGE_KEY, "premium")
+                gsvc.store.set("family_was", True)
+                tenants.reload(folder)
+                head_uid = next((r["id"] for r in root.store.query("SELECT id FROM app_users WHERE folder = ?",
+                                                                    (fam["head"],))), None)
+                if head_uid:
+                    hsvc, _ = tenants.get(head_uid)
+                    hsvc.store.note("konto", f"👨‍👩‍👧 *{name.split(' ')[0]}* ist deiner Familie beigetreten. "
+                                             "Der Einladungslink ist damit verbraucht.")
+                res = welcome(request, uid, name)
+                gsvc.store.add_message("model", "💎 Du bist über ein Familien-Abo dabei – du hast Premium mit allen "
+                                                "Funktionen und ohne Tageslimit. Deine Daten bleiben trotzdem nur "
+                                                "deine: Niemand aus der Familie sieht deine Chats oder To-dos.")
+                return res
         return welcome(request, uid, name)
 
     def welcome(request: Request | None, uid: int, name: str):
@@ -1772,6 +1798,101 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return Response(data, media_type="application/zip",
                         headers={"Content-Disposition": 'attachment; filename="ypa-meine-daten.zip"'})
 
+    # --- Familien-Abo -----------------------------------------------------------------------------------------
+    def family_view(uid: int, svc: Services) -> dict:
+        from .tenants import (
+            FAMILY_PLANS,
+            family_free_slots,
+            family_head,
+            family_invites,
+            family_members,
+            family_plan,
+            folder_of_svc,
+        )
+        folder = folder_of_svc(svc)
+        names = {r["folder"]: (r["id"], (r["name"] or "").split(" ")[0])
+                 for r in root.store.query("SELECT id, folder, name FROM app_users WHERE folder IS NOT NULL")}
+        head = family_head(root, folder)
+        if head:
+            plan = family_plan(root, head)
+            return {"role": "member", "plan": plan, "plan_name": FAMILY_PLANS.get(plan or "", {}).get("name"),
+                    "head_name": names.get(head, (0, "?"))[1], "active": bool(plan), "plans": FAMILY_PLANS}
+        plan = family_plan(root, folder)
+        if not plan:
+            return {"role": "none", "plans": FAMILY_PLANS}
+        base = (root.settings.base_url or "").rstrip("/")
+        invs = sorted(family_invites(root, folder), key=lambda i: i["created"], reverse=True)
+        return {"role": "head", "plan": plan, "plan_name": FAMILY_PLANS[plan]["name"],
+                "slots": FAMILY_PLANS[plan]["slots"], "free": family_free_slots(root, folder), "plans": FAMILY_PLANS,
+                "members": [{"id": names.get(m, (0, ""))[0], "name": names.get(m, (0, "?"))[1]}
+                            for m in family_members(root, folder)],
+                "invites": [{"code": i["code"], "link": f"{base}/app/installieren?code={i['code']}",
+                             "note": i.get("note") or "", "created": i["created"], "used": bool(i.get("used_by")),
+                             "used_name": i.get("used_name"), "used_at": i.get("used_at"),
+                             "left": bool(i.get("left_at"))} for i in invs]}
+
+    @app.get("/app/api/family")
+    async def family_get(request: Request):
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            return {"role": "admin", "plans": __import__("app.tenants", fromlist=["x"]).FAMILY_PLANS}
+        return family_view(uid, svc)
+
+    @app.post("/app/api/family/invite")
+    async def family_invite(request: Request):
+        uid, svc, _ = ctx(request)
+        from .tenants import family_new_invite, folder_of_svc
+        data = await request.json() if await request.body() else {}
+        try:
+            family_new_invite(root, folder_of_svc(svc), str(data.get("note") or ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return family_view(uid, svc)
+
+    @app.post("/app/api/family/revoke")
+    async def family_revoke_ep(request: Request):
+        uid, svc, _ = ctx(request)
+        from .tenants import family_revoke, folder_of_svc
+        if not family_revoke(root, folder_of_svc(svc), str((await request.json()).get("code") or "")):
+            raise HTTPException(400, "Diesen Link gibt es nicht mehr oder er wurde schon benutzt.")
+        return family_view(uid, svc)
+
+    def family_kick(member_folder: str, text: str) -> None:
+        from .tenants import family_leave
+        family_leave(root, member_folder)
+        if tenants is not None:
+            msvc, _ = tenants.open(member_folder)
+            msvc.store.note("konto", text)
+            tenants.reload(member_folder)
+
+    @app.post("/app/api/family/remove")
+    async def family_remove(request: Request):
+        """Hauptkonto entfernt ein Mitglied (dessen Daten bleiben, nur Premium über die Familie endet)."""
+        uid, svc, _ = ctx(request)
+        from .tenants import family_members, folder_of_svc
+        mid = int((await request.json()).get("id") or 0)
+        mf = tenants.folder_of(mid) if tenants is not None else None
+        if not mf or mf not in family_members(root, folder_of_svc(svc)):
+            raise HTTPException(404, "Dieses Mitglied gibt es nicht.")
+        family_kick(mf, "👨‍👩‍👧 Du bist nicht mehr im Familien-Abo. Deine Daten bleiben erhalten. Wähle ein "
+                        "kostenloses Modul oder hol dir Premium selbst – unter Einstellungen.")
+        return family_view(uid, svc)
+
+    @app.post("/app/api/family/leave")
+    async def family_leave_ep(request: Request):
+        uid, svc, _ = ctx(request)
+        from .tenants import family_head, folder_of_svc
+        folder = folder_of_svc(svc)
+        head = family_head(root, folder)
+        if not head:
+            raise HTTPException(400, "Du bist in keiner Familie.")
+        family_kick(folder, "👨‍👩‍👧 Du hast das Familien-Abo verlassen. Deine Daten bleiben erhalten.")
+        hrow = root.store.query("SELECT id FROM app_users WHERE folder = ?", (head,))
+        if hrow and tenants is not None:
+            hsvc, _ = tenants.get(hrow[0]["id"])
+            hsvc.store.note("konto", f"👨‍👩‍👧 {user_name(uid)} hat die Familie verlassen – ein Platz ist wieder frei.")
+        return {"ok": True}
+
     # --- Premium-Funktionen ---------------------------------------------------------------------------------
     def premium_only(svc):
         from . import premium
@@ -1965,6 +2086,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "age": age_status(root, uid) if svc.guest else None,
                 "pay_hint": svc.guest and pay_hint(folder_of_svc(svc)),
                 "locked": svc.guest and premium_locked(root, svc),
+                "family_ended": bool(svc.guest and svc.store.get("family_was") and premium_locked(root, svc)),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": msg_usage(svc),
                 "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
@@ -2518,7 +2640,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return start_trial(uid, svc)
 
     def start_trial(uid: int, svc: Services) -> dict:
-        from .tenants import PREMIUM_KEY, TRIAL_DAYS, TRIAL_USED_KEY, folder_of_svc, premium_info
+        from .tenants import (
+            PREMIUM_KEY,
+            TRIAL_DAYS,
+            TRIAL_USED_KEY,
+            folder_of_svc,
+            premium_info,
+        )
         folder = folder_of_svc(svc)
         cur = premium_info(root, folder)
         if cur["active"]:
@@ -2708,7 +2836,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Pro (Erweiterung des Moduls) für ein Konto freischalten/verlängern (+1 Monat) oder beenden – nur Admin."""
         _, svc, _ = ctx(request)
         owner_only(svc)
-        from .tenants import PREMIUM_KEY, PRO_PLANS, USAGE_KEY, plan_of, premium_info, pro_info
+        from .tenants import (
+            PREMIUM_KEY,
+            PRO_PLANS,
+            USAGE_KEY,
+            plan_of,
+            premium_info,
+            pro_info,
+        )
         data = await request.json()
         uid = int(data.get("id") or 0)
         folder = tenants.folder_of(uid) if tenants is not None else None
@@ -2767,11 +2902,22 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "price": float(paypal.PRO_MONTHLY),
                 "extras": [{"key": k, "name": PRO_EXTRAS[k]["name"]} for k in (p["extras"] if p else [])]}
 
+    def plan_key(e: dict) -> str:
+        """Paket eines Abo-Eintrags: "pro", "premium", "familie" oder "familie_plus"."""
+        from .tenants import FAMILY_PLANS
+        p = e.get("plan")
+        return p if p == "pro" or p in FAMILY_PLANS else "premium"
+
     def plan_price(plan: str) -> str:
+        from .tenants import FAMILY_PLANS
+        if plan in FAMILY_PLANS:
+            return FAMILY_PLANS[plan]["price"]
         return paypal.PRO_MONTHLY if plan == "pro" else paypal.MONTHLY
 
     def plan_name(folder_or_svc, plan: str) -> str:
-        from .tenants import PRO_PLANS, USAGE_KEY
+        from .tenants import FAMILY_PLANS, PRO_PLANS, USAGE_KEY
+        if plan in FAMILY_PLANS:
+            return "YPA " + FAMILY_PLANS[plan]["name"]
         if plan != "pro":
             return "YPA Premium"
         if isinstance(folder_or_svc, str):
@@ -2788,8 +2934,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"status": e.get("sub_status"), "cancelled": e.get("cancelled"), "until": e.get("until"),
                 "started": e.get("paid_since"), "billing": e.get("billing", "paypal_abo"), "number": e["sub_id"],
                 "failed": e.get("failed"), "first_due": e.get("first_due"),
-                "plan": "pro" if e.get("plan") == "pro" else "premium",
-                "price": float(plan_price("pro" if e.get("plan") == "pro" else "premium"))}
+                "plan": plan_key(e), "price": float(plan_price(plan_key(e)))}
 
     async def refresh_sub(folder: str) -> None:
         """Abo bei PayPal nachfragen, wenn der bezahlte Zeitraum abgelaufen ist (Verlängerung/Kündigung)."""
@@ -2832,6 +2977,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         ok = pub["ready"] and legal.complete(root)
         return {"free": bool(root.store.get(FREE_UPGRADE_KEY, True)), "ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
                 "mode": pub["mode"], "monthly": paypal.MONTHLY, "pro_monthly": paypal.PRO_MONTHLY,
+                "family": __import__("app.tenants", fromlist=["x"]).FAMILY_PLANS,
                 "pro_name": plan_name(svc, "pro") if svc.guest else "",
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
                 "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e),
@@ -2847,6 +2993,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not to or not root.gmail.configured:
             return False
         from email.message import EmailMessage
+
         from .agent import _smtp_send
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = root.gmail.user, to, subject
@@ -2885,14 +3032,25 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         uid, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto braucht kein Upgrade.")
-        from .tenants import PREMIUM_KEY, PRO_PLANS, USAGE_KEY, folder_of_svc, premium_info, pro_info
+        from .tenants import (
+            PREMIUM_KEY,
+            PRO_PLANS,
+            USAGE_KEY,
+            folder_of_svc,
+            premium_info,
+            pro_info,
+        )
         data = await request.json()
         folder = folder_of_svc(svc)
         plan = str(data.get("plan") or "")
         if plan != "free" and not root.store.get(FREE_UPGRADE_KEY, True):
             raise HTTPException(403, "Kostenlose Upgrades sind beendet – bitte über die Kasse abonnieren.")
-        if plan not in ("pro", "premium", "free"):
+        from .tenants import FAMILY_PLANS, family_head
+        if plan not in ("pro", "premium", "free", *FAMILY_PLANS):
             raise HTTPException(400, "Unbekanntes Paket.")
+        if plan in FAMILY_PLANS and family_head(root, folder):
+            raise HTTPException(409, "Du bist schon in einer Familie. Verlass sie zuerst, um selbst ein "
+                                     "Familien-Abo abzuschließen.")
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
             raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
         allp = root.store.get(PREMIUM_KEY) or {}
@@ -2900,7 +3058,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if e.get("sub_id") and not e.get("cancelled") and not e.get("free_upgrade"):
             raise HTTPException(409, "Du hast schon ein bezahltes Abo.")
         keep = {k: e[k] for k in ("trial_used", "requested") if k in e}
-        pkg_of = lambda en: plan_name(folder, "pro").removeprefix("YPA ") if en.get("plan") == "pro" else "Premium"  # noqa: E731
+        pkg_of = lambda en: plan_name(folder, plan_key(en)).removeprefix("YPA ")  # noqa: E731
         if plan == "free":
             if not e.get("free_upgrade"):
                 raise HTTPException(400, "Du hast kein kostenloses Upgrade.")
@@ -2915,7 +3073,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "mail_sent": sent}
         fid = e.get("free_id") if e.get("free_upgrade") and e.get("free_id") else new_free_id()
         new = {**keep, "until": FREE_UNTIL, "since": root.now().date().isoformat(), "free_upgrade": True, "free_id": fid,
-               **({"plan": "pro"} if plan == "pro" else {})}
+               **({"plan": plan} if plan == "pro" or plan in FAMILY_PLANS else {})}
         allp[folder] = new
         root.store.set(PREMIUM_KEY, allp)
         sub, body = free_mail("start", user_name(uid), pkg_of(new), fid)
@@ -2937,7 +3095,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if root.now().timestamp() - last < 120:
             raise HTTPException(429, "Bitte warte kurz – die E-Mail wurde gerade erst geschickt.")
         svc.store.set("free_mail_resent", root.now().timestamp())
-        pkg = plan_name(folder, "pro").removeprefix("YPA ") if e.get("plan") == "pro" else "Premium"
+        pkg = plan_name(folder, plan_key(e)).removeprefix("YPA ")
         sub, body = free_mail("start", user_name(uid), pkg, e["free_id"])
         return {"ok": True, "mail_sent": await mail_user(uid, sub, body)}
 
@@ -2950,7 +3108,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         data = await request.json()
         if not all(data.get(k) is True for k in CONSENT_TEXTS):
             raise HTTPException(400, "Bitte alle drei Punkte bestätigen.")
-        plan = "pro" if data.get("plan") == "pro" else "premium"
+        from .tenants import FAMILY_PLANS
+        plan = data.get("plan") if data.get("plan") in ("pro", *FAMILY_PLANS) else "premium"
         if not age_status(root, uid)["adult"]:
             raise HTTPException(403, "Premium kaufen ist erst ab 18 Jahren möglich.")
         if not (paypal.ready(root) and legal.complete(root)):
@@ -3202,9 +3361,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import PRO_PLANS, USAGE_KEY, premium_info, pro_info
         data = await request.json()
         mid = str(data.get("method_id") or "")
-        plan = "pro" if data.get("plan") == "pro" else "premium"
+        from .tenants import FAMILY_PLANS, family_head
+        plan = data.get("plan") if data.get("plan") in ("pro", *FAMILY_PLANS) else "premium"
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
             raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
+        if plan in FAMILY_PLANS and family_head(root, folder):
+            raise HTTPException(409, "Du bist schon in einer Familie. Verlass sie zuerst, um selbst ein "
+                                     "Familien-Abo abzuschließen.")
         c = last_consent(folder)
         if not c or root.now() - datetime.fromisoformat(c["at"]).replace(tzinfo=root.now().tzinfo) > CONSENT_MAX_AGE \
                 or (c.get("plan") or "premium") != plan:
@@ -3214,6 +3377,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         open_sub = e.get("billing") == "vault" and not e.get("cancelled")
         if plan == "premium" and prem["active"] and open_sub:
             raise HTTPException(409, "Du hast Premium schon abonniert.")
+        if plan in FAMILY_PLANS and open_sub:
+            raise HTTPException(409, "Du hast schon ein Abo. Zum Wechseln aufs Familien-Abo schreib uns kurz über "
+                                     "Einstellungen → Nachricht ans Entwickler-Team – wir rechnen den Rest an.")
         if plan == "pro" and pro["active"] and open_sub:
             raise HTTPException(409, "Du hast Pro schon abonniert.")
         if plan == "pro" and prem["active"] and not prem["trial"]:
@@ -3290,7 +3456,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         pay_store(folder, e)
         if tenants is not None:
             tenants.reload(folder)
-        emoji = "💎" if plan == "premium" else "🚀"
+        emoji = "🚀" if plan == "pro" else "💎"
         svc.store.note("konto", (
             f"{emoji} *Danke! {name} ist aktiv.*\n"
             f"Vertragsnummer: {number}\nBezahlt: {amount} € erster Monat (von {method_label(m)})"
@@ -3317,7 +3483,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return "declined"
         due = e["until"]
         initial = bool(e.get("first_due"))
-        plan = "pro" if e.get("plan") == "pro" else "premium"
+        plan = plan_key(e)
         amount = plan_price(plan)
         name = plan_name(folder, plan)
         try:
@@ -3413,7 +3579,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                   "cancel_reason": reason[:500], "cancel_via": via})
         pay_store(folder, e)
         until = e.get("until")
-        name = plan_name(folder, "pro" if e.get("plan") == "pro" else "premium")
+        name = plan_name(folder, plan_key(e))
         txt = (f"✅ *Kündigung bestätigt* ({e['cancelled'][:16].replace('T', ' ')})\nVertrag: {name}\n"
                f"Abo-Nummer: {e['sub_id']}\nArt: {kind} Kündigung\nEs wird nichts mehr abgebucht. " +
                (f"{name.removeprefix('YPA ')} bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv."
@@ -3491,7 +3657,7 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
             allp[rows[0]["folder"]] = {k: e[k] for k in ("trial_used", "requested") if k in e}
             root.store.set(PREMIUM_KEY, allp)
             rec["status"], done = "gekündigt", {"sub_id": e["free_id"]}
-            sub, body = free_mail("end", user_name(rows[0]["id"]), "Pro" if e.get("plan") == "pro" else "Premium",
+            sub, body = free_mail("end", user_name(rows[0]["id"]), plan_name(rows[0]["folder"], plan_key(e)).removeprefix("YPA "),
                                   e["free_id"])
             await mail_user(rows[0]["id"], sub, body)
         elif rows and e.get("sub_id") and (not rec["sub"] or rec["sub"] == e["sub_id"]):
@@ -3621,7 +3787,7 @@ werden.</label></p>
             return {"paid": 0, "suggest": 0, "days": 0, "in_withdrawal": False}
         days = (root.now().date() - date.fromisoformat(start)).days
         first = (e.get("charges") or [{}])[0].get("amount")
-        paid = float(first) if first else float(plan_price("pro" if e.get("plan") == "pro" else "premium"))
+        paid = float(first) if first else float(plan_price(plan_key(e)))
         used = round(paid * min(days, 30) / 30, 2)
         return {"paid": paid, "days": days, "in_withdrawal": days <= 14,
                 "suggest": round(paid - used, 2) if days <= 14 else 0.0}

@@ -106,6 +106,12 @@ PRO_PLANS = {
     "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten"]},
     "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief"]},
 }
+# Familien-Abos: Premium für mehrere Konten. Das Hauptkonto bezahlt und verschickt Einladungslinks; jeder Link gilt
+# genau für EINE Anmeldung. Mitglieder haben Premium, solange das Familien-Abo des Hauptkontos läuft.
+FAMILY_PLANS = {"familie": {"name": "Familie", "slots": 4, "price": "40.00"},
+                "familie_plus": {"name": "Familie Plus", "slots": 6, "price": "50.00"}}
+FAMILY_KEY = "family_members"       # {Ordner des Mitglieds: Ordner des Hauptkontos}
+FAMILY_INV_KEY = "family_invites"   # {Code: {"head", "created", "note", "used_by", "used_name", "used_at"}}
 TRIAL_DAYS = 7
 TRIAL_USED_KEY = "premium_trials_used"  # E-Mail-Hashes: Test nur einmal pro E-Mail-Adresse
 _ROOT = None  # Besitzer-Services (gesetzt von Tenants), für Premium-Abfragen aus einem Gast-Tresor
@@ -131,7 +137,21 @@ def sub_active(root, folder: str) -> bool:
 
 
 def premium_info(root, folder: str) -> dict:
-    """Premium (nicht Pro): {"active": bool, "until": "JJJJ-MM-TT"|None, "requested": ISO|None, …}."""
+    """Premium (nicht Pro): {"active": bool, "until": "JJJJ-MM-TT"|None, "requested": ISO|None, …}.
+    Mitglieder eines Familien-Abos bekommen Premium vom Hauptkonto (ohne dessen Abo-Daten)."""
+    own = _own_premium_info(root, folder)
+    if own["active"] or not folder:
+        return own
+    head = family_head(root, folder)
+    if head:
+        h = _own_premium_info(root, head)
+        if h["active"] and h.get("family"):
+            return {**own, "active": True, "until": h["until"], "since": None, "trial": False, "free": False,
+                    "free_id": None, "requested": None, "family_member": True, "family": h["family"]}
+    return own
+
+
+def _own_premium_info(root, folder: str) -> dict:
     e = (root.store.get(PREMIUM_KEY) or {}).get(folder or "", {})
     pro = plan_of(e) == "pro"
     until = None if pro else e.get("until")
@@ -139,7 +159,105 @@ def premium_info(root, folder: str) -> dict:
     return {"active": active, "until": until, "requested": e.get("requested"), "since": None if pro else e.get("since"),
             "trial": bool(e.get("trial")) and active, "trial_used": bool(e.get("trial_used")),
             "free": bool(e.get("free_upgrade")) and active and not pro,
-            "free_id": e.get("free_id") if e.get("free_upgrade") and active and not pro else None}
+            "free_id": e.get("free_id") if e.get("free_upgrade") and active and not pro else None,
+            "family": e.get("plan") if e.get("plan") in FAMILY_PLANS and active else None}
+
+
+# --- Familien-Abo ---------------------------------------------------------------------------------------------
+def family_head(root, folder: str) -> str | None:
+    return (root.store.get(FAMILY_KEY) or {}).get(folder or "")
+
+
+def family_members(root, head: str) -> list[str]:
+    return [m for m, h in (root.store.get(FAMILY_KEY) or {}).items() if h == head]
+
+
+def family_plan(root, head: str) -> str | None:
+    """Familien-Paket des Hauptkontos, wenn es gerade läuft."""
+    return _own_premium_info(root, head).get("family")
+
+
+def family_invites(root, head: str) -> list[dict]:
+    return [{"code": c, **v} for c, v in (root.store.get(FAMILY_INV_KEY) or {}).items() if v.get("head") == head]
+
+
+def family_free_slots(root, head: str) -> int:
+    plan = family_plan(root, head)
+    if not plan:
+        return 0
+    open_inv = [i for i in family_invites(root, head) if not i.get("used_by")]
+    return FAMILY_PLANS[plan]["slots"] - 1 - len(family_members(root, head)) - len(open_inv)
+
+
+def family_new_invite(root, head: str, note: str = "") -> dict:
+    import secrets as _s
+    if family_head(root, head):
+        raise ValueError("Du bist selbst Mitglied einer Familie – einladen kann nur das Hauptkonto.")
+    if not family_plan(root, head):
+        raise ValueError("Einladen geht mit einem Familien-Abo.")
+    if family_free_slots(root, head) <= 0:
+        raise ValueError("Alle Plätze sind vergeben. Lösche einen offenen Link oder entferne ein Mitglied – "
+                         "oder wechsle zu Familie Plus (bis zu 6 Konten).")
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    code = "F" + "".join(_s.choice(alphabet) for _ in range(3)) + "-" + "".join(_s.choice(alphabet) for _ in range(4))
+    inv = root.store.get(FAMILY_INV_KEY) or {}
+    inv[code] = {"head": head, "created": root.now().isoformat(timespec="minutes"), "note": (note or "").strip()[:40]}
+    root.store.set(FAMILY_INV_KEY, inv)
+    return {"code": code, **inv[code]}
+
+
+def family_norm(code: str) -> str:
+    import re as _re
+    c = _re.sub(r"[^A-Z0-9]", "", (code or "").upper())
+    return f"{c[:4]}-{c[4:8]}" if len(c) == 8 else c
+
+
+def family_invite_valid(root, code: str) -> dict | None:
+    """Ein Familien-Link gilt, bis er für EINE Anmeldung benutzt wurde (und solange das Familien-Abo läuft)."""
+    e = (root.store.get(FAMILY_INV_KEY) or {}).get(family_norm(code))
+    if not e or e.get("used_by") or not family_plan(root, e["head"]):
+        return None
+    return e
+
+
+def family_join(root, code: str, folder: str, uid: int, name: str) -> dict | None:
+    """Link einlösen: Konto wird Mitglied, der Link ist danach verbraucht."""
+    code = family_norm(code)
+    inv = root.store.get(FAMILY_INV_KEY) or {}
+    e = inv.get(code)
+    if not e or e.get("used_by") or not family_plan(root, e["head"]) or e["head"] == folder:
+        return None
+    e.update({"used_by": uid, "used_name": (name or "").split(" ")[0][:30], "member": folder,
+              "used_at": root.now().isoformat(timespec="minutes")})
+    root.store.set(FAMILY_INV_KEY, inv)
+    fam = root.store.get(FAMILY_KEY) or {}
+    fam[folder] = e["head"]
+    root.store.set(FAMILY_KEY, fam)
+    return e
+
+
+def family_leave(root, folder: str) -> str | None:
+    """Mitglied verlässt die Familie (oder wird entfernt). Gibt den Ordner des Hauptkontos zurück."""
+    fam = root.store.get(FAMILY_KEY) or {}
+    head = fam.pop(folder, None)
+    root.store.set(FAMILY_KEY, fam)
+    if head:  # im Verlauf des Hauptkontos als „ausgetreten“ markieren (zählt nicht mehr als Platz)
+        inv = root.store.get(FAMILY_INV_KEY) or {}
+        for v in inv.values():
+            if v.get("head") == head and v.get("member") == folder:
+                v["left_at"] = root.now().isoformat(timespec="minutes")
+        root.store.set(FAMILY_INV_KEY, inv)
+    return head
+
+
+def family_revoke(root, head: str, code: str) -> bool:
+    inv = root.store.get(FAMILY_INV_KEY) or {}
+    e = inv.get(family_norm(code))
+    if not e or e.get("head") != head or e.get("used_by"):
+        return False
+    inv.pop(family_norm(code))
+    root.store.set(FAMILY_INV_KEY, inv)
+    return True
 
 
 def pro_info(root, folder: str) -> dict:
