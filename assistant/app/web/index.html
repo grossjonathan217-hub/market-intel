@@ -295,7 +295,7 @@ pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 .prem-promo ul.prem-list{list-style:none;padding-left:58px;margin:10px 0 12px;color:#dbe9ff;font-size:15px}.prem-promo ul.prem-list li{position:relative;margin:5px 0}
 .prem-promo ul.prem-list li::before{content:"";position:absolute;left:-20px;top:4px;width:11px;height:11px;background:#8fd0ff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 3px #2f8bff)}
 .prem-promo .pp-btn{background:linear-gradient(90deg,#2f8bff,#5b6cff);box-shadow:0 6px 18px rgba(47,139,255,.45)}
-#composer{flex-wrap:wrap}#composer .ai-note{flex-basis:100%;text-align:center;font-size:11px;color:var(--muted);margin:0 0 4px}
+#composer{flex-wrap:wrap}
 .pay-sum{background:var(--card2);border-radius:12px;padding:12px 14px;margin:12px 0;display:grid;gap:6px;font-size:15px}
 .pay-sum .pay-total{border-top:1px solid var(--line);padding-top:7px;font-size:17px}
 .pay-ok{display:flex;gap:10px;align-items:flex-start;margin:10px 2px;font-size:14px;line-height:1.4;text-align:left}.pay-ok input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
@@ -961,7 +961,6 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 
 <div id="ctx" class="hidden"><span><i data-g="🧩"></i></span><span class="grow" id="ctx-label"></span><button onclick="clearCtx()" aria-label="Hilfe beenden">✕</button></div>
 <div id="composer" class="hidden">
-  <div class="ai-note">KI-Assistent – kann Fehler machen. Wichtige Infos bitte prüfen.</div>
   <button class="round plus" id="btn-attach" title="Foto oder Datei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <input type="file" id="file" class="hidden" accept="image/*,application/pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.py,.json">
   <div class="field">
