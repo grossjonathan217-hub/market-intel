@@ -46,7 +46,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Roter Hinweis „Kein Internet“ oben in allen Modulen (v1.14).
 - [ ] „Kein Internet“ auf dem iPhone testen: Flugmodus an → roter Hinweis, Flugmodus aus → verschwindet.
 - [x] Geteilte Listen – gemeinsam planen (v1.15, beim Familien-Abo aufgeführt in v1.16).
-- [ ] Monatsbericht (einmal im Monat) – Entwurf später, Einbau erst auf Ansage, ganz zum Schluss.
+- [x] Monatsbericht (v1.17): kleiner Balken „📊 Monatsbericht“ auf Heute → ganze Seite (Entwurf A), ältere Monate wählbar, „Neu“ bis geöffnet; ohne KI. Kostenlos: Vorschau in den ersten 7 Tagen.
+- [ ] Monatsbericht am 1. Januar auf dem iPhone ansehen (vorher gibt es nur „Dezember bis jetzt“).
 - [ ] Premium-App-Symbole – nach dem Monatsbericht.
 
 ## Fehler / Prüfen

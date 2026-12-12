@@ -2043,6 +2043,22 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from . import planner
         return planner.saved(svc)
 
+    # --- Monatsbericht (ohne KI) -------------------------------------------------------------------------------
+    @app.get("/app/api/monthly")
+    async def monthly_report(request: Request, month: str = "", bar: int = 0):
+        _, svc, _ = ctx(request)
+        from . import monthly, premium
+        if month and not re.fullmatch(r"\d{4}-\d{2}", month):
+            raise HTTPException(400, "Monat bitte als JJJJ-MM")
+        if bar:
+            return monthly.bar_info(svc) | {"premium": premium.has(root, svc)}
+        if not premium.has(root, svc):  # Vorschau: eine Zahl, Rest gibt's mit Premium
+            r = monthly.report(svc, month or None)
+            return {"locked": True, "titel": r["titel"], "erledigt": r["erledigt"], "name": r["name"]}
+        r = monthly.report(svc, month or None)
+        monthly.mark_seen(svc, r["monat"])
+        return r
+
     # --- Geteilte Listen + Rezepte -------------------------------------------------------------------------
     def lists_me(request: Request):
         uid, svc, _ = ctx(request)

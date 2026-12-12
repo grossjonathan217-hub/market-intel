@@ -930,6 +930,17 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .rsteps{counter-reset:s;list-style:none;padding:0;margin:0}.rsteps li{counter-increment:s;position:relative;padding:14px 14px 14px 54px;background:var(--card);border-radius:14px;margin-bottom:10px;font-size:17px;line-height:1.45}
 .rsteps li:before{content:counter(s);position:absolute;left:14px;top:13px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
 .rfree{display:inline-block;font-size:12px;color:#1a7f4b;background:color-mix(in srgb,#1d9a5b 15%,transparent);padding:3px 9px;border-radius:8px}
+
+/* Monatsbericht */
+.mbar{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:11px 14px;border:0;border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:15.5px;text-align:left}
+.mbar .grow{min-width:0}.mbar small{color:var(--muted);font-size:13px}.mbar .nw{background:#e5484d;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px}
+.mr-big{font-size:40px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:2px 0}
+.mr-up{font-size:12.5px;font-weight:600;color:#1a9a5b}.mr-up.dn{color:var(--muted)}
+.mr-bars{display:flex;align-items:flex-end;gap:7px;height:70px;margin-top:12px}.mr-bars i{flex:1;background:var(--accent);border-radius:5px 5px 0 0;opacity:.45;min-height:3px}.mr-bars i.on{opacity:1}
+.mr-lab{display:flex;gap:7px;font-size:11.5px;color:var(--muted);margin-top:4px}.mr-lab span{flex:1;text-align:center}
+.mr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 4px}.mr-t{background:var(--card);border-radius:16px;padding:14px}
+.mr-t b{display:block;font-size:26px;line-height:1.15}.mr-t span{font-size:13px;color:var(--muted)}
+.mr-months{display:flex;gap:8px;overflow-x:auto;margin:-2px 0 12px;padding-bottom:2px}.mr-months .chip{flex:none}.mr-months .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -1405,6 +1416,7 @@ async function renderToday(d, td){
   h += proBar() + premCard(d, td);
   const PR = d.prem || null;
   if (PR) h += premSaved(PR.gespart);
+  h += await monthBar();
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   td = td || {today:[]};
@@ -1974,6 +1986,44 @@ async function renderTodos(){
 window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").value.trim(); if (!v) return;
   try { const r = await post("/app/api/action",{action:"todo_add",arg:v}); toast(r.message); renderTodos(); } catch(err){ toast(err.message); } };
 
+
+
+/* --- Monatsbericht: kleiner Balken auf „Heute“ → ganze Seite (ohne KI) --- */
+async function monthBar(){
+  let b; try { b = await api("/app/api/monthly?bar=1"); } catch(_){ return ""; }
+  if (!b.premium && (b.laeuft || new Date().getDate() > 7)) return "";  // Kostenlos: nur Anfang des Monats als Vorschau
+  return `<button class="mbar" onclick="monthReport()"><span style="font-size:20px">📊</span><div class="grow"><b>Monatsbericht</b> <small>· ${esc(b.name)}${b.laeuft ? " bis jetzt" : ""}</small></div>${b.neu && b.premium ? '<span class="nw">Neu</span>' : ""}${b.premium ? "" : '<span class="pill">Premium</span>'}<span class="chev">›</span></button>`;
+}
+const mrDiff = (n, unit, vm) => n > 0 ? `<div class="mr-up">▲ ${unit(n)} mehr als im ${esc(vm)}</div>` : n < 0 ? `<div class="mr-up dn">▼ ${unit(-n)} weniger als im ${esc(vm)}</div>` : "";
+const mrMin = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h} Std${r ? ` ${r} Min` : ""}` : `${r} Min`; };
+window.monthReport = async (month) => {
+  let r; try { r = await api("/app/api/monthly" + (month ? "?month=" + month : "")); } catch(e){ toast(e.message); return; }
+  let p = document.querySelector(".sheet-bg[data-mr]");
+  if (!p){ p = listPage(r.titel); p.dataset.mr = "1"; p.querySelector("[data-x]").onclick = () => { p.remove(); if (current === "today") loadToday(); }; }
+  p.querySelector(".bar h1").textContent = r.titel;
+  const body = p.querySelector("[data-body]");
+  if (r.locked){
+    body.innerHTML = `<div class="card" style="text-align:center;padding:22px 16px"><div class="mr-big">${r.erledigt}</div><div class="muted">To-dos erledigt im ${esc(r.name)}</div></div>
+      <div class="card muted" style="filter:blur(3px);user-select:none">⏱ 5 Std 20 Min gespart · 📚 12 Lerntage · 🛒 30 eingekauft</div>
+      <p class="foot" style="text-align:center">Den ganzen Bericht – gesparte Zeit, Lernen, Einkäufe und was im nächsten Monat kommt – gibt es mit Premium.</p>
+      <button type="button" class="btn full savebtn" onclick="premiumSheet()">Premium ansehen</button>`;
+    return; }
+  const max = Math.max(1, ...r.verlauf.map(x => x.minuten));
+  const tiles = [[r.erledigt, "To-dos erledigt", (r.erledigt_diff > 0 ? `<div class="mr-up">▲ ${r.erledigt_diff}</div>` : "") + (r.bester_tag ? `<div class="small muted">meist am ${esc(r.bester_tag)}</div>` : "")]];
+  if (r.lerntage) tiles.push([r.lerntage, r.serie > 1 ? `Lerntage · Serie ${r.serie}` : "Lerntage", ""]);
+  if (r.eingekauft) tiles.push([r.eingekauft, "Sachen eingekauft", ""]);
+  if (r.fristen) tiles.push([r.fristen, r.fristen === 1 ? "Frist im Blick" : "Fristen im Blick", ""]);
+  if (r.fragen) tiles.push([r.fragen, "Fragen an YPA", ""]);
+  body.innerHTML = `${r.monate.length > 1 ? `<div class="mr-months">${r.monate.map(m => `<button class="chip ${m.monat === r.monat ? "on" : ""}" onclick="monthReport('${m.monat}')">${esc(m.name)}${m.laeuft ? " (läuft)" : ""}</button>`).join("")}</div>` : ""}
+    <div class="card"><div class="small muted">${r.laeuft ? "YPA hat dir diesen Monat bisher gespart" : `YPA hat dir im ${esc(r.name)} gespart`}</div>
+      <div class="mr-big">${r.gespart.minuten ? "ca. " + esc(r.gespart.text) : "–"}</div>${mrDiff(r.gespart_diff, mrMin, r.vormonat)}
+      <div class="mr-bars">${r.verlauf.map((x, i) => `<i class="${i === r.verlauf.length - 1 ? "on" : ""}" style="height:${Math.round(x.minuten / max * 100)}%"></i>`).join("")}</div>
+      <div class="mr-lab">${r.verlauf.map(x => `<span>${esc(x.monat)}</span>`).join("")}</div></div>
+    <div class="mr-grid">${tiles.map(([n, t, x]) => `<div class="mr-t"><b>${esc(String(n))}</b><span>${t}</span>${x}</div>`).join("")}</div>
+    ${r.gespart.teile.length ? `<div class="sec">Wobei YPA geholfen hat</div><div class="group">${r.gespart.teile.slice(0, 5).map(t => `<div class="cell ic"><span class="badge b-teal">${t.symbol}</span><span class="grow">${esc(t.name)}<div class="small muted">${t.anzahl}× </div></span><span class="val small">${mrMin(t.minuten)}</span></div>`).join("")}</div>` : ""}
+    <div class="sec">Im ${esc(r.ausblick_name)} kommt</div><div class="group">${r.ausblick.map(a => `<div class="cell ic"><span class="badge b-blue">${a.symbol}</span><span class="grow">${esc(a.text)}</span><span class="val small">${esc(dateDE(a.datum, {day:"2-digit", month:"2-digit"}))}</span></div>`).join("") || `<div class="cell muted">Noch nichts eingetragen.</div>`}</div>
+    <p class="foot">Die gesparte Zeit ist geschätzt. Der Bericht wird nur aus deinen Zahlen berechnet – ohne KI, er zählt nicht als Nachricht.</p>`;
+};
 
 /* --- Geteilte Listen --- */
 let listsInfo = null, openListPage = null;
@@ -3009,7 +3059,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Monatsbericht</b> – jeden Monat dein Rückblick: gesparte Zeit, Erledigtes, Lernen und was als Nächstes kommt","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",
