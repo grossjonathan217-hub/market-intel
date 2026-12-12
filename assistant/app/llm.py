@@ -324,6 +324,9 @@ def guest_block(svc) -> str:
                 "Bahnverbindungen ab dort).")
     from .tenants import _ROOT, PRO_EXTRAS, PRO_PLANS, pro_extras, tier, usage
     extras = pro_extras(_ROOT, svc) if _ROOT is not None else set()
+    out += ("\nListen: Sagt jemand „setz X auf die Einkaufsliste / auf <Listenname>“, nutze add_list_item "
+            "(bei App-Listen mit list_name). Für Zutaten eines Gerichts add_recipe_to_list. Rezepte kommen aus der "
+            "YPA-Rezeptsammlung; fragt jemand nach einem Rezept, das es dort nicht gibt, erkläre es kurz selbst.")
     if extras:
         out += ("\nGebuchte Extras (" + ("Premium" if tier(_ROOT, svc) == "premium" else "Pro") + "): "
                 + ", ".join(PRO_EXTRAS[k]["name"] for k in PRO_EXTRAS if k in extras)
@@ -335,7 +338,8 @@ def guest_block(svc) -> str:
                     "Neu: Abo- und Fristen-Wächter (add_contract, add_deadline – erwähnt der Nutzer ein Abo, einen "
                     "Vertrag, eine Probezeit, Rechnung oder Frist, biete an, es einzutragen), Tagesplan (plan_my_day) "
                     "und Rückwärts planen für Ziele mit Datum (plan_backwards). Auf „Heute“ stehen außerdem der Plan "
-                    "für heute, alles für morgen und wie viel Zeit YPA diesen Monat gespart hat.")
+                    "für heute, alles für morgen und wie viel Zeit YPA diesen Monat gespart hat. Unter „Listen“ gibt es "
+                    "eigene und geteilte Listen (Einkauf, To-dos, frei) – teilen per Code mit anderen YPA-Nutzern.")
     else:
         p = PRO_PLANS.get(usage(svc) or "")
         if p:

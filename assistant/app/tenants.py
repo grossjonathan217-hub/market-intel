@@ -46,7 +46,7 @@ SOFT_DAILY_MESSAGES = 30    # kostenlose Stufe: so viele ausführliche Antworten
 # Alltagsfunktionen zählen nicht zum Tageslimit (wenn eine Antwort nur diese Werkzeuge nutzt)
 FREE_TOOLS = {"add_todo", "complete_todo", "snooze_todo", "list_todos", "add_reminder", "delete_reminder",
               "list_reminders", "set_alarm", "alarm_off", "list_alarms", "set_alarm_preferences", "add_list_item",
-              "remove_list_item", "get_list", "add_note", "search_notes", "delete_note", "add_homework",
+              "remove_list_item", "get_list", "lists_overview", "add_recipe_to_list", "add_note", "search_notes", "delete_note", "add_homework",
               "get_homework", "add_countdown", "list_countdowns", "delete_countdown", "add_habit", "log_habit",
               "add_calendar_event", "update_calendar_event", "delete_calendar_event", "get_calendar_events"}
 

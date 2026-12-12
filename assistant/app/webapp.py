@@ -2043,6 +2043,154 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from . import planner
         return planner.saved(svc)
 
+    # --- Geteilte Listen + Rezepte -------------------------------------------------------------------------
+    def lists_me(request: Request):
+        uid, svc, _ = ctx(request)
+        from . import lists as L
+        from .tenants import folder_of_svc
+        L.ensure(root)
+        return svc, folder_of_svc(svc), L
+
+    def lists_err(e: Exception):
+        if isinstance(e, LookupError):
+            raise HTTPException(404, str(e).strip("'\"")) from e
+        if isinstance(e, PermissionError):
+            raise HTTPException(403, str(e)) from e
+        raise HTTPException(400, str(e)) from e
+
+    @app.get("/app/api/lists")
+    async def lists_overview(request: Request):
+        svc, me, L = lists_me(request)
+        from . import premium
+        can = premium.has(root, svc)
+        todos = svc.store.open_todos() if hasattr(svc.store, "open_todos") else []
+        today = svc.now().date().isoformat()
+        over = sum(1 for t in todos if (t.get("due") or "9") < today)
+        return {"lists": L.overview(root, me), "can_create": can, "mode": can or L.has_any(root, me),
+                "todos": {"open": len(todos), "overdue": over}, "favs": L.favs(svc), "kinds": L.KINDS}
+
+    @app.post("/app/api/lists")
+    async def lists_change(request: Request):
+        svc, me, L = lists_me(request)
+        data = await request.json()
+        try:
+            if "create" in data:
+                from . import premium
+                if not premium.has(root, svc):
+                    raise HTTPException(403, "Eigene Listen erstellen geht mit Premium. Mitmachen kann jeder.")
+                c = data["create"] or {}
+                return {"ok": True, "list": L.create(root, me, c.get("name", ""), c.get("kind", "frei"))}
+            if "join" in data:
+                r = L.join(root, str(data["join"]), me)
+                if not r["schon"]:
+                    L.notify(root, r["id"], me, "fertig", f"{L.actor(root, me)} macht jetzt bei der Liste mit.")
+                return {"ok": True, "list": r}
+            lid = int(data.get("id") or 0)
+            if "rename" in data:
+                L.rename(root, lid, me, data["rename"])
+            elif "notify" in data:
+                L.set_notify(root, lid, me, data["notify"])
+            elif data.get("delete"):
+                return {"ok": True, "result": L.delete_or_leave(root, lid, me)}
+            elif "remove_member" in data:
+                L.remove_member(root, lid, me, str(data["remove_member"]))
+            elif data.get("invite"):
+                return {"ok": True, "invite": L.invite(root, lid, me)}
+            else:
+                raise ValueError("Unbekannte Aktion.")
+            return {"ok": True}
+        except HTTPException:
+            raise
+        except (ValueError, LookupError, PermissionError) as e:
+            lists_err(e)
+
+    @app.get("/app/api/lists/invite/{code}")
+    async def lists_invite_info(code: str, request: Request):
+        _svc, _me, L = lists_me(request)
+        info = L.invite_info(root, code)
+        if not info:
+            raise HTTPException(404, "Der Code stimmt nicht oder ist abgelaufen.")
+        return info
+
+    @app.get("/app/api/lists/{lid}")
+    async def lists_detail(lid: int, request: Request):
+        svc, me, L = lists_me(request)
+        try:
+            d = L.detail(root, lid, me)
+        except LookupError as e:
+            lists_err(e)
+        d["favs"] = L.favs(svc) if d["kind"] == "einkauf" else []
+        return d
+
+    @app.post("/app/api/lists/{lid}/items")
+    async def lists_items(lid: int, request: Request):
+        svc, me, L = lists_me(request)
+        data = await request.json()
+        who = L.actor(root, me)
+        try:
+            if "add" in data:
+                texts = [str(t) for t in (data["add"] if isinstance(data["add"], list) else [data["add"]])][:40]
+                ids = L.add_items(root, lid, me, texts, data.get("dish"))
+                if ids:
+                    what = f"„{texts[0][:40]}“" if len(ids) == 1 else f"{len(ids)} Sachen" + (
+                        f" für {data['dish']}" if data.get("dish") else "")
+                    L.notify(root, lid, me, "aenderung", f"{who} hat {what} hinzugefügt.")
+                return {"ok": True, "added": len(ids)}
+            iid = int(data.get("item") or 0)
+            if "done" in data:
+                all_done = L.set_done(root, lid, me, iid, bool(data["done"]))
+                if data["done"]:
+                    it = L._item(root, lid, iid)
+                    L.notify(root, lid, me, "aenderung", f"{who} hat „{it['text'][:40]}“ erledigt.")
+                if all_done:
+                    L.notify(root, lid, me, "fertig", "Alles erledigt 🎉 Die Liste ist leer.")
+                return {"ok": True, "all_done": all_done}
+            if data.get("delete"):
+                L.delete_item(root, lid, me, iid)
+                return {"ok": True}
+            if data.get("clear_done"):
+                return {"ok": True, "removed": L.clear_done(root, lid, me)}
+            if "edit" in data:
+                e = data["edit"] or {}
+                it = L.edit_item(root, lid, me, iid, e.get("text"), e.get("assignee", "-"), e.get("due", "-"))
+                na = it.get("new_assignee")
+                if na and na != me and na != it.get("assignee"):
+                    due = e.get("due") if e.get("due") not in (None, "-") else it.get("due")
+                    when = f" (bis {due[8:10]}.{due[5:7]}.)" if due else ""
+                    L.notify(root, lid, me, "zugeteilt", f"{who} hat dir „{it['text'][:40]}“ zugeteilt{when}.", to=[na])
+                return {"ok": True}
+            raise ValueError("Unbekannte Aktion.")
+        except (ValueError, LookupError, PermissionError) as e:
+            lists_err(e)
+
+    @app.get("/app/api/recipes")
+    async def recipes_search(request: Request, q: str = ""):
+        ctx(request)
+        from . import rezepte
+        return {"results": rezepte.search(q, 12), "chefkoch": rezepte.chefkoch_link(q) if q.strip() else None}
+
+    @app.get("/app/api/recipes/{slug}")
+    async def recipe_get(slug: str, request: Request):
+        ctx(request)
+        from . import rezepte
+        r = rezepte.DISHES.get(slug) or rezepte.find(slug)
+        if not r:
+            raise HTTPException(404, "Dazu habe ich kein Rezept in der Sammlung.")
+        return rezepte.full(r)
+
+    @app.post("/app/api/recipes/favs")
+    async def recipe_favs(request: Request):
+        svc, _me, L = lists_me(request)
+        data = await request.json()
+        try:
+            if data.get("add"):
+                return {"favs": L.fav_add(svc, str(data["add"]))}
+            if data.get("remove"):
+                return {"favs": L.fav_remove(svc, str(data["remove"]))}
+        except ValueError as e:
+            lists_err(e)
+        return {"favs": L.favs(svc)}
+
     @app.post("/app/api/premium/proactive")
     async def premium_proactive(request: Request):
         _, svc, _ = ctx(request)
@@ -2381,6 +2529,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import LOCK_MSG, premium_locked
         if tenants is not None and premium_locked(root, svc):
             return {"reply": LOCK_MSG, "buttons": [], "locked": True}
+        if text and data is None:  # „Rezept für …“ kommt aus der eigenen Sammlung: ohne KI, zählt nicht
+            from . import rezepte
+            rec = rezepte.match_request(text)
+            if rec:
+                svc.store.add_message("user", text)
+                reply = rezepte.chat_text(rec)
+                svc.store.add_message("model", reply)
+                return {"reply": reply, "buttons": [], "free": True, "limit": msg_usage(svc)}
         if tenants is not None and not tenants.allow_message(svc):
             u = tenants.usage(svc)
             reply = (f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "

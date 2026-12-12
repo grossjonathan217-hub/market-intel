@@ -253,12 +253,23 @@ DECLARATIONS = [
     {"name": "add_note", "description": "Notiz/Idee speichern.", "parameters": _obj({"text": S}, ["text"])},
     {"name": "search_notes", "description": "Notizen durchsuchen (leer = neueste).", "parameters": _obj({"query": S})},
     {"name": "delete_note", "description": "Notiz löschen.", "parameters": _obj({"note_id": I}, ["note_id"])},
-    {"name": "add_list_item", "description": "Etwas auf die Einkaufs- oder Wunschliste setzen (Wunschliste optional "
-                                             "mit Wunschpreis für Preisalarm).",
-     "parameters": _obj({"list": {**S, "enum": ["einkauf", "wunsch"]}, "item": S,
+    {"name": "add_list_item", "description": "Etwas auf eine Liste setzen: Einkaufsliste, Wunschliste (optional mit "
+                                             "Wunschpreis für Preisalarm) oder eine eigene/geteilte Liste aus der App "
+                                             "(list_name, z. B. „Einkauf Familie“, „Klassenfahrt“). Mehrere Sachen mit "
+                                             "Komma trennen.",
+     "parameters": _obj({"list": {**S, "enum": ["einkauf", "wunsch", "andere"]}, "item": S,
+                         "list_name": {**S, "description": "Name einer App-Liste, falls genannt"},
                          "target_price": {**N, "description": "Euro, nur Wunschliste"}}, ["list", "item"])},
-    {"name": "get_list", "description": "Einkaufs- oder Wunschliste anzeigen.",
-     "parameters": _obj({"list": {**S, "enum": ["einkauf", "wunsch"]}}, ["list"])},
+    {"name": "get_list", "description": "Einkaufs-, Wunsch- oder eine eigene/geteilte App-Liste anzeigen.",
+     "parameters": _obj({"list": {**S, "enum": ["einkauf", "wunsch", "andere"]},
+                         "list_name": {**S, "description": "Name einer App-Liste, falls genannt"}}, ["list"])},
+    {"name": "lists_overview", "description": "Alle Listen der Person in der App (eigene und geteilte) mit Anzahl offener "
+                                              "Einträge und wer mitmacht.",
+     "parameters": _obj({"kind": {**S, "description": "Optional: nur einkauf, todo oder frei"}})},
+    {"name": "add_recipe_to_list", "description": "Die Zutaten eines Gerichts aus der YPA-Rezeptsammlung auf die "
+                                                  "Einkaufsliste setzen (Gewürze/Öl, die man meist hat, weglassen).",
+     "parameters": _obj({"dish": S, "list_name": {**S, "description": "Name der Liste, sonst die Einkaufsliste"}},
+                        ["dish"])},
     {"name": "remove_list_item", "description": "Eintrag von einer Liste nehmen/abhaken (ID aus get_list).",
      "parameters": _obj({"item_id": I}, ["item_id"])},
     {"name": "set_persona", "description": "Meinen Namen oder Stil als Assistent ändern.",
@@ -1620,7 +1631,35 @@ class ToolRunner:
     async def t_delete_note(self, note_id: int) -> dict:
         return {"ok": bool(self.svc.store.execute("DELETE FROM notes WHERE id = ?", (int(note_id),)))}
 
-    async def t_add_list_item(self, list: str, item: str, target_price: float | None = None) -> dict:
+    def _shared(self, list: str | None, list_name: str | None):
+        """(root, ich, App-Liste) – nur wenn es passende eigene/geteilte Listen gibt."""
+        from . import lists as L
+        from .tenants import _ROOT, folder_of_svc
+        root = _ROOT if getattr(self.svc, "guest", False) else self.svc
+        if root is None or (list or "") == "wunsch":
+            return None, None, None
+        me = folder_of_svc(self.svc)
+        L.ensure(root)
+        found = L.find_list(root, me, list_name, None if list_name else ("einkauf" if (list or "einkauf") == "einkauf"
+                                                                          else None))
+        return root, me, found
+
+    async def t_add_list_item(self, list: str, item: str, target_price: float | None = None,
+                              list_name: str | None = None) -> dict:
+        root, me, found = self._shared(list, list_name)
+        if found:
+            from . import lists as L
+            parts = [p.strip() for p in re.split(r",|\bund\b|\n", item or "") if p.strip()]
+            ids = L.add_items(root, found["id"], me, parts or [item])
+            if ids:
+                what = f"„{parts[0][:40]}“" if len(ids) == 1 else f"{len(ids)} Sachen"
+                L.notify(root, found["id"], me, "aenderung", f"{L.actor(root, me)} hat {what} hinzugefügt.")
+            others = [m for m in L.members(root, found["id"]) if m != me]
+            return {"ok": True, "liste": found["name"], "hinzugefuegt": len(ids),
+                    "geteilt_mit": [L.member_name(root, m) for m in others]}
+        if list_name and list != "wunsch":
+            return {"ok": False, "hinweis": f"Eine Liste „{list_name}“ gibt es nicht. Neue Listen legt man in der App "
+                                            "unter „Listen“ an."}
         name = "wunsch" if "wunsch" in (list or "").lower() else "einkauf"
         iid = self.svc.store.insert(
             "INSERT INTO list_items(list_name, text, target_price, created) VALUES(?, ?, ?, ?)",
@@ -1631,11 +1670,48 @@ class ToolRunner:
             res["preisalarm"] = "Ich prüfe täglich per Google-Suche, ob der Preis darunter liegt."
         return res
 
-    async def t_get_list(self, list: str) -> dict:
+    async def t_get_list(self, list: str, list_name: str | None = None) -> dict:
+        root, me, found = self._shared(list, list_name)
+        if found:
+            from . import lists as L
+            d = L.detail(root, found["id"], me)
+            return {"liste": d["name"], "offen": [{"text": i["text"], "zustaendig": i["zustaendig"], "bis": i["due"]}
+                                                  for i in d["items"] if not i["done"]],
+                    "erledigt": d["done"], "mitglieder": [m["name"] for m in d["members"]]}
         name = "wunsch" if "wunsch" in (list or "").lower() else "einkauf"
         return {"list": name, "items": self.svc.store.query(
             "SELECT id, text, target_price, last_price FROM list_items WHERE list_name = ? AND done = 0 ORDER BY id",
             (name,))}
+
+    async def t_lists_overview(self, kind: str = "") -> dict:
+        root, me, _ = self._shared("andere", None)
+        if root is None:
+            return {"listen": []}
+        from . import lists as L
+        return {"listen": [{"name": x["name"], "art": L.KINDS[x["kind"]][1], "offen": x["open"],
+                            "mit": [m["name"] for m in x["members"]]} for x in L.overview(root, me)
+                           if not kind or x["kind"] == kind],
+                "hinweis": "Neue Listen legt man in der App unter „Listen“ an (Premium)."}
+
+    async def t_add_recipe_to_list(self, dish: str, list_name: str | None = None) -> dict:
+        from . import rezepte
+        r = rezepte.find(dish)
+        if not r:
+            return {"ok": False, "hinweis": f"Für „{dish}“ habe ich kein Rezept in der Sammlung.",
+                    "chefkoch_suche": rezepte.chefkoch_link(dish)}
+        items = rezepte.shopping_items(r)
+        root, me, found = self._shared("einkauf", list_name)
+        if found:
+            from . import lists as L
+            ids = L.add_items(root, found["id"], me, items, r["name"])
+            if ids:
+                L.notify(root, found["id"], me, "aenderung",
+                         f"{L.actor(root, me)} hat {len(ids)} Sachen für {r['name']} hinzugefügt.")
+            return {"ok": True, "liste": found["name"], "zutaten": items, "neu": len(ids)}
+        for it in items:
+            self.svc.store.insert("INSERT INTO list_items(list_name, text, created) VALUES('einkauf', ?, ?)",
+                                  (it, datetime.now().isoformat()))
+        return {"ok": True, "liste": "Einkaufsliste", "zutaten": items}
 
     async def t_remove_list_item(self, item_id: int) -> dict:
         return {"ok": bool(self.svc.store.execute("UPDATE list_items SET done = 1 WHERE id = ?", (int(item_id),)))}

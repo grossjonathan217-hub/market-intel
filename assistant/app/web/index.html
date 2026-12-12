@@ -914,6 +914,22 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .talkpage .t-ctl i svg{width:26px;height:26px}
 .talkpage .t-ctl .end i{background:#e5484d}
 .talkpage .t-ctl .on i{background:#fff;color:#0b1a4a}
+
+/* Geteilte Listen */
+.lav{display:flex;align-items:center;flex:none}.lav i{width:24px;height:24px;border-radius:50%;margin-left:-7px;border:2px solid var(--card);font-style:normal;font-size:11px;font-weight:700;color:#fff;display:grid;place-items:center}
+.lav i:first-child{margin-left:0}
+.lbar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;background:var(--accent)}
+.lmem{display:flex;align-items:center;gap:8px;margin:-2px 0 6px;color:var(--muted);font-size:14px}
+.lmem button{background:none;border:0;color:var(--accent);font-size:14px;padding:0}
+.lchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.lchips .chip{font-size:14.5px;color:var(--text)}.lchips .chip.add{border-style:dashed;color:var(--accent)}
+.lrow .grow{min-width:0}.lrow .tt{overflow-wrap:anywhere}.lrow .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:7px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);margin-left:4px}
+.lrow .tag.me{background:#e5484d;color:#fff}
+.ladd{display:flex;gap:8px;align-items:center}.ladd input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px;padding:4px 0}
+.ladd button{border:0;background:var(--accent);color:#fff;border-radius:10px;padding:7px 12px;font-weight:600;font-size:14px}
+.lcode{text-align:center;padding:18px 10px}.lcode b{display:block;font:700 32px ui-monospace,Menlo,monospace;letter-spacing:.16em;color:var(--accent);margin:6px 0}
+.rsteps{counter-reset:s;list-style:none;padding:0;margin:0}.rsteps li{counter-increment:s;position:relative;padding:14px 14px 14px 54px;background:var(--card);border-radius:14px;margin-bottom:10px;font-size:17px;line-height:1.45}
+.rsteps li:before{content:counter(s);position:absolute;left:14px;top:13px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
+.rfree{display:inline-block;font-size:12px;color:#1a7f4b;background:color-mix(in srgb,#1d9a5b 15%,transparent);padding:3px 9px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -1154,6 +1170,8 @@ function md(text){
   text = text.replace(/\[\[\s*Kn(?:ö|oe)pfe\s*:[^\]]*\]\]/gi,"");
   let mailLink = false;
   text = text.replace(/\[\[setup:email\]\]/g, () => { mailLink = true; return ""; });
+  const recs = [];  // Rezept aus der YPA-Sammlung: Knöpfe „Zutaten auf die Liste“ und „Schritt für Schritt“
+  text = text.replace(/\[\[rezept:([a-z0-9-]{2,40})\|([^\]]{1,60})\]\]/g, (m, s, n) => { recs.push([s, n]); return ""; });
   const homes = [];  // Apple-Home-Aktion: Knopf startet den Kurzbefehl
   text = text.replace(/\[\[home:([^\]|]{1,60})\|([^\]]{1,60})\]\]/g, (m, s, n) => { homes.push([s, n]); return ""; });
   let h = esc(text.trim());
@@ -1172,6 +1190,7 @@ function md(text){
     else h += `<br>📎 <a href="${esc(u)}" target="_blank">${esc(n)}</a>`;
   }
   for (const [s, n] of homes) h += `<br><a class="alarm-btn" href="shortcuts://run-shortcut?name=${encodeURIComponent(s)}">▶ ${esc(n)}</a>`;
+  for (const [s] of recs) h += `<br><a class="alarm-btn" href="#" onclick='dishPage(${JSON.stringify(s)});return false'>🛒 Zutaten auf die Liste</a> <a class="alarm-btn" href="#" onclick='recipeSteps(${JSON.stringify(s)});return false'>📖 Schritt für Schritt</a>`;
   if (mailLink) h += `<br><a class="setup-link" href="#" onclick="goMailSetup();return false">E-Mail in der Einrichtung verbinden ›</a>`;
   return h;
 }
@@ -1204,7 +1223,9 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
   q.classList.toggle("hidden", current !== "chat");
 }
 function show(v, from){
+  const prevView = current;
   document.querySelectorAll(".sheet-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
+  openListPage = null;
   cameFrom = from || null;
   current = v;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
@@ -1220,7 +1241,7 @@ function show(v, from){
   if (v==="today") loadToday();
   if (v==="chat") { loadMessages(true); startPolling(); } else stopPolling();
   if (v==="light") renderLight();
-  if (v==="todos") renderTodos();
+  if (v==="todos") { if (prevView !== "todos") window._listsTodos = false; renderTodos(); }
   if (v==="setup") loadSetup();
   if (v==="more") renderMore();
   if (v==="history") loadHistory();
@@ -1391,7 +1412,7 @@ async function renderToday(d, td){
   const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
   if (isGuest) h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
   else if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light','today')");
-  else h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
+  else h += link(listsInfo && listsInfo.mode ? "☰" : "✓","blue", listsInfo && listsInfo.mode ? "Listen" : "Offene Aufgaben", String(open), "show('todos','today')");
   h += `</div>`;
   if (d.mails){ const M = d.mails;
     h += `<div class="sec">Wichtige E-Mails</div><div class="group">`;
@@ -1935,9 +1956,11 @@ window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); 
 /* --- To-dos --- */
 async function renderTodos(){
   const el = $("#todos");
+  if (!window._listsTodos){ const li = listsInfo || await refreshListsMode(); if (li && li.mode) return renderLists(); }
+  $("#title").textContent = "To-dos";
   let d; try { d = await api("/app/api/todos"); } catch(_){ d = window._todosLast; if (!d) return; }
   window._todosLast = d;
-  let h = backBtn() + `<div class="tip"><i data-g="💬"></i> To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
+  let h = (window._listsTodos ? `<button class="back" onclick="backToLists()">‹ Listen</button>` : backBtn()) + `<div class="tip"><i data-g="💬"></i> To-dos kannst du auch im Chat eintragen – mit Uhrzeit, Erinnerung oder automatisch wiederholt (z. B. jeden Sonntag).</div>`;
   h += `<div class="group"><form class="cell" onsubmit="addTodo(event)"><span class="check" style="border-style:dashed"></span><input id="todo-new" class="grow" placeholder="Neues To-do" style="border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px" enterkeyhint="done"></form></div>`;
   h += `<div class="sec">Heute</div><div class="group">${d.today.length ? d.today.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (d.today.length) h += `<p class="foot">Nicht Erledigtes rutscht automatisch auf den nächsten Tag. Zum Löschen nach links wischen.</p>`;
@@ -1945,10 +1968,216 @@ async function renderTodos(){
   if (waiting.length) h += `<div class="sec">Wartet auf Internet</div><div class="group">${waiting.map(it => `<div class="cell ic"><span class="check" style="border-style:dashed"></span><span class="grow muted">${esc(it.body.arg)}</span><span class="small muted">⏳</span></div>`).join("")}</div><p class="foot">📴 Wird eingetragen, sobald du wieder Internet hast.</p>`;
   if (d.later.length) h += `<details class="guide" style="margin-top:22px"><summary><span>Geplant</span><span class="r"><span class="pill">${d.later.length}</span></span></summary><div class="body" style="padding:0">${d.later.map(todoRow).join("")}</div></details>`;
   for (const day of d.history) h += `<div class="sec">${day===d.history[0]?"Verlauf · ":""}${esc(dayName(day.day))}</div><div class="group">${day.items.map(todoRow).join("")}</div>`;
+  if (!window._listsTodos) h += `<button type="button" class="linkbtn" style="display:block;margin:18px auto 0" onclick="joinList()">🔑 Bei einer geteilten Liste mitmachen (Code)</button>`;
   el.innerHTML = h;
 }
 window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").value.trim(); if (!v) return;
   try { const r = await post("/app/api/action",{action:"todo_add",arg:v}); toast(r.message); renderTodos(); } catch(err){ toast(err.message); } };
+
+
+/* --- Geteilte Listen --- */
+let listsInfo = null, openListPage = null;
+const LKIND = {einkauf:["🛒","Einkaufsliste","z. B. Einkauf Familie"], todo:["📋","To-do-Liste","z. B. Gruppenprojekt, Haushalt"], frei:["📝","Freie Liste","z. B. Geschenkideen, Packliste"]};
+const lav = (ms, n=4) => `<span class="lav">${ms.slice(0, n).map(m => `<i style="background:${m.color}">${esc(m.initial)}</i>`).join("")}</span>`;
+function setListsTab(on){
+  const b = document.querySelector('#tabs [data-v="todos"]'); if (!b) return;
+  const t = [...b.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = on ? "Listen" : "To-dos";
+}
+async function refreshListsMode(){
+  try { listsInfo = await api("/app/api/lists"); } catch(_){ return listsInfo; }
+  setListsTab(!!listsInfo.mode); return listsInfo;
+}
+const pendingListCode = (() => { const c = (location.hash.match(/^#liste=([A-Z0-9-]{6,7})$/i)||[])[1];
+  if (c) localStorage.setItem("ypa-listcode", c.toUpperCase()); return localStorage.getItem("ypa-listcode"); })();
+async function renderLists(){
+  const el = $("#todos"); const d = await refreshListsMode(); if (!d) return;
+  $("#title").textContent = "Listen";
+  const T = d.todos || {open:0, overdue:0};
+  let h = backBtn() + `<div class="sec">Meine Listen</div><div class="group">
+    <button class="cell ic" onclick="openMyTodos()"><span class="badge b-blue">✅</span><div class="grow">Meine To-dos<div class="small muted">${T.open} offen${T.overdue ? ` · ${T.overdue} überfällig` : ""}</div></div><span class="chev">›</span></button>`;
+  for (const L of d.lists){
+    const tot = L.open + L.done, pct = tot ? Math.round(L.done / tot * 100) : 0;
+    const sub = L.kind === "einkauf" ? `${L.open} offen` : `${L.open} offen${L.mine ? ` · ${L.mine} für dich` : ""}`;
+    h += `<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}<span class="chev">›</span></button>`;
+  }
+  h += `</div><div class="group">`;
+  h += d.can_create ? `<button class="cell ic" onclick="newList()"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Neue Liste</span></button>`
+                    : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">Neue Liste</span><span class="pill">Premium</span></button>`;
+  h += `<button class="cell ic" onclick="joinList()"><span class="badge b-teal">🔑</span><span class="grow" style="color:var(--accent)">Mit Code beitreten</span></button></div>
+    <p class="foot">Antippen öffnet die ganze Liste. Die bunten Kreise zeigen, mit wem eine Liste geteilt ist. Mitmachen kann jeder YPA-Nutzer – auch kostenlos.</p>`;
+  el.innerHTML = h;
+}
+window.openMyTodos = () => { window._listsTodos = true; renderTodos(); };
+window.backToLists = () => { window._listsTodos = false; renderTodos(); };
+window.newList = () => {
+  sheet("Neue Liste", `<div class="group">${Object.entries(LKIND).map(([k, v], i) => `<label class="cell ic"><span class="badge b-blue">${v[0]}</span><div class="grow">${v[1]}<div class="small muted">${v[2]}</div></div><input type="radio" name="kind" value="${k}" ${i===0?"checked":""} style="width:22px;height:22px"></label>`).join("")}</div>
+    <div class="group" style="margin-top:12px"><div class="cell"><input class="field2" name="name" maxlength="40" placeholder="Name der Liste"></div></div>
+    <p class="foot">Teilen kannst du die Liste danach mit „Teilen“ – per Code oder Link.</p>`,
+    async (bg) => { const f = bg.querySelector("form"), kind = (f.querySelector("input[name=kind]:checked")||{}).value || "frei";
+      const r = await post("/app/api/lists", {create: {name: f.name.value || LKIND[kind][1], kind}});
+      toast("Liste erstellt ✓"); renderTodos(); setTimeout(() => openList(r.list.id), 50); }, "Liste erstellen");
+};
+window.joinList = (code) => {
+  sheet("Liste beitreten", `<div class="group"><div class="cell"><input class="field2" name="code" maxlength="8" autocapitalize="characters" placeholder="Code, z. B. K7M-4QX" value="${esc(code||"")}"></div></div>
+    <p class="foot">Den Code bekommst du von der Person, die die Liste erstellt hat.</p>`,
+    async (bg) => { const r = await post("/app/api/lists", {join: bg.querySelector("[name=code]").value});
+      localStorage.removeItem("ypa-listcode"); toast(r.list.schon ? "Du bist schon dabei" : `Du machst jetzt bei „${r.list.name}“ mit ✓`);
+      await refreshListsMode(); if (current !== "todos") show("todos"); else renderTodos(); setTimeout(() => openList(r.list.id), 80); }, "Beitreten");
+};
+async function listInviteOnStart(){
+  const c = localStorage.getItem("ypa-listcode"); if (!c) return;
+  let info; try { info = await api("/app/api/lists/invite/" + encodeURIComponent(c)); } catch(e){ localStorage.removeItem("ypa-listcode"); toast(e.message); return; }
+  sheet("Einladung", `<div class="card" style="text-align:center;padding:22px 16px"><div style="font-size:44px">${info.emoji}</div><h3 style="margin:8px 0 4px">${esc(info.name)}</h3><div class="muted">${esc(info.von)} lädt dich zu dieser Liste ein.</div></div>
+    <input type="hidden" name="code" value="${esc(c)}">`, async () => {
+      const r = await post("/app/api/lists", {join: c}); localStorage.removeItem("ypa-listcode");
+      toast(`Du machst jetzt bei „${r.list.name}“ mit ✓`); await refreshListsMode(); show("todos"); setTimeout(() => openList(r.list.id), 80); }, "Mitmachen");
+}
+function listPage(title){
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet">${pageBar(esc(title))}<div data-body></div><p class="foot" data-msg></p></div>`;
+  document.body.appendChild(bg);
+  return bg;
+}
+window.openList = async (id) => {
+  let d; try { d = await api("/app/api/lists/" + id); } catch(e){ toast(e.message); renderTodos(); return; }
+  const bg = listPage(d.name); bg.dataset.list = id;
+  const close = () => { clearInterval(bg._t); bg.remove(); if (openListPage === bg) openListPage = null; if (current === "todos") renderTodos(); };
+  bg.querySelector("[data-x]").onclick = close;
+  openListPage = bg; bg._d = d; drawList(bg, d);
+  bg._t = setInterval(async () => {  // Änderungen der anderen sehen
+    if (!document.body.contains(bg)) { clearInterval(bg._t); return; }
+    if (bg !== [...document.querySelectorAll(".sheet-bg")].pop()) return;
+    const a = document.activeElement; if (a && bg.contains(a) && a.tagName === "INPUT" && a.value) return;
+    try { const n = await api("/app/api/lists/" + id); if (JSON.stringify(n) !== JSON.stringify(bg._d)){ bg._d = n; drawList(bg, n); } } catch(_){}
+  }, 8000);
+};
+async function reloadList(bg){ try { const n = await api("/app/api/lists/" + bg.dataset.list); bg._d = n; drawList(bg, n); } catch(e){ toast(e.message); } }
+function listItemRow(d, it){
+  const sub = [];
+  if (it.dish) sub.push("für " + esc(it.dish));
+  if (it.due) sub.push("bis " + esc(dueLabel(it.due)));
+  if (it.von && d.kind !== "einkauf" && d.members.length > 1 && !it.done) sub.push(esc(it.von));
+  const tag = it.zustaendig ? `<span class="tag ${it.mir?"me":""}">${it.mir ? "für dich" : esc(it.zustaendig)}</span>` : "";
+  return `<div class="cell lrow"><button class="check ${it.done?"on":""}" onclick="listToggle(this,${it.id},${it.done?0:1})" aria-label="erledigt"></button><div class="grow" onclick="listItem(${it.id})"><div class="tt ${it.done?"done-t":""}">${esc(it.text)}${tag}</div>${sub.length ? `<div class="small muted">${sub.join(" · ")}</div>` : ""}</div></div>`;
+}
+function drawList(bg, d){
+  bg.querySelector(".bar h1").textContent = d.name;
+  const open = d.items.filter(i => !i.done), done = d.items.filter(i => i.done);
+  const others = d.members.filter(m => !m.me);
+  let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span><button onclick="listShare()">Teilen ›</button></div>`;
+  if (d.kind === "einkauf"){
+    h += `<div class="sec">Lieblingsgerichte</div><div class="lchips">${(d.favs||[]).map(f => `<button class="chip" onclick='dishPage(${JSON.stringify(f)})'>${esc(f)}</button>`).join("")}<button class="chip add" onclick="addDish()">＋ Gericht</button></div>`;
+  }
+  h += `<div class="sec">${d.kind === "einkauf" ? "Noch kaufen" : "Offen"} · ${open.length}</div><div class="group">
+    <form class="cell ladd" onsubmit="listAdd(event)"><span class="check" style="border-style:dashed"></span><input name="t" placeholder="${d.kind === "einkauf" ? "Artikel hinzufügen" : "Neuer Eintrag"}" autocomplete="off" enterkeyhint="done"><button type="submit">＋</button></form>
+    ${open.map(it => listItemRow(d, it)).join("") || `<div class="cell muted">Alles erledigt 🎉</div>`}</div>`;
+  if (d.kind === "einkauf") h += `<p class="foot">Mehrere Sachen auf einmal: mit Komma trennen. Abhaken gilt für alle.</p>`;
+  if (done.length) h += `<div class="sec">Erledigt · ${done.length}</div><div class="group">${done.slice(0, 30).map(it => listItemRow(d, it)).join("")}</div>
+    <button type="button" class="linkbtn" style="display:block;margin:8px auto 0;color:var(--bad)" onclick="listClearDone()">Erledigte löschen</button>`;
+  h += `<div class="sec">Einstellungen</div><div class="group">
+    <button class="cell" onclick="listRename()"><span class="grow">Umbenennen</span><span class="chev">›</span></button>
+    <button class="cell" onclick="listShare()"><span class="grow">Teilen & Mitteilungen</span><span class="val small">${d.notify === "alle" ? "bei jeder Änderung" : "nur Wichtiges"}</span><span class="chev">›</span></button>
+    <button class="cell" onclick="listDelete()"><span class="grow" style="color:var(--bad)">${d.owner ? "Liste löschen" : "Liste verlassen"}</span></button></div>`;
+  bg.querySelector("[data-body]").innerHTML = h;
+}
+const curList = () => openListPage && openListPage._d;
+window.listAdd = async (e) => { e.preventDefault(); const bg = openListPage, inp = e.target.t, v = inp.value.trim(); if (!v || !bg) return;
+  const parts = v.split(/\s*[,;\n]\s*/).filter(Boolean);
+  try { await post(`/app/api/lists/${bg.dataset.list}/items`, {add: parts}); inp.value = ""; await reloadList(bg); bg.querySelector(".ladd input").focus(); } catch(err){ toast(err.message); } };
+window.listToggle = async (btn, iid, done) => { const bg = openListPage; if (!bg) return; btn.classList.toggle("on", !!done);
+  try { const r = await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, done: !!done}); if (r.all_done) toast("Alles erledigt 🎉"); setTimeout(() => reloadList(bg), 250); } catch(e){ toast(e.message); reloadList(bg); } };
+window.listClearDone = async () => { const bg = openListPage; if (!bg || !confirm("Alle erledigten Einträge löschen?")) return;
+  try { await post(`/app/api/lists/${bg.dataset.list}/items`, {clear_done: true}); reloadList(bg); } catch(e){ toast(e.message); } };
+window.listItem = (iid) => { const bg = openListPage, d = curList(); if (!d) return; const it = d.items.find(x => x.id === iid); if (!it) return;
+  const opts = `<option value="">Niemand</option>` + d.members.map(m => `<option value="${esc(m.id)}" ${it.assignee === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("");
+  sheet("Eintrag", `<div class="group"><div class="cell"><input class="field2" name="text" maxlength="120" value="${esc(it.text)}"></div></div>
+    ${d.kind !== "einkauf" ? `<div class="sec">Wer macht's?</div><div class="group"><div class="cell"><select class="field2" name="who" style="width:100%">${opts}</select></div></div>
+    <div class="sec">Bis wann? (optional)</div><div class="group"><div class="cell"><input class="field2" type="date" name="due" value="${esc(it.due||"")}"></div></div>` : ""}
+    <p class="foot">${it.von ? `Eingetragen von ${esc(it.von)}.` : ""}${d.kind !== "einkauf" ? " Wem du etwas zuteilst, bekommt eine Mitteilung." : ""}</p>
+    <button type="button" class="linkbtn" style="display:block;margin:6px auto 0;color:var(--bad)" onclick="listItemDel(${iid})">Eintrag löschen</button>`,
+    async (sb) => { const f = sb.querySelector("form"), edit = {text: f.text.value};
+      if (f.who){ edit.assignee = f.who.value || null; edit.due = f.due.value || null; }
+      await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, edit}); toast("Gespeichert ✓"); reloadList(bg); });
+};
+window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
+  try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); [...document.querySelectorAll(".sheet-bg")].pop().remove(); reloadList(bg); } catch(e){ toast(e.message); } };
+window.listRename = () => { const bg = openListPage, d = curList(); if (!d) return;
+  sheet("Umbenennen", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="40" value="${esc(d.name)}"></div></div>`,
+    async (sb) => { await post("/app/api/lists", {id: d.id, rename: sb.querySelector("[name=name]").value}); reloadList(bg); }); };
+window.listDelete = async () => { const bg = openListPage, d = curList(); if (!d) return;
+  if (!confirm(d.owner ? (d.members.length > 1 ? "Liste für alle löschen?" : "Liste löschen?") : "Liste verlassen? Du siehst sie dann nicht mehr.")) return;
+  try { await post("/app/api/lists", {id: d.id, delete: true}); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
+window.listShare = async () => { const bg = openListPage, d = curList(); if (!d) return;
+  let inv = null; try { inv = (await post("/app/api/lists", {id: d.id, invite: true})).invite; } catch(e){ toast(e.message); }
+  const link = inv ? `${location.origin}/app/#liste=${inv.code}` : "";
+  const p = listPage("Liste teilen"); const pclose = () => { p.remove(); reloadList(bg); }; p.querySelector("[data-x]").onclick = pclose;
+  const draw = (dd) => { p.querySelector("[data-body]").innerHTML = `<div class="small muted" style="margin:-4px 0 8px">${esc(dd.name)}</div>
+    ${inv ? `<div class="card lcode"><div class="small muted">Einladungs-Code</div><b>${esc(inv.code)}</b><div class="small muted">gilt bis ${esc(dateDE(inv.expires))}</div></div>
+    <button type="button" class="btn full savebtn" onclick="listSendLink()">Einladung senden</button>` : ""}
+    <div class="sec">Mitglieder</div><div class="group">${dd.members.map(m => `<div class="cell ic">${lav([m],1)}<div class="grow">${esc(m.name)}<div class="small muted">${m.owner ? "hat die Liste erstellt" : "kann bearbeiten"}</div></div>${dd.owner && !m.me ? `<button class="linkbtn" style="color:var(--bad)" onclick='listKick(${JSON.stringify(m.id)}, ${JSON.stringify(m.name)})'>Entfernen</button>` : ""}</div>`).join("")}</div>
+    <div class="sec">Mitteilungen an alle</div><div class="group">
+      <label class="cell"><div class="grow">Bei jeder Änderung<div class="small muted">neue Einträge und Abgehaktes</div></div><input type="radio" name="nt" value="alle" ${dd.notify==="alle"?"checked":""} onchange="listNotify('alle')" style="width:22px;height:22px"></label>
+      <label class="cell"><div class="grow">Nur Wichtiges<div class="small muted">wenn dir etwas zugeteilt wird oder die Liste fertig ist</div></div><input type="radio" name="nt" value="wichtig" ${dd.notify!=="alle"?"checked":""} onchange="listNotify('wichtig')" style="width:22px;height:22px"></label></div>
+    <p class="foot">Jeder YPA-Nutzer kann mitmachen – auch mit kostenlosem Konto. Wer den Link öffnet, wird nach der Anmeldung gefragt, ob er mitmachen will.</p>`; };
+  draw(d); p._draw = draw; p._link = link; p._inv = inv; window._sharePage = p;
+};
+window.listSendLink = async () => { const p = window._sharePage, d = curList(); if (!p || !p._inv) return;
+  const text = `Mach bei meiner Liste „${d.name}“ in YPA mit: ${p._link} (Code: ${p._inv.code})`;
+  try { if (navigator.share) { await navigator.share({title: d.name, text}); return; } } catch(_){ return; }
+  try { await navigator.clipboard.writeText(text); toast("Link kopiert ✓"); } catch(_){ prompt("Diesen Text verschicken:", text); } };
+window.listNotify = async (mode) => { const d = curList(); try { await post("/app/api/lists", {id: d.id, notify: mode}); d.notify = mode; toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
+window.listKick = async (folder, name) => { const d = curList(); if (!confirm(`${name} aus der Liste entfernen?`)) return;
+  try { await post("/app/api/lists", {id: d.id, remove_member: folder}); const n = await api("/app/api/lists/" + d.id); openListPage._d = n; window._sharePage._draw(n); } catch(e){ toast(e.message); } };
+
+/* Gerichte & Rezepte (eigene Sammlung – ohne KI, kostenlos) */
+window.addDish = () => {
+  const p = listPage("Gericht hinzufügen"); p.querySelector("[data-x]").onclick = () => p.remove();
+  p.querySelector("[data-body]").innerHTML = `<div class="group"><div class="cell"><input class="field2" data-q placeholder="z. B. Lasagne, Chili, Pfannkuchen" autocomplete="off"></div></div><div data-res></div>`;
+  const q = p.querySelector("[data-q]"), res = p.querySelector("[data-res]");
+  const run = async () => { let r; try { r = await api("/app/api/recipes?q=" + encodeURIComponent(q.value)); } catch(_){ return; }
+    const v = q.value.trim();
+    res.innerHTML = `<div class="sec">${v ? "Treffer" : "Aus der Rezeptsammlung"}</div><div class="group">${r.results.map(x => `<button class="cell ic" onclick='pickDish(${JSON.stringify(x.name)})'><span class="badge b-orange">${x.emoji}</span><div class="grow">${esc(x.name)}<div class="small muted">ca. ${esc(x.zeit)}</div></div><span class="chev">›</span></button>`).join("") || `<div class="cell muted">Kein Rezept in der Sammlung.</div>`}</div>
+      ${v ? `<div class="group" style="margin-top:10px"><button class="cell" onclick='pickDish(${JSON.stringify(v)})'><span class="grow">„${esc(v)}“ trotzdem merken</span><span class="chev">›</span></button></div>` : ""}
+      <p class="foot">Rezepte kommen aus der YPA-Rezeptsammlung – kostenlos und ohne Nachrichten-Verbrauch.</p>`; };
+  let t = null; q.oninput = () => { clearTimeout(t); t = setTimeout(run, 180); }; run(); setTimeout(() => q.focus(), 250);
+};
+window.pickDish = async (name) => { try { await post("/app/api/recipes/favs", {add: name}); } catch(e){ toast(e.message); return; }
+  [...document.querySelectorAll(".sheet-bg")].pop().remove(); if (openListPage) reloadList(openListPage); dishPage(name); };
+async function shoppingListId(){
+  if (openListPage && curList() && curList().kind === "einkauf") return curList().id;
+  const d = await refreshListsMode(); const L = d && d.lists.find(x => x.kind === "einkauf"); if (L) return L.id;
+  if (d && d.can_create){ const r = await post("/app/api/lists", {create: {name: "Einkaufsliste", kind: "einkauf"}}); return r.list.id; }
+  throw new Error("Du hast noch keine Einkaufsliste. Lass dich zu einer einladen – oder hol dir Premium.");
+}
+window.dishPage = async (name) => {
+  const p = listPage(name); p.querySelector("[data-x]").onclick = () => p.remove();
+  const body = p.querySelector("[data-body]");
+  let r; try { r = await api("/app/api/recipes/" + encodeURIComponent(name)); }
+  catch(_){
+    body.innerHTML = `<div class="card muted">Zu „${esc(name)}“ gibt es noch kein Rezept in der YPA-Sammlung.</div>
+      <a class="btn full savebtn" style="display:block;text-decoration:none;text-align:center" href="https://www.chefkoch.de/rs/s0/${encodeURIComponent(name)}/Rezepte.html" target="_blank" rel="noopener">Auf Chefkoch ansehen ↗</a>
+      <button type="button" class="linkbtn" style="display:block;margin:10px auto 0;color:var(--bad)" onclick='dishRemove(${JSON.stringify(name)})'>Aus Lieblingsgerichten entfernen</button>`; return; }
+  p.querySelector(".bar h1").textContent = `${r.emoji} ${r.name}`;
+  body.innerHTML = `<div class="small muted" style="margin:-4px 0 6px">${r.portionen} Portionen · ca. ${esc(r.zeit)}</div>
+    <div class="sec">Zutaten – antippen zum Auswählen</div><div class="group">${r.zutaten.map((z, i) => `<label class="cell lrow"><input type="checkbox" data-z="${i}" ${z.vorrat ? "" : "checked"} hidden><span class="check ${z.vorrat ? "" : "on"}"></span><div class="grow"><div class="tt">${esc((z.menge ? z.menge + " " : "") + z.name)}</div>${z.vorrat ? `<div class="small muted">hast du wahrscheinlich</div>` : ""}</div></label>`).join("")}</div>
+    <button type="button" class="btn full savebtn" data-addz></button>
+    <button type="button" class="btn sec full" style="margin-top:2px" onclick='recipeSteps(${JSON.stringify(r.slug)})'>📖 Zubereitung Schritt für Schritt</button>
+    <p class="foot" style="text-align:center"><span class="rfree">✓ kostenlos · zählt nicht als Nachricht</span><br><a href="${esc(r.chefkoch)}" target="_blank" rel="noopener">Mehr Ideen auf Chefkoch ↗</a></p>`;
+  const btn = body.querySelector("[data-addz]");
+  const count = () => { const n = body.querySelectorAll("input[data-z]:checked").length; btn.textContent = n ? `${n} Zutat${n===1?"":"en"} auf die Liste` : "Nichts ausgewählt"; btn.disabled = !n; };
+  body.querySelectorAll("label.lrow").forEach(l => l.onclick = (e) => { e.preventDefault(); const c = l.querySelector("input"), s = l.querySelector(".check"); c.checked = !c.checked; s.classList.toggle("on", c.checked); count(); });
+  count();
+  btn.onclick = async () => { const items = [...body.querySelectorAll("input[data-z]:checked")].map(c => { const z = r.zutaten[+c.dataset.z]; return z.menge ? `${z.name} (${z.menge})` : z.name; });
+    btn.disabled = true;
+    try { const lid = await shoppingListId(); const res = await post(`/app/api/lists/${lid}/items`, {add: items, dish: r.name});
+      toast(res.added ? `${res.added} Zutat${res.added===1?"":"en"} auf der Liste ✓` : "Steht schon alles auf der Liste"); p.remove(); if (openListPage) reloadList(openListPage); }
+    catch(e){ toast(e.message); btn.disabled = false; } };
+};
+window.dishRemove = async (name) => { try { await post("/app/api/recipes/favs", {remove: name}); } catch(_){} [...document.querySelectorAll(".sheet-bg")].pop().remove(); if (openListPage) reloadList(openListPage); };
+window.recipeSteps = async (slug) => { let r; try { r = await api("/app/api/recipes/" + encodeURIComponent(slug)); } catch(e){ toast(e.message); return; }
+  const p = listPage(`${r.emoji} ${r.name}`); p.querySelector("[data-x]").onclick = () => p.remove();
+  p.querySelector("[data-body]").innerHTML = `<div class="sec">Zubereitung</div><ol class="rsteps">${r.schritte.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+    <p class="foot" style="text-align:center">Guten Appetit! 😋 · <a href="${esc(r.chefkoch)}" target="_blank" rel="noopener">Mehr Ideen auf Chefkoch ↗</a></p>`; };
 
 /* --- Einrichtung --- */
 const GUIDES = [
@@ -2780,7 +3009,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",
@@ -3713,6 +3942,8 @@ async function start(){
   flushOutbox();
   const v = (location.hash||"").slice(1);
   show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
+  refreshListsMode().then(() => { if (current === "today") loadToday(); });
+  if (localStorage.getItem("ypa-listcode")) setTimeout(listInviteOnStart, 700);
 }
 /* Updates ohne neu Öffnen: jede API-Antwort sagt, welche Version läuft (X-YPA-Version) und ob gerade ein Update
    installiert wird (X-YPA-Update). Dann dreht sich das Logo und leuchtet blau – bei allen Konten. Ist die neue

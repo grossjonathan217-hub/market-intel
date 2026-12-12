@@ -33,6 +33,10 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] YPA meldet sich von selbst (Abendcheck, Wochenrückblick), Dokumente, Foto → Aufgaben, Lernfortschritt, eigener Assistent mit Stimme, Apple-Home-Zeitplan, Daten-Export als ZIP.
 - [x] Familien-Abo gebaut: Familie (4 Konten, 40 €) und Familie Plus (6 Konten, 50 €), Einladungslinks für je eine Anmeldung.
 - [ ] AGB mit Familien-Abo vor dem echten Verkauf rechtlich prüfen lassen.
+- [x] Geteilte Listen (v1.15): Einkauf, To-dos und freie Listen; teilen per Code/Link (nur der Ersteller braucht Premium); Mitteilungen „bei jeder Änderung“ oder „nur Wichtiges“; Zuteilen mit Datum; Chat kann Listen füllen.
+- [x] Lieblingsgerichte → Zutaten auf die Einkaufsliste; Rezepte Schritt für Schritt aus der eigenen YPA-Sammlung (ohne KI, zählt nicht als Nachricht). Chefkoch nur als Link.
+- [ ] Geteilte Listen auf 2 Handys testen: Liste erstellen, „Einladung senden“, auf dem 2. Handy beitreten, abhaken → erscheint nach ein paar Sekunden beim anderen; Mitteilung beim Zuteilen kommt an.
+- [ ] Rezeptsammlung nach und nach erweitern (Wunschgerichte der Nutzer sammeln).
 - [ ] Vorlesen auf dem iPhone einmal testen (Einstellungen → Mein Assistent → ▶).
 - [x] Abo- & Fristen-Wächter, Brief → Fristen, „Zeit gespart“, Tagesplan + „Morgen“ auf Heute, Rückwärts planen (v1.10).
 - [ ] „Brief → Fristen“ mit einer echten Rechnung testen (Chat → + → 📌 Brief → Fristen).
