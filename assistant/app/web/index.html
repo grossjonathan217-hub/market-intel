@@ -888,12 +888,12 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .talkpage .t-state{text-align:center;margin-top:26px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:#9fb8ff;min-height:20px}
 .talkpage .t-state.on:before{content:"●";margin-right:8px;color:#7da2ff;animation:pulse 1.4s infinite}
 .talkpage .t-orbw{flex:1;min-height:250px;display:grid;place-items:center}
-.t-orb{width:210px;height:210px;border-radius:50%;position:relative;display:grid;place-items:center;transition:transform .09s linear;will-change:transform;
- background:radial-gradient(circle at 38% 34%,#bcd2ff 0%,#5b8cff 22%,#2457e0 52%,#0f2f99 78%,#0a1f6e 100%);
- box-shadow:0 0 70px rgba(61,116,255,.55),0 0 160px rgba(61,116,255,.22),inset 0 -12px 30px rgba(4,18,63,.55);cursor:pointer}
-.t-orb:before{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(125,162,255,.33)}
-.t-orb:after{content:"";position:absolute;inset:-34px;border-radius:50%;border:1px solid rgba(125,162,255,.14)}
-.t-orb span{font:700 46px/1 Georgia,"Times New Roman",serif;letter-spacing:.04em;color:#fff;text-shadow:0 2px 14px rgba(5,20,80,.6)}
+.t-orb{width:230px;height:230px;border-radius:50%;position:relative;isolation:isolate;transition:transform .09s linear;will-change:transform;cursor:pointer;--l:0;
+ background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55) 0%,rgba(255,255,255,.08) 22%,rgba(255,255,255,0) 40%),radial-gradient(circle at 50% 55%,#1b3fae 0%,#0d2470 60%,#071443 100%);
+ box-shadow:inset 0 0 40px rgba(120,170,255,.35),inset 0 -20px 40px rgba(3,10,40,.6);border:1px solid rgba(160,200,255,.35)}
+.t-orb:before{content:"";position:absolute;inset:-45%;border-radius:50%;z-index:-1;pointer-events:none;background:radial-gradient(circle,rgba(77,141,255,calc(.18 + var(--l)*.32)) 30%,rgba(77,141,255,0) 68%)}
+.t-orb svg{position:absolute;inset:14%;width:72%;height:72%;filter:drop-shadow(0 0 10px rgba(77,141,255,.7))}
+.t-orb span{position:absolute;left:0;right:0;bottom:17%;text-align:center;font:700 22px/1 Georgia,"Times New Roman",serif;letter-spacing:.08em;color:#fff}
 .talkpage .t-heard{text-align:center;padding:0 28px;font-size:15px;color:#9fb0d9;min-height:20px;margin-bottom:6px}
 .talkpage .t-say{text-align:center;padding:0 26px;font-size:20px;line-height:1.4;max-height:30vh;overflow-y:auto;min-height:60px}
 .talkpage .t-ctl{display:flex;justify-content:center;gap:30px;margin-top:18px}
@@ -1726,6 +1726,13 @@ const TI = {
   chat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>`,
   hand: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
 };
+const TK_LOGO = `<svg viewBox="0 0 700 700" aria-hidden="true"><defs>
+  <linearGradient id="tk-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient>
+  <radialGradient id="tk-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#4c8ef3"/></radialGradient>
+  <mask id="tk-cres" maskUnits="userSpaceOnUse" x="0" y="0" width="700" height="700"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs>
+  <rect width="700" height="700" fill="url(#tk-ring)" mask="url(#tk-cres)"/><circle cx="348" cy="350" r="76" fill="url(#tk-dot)"/>
+  <path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/>
+  <g fill="#6f8fd6"><path d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g></svg>`;
 let TK = null;
 const tkRms = (an, buf) => { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
 const tkClean = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/https?:\/\/\S+/g, "").replace(/[*_`#>]/g, "").trim();
@@ -1822,6 +1829,7 @@ function tkLoop(now){
   } else if (TK.state === "think"){ base = 0.8 + 0.035 * Math.sin(now / 380); }
   else base = 0.7;
   TK.orb.style.transform = `scale(${base.toFixed(3)})`;
+  TK.orb.style.setProperty("--l", Math.max(0, Math.min(1, (base - 0.7) / 0.55)).toFixed(3));
   const sec = Math.floor((Date.now() - TK.t0) / 1000);
   if (sec !== TK.sec){ TK.sec = sec; TK.el.querySelector(".t-time").textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`; }
 }
@@ -1851,7 +1859,7 @@ window.talkStart = async () => {
   const el = document.createElement("div"); el.className = "talkpage";
   el.innerHTML = `<div class="t-top"><button type="button" class="bk" data-a="back">${BACK_SVG}Zurück</button><span class="t-time">00:00</span></div>
     <h1>Gespräch</h1><div class="t-state"></div>
-    <div class="t-orbw"><div class="t-orb" data-a="orb"><span>YPA</span></div></div>
+    <div class="t-orbw"><div class="t-orb" data-a="orb">${TK_LOGO}<span>YPA</span></div></div>
     <div class="t-heard"></div><div class="t-say"></div>
     <div class="t-ctl"><button type="button" data-a="mute"></button><button type="button" class="end" data-a="end"><i>${TI.x}</i><span>Beenden</span></button><button type="button" data-a="third"></button></div>`;
   document.body.appendChild(el);
