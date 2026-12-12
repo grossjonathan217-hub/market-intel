@@ -3,3 +3,10 @@ data
 tests
 __pycache__
 .pytest_cache
+keys
+werbung
+docs
+*.md
+build.log
+seen.txt
+.git

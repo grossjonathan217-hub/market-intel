@@ -33,6 +33,8 @@ update() {
   sudo docker compose up -d
   sudo docker compose restart caddy >/dev/null 2>&1 || true   # neue Caddy-Einstellungen übernehmen
   sudo docker image prune -f >/dev/null
+  # Bau-Zwischenspeicher klein halten: höchstens 1 GB behalten (schnelle nächste Updates), Rest löschen
+  sudo docker builder prune -f --keep-storage 1GB >/dev/null 2>&1 || true
   drop update_available.txt
   echo "done $(date -Iminutes)" | note update_state.txt
   trap - ERR

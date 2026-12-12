@@ -197,11 +197,11 @@ async def focus_switch_times(svc: Services, days: int = 14) -> dict:
     return {"an_um": sorted(starts), "aus_um": sorted(ends)}
 
 
-BACKUP_KEEP = 7
+BACKUP_KEEP = 2  # Sicherungen der letzten 2 Tage (spart Speicher; ältere holt die Wochen-Sicherung)
 
 
 async def job_backup(svc: Services) -> None:
-    """Jede Nacht eine Sicherung der Datenbank (die letzten 7 Tage bleiben liegen)."""
+    """Jede Nacht eine Sicherung der Datenbank (die letzten 2 Tage bleiben liegen)."""
     import glob
     import os
     if getattr(svc.store, "path", ":memory:") == ":memory:":
