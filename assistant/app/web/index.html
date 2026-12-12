@@ -834,6 +834,35 @@ html:root:not([data-theme=light]):not(.x) body.tier-premium #composer{background
 html:root:not([data-theme=light]):not(.x) body.tier-premium .msg:not(.user){background:rgba(255,255,255,.08)!important;color:#fff!important;}
 html:root:not([data-theme=light]):not(.x) body.tier-premium .muted,html:root:not([data-theme=light]):not(.x) body.tier-premium .small.muted{color:#a9b6d6!important}html:root:not([data-theme=light]):not(.x) body.tier-premium .chev{color:#a8802f!important}html:root:not([data-theme=light]):not(.x) body.tier-premium .val{color:#c8d2ea!important}
 }
+/* Dunkel-Modus Pro & Premium: Mitternachtsblau, das nach unten in Schwarz ausläuft */
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro{--bg:#020308;--card:#0e1834;--bar:#020308f2;background:linear-gradient(180deg,#0a1532 0%,#050a1a 35%,#020308 100%)!important;background-attachment:fixed!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro::before{background:none!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro header{background:color-mix(in srgb,#0a1532 90%,transparent)!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro .card,html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro .group{background:rgba(14,24,52,.72)!important;border:1px solid rgba(152,162,176,.4)!important;box-shadow:0 10px 26px -18px #2f6fed66!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro #composer{background:#020308ee!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-pro .msg:not(.user){background:rgba(255,255,255,.06)!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium{--bg:#020308;--card:#0e1834;--bar:#020308f2;background:linear-gradient(180deg,#0a1532 0%,#050a1a 35%,#020308 100%)!important;background-attachment:fixed!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium::before{background:none!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium header{background:color-mix(in srgb,#0a1532 90%,transparent)!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium .card,html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium .group{background:rgba(14,24,52,.72)!important;border:1px solid rgba(220,184,103,.42)!important;box-shadow:0 10px 26px -18px #2450d866!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium #composer{background:#020308ee!important}
+html:root[data-theme=dark]:not(.x):not(.y) body.tier-premium .msg:not(.user){background:rgba(255,255,255,.06)!important}
+@media (prefers-color-scheme:dark){
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro{--bg:#020308;--card:#0e1834;--bar:#020308f2;background:linear-gradient(180deg,#0a1532 0%,#050a1a 35%,#020308 100%)!important;background-attachment:fixed!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro::before{background:none!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro header{background:color-mix(in srgb,#0a1532 90%,transparent)!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro .card,html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro .group{background:rgba(14,24,52,.72)!important;border:1px solid rgba(152,162,176,.4)!important;box-shadow:0 10px 26px -18px #2f6fed66!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro #composer{background:#020308ee!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-pro .msg:not(.user){background:rgba(255,255,255,.06)!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium{--bg:#020308;--card:#0e1834;--bar:#020308f2;background:linear-gradient(180deg,#0a1532 0%,#050a1a 35%,#020308 100%)!important;background-attachment:fixed!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium::before{background:none!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium header{background:color-mix(in srgb,#0a1532 90%,transparent)!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium .card,html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium .group{background:rgba(14,24,52,.72)!important;border:1px solid rgba(220,184,103,.42)!important;box-shadow:0 10px 26px -18px #2450d866!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium #composer{background:#020308ee!important}
+html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium .msg:not(.user){background:rgba(255,255,255,.06)!important}
+}
+/* Chat-Eingabe ohne doppelten Rand */
+html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not(.y) body.tier-pro #composer input,html:root:not(.x):not(.y) body.tier-premium #composer textarea,html:root:not(.x):not(.y) body.tier-premium #composer input{background:transparent!important;border:0!important;box-shadow:none!important}
 </style>
 </head>
 <body>
