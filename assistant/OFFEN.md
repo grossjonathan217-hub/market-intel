@@ -45,12 +45,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Alle Fenster als ganze Seite mit „Zurück“ (v1.11).
 - [x] Roter Hinweis „Kein Internet“ oben in allen Modulen (v1.14).
 - [ ] „Kein Internet“ auf dem iPhone testen: Flugmodus an → roter Hinweis, Flugmodus aus → verschwindet.
-- [ ] Geteilte Listen – gemeinsam planen.
+- [x] Geteilte Listen – gemeinsam planen (v1.15, beim Familien-Abo aufgeführt in v1.16).
 - [ ] Monatsbericht (einmal im Monat) – Entwurf später, Einbau erst auf Ansage, ganz zum Schluss.
 - [ ] Premium-App-Symbole – nach dem Monatsbericht.
 
 ## Fehler / Prüfen
-- [ ] Test `test_free_slots` (tests/test_agent.py) schlägt fehl – auch schon vor den letzten Änderungen.
+- [x] Test `test_free_slots` läuft wieder (alle 267 Tests grün).
 
 ## Startup Teens (Dokument „YPA – Startup Teens Vorbereitung“)
 - [ ] Offene Fragen im Businessplan füllen: aktuelle Nutzerzahl, Quellen-Links einmal öffnen und Werte prüfen.
