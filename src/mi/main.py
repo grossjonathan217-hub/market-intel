@@ -554,6 +554,35 @@ def ping_healthcheck(suffix: str = "") -> None:
         log.warning("Healthcheck-Ping fehlgeschlagen")
 
 
+def mail_period(now: datetime, reset: str = "15:30") -> str:
+    """Beginn des aktuellen Zählzeitraums: letzter Zeitpunkt `reset` (deutsche Zeit) vor `now`."""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("Europe/Berlin")
+    loc = now.astimezone(tz)
+    h, m = map(int, reset.split(":"))
+    start = loc.replace(hour=h, minute=m, second=0, microsecond=0)
+    if loc < start:
+        start -= timedelta(days=1)
+    return start.isoformat()
+
+
+def daily_left(st: dict, s: dict, now: datetime) -> int | None:
+    """Wie viele Mails im aktuellen Zeitraum noch erlaubt sind (None = kein Limit)."""
+    cap = s.get("max_emails_per_day")
+    if not cap:
+        return None
+    period = mail_period(now, s.get("daily_reset_time", "15:30"))
+    mc = st.setdefault("mail_count", {})
+    if mc.get("period") != period:
+        mc.update(period=period, n=0)
+    return max(0, cap - mc["n"])
+
+
+def count_mails(st: dict, n: int) -> None:
+    if n and "mail_count" in st:
+        st["mail_count"]["n"] = st["mail_count"].get("n", 0) + n
+
+
 def cmd_run(args) -> int:
     cfg = load_cfg()
     s = cfg["settings"]
@@ -569,9 +598,21 @@ def cmd_run(args) -> int:
     if first_run:
         log.info("Erster Lauf: aktuelle Meldungen werden nur registriert (keine Flut alter Nachrichten)")
 
+    left = daily_left(st, s, datetime.now(timezone.utc))
+    if left is not None:
+        budget = min(budget, left)
+        if left == 0:
+            log.info("Tageslimit von %s E-Mails erreicht – Pause bis %s Uhr (Meldungen werden nur registriert)",
+                     s.get("max_emails_per_day"), s.get("daily_reset_time", "15:30"))
+    paused = left == 0
+
     n_news = 0
     if not args.market_only:
-        n_news = run_news(cfg, st, sender, budget, first_run)
+        n_news = run_news(cfg, st, sender, budget, first_run or paused)
+        count_mails(st, n_news)
+        if left is not None:
+            left -= n_news
+            paused = left <= 0
     n_mkt = 0
     now = datetime.now(timezone.utc)
     briefs = [] if args.news_only else briefing.due(cfg, st, now)
@@ -581,17 +622,28 @@ def cmd_run(args) -> int:
         now - state.parse(last) >= timedelta(minutes=s.get("market_interval_min", 15) - 1)
     market: list = []
     if due and not args.news_only:
-        n_mkt = run_market(cfg, st, sender, max(budget - n_news, 2), first_run, market)
+        mbudget = max(budget - n_news, 2) if left is None else max(0, min(budget - n_news, left))
+        n_mkt = run_market(cfg, st, sender, mbudget, first_run or paused, market)
+        count_mails(st, n_mkt)
+        if left is not None:
+            left -= n_mkt
+            paused = left <= 0
         st["last_market_run"] = state.now_iso()
     for ev in briefs:
-        if not first_run:
-            sender.send(briefing.build(ev, cfg, st, market, datetime.now(timezone.utc)))
+        if not first_run and not paused:
+            if sender.send(briefing.build(ev, cfg, st, market, datetime.now(timezone.utc))):
+                count_mails(st, 1)
+                left = None if left is None else left - 1
+                paused = left is not None and left <= 0
         briefing.mark_sent(st, ev)
-    if dig and market and not briefs and not first_run:
+    if dig and market and not briefs and not first_run and not paused:
         dm = digest.build(cfg, st, market, now)
+        ok = dm is None or sender.send(dm)
         if dm is None:
             log.info("Marktüberblick: keine neue relevante Lage – keine E-Mail")
-        if dm is None or sender.send(dm):
+        elif ok:
+            count_mails(st, 1)
+        if ok:
             digest.mark_sent(st, now)
     st.pop("_digest_px_new", None)
 

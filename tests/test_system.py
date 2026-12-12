@@ -652,3 +652,40 @@ def test_strict_filters_only_clear_results(monkeypatch, tmp_path):
     # ohne gespeicherte Kurshistorie gibt es keine Chancenrate -> keine E-Mail
     assert digest.build(cfg, {"stories": []}, [("NVDA", "NVIDIA", {"1d": 1}, qs, strong)],
                         datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)) is None
+
+
+def test_daily_mail_cap_pauses_until_1530():
+    from datetime import datetime, timezone
+    s = {"max_emails_per_day": 50, "daily_reset_time": "15:30"}
+    st = {}
+    t1 = datetime(2026, 12, 14, 15, 0, tzinfo=timezone.utc)   # 16:00 Berlin
+    assert main.daily_left(st, s, t1) == 50
+    main.count_mails(st, 50)
+    assert main.daily_left(st, s, t1) == 0
+    # nächster Morgen 10:00 Berlin: immer noch Pause
+    assert main.daily_left(st, s, datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc)) == 0
+    # 15:30 Berlin (14:30 UTC im Winter): neuer Zeitraum
+    assert main.daily_left(st, s, datetime(2026, 12, 15, 14, 30, tzinfo=timezone.utc)) == 50
+    assert main.daily_left({}, {}, t1) is None
+
+
+def test_paused_run_sends_nothing_but_registers(monkeypatch, tmp_path):
+    import argparse
+    from datetime import datetime, timezone
+    monkeypatch.setenv("STATE_FILE", str(tmp_path / "state.json"))
+    monkeypatch.setenv("OUTBOX_DIR", str(tmp_path / "outbox"))
+    monkeypatch.setenv("DRY_RUN", "1")
+    seen = {}
+
+    def fake_news(cfg, st, sender, budget, first_run):
+        seen["news"] = (budget, first_run)
+        return 0
+    monkeypatch.setattr(main, "run_news", fake_news)
+    st = state.load()
+    st.update(initialized=True, mail_count={"period": main.mail_period(datetime.now(timezone.utc)), "n": 50})
+    state.save(st)
+    cfg = main.load_cfg()
+    cfg["settings"]["max_emails_per_day"] = 50
+    monkeypatch.setattr(main, "load_cfg", lambda: cfg)
+    main.cmd_run(argparse.Namespace(news_only=True, market_only=False, force_market=False))
+    assert seen["news"] == (0, True)  # Pause: nur registrieren, nichts senden
