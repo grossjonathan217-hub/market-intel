@@ -243,11 +243,15 @@ body.kb #ctx{bottom:56px}
 .b-tg{background:#26a5e4}.b-white{background:#fff}.badge.logo{overflow:hidden}.badge.logo img{width:100%;height:100%;display:block}
 .badge svg{width:19px;height:19px}.b-white svg{width:22px;height:22px}
 /* Eingabe-Blatt (wie iOS) */
-.sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;animation:fade .2s}
-.sheet{width:100%;max-width:720px;margin:0 auto;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);border-radius:14px 14px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .25s ease}
-.sheet .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 -16px 10px;padding:14px 16px 10px;position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:.5px solid var(--line)}
-.sheet .bar b{font-size:17px}
-.sheet .bar button{color:var(--accent);font-size:17px}
+.sheet-bg{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:stretch}
+.sheet{width:100%;max-width:720px;margin:0 auto;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);animation:pgin .25s ease}
+@keyframes pgin{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet .bar{display:flex;flex-wrap:wrap;align-items:center;margin:0 -16px 6px;padding:8px 16px 4px;position:sticky;top:calc(-1 * env(safe-area-inset-top));z-index:2;background:var(--bg)}
+.sheet .bar .bk{display:flex;align-items:center;gap:2px;color:var(--accent);font-size:17px;margin-left:-6px;padding:6px 8px 6px 0;background:none;border:0}
+.sheet .bar .bk svg{width:26px;height:26px}
+.sheet .bar h1{width:100%;font:700 30px/1.15 Georgia,"Times New Roman",serif;margin:8px 0 6px;letter-spacing:-.01em;overflow-wrap:anywhere}
+.sheet .savebtn{margin:22px 0 8px;padding:15px;border-radius:14px;font-size:17px;font-weight:600}
+.sheet [data-msg]:not(:empty){color:var(--bad);text-align:center;font-size:14px}
 .field2{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -265,7 +269,7 @@ details.guide li{margin:7px 0;font-size:16px}
 .linkbox span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;filter:blur(3px)}
 .tip{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
 .warnbox{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
-#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--card);color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.18);padding:11px 18px;border-radius:99px;font-size:15px;font-weight:500;z-index:50;max-width:90%;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--card);color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.18);padding:11px 18px;border-radius:99px;font-size:15px;font-weight:500;z-index:80;max-width:90%;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 #toast.show{opacity:1}
 .feature h3{margin:14px 0 4px}
 pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
@@ -1622,14 +1626,14 @@ $("#btn-attach").onclick = () => attachMenu();
 function attachMenu(){
   const bg = document.createElement("div"); bg.className = "sheet-bg";
   const P = premF && premF.has, pill = P ? "" : `<span class="pill">Premium</span>`;
-  bg.innerHTML = `<div class="act-menu"><div class="group">
+  bg.innerHTML = `<div class="sheet">${pageBar("Anhängen")}<div class="group">
     <button class="cell ic" data-a="file"><span class="badge b-blue">📎</span><span class="grow">Foto oder Datei</span></button>
     <button class="cell ic" data-a="tasks"><span class="badge b-green">📋</span><div class="grow">Foto → Aufgaben<div class="small muted">Tafel, Zettel, Brief: Termine & To-dos eintragen</div></div>${pill}</button>
     <button class="cell ic" data-a="letter"><span class="badge b-orange">📌</span><div class="grow">Brief → Fristen<div class="small muted">Rechnung, Vertrag, Bescheid: Fristen erkennen & erinnern</div></div>${pill}</button>
     <button class="cell ic" data-a="doc"><span class="badge b-indigo">📁</span><div class="grow">Als Dokument ablegen<div class="small muted">YPA merkt es sich, ohne Chat</div></div>${pill}</button></div>
-    <div class="group"><button class="cell" data-a="x" style="justify-content:center"><b style="color:var(--accent)">Abbrechen</b></button></div></div>`;
+    </div>`;
   document.body.appendChild(bg);
-  bg.onclick = (e) => { const a = e.target.closest("[data-a]"); if (!a && e.target !== bg) return; bg.remove(); if (!a) return;
+  bg.onclick = (e) => { const a = e.target.closest("[data-a]"), x = e.target.closest("[data-x]"); if (!a && !x) return; bg.remove(); if (!a) return;
     const k = a.dataset.a;
     if (k === "file") $("#file").click();
     else if ((k === "tasks" || k === "doc" || k === "letter") && !P) premiumSheet();
@@ -2483,7 +2487,7 @@ function premWatch(F){
 }
 window.watchSheet = async () => {
   let F; try { F = await api("/app/api/premium/watch"); } catch(e){ toast(e.message); return; }
-  sheet("Abos & Fristen", `<div id="ws-body">${watchSheetBody(F)}</div>`, async () => { setTimeout(watchAdd, 50); }, "Neu +");
+  sheet("Abos & Fristen", `<div id="ws-body">${watchSheetBody(F)}</div>`, async () => { setTimeout(watchAdd, 50); }, "＋ Neu hinzufügen");
 };
 function watchSheetBody(F){
   return `<div class="group">${F.liste.length ? F.liste.map(x => watchRow(x, true)).join("") : `<div class="cell muted">Noch nichts eingetragen.</div>`}</div>
@@ -2504,7 +2508,7 @@ window.watchKind = (k) => { _wKind = k; document.querySelectorAll(".wseg button"
   f.querySelector("[name=end_date]").previousElementSibling.textContent = {abo:"Endet am (optional)", probe:"Probe endet am", vertrag:"Vertrag endet / verlängert sich am", frist:"Frist bis"}[k];
   f.querySelector("[name=cost]").placeholder = k === "frist" ? "Betrag in € (optional)" : "Kosten in € (optional)"; };
 window.watchAdd = () => { _wKind = "abo";
-  sheet("Neu", `<div class="group"><div class="wseg">${[["abo","Abo"],["probe","Probe"],["vertrag","Vertrag"],["frist","Frist"]].map(([k,n]) => `<button type="button" data-k="${k}" class="${k === "abo" ? "on" : ""}" onclick="watchKind('${k}')">${n}</button>`).join("")}</div>
+  sheet("Neu eintragen", `<div class="group"><div class="wseg">${[["abo","Abo"],["probe","Probe"],["vertrag","Vertrag"],["frist","Frist"]].map(([k,n]) => `<button type="button" data-k="${k}" class="${k === "abo" ? "on" : ""}" onclick="watchKind('${k}')">${n}</button>`).join("")}</div>
     <div class="cell"><input class="field2" name="name" placeholder="Name, z. B. Streaming, Handyvertrag, Rechnung" maxlength="80" autocomplete="off"></div>
     <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Endet am (optional)</span><input class="field2" name="end_date" type="date" style="text-align:right"></label>
     <div class="cell hidden" data-w="notice"><input class="field2" name="notice_days" type="number" inputmode="numeric" min="0" max="366" placeholder="Kündigungsfrist in Tagen (z. B. 30)"></div>
@@ -3254,16 +3258,22 @@ window.deleteAccount = () => {
     async () => { await post("/app/api/account/delete", {password: $("#del-pw").value}); try { await caches.delete("ypa-api"); } catch(_){} localStorage.removeItem("ypa-seen"); toast("Konto gelöscht"); showLogin(); }, "Löschen");
 };
 const SVC_G = {telegram:"💬", gmail:"📧", icloud:"📅", untis:"🏫", govee:"💡"};  // eigene Symbole statt fremder Marken-Logos  // Ersatz, falls das echte App-Symbol nicht geladen werden kann. Logos: Simple Icons (CC0); Marken gehören den jeweiligen Inhabern
-function sheet(title, body, onsave, saveLabel="Sichern"){
+const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
+const pageBar = (title) => `<div class="bar"><button type="button" class="bk" data-x>${BACK_SVG}Zurück</button><h1>${title}</h1></div>`;
+// Jedes Fenster ist eine ganze Seite: oben links „Zurück“, darunter der Name.
+// Reine Anzeige-Seiten („Fertig“/„Später“) haben keinen Knopf – „Zurück“ führt dann ihre Aktion aus (z. B. neu laden).
+// Alle anderen haben unten einen großen Knopf; „Zurück“ verlässt dann ohne Speichern.
+function sheet(title, body, onsave, saveLabel="Speichern"){
+  if (saveLabel === "Sichern") saveLabel = "Speichern";
+  const info = saveLabel === "Fertig" || saveLabel === "Später";
   const bg = document.createElement("div"); bg.className = "sheet-bg";
-  bg.innerHTML = `<form class="sheet"><div class="bar"><button type="button" data-x>Abbrechen</button><b>${title}</b><button type="submit"><b>${saveLabel}</b></button></div>${body}<p class="foot" data-msg></p></form>`;
+  bg.innerHTML = `<form class="sheet">${pageBar(title)}${body}${info ? "" : `<button type="submit" class="btn full savebtn">${saveLabel}</button>`}<p class="foot" data-msg></p></form>`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
-  bg.querySelector("[data-x]").onclick = close;
-  bg.onclick = (e) => { if (e.target === bg) close(); };
+  bg.querySelector("[data-x]").onclick = info ? async () => { close(); try { await onsave(bg); } catch(_){} } : close;
   bg.querySelector("form").onsubmit = async (e) => { e.preventDefault();
     try { await onsave(bg); close(); } catch(err){ bg.querySelector("[data-msg]").textContent = err.message; } };
-  const first = bg.querySelector("input"); if (first) setTimeout(()=>first.focus(), 250);
+  const first = bg.querySelector("input:not([type=hidden]):not(.hidden)"); if (first && !info) setTimeout(()=>first.focus(), 300);
 }
 window.editEmail = () => { const a = window._acc;
   sheet("E-Mail-Adresse", `<div class="group"><div class="cell"><input class="field2" name="email" type="email" autocomplete="email" placeholder="name@beispiel.de" value="${esc(a.email || a.email_suggest || "")}"></div>
