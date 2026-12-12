@@ -1261,6 +1261,8 @@ function show(v, from){
   window.scrollTo(0, v==="chat" ? document.body.scrollHeight : 0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+window.addEventListener("error", (ev) => reportErr("App", ev.error || ev.message));
+window.addEventListener("unhandledrejection", (ev) => { const r = ev.reason; if (r instanceof TypeError || r instanceof ReferenceError || r instanceof RangeError || r instanceof SyntaxError) reportErr("App", r); });
 const backBtn = () => cameFrom==="today" ? `<button class="back" onclick="show('today')">‹ Heute</button>` : "";
 $("#btn-hist").onclick = () => show("history");
 window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e){ toast(e.message); return; }
@@ -1394,13 +1396,27 @@ async function adminCard(){
     <div class="xg"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 T.)</span></div><div class="t-err"><b>${E}</b><span>Fehler</span></div>
     <div><b>${T.free}</b><span>Kostenlos</span></div><div class="t-pro"><b>${T.pro}</b><span>Pro</span></div><div class="t-prem"><b>${T.premium}</b><span>Premium</span></div></div></button>`;
 }
+function reportErr(where, e){  // Fehler in der App an den Server melden (einmal je Fehler und Sitzung)
+  try { const k = where + "|" + (e && e.message); window._errSent = window._errSent || {}; if (window._errSent[k]) return; window._errSent[k] = 1;
+    fetch("/app/api/client-error", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({where, msg: String(e && e.message || e), stack: String(e && e.stack || "").slice(0, 1200)})}).catch(() => {}); } catch(_){}
+}
+async function safePart(where, fn){  // ein kaputter Teil darf nie die ganze Seite leer machen
+  try { return (await fn()) || ""; } catch(e){ console.error(where, e); reportErr("Heute/" + where, e); return ""; }
+}
 async function renderToday(d, td){
+  try { await renderTodayInner(d, td); }
+  catch(e){ console.error(e); reportErr("Heute", e);
+    $("#today").innerHTML = `<div class="group"><div class="cell"><i data-g="⚠️"></i> Ein Teil von „Heute“ konnte nicht geladen werden. Der Fehler wurde automatisch gemeldet.</div>
+      <button class="cell" onclick="localStorage.removeItem(TODAY_KEY);$('#today').innerHTML='';loadToday(true)"><span class="grow" style="color:var(--accent)">Neu laden</span></button></div>`; }
+}
+async function renderTodayInner(d, td){
   const el = $("#today");
   let h = "";
   if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
     let pend = []; try { pend = (await api("/app/api/admin/pending")).pending || []; } catch(_){}
     window._pendN = pend.length;
-    h += await adminCard();
+    h += await safePart("admin", adminCard);
     if (pend.length) h += pendBar(pend.length);
   }
   let onbLater = "";
@@ -1412,11 +1428,11 @@ async function renderToday(d, td){
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
-  h += await donCard();
-  h += proBar() + premCard(d, td);
+  h += await safePart("spenden", donCard);
+  h += await safePart("pro", () => proBar()) + await safePart("premium", () => premCard(d, td));
   const PR = d.prem || null;
-  if (PR) h += premSaved(PR.gespart);
-  h += await monthBar();
+  if (PR) h += await safePart("gespart", () => premSaved(PR.gespart));
+  h += await safePart("monatsbericht", monthBar);
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   td = td || {today:[]};
@@ -1991,6 +2007,7 @@ window.addTodo = async (e) => { e.preventDefault(); const v = $("#todo-new").val
 /* --- Monatsbericht: kleiner Balken auf „Heute“ → ganze Seite (ohne KI) --- */
 async function monthBar(){
   let b; try { b = await api("/app/api/monthly?bar=1"); } catch(_){ return ""; }
+  if (!b || !b.name) return "";
   if (!b.premium && (b.laeuft || new Date().getDate() > 7)) return "";  // Kostenlos: nur Anfang des Monats als Vorschau
   return `<button class="mbar" onclick="monthReport()"><span style="font-size:20px">📊</span><div class="grow"><b>Monatsbericht</b> <small>· ${esc(b.name)}${b.laeuft ? " bis jetzt" : ""}</small></div>${b.neu && b.premium ? '<span class="nw">Neu</span>' : ""}${b.premium ? "" : '<span class="pill">Premium</span>'}<span class="chev">›</span></button>`;
 }

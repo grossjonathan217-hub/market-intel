@@ -2043,6 +2043,21 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from . import planner
         return planner.saved(svc)
 
+    # --- Fehler aus der App (Browser) melden – landen in der automatischen Fehlerprüfung ---------------------
+    @app.post("/app/api/client-error")
+    async def client_error(request: Request):
+        ctx(request)
+        try:
+            data = await request.json()
+        except Exception:  # noqa: BLE001
+            data = {}
+        where = re.sub(r"[^\w äöüÄÖÜß-]", "", str(data.get("where") or "App"))[:40]
+        msg = str(data.get("msg") or "")[:300]
+        stack = str(data.get("stack") or "")[:1200]
+        from . import errors
+        errors.record(root, f"Browser: {where}", message=f"{msg}\n{stack}".strip())
+        return {"ok": True}
+
     # --- Monatsbericht (ohne KI) -------------------------------------------------------------------------------
     @app.get("/app/api/monthly")
     async def monthly_report(request: Request, month: str = "", bar: int = 0):

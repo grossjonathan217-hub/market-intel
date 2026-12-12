@@ -32,3 +32,14 @@ def test_monthly_report(svc, settings, monkeypatch):
     run = monthly.report(svc, "2026-12")
     assert run["laeuft"] and run["titel"] == "Dein Dezember bis jetzt" and run["erledigt"] == 0
     assert planner.saved(svc, "2026-12")["minuten"] == 0
+
+
+def test_client_error_is_recorded(svc, settings):
+    from app import errors
+    from tests import test_tenants as T
+    owner, _ = T._owner(svc, settings)
+    r = owner.post("/app/api/client-error", json={"where": "Heute", "msg": "TypeError: x is undefined",
+                                                   "stack": "renderTodayInner@app:1400"})
+    assert r.status_code == 200
+    log = svc.store.get(errors.KEY) or {}
+    assert any(e["where"] == "Browser: Heute" and "x is undefined" in e["msg"] for e in log.values())
