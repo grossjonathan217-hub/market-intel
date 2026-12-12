@@ -1182,3 +1182,21 @@ def test_donate_needs_consent_privacy_and_admin_confirmation(svc, settings):
     owner.post("/app/api/admin/donate", json={"config": {"enabled": False}})
     assert not g.get("/app/api/donate").json()["enabled"]
     assert g.post("/app/api/donate/start", json={"consent": True}).status_code == 400
+
+
+def test_donate_on_waiting_screen(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = TestClient(owner.app, base_url="https://testserver")
+    body = {"name": "Mia", "email": "mia2@example.org", "password": PW, "accept": True, "birth": "1990-05-01"}
+    assert g.post("/app/api/register", json=body).json()["pending"]
+    assert g.get("/app/api/donate").status_code == 403  # normale Adresse bleibt gesperrt
+    d = g.get("/app/api/donate/pending").json()
+    assert d["enabled"] and "story" in d and "keine Anteile" in d["consent"]
+    assert g.post("/app/api/donate/pending/start", json={"consent": False}).status_code == 400
+    owner.post("/app/api/admin/donate", json={"config": {"url": "https://x.example/ypa"}})
+    r = g.post("/app/api/donate/pending/start", json={"consent": True, "public": True, "name": "Mia"}).json()
+    assert r["url"] == "https://x.example/ypa"
+    assert owner.get("/app/api/admin/donate").json()["open"] == 1
+    # Ohne Anmeldung oder mit freigeschaltetem Konto: nicht über die Warte-Adresse
+    assert TestClient(owner.app, base_url="https://testserver").get("/app/api/donate/pending").status_code == 401
+    assert owner.get("/app/api/donate/pending").status_code == 401

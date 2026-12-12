@@ -86,7 +86,7 @@ def public_view(root) -> dict:
             "story": cfg["story"], "percent": percent(cfg), "count": len(sup), "supporters": sup[:200], "consent": CONSENT_TEXT}
 
 
-def start(root, svc, consent: bool, public: bool, name: str = "", greet: str = "") -> dict:
+def start(root, svc, consent: bool, public: bool, name: str = "", greet: str = "", acct: str | None = None) -> dict:
     """Bestätigung vor dem Weiterleiten. Ohne Zustimmung geht es nicht weiter."""
     cfg = config(root)
     if not cfg["enabled"]:
@@ -100,7 +100,7 @@ def start(root, svc, consent: bool, public: bool, name: str = "", greet: str = "
     if public and not name:
         return {"error": "Welcher Name soll auf der Unterstützer-Seite stehen?"}
     items = _items(root)
-    acct = acct_of(svc)
+    acct = acct or acct_of(svc)
     # Offene Einträge desselben Kontos ersetzen statt sammeln
     items = [x for x in items if not (x.get("acct") == acct and x.get("status") == "offen")]
     items.append({"id": secrets.token_hex(4), "acct": acct, "public": bool(public), "name": name,

@@ -569,7 +569,8 @@ body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-grad
 .donpage .dfoot{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);box-shadow:0 -6px 16px rgba(0,0,0,.06)}
 .donpage .dhint{text-align:center;color:var(--muted);font-size:12.5px;margin-bottom:8px}
 .donpage .dcta{display:block;width:100%;border:0;border-radius:13px;padding:13px;font:inherit;font-weight:600;font-size:15.5px;background:#007aff;color:#fff;box-shadow:0 4px 12px rgba(0,122,255,.35);cursor:pointer}
-.ydu{position:relative;overflow:hidden}.ydu::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;z-index:1;background:linear-gradient(#0a84ff,#5e5ce6)}
+.ydu{position:relative;overflow:hidden}
+.xdon.pend,.ydu.pend{max-width:520px;margin-left:auto;margin-right:auto;text-align:left}.ydu.pend{margin-top:12px}.ydu::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;z-index:1;background:linear-gradient(#0a84ff,#5e5ce6)}
 body.tier-pro .ydu::before{background:linear-gradient(#93c5fd,#1e40af)}body.tier-premium .ydu::before{background:linear-gradient(#f0d48e,#b8862f)}
 .donpage .dstory{background:var(--card);border-radius:14px;margin:12px 14px;padding:16px 16px 6px;font-size:15.5px;line-height:1.5}.donpage .dstory p{margin:0 0 12px}
 .donpage .dlegal{text-align:center;color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.35}
@@ -925,6 +926,7 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
     <div id="auth-pending" class="hidden">
       <div class="card" style="text-align:center"><div><i data-g="⏳" class="hero-ig"></i></div>
         <b>Fast geschafft!</b><p class="muted" style="margin:6px 0 0">Dein Konto ist angelegt und wartet auf die <b>Freigabe durch den Admin</b>. Sobald er bestätigt, geht es hier automatisch weiter – du kannst die App so lange schließen.</p></div>
+      <div id="pend-don"></div>
       <button type="button" class="linkbtn" onclick="pendingLogout()">Abmelden</button>
     </div>
     <button class="linkbtn hidden" id="auth-back" onclick="authStep('start')">‹ Zurück</button>
@@ -1203,19 +1205,27 @@ $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"")
 let signupApproval = true, pendingTimer = null;
 function showPending(){
   showLogin(); authStep("pending");
+  renderPendDon();
   clearInterval(pendingTimer);
   const check = async () => {
     try { const r = await fetch("/app/api/register/status", {credentials:"same-origin"});
       if (r.status === 401){ clearInterval(pendingTimer); authStep("login"); return; }
       const d = await r.json();
-      if (d.status === "aktiv"){ clearInterval(pendingTimer); await freshLogin(); start(); }
+      if (d.status === "aktiv"){ clearInterval(pendingTimer); donPending = false; donCache = null; await freshLogin(); start(); }
       else if (d.status === "abgelehnt"){ clearInterval(pendingTimer); authStep("start");
         $("#login-msg").textContent = "Deine Anmeldung wurde leider nicht bestätigt. Du kannst dich jederzeit neu anmelden."; fetch("/app/api/logout", {method:"POST"}); }
     } catch(_){}
   };
   pendingTimer = setInterval(check, 15000);
 }
-window.pendingLogout = async () => { clearInterval(pendingTimer); await fetch("/app/api/logout", {method:"POST"}); authStep("login"); };
+async function renderPendDon(){  // Warte-Seite: Unterstützung immer sichtbar (ohne ✕), dazu Unterstützer und Über YPA
+  const el = $("#pend-don"); if (!el) return;
+  donPending = true; const D = await donData(true); if (!D){ el.innerHTML = ""; return; }
+  el.innerHTML = `${D.enabled ? `<p class="foot" style="text-align:center;margin:18px 0 4px">Während du wartest 💙</p><div class="xdon pend" id="xdon"><div id="xdon-in">${donMain(D)}</div></div>` : ""}
+    <div class="group ydu pend"><button type="button" class="cell ic" onclick="donPage()"${D.enabled ? "" : ' style="display:none"'}><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>
+      <button type="button" class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`;
+}
+window.pendingLogout = async () => { clearInterval(pendingTimer); donPending = false; donCache = null; await fetch("/app/api/logout", {method:"POST"}); authStep("login"); };
 window.authStep = (step) => {
   for (const k of ["start","login","register","pending","admin"]) $("#auth-"+k).classList.toggle("hidden", k!==step);
   $("#auth-back").classList.toggle("hidden", step==="start" || step==="pending");
@@ -2270,9 +2280,12 @@ function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); d
 let myName = "";
 /* Unterstützung für den Entwickler: Kasten auf „Heute“ (✕ blendet 30 Tage aus) mit Bestätigung im Kasten */
 const DON_HIDE = "ypa-don-hide", DON_COL = ["#ff9f0a","#34c759","#af52de","#ff375f","#5ac8fa","#5856d6","#ffd60a"];
-let donCache = null;
+let donCache = null, donPending = false;
 async function donData(fresh){
-  if (fresh || !donCache || Date.now() - donCache.t > 300000){ try { donCache = {t: Date.now(), d: await api("/app/api/donate")}; } catch(_){ if (!donCache) return null; } }
+  if (fresh || !donCache || Date.now() - donCache.t > 300000){ try {
+      let d; if (donPending){ const r = await fetch("/app/api/donate/pending", {credentials:"same-origin"}); if (!r.ok) throw new Error(); d = await r.json(); }
+      else d = await api("/app/api/donate");
+      donCache = {t: Date.now(), d}; } catch(_){ if (!donCache) return null; } }
   return donCache.d;
 }
 function donSupLabel(D){
@@ -2312,8 +2325,10 @@ window.donBack = async () => { const D = await donData(); const box = $("#xdon-i
 window.donGo = async () => {
   const btn = $("#don-go"); btn.disabled = true;
   try {
-    const r = await post("/app/api/donate/start", {consent: $("#don-ok").checked, public: donPub,
-      name: donPub ? $("#don-name").value : "", greet: donPub ? $("#don-greet").value : ""});
+    const body = {consent: $("#don-ok").checked, public: donPub, name: donPub ? $("#don-name").value : "", greet: donPub ? $("#don-greet").value : ""};
+    let r; if (donPending){ const x = await fetch("/app/api/donate/pending/start", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      r = await x.json().catch(() => ({})); if (!x.ok) throw new Error(r.detail || "Gerade nicht möglich – bitte später nochmal."); }
+    else r = await post("/app/api/donate/start", body);
     const box = $("#xdon-in");
     if (r.url){
       window.open(r.url, "_blank", "noopener");
@@ -2349,6 +2364,7 @@ window.aboutPage = async () => {
 };
 window.donFromPage = async () => {
   const pg = $("#donpage"); if (pg) pg.remove();
+  if (donPending){ const b = $("#xdon"); if (b) b.scrollIntoView({behavior:"smooth", block:"center"}); donAsk(); return; }
   localStorage.removeItem(DON_HIDE);
   if (current !== "today") show("today"); else await loadToday();
   for (let i = 0; i < 30 && !$("#xdon-in"); i++) await new Promise(r => setTimeout(r, 100));

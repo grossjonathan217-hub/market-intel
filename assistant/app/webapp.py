@@ -1373,6 +1373,32 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, res["error"])
         return res
 
+    def pending_uid(request: Request) -> int:
+        """Nur für die Warte-Seite: Sitzung eines Kontos, das noch auf die Freigabe wartet."""
+        tok = request.cookies.get(COOKIE) or ""
+        rows = root.store.query("SELECT s.user_id, u.status FROM app_sessions s JOIN app_users u ON u.id = s.user_id "
+                                "WHERE s.token_hash = ?", (_h(tok),)) if tok else []
+        if not rows or rows[0]["status"] != PENDING:
+            raise HTTPException(401, "Nicht angemeldet")
+        return rows[0]["user_id"]
+
+    @app.get("/app/api/donate/pending")
+    async def donate_view_pending(request: Request):
+        pending_uid(request)
+        from . import donate
+        return donate.public_view(root)
+
+    @app.post("/app/api/donate/pending/start")
+    async def donate_start_pending(request: Request):
+        uid = pending_uid(request)
+        from . import donate
+        data = await request.json()
+        res = donate.start(root, None, data.get("consent") is True, bool(data.get("public")),
+                           str(data.get("name") or ""), str(data.get("greet") or ""), acct=f"wartet-{uid}")
+        if res.get("error"):
+            raise HTTPException(400, res["error"])
+        return res
+
     @app.get("/app/api/admin/donate")
     async def admin_donate(request: Request):
         _, svc, _ = ctx(request)
