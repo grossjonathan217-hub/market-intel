@@ -3377,7 +3377,7 @@ window.premiumSheet = async () => {
   else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
   else info = (proOn ? `<div class="tip"><i data-g="🚀"></i> Du hast <b>${esc(myPro.name)}</b>. Wechselst du zu Premium, bekommst du alles – dein restliches Pro-Guthaben wird angerechnet.</div>` : "") + (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Bestellst du jetzt, geht es ohne Unterbrechung weiter – abgebucht wird erst am <b>${dl(P.until)}</b>:</div>` : "") + `<div data-checkout></div>`;
   const label = canTrial ? "Gratis testen" : "Fertig";
-  const famLink = P.family_member || P.family ? "" : `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">Für die ganze Familie?<div class="small muted">Familie (4 Konten) oder Familie Plus (6 Konten)</div></div><span class="chev">›</span></button>`;
+  const famLink = P.family_member || P.family ? "" : `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">Für die ganze Familie?<div class="small muted">Gemeinsame Einkaufsliste, Aufgaben verteilen – für 4 oder 6 Konten</div></div><span class="chev">›</span></button>`;
   sheet("Premium", `${premiumCard(false, "")}${info}${famLink}${canTrial?"":`<a class="pay-link" href="/agb" target="_blank">AGB</a>`}`, async () => {
     if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); }
   }, label);
@@ -3385,7 +3385,7 @@ window.premiumSheet = async () => {
   checkout(sb && sb.querySelector("[data-checkout]"), (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Premium ist aktiv ✓"); myPremium = r.premium; refreshHint(); });
 };
 /* --- Familien-Abo: Hauptkonto bezahlt und verschickt Einladungslinks (jeder gilt für genau EINE Anmeldung) --- */
-const FAM_ITEMS = ["<b>Premium für jedes Konto</b> – alle Funktionen, kein Tageslimit", "<b>Jeder hat sein eigenes, privates Konto</b> – niemand sieht die Chats oder To-dos der anderen",
+const FAM_ITEMS = ["<b>Premium für jedes Konto</b> – alle Funktionen, kein Tageslimit", "<b>Gemeinsame Familienlisten</b> – eine Einkaufsliste für alle: wer im Laden ist, hakt ab, alle sehen es sofort", "<b>Aufgaben verteilen</b> – „Müll rausbringen“ an Lea, „Oma anrufen“ an Papa – jeder bekommt eine Mitteilung", "<b>Lieblingsgerichte → Einkaufsliste</b> – Gericht antippen, Zutaten stehen auf der Familienliste, Rezept Schritt für Schritt", "<b>Jeder hat sein eigenes, privates Konto</b> – niemand sieht die Chats oder To-dos der anderen",
   "<b>Einladen per Link</b> – jeder Link gilt für genau eine Anmeldung", "Du bezahlst, alle anderen zahlen nichts"];
 window.familySheet = async () => {
   let F; try { F = await api("/app/api/family"); } catch(e){ toast(e.message); return; }
