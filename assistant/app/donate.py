@@ -20,6 +20,9 @@ DEFAULTS = {
     "url": "",
     "about": "Hinter YPA steckt kein Konzern, sondern ich – 17 Jahre alt, mit einer großen Idee und ganz viel Leidenschaft.",
     "goal": "Gemeinsam zum größeren Server: mehr Tempo und mehr Möglichkeiten für alle.",
+    "story": ("Hi! 👋 Ich bin 17 und entwickle YPA ganz allein – in meiner Freizeit, ohne Firma und ohne Investoren dahinter.\n\n"
+              "Meine Idee: ein Assistent, der den Alltag wirklich leichter macht – für Schule, Beruf und Familie.\n\n"
+              "Bald erzähle ich hier ausführlicher, wie alles angefangen hat. Danke, dass du dabei bist! 💙"),
     "goal_eur": 0,
     "raised_eur": 0,
 }
@@ -51,7 +54,7 @@ def set_config(root, data: dict) -> dict:
         if url and not url.startswith("https://"):
             return {"error": "Der Link muss mit https:// anfangen."}
         cfg["url"] = url
-    for k, n in (("about", 220), ("goal", 160)):
+    for k, n in (("about", 220), ("goal", 160), ("story", 4000)):
         if data.get(k) is not None:
             cfg[k] = str(data[k]).strip()[:n] or DEFAULTS[k]
     for k in ("goal_eur", "raised_eur"):
@@ -80,7 +83,7 @@ def public_view(root) -> dict:
             "greet": x.get("greet") if x.get("public") else "",
             "date": (x.get("confirmed") or x.get("created") or "")[:10]} for x in ok]
     return {"enabled": cfg["enabled"], "ready": bool(cfg["url"]), "about": cfg["about"], "goal": cfg["goal"],
-            "percent": percent(cfg), "count": len(sup), "supporters": sup[:200], "consent": CONSENT_TEXT}
+            "story": cfg["story"], "percent": percent(cfg), "count": len(sup), "supporters": sup[:200], "consent": CONSENT_TEXT}
 
 
 def start(root, svc, consent: bool, public: bool, name: str = "", greet: str = "") -> dict:

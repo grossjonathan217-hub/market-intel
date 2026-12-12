@@ -569,6 +569,9 @@ body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-grad
 .donpage .dfoot{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);box-shadow:0 -6px 16px rgba(0,0,0,.06)}
 .donpage .dhint{text-align:center;color:var(--muted);font-size:12.5px;margin-bottom:8px}
 .donpage .dcta{display:block;width:100%;border:0;border-radius:13px;padding:13px;font:inherit;font-weight:600;font-size:15.5px;background:#007aff;color:#fff;box-shadow:0 4px 12px rgba(0,122,255,.35);cursor:pointer}
+.ydu{position:relative;overflow:hidden}.ydu::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;z-index:1;background:linear-gradient(#0a84ff,#5e5ce6)}
+body.tier-pro .ydu::before{background:linear-gradient(#93c5fd,#1e40af)}body.tier-premium .ydu::before{background:linear-gradient(#f0d48e,#b8862f)}
+.donpage .dstory{background:var(--card);border-radius:14px;margin:12px 14px;padding:16px 16px 6px;font-size:15.5px;line-height:1.5}.donpage .dstory p{margin:0 0 12px}
 .donpage .dlegal{text-align:center;color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.35}
 </style>
 </head>
@@ -2044,6 +2047,16 @@ window.donPage = async () => {
     <div class="dlegal">Freiwillige Unterstützung ohne Gegenleistung. Sie ist keine Beteiligung an YPA und gibt keine Rechte an der App.</div></div>`;
   document.body.appendChild(pg);
 };
+window.aboutPage = async () => {
+  const D = await donData(true); if (!D) return;
+  const pg = document.createElement("div"); pg.className = "donpage"; pg.id = "donpage";
+  const story = String(D.story || "").split(/\n\s*\n/).map(x => `<p>${esc(x.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+  pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()">‹ Zurück</button>
+    <h2>Über YPA</h2><div class="ds">Die Geschichte hinter der App</div></div>
+    <div class="dstory">${story}</div>
+    ${D.enabled ? `<div class="dfoot"><button type="button" class="dcta" onclick="$('#donpage').remove();donPage()">💙 Unsere Unterstützer</button></div>` : ""}`;
+  document.body.appendChild(pg);
+};
 window.donFromPage = async () => {
   const pg = $("#donpage"); if (pg) pg.remove();
   localStorage.removeItem(DON_HIDE);
@@ -2060,6 +2073,8 @@ window.adminDonate = async () => {
       <div class="cell"><input class="field2" name="url" placeholder="Link zum Unterstützen (https://…)" value="${esc(C.url)}"></div></div>
     <p class="foot">Solange kein Link eingetragen ist, sagen wir freundlich, dass es bald losgeht.</p>
     <div class="sec">Text im Kasten</div><div class="group"><div class="cell"><textarea class="field2" name="about" rows="3">${esc(C.about)}</textarea></div><div class="cell"><textarea class="field2" name="goal" rows="2">${esc(C.goal)}</textarea></div></div>
+    <div class="sec">Über YPA (deine Geschichte)</div><div class="group"><div class="cell"><textarea class="field2" name="story" rows="8">${esc(C.story)}</textarea></div></div>
+    <p class="foot">Leere Zeile = neuer Absatz. Keine Nachnamen, Adressen oder Orte.</p>
     <div class="sec">Ziel (nur echte Zahlen)</div><div class="group"><div class="cell ic"><span class="grow">Ziel in €</span><input class="field2" style="max-width:110px;text-align:right" name="goal_eur" inputmode="decimal" value="${C.goal_eur || ""}" placeholder="0"></div>
       <div class="cell ic"><span class="grow">Schon zusammen in €</span><input class="field2" style="max-width:110px;text-align:right" name="raised_eur" inputmode="decimal" value="${C.raised_eur || ""}" placeholder="0"></div></div>
     <p class="foot">Nutzer sehen nur den Balken in Prozent, nie einzelne Beträge. Ohne Ziel wird kein Balken gezeigt.${a.percent !== null ? ` Aktuell: ${a.percent} %.` : ""}</p>
@@ -2067,7 +2082,7 @@ window.adminDonate = async () => {
       <button type="button" class="cell ic" onclick="adminDonAdd()"><span class="badge b-blue">＋</span><span class="grow">Von Hand eintragen</span><span class="chev">›</span></button></div>
     <p class="foot">Erst wenn du „Eingegangen“ tippst, erscheint jemand auf der Unterstützer-Seite (als Name oder „Privat“, wie gewünscht).</p>`,
     async (bg) => { const f = bg.querySelector("form");
-      await post("/app/api/admin/donate", {config: {enabled: f.enabled.checked, url: f.url.value, about: f.about.value, goal: f.goal.value, goal_eur: f.goal_eur.value || 0, raised_eur: f.raised_eur.value || 0}});
+      await post("/app/api/admin/donate", {config: {enabled: f.enabled.checked, url: f.url.value, about: f.about.value, goal: f.goal.value, story: f.story.value, goal_eur: f.goal_eur.value || 0, raised_eur: f.raised_eur.value || 0}});
       donCache = null; toast("Gespeichert ✓"); });
 };
 window.adminDonSet = async (id, body) => { try { await post("/app/api/admin/donate", {id, ...body}); donCache = null; document.querySelectorAll(".sheet-bg").forEach(el => el.remove()); adminDonate(); } catch(e){ toast(e.message); } };
@@ -2833,6 +2848,9 @@ async function renderMore(){
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
   let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
   h += acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div>${hintBtn()}<span class="chev">›</span></button></div>` : "";
+  if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
+    h += `<div class="sec">YPA & du</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
+      <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));

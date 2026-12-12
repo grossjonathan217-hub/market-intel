@@ -1143,6 +1143,9 @@ def test_donate_needs_consent_privacy_and_admin_confirmation(svc, settings):
     d = g.get("/app/api/donate").json()
     assert d["enabled"] and not d["ready"] and d["count"] == 0 and d["percent"] is None
     assert "keine Anteile oder Rechte" in d["consent"] and "17 Jahre" in d["about"]
+    assert "ganz allein" in d["story"]
+    assert owner.post("/app/api/admin/donate", json={"config": {"story": "Erster Absatz.\n\nZweiter."}}).json()["ok"]
+    assert g.get("/app/api/donate").json()["story"] == "Erster Absatz.\n\nZweiter."
     # Ohne Bestätigung geht es nicht weiter
     r = g.post("/app/api/donate/start", json={"consent": False})
     assert r.status_code == 400 and "bestätige" in r.json()["detail"]
