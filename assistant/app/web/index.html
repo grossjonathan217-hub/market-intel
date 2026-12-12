@@ -1421,6 +1421,7 @@ function reportErr(where, e){  // Fehler in der App an den Server melden (einmal
     fetch("/app/api/client-error", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({where, msg: String(e && e.message || e), stack: String(e && e.stack || "").slice(0, 1200)})}).catch(() => {}); } catch(_){}
 }
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r(null), ms))]);
 async function safePart(where, fn){  // ein kaputter Teil darf nie die ganze Seite leer machen
   try { return (await fn()) || ""; } catch(e){ console.error(where, e); reportErr("Heute/" + where, e); return ""; }
 }
@@ -2657,7 +2658,8 @@ let pushOn = false;
 async function checkPush(){
   try {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || Notification.permission !== "granted") { pushOn = false; return pushOn; }
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await withTimeout(navigator.serviceWorker.ready, 3000);  // hängt nach Updates manchmal ewig
+    if (!reg){ pushOn = false; return pushOn; }
     const sub = await reg.pushManager.getSubscription();
     if (sub && !localStorage.getItem("ypa-push-synced")) {  // Server kennt das Gerät evtl. noch nicht
       await post("/app/api/push/subscribe", sub.toJSON()); localStorage.setItem("ypa-push-synced","1"); }
@@ -3895,10 +3897,18 @@ window.revokeOthers = async () => { if (!confirm("Alle anderen Geräte abmelden?
   try { const r = await post("/app/api/sessions/revoke_all",{}); toast(`${r.n} Gerät${r.n===1?"":"e"} abgemeldet ✓`); renderAccount(); } catch(e){ toast(e.message); } };
 window.revokeDevice = async (id, name) => { if (!confirm(`${name} abmelden?`)) return;
   try { await post("/app/api/sessions/revoke",{id}); toast("Abgemeldet ✓"); renderAccount(); } catch(e){ toast(e.message); } };
-async function renderMore(){
+async function renderMore(){  // Einstellungen dürfen nie leer bleiben
+  try { await renderMoreInner(); }
+  catch(e){ console.error(e); reportErr("Einstellungen", e); moreFallback("Ein Teil der Einstellungen konnte nicht geladen werden. Der Fehler wurde automatisch gemeldet."); }
+}
+function moreFallback(msg){
+  $("#more").innerHTML = `<div class="group" style="margin-top:10px"><div class="cell"><i data-g="⚠️"></i> ${msg}</div>
+    <button class="cell" onclick="renderMore()"><span class="grow" style="color:var(--accent)">Neu laden</span></button></div>`;
+}
+async function renderMoreInner(){
   const el = $("#more");
-  await checkPush();
-  let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
+  await withTimeout(checkPush(), 4000);
+  let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ moreFallback("Keine Verbindung zum Server. Bitte gleich nochmal versuchen."); return; }
   setHint(me); const st = me.settings || {}; await loadPremF();
   window._tier = {premium: !isGuest || !!(me.premium||{}).active, pro: !isGuest || !!(me.pro||{}).active, admin: !isGuest};
   const theme = localStorage.getItem("ypa-theme") || "auto";
@@ -3930,7 +3940,8 @@ async function renderMore(){
     if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
       <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? (famN || "Premium") : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
       ${aid ? `<button class="cell ic" onclick="aboInfo()"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
-  if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
+  if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
+    const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>
       <p class="foot">Für den Chat mit deinem Assistenten gibt es ein Tageslimit. Um Mitternacht geht es wieder bei 0 los. To-dos, Erinnerungen und Notizen in der App zählen nicht dazu.</p>`; }
