@@ -973,21 +973,27 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                             headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/app/"})
 
     @app.get("/app/manifest.webmanifest", include_in_schema=False)
-    async def app_manifest(admin: int = 0):
-        if not admin:
+    async def app_manifest(admin: int = 0, icon: str = ""):
+        icon = icon if icon in ICON_VARIANTS else ""
+        if not admin and not icon:
             return FileResponse(os.path.join(WEB_DIR, "manifest.webmanifest"), media_type="application/manifest+json")
         import json as _json
         with open(os.path.join(WEB_DIR, "manifest.webmanifest"), encoding="utf-8") as f:
             m = _json.load(f)
-        # Früher eigene Admin-App: jetzt dieselbe App wie für alle (alte Home-Bildschirm-Symbole laufen weiter)
-        m.update({"start_url": "/app/?admin=1"})
+        if admin:  # Früher eigene Admin-App: jetzt dieselbe App wie für alle (alte Home-Bildschirm-Symbole laufen weiter)
+            m.update({"start_url": "/app/?admin=1"})
+        if icon:  # Premium (Gold) / Pro (Silber): eigenes App-Symbol beim Hinzufügen zum Home-Bildschirm
+            for i in m.get("icons", []):
+                i["src"] = i["src"] + f"?v={icon}"
+            m["start_url"] = m["start_url"] + ("&" if "?" in m["start_url"] else "?") + f"icon={icon}"
         return JSONResponse(m, media_type="application/manifest+json")
 
     @app.get("/app/ypa-{size}.png", include_in_schema=False)
-    async def app_icon(size: int):
+    async def app_icon(size: int, v: str = ""):
         if size not in (180, 192, 512):
             raise HTTPException(404)
-        return FileResponse(os.path.join(WEB_DIR, "icons", f"{ICON}-{size}.png"), media_type="image/png",
+        name = f"{ICON}-{v}" if v in ICON_VARIANTS else ICON
+        return FileResponse(os.path.join(WEB_DIR, "icons", f"{name}-{size}.png"), media_type="image/png",
                             headers={"Cache-Control": "no-cache"})
 
     @app.get("/app/api/signup")
@@ -4459,6 +4465,7 @@ werden.</label></p>
 
 # --- App-Symbol (PNG-Dateien aus deploy/make_icons.py) ------------------------------------------------
 ICON = "komet"
+ICON_VARIANTS = ("gold", "silber")  # App-Symbol: Gold für Premium, Silber für Pro
 
 
 __all__ = ["mount", "TeeMessenger", "push_all", "FILE_MARK", "UploadFile"]

@@ -50,7 +50,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Suchleiste in den Einstellungen (v1.19, Entwurf B): unten über der Leiste, durchsichtig, filtert die Seite; im Admin auch im Administrator-Bereich; Mikrofon, wo der Browser Sprache kann.
 - [ ] Suchleiste auf dem iPhone testen: Einstellungen → unten „Suchen“ → z. B. „Abo“, „Wecker“, „Passwort“; Mikrofon ausprobieren.
 - [ ] Monatsbericht am 1. Januar auf dem iPhone ansehen (vorher gibt es nur „Dezember bis jetzt“).
-- [ ] Premium-App-Symbole – nach dem Monatsbericht.
+- [x] App-Symbol (v1.20): Premium = Gold, Pro = Silber, sonst Standard – unter Einstellungen → Deine Premium-Funktionen → App-Symbol. Premium-Funktionen jetzt hinter einem Balken (eigene Seite). „Dein Kontingent“ nur noch bei kostenlosen Konten; Nachrichten heute stehen im Monatsbericht.
+- [ ] Goldenes App-Symbol auf dem iPhone testen: auswählen → „Link kopieren“ → YPA entfernen → Link in Safari öffnen → Teilen → Zum Home-Bildschirm.
 
 ## Fehler / Prüfen
 - [x] Test `test_free_slots` läuft wieder (alle 267 Tests grün).

@@ -186,6 +186,7 @@ def report(svc, month: str | None = None) -> dict:
         "erledigt": n["erledigt"], "erledigt_diff": n["erledigt"] - p["erledigt"], "bester_tag": best_day,
         "lerntage": n["lerntage"], "serie": n["serie"], "eingekauft": n["eingekauft"],
         "fragen": n["fragen"], "fristen": n["fristen"],
+        "heute": _questions(svc, today, today + timedelta(days=1)) if running else None,
         "ausblick_name": MONATE[nxt.month - 1],
         "ausblick": _upcoming(svc, max(nxt, today), _shift(nxt, 1)),
         "vormonat": MONATE[prev.month - 1],

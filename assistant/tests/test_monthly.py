@@ -31,6 +31,7 @@ def test_monthly_report(svc, settings, monkeypatch):
     assert not monthly.bar_info(svc)["neu"]
     run = monthly.report(svc, "2026-12")
     assert run["laeuft"] and run["titel"] == "Dein Dezember bis jetzt" and run["erledigt"] == 0
+    assert run["heute"] == 0 and r["heute"] is None
     assert planner.saved(svc, "2026-12")["minuten"] == 0
 
 
@@ -43,3 +44,14 @@ def test_client_error_is_recorded(svc, settings):
     assert r.status_code == 200
     log = svc.store.get(errors.KEY) or {}
     assert any(e["where"] == "Browser: Heute" and "x is undefined" in e["msg"] for e in log.values())
+
+
+def test_app_icon_variants(svc, settings):
+    from tests import test_tenants as T
+    owner, _ = T._owner(svc, settings)
+    std, gold = owner.get("/app/ypa-180.png"), owner.get("/app/ypa-180.png?v=gold")
+    assert std.status_code == gold.status_code == 200 and std.content != gold.content
+    assert owner.get("/app/ypa-180.png?v=../../x").content == std.content  # unbekannt -> Standard
+    m = owner.get("/app/manifest.webmanifest?icon=silber").json()
+    assert all(i["src"].endswith("?v=silber") for i in m["icons"]) and m["start_url"].endswith("icon=silber")
+    assert "icon=" not in owner.get("/app/manifest.webmanifest").json()["start_url"]

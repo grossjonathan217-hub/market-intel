@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/app/manifest.webmanifest" id="app-manifest">
 <link rel="apple-touch-icon" href="/app/ypa-180.png">
+<script>(function(){var q=new URLSearchParams(location.search).get("icon"),v=null;
+try{if(q==="std")localStorage.removeItem("ypa-icon");else if(q==="gold"||q==="silber")localStorage.setItem("ypa-icon",q);v=localStorage.getItem("ypa-icon");}catch(e){}
+if(v==="gold"||v==="silber"){document.querySelector('link[rel=apple-touch-icon]').href="/app/ypa-180.png?v="+v;var m=document.getElementById("app-manifest");if(m)m.href="/app/manifest.webmanifest?icon="+v;}})();</script>
 <title>Your Personal Assistant</title>
 <script>
 // Eine App für alle: Nutzer und Admin melden sich in derselben App an (Admin oben links)
@@ -953,6 +956,9 @@ body.sb-on #sbar{display:block}
 body.sb-on main{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}
 body.kb #sbar{bottom:0}
 .sb-hide{display:none!important}.sb-none{text-align:center;color:var(--muted);padding:30px 10px}
+
+.icopick{display:flex;gap:12px;justify-content:center;margin:6px 0 4px}.icopick button{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border-radius:18px;background:var(--card);border:2px solid transparent;color:var(--text);font:inherit;font-size:15px}
+.icopick button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--card))}
 </style>
 </head>
 <body>
@@ -2112,7 +2118,7 @@ window.monthReport = async (month) => {
   if (r.lerntage) tiles.push([r.lerntage, r.serie > 1 ? `Lerntage · Serie ${r.serie}` : "Lerntage", ""]);
   if (r.eingekauft) tiles.push([r.eingekauft, "Sachen eingekauft", ""]);
   if (r.fristen) tiles.push([r.fristen, r.fristen === 1 ? "Frist im Blick" : "Fristen im Blick", ""]);
-  if (r.fragen) tiles.push([r.fragen, "Fragen an YPA", ""]);
+  if (r.fragen || r.heute != null) tiles.push([r.fragen, "Nachrichten an YPA", r.heute != null ? `<div class="small muted">davon heute ${r.heute}</div>` : ""]);
   body.innerHTML = `${r.monate.length > 1 ? `<div class="mr-months">${r.monate.map(m => `<button class="chip ${m.monat === r.monat ? "on" : ""}" onclick="monthReport('${m.monat}')">${esc(m.name)}${m.laeuft ? " (läuft)" : ""}</button>`).join("")}</div>` : ""}
     <div class="card"><div class="small muted">${r.laeuft ? "YPA hat dir diesen Monat bisher gespart" : `YPA hat dir im ${esc(r.name)} gespart`}</div>
       <div class="mr-big">${r.gespart.minuten ? "ca. " + esc(r.gespart.text) : "–"}</div>${mrDiff(r.gespart_diff, mrMin, r.vormonat)}
@@ -3158,7 +3164,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Monatsbericht</b> – jeden Monat dein Rückblick: gesparte Zeit, Erledigtes, Lernen und was als Nächstes kommt","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Monatsbericht</b> – jeden Monat dein Rückblick: gesparte Zeit, Erledigtes, Lernen und was als Nächstes kommt","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Goldenes App-Symbol</b> – der Komet in Gold auf deinem Home-Bildschirm","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",
@@ -3894,6 +3900,7 @@ async function renderMore(){
   await checkPush();
   let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ return; }
   setHint(me); const st = me.settings || {}; await loadPremF();
+  window._tier = {premium: !isGuest || !!(me.premium||{}).active, pro: !isGuest || !!(me.pro||{}).active, admin: !isGuest};
   const theme = localStorage.getItem("ypa-theme") || "auto";
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
@@ -3923,8 +3930,7 @@ async function renderMore(){
     if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
       <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? (famN || "Premium") : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
       ${aid ? `<button class="cell ic" onclick="aboInfo()"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
-  if (isGuest && me.limit && me.limit.unlimited) h += `<div class="sec">Dein Kontingent</div><div class="card"><b>Unbegrenzt</b> <span class="small muted">· ${me.limit.used} Nachrichten heute</span></div>`;
-  else if (isGuest && me.limit){ const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
+  if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>
       <p class="foot">Für den Chat mit deinem Assistenten gibt es ein Tageslimit. Um Mitternacht geht es wieder bei 0 los. To-dos, Erinnerungen und Notizen in der App zählen nicht dazu.</p>`; }
@@ -3965,17 +3971,56 @@ async function renderMore(){
 async function loadPremF(){ try { premF = await api("/app/api/premium/features"); } catch(_){ premF = null; }
   const n = premF && premF.assistant && premF.assistant.name; if (input && !helpCtx) input.placeholder = "Nachricht an " + (n || "YPA");
   return premF; }
-function premiumSection(){
+function premRows(){
   const P = premF && premF.has, lock = P ? `<span class="chev">›</span>` : `<span class="pill">Premium</span>`;
   const A = (premF && premF.assistant) || {}, pr = (premF && premF.proactive) || {};
   const row = (fn, c, e, t, sub) => `<button class="cell ic" onclick="${P ? fn : "premiumSheet()"}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${sub}</div></div>${lock}</button>`;
-  return `<div class="sec">💎 Premium-Funktionen</div><div class="group">
-    ${row("assistantSheet()", "indigo", "🤖", "Mein Assistent", P ? esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"} · Stimme ${(A.stimmen||{})[A.stimme] || A.stimme || ""}`) : "Name, Charakter und Stimme selbst wählen")}
-    ${row("proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", P ? `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "sonntags" : "aus"}` : "Abendcheck und Wochenrückblick")}
-    ${row("docsSheet()", "blue", "📁", "Meine Dokumente", "Fotos, PDFs und Dateien – YPA findet alles wieder")}
-    ${row("progressSheet()", "green", "📈", "Lernfortschritt", "Karteikarten, Abfragen, Lerntage und Serie")}</div>
-    ${P ? "" : `<p class="foot">Mit Premium bekommst du außerdem „Foto → Aufgaben“ (Plus-Knopf im Chat) und Vorlesen mit eigener Stimme.</p>`}`;
+  const T = window._tier || {}, ic = iconChoice(), canIcon = T.premium || T.pro;
+  const iconRow = `<button class="cell ic" onclick="${canIcon ? "iconSheet()" : "premiumSheet()"}">${iconImg(canIcon ? (ic === "std" ? (T.premium ? "gold" : "silber") : ic) : "gold", 30)}<div class="grow">App-Symbol<div class="small muted">${canIcon ? (T.admin ? "Standard, Gold oder Silber" : T.premium ? "Gold oder Standard" : "Silber oder Standard") : "Gold-Symbol für deinen Home-Bildschirm"}</div></div>${canIcon ? `<span class="val small">${ICON_NAMES[ic]}</span><span class="chev">›</span>` : `<span class="pill">Premium</span>`}</button>`;
+  return {P, groups: [
+    ["Persönlich", row("assistantSheet()", "indigo", "🤖", "Mein Assistent", P ? esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"} · Stimme ${(A.stimmen||{})[A.stimme] || A.stimme || ""}`) : "Name, Charakter und Stimme selbst wählen") + iconRow],
+    ["Automatisch", row("proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", P ? `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "sonntags" : "aus"}` : "Abendcheck und Wochenrückblick")],
+    ["Wissen & Lernen", row("docsSheet()", "blue", "📁", "Meine Dokumente", "Fotos, PDFs und Dateien – YPA findet alles wieder") +
+      row("progressSheet()", "green", "📈", "Lernfortschritt", "Karteikarten, Abfragen, Lerntage und Serie")]]};
 }
+function premiumSection(){  // Einstellungen: alles hinter einem Balken (eigene Seite)
+  const {P} = premRows(), T = window._tier || {};
+  const title = P ? "Deine Premium-Funktionen" : T.pro ? "Premium-Funktionen & App-Symbol" : "Premium-Funktionen";
+  return `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${title}</b><div class="small muted">${P ? "5 Funktionen · Assistent, App-Symbol, Dokumente …" : "Assistent, App-Symbol, Dokumente und mehr"}</div></div><span class="chev">›</span></button></div>`;
+}
+window.premiumPage = () => {
+  const {P, groups} = premRows();
+  const p = listPage("Premium-Funktionen"); p.dataset.prem = "1";
+  p.querySelector("[data-x]").onclick = () => { p.remove(); if (current === "more") renderMore(); };
+  p.querySelector("[data-body]").innerHTML = groups.map(([t, rows]) => `<div class="sec">${t}</div><div class="group">${rows}</div>`).join("") +
+    `<p class="foot">${P ? "Alles hier ist in deinem Premium enthalten." : "Mit Premium bekommst du außerdem „Foto → Aufgaben“ (Plus-Knopf im Chat) und Vorlesen mit eigener Stimme."}</p>`;
+};
+/* App-Symbol: Gold (Premium), Silber (Pro), Standard (alle) */
+const ICON_NAMES = {std: "Standard", gold: "Gold", silber: "Silber"};
+const iconChoice = () => { try { const v = localStorage.getItem("ypa-icon"); return v === "gold" || v === "silber" ? v : "std"; } catch(_){ return "std"; } };
+const iconImg = (v, sz) => `<img src="/app/ypa-180.png${v === "std" ? "" : "?v=" + v}" width="${sz}" height="${sz}" alt="" style="border-radius:22.5%;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.2)">`;
+function applyIcon(v){
+  try { if (v === "std") localStorage.removeItem("ypa-icon"); else localStorage.setItem("ypa-icon", v); } catch(_){}
+  const l = document.querySelector('link[rel=apple-touch-icon]'); if (l) l.href = "/app/ypa-180.png" + (v === "std" ? "" : "?v=" + v);
+  const m = $("#app-manifest"); if (m) m.href = "/app/manifest.webmanifest" + (v === "std" ? "" : "?icon=" + v);
+}
+window.iconSheet = () => {
+  const T = window._tier || {};
+  const opts = ["std", ...(T.premium ? ["gold"] : []), ...(T.pro && (!T.premium || T.admin) ? ["silber"] : [])];
+  const p = listPage("App-Symbol"); p.querySelector("[data-x]").onclick = () => { p.remove(); const pp = document.querySelector(".sheet-bg[data-prem]"); if (pp){ pp.remove(); premiumPage(); } };
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const draw = () => { const cur = iconChoice(), link = `${location.origin}/app/?icon=${cur}`;
+    p.querySelector("[data-body]").innerHTML = `<div class="icopick">${opts.map(v => `<button type="button" class="${v === cur ? "on" : ""}" onclick="pickIcon('${v}')">${iconImg(v, 88)}<b>${ICON_NAMES[v]}</b></button>`).join("")}</div>
+      <p class="foot" style="text-align:center">${T.admin ? "Als Admin kannst du alle Symbole testen." : T.premium ? "Gold gibt es nur mit Premium." : "Silber gibt es nur mit Pro."}</p>
+      <div class="sec">So kommt das Symbol auf deinen Home-Bildschirm</div><ol class="rsteps">
+      ${standalone ? `<li>Unten auf <b>„Link kopieren“</b> tippen.</li><li>YPA auf dem Home-Bildschirm gedrückt halten → „App entfernen“. Deine Daten bleiben erhalten.</li><li>Safari öffnen, den Link oben einfügen und öffnen.</li><li>Auf <b>Teilen</b> → „Zum Home-Bildschirm“ tippen. Fertig!</li>`
+        : `<li>Falls YPA schon auf dem Home-Bildschirm ist: dort gedrückt halten → „App entfernen“. Deine Daten bleiben erhalten.</li><li>Hier in Safari auf <b>Teilen</b> → „Zum Home-Bildschirm“ tippen. Fertig!</li>`}</ol>
+      ${standalone ? `<button type="button" class="btn full savebtn" onclick="copyIconLink('${link}')">Link kopieren</button>` : ""}
+      <p class="foot">Das iPhone kann das Symbol einer Web-App nicht selbst austauschen – deshalb einmal neu hinzufügen.</p>`; };
+  window._iconDraw = draw; draw();
+};
+window.pickIcon = (v) => { applyIcon(v); if (window._iconDraw) window._iconDraw(); toast(`${ICON_NAMES[v]} gewählt ✓`); };
+window.copyIconLink = async (link) => { try { await navigator.clipboard.writeText(link); toast("Link kopiert ✓"); } catch(_){ prompt("Diesen Link in Safari öffnen:", link); } };
 window.sayMsg = async (btn) => {
   if (btn.classList.contains("busy")) return;
   if (window._audio){ window._audio.pause(); window._audio = null; if (btn.dataset.on){ delete btn.dataset.on; btn.textContent = "🔊 Vorlesen"; return; } }
