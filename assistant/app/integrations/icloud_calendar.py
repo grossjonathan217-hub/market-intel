@@ -139,6 +139,14 @@ def format_event(ev: dict) -> str:
     return f"{when} – {ev['summary']}{loc}"
 
 
+class CalendarAuthError(RuntimeError):
+    """iCloud lehnt die Anmeldung ab (falsches/abgelaufenes App-Passwort) – kein Programmfehler."""
+
+
+def _is_auth_error(e: Exception) -> bool:
+    return type(e).__name__ == "AuthorizationError" or "Unauthorized" in str(e)
+
+
 class ICloudCalendar:
     def __init__(self, user: str, app_password: str, calendar_name: str, tz: ZoneInfo, url: str = ICLOUD_URL):
         self.user, self.password, self.calendar_name, self.tz, self.url = user, app_password, calendar_name, tz, url
@@ -150,9 +158,19 @@ class ICloudCalendar:
 
     def _calendars(self):
         import caldav  # erst hier laden, damit Tests ohne Netz laufen
-        if self._client is None:
-            self._client = caldav.DAVClient(url=self.url, username=self.user, password=self.password)
-        cals = self._client.principal().calendars()
+        cals = None
+        for attempt in (1, 2):  # iCloud lehnt ab und zu kurz ab → einmal mit frischer Verbindung neu versuchen
+            if self._client is None:
+                self._client = caldav.DAVClient(url=self.url, username=self.user, password=self.password)
+            try:
+                cals = self._client.principal().calendars()
+                break
+            except Exception as e:
+                if not _is_auth_error(e):
+                    raise
+                self._client = None
+                if attempt == 2:
+                    raise CalendarAuthError("iCloud lehnt die Anmeldung ab – bitte das App-Passwort prüfen.") from None
         # Erinnerungslisten (VTODO) ausfiltern, nur Terminkalender
         result = []
         for c in cals:

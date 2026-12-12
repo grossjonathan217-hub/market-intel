@@ -961,3 +961,45 @@ def test_smart_research(svc):
     svc.llm = LLM()
     res = asyncio.run(smart.research(svc, "beste Kopfhörer bis 100 €"))
     assert res["answer"].startswith("👉") and len(res["sources"]) == 2
+
+
+def test_icloud_unauthorized_retries_then_skips_reminders(svc, monkeypatch):
+    """Issue #2: iCloud lehnt die Anmeldung kurz ab → einmal neu verbinden; bleibt es dabei, kein Absturz."""
+    import asyncio
+    import sys
+    import types
+    from zoneinfo import ZoneInfo
+
+    from app import jobs
+    from app.integrations.icloud_calendar import CalendarAuthError, ICloudCalendar
+
+    class AuthorizationError(Exception):
+        pass
+
+    calls = {"n": 0, "fail": 1}
+
+    class Principal:
+        def calendars(self):
+            return []
+
+    class DAVClient:
+        def __init__(self, **kw):
+            pass
+
+        def principal(self):
+            calls["n"] += 1
+            if calls["n"] <= calls["fail"]:
+                raise AuthorizationError("AuthorizationError at 'https://caldav.icloud.com', reason Unauthorized")
+            return Principal()
+
+    monkeypatch.setitem(sys.modules, "caldav", types.SimpleNamespace(DAVClient=DAVClient))
+    cal = ICloudCalendar("u", "p", "", ZoneInfo("Europe/Berlin"))
+    assert cal._calendars() == [] and calls["n"] == 2  # einmal abgelehnt, zweiter Versuch klappt
+
+    calls.update(n=0, fail=99)
+    with pytest.raises(CalendarAuthError):
+        cal._calendars()
+
+    svc.calendar = cal
+    svc.settings.event_reminder_minutes = 30
+    asyncio.run(jobs.job_event_reminders(svc))  # darf nicht abstürzen

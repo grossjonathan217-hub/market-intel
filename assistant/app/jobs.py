@@ -16,6 +16,8 @@ from .integrations.untis import format_day, school_span
 from .db import topic_for
 from .services import Services
 
+from .integrations.icloud_calendar import CalendarAuthError
+
 log = logging.getLogger(__name__)
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
@@ -137,7 +139,11 @@ async def job_event_reminders(svc: Services, now: datetime | None = None) -> Non
         return
     now = now or svc.now()
     horizon = now + timedelta(minutes=svc.settings.event_reminder_minutes)
-    events = await svc.calendar.list_events(now, horizon)
+    try:
+        events = await svc.calendar.list_events(now, horizon)
+    except CalendarAuthError as e:  # Zugangsdaten-Problem, kein Programmfehler – nächster Versuch in 5 Minuten
+        log.warning("Termin-Erinnerungen übersprungen: %s", e)
+        return
     sent = set(svc.store.get("reminded_events", []))
     for ev in events:
         if ev["all_day"] or ev["start"] < now:
