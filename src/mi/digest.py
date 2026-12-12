@@ -154,6 +154,14 @@ def build(cfg: dict, st: dict, market: list, now: datetime) -> Mail | None:
         pts, why = relevance(a, q, last_px.get(sym))
         if pts < dcfg.get("min_relevance", 3):
             continue
+        mc = dcfg.get("min_chance")
+        if mc:
+            cl = chance.load_closes(sym)
+            cr = chance.compute(cl, q.price if q.market_state in ("geöffnet", "24/7") else None) if cl is not None else []
+            p5 = next((r.p_up for r in cr if r.horizon == 5), None)
+            if p5 is None or max(p5, 1 - p5) < mc or abs(_tendency(a)[1]) < 1 \
+                    or (_tendency(a)[1] > 0) != (p5 > 0.5):
+                continue  # keine klare, übereinstimmende Tendenz
         key = f"{a.direction}|" + "|".join(sorted(x.text for x in a.signals))
         old = seen.get(sym)
         if old and old["key"] == key and now - state.parse(old["ts"]) < timedelta(hours=dcfg.get("repeat_hours", 3)) \

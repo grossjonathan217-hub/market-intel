@@ -638,3 +638,17 @@ def test_chance_rate_counts_history(tmp_path, monkeypatch):
     txt = "\n".join(chance.lines("NVIDIA", res))
     assert "steigend" in txt and "vergleichbare" in txt and "Normalwert" in txt
     assert "noch keine gespeicherte" in chance.for_symbols(["AMD"], {"AMD": "AMD"})[0]
+
+
+def test_strict_filters_only_clear_results(monkeypatch, tmp_path):
+    """Strenge Einstellungen: nur klare Richtung (News) und klare Chancenrate (Konstellationen/Überblick)."""
+    from datetime import datetime, timezone
+    from mi import digest, scoring
+    assert scoring.headline_direction("Nvidia shares plunge after guidance cut")[0] == -1
+    assert scoring.headline_direction("Nvidia CEO speaks at conference")[0] == 0
+    cfg = main.load_cfg()
+    cfg["digest"]["min_chance"] = 0.6
+    strong, qs = _fake_assessment(+1, 6.0, 100.0, 99.0)
+    # ohne gespeicherte Kurshistorie gibt es keine Chancenrate -> keine E-Mail
+    assert digest.build(cfg, {"stories": []}, [("NVDA", "NVIDIA", {"1d": 1}, qs, strong)],
+                        datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)) is None

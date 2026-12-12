@@ -7,7 +7,9 @@ settings:
   # Wie oft die technische Analyse läuft (Minuten). News laufen bei jedem Lauf.
   market_interval_min: 15
   # Mindest-Relevanz für News-E-Mails: KRITISCH | HOCH | MITTEL | NIEDRIG
-  min_news_relevance: MITTEL
+  min_news_relevance: HOCH
+  # Nur Meldungen mit klarer Richtung (positiv/negativ); KRITISCH kommt immer
+  require_clear_direction: true
   # Nur Nachrichten verarbeiten, die höchstens so alt sind (Stunden)
   news_max_age_hours: 6
   # Höchstens so viele E-Mails pro Lauf (Rest folgt im nächsten Lauf)
@@ -15,7 +17,9 @@ settings:
   # Gleicher Markt + gleiche Richtung: frühestens nach X Stunden erneut melden
   opportunity_cooldown_hours: 12
   # Mindest-Punktzahl einer technischen Konstellation für einen Alert
-  opportunity_min_score: 5
+  opportunity_min_score: 7
+  # Konstellation nur melden, wenn die Chancenrate (5 Tage) in Signalrichtung mindestens so hoch ist
+  opportunity_min_chance: 0.6
   # Ab wie vielen Fehlversuchen in Folge eine Datenquelle als ausgefallen gilt
   source_failure_threshold: 6
   # KI-Analyse (nur aktiv, wenn das Secret ANTHROPIC_API_KEY gesetzt ist)
@@ -31,7 +35,7 @@ settings:
 # Feste Zusammenfassungen zur Eröffnung und 30 Min vor Schluss. Zeiten in Ortszeit der Börse
 # (Sommer-/Winterzeit wird automatisch berücksichtigt). Feiertage und verkürzte Tage bitte jährlich prüfen.
 briefings:
-  enabled: true
+  enabled: false   # aus: nur noch klare Ergebnisse statt fester Zusammenfassungen
   max_late_min: 40   # verspätete Läufe: Briefing höchstens so viele Minuten nach Termin nachholen
   events:
     - id: london_open
@@ -72,8 +76,9 @@ digest:
   enabled: true
   interval_min: 15          # Prüfabstand in Minuten (GitHub kann einige Minuten verzögern)
   window: "15:00-21:00"     # Zeitfenster in deutscher Zeit, Mo–Fr (US-Börse: 15:30–22:00)
-  max_items: 5              # höchstens so viele Märkte pro E-Mail
-  min_relevance: 3          # Mindestpunktzahl: Signalstärke + Tagesbewegung + Nähe zu Entscheidungsmarke
+  max_items: 3              # höchstens so viele Märkte pro E-Mail
+  min_relevance: 5          # Mindestpunktzahl: Signalstärke + Tagesbewegung + Nähe zu Entscheidungsmarke
+  min_chance: 0.6           # nur Märkte mit klarer Chancenrate (≥ 60 % in eine Richtung, passend zur Tendenz)
   repeat_hours: 3           # unveränderte Lage frühestens nach so vielen Stunden erneut zeigen
   include_crypto: false     # true = Bitcoin, Ethereum, Solana zusätzlich berücksichtigen
 
@@ -153,6 +158,6 @@ google_news_queries:
 
 # Krypto-Marktbreite: außergewöhnliche Bewegungen in den Top-N nach Marktkapitalisierung (CoinGecko)
 crypto_movers:
-  enabled: true
+  enabled: false   # aus: Coins außerhalb der Liste ohne Analyse/Chancenrate
   top_n: 50
   min_abs_change_24h_pct: 20

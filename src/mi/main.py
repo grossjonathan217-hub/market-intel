@@ -317,7 +317,11 @@ def run_news(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_run
                     update_of = similar[0]["title"]  # offizielle Bestätigung eines Medienberichts
                 else:
                     level = "NIEDRIG"
-        if scoring.level_rank(level) < min_rank:
+        clear = True
+        if s.get("require_clear_direction") and level != "KRITISCH":
+            clear = ((ai or {}).get("impact") in ("Positiv", "Negativ")) if ai else \
+                scoring.headline_direction(it.title)[0] != 0
+        if scoring.level_rank(level) < min_rank or not clear:
             st["seen"][it.uid] = state.now_iso()
             st["seen_titles"][it.title_uid] = state.now_iso()
             continue
@@ -478,6 +482,15 @@ def run_market(cfg: dict, st: dict, sender: emailer.Sender, budget: int, first_r
         log.info("Analyse %-9s Richtung %+d Score %.1f Kategorien %s", sym, a.direction, a.score, a.categories)
         if not analysis.is_alert_worthy(a, s.get("opportunity_min_score", 5)):
             continue
+        mc = s.get("opportunity_min_chance")
+        if mc:
+            cl = chance.load_closes(sym)
+            live = q.price if q and q.market_state in ("geöffnet", "24/7") else None
+            cr = chance.compute(cl, live) if cl is not None else []
+            p5 = next((r.p_up for r in cr if r.horizon == 5), None)
+            if p5 is None or (p5 if a.direction > 0 else 1 - p5) < mc:
+                log.info("Konstellation %s ohne klare Chancenrate (%s) – keine E-Mail", sym, p5)
+                continue
         key = a.summary_key()
         prev = st["opp_cooldown"].get(key)
         if prev and now - state.parse(prev["ts"]) < cooldown and a.score < prev["score"] + 3:
