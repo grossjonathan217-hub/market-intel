@@ -39,6 +39,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Gesprächsmodus eingebaut (blauer Knopf rechts im Chat, Kugel mit „YPA“) – v1.12.
 - [ ] Gesprächsmodus auf dem iPhone testen: Mikrofon erlauben, reden, Pause machen → YPA antwortet mit Stimme.
 - [x] Alle Fenster als ganze Seite mit „Zurück“ (v1.11).
+- [x] Roter Hinweis „Kein Internet“ oben in allen Modulen (v1.14).
+- [ ] „Kein Internet“ auf dem iPhone testen: Flugmodus an → roter Hinweis, Flugmodus aus → verschwindet.
 - [ ] Geteilte Listen – gemeinsam planen.
 - [ ] Monatsbericht (einmal im Monat) – Entwurf später, Einbau erst auf Ansage, ganz zum Schluss.
 - [ ] Premium-App-Symbole – nach dem Monatsbericht.

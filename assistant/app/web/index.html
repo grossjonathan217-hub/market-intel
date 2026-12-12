@@ -34,7 +34,19 @@ a{color:var(--accent);text-decoration:none}
 header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 26px) 20px 10px;background:var(--bg)}
 .setup-link{font-size:13px;color:var(--accent,#0a84ff);text-decoration:none;display:inline-block;margin-top:6px}
 .offline-bar{display:none;margin-top:8px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted);font-size:13px}
-body.offline .offline-bar{display:block}
+body.offline .offline-bar{display:none}
+#offbanner{display:none;position:fixed;left:12px;right:12px;max-width:640px;margin:0 auto;top:calc(env(safe-area-inset-top) + 8px);z-index:90;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:#e5484d;color:#fff;font-size:15px;font-weight:600;line-height:1.25;box-shadow:0 6px 20px rgba(229,72,77,.35);animation:offin .25s ease}
+#offbanner svg{width:22px;height:22px;flex:none}
+#offbanner small{display:block;font-weight:400;font-size:12.5px;opacity:.92;margin-top:2px}
+body.offline #offbanner{display:flex}
+body.offline.updating #offbanner{display:none}
+body.offline:not(.updating) header{padding-top:calc(env(safe-area-inset-top) + 86px)}
+body.offline:not(.updating) .sheet{padding-top:calc(env(safe-area-inset-top) + 74px)}
+body.offline:not(.updating) .talkpage{padding-top:calc(env(safe-area-inset-top) + 74px)}
+body.offline:not(.updating) .usage-bg,body.offline:not(.updating) .donpage{top:calc(env(safe-area-inset-top) + 74px)}
+body.offline:not(.updating) .sheet .bar{top:calc(-1 * env(safe-area-inset-top) - 74px)}
+body.offline #toast{top:calc(env(safe-area-inset-top) + 84px)}
+@keyframes offin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
 .quota{display:flex;align-items:center;gap:8px;margin-top:4px;height:14px;font-size:11px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .quota .qt{white-space:nowrap}
 .quota .qbar{flex:1;height:2px;border-radius:2px;background:color-mix(in srgb,var(--muted) 25%,transparent);overflow:hidden}
@@ -905,6 +917,7 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 </style>
 </head>
 <body>
+<div id="offbanner" role="status" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/><path d="M3 3l18 18"/></svg><div>Kein Internet<small>Neue Sachen werden gesendet, sobald du wieder online bist.</small></div></div>
 <header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="img" aria-label="YPA"><svg viewBox="40 40 620 620" class="logo"><defs><linearGradient id="lg-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="lg-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#4c8ef3"/></radialGradient><radialGradient id="lg-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#3f7cff" stop-opacity="0.6"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/></radialGradient><mask id="lg-cres"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs><circle class="halo" cx="500" cy="195" r="170" fill="url(#lg-halo)"/><rect width="700" height="700" fill="url(#lg-ring)" mask="url(#lg-cres)"/><circle cx="348" cy="350" r="76" fill="url(#lg-dot)"/><g class="star"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#8fb0f0"><path class="tw t1" d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path class="tw t2" d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path class="tw t3" d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g><g fill="#6f8fd6"><circle class="tw t4" cx="222" cy="77" r="7"/><circle class="tw t2" cx="88" cy="343" r="7"/><circle class="tw t3" cx="628" cy="343" r="7"/><circle class="tw t1" cx="527" cy="616" r="7"/></g></svg></span></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
@@ -1070,7 +1083,11 @@ function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show")
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
 let isOffline = false;
-function setOffline(v){ if (v === isOffline) return; isOffline = v; document.body.classList.toggle("offline", v); if (!v) flushOutbox(); }
+let offTimer = null;
+function setOffline(v){ if (v === isOffline) return; isOffline = v; document.body.classList.toggle("offline", v);
+  clearInterval(offTimer); offTimer = null;
+  if (v) offTimer = setInterval(() => { if (navigator.onLine) fetch("/app/api/me", {credentials: "same-origin", cache: "no-store"}).then(r => { if (r.headers.get("X-Offline") !== "1") setOffline(false); }).catch(() => {}); }, 10000);
+  else flushOutbox(); }
 async function api(path, opts={}){
   let r;
   try { r = await fetch(path, {credentials:"same-origin", ...opts}); }
@@ -1128,6 +1145,7 @@ async function flushOutbox(){
 }
 window.addEventListener("online", () => { setOffline(false); flushOutbox(); });
 window.addEventListener("offline", () => setOffline(true));
+if (navigator.onLine === false) setOffline(true);
 
 /* Markdown wie im Telegram-Bot: *fett*, _kursiv_, `code`, [Text](Link), Dateien */
 function md(text){
