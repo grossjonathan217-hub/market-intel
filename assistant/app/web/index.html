@@ -1993,7 +1993,7 @@ function donMain(D){
     <div class="dg">✨ ${esc(D.goal)}</div>
     ${pc !== null ? `<div class="dbar"><i style="width:${pc}%"></i></div>` : ""}
     <div class="dm" style="${pc === null ? "margin-top:8px" : ""}"><span>${pc !== null ? `${pc} % erreicht` : ""}</span><button type="button" class="dsup" onclick="donPage()">${donSupLabel(D)}</button></div>
-    <button type="button" class="dbtn" onclick="donAsk()">☕ Mit einem Kaffee helfen</button>`;
+    <button type="button" class="dbtn" onclick="donAsk()">✨ Teil des Traums werden</button>`;
 }
 async function donCard(){
   const hid = +localStorage.getItem(DON_HIDE) || 0;
