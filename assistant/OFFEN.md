@@ -59,6 +59,10 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] GoFundMe-Ziel: 5.000 € lassen (500 € als Rücklage erklären) oder auf 4.500 € senken; Werbebilder ggf. anpassen.
 - [ ] Danach der Reihe nach: Jugend gründet → Rotary/Lions/Sparkasse → Poster mit QR-Code zur GoFundMe-Seite
       (soll erklären, warum spenden, und stark dazu anregen; kein PayPal).
+- [x] Unterstützungs-Kasten in der App gebaut (blau, auf „Heute“, mit Bestätigung „kein Vertrag, keine Anteile“ und Unterstützer-Seite).
+- [ ] Ziel-Link für den Kasten festlegen (z. B. die GoFundMe-Seite) und im Admin unter „💙 Unterstützung“ eintragen – vorher klären, ob der Anbieter ein Konto unter 18 erlaubt (sonst mit Eltern).
+- [ ] Im Admin Ziel in € und den echten Stand eintragen; eingegangene Unterstützungen dort mit „Eingegangen“ bestätigen.
+- [ ] Mit Eltern beim Steuerberater fragen: Zählen Unterstützungen als Einnahmen? (Keine Spendenquittungen ausstellen.)
 
 ## Optional
 - [ ] GitHub-Repository privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen).

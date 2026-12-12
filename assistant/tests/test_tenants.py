@@ -1135,3 +1135,47 @@ def test_family_plus_has_six_slots_and_price(svc, settings):
     assert f["slots"] == 6 and f["free"] == 5 and f["plan_name"] == "Familie Plus"
     c = head.get("/app/api/pay/config").json()
     assert c["family"]["familie"]["price"] == "40.00" and c["family"]["familie_plus"]["price"] == "50.00"
+
+
+def test_donate_needs_consent_privacy_and_admin_confirmation(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "d@example.org", "Lea")
+    d = g.get("/app/api/donate").json()
+    assert d["enabled"] and not d["ready"] and d["count"] == 0 and d["percent"] is None
+    assert "keine Anteile oder Rechte" in d["consent"] and "17 Jahre" in d["about"]
+    # Ohne Bestätigung geht es nicht weiter
+    r = g.post("/app/api/donate/start", json={"consent": False})
+    assert r.status_code == 400 and "bestätige" in r.json()["detail"]
+    # Noch kein Link: freundlicher Hinweis, nichts gespeichert
+    r = g.post("/app/api/donate/start", json={"consent": True}).json()
+    assert r["url"] is None and "eingerichtet" in r["message"]
+    # Nur der Admin darf einstellen; Link muss https sein
+    assert g.post("/app/api/admin/donate", json={"config": {"url": "https://x.example"}}).status_code == 403
+    assert owner.post("/app/api/admin/donate", json={"config": {"url": "http://x.example"}}).status_code == 400
+    assert owner.post("/app/api/admin/donate", json={"config": {"url": "https://x.example/ypa", "goal_eur": "500",
+                                                                 "raised_eur": "125,50"}}).json()["ok"]
+    assert g.get("/app/api/donate").json()["percent"] == 25
+    # Öffentlich nur mit Namen; privat ist Standard
+    assert g.post("/app/api/donate/start", json={"consent": True, "public": True, "name": " "}).status_code == 400
+    r = g.post("/app/api/donate/start", json={"consent": True, "public": True, "name": "Lea", "greet": "Weiter so!"}).json()
+    assert r["url"] == "https://x.example/ypa"
+    # Erst nach Bestätigung durch den Admin sichtbar
+    assert g.get("/app/api/donate").json()["count"] == 0
+    adm = owner.get("/app/api/admin/donate").json()
+    assert adm["open"] == 1 and owner.get("/app/api/admin").json()["donate_open"] == 1
+    assert "acct" not in adm["items"][0]
+    owner.post("/app/api/admin/donate", json={"id": adm["items"][0]["id"], "status": "ok"})
+    owner.post("/app/api/admin/donate", json={"add": True, "public": False, "name": "Geheim", "greet": "psst"})
+    d = g.get("/app/api/donate").json()
+    assert d["count"] == 2
+    names = sorted((s["name"] or "", s["greet"]) for s in d["supporters"])
+    assert names == [("", ""), ("Lea", "Weiter so!")]  # Privat: weder Name noch Gruß
+    assert "eur" not in str(d["supporters"])  # nie Beträge
+    # Admin kann nur auf privat stellen
+    lea = next(x for x in owner.get("/app/api/admin/donate").json()["items"] if x["name"] == "Lea")
+    owner.post("/app/api/admin/donate", json={"id": lea["id"], "private": True})
+    assert all(s["name"] is None for s in g.get("/app/api/donate").json()["supporters"])
+    # Ausschalten
+    owner.post("/app/api/admin/donate", json={"config": {"enabled": False}})
+    assert not g.get("/app/api/donate").json()["enabled"]
+    assert g.post("/app/api/donate/start", json={"consent": True}).status_code == 400

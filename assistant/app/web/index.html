@@ -534,6 +534,42 @@ body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-grad
 .vmods button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border-radius:12px;background:var(--card2);font-size:14px}
 .vmods button:active{opacity:.7}.vmods .vg{font-size:26px;line-height:1}
 .viewbar~.foot a{color:var(--accent)}
+/* Unterstützung für den Entwickler: blauer Kasten auf „Heute“ und Unterstützer-Seite */
+.xdon{position:relative;margin:14px 0 4px;padding:15px 16px;border-radius:18px;color:#fff;background:linear-gradient(140deg,#0a84ff,#0055d4);box-shadow:0 8px 22px rgba(0,90,220,.33);overflow:hidden}
+.xdon::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.1);pointer-events:none}
+.xdon .dx{position:absolute;right:8px;top:6px;z-index:2;background:none;border:0;color:rgba(255,255,255,.75);font-size:17px;padding:6px;cursor:pointer}
+.xdon .dr{display:flex;gap:11px;align-items:flex-start}.xdon .dh{font-size:30px;line-height:1}
+.xdon .dt{font-weight:700;font-size:16.5px;line-height:1.25;padding-right:16px}.xdon .dp{font-size:13.5px;line-height:1.38;margin-top:5px;opacity:.92}
+.xdon .dg{font-size:13px;font-weight:600;margin-top:11px}
+.xdon .dbar{height:9px;border-radius:5px;margin:8px 0 5px;background:rgba(255,255,255,.28);overflow:hidden}.xdon .dbar i{display:block;height:100%;background:#fff;border-radius:5px}
+.xdon .dm{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;opacity:.95}
+.xdon .dsup{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:12px;padding:4px 10px;font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.xdon .dav{display:inline-flex;margin-right:3px}.xdon .dav i{width:14px;height:14px;border-radius:50%;border:1.5px solid #fff;margin-left:-5px}
+.xdon .dbtn{display:block;width:100%;margin-top:12px;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:600;font-size:15px;background:#fff;color:#0060df;cursor:pointer}
+.xdon .dbtn:disabled{opacity:.5}.xdon .dlink{background:none;border:0;color:#fff;opacity:.85;font:inherit;font-size:14px;margin-top:8px;width:100%;cursor:pointer}
+.xdon .dchk{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.13);border-radius:12px;padding:10px 11px;margin-top:10px;font-size:13.5px;line-height:1.38;cursor:pointer}
+.xdon .dchk input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#fff}
+.xdon .dseg{display:flex;gap:6px;margin-top:6px}.xdon .dseg button{flex:1;border:1.5px solid rgba(255,255,255,.45);background:none;color:#fff;border-radius:11px;padding:8px 4px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.xdon .dseg button.on{background:#fff;color:#0060df;border-color:#fff}
+.xdon .din{width:100%;box-sizing:border-box;border:0;border-radius:10px;padding:9px 11px;margin-top:6px;font:inherit;font-size:15px;color:#000;background:#fff}
+.xdon .dsm{font-size:12.5px;opacity:.85;margin-top:12px}
+.donpage{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:150px}
+.donpage .dhero{background:linear-gradient(140deg,#0a84ff,#0055d4);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 18px;position:relative;overflow:hidden}
+.donpage .dhero::after{content:"";position:absolute;right:-40px;top:-30px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.1);pointer-events:none}
+.donpage .dback{background:none;border:0;color:#fff;font:inherit;font-size:16px;font-weight:600;padding:4px 0;cursor:pointer}
+.donpage h2{margin:8px 0 2px;font-size:24px}.donpage .ds{opacity:.9;font-size:13.5px}
+.donpage .dbar{height:9px;border-radius:5px;margin:12px 0 4px;background:rgba(255,255,255,.28);overflow:hidden}.donpage .dbar i{display:block;height:100%;background:#fff;border-radius:5px}
+.donpage .dm{display:flex;justify-content:space-between;font-size:12.5px;opacity:.9}
+.donpage .dlist{background:var(--card);border-radius:14px;margin:12px 14px}
+.donpage .dit{display:flex;align-items:center;gap:11px;padding:10px 13px;border-bottom:1px solid var(--sep,#e5e5ea)}.donpage .dit:last-child{border:0}
+.donpage .dava{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;flex:none}
+.donpage .dit .grow{flex:1;min-width:0}
+.donpage .dava.p{background:#e5e5ea;color:#8e8e93}
+.donpage .dq{font-size:13px;font-style:italic;opacity:.85}
+.donpage .dfoot{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);box-shadow:0 -6px 16px rgba(0,0,0,.06)}
+.donpage .dhint{text-align:center;color:var(--muted);font-size:12.5px;margin-bottom:8px}
+.donpage .dcta{display:block;width:100%;border:0;border-radius:13px;padding:13px;font:inherit;font-weight:600;font-size:15.5px;background:#007aff;color:#fff;box-shadow:0 4px 12px rgba(0,122,255,.35);cursor:pointer}
+.donpage .dlegal{text-align:center;color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.35}
 </style>
 </head>
 <body>
@@ -980,6 +1016,7 @@ async function renderToday(d, td){
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
+  h += await donCard();
   h += proBar() + premCard(d, td);
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
@@ -1938,6 +1975,107 @@ const premOn = () => isGuest && myPremium && myPremium.active;
 function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
 /* Premium-Design „Smaragd & Gold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
+/* Unterstützung für den Entwickler: Kasten auf „Heute“ (✕ blendet 30 Tage aus) mit Bestätigung im Kasten */
+const DON_HIDE = "ypa-don-hide", DON_COL = ["#ff9f0a","#34c759","#af52de","#ff375f","#5ac8fa","#5856d6","#ffd60a"];
+let donCache = null;
+async function donData(fresh){
+  if (fresh || !donCache || Date.now() - donCache.t > 300000){ try { donCache = {t: Date.now(), d: await api("/app/api/donate")}; } catch(_){ if (!donCache) return null; } }
+  return donCache.d;
+}
+function donSupLabel(D){
+  if (!D.count) return "Sei als Erstes dabei 💙";
+  const dots = D.supporters.slice(0,3).map((s,i) => `<i style="background:${s.name ? DON_COL[i % DON_COL.length] : "#c7c7cc"}"></i>`).join("");
+  return `<span class="dav">${dots}</span>${D.count} ${D.count === 1 ? "Unterstützer" : "Unterstützer"} ›`;
+}
+function donMain(D){
+  const pc = D.percent;
+  return `<div class="dr"><span class="dh">🤍</span><div><div class="dt">Unterstütze den Entwickler bei seinem Traum</div><div class="dp">${esc(D.about)}</div></div></div>
+    <div class="dg">✨ ${esc(D.goal)}</div>
+    ${pc !== null ? `<div class="dbar"><i style="width:${pc}%"></i></div>` : ""}
+    <div class="dm" style="${pc === null ? "margin-top:8px" : ""}"><span>${pc !== null ? `${pc} % erreicht` : ""}</span><button type="button" class="dsup" onclick="donPage()">${donSupLabel(D)}</button></div>
+    <button type="button" class="dbtn" onclick="donAsk()">☕ Mit einem Kaffee helfen</button>`;
+}
+async function donCard(){
+  const hid = +localStorage.getItem(DON_HIDE) || 0;
+  if (hid && Date.now() - hid < 30 * 864e5) return "";
+  const D = await donData(); if (!D || !D.enabled) return "";
+  return `<div class="xdon" id="xdon"><button type="button" class="dx" aria-label="Ausblenden" onclick="donHide()">✕</button><div id="xdon-in">${donMain(D)}</div></div>`;
+}
+window.donHide = () => { localStorage.setItem(DON_HIDE, String(Date.now())); const el = $("#xdon"); if (el) el.remove(); toast("Ausgeblendet – kommt in 30 Tagen wieder"); };
+let donPub = false;
+window.donAsk = async () => {
+  const D = await donData(); const box = $("#xdon-in"); if (!D || !box) return;
+  donPub = false;
+  box.innerHTML = `<div class="dt">Kurz vorher 💙</div><div class="dp">Schön, dass du helfen möchtest! Bitte bestätige noch kurz:</div>
+    <label class="dchk"><input type="checkbox" id="don-ok" onchange="$('#don-go').disabled=!this.checked"><span>${esc(D.consent)}</span></label>
+    <div class="dsm">Auf der Unterstützer-Seite von YPA möchte ich …</div>
+    <div class="dseg"><button type="button" class="on" data-p="0" onclick="donSeg(false)">🔒 Privat bleiben</button><button type="button" data-p="1" onclick="donSeg(true)">💙 Mit Namen zeigen</button></div>
+    <div id="don-pub" class="hidden"><input class="din" id="don-name" maxlength="30" placeholder="Dein Vorname" value="${esc(myName)}"><input class="din" id="don-greet" maxlength="80" placeholder="Kurzer Gruß (freiwillig)"></div>
+    <button type="button" class="dbtn" id="don-go" disabled onclick="donGo()">Weiter zur Unterstützung</button>
+    <button type="button" class="dlink" onclick="donBack()">Zurück</button>`;
+};
+window.donSeg = (p) => { donPub = p; document.querySelectorAll(".xdon .dseg button").forEach(b => b.classList.toggle("on", b.dataset.p === (p ? "1" : "0"))); $("#don-pub").classList.toggle("hidden", !p); };
+window.donBack = async () => { const D = await donData(); const box = $("#xdon-in"); if (D && box) box.innerHTML = donMain(D); };
+window.donGo = async () => {
+  const btn = $("#don-go"); btn.disabled = true;
+  try {
+    const r = await post("/app/api/donate/start", {consent: $("#don-ok").checked, public: donPub,
+      name: donPub ? $("#don-name").value : "", greet: donPub ? $("#don-greet").value : ""});
+    const box = $("#xdon-in");
+    if (r.url){
+      window.open(r.url, "_blank", "noopener");
+      box.innerHTML = `<div class="dt">Danke dir von Herzen! 💙</div><div class="dp">Die Seite zum Unterstützen hat sich geöffnet. Sobald deine Unterstützung angekommen ist, zählt sie zum Ziel${donPub ? " und du erscheinst auf der Unterstützer-Seite" : " – du bleibst dabei privat"}.</div>
+        <button type="button" class="dbtn" onclick="window.open('${esc(r.url)}','_blank','noopener')">Seite nochmal öffnen</button><button type="button" class="dlink" onclick="donBack()">Fertig</button>`;
+    } else box.innerHTML = `<div class="dt">Danke! 💙</div><div class="dp">${esc(r.message)}</div><button type="button" class="dlink" onclick="donBack()">Zurück</button>`;
+  } catch(e){ toast(e.message); btn.disabled = false; }
+};
+window.donPage = async () => {
+  const D = await donData(true); if (!D) return;
+  const pg = document.createElement("div"); pg.className = "donpage"; pg.id = "donpage";
+  const list = D.supporters.length ? D.supporters.map((s,i) => `<div class="dit"><div class="dava${s.name ? "" : " p"}" style="${s.name ? `background:${DON_COL[i % DON_COL.length]}` : ""}">${s.name ? esc(s.name.slice(0,1).toUpperCase()) : "🔒"}</div>
+      <div class="grow"><b>${s.name ? esc(s.name) : "Privat"}</b><div class="${s.greet ? "dq" : "small muted"}">${s.greet ? `„${esc(s.greet)}“` : s.name ? "hat geholfen 💙" : "möchte anonym bleiben"}</div></div><span class="small muted">${s.date ? esc(dateDE(s.date, {day:"numeric", month:"short"})) : ""}</span></div>`).join("")
+    : `<div class="dit"><div class="grow muted" style="text-align:center;padding:14px 0">Hier ist noch Platz – vielleicht bist du die erste Person? 💙</div></div>`;
+  pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()">‹ Zurück</button>
+    <h2>${D.count ? `Danke an ${D.count} Unterstützer` : "Unsere Unterstützer"}</h2><div class="ds">Ihr bringt YPA dem größeren Server näher.</div>
+    ${D.percent !== null ? `<div class="dbar"><i style="width:${D.percent}%"></i></div><div class="dm"><span>${D.percent} % erreicht</span><span>Ziel: größerer Server</span></div>` : ""}</div>
+    <div class="dlist">${list}</div>
+    <div class="dfoot"><div class="dhint">Freiwillig und in jeder Höhe. Danke, dass du da bist!</div>
+    <button type="button" class="dcta" onclick="donFromPage()">✨ Teil des Traums werden</button>
+    <div class="dlegal">Freiwillige Unterstützung ohne Gegenleistung. Sie ist keine Beteiligung an YPA und gibt keine Rechte an der App.</div></div>`;
+  document.body.appendChild(pg);
+};
+window.donFromPage = async () => {
+  const pg = $("#donpage"); if (pg) pg.remove();
+  localStorage.removeItem(DON_HIDE);
+  if (current !== "today") show("today"); else await loadToday();
+  for (let i = 0; i < 30 && !$("#xdon-in"); i++) await new Promise(r => setTimeout(r, 100));
+  scrollTo({top: 0, behavior: "smooth"}); donAsk();
+};
+window.adminDonate = async () => {
+  const a = await api("/app/api/admin/donate"), C = a.config;
+  const rows = a.items.map(x => `<div class="cell ic"><span class="badge b-${x.status === "ok" ? "teal" : x.status === "offen" ? "blue" : "gray"}">${x.public ? "💙" : "🔒"}</span>
+    <div class="grow">${x.public ? esc(x.name) : "Privat"}${x.greet ? `<div class="small">„${esc(x.greet)}“</div>` : ""}<div class="small muted">${esc(dateDE(x.created.slice(0,10)))} · ${esc(a.status[x.status] || x.status)}</div>
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${x.status !== "ok" ? `<button type="button" class="pill" onclick="adminDonSet('${x.id}',{status:'ok'})">✓ Eingegangen</button>` : ""}${x.status === "offen" ? `<button type="button" class="pill" onclick="adminDonSet('${x.id}',{status:'nein'})">Nicht eingegangen</button>` : ""}${x.public ? `<button type="button" class="pill" onclick="adminDonSet('${x.id}',{private:true})">Auf privat</button>` : ""}<button type="button" class="pill" onclick="if(confirm('Eintrag löschen?'))adminDonSet('${x.id}',{delete:true})">Löschen</button></div></div></div>`).join("");
+  sheet("💙 Unterstützung", `<div class="group"><label class="cell ic"><span class="grow">Kasten auf „Heute“ zeigen</span><input type="checkbox" name="enabled" ${C.enabled ? "checked" : ""}></label>
+      <div class="cell"><input class="field2" name="url" placeholder="Link zum Unterstützen (https://…)" value="${esc(C.url)}"></div></div>
+    <p class="foot">Solange kein Link eingetragen ist, sagen wir freundlich, dass es bald losgeht.</p>
+    <div class="sec">Text im Kasten</div><div class="group"><div class="cell"><textarea class="field2" name="about" rows="3">${esc(C.about)}</textarea></div><div class="cell"><textarea class="field2" name="goal" rows="2">${esc(C.goal)}</textarea></div></div>
+    <div class="sec">Ziel (nur echte Zahlen)</div><div class="group"><div class="cell ic"><span class="grow">Ziel in €</span><input class="field2" style="max-width:110px;text-align:right" name="goal_eur" inputmode="decimal" value="${C.goal_eur || ""}" placeholder="0"></div>
+      <div class="cell ic"><span class="grow">Schon zusammen in €</span><input class="field2" style="max-width:110px;text-align:right" name="raised_eur" inputmode="decimal" value="${C.raised_eur || ""}" placeholder="0"></div></div>
+    <p class="foot">Nutzer sehen nur den Balken in Prozent, nie einzelne Beträge. Ohne Ziel wird kein Balken gezeigt.${a.percent !== null ? ` Aktuell: ${a.percent} %.` : ""}</p>
+    <div class="sec">Unterstützer (${a.items.length})</div><div class="group">${rows || `<div class="cell muted small">Noch niemand.</div>`}
+      <button type="button" class="cell ic" onclick="adminDonAdd()"><span class="badge b-blue">＋</span><span class="grow">Von Hand eintragen</span><span class="chev">›</span></button></div>
+    <p class="foot">Erst wenn du „Eingegangen“ tippst, erscheint jemand auf der Unterstützer-Seite (als Name oder „Privat“, wie gewünscht).</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      await post("/app/api/admin/donate", {config: {enabled: f.enabled.checked, url: f.url.value, about: f.about.value, goal: f.goal.value, goal_eur: f.goal_eur.value || 0, raised_eur: f.raised_eur.value || 0}});
+      donCache = null; toast("Gespeichert ✓"); });
+};
+window.adminDonSet = async (id, body) => { try { await post("/app/api/admin/donate", {id, ...body}); donCache = null; document.querySelectorAll(".sheet-bg").forEach(el => el.remove()); adminDonate(); } catch(e){ toast(e.message); } };
+window.adminDonAdd = () => { document.querySelectorAll(".sheet-bg").forEach(el => el.remove());
+  sheet("Unterstützer eintragen", `<div class="group"><label class="cell ic"><span class="grow">Mit Namen zeigen (nur wenn die Person das möchte)</span><input type="checkbox" name="pub"></label>
+    <div class="cell"><input class="field2" name="name" maxlength="30" placeholder="Vorname"></div><div class="cell"><input class="field2" name="greet" maxlength="80" placeholder="Gruß (freiwillig)"></div></div>
+    <p class="foot">Für Unterstützung, die auf anderem Weg kam. Ohne Haken erscheint „Privat“.</p>`,
+    async (bg) => { const f = bg.querySelector("form"); await post("/app/api/admin/donate", {add: true, public: f.pub.checked, name: f.name.value, greet: f.greet.value}); donCache = null; toast("Eingetragen ✓"); setTimeout(adminDonate, 300); }, "Eintragen"); };
 function premCard(d, td){
   if (!premOn()) return "";
   const P = myPremium, hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";
@@ -2255,7 +2393,8 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminProvider()"><span class="badge b-gray">📄</span><div class="grow">Anbieter-Angaben<div class="small muted">${pay.legal_ok ? `Impressum, AGB, Widerruf · ${esc(pay.provider.name)}` : "Fehlen noch – ohne sie ist keine Bezahlung möglich"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminGemini()"><span class="badge b-indigo spark">✨</span><div class="grow">Gemini-Tarif<div class="small muted">${pay.gemini.mode === "kostenpflichtig" ? "Kostenpflichtig – höhere Limits, Abrechnung über Google" : "Kostenlos – Umschalten nach Hinterlegen der Karte bei Google"}</div></div><span class="val">${pay.gemini.mode === "kostenpflichtig" ? "Bezahlt" : "Gratis"}</span><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button>
-    <button class="cell ic" onclick="adminLinks()"><span class="badge b-indigo">🔗</span><div class="grow">Neue Verknüpfungen<div class="small muted">Wünsche von Nutzern – pro Modul freigeben</div></div>${a.links_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.links_new} neu</span>`:""}<span class="chev">›</span></button></div>`;
+    <button class="cell ic" onclick="adminLinks()"><span class="badge b-indigo">🔗</span><div class="grow">Neue Verknüpfungen<div class="small muted">Wünsche von Nutzern – pro Modul freigeben</div></div>${a.links_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.links_new} neu</span>`:""}<span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminDonate()"><span class="badge b-blue">💙</span><div class="grow">Unterstützung<div class="small muted">Kasten auf „Heute“, Ziel und Unterstützer</div></div>${a.donate_open?`<span class="pill" style="background:var(--bad);color:#fff">${a.donate_open} offen</span>`:""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Fehler & Limits</div><div class="group">
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>

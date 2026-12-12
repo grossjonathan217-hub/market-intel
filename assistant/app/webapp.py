@@ -1355,6 +1355,49 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         res["notified"] = await links.notify_ready(root, tenants, key)  # Wünschende bekommen Bescheid
         return res
 
+    # --- Unterstützung für den Entwickler ---
+    @app.get("/app/api/donate")
+    async def donate_view(request: Request):
+        ctx(request)
+        from . import donate
+        return donate.public_view(root)
+
+    @app.post("/app/api/donate/start")
+    async def donate_start(request: Request):
+        _, svc, _ = ctx(request)
+        from . import donate
+        data = await request.json()
+        res = donate.start(root, svc, data.get("consent") is True, bool(data.get("public")),
+                           str(data.get("name") or ""), str(data.get("greet") or ""))
+        if res.get("error"):
+            raise HTTPException(400, res["error"])
+        return res
+
+    @app.get("/app/api/admin/donate")
+    async def admin_donate(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import donate
+        return donate.admin_view(root)
+
+    @app.post("/app/api/admin/donate")
+    async def admin_donate_set(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import donate
+        data = await request.json()
+        if data.get("config"):
+            res = donate.set_config(root, data["config"])
+        elif data.get("add"):
+            res = donate.admin_add(root, str(data.get("name") or ""), str(data.get("greet") or ""),
+                                   bool(data.get("public")))
+        else:
+            res = donate.admin_set(root, str(data.get("id") or ""), data.get("status"), bool(data.get("delete")),
+                                   False if data.get("private") else None)
+        if res.get("error"):
+            raise HTTPException(400, res["error"])
+        return res
+
     @app.get("/app/api/admin/aicost")
     async def admin_aicost(request: Request):
         _, svc, _ = ctx(request)
@@ -1399,6 +1442,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "saver": bool(root.store.get(SAVER_KEY, True)),
                 "free_upgrades": bool(root.store.get(FREE_UPGRADE_KEY, True)),
                 "links_new": __import__("app.links", fromlist=["x"]).admin_list(root)["new"],
+                "donate_open": __import__("app.donate", fromlist=["x"]).admin_view(root)["open"],
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
                                  or [{"n": 0}])[0]["n"],
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
