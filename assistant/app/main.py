@@ -304,6 +304,7 @@ class Assistant:
             return {"reply": "", "queued": True, "buttons": [], "notice": QUEUED_NOTE}
         attachments: list[dict] = []
         label = None
+        heard = None
         if data is not None and voice:
             try:
                 audio, amime = await to_mp3(data, mime or "audio/mp4")
@@ -314,6 +315,7 @@ class Assistant:
             if not spoken:
                 return {"reply": "🎤 Ich habe leider nichts verstanden – sag's nochmal?", "buttons": []}
             text = "🎤 " + spoken
+            heard = spoken
         elif data is not None:
             url = webapp.save_file(svc, data, name or "datei")
             if mime.startswith("image/") or mime == "application/pdf" or mime.startswith(("video/", "audio/")):
@@ -375,7 +377,7 @@ class Assistant:
             self.lock.release()
         if attachments:
             asyncio.create_task(smart.archive_document(svc, attachments[0], text, url))
-        return {"reply": reply, "buttons": buttons, "alarm_sync": alarm_changed}
+        return {"reply": reply, "buttons": buttons, "alarm_sync": alarm_changed, "heard": heard}
 
     async def ask(self, text: str) -> str:
         """Für Siri: Frage beantworten und als vorlesbaren Text zurückgeben (nicht an Telegram schicken)."""

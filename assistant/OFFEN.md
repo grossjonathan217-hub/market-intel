@@ -36,7 +36,9 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Vorlesen auf dem iPhone einmal testen (Einstellungen → Mein Assistent → ▶).
 - [x] Abo- & Fristen-Wächter, Brief → Fristen, „Zeit gespart“, Tagesplan + „Morgen“ auf Heute, Rückwärts planen (v1.10).
 - [ ] „Brief → Fristen“ mit einer echten Rechnung testen (Chat → + → 📌 Brief → Fristen).
-- [ ] Gesprächsmodus (Mikrofon im Chat, YPA antwortet mit Stimme, Kreis pulsiert): Entwurf ansehen, dann einbauen.
+- [x] Gesprächsmodus eingebaut (blauer Knopf rechts im Chat, Kugel mit „YPA“) – v1.12.
+- [ ] Gesprächsmodus auf dem iPhone testen: Mikrofon erlauben, reden, Pause machen → YPA antwortet mit Stimme.
+- [x] Alle Fenster als ganze Seite mit „Zurück“ (v1.11).
 - [ ] Geteilte Listen – gemeinsam planen.
 - [ ] Monatsbericht (einmal im Monat) – Entwurf später, Einbau erst auf Ansage, ganz zum Schluss.
 - [ ] Premium-App-Symbole – nach dem Monatsbericht.

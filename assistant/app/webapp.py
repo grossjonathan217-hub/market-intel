@@ -2370,8 +2370,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         up = form.get("file")
         voice = str(form.get("voice") or "") == "1"
         context = str(form.get("context") or "")[:6000]
-        if svc.guest:
-            context = ""  # Einrichtungshilfe betrifft nur die Dienste des Besitzers
+        if svc.guest and str(form.get("own") or "") != "1":
+            context = ""  # Einrichtungshilfe betrifft nur die Dienste des Besitzers (eigene Hinweise wie Foto/Gespräch sind ok)
         data, mime, name = None, None, None
         if up is not None and hasattr(up, "read"):
             data = await up.read()
