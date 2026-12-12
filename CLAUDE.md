@@ -3,3 +3,4 @@
 - Offene Punkte stehen in `assistant/OFFEN.md`. Fragt der Nutzer „Was ist noch zu tun?“, diese Datei lesen und die Punkte nennen; Erledigtes dort abhaken, Neues ergänzen.
 - Antworten auf Deutsch, einfach und Schritt für Schritt.
 - App-Version steht in `assistant/app/web/sw.js` (`CACHE = "ypa-v1.00"`). Bei jeder Änderung an der App-Oberfläche um 0.01 erhöhen: v1.00 → v1.01 → … → v1.99 → v2.00. Prüf-Befehl für den Server: `grep -o 'ypa-v[0-9.]*' /srv/app/web/sw.js`.
+- Update-Befehl für den Nutzer (Server-Adresse nur im Chat nennen, nie ins Repo): `cd ~/market-intel/assistant && git pull && (nohup sh -c 'sudo docker compose up -d --build && sudo docker image prune -f && sudo docker builder prune -f --keep-storage 1GB' > build.log 2>&1 &)` – löscht nach jedem Update das vorherige Abbild und hält den Bau-Zwischenspeicher unter 1 GB.
