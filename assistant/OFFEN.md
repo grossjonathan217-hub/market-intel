@@ -60,11 +60,14 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Danach der Reihe nach: Jugend gründet → Rotary/Lions/Sparkasse → Poster mit QR-Code zur GoFundMe-Seite
       (soll erklären, warum spenden, und stark dazu anregen; kein PayPal).
 - [x] Unterstützungs-Kasten in der App gebaut (blau, auf „Heute“, mit Bestätigung „kein Vertrag, keine Anteile“ und Unterstützer-Seite).
-- [ ] Ziel-Link für den Kasten festlegen (z. B. die GoFundMe-Seite) und im Admin unter „💙 Unterstützung“ eintragen – vorher klären, ob der Anbieter ein Konto unter 18 erlaubt (sonst mit Eltern).
+- [x] Spenden-Link im Admin unter „💙 Unterstützung“ eingetragen (Buy Me a Coffee) – alle Spenden-Knöpfe der App führen dorthin.
+- [ ] Mit Eltern prüfen, ob Buy Me a Coffee ein Konto unter 18 erlaubt (sonst auf Eltern umstellen, damit die Auszahlung klappt).
+- [x] Plakat DIN A4 mit QR-Codes (Spenden + App-Anmeldung) und Formular „Einverständniserklärung Plakat-Aushang“ erstellt.
+- [ ] Plakate drucken (100 %), QR-Codes auf dem Ausdruck testen, Geschäfte fragen und das Formular unterschreiben lassen (mit Elternteil).
 - [ ] Im Admin Ziel in € und den echten Stand eintragen; eingegangene Unterstützungen dort mit „Eingegangen“ bestätigen.
 - [ ] Mit Eltern beim Steuerberater fragen: Zählen Unterstützungen als Einnahmen? (Keine Spendenquittungen ausstellen.)
 
 ## Optional
 - [ ] GitHub-Repository privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen).
-- [ ] „Unterstützen“-Knopf in der App.
+- [x] „Unterstützen“-Knopf in der App.
 - [ ] Ältere Punkte: PayPal-„#weiter“-Ablauf, Speicher von db-rest prüfen, bezahlte Gemini-Stufe.
