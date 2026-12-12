@@ -2328,6 +2328,8 @@ window.donSeg = (p) => { donPub = p; document.querySelectorAll(".xdon .dseg butt
 window.donBack = async () => { const D = await donData(); const box = $("#xdon-in"); if (D && box) box.innerHTML = donMain(D); };
 window.donGo = async () => {
   const btn = $("#don-go"); btn.disabled = true;
+  /* Fenster sofort beim Tippen öffnen – sonst blockiert Safari es nach dem Warten auf den Server */
+  let win = null; if ($("#don-ok").checked) { try { win = window.open("", "_blank"); } catch(_){} }
   try {
     const body = {consent: $("#don-ok").checked, public: donPub, name: donPub ? $("#don-name").value : "", greet: donPub ? $("#don-greet").value : ""};
     let r; if (donPending){ const x = await fetch("/app/api/donate/pending/start", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
@@ -2335,11 +2337,14 @@ window.donGo = async () => {
     else r = await post("/app/api/donate/start", body);
     const box = $("#xdon-in");
     if (r.url){
-      window.open(r.url, "_blank", "noopener");
-      box.innerHTML = `<div class="dt">Danke dir von Herzen! 💙</div><div class="dp">Die Seite zum Unterstützen hat sich geöffnet. Sobald deine Unterstützung angekommen ist, zählt sie zum Ziel${donPub ? " und du erscheinst auf der Unterstützer-Seite" : " – du bleibst dabei privat"}.</div>
-        <button type="button" class="dbtn" onclick="window.open('${esc(r.url)}','_blank','noopener')">Seite nochmal öffnen</button><button type="button" class="dlink" onclick="donBack()">Fertig</button>`;
-    } else box.innerHTML = `<div class="dt">Danke! 💙</div><div class="dp">${esc(r.message)}</div><button type="button" class="dlink" onclick="donBack()">Zurück</button>`;
-  } catch(e){ toast(e.message); btn.disabled = false; }
+      let opened = false;
+      if (win && !win.closed){ try { win.opener = null; win.location.href = r.url; opened = true; } catch(_){} }
+      if (!opened){ const w2 = window.open(r.url, "_blank", "noopener"); opened = !!w2; }
+      box.innerHTML = `<div class="dt">Danke dir von Herzen! 💙</div><div class="dp">${opened ? "Die Seite zum Unterstützen hat sich geöffnet." : "Tippe unten, um zur Seite zum Unterstützen zu kommen."} Sobald deine Unterstützung angekommen ist, zählt sie zum Ziel${donPub ? " und du erscheinst auf der Unterstützer-Seite" : " – du bleibst dabei privat"}.</div>
+        <a class="dbtn" href="${esc(r.url)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${opened ? "Seite nochmal öffnen" : "Zur Seite zum Unterstützen"}</a><button type="button" class="dlink" onclick="donBack()">Fertig</button>`;
+    } else { if (win) try { win.close(); } catch(_){}
+      box.innerHTML = `<div class="dt">Danke! 💙</div><div class="dp">${esc(r.message)}</div><button type="button" class="dlink" onclick="donBack()">Zurück</button>`; }
+  } catch(e){ if (win) try { win.close(); } catch(_){} toast(e.message); btn.disabled = false; }
 };
 window.donPage = async () => {
   const D = await donData(true); if (!D) return;
