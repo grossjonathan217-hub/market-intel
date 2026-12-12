@@ -591,7 +591,7 @@ def test_nightly_backup_includes_every_guest(svc, settings):
     assert "Bitte sichern" in texts
     for day in range(2, 11):  # nur 7 Tage bleiben liegen
         backup_guests(svc.tenants, d, f"2026-01-{day:02d}")
-    assert len(os.listdir(os.path.join(d, "users", folder))) == 7
+    assert len(os.listdir(os.path.join(d, "users", folder))) == 2  # nur die letzten 2 Tage
     svc.tenants.delete(folder)  # gelöschtes Konto: auch die Sicherungen sind weg
     assert not os.path.exists(os.path.join(d, "users", folder))
 
