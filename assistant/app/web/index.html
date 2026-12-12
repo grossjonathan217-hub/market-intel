@@ -913,6 +913,10 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
         <div class="cell"><input class="field2" id="rg-name" autocomplete="given-name" placeholder="Vorname" maxlength="60"></div>
         <div class="cell"><input class="field2" id="rg-email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse"></div>
         <div class="cell"><input class="field2" id="rg-pw" type="password" autocomplete="new-password" placeholder="Passwort (mind. 8 Zeichen + Zahl)"></div>
+        <div class="cell"><input class="field2" id="rg-pw2" type="password" autocomplete="new-password" placeholder="Passwort wiederholen"></div>
+      </div>
+      <p class="foot" id="rg-pw-hint" style="padding-top:0;margin-top:-4px">Bitte verliere dein Passwort nicht. Zur Not kannst du es später in der App ändern.</p>
+      <div class="group">
         <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Geburtsdatum</span><input class="field2" id="rg-birth" type="date" autocomplete="bday" style="text-align:right"></label>
         <div class="cell" id="rg-invite-cell"><input class="field2" id="rg-invite" autocapitalize="characters" autocomplete="off" placeholder="Einladungscode (optional)"></div>
       </div>
@@ -1261,9 +1265,10 @@ window.pwResetStep = (email) => {
 window.register = async (e) => { e.preventDefault();
   const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
     invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value};
+  if (body.password !== $("#rg-pw2").value){ $("#login-msg").textContent = "Die Passwörter stimmen nicht überein."; $("#rg-pw2").focus(); return; }
   if (!body.birth){ $("#login-msg").textContent = "Bitte gib dein Geburtsdatum ein."; return; }
   if (!body.accept){ $("#login-msg").textContent = "Bitte bestätige die Datenschutzerklärung."; return; }
-  try { const r = await post("/app/api/register", body); $("#rg-pw").value = "";
+  try { const r = await post("/app/api/register", body); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
   catch(err){ $("#login-msg").textContent = err.message; } };
 
