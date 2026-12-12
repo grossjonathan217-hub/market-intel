@@ -331,7 +331,11 @@ def guest_block(svc) -> str:
         if tier(_ROOT, svc) == "premium":
             out += ("\nPremium hat außerdem: Abendcheck & Wochenrückblick (Einstellungen → YPA meldet sich), "
                     "Meine Dokumente, Lernfortschritt, eigener Assistent mit Stimme (Einstellungen → Mein Assistent), "
-                    "„Foto → Aufgaben“ (Plus-Knopf im Chat) und Apple Home mit Zeitplan (schedule_home_action).")
+                    "„Foto → Aufgaben“ (Plus-Knopf im Chat) und Apple Home mit Zeitplan (schedule_home_action). "
+                    "Neu: Abo- und Fristen-Wächter (add_contract, add_deadline – erwähnt der Nutzer ein Abo, einen "
+                    "Vertrag, eine Probezeit, Rechnung oder Frist, biete an, es einzutragen), Tagesplan (plan_my_day) "
+                    "und Rückwärts planen für Ziele mit Datum (plan_backwards). Auf „Heute“ stehen außerdem der Plan "
+                    "für heute, alles für morgen und wie viel Zeit YPA diesen Monat gespart hat.")
     else:
         p = PRO_PLANS.get(usage(svc) or "")
         if p:

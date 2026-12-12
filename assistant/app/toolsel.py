@@ -95,6 +95,13 @@ GROUPS: dict[str, dict] = {
         "kw": r"routine|jeden (tag|morgen|abend|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|"
               r"regelmäßig|hintergrund|beobacht|überwach|melde dich|sag mir bescheid wenn|auftrag",
     },
+    "fristen": {
+        "label": "Premium: Abos, Verträge, Fristen (Kündigung, Rechnung), Tag planen, Rückwärts planen",
+        "tools": ["add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards"],
+        "kw": r"\babo|vertrag|verträge|kündig|probe|testphase|gratis.?monat|frist|rechnung|zahlbar|mahnung|"
+              r"überweis|widerspruch|\bbrief|bescheid|tag (planen|plan)|plan(e)? (mir )?(meinen|den) tag|tagesplan|"
+              r"rückwärts|schritt(e|en)? bis|bis zum|deadline|vorbereit|umzug|bewerbung",
+    },
     "einstellungen": {
         "label": "Einstellungen: Name/Stil, Sprachantworten, Verbesserungen, Status, KI-Modell, Anruf",
         "tools": ["set_persona", "set_voice_replies", "suggest_improvements", "decide_improvement",
@@ -133,7 +140,7 @@ def pick_groups(store, message: str, history: list[dict] | None, attachments: bo
     text = "\n".join(texts)
     picked = {name for name, rx in _KW.items() if rx.search(text)}
     if attachments:
-        picked |= {"recherche", "lernen", "schule"}
+        picked |= {"recherche", "lernen", "schule", "fristen"}
     now = time.time()
     recent = store.get("tool_groups_recent") or {}
     picked |= {g for g, ts in recent.items() if g in GROUPS and now - ts < RECENT_SECONDS}

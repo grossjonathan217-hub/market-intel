@@ -102,6 +102,8 @@ async def reminders_tick(svc: Services, now: datetime) -> None:
         if not stale or repeat == "none":
             prefix = "🔁" if repeat != "none" else "⏰"
             await svc.wa.send(f"{prefix} *Erinnerung:* {r['text']}" + (" _(verspätet)_" if stale else ""))
+            from .planner import log_saved
+            log_saved(svc, "erinnern", 1)
         if repeat == "none":
             svc.store.execute("UPDATE reminders SET active = 0 WHERE id = ?", (r["id"],))
             continue

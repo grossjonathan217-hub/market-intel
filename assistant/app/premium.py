@@ -135,6 +135,11 @@ async def tick(root, svc: Services, now: datetime) -> None:
     """Jede Minute (wie die Pro-Extras): Abendcheck und Wochenrückblick, wenn eingeschaltet."""
     if not has(root, svc):
         return
+    from . import planner
+    try:
+        await planner.tick(svc, now)  # Abo- und Fristen-Wächter (morgens)
+    except Exception:
+        log.exception("Fristen-Wächter fehlgeschlagen")
     from .db import topic_for
     p = proactive(svc)
     day = now.date().isoformat()
@@ -146,6 +151,8 @@ async def tick(root, svc: Services, now: datetime) -> None:
             if text:
                 with topic_for("tagesupdate"):
                     await svc.wa.send(text)
+                from .planner import log_saved
+                log_saved(svc, "erinnern", 3)
     if p["woche"] and now.weekday() == 6 and not svc.store.get(f"week_sent:{day}"):
         at = _week_at(svc, now)
         if at <= now < at + timedelta(hours=3):
@@ -169,6 +176,10 @@ def next_due(root, svc: Services, now: datetime) -> list[datetime]:
         out.append(_evening_at(svc, now))
     if p["woche"] and not svc.store.get(f"week_sent:{_week_at(svc, now).date().isoformat()}"):
         out.append(_week_at(svc, now))
+    from . import planner
+    t = planner.next_due(svc, now)
+    if t is not None:
+        out.append(t)
     return out
 
 

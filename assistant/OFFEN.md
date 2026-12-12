@@ -34,6 +34,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Familien-Abo gebaut: Familie (4 Konten, 40 €) und Familie Plus (6 Konten, 50 €), Einladungslinks für je eine Anmeldung.
 - [ ] AGB mit Familien-Abo vor dem echten Verkauf rechtlich prüfen lassen.
 - [ ] Vorlesen auf dem iPhone einmal testen (Einstellungen → Mein Assistent → ▶).
+- [x] Abo- & Fristen-Wächter, Brief → Fristen, „Zeit gespart“, Tagesplan + „Morgen“ auf Heute, Rückwärts planen (v1.10).
+- [ ] „Brief → Fristen“ mit einer echten Rechnung testen (Chat → + → 📌 Brief → Fristen).
+- [ ] Gesprächsmodus (Mikrofon im Chat, YPA antwortet mit Stimme, Kreis pulsiert): Entwurf ansehen, dann einbauen.
+- [ ] Geteilte Listen – gemeinsam planen.
+- [ ] Monatsbericht (einmal im Monat) – Entwurf später, Einbau erst auf Ansage, ganz zum Schluss.
+- [ ] Premium-App-Symbole – nach dem Monatsbericht.
 
 ## Fehler / Prüfen
 - [ ] Test `test_free_slots` (tests/test_agent.py) schlägt fehl – auch schon vor den letzten Änderungen.

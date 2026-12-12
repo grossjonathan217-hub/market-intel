@@ -310,6 +310,8 @@ def hidden_features(root, svc) -> set:
 
 
 ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen brauchen keine Zugangsdaten
+# Nur mit Premium (Admin hat sie immer): Abo- und Fristen-Wächter, Tagesplan, Rückwärts planen
+PREMIUM_TOOLS = {"add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards"}
 SECRET_FIELDS = {"password"}
 SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "siri": "siri"}  # Kurzbefehl-Schlüssel -> Funktion
 
@@ -334,7 +336,8 @@ def guest_denied(svc: Services) -> set[str]:
         allowed |= FEATURES[k]["tools"]
     for k in pro_extras(_ROOT, svc):
         allowed |= PRO_EXTRAS[k]["tools"]
-    return GUEST_DENY - allowed
+    premium = _ROOT is not None and is_premium(_ROOT, svc)
+    return (GUEST_DENY - allowed) | (set() if premium else PREMIUM_TOOLS)
 
 
 # --- Verschlüsselung der Zugangsdaten --------------------------------------------------------------------

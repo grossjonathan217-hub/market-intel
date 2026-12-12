@@ -141,7 +141,7 @@ TOPICS = {  # automatisch angelegte Chats (Schlüssel -> Name in der App)
     "termine": "📅 Termine", "boerse": "📈 Börse & Finanzen", "beobachtet": "👀 Beobachtet",
     "auftraege": "🧠 Aufträge", "lernen": "📚 Lernen", "konto": "💳 Konto & Abo", "system": "🛠️ System",
     "mitteilungen": "🔔 Mitteilungen", "bildschirm": "📱 Bildschirmzeit", "licht": "💡 Licht",
-    "unterwegs": "🚌 Unterwegs",
+    "unterwegs": "🚌 Unterwegs", "fristen": "📌 Fristen & Abos",
 }
 
 
@@ -152,6 +152,7 @@ _SORT_START: list[tuple[str, tuple[str, ...]]] = [
     ("termine", ("⏰ In ", "🏫", "💬 Und, wie lief", "💪 Wie war", "📅")),
     ("tagesupdate", ("☀️", "🌙")),
     ("planung", ("🗓️",)),
+    ("fristen", ("📌",)),
     ("auftraege", ("✅ *Hintergrundauftrag",)),
     ("beobachtet", ("🔔 *Es ist so weit", "🔔 *Seite hat sich", "💸")),
     ("boerse", ("📈", "📉")),

@@ -271,18 +271,21 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
             cache = svc.store.get(EVENTS_KEY)
             if (not fresh and cache and cache.get("day") == now.date().isoformat()
                     and (now - datetime.fromisoformat(cache["ts"])).total_seconds() < TODAY_TTL["events"]):
-                evs = [{**e, "start": datetime.fromisoformat(e["start"])} for e in cache["events"]]
+                evs = [{**e, "start": datetime.fromisoformat(e["start"]),
+                        "end": datetime.fromisoformat(e["end"]) if e.get("end") else None} for e in cache["events"]]
             else:
                 evs = await svc.calendar.list_events(start, start + timedelta(days=2))
                 svc.store.set(EVENTS_KEY, {"day": now.date().isoformat(), "ts": now.isoformat(), "events": [
                     {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in e.items()
-                     if k in ("summary", "all_day", "start", "location")} for e in evs]})
+                     if k in ("summary", "all_day", "start", "end", "location")} for e in evs]})
             for e in evs:
                 idx = (e["start"].date() - now.date()).days
                 if 0 <= idx < 2:
                     out["days"][idx]["events"].append({
                         "title": e.get("summary", ""), "all_day": e.get("all_day", False),
-                        "time": "" if e.get("all_day") else f"{e['start']:%H:%M}", "location": e.get("location") or ""})
+                        "time": "" if e.get("all_day") else f"{e['start']:%H:%M}", "location": e.get("location") or "",
+                        "end": f"{e['end']:%H:%M}" if (not e.get("all_day") and isinstance(e.get("end"), datetime)
+                                                        and e["end"].date() == e["start"].date()) else ""})
         except Exception:  # noqa: BLE001
             out["events_error"] = True
     todos = svc.store.open_todos()
@@ -299,6 +302,23 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
         out["alarm"] = None
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
+    return out
+
+
+def premium_today(svc: Services, d: dict) -> dict:
+    """Premium auf „Heute“: Plan für heute, alles für morgen, Fristen & Abos, Rückwärts-Pläne, gesparte Zeit.
+    Ohne KI und ohne zusätzliche Abrufe – nur aus den Daten, die „Heute“ ohnehin schon hat."""
+    from . import planner
+    now, todos, out = svc.now(), svc.store.open_todos(), {}
+    for key, fn in (("plan", lambda: planner.build_plan(d["days"][0], todos, now)),
+                    ("morgen", lambda: planner.tomorrow(svc, d["days"][1], todos, now)),
+                    ("fristen", lambda: planner.summary(svc)),
+                    ("plaene", lambda: planner.plans(svc)),
+                    ("gespart", lambda: planner.saved(svc))):
+        try:
+            out[key] = fn()
+        except Exception:  # ein Teil darf „Heute“ nie ganz kaputt machen
+            log.exception("Premium-Heute: %s", key)
     return out
 
 
@@ -1976,6 +1996,53 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"has": premium.has(root, svc), "proactive": premium.proactive(svc),
                 "assistant": premium.assistant_get(svc)}
 
+    @app.get("/app/api/premium/watch")
+    async def premium_watch(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import planner
+        return {**planner.summary(svc), "erledigt": [x for x in planner.items(svc, True) if x["erledigt"]][:20]}
+
+    @app.post("/app/api/premium/watch")
+    async def premium_watch_set(request: Request):
+        """Abo/Vertrag/Frist hinzufügen, abhaken, zurückholen oder löschen."""
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import planner
+        data = await request.json()
+        try:
+            if isinstance(data.get("add"), dict):
+                a = data["add"]
+                planner.add_item(svc, str(a.get("kind") or ""), str(a.get("name") or ""), a.get("end_date"),
+                                 a.get("notice_days"), a.get("cost"), a.get("period") or None, a.get("note"))
+            elif data.get("id"):
+                if data.get("delete"):
+                    planner.delete_item(svc, int(data["id"]))
+                else:
+                    planner.set_done(svc, int(data["id"]), bool(data.get("done", True)))
+            else:
+                raise ValueError("Nichts zu tun.")
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, str(e)) from None
+        return {**planner.summary(svc), "erledigt": [x for x in planner.items(svc, True) if x["erledigt"]][:20]}
+
+    @app.post("/app/api/premium/plans")
+    async def premium_plans_set(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import planner
+        data = await request.json()
+        if data.get("delete"):
+            planner.delete_plan(svc, int(data.get("id") or 0), bool(data.get("with_todos", True)))
+        return {"plaene": planner.plans(svc)}
+
+    @app.get("/app/api/premium/saved")
+    async def premium_saved(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import planner
+        return planner.saved(svc)
+
     @app.post("/app/api/premium/proactive")
     async def premium_proactive(request: Request):
         _, svc, _ = ctx(request)
@@ -2385,6 +2452,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         out = await today_data(svc, bool(fresh))
         if svc.guest:
             out["birthday"] = birthday_greet(root, svc, uid)
+        from . import premium
+        if premium.has(root, svc):
+            out["prem"] = premium_today(svc, out)
         mails = important_mails(svc)
         if mails is not None:
             done = set(svc.store.get(MAIL_DONE_KEY) or [])

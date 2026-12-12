@@ -864,6 +864,11 @@ html:root:not([data-theme=light]):not(.x):not(.y) body.tier-premium .msg:not(.us
 }
 /* Chat-Eingabe ohne doppelten Rand */
 html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not(.y) body.tier-pro #composer input,html:root:not(.x):not(.y) body.tier-premium #composer textarea,html:root:not(.x):not(.y) body.tier-premium #composer input{background:transparent!important;border:0!important;box-shadow:none!important}
+.pbar{height:6px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);overflow:hidden;margin-top:6px}.pbar>i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.psave .big{font-size:20px;font-weight:700;letter-spacing:-.2px}.plan-row .t{width:96px}.plan-row.done .grow{opacity:.55;text-decoration:line-through}
+.plan-tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:1px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.plan-tag.warn{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.wseg{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px}.wseg button{flex:1;min-width:70px;padding:8px 6px;border-radius:10px;border:1px solid var(--sep);background:transparent;color:var(--text);font:inherit;font-size:14px}.wseg button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
@@ -1325,6 +1330,8 @@ async function renderToday(d, td){
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
   h += await donCard();
   h += proBar() + premCard(d, td);
+  const PR = d.prem || null;
+  if (PR) h += premSaved(PR.gespart);
   h += `<div class="sec">Überblick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   td = td || {today:[]};
@@ -1346,6 +1353,7 @@ async function renderToday(d, td){
     if (!M.setup) h += `<p class="foot">Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
   }
   for (const day of d.days){
+    if (PR && day.label === "Morgen"){ h += premPlan(PR.plan) + premTomorrow(PR.morgen); continue; }
     let range = "";
     if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) range = ` · ${esc(act[0].start)}–${esc(act[act.length-1].end)}`; }
     if (isGuest && day.lessons === null && !day.events.length) continue;  // ohne Stundenplan/Kalender nichts anzeigen
@@ -1361,6 +1369,7 @@ async function renderToday(d, td){
   if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
   h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
   if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
+  if (PR) h += premWatch(PR.fristen) + premPlans(PR.plaene);
   h += onbLater;
   el.innerHTML = h;
 }
@@ -1616,14 +1625,16 @@ function attachMenu(){
   bg.innerHTML = `<div class="act-menu"><div class="group">
     <button class="cell ic" data-a="file"><span class="badge b-blue">📎</span><span class="grow">Foto oder Datei</span></button>
     <button class="cell ic" data-a="tasks"><span class="badge b-green">📋</span><div class="grow">Foto → Aufgaben<div class="small muted">Tafel, Zettel, Brief: Termine & To-dos eintragen</div></div>${pill}</button>
+    <button class="cell ic" data-a="letter"><span class="badge b-orange">📌</span><div class="grow">Brief → Fristen<div class="small muted">Rechnung, Vertrag, Bescheid: Fristen erkennen & erinnern</div></div>${pill}</button>
     <button class="cell ic" data-a="doc"><span class="badge b-indigo">📁</span><div class="grow">Als Dokument ablegen<div class="small muted">YPA merkt es sich, ohne Chat</div></div>${pill}</button></div>
     <div class="group"><button class="cell" data-a="x" style="justify-content:center"><b style="color:var(--accent)">Abbrechen</b></button></div></div>`;
   document.body.appendChild(bg);
   bg.onclick = (e) => { const a = e.target.closest("[data-a]"); if (!a && e.target !== bg) return; bg.remove(); if (!a) return;
     const k = a.dataset.a;
     if (k === "file") $("#file").click();
-    else if ((k === "tasks" || k === "doc") && !P) premiumSheet();
+    else if ((k === "tasks" || k === "doc" || k === "letter") && !P) premiumSheet();
     else if (k === "tasks") photoTasks();
+    else if (k === "letter") photoLetter();
     else if (k === "doc") docUploadPick(); };
 }
 window.photoTasks = () => {
@@ -1632,8 +1643,23 @@ window.photoTasks = () => {
     window._oneCtx = "[Foto → Aufgaben – nur für dich, nicht wiederholen] Lies das Foto/PDF genau. Trag ALLE Termine "
       + "(add_calendar_event, falls Kalender verbunden, sonst add_reminder), Hausaufgaben (add_homework) und Aufgaben "
       + "(add_todo) mit Datum und Uhrzeit ein, die darauf stehen. Fehlt ein Datum oder ist etwas unleserlich, frag kurz "
-      + "nach statt zu raten. Antworte am Ende mit einer kurzen Liste: was du eingetragen hast (mit Datum).";
+      + "nach statt zu raten. Ist es ein Brief, eine Rechnung, ein Vertrag oder Bescheid: Zahlungs-, Kündigungs- und "
+      + "Widerspruchsfristen mit add_deadline eintragen, Abos/Verträge mit add_contract. "
+      + "Antworte am Ende mit einer kurzen Liste: was du eingetragen hast (mit Datum).";
     sendChat("📋 Bitte trag ein, was auf dem Foto steht.", f); };
+  inp.click();
+};
+window.photoLetter = () => {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*,application/pdf";
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return;
+    window._oneCtx = "[Brief → Fristen – nur für dich, nicht wiederholen] Lies den Brief/die Rechnung/den Vertrag/"
+      + "Bescheid genau. Finde ALLE Fristen und trag sie ein: Zahlung („zahlbar bis“, Fälligkeit) und Widerspruch/"
+      + "Antrag/Rückmeldung mit add_deadline (Titel mit Absender, Betrag, Aktenzeichen/Verwendungszweck in note). "
+      + "Steht nur „innerhalb von X Tagen/eines Monats“, rechne vom Briefdatum (bzw. Zugang) – sag dazu, dass du "
+      + "gerechnet hast. Verträge und Abos (Laufzeit, Kündigungsfrist, Probezeit, Preis) mit add_contract. Unleserlich "
+      + "oder unklar: kurz nachfragen, nichts erfinden. Antworte am Ende kurz: Absender, worum es geht (1 Satz), "
+      + "eingetragene Fristen mit Datum und ob man jetzt etwas tun muss.";
+    sendChat("📌 Bitte schau, welche Fristen in diesem Brief stehen.", f); };
   inp.click();
 };
 $("#file").onchange = () => { const f = $("#file").files[0]; if (f){ const t=input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t, f); } $("#file").value=""; };
@@ -2406,6 +2432,117 @@ window.adminDonAdd = () => { document.querySelectorAll(".sheet-bg").forEach(el =
     <div class="cell"><input class="field2" name="name" maxlength="30" placeholder="Vorname"></div><div class="cell"><input class="field2" name="greet" maxlength="80" placeholder="Gruß (freiwillig)"></div></div>
     <p class="foot">Für Unterstützung, die auf anderem Weg kam. Ohne Haken erscheint „Privat“.</p>`,
     async (bg) => { const f = bg.querySelector("form"); await post("/app/api/admin/donate", {add: true, public: f.pub.checked, name: f.name.value, greet: f.greet.value}); donCache = null; toast("Eingetragen ✓"); setTimeout(adminDonate, 300); }, "Eintragen"); };
+/* --- Premium auf „Heute“: Zeit gespart, Plan für heute, Morgen, Abos & Fristen, Rückwärts-Pläne --- */
+const tageTxt = (n) => n == null ? "" : n < 0 ? "vorbei" : n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
+const dShort = (iso) => iso ? dateDE(iso, {weekday:"short", day:"numeric", month:"numeric"}) : "";
+function premSaved(G){
+  if (!G) return "";
+  const sub = G.minuten ? "Geschätzt – tippe für die Aufschlüsselung" : "Zählt ab jetzt mit, sobald YPA etwas für dich erledigt";
+  return `<div class="group psave"><button class="cell ic" onclick="savedSheet()"><span class="badge b-teal">⏱️</span><div class="grow"><div class="small muted">Diesen Monat hat YPA dir gespart</div><div class="big">ca. ${esc(G.text)}</div><div class="small muted">${sub}</div></div><span class="chev">›</span></button></div>`;
+}
+window.savedSheet = async () => {
+  let G; try { G = await api("/app/api/premium/saved"); } catch(e){ toast(e.message); return; }
+  const rows = (G.teile || []).map(t => `<div class="cell ic"><span class="badge b-blue">${t.symbol}</span><div class="grow">${esc(t.name)}<div class="small muted">${t.anzahl}×</div></div><span class="val">${t.minuten} Min</span></div>`).join("")
+    || `<div class="cell muted">Noch nichts gezählt – je mehr du YPA nutzt, desto mehr kommt hier zusammen.</div>`;
+  sheet("Zeit gespart", `<div class="group"><div class="cell"><div class="grow"><div class="small muted">Diesen Monat</div><div style="font-size:26px;font-weight:700">ca. ${esc(G.text)}</div></div></div></div>
+    <div class="group">${rows}</div>
+    <p class="foot">Vorsichtig geschätzt: z. B. 1 Minute pro eingetragener Aufgabe oder Erinnerung, 3 Minuten pro Verbindungssuche, 10 Minuten pro Plan, 15 Minuten pro Karteikarten-Stapel. Lieber zu wenig als zu viel.</p>`, async () => {}, "Fertig");
+};
+function premPlan(P){
+  if (!P || P.vorbei || (!P.bloecke.length && !P.spaeter.length)) return "";
+  const icon = {schule:"🏫", termin:"📅", todo:"✅"};
+  let h = `<div class="sec">Dein Plan für heute</div><div class="group">`;
+  h += P.bloecke.map(b => `<div class="cell lesson plan-row"><div class="t">${esc(b.von)}–${esc(b.bis)}</div><div class="grow">${b.hausaufgabe ? "📝" : icon[b.art] || "•"} ${esc(b.titel)}${b.ueberfaellig ? `<span class="plan-tag warn">überfällig</span>` : ""}${b.fest ? `<span class="plan-tag">feste Zeit</span>` : ""}</div></div>`).join("");
+  if (P.spaeter.length) h += `<div class="cell"><div class="grow small muted">Passt heute nicht mehr rein: ${P.spaeter.map(x => esc(x.titel)).join(", ")}</div></div>`;
+  return h + `</div><p class="foot">YPA verteilt deine To-dos in die Lücken zwischen Terminen und Schule – verschiebt sich etwas, plant YPA automatisch neu.</p>`;
+}
+function premTomorrow(M){
+  if (!M) return "";
+  let h = `<div class="sec">Morgen · ${esc(M.wochentag)}</div><div class="group">`;
+  if (!M.eintraege.length) h += `<div class="cell muted">Für morgen ist nichts eingetragen <i data-g="🎉"></i></div>`;
+  else h += M.eintraege.map(e => `<div class="cell lesson"><div class="t">${esc(e.zeit || "")}</div><div class="grow">${e.symbol} ${esc(e.titel)}</div></div>`).join("");
+  return h + `</div>`;
+}
+function watchRow(x, inSheet){
+  const tag = x.handeln_bis ? `${x.art === "frist" ? "Frist" : x.art === "probe" ? "Probe endet" : "Kündigen bis"} ${esc(dShort(x.handeln_bis))} · ${tageTxt(x.tage)}` : "ohne Enddatum";
+  const warn = x.tage != null && x.tage <= 3;
+  const cost = x.kosten != null ? (x.art === "frist" ? euro(x.kosten) : `${euro(x.pro_monat)}/Mon.`) : "";
+  const btns = inSheet ? `<button type="button" class="linkbtn" onclick="watchSet(${x.id},'done')" aria-label="Erledigt">✓</button><button type="button" class="linkbtn" style="color:var(--bad)" onclick="watchSet(${x.id},'delete')" aria-label="Löschen">🗑</button>` : (cost ? `<span class="val">${cost}</span>` : "");
+  return `<div class="cell ic"><span class="badge b-${x.art === "frist" ? "orange" : x.art === "probe" ? "purple" : "blue"}">${x.art === "frist" ? "📌" : x.art === "probe" ? "⏳" : "🔁"}</span><div class="grow">${esc(x.name)}<div class="small ${warn ? "" : "muted"}" ${warn ? `style="color:var(--bad)"` : ""}>${esc(x.art_name)} · ${tag}${inSheet && cost ? ` · ${cost}` : ""}</div></div>${btns}</div>`;
+}
+function premWatch(F){
+  if (!F) return "";
+  let h = `<div class="sec">Abos & Fristen</div><div class="group">`;
+  if (!F.liste.length) h += `<button class="cell ic" onclick="watchAdd()"><span class="badge b-orange">📌</span><div class="grow">Abo, Vertrag oder Frist hinzufügen<div class="small muted">YPA erinnert dich rechtzeitig vor Kündigungsfristen, Probe-Enden und Zahlungen</div></div><span class="chev">›</span></button>`;
+  else {
+    const show_ = F.bald.length ? F.bald : F.liste.slice(0, 3);
+    h += show_.map(x => watchRow(x)).join("");
+    h += `<button class="cell ic" onclick="watchSheet()"><span class="badge b-gray">≡</span><div class="grow">Alle ansehen (${F.liste.length})${F.pro_monat ? `<div class="small muted">Deine Abos kosten zusammen ca. ${euro(F.pro_monat)} im Monat</div>` : ""}</div><span class="chev">›</span></button>`;
+  }
+  return h + `</div><p class="foot">Tipp: Im Chat „+“ → „Brief → Fristen“ – YPA liest Rechnungen und Briefe und trägt die Fristen selbst ein.</p>`;
+}
+window.watchSheet = async () => {
+  let F; try { F = await api("/app/api/premium/watch"); } catch(e){ toast(e.message); return; }
+  sheet("Abos & Fristen", `<div id="ws-body">${watchSheetBody(F)}</div>`, async () => { setTimeout(watchAdd, 50); }, "Neu +");
+};
+function watchSheetBody(F){
+  return `<div class="group">${F.liste.length ? F.liste.map(x => watchRow(x, true)).join("") : `<div class="cell muted">Noch nichts eingetragen.</div>`}</div>
+    ${F.pro_monat ? `<p class="foot">Laufende Kosten: ca. <b>${euro(F.pro_monat)}</b> im Monat (${euro(F.pro_monat * 12)} im Jahr).</p>` : ""}
+    ${F.erledigt && F.erledigt.length ? `<div class="sec">Erledigt</div><div class="group">${F.erledigt.map(x => `<div class="cell ic"><span class="badge b-gray">✓</span><div class="grow muted">${esc(x.name)}</div><button type="button" class="linkbtn" onclick="watchSet(${x.id},'undo')">Zurückholen</button></div>`).join("")}</div>` : ""}`;
+}
+window.watchSet = async (id, what) => {
+  if (what === "delete" && !confirm("Wirklich löschen?")) return;
+  try { const F = await post("/app/api/premium/watch", what === "delete" ? {id, delete: true} : {id, done: what !== "undo"});
+    const b = $("#ws-body"); if (b) b.innerHTML = watchSheetBody(F);
+    toast(what === "delete" ? "Gelöscht" : what === "undo" ? "Zurückgeholt" : "Erledigt ✓"); loadToday(); } catch(e){ toast(e.message); }
+};
+let _wKind = "abo";
+window.watchKind = (k) => { _wKind = k; document.querySelectorAll(".wseg button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  const f = document.querySelector(".sheet"); if (!f) return;
+  f.querySelector("[data-w=notice]").classList.toggle("hidden", k !== "vertrag");
+  f.querySelector("[data-w=period]").classList.toggle("hidden", k === "frist");
+  f.querySelector("[name=end_date]").previousElementSibling.textContent = {abo:"Endet am (optional)", probe:"Probe endet am", vertrag:"Vertrag endet / verlängert sich am", frist:"Frist bis"}[k];
+  f.querySelector("[name=cost]").placeholder = k === "frist" ? "Betrag in € (optional)" : "Kosten in € (optional)"; };
+window.watchAdd = () => { _wKind = "abo";
+  sheet("Neu", `<div class="group"><div class="wseg">${[["abo","Abo"],["probe","Probe"],["vertrag","Vertrag"],["frist","Frist"]].map(([k,n]) => `<button type="button" data-k="${k}" class="${k === "abo" ? "on" : ""}" onclick="watchKind('${k}')">${n}</button>`).join("")}</div>
+    <div class="cell"><input class="field2" name="name" placeholder="Name, z. B. Streaming, Handyvertrag, Rechnung" maxlength="80" autocomplete="off"></div>
+    <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Endet am (optional)</span><input class="field2" name="end_date" type="date" style="text-align:right"></label>
+    <div class="cell hidden" data-w="notice"><input class="field2" name="notice_days" type="number" inputmode="numeric" min="0" max="366" placeholder="Kündigungsfrist in Tagen (z. B. 30)"></div>
+    <div class="cell"><input class="field2" name="cost" inputmode="decimal" placeholder="Kosten in € (optional)"></div>
+    <div class="cell" data-w="period"><select class="field2" name="period"><option value="monat">pro Monat</option><option value="quartal">pro Quartal</option><option value="halbjahr">pro Halbjahr</option><option value="jahr">pro Jahr</option></select></div></div>
+    <p class="foot">YPA erinnert dich rechtzeitig: bei Probe-Abos 3 Tage und 1 Tag vorher, bei Verträgen 14 und 3 Tage vor der Kündigungsfrist, bei Fristen 3 Tage vorher und am letzten Tag.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      await post("/app/api/premium/watch", {add: {kind: _wKind, name: f.name.value, end_date: f.end_date.value || null,
+        notice_days: _wKind === "vertrag" ? f.notice_days.value : null, cost: f.cost.value || null, period: _wKind === "frist" ? null : f.period.value}});
+      toast("Gespeichert ✓"); loadToday(); }, "Sichern");
+};
+function premPlans(L){
+  if (!L) return "";
+  let h = `<div class="sec">Deine Ziele</div><div class="group">`;
+  h += L.map(p => { const pct = Math.round(p.fertig / p.gesamt * 100);
+    return `<button class="cell ic" onclick="planSheet(${p.id})"><span class="badge b-indigo">🎯</span><div class="grow">${esc(p.titel)}<div class="small muted">bis ${esc(dShort(p.bis))} · ${tageTxt(p.tage)}${p.naechster ? ` · Nächster Schritt: ${esc(p.naechster.text)}` : " · alles erledigt 🎉"}</div><div class="pbar"><i style="width:${pct}%"></i></div></div><span class="val">${p.fertig}/${p.gesamt}</span></button>`; }).join("");
+  h += `<button class="cell ic" onclick="backPlan()"><span class="badge b-blue">＋</span><div class="grow">Ziel rückwärts planen<div class="small muted">Prüfung, Abgabe, Umzug … YPA zerlegt es in Schritte bis dahin</div></div><span class="chev">›</span></button>`;
+  return h + `</div>`;
+}
+window.backPlan = () => {
+  sheet("Rückwärts planen", `<div class="group"><div class="cell"><input class="field2" name="goal" placeholder="Ziel, z. B. Mathe-Prüfung, Umzug, Bewerbung" maxlength="80" autocomplete="off"></div>
+    <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Bis wann?</span><input class="field2" name="date" type="date" style="text-align:right"></label></div>
+    <p class="foot">YPA überlegt sich sinnvolle Schritte, verteilt sie bis zum Datum und erinnert dich an jedem Tag daran.</p>`,
+    async (bg) => { const f = bg.querySelector("form"), g = f.goal.value.trim(), d = f.date.value;
+      if (!g || !d) throw new Error("Bitte Ziel und Datum angeben.");
+      quick(`🎯 Plane rückwärts: ${g} bis ${dateDE(d, {day:"numeric", month:"long", year:"numeric"})}. Zerleg es in sinnvolle Schritte bis dahin.`); }, "Planen");
+};
+window.planSheet = async (id) => {
+  let D; try { D = await api("/app/api/today"); } catch(e){ toast(e.message); return; }
+  const p = ((D.prem || {}).plaene || []).find(x => x.id === id); if (!p) return;
+  sheet(esc(p.titel), `<div class="group">${p.schritte.map(s => `<div class="cell lesson plan-row ${s.erledigt ? "done" : ""}"><div class="t">${esc(dShort(s.datum))}</div><div class="grow">${s.erledigt ? "✓" : "○"} ${esc(s.text)}</div></div>`).join("")}</div>
+    <p class="foot">Jeder Schritt ist ein To-do an seinem Tag – abhaken geht unter „To-dos“.</p>
+    <button type="button" class="linkbtn" style="display:block;margin:6px auto 0;color:var(--bad)" onclick="planDelete(${p.id})">Ziel und offene Schritte löschen</button>`, async () => {}, "Fertig");
+};
+window.planDelete = async (id) => {
+  if (!confirm("Ziel und alle offenen Schritte löschen?")) return;
+  try { await post("/app/api/premium/plans", {id, delete: true}); document.querySelector(".sheet-bg")?.remove(); toast("Gelöscht"); loadToday(); } catch(e){ toast(e.message); }
+};
 function premCard(d, td){
   if (!premOn()) return "";
   const P = myPremium, hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";
@@ -2428,7 +2565,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",

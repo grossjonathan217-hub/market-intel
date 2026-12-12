@@ -424,6 +424,42 @@ DECLARATIONS = [
      "parameters": _obj({"name": S, "purpose": {**S, "description": "Wofür, in einem Satz"}}, ["name"])},
     {"name": "auto_learn", "description": "Selbstständiges Dazulernen aus unseren Chats an/aus (lernt jede Nacht "
      "neue dauerhafte Fakten über mich).", "parameters": _obj({"on": B}, ["on"])},
+    # --- Premium: Abo- und Fristen-Wächter, Tagesplan, Rückwärts planen ---
+    {"name": "add_contract", "description": "Abo, Probe-Abo oder Vertrag im Abo- und Fristen-Wächter speichern. YPA "
+     "erinnert rechtzeitig vor dem Ende der Probezeit bzw. vor Ablauf der Kündigungsfrist. Fehlende Angaben "
+     "(Enddatum, Kündigungsfrist, Kosten) kurz erfragen, aber nicht erfinden.",
+     "parameters": _obj({"name": {**S, "description": "z. B. 'Netflix', 'Handyvertrag', 'Fitnessstudio'"},
+                         "kind": {**S, "enum": ["abo", "probe", "vertrag"],
+                                  "description": "probe = kostenloser Test, der danach kostet"},
+                         "end_date": {**S, "description": "YYYY-MM-DD: Ende der Probe bzw. Vertragsende/nächste "
+                                                          "Verlängerung (leer bei monatlich kündbaren Abos)"},
+                         "notice_days": {**I, "description": "Kündigungsfrist in Tagen (1 Monat = 30, 3 Monate = 90)"},
+                         "cost": {**N, "description": "Betrag in Euro je Zeitraum"},
+                         "period": {**S, "enum": ["monat", "quartal", "halbjahr", "jahr"]},
+                         "note": S}, ["name", "kind"])},
+    {"name": "add_deadline", "description": "Frist speichern (Rechnung zahlbar bis, Widerspruch bis, Antrag/Abgabe "
+     "bis …). YPA erinnert 3 Tage vorher und am letzten Tag.",
+     "parameters": _obj({"title": {**S, "description": "z. B. 'Rechnung Stadtwerke' oder 'Widerspruch Bescheid'"},
+                         "due_date": {**S, "description": "YYYY-MM-DD, letzter Tag der Frist"},
+                         "amount": {**N, "description": "Betrag in Euro, falls es eine Zahlung ist"},
+                         "note": {**S, "description": "z. B. Absender, Aktenzeichen, Verwendungszweck"}},
+                        ["title", "due_date"])},
+    {"name": "list_contracts", "description": "Meine Abos, Verträge und Fristen (mit Kündigungsterminen und Kosten "
+     "pro Monat) auflisten."},
+    {"name": "close_contract", "description": "Abo/Vertrag/Frist als erledigt markieren (gekündigt, bezahlt) oder "
+     "ganz löschen.", "parameters": _obj({"ref": {**S, "description": "ID oder Name"}, "delete": B}, ["ref"])},
+    {"name": "plan_my_day", "description": "Meinen Tag planen: verteilt die offenen To-dos und Hausaufgaben in die "
+     "freien Zeiten zwischen Terminen und Schule (steht auch auf „Heute“)."},
+    {"name": "plan_backwards", "description": "Rückwärts planen: ein Ziel mit Datum (Prüfung, Abgabe, Umzug, "
+     "Bewerbung, Reise …) in kleine Schritte bis dahin zerlegen. Denk dir sinnvolle, konkrete Schritte aus "
+     "(meist 4–10, gleichmäßig verteilt, der letzte kurz vor dem Ziel, nicht in der Vergangenheit) und übergib "
+     "sie mit Datum. Jeder Schritt wird ein To-do mit Erinnerung an seinem Tag.",
+     "parameters": _obj({"title": {**S, "description": "das Ziel, z. B. 'Mathe-Prüfung' oder 'Umzug'"},
+                         "deadline": {**S, "description": "YYYY-MM-DD"},
+                         "steps": {"type": "array", "items": _obj({"text": S, "date": {**S, "description":
+                                                                                         "YYYY-MM-DD"}},
+                                                                  ["text", "date"])}},
+                        ["title", "deadline", "steps"])},
 ]
 
 
@@ -557,6 +593,11 @@ class ToolRunner:
         if getattr(self.svc, "guest", False):
             from .tenants import guest_denied
             if name in guest_denied(self.svc):
+                from .tenants import PREMIUM_TOOLS
+                if name in PREMIUM_TOOLS:
+                    return {"error": "Das ist eine Premium-Funktion (Abo- und Fristen-Wächter, Tagesplan, Rückwärts "
+                                     "planen). Sag freundlich, dass es sie mit Premium gibt – in der App auf „Heute“ "
+                                     "oder in den Einstellungen."}
                 return {"error": "Diese Funktion ist in diesem Konto (noch) nicht freigeschaltet. Freischalten geht "
                                  "in der App unter „Einrichtung“ → „Funktionen freischalten“."}
         if fn is None:
@@ -565,6 +606,8 @@ class ToolRunner:
             res = await fn(**_known_args(fn, args or {}))
             if isinstance(res, dict) and res.get("sources"):
                 self._log_sources(name, args or {}, res["sources"])
+            from .planner import log_tool
+            log_tool(self.svc, name, res)  # „YPA hat dir X Minuten gespart“ (Premium-Anzeige)
             return res
         except AskUser as e:  # unklare Eingabe: kein Programmfehler, die KI fragt nach
             return {"error": str(e), "rueckfrage": True}
@@ -1401,6 +1444,56 @@ class ToolRunner:
 
     async def t_draft_email(self, to: str, subject: str, body: str) -> dict:
         return agent.draft_email(self.svc, to, subject, body)
+
+    # --- Premium: Abo- und Fristen-Wächter, Tagesplan, Rückwärts planen ---------
+    async def t_add_contract(self, name: str, kind: str, end_date: str | None = None, notice_days: int | None = None,
+                             cost: float | None = None, period: str | None = None, note: str | None = None) -> dict:
+        from . import planner
+        try:
+            v = planner.add_item(self.svc, kind, name, end_date, notice_days, cost, period or ("monat" if cost else None),
+                                 note)
+        except ValueError as e:
+            raise AskUser(str(e)) from None
+        return {"ok": True, "gespeichert": v, "hinweis": "Erinnerung kommt automatisch rechtzeitig vorher."
+                if v["handeln_bis"] else "Ohne Enddatum: steht in der Übersicht, aber ohne Kündigungs-Erinnerung."}
+
+    async def t_add_deadline(self, title: str, due_date: str, amount: float | None = None,
+                             note: str | None = None) -> dict:
+        from . import planner
+        try:
+            v = planner.add_item(self.svc, "frist", title, due_date, 0, amount, None, note)
+        except ValueError as e:
+            raise AskUser(str(e)) from None
+        return {"ok": True, "gespeichert": v, "erinnerung": "3 Tage vorher und am letzten Tag"}
+
+    async def t_list_contracts(self) -> dict:
+        from . import planner
+        s = planner.summary(self.svc)
+        return {"eintraege": s["liste"], "kosten_pro_monat_euro": s["pro_monat"]}
+
+    async def t_close_contract(self, ref: str, delete: bool = False) -> dict:
+        from . import planner
+        it = planner.find_item(self.svc, ref)
+        if not it:
+            raise AskUser(f"Ich finde „{ref}“ nicht in deinen Abos und Fristen.")
+        ok = planner.delete_item(self.svc, it["id"]) if delete else planner.set_done(self.svc, it["id"])
+        return {"ok": ok, "name": it["name"], "aktion": "gelöscht" if delete else "als erledigt markiert"}
+
+    async def t_plan_my_day(self) -> dict:
+        from . import planner
+        from .webapp import today_data
+        now = self.svc.now()
+        d = await today_data(self.svc)
+        plan = planner.build_plan(d["days"][0], self.svc.store.open_todos(), now)
+        return {"plan": planner.plan_text(plan), "bloecke": plan["bloecke"],
+                "passt_nicht_mehr": plan["spaeter"]}
+
+    async def t_plan_backwards(self, title: str, deadline: str, steps: list | None = None) -> dict:
+        from . import planner
+        try:
+            return planner.plan_backwards(self.svc, title, deadline, steps or [])
+        except ValueError as e:
+            raise AskUser(str(e)) from None
 
     async def t_auto_learn(self, on: bool) -> dict:
         self.svc.store.set("auto_learn", bool(on))

@@ -1200,3 +1200,118 @@ def test_donate_on_waiting_screen(svc, settings):
     # Ohne Anmeldung oder mit freigeschaltetem Konto: nicht über die Warte-Adresse
     assert TestClient(owner.app, base_url="https://testserver").get("/app/api/donate/pending").status_code == 401
     assert owner.get("/app/api/donate/pending").status_code == 401
+
+
+# --- Premium: Abo- und Fristen-Wächter, Tagesplan, Morgen, Rückwärts planen, gesparte Zeit ------------------
+async def test_watch_items_remind_once_per_stage(svc, berlin, monkeypatch):
+    from app import planner
+    now = berlin(2026, 12, 12, 9, 30)
+    monkeypatch.setattr(svc, "now", lambda: now)
+    planner.add_item(svc, "probe", "Streaming", "2026-12-15", cost="9,99", period="monat")
+    planner.add_item(svc, "vertrag", "Handy", "2027-03-31", notice_days=90, cost=20, period="monat")
+    planner.add_item(svc, "frist", "Rechnung Strom", "2026-12-14", cost=48.5)
+    planner.add_item(svc, "abo", "Musik", cost=10.99, period="monat")
+    s = planner.summary(svc)
+    assert s["pro_monat"] == round(9.99 + 20 + 10.99, 2)       # Fristen zählen nicht als Kosten
+    hand = next(x for x in s["liste"] if x["name"] == "Handy")
+    assert hand["handeln_bis"] == "2026-12-31"                  # 31.03. minus 90 Tage
+    sent = []
+
+    async def send(text, *a, **kw):
+        sent.append(text)
+        return True
+    monkeypatch.setattr(svc.wa, "send", send)
+    await planner.tick(svc, now)
+    assert len(sent) == 1 and "Streaming" in sent[0] and "Rechnung Strom" in sent[0] and "Handy" not in sent[0]
+    await planner.tick(svc, now)                                # am selben Tag nicht nochmal
+    assert len(sent) == 1
+    now = berlin(2026, 12, 13, 9, 30)                           # nächster Tag: nur neue Stufen
+    await planner.tick(svc, now)
+    assert len(sent) == 1                                       # Streaming 2 Tage vorher: Stufe p3 schon gemeldet
+    now = berlin(2026, 12, 14, 10, 0)
+    await planner.tick(svc, now)
+    assert len(sent) == 2 and "Streaming" in sent[1] and "Rechnung Strom" in sent[1] and "heute" in sent[1]
+    # Abgelaufen: Probe/Frist erledigt, Vertrag verlängert sich
+    planner.add_item(svc, "vertrag", "Studio", "2026-12-01", notice_days=30, period="jahr")
+    planner.roll_over(svc, berlin(2026, 12, 20).date())
+    names = {x["name"]: x for x in planner.items(svc)}
+    assert names["Studio"]["ende"] == "2027-12-01" and "Streaming" not in names
+
+
+def test_watch_item_validation(svc):
+    import pytest
+    from app import planner
+    with pytest.raises(ValueError):
+        planner.add_item(svc, "probe", "X")                     # Probe ohne Datum
+    with pytest.raises(ValueError):
+        planner.add_item(svc, "quatsch", "X", "2027-01-01")
+    with pytest.raises(ValueError):
+        planner.add_item(svc, "frist", "X", "31.02.2027")
+    v = planner.add_item(svc, "frist", "Widerspruch", "15.01.2027")
+    assert v["ende"] == "2027-01-15"
+
+
+def test_day_plan_fills_gaps(svc, berlin):
+    from app import planner
+    now = berlin(2026, 12, 14, 7, 0)
+    day = {"lessons": [{"start": "08:00", "end": "13:15"}],
+           "events": [{"title": "Training", "time": "17:00", "end": "18:30", "all_day": False}]}
+    todos = [{"id": 1, "text": "Mathe lernen", "due": "2026-12-14", "kind": None},
+             {"id": 2, "text": "📝 Deutsch Aufsatz", "due": "2026-12-15", "kind": "hausaufgabe"},
+             {"id": 3, "text": "Oma anrufen", "due": "2026-12-14", "due_time": "19:00", "kind": None},
+             {"id": 4, "text": "Später", "due": "2026-12-20", "kind": None}]
+    p = planner.build_plan(day, todos, now)
+    arts = [(b["von"], b["titel"]) for b in p["bloecke"]]
+    assert ("08:00", "Schule") in arts and ("17:00", "Training") in arts and ("19:00", "Oma anrufen") in arts
+    hw = next(b for b in p["bloecke"] if b["titel"] == "Deutsch Aufsatz")
+    assert hw["von"] >= "13:25"                                 # nach der Schule + Puffer
+    assert all(b["titel"] != "Später" for b in p["bloecke"])
+    for a, b in zip(p["bloecke"], p["bloecke"][1:]):
+        assert a["bis"] <= b["von"], (a, b)                     # nichts überlappt
+
+
+async def test_backward_plan_and_tomorrow(svc, berlin, monkeypatch):
+    from app import planner
+    from app.tools import AskUser, ToolRunner
+    now = berlin(2026, 12, 12, 10, 0)
+    monkeypatch.setattr(svc, "now", lambda: now)
+    r = ToolRunner(svc)
+    res = await r.run("plan_backwards", {"title": "Mathe-Prüfung", "deadline": "2026-12-20", "steps": [
+        {"text": "Themen sammeln", "date": "2026-12-13"}, {"text": "Probeklausur", "date": "2026-12-18"},
+        {"text": "Alte Sache", "date": "2026-11-01"}]})
+    assert res["ok"] and res["schritte"][0]["datum"] == "2026-12-12"   # Vergangenheit -> heute
+    p = planner.plans(svc)
+    assert p[0]["gesamt"] == 3 and p[0]["naechster"]["text"] == "Alte Sache"
+    t = planner.tomorrow(svc, {"lessons": [], "events": [{"title": "Zahnarzt", "time": "10:00"}]},
+                         svc.store.open_todos(), now)
+    titles = [e["titel"] for e in t["eintraege"]]
+    assert "Zahnarzt" in titles and any("Themen sammeln" in x for x in titles) and t["wochentag"] == "Sonntag"
+    bad = await r.run("plan_backwards", {"title": "X", "deadline": "2020-01-01", "steps": []})
+    assert bad.get("rueckfrage")
+    assert planner.saved(svc)["minuten"] >= 10                  # Rückwärts planen zählt als gesparte Zeit
+    assert planner.delete_plan(svc, p[0]["id"]) and not planner.plans(svc)
+    assert AskUser
+
+
+def test_premium_tools_only_for_premium(svc, settings):
+    from app.tenants import PREMIUM_TOOLS, guest_denied
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "p@example.org", "Pia")
+    g.post("/app/api/usage", json={"usage": "privat"})
+    uid = owner.get("/app/api/admin").json()["users"][0]["id"]
+    gsvc, _ = svc.tenants.get(uid)
+    assert PREMIUM_TOOLS <= guest_denied(gsvc)
+    assert g.get("/app/api/premium/watch").status_code == 403
+    assert "prem" not in g.get("/app/api/today").json()
+    g.post("/app/api/premium/request")
+    owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})
+    assert not (PREMIUM_TOOLS & guest_denied(gsvc))
+    r = g.post("/app/api/premium/watch", json={"add": {"kind": "frist", "name": "Steuer", "end_date": "2099-05-31"}})
+    assert r.status_code == 200 and r.json()["liste"][0]["name"] == "Steuer"
+    assert g.post("/app/api/premium/watch", json={"add": {"kind": "probe", "name": "X"}}).status_code == 400
+    iid = r.json()["liste"][0]["id"]
+    assert g.post("/app/api/premium/watch", json={"id": iid, "done": True}).json()["liste"] == []
+    d = g.get("/app/api/today").json()
+    assert {"plan", "morgen", "fristen", "plaene", "gespart"} <= set(d["prem"])
+    # Owner (Admin) hat es immer
+    assert "prem" in owner.get("/app/api/today").json()

@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import (agent, alarm, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
+from . import (agent, alarm, planner, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
                voice)
 from .integrations import news
 from .integrations.icloud_calendar import format_event
@@ -402,7 +402,8 @@ async def minute_tick(svc: Services) -> None:
                           ("Licht", lights.tick, "licht"), ("Morgenbrief zur Weckzeit", morning_at_alarm, "tagesupdate"),
                           ("Rückfragen", smart.followup_tick, "mitteilungen"),
                           ("KI-Routinen", agent.routines_tick, "mitteilungen"),
-                          ("Bildschirmzeit", screentime.tick, "bildschirm")):
+                          ("Bildschirmzeit", screentime.tick, "bildschirm"),
+                          ("Fristen & Abos", planner.tick, "fristen")):
         try:
             with topic_for(key):
                 await fn(svc, now)
