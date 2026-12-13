@@ -143,6 +143,17 @@ class CalendarAuthError(RuntimeError):
     """iCloud lehnt die Anmeldung ab (falsches/abgelaufenes App-Passwort) – kein Programmfehler."""
 
 
+class CalendarOfflineError(RuntimeError):
+    """iCloud ist gerade nicht erreichbar (Netz/TLS-Abbruch) – kein Programmfehler, später erneut versuchen."""
+
+
+_NET_ERRORS = {"ConnectionError", "SSLError", "Timeout", "ConnectTimeout", "ReadTimeout", "ProtocolError", "MaxRetryError"}
+
+
+def _is_network_error(e: Exception) -> bool:
+    return isinstance(e, OSError) or any(k.__name__ in _NET_ERRORS for k in type(e).__mro__)
+
+
 def _is_auth_error(e: Exception) -> bool:
     return type(e).__name__ == "AuthorizationError" or "Unauthorized" in str(e)
 
@@ -166,11 +177,14 @@ class ICloudCalendar:
                 cals = self._client.principal().calendars()
                 break
             except Exception as e:
-                if not _is_auth_error(e):
+                auth, net = _is_auth_error(e), _is_network_error(e)
+                if not (auth or net):
                     raise
-                self._client = None
+                self._client = None  # frische Verbindung (z. B. nach abgebrochener HTTP/3-Verbindung)
                 if attempt == 2:
-                    raise CalendarAuthError("iCloud lehnt die Anmeldung ab – bitte das App-Passwort prüfen.") from None
+                    if auth:
+                        raise CalendarAuthError("iCloud lehnt die Anmeldung ab – bitte das App-Passwort prüfen.") from None
+                    raise CalendarOfflineError(f"iCloud gerade nicht erreichbar: {type(e).__name__}") from None
         # Erinnerungslisten (VTODO) ausfiltern, nur Terminkalender
         result = []
         for c in cals:

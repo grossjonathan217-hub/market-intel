@@ -520,3 +520,34 @@ def test_prompt_requires_checking_corrections(svc):
     from app.llm import system_prompt
     p = system_prompt(svc.now())
     assert "web_search" in p and "NICHT einfach" in p
+
+
+def test_icloud_network_error_retries_then_offline(settings, monkeypatch):
+    # Behebt #4: kurzer TLS/HTTP3-Abbruch bei iCloud -> neu verbinden, sonst ruhig „offline“ statt Fehlermeldung
+    import sys
+    import types
+    from app.integrations.icloud_calendar import CalendarOfflineError, ICloudCalendar
+
+    class SSLError(ConnectionError):
+        pass
+
+    calls = {"n": 0, "fail": 1}
+
+    class Client:
+        def __init__(self, **kw):
+            pass
+
+        def principal(self):
+            calls["n"] += 1
+            if calls["n"] <= calls["fail"]:
+                raise SSLError("HTTP/3 connection terminated")
+            return types.SimpleNamespace(calendars=lambda: [])
+
+    monkeypatch.setitem(sys.modules, "caldav", types.SimpleNamespace(DAVClient=Client))
+    cal = ICloudCalendar("u", "p", "", settings.tz)
+    assert cal._calendars() == [] and calls["n"] == 2   # zweiter Versuch klappt
+    calls.update(n=0, fail=5)
+    cal._client = None
+    import pytest
+    with pytest.raises(CalendarOfflineError):
+        cal._calendars()
