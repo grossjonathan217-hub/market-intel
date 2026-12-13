@@ -2005,7 +2005,8 @@ window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); 
 /* --- To-dos --- */
 async function renderTodos(){
   const el = $("#todos");
-  if (!window._listsTodos){ const li = listsInfo || await refreshListsMode(); if (li && li.mode) return renderLists(); }
+  // immer frisch fragen: der Stand kann sich geändert haben (Premium aktiviert, Testansicht gewechselt, Liste beigetreten)
+  if (!window._listsTodos){ const li = (await refreshListsMode()) || listsInfo; if (li && li.mode) return renderLists(); }
   $("#title").textContent = "To-dos";
   let d; try { d = await api("/app/api/todos"); } catch(_){ d = window._todosLast; if (!d) return; }
   window._todosLast = d;
