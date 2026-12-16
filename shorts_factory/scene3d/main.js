@@ -40,6 +40,7 @@ async function setup() {
 }
 
 function beatAt(t) {
+  if (t < TL.beats[0].start) return TL.beats[0];
   for (const b of TL.beats) if (t >= b.start && t < b.end) return b;
   return TL.beats[TL.beats.length - 1];
 }

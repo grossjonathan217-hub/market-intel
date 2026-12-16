@@ -39,7 +39,8 @@ async function renderRange(port, a, b, segOut, id) {
   await page.goto(`http://localhost:${port}/index.html?tl=/timeline.json`);
   await page.waitForFunction('window.ready === true', null, { timeout: 120000 });
   // render the frames before `a` silently so per-beat state is identical (cheap: no capture)
-  if (a > 0) await page.evaluate(f => window.renderFrame(f), Math.max(0, a - 1));
+  // warm-up: the very first WebGL frame of a page can come out blank
+  for (const w of [Math.max(0, a - 1), a]) { await page.evaluate(f => window.renderFrame(f), w); await page.screenshot({ type: 'jpeg' }); }
   const fps = JSON.parse(fs.readFileSync(tlPath)).fps;
   const enc = ff(['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', preview ? '28' : '18', '-pix_fmt', 'yuv420p', segOut]);

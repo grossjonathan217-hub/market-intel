@@ -224,6 +224,8 @@ class Renderer:
         self.booms = [w for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down")]
 
     def beat_at(self, t):
+        if t < self.tl["beats"][0]["start"]:
+            return self.tl["beats"][0]
         for b in self.tl["beats"]:
             if b["start"] <= t < b["end"]:
                 return b

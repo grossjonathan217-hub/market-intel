@@ -408,9 +408,9 @@ export class World {
       return p;
     };
     this.parts = {
-      confetti: mk(700, .45, ['#ff4f7b', '#ffd23f', '#3ee6a0', '#4fb3ff', '#b36bff', '#ffffff']),
+      confetti: mk(700, .32, ['#ff4f7b', '#ffd23f', '#3ee6a0', '#4fb3ff', '#b36bff', '#ffffff']),
       snow: mk(1600, .32, ['#ffffff']),
-      sparks: mk(260, .35, ['#ffe27a', '#ffffff', '#7ad7ff'], true),
+      sparks: mk(260, .16, ['#ffe27a', '#ffffff', '#7ad7ff'], true),
       fireworks: mk(8 * 70, 1.1, ['#ff4f7b', '#ffd23f', '#3ee6a0', '#4fb3ff', '#ffffff'], true),
     };
   }
