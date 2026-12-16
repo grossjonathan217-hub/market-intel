@@ -6,18 +6,21 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.32** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.33** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.33 Farbkontrast
+- CSS-Block am Ende von `<style>` (Kommentar „Lesbarkeit“): hell grauer Text #5f6878, Gold-Überschriften #866420, Blau (kostenlos) #0062cc, Rot #d70015, Status-Farben dunkler; dunkel „Neu“-Schild #c9373c, graue Pillen heller, blaue Knöpfe (kostenlos) #0a6cff. axe-Prüfung: 0 Kontrastfehler (Gast + Admin, hell + dunkel).
 
 ### 16.12.2026 – v1.32 Prüfliste Recht/Sicherheit/Barrierefreiheit
 - `client_ip()` (X-Forwarded-For hinter Caddy) für Warteliste, Kündigen, Eltern – vorher teilten sich alle Nutzer ein IP-Limit.
 - Zusätzliche IP-Limits: 50 falsche Passwörter/15 Min., 20 Registrierungen/Std.
 - Alt-Texte an 2 Bildern, sichtbarer Tastatur-Fokus, unterstrichene Links in Hinweisen, Kontrast der Rechtsseiten.
 - Aussagen „niemand sonst kann sehen“ auf belegbare Aussagen geändert; Datenschutz: PayPal-Bausteine erst beim Bezahlen.
-- Offen (Nutzer entscheidet): Zoomen erlauben (maximum-scale), Farbkontrast in der App.
+- Zoomen erlauben: vom Nutzer abgelehnt (bleibt aus).
 
 ### 16.12.2026 – v1.31 Zurück-Knöpfe
 - `listPage()` schließt jetzt standardmäßig beim Tippen auf „Zurück“ (vorher ohne Wirkung bei „Was dein Assistent kann“, „Rechtliches“, „Modul wechseln“).
