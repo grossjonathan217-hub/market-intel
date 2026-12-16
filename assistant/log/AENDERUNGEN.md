@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.26** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.27** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.27 Modul wechseln
+- Profil → „Nutzung“ zeigt Stufe + Modul (z. B. „Premium Schüler“, „Pro Berufstätig“) und ist antippbar.
+- Seite „Modul wechseln“: Warnung (alle Daten weg), Knopf „Meine Daten herunterladen“, Auswahl Schüler/Berufstätig/Privat; Bestätigung mit „WECHSELN“.
+- Neuer Endpunkt `POST /app/api/usage/switch` (usage, confirm): löscht den Tresor, behält Anmeldung, Name, Profilbild, Abo, Zahlungsmittel. Hochladen der gespeicherten Daten in ein Konto gibt es noch nicht.
 
 ### 16.12.2026 – v1.26 Funktionen-Balken
 - „Was dein Assistent kann“ im Profil ist jetzt ein Balken; Tippen öffnet eine eigene Seite mit allen Funktionen (`featuresPage()`).

@@ -1315,3 +1315,19 @@ def test_premium_tools_only_for_premium(svc, settings):
     assert {"plan", "morgen", "fristen", "plaene", "gespart"} <= set(d["prem"])
     # Owner (Admin) hat es immer
     assert "prem" in owner.get("/app/api/today").json()
+
+
+def test_usage_switch_wipes_data_keeps_login(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "w@example.org", "Wim")
+    g.post("/app/api/usage", json={"usage": "schueler"})
+    tenants = svc.tenants
+    gs, _ = tenants.open(tenants.guest_folders()[0])
+    gs.store.set("marker", "alt")
+    assert g.post("/app/api/usage/switch", json={"usage": "premium", "confirm": "WECHSELN"}).status_code == 400
+    assert g.post("/app/api/usage/switch", json={"usage": "beruf", "confirm": "ja"}).status_code == 400
+    assert g.post("/app/api/usage/switch", json={"usage": "beruf", "confirm": "wechseln"}).json()["usage"] == "beruf"
+    assert g.get("/app/api/me").json()["usage"] == "beruf"            # weiter angemeldet, neues Modul
+    gs, _ = tenants.open(tenants.guest_folders()[0])
+    assert gs.store.get("marker") is None                              # alte Daten weg
+    assert owner.post("/app/api/usage/switch", json={"usage": "privat", "confirm": "WECHSELN"}).status_code == 400

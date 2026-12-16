@@ -2952,6 +2952,40 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 premium_request(uid, svc)
         return {"ok": True, "usage": val}
 
+    @app.post("/app/api/usage/switch")
+    async def usage_switch(request: Request):
+        """Modul wechseln (z. B. Schüler → Berufstätig). Alle Daten im Konto werden dabei gelöscht –
+        Anmeldung, Name, Profilbild, Abo und Zahlungsmittel bleiben."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Das Admin-Konto hat keine Nutzungsart.")
+        if viewing(request):
+            raise HTTPException(400, "Das ist ein Testkonto – hier kann das Modul nicht gewechselt werden.")
+        from .tenants import USAGE_KEY, folder_of_svc, usage
+        data = await request.json()
+        val = str(data.get("usage") or "")
+        if val not in ("schueler", "beruf", "privat"):
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privatperson.")
+        if str(data.get("confirm") or "").strip().upper() != "WECHSELN":
+            raise HTTPException(400, "Bitte tippe WECHSELN ein, um zu bestätigen.")
+        if usage(svc) == val:
+            return {"ok": True, "usage": val}
+        folder = folder_of_svc(svc)
+        av = None
+        try:
+            with open(avatar_path(svc), "rb") as f:
+                av = f.read()
+        except OSError:
+            pass
+        tenants.delete(folder)
+        svc2, _ = tenants.open(folder)
+        if av:
+            with open(avatar_path(svc2), "wb") as f:
+                f.write(av)
+        svc2.store.set(USAGE_KEY, val)
+        tenants.reload(folder)
+        return {"ok": True, "usage": val}
+
     def premium_request(uid: int, svc: Services) -> None:
         from .tenants import PREMIUM_KEY, folder_of_svc
         allp = root.store.get(PREMIUM_KEY) or {}
