@@ -1,0 +1,35 @@
+# YPA – Änderungsprotokoll
+
+Zu Beginn einer Sitzung zuerst diese Datei und `VERZEICHNIS.md` lesen, nicht den ganzen Git-Verlauf.
+Am Ende jeder Sitzung oben unter „Sitzungen“ einen kurzen Eintrag ergänzen (Datum, Version, 3–6 Stichpunkte).
+Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschieben.
+Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
+
+## Aktueller Stand
+- App-Version: **v1.22** (`app/web/sw.js`). Tests: 273 grün (`python -m pytest -q`).
+- Arbeits-Branch: `claude/busy-feynman-xxgifi`.
+- Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
+
+## Sitzungen
+
+### 16.12.2026 – keine App-Änderung
+- Logdatei und Verzeichnis angelegt; Hinweis in `CLAUDE.md`.
+- Fehlerprüfung läuft jetzt in einer eigenen, frischen Sitzung pro Lauf (spart Tokens).
+
+### 12.–13.12.2026 – v1.02 bis v1.22
+- Unterstützungs-Kasten auf „Heute“, Unterstützer-Seite, Spenden-Knopf.
+- Designs „Blaues Glas“ (Pro/Premium), Dunkel-Modus, Gesprächsmodus mit Sprecher-Kugel.
+- Premium: Abo- & Fristen-Wächter, Brief → Fristen, Zeit gespart, Tagesplan, Rückwärts planen.
+- Geteilte Listen + Rezeptsammlung (v1.15), Monatsbericht (v1.17), Suchleiste in Einstellungen (v1.19), App-Symbol Gold/Silber (v1.20).
+- Fehler behoben: leere Einstellungen (v1.21), Listen-Tab (v1.22), Issues #2–#4 (iCloud, Kommentar-Fehler).
+
+### 08.–11.12.2026 – Aufbau bis v1.00
+- Mehrere Nutzer mit eigenem Datentresor und Schlüssel, Anmeldung mit Admin-Freigabe, Module (Schüler, Berufstätig, Privat).
+- Admin-Bereich: Konten, Mitteilungen, Updates per Knopf, KI-Kosten, Module als Nutzer ansehen.
+- Abo-Modell: Kostenlos / Pro / Premium / Familie; PayPal-Abo, Rechtstexte, Kündigen ohne Login, Abo-ID per E-Mail.
+- KI sparen: Stufen Spar/Mittel/Voll, Werkzeugauswahl, Tageslimits.
+- Fehler werden automatisch als GitHub-Issue gemeldet; Auto-Update auf dem Server.
+
+## Automatische E-Mails (Stand heute)
+Laufen über das im Admin verbundene Gmail-Postfach (`mail_user` in `app/webapp.py`):
+Passwort-vergessen-Code, Abo-Bestätigung mit Abo-ID, Abo-ID erneut senden, Kündigungs-Bestätigung.

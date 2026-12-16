@@ -69,7 +69,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Wortmarke „YPAssistant“ beim DPMA anmelden (Klassen 9, 42; 290 €; mit Elternteil).
 - [x] Antrag ans Familiengericht (§ 112 BGB) erledigt (11.12.).
 - [ ] Auf Antwort vom Familiengericht warten (nach 2–3 Wochen nachfragen, Aktenzeichen notieren); danach Gewerbe online anmelden.
-- [ ] Apple-Entwicklerkonto: erst ab 18 – bis 22.06.2027 über ein Elternteil anmelden, danach App übertragen; Steuerfrage bei IHK klären.
+- [ ] Apple-Entwicklerkonto: erst ab 18 – bis dahin über ein Elternteil anmelden, danach App übertragen; Steuerfrage bei IHK klären.
 - [ ] ELSTER-Konto beantragen (Freischaltbrief per Post dauert ca. 2 Wochen) – nötig für Fragebogen zur steuerlichen Erfassung.
 - [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
 
