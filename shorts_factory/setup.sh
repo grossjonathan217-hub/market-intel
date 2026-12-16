@@ -2,7 +2,7 @@
 # One-time setup: Python deps + local Kokoro voice model (~350 MB, from GitHub releases).
 set -e
 cd "$(dirname "$0")"
-pip install -q kokoro-onnx soundfile scipy numpy pillow
+pip install -q kokoro-onnx soundfile scipy numpy pillow pocketsphinx
 mkdir -p models
 base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
 [ -f models/kokoro-v1.0.onnx ] || curl -L -o models/kokoro-v1.0.onnx $base/kokoro-v1.0.onnx

@@ -61,6 +61,10 @@ One adult male narrator reads the whole story, including the characters' quoted 
 lip-sync their own lines. The default is a Kokoro blend, `am_michael*0.7+am_onyx*0.3`: deep (~106 Hz),
 calm but not monotone. It goes through a broadcast chain: pauses shortened to at most 0.24 s, added warmth,
 presence and a de-esser, soft compression and a tiny room. Change it in `factory/voice.py` (`NARRATOR`).
+Pronunciation safety: soft-onset-aware trimming (no clipped h/f/s), crossfaded pause shortening (no clicks), a
+mild de-esser, speed 1.04, and a text normaliser (`speakable()`: Mrs. → Missus, 10 km → 10 kilometers, 9× → 9 times, … → pause).
+`tools/speech_check.py` speaks every line, runs an offline recognizer (pocketsphinx) over it and reports clarity (WER),
+clicks and cut-off onsets, and `--compare` compares voice settings. Measured: 0 clicks, 0 cut-off onsets, and clarity equal to unprocessed Kokoro.
 `tools/voice_audition.py` renders every male voice and blend side by side, with pitch, liveliness and fluency
 numbers, into `output/audition/all.wav`. To give characters their own voices again, set `"voice_mode": "multi"` in a story.
 
@@ -73,6 +77,7 @@ numbers, into `output/audition/all.wav`. To give characters their own voices aga
 | `tools/validate_story.py` | instant check: keys, cast, backgrounds, SFX, ~10 s beats, >60 s, hook + happy ending |
 | `tools/qc.py` | checks the finished MP4: duration, 1080x1920, −14 LUFS, peaks, white/black/frozen frames, plus a 16-frame sheet |
 | `tools/voice_audition.py` | compares narrator voices |
+| `tools/speech_check.py` | pronunciation/smoothness check per line (offline recognizer, clicks, cut-off starts) |
 
 ## Posting tip
 The music is original, so it is safe to post. If you want the trend sound ("Numbers" by TEMPOREX),

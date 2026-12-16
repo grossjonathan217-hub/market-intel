@@ -30,46 +30,75 @@ def _engine():
     return _kokoro
 
 
-def _trim(x, thresh=0.012, pad=0.03):
-    idx = np.where(np.abs(x) > thresh)[0]
+def _env(x, win=0.02):
+    k = max(1, int(win * SR))
+    return np.sqrt(np.convolve(x ** 2, np.ones(k) / k, "same"))
+
+
+def _fade(x, ms=12):
+    k = min(len(x) // 2, int(ms / 1000 * SR))
+    if k > 1:
+        r = np.sin(np.linspace(0, np.pi / 2, k)) ** 2
+        x = x.copy()
+        x[:k] *= r
+        x[-k:] *= r[::-1]
+    return x
+
+
+def _trim(x, rel=0.012, pre=0.09, post=0.16):
+    """Cut leading/trailing silence without clipping soft onsets (h, f, s) or word tails."""
+    e = _env(x)
+    idx = np.where(e > rel * (e.max() or 1))[0]
     if len(idx) == 0:
         return x
-    a = max(0, idx[0] - int(pad * SR))
-    b = min(len(x), idx[-1] + int(pad * 2 * SR))
-    return x[a:b]
+    a = max(0, idx[0] - int(pre * SR))
+    b = min(len(x), idx[-1] + int(post * SR))
+    return _fade(x[a:b], 15)
 
 
-NARRATOR = {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.11}  # deep, calm, adult
+NARRATOR = {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.04}  # deep, calm, adult
 
 
 def _band(x, lo, hi):
     return sosfilt(butter(2, [lo, hi], btype="band", fs=SR, output="sos"), x)
 
 
-def _tighten(x, max_gap=0.24, thresh=0.008):
-    """Shorten long silences inside a line -> smoother than a human read."""
-    env = np.convolve(np.abs(x), np.ones(441) / 441, "same")
-    quiet = env < thresh
-    out, i, n = [], 0, len(x)
-    keep = int(max_gap * SR)
+def _tighten(x, max_gap=0.30, rel=0.015, xf=0.03):
+    """Shorten only long pauses inside a line; splice with an equal-power crossfade (no clicks)."""
+    e = _env(x, 0.03)
+    quiet = e < rel * (e.max() or 1)
+    n, keep, k = len(x), int(max_gap * SR), int(xf * SR)
+    out = np.zeros(0)
+    i = 0
     while i < n:
-        if quiet[i]:
-            j = i
-            while j < n and quiet[j]:
-                j += 1
-            seg = x[i:j]
-            if len(seg) > keep:
-                h = keep // 2
-                seg = np.concatenate([seg[:h], seg[-h:]])
-            out.append(seg)
-            i = j
-        else:
-            j = i
-            while j < n and not quiet[j]:
-                j += 1
-            out.append(x[i:j])
-            i = j
-    return np.concatenate(out) if out else x
+        j = i
+        while j < n and quiet[j] == quiet[i]:
+            j += 1
+        seg = x[i:j]
+        if quiet[i] and len(seg) > keep + 2 * k:
+            h = keep // 2
+            a_, b_ = seg[:h + k], seg[-(h + k):]
+            r = np.sin(np.linspace(0, np.pi / 2, k)) ** 2
+            seg = np.concatenate([a_[:-k], a_[-k:] * r[::-1] + b_[:k] * r, b_[k:]])
+        out = np.concatenate([out, seg])
+        i = j
+    return out
+
+
+SUBS = [  # things Kokoro tends to mispronounce -> spoken form (captions keep the original text)
+    # (A.M. / P.M. are left as written: Kokoro says them correctly - verified with tools/speech_check.py)
+    (r"\b(\d+):00\b", r"\1 o'clock"), (r"\b(\d+):(\d\d)\b", r"\1 \2"),
+    (r"(\d+)\s*km\b", r"\1 kilometers"), (r"(\d+)\s*×", r"\1 times"), (r"(\d+)K\b", r"\1 thousand"),
+    (r"\bMrs\.", "Missus"), (r"\bMr\.", "Mister"), (r"\bDr\.", "Doctor"),
+    (r"\.\.\.", ","), (r"…", ","), (r"\s+—\s+", ", "),
+]
+
+
+def speakable(text):
+    import re as _re
+    for a, b in SUBS:
+        text = _re.sub(a, b, text)
+    return text
 
 
 def _polish(x):
@@ -80,7 +109,7 @@ def _polish(x):
     # de-esser: duck the 5-9 kHz band when it gets hot
     ess = _band(x, 5000, 9000)
     e = np.convolve(np.abs(ess), np.ones(220) / 220, "same")
-    red = np.clip((e - 0.03) / 0.05, 0, 1) * 0.55
+    red = np.clip((e - 0.04) / 0.06, 0, 1) * 0.35
     x = x - ess * red
     # soft-knee compression
     env = np.convolve(np.abs(x), np.ones(441) / 441, mode="same")
@@ -96,9 +125,10 @@ def _polish(x):
     return x / (np.max(np.abs(x)) or 1) * 0.89
 
 
-def synth(text, voice, speed=1.06, lang="en-us"):
+def synth(text, voice, speed=1.04, lang="en-us", raw=False):
     os.makedirs(CACHE, exist_ok=True)
-    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 4]).encode()).hexdigest()[:16]
+    text = speakable(text)
+    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 5, raw]).encode()).hexdigest()[:16]
     path = os.path.join(CACHE, key + ".wav")
     if os.path.exists(path):
         x, _ = sf.read(path, dtype="float32")
@@ -112,7 +142,7 @@ def synth(text, voice, speed=1.06, lang="en-us"):
     else:
         y, sr = _engine().create(text, voice=voice, speed=speed, lang=lang)
     y = resample_poly(y.astype(np.float64), 147, 80) if sr == 24000 else y  # 24k -> 44.1k
-    y = _polish(_tighten(_trim(y))).astype(np.float32)
+    y = (y / (np.max(np.abs(y)) or 1) * .89 if raw else _polish(_tighten(_trim(y)))).astype(np.float32)
     sf.write(path, y, SR)
     return y
 

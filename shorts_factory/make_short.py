@@ -33,7 +33,7 @@ W, H = scenes.W, scenes.H
 FONT_BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 FONT_BOLD = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 # editing tempo for short attention spans (override per story with "pace": {...})
-PACE = {"line_gap": 0.07, "beat_gap": 0.12, "cut": 1.6, "swish_db": -30}
+PACE = {"line_gap": 0.17, "beat_gap": 0.2, "cut": 1.6, "swish_db": -30}
 CROWD = ["am_michael*0.7+am_onyx*0.3", "am_fenrir", "am_onyx", "am_puck", "am_echo", "bm_george"]
 
 
