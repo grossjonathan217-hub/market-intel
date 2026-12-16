@@ -2,3 +2,4 @@ models/
 cache/
 output/
 __pycache__/
+scene3d/node_modules/

@@ -12,5 +12,5 @@ All rendering is local and free; the only work is writing a story JSON.
    plan, climax, happy ending with "Huss! Huss! Huss!" and a callback. Aim for ~25 spoken words per beat.
 3. `cd shorts_factory && python contact_sheet.py stories/NN_slug.json` prints the beat timings (target 65-80 s,
    ~10 s per beat) and saves `output/NN_slug_sheet.png`. Look at it once.
-4. `python make_short.py stories/NN_slug.json` (several at once: `"stories/*.json" --jobs 4`).
+4. `python make_short.py stories/NN_slug.json --workers 4` (3D, about 5 min per video; run it in the background).
 5. Deliver `output/NN_slug.mp4` and the `_script.txt` post caption.

@@ -400,7 +400,40 @@ def report(story, tl):
     return "\n".join(rows)
 
 
-def make(path, preview=False, audio_only=False):
+def mouth_tracks(tl):
+    nfr = int(tl["total"] * FPS) + 1
+    mouth = {cid: np.zeros(nfr) for cid in tl["cast_ids"]}
+    v, own = np.abs(tl["voice"]), tl["owner"]
+    hop = SR // FPS
+    for f in range(nfr):
+        seg = slice(f * hop, (f + 1) * hop)
+        o = own[seg]
+        if len(o) and (o >= 0).any():
+            cid = tl["cast_ids"][int(np.bincount(o[o >= 0]).argmax())]
+            mouth[cid][f] = min(1.0, float(np.sqrt(np.mean(v[seg] ** 2))) * 6)
+    return mouth
+
+
+def export_timeline(story, tl, path):
+    """Everything the 3D page needs, as JSON."""
+    keep = ("index", "start", "end", "bg", "label", "sub", "label_color", "energy", "on_screen", "focus",
+            "enter", "mood", "icons", "particles", "bikes")
+    data = dict(
+        fps=FPS, total=tl["total"], seed=story.get("music", {}).get("seed", 1),
+        cast={k: {**v, "name": v.get("name", k)} for k, v in story["cast"].items()},
+        cast_ids=tl["cast_ids"],
+        beats=[{k: b[k] for k in keep if k in b} for b in tl["beats"]],
+        lines=[dict(who=l["who"], start=round(l["start"], 3), end=round(l["end"], 3),
+                    words=[[w, round(a, 3), round(e, 3)] for w, a, e in l["words"]]) for l in tl["lines"]],
+        mouth={k: [round(float(x), 2) for x in v] for k, v in mouth_tracks(tl).items()},
+        hits=[round(w, 3) for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down")],
+        honks=[round(w, 3) for n, w, _ in tl["events"] if n == "honk"],
+    )
+    with open(path, "w") as f:
+        json.dump(data, f)
+
+
+def make(path, preview=False, audio_only=False, engine="3d", workers=3):
     story = json.load(open(path))
     sid = os.path.splitext(os.path.basename(path))[0]
     os.makedirs(OUT, exist_ok=True)
@@ -417,7 +450,14 @@ def make(path, preview=False, audio_only=False):
     if audio_only:
         return wav
     mp4 = os.path.join(OUT, sid + ("_preview" if preview else "") + ".mp4")
-    render_video(story, tl, wav, mp4, preview)
+    if engine == "3d":
+        tj = os.path.join(OUT, sid + ".timeline.json")
+        export_timeline(story, tl, tj)
+        cmd = ["node", os.path.join(ROOT, "render3d.js"), tj, wav, mp4, "--workers", str(workers)]
+        subprocess.run(cmd + (["--preview"] if preview else []), check=True)
+        os.remove(tj)
+    else:
+        render_video(story, tl, wav, mp4, preview)
     os.remove(wav)
     print("done:", mp4, flush=True)
     return mp4
@@ -432,7 +472,9 @@ if __name__ == "__main__":
     ap.add_argument("stories", nargs="+")
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--audio-only", action="store_true")
-    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--jobs", type=int, default=1, help="stories rendered at the same time")
+    ap.add_argument("--workers", type=int, default=3, help="3D: browser processes per story")
+    ap.add_argument("--engine", choices=["3d", "2d"], default="3d")
     a = ap.parse_args()
     files = [f for s in a.stories for f in sorted(glob.glob(s))]
     if a.jobs > 1:
@@ -440,7 +482,7 @@ if __name__ == "__main__":
         for f in files:
             build_timeline(json.load(open(f)))
         with Pool(a.jobs) as pool:
-            pool.map(_job, [(f, a.preview, a.audio_only) for f in files])
+            pool.map(_job, [(f, a.preview, a.audio_only, a.engine, a.workers) for f in files])
     else:
         for f in files:
-            make(f, a.preview, a.audio_only)
+            make(f, a.preview, a.audio_only, a.engine, a.workers)

@@ -6,9 +6,10 @@ no API calls, so making more videos costs no tokens.
 
 ```bash
 ./setup.sh                                   # once: deps + Kokoro voice model (~350 MB)
-python make_short.py stories/*.json --jobs 4 # render everything -> output/
+python make_short.py "stories/*.json" --workers 4   # 3D (default), ~5 min per video
+python make_short.py stories/x.json --engine 2d     # old flat 2D look, ~1 min
 python make_short.py stories/05_the_goose.json --preview   # fast low-res check
-python contact_sheet.py stories/05_the_goose.json          # 1 frame per beat -> PNG
+python contact_sheet.py stories/05_the_goose.json          # 2 frames per beat -> PNG
 ```
 
 Each story produces `output/<id>.mp4`, `<id>.srt` (subtitles) and `<id>_script.txt`
@@ -22,8 +23,11 @@ Each story produces `output/<id>.mp4`, `<id>.srt` (subtitles) and `<id>_script.t
 | `factory/sfx.py` | 19 synthesized effects: whoosh, pop, ding, sparkle, boom, thud, bounce, riser, record scratch, sad trombone, crowd cheer, clap, power down/up, goose honk, bark, bell, clock tick, snow chime. No licensing issues. |
 | `factory/music.py` | Background beat that follows the story's energy: `low` (problem), `mid`, `high` (hook/plan) and `happy` (major key for the ending). |
 | `factory/scenes.py` | 15 backgrounds (party town, night street, blackout, snow town, dawn, park, kitchen, bakery, gym…), particles (confetti, snow, fireworks, sparks), blocky toy-style characters with hairstyles, accessories, lip-sync, blinking and moods (`happy`, `sad`, `shock`), and emoji props. |
+| `scene3d/` | **3D engine** (three.js in headless Chromium): a blocky toy-style town with a plaza, park, power station and interior rooms (kitchen, bakery, living room, gym), plus day, night, party, snow, dawn and blackout lighting. Characters walk, talk with gestures, jump, dance and react, and a crowd of extras fills the scenes. |
+| `scene3d/director.js` | **Automatic camera director**: cuts every 2 to 3.5 s and never uses the same shot twice in a row. Shots: drone dive, aerial, flyby, street level, close-up, medium, low angle (hero), over-the-shoulder, two-shot, orbit, crane, follow from behind and pull-out. Picks shots by who is speaking, adds handheld drift, a punch-in on every cut and shake on hits. |
+| `render3d.js` | Renders the frames in parallel browser workers and muxes the video with the audio. |
 | `make_short.py` | Builds the timeline, mixes the audio (voice at the front, music ducked to −27 dB under speech, SFX at −19 dB under speech and −11 dB in gaps, loudnorm to −14 LUFS), and renders word-by-word captions, chapter cards, a progress bar, punch-in zooms, camera shake on hits and flash transitions, then encodes the MP4. |
-| `contact_sheet.py` | One frame per beat, for a quick visual check. |
+| `contact_sheet.py` | Two 3D frames per beat, for a quick visual check. |
 
 ## Writing a new video (the formula)
 
@@ -36,13 +40,13 @@ Copy `stories/_template.json.example` and keep this structure (about 10 s per be
 7. **Climax**: a time stamp as the label ("3:00 A.M."), and the plan works.
 8. **HAPPY ENDING**: everyone `mood: happy`, crowd "Huss! Huss! Huss!", a callback to the hook line.
 
-Beat keys: `bg`, `label`, `sub`, `label_color`, `energy`, `on_screen`, `focus`, `enter`,
+Beat keys: `bg` (party_town, night_street, blackout, gaming_night, snow_town, snow_night, dawn, morning, park_day, park_night, station, kitchen, bakery, cozy_room, gym), `label`, `sub`, `label_color`, `energy`, `on_screen`, `focus`, `enter`,
 `mood` (`{"name": "happy"}` or `{"*": "happy"}`), `icons` (emojis), `particles`,
 `particles_front`, `sfx` ([{name, at}]), `transition_sfx`, `tail`.
 Line keys: `who` (`narrator` / cast id / `crowd`), `text`, `pause`, `pre`, `sfx` ([{name, at, after}]).
 Cast keys: `voice`, `speed`, `skin`, `hair`, `hair_style` (short, long, bun, curly, spiky, cap,
 beanie, police, chef, bald), `shirt`, `pants`, `acc` (glasses, beard, headphones, apron, scarf,
-badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` for animals.
+badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` for animals (`"emoji": "🪿"` becomes a 3D goose).
 
 Good voices: narrator `am_michael`, `af_heart`, `bm_george`. Characters: `af_bella`, `af_nova`,
 `af_sky`, `am_fenrir`, `am_onyx`, `am_liam`, `am_puck`, `bf_alice`, `bf_isabella`, `bm_lewis`, `bm_fable`.
