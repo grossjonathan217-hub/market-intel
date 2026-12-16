@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.25** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.26** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.26 Funktionen-Balken
+- „Was dein Assistent kann“ im Profil ist jetzt ein Balken; Tippen öffnet eine eigene Seite mit allen Funktionen (`featuresPage()`).
 
 ### 16.12.2026 – v1.25 Konto in Profil
 - Konto-Seite in die Profil-Seite eingebaut: oben Profilbild, Name, Nutzung, Anmeldung & Sicherheit, Datenschutz, Dienste, Geräte; darunter alle bisherigen Profil-Punkte; „Abmelden“ ganz unten über der Fußzeile.

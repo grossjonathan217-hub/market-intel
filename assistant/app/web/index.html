@@ -4010,9 +4010,7 @@ async function renderMoreInner(){
     <a class="cell ic" href="/agb" target="_blank"><span class="badge b-gray">⚖️</span><span class="grow">AGB</span><span class="chev">›</span></a>
     <a class="cell ic" href="/widerruf" target="_blank"><span class="badge b-gray">↩️</span><span class="grow">Widerrufsbelehrung</span><span class="chev">›</span></a>
     <a class="cell ic" href="/kuendigen" target="_blank"><span class="badge b-red">✕</span><span class="grow" style="color:var(--bad)">Verträge hier kündigen</span><span class="chev">›</span></a></div>`;
-  h += `<div class="sec">Was dein Assistent kann</div>`;
-  for (const [e, c, title, items] of (isGuest ? GUEST_FEATURES.filter(x=>myUsage==="schueler"||(myPremium&&myPremium.active)||x[2]!=="Lernen") : FEATURES)) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
-  h += `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
@@ -4039,6 +4037,12 @@ function premiumSection(){  // Einstellungen: alles hinter einem Balken (eigene 
   const title = P ? "Deine Premium-Funktionen" : T.pro ? "Premium-Funktionen & App-Symbol" : "Premium-Funktionen";
   return `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>${title}</b><div class="small muted">${P ? "5 Funktionen · Assistent, App-Symbol, Dokumente …" : "Assistent, App-Symbol, Dokumente und mehr"}</div></div><span class="chev">›</span></button></div>`;
 }
+window.featuresPage = () => {
+  const list = isGuest ? GUEST_FEATURES.filter(x=>myUsage==="schueler"||(myPremium&&myPremium.active)||x[2]!=="Lernen") : FEATURES;
+  const p = listPage("Was dein Assistent kann");
+  p.querySelector("[data-body]").innerHTML = list.map(([e, c, title, items]) => `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`).join("") +
+    `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;
+};
 window.premiumPage = () => {
   const {P, groups} = premRows();
   const p = listPage("Premium-Funktionen"); p.dataset.prem = "1";
