@@ -39,7 +39,7 @@ def _trim(x, thresh=0.012, pad=0.03):
     return x[a:b]
 
 
-NARRATOR = {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.08}  # deep, calm, adult
+NARRATOR = {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.11}  # deep, calm, adult
 
 
 def _band(x, lo, hi):

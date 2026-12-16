@@ -32,6 +32,8 @@ FPS = 30
 W, H = scenes.W, scenes.H
 FONT_BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 FONT_BOLD = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+# editing tempo for short attention spans (override per story with "pace": {...})
+PACE = {"line_gap": 0.07, "beat_gap": 0.12, "cut": 1.6, "swish_db": -30}
 CROWD = ["am_michael*0.7+am_onyx*0.3", "am_fenrir", "am_onyx", "am_puck", "am_echo", "bm_george"]
 
 
@@ -44,7 +46,8 @@ def build_timeline(story):
     narr = {**voice.NARRATOR, **story.get("narrator", {})} if story.get("narrator_override") else dict(voice.NARRATOR)
     single = story.get("voice_mode", "single") == "single"  # one narrator reads every line
     cast = story["cast"]
-    t = 0.2
+    pace = story.get("pace", PACE)
+    t = 0.05
     beats, lines, events = [], [], []
     voice_track = np.zeros(int(SR * 400), np.float32)
     owner = np.full(int(SR * 400), -1, np.int16)  # which cast member is talking
@@ -62,7 +65,7 @@ def build_timeline(story):
             elif who == "narrator" or single:
                 audio = voice.synth(ln["text"], narr["voice"], narr.get("speed", 1.06))
                 if single and who != "narrator":
-                    t += 0.08  # tiny breath before a quoted line
+                    t += 0.05  # tiny breath before a quoted line
             else:
                 c = cast[who]
                 audio = voice.synth(ln["text"], c["voice"], c.get("speed", 1.04))
@@ -77,13 +80,44 @@ def build_timeline(story):
                 at = e.get("at", 0.0)
                 when = t + len(audio) / SR + at if e.get("after") else t + at
                 events.append((e["name"], when, e.get("gain")))
-            t += len(audio) / SR + ln.get("pause", 0.16)
-        t += b.get("tail", 0.3)
+            t += len(audio) / SR + ln.get("pause", pace["line_gap"])
+        t += min(b.get("tail", pace["beat_gap"]), 1.0) if bi == len(story["beats"]) - 1 else pace["beat_gap"]
         beats.append(dict(b, start=start, end=t, index=bi))
-    total = t + 0.6
+    total = t + 0.4
     n = int(total * SR)
-    return dict(total=total, beats=beats, lines=lines, events=events,
-                voice=voice_track[:n], owner=owner[:n], cast_ids=cast_ids)
+    tl = dict(total=total, beats=beats, lines=lines, events=events,
+              voice=voice_track[:n], owner=owner[:n], cast_ids=cast_ids)
+    tl["cuts"] = plan_cuts(tl, pace["cut"])
+    for c in tl["cuts"]:
+        if c["start"] > beats[c["beat"]]["start"] + 0.01:  # intra-beat cut: soft swish
+            tl["events"].append(("swish", max(0, c["start"] - 0.06), pace["swish_db"]))
+    return tl
+
+
+def plan_cuts(tl, target=1.6, min_len=0.8):
+    """Fast-cut plan shared by audio (swish SFX) and the 3D camera director."""
+    cuts = []
+    for b in tl["beats"]:
+        ls = [l for l in tl["lines"] if b["start"] - 0.01 <= l["start"] < b["end"]]
+        pts = [(b["start"], ls[0]["who"] if ls else "narrator")]
+        for l in ls[1:]:
+            if l["start"] - pts[-1][0] > min_len:
+                pts.append((l["start"], l["who"]))
+        words = [w[1] for l in ls for w in l["words"]]
+        for i, (st, who) in enumerate(pts):
+            en = pts[i + 1][0] if i + 1 < len(pts) else b["end"]
+            n = max(1, round((en - st) / target))
+            prev = st
+            for k in range(1, n):
+                goal = st + (en - st) * k / n
+                cands = [w for w in words if prev + min_len <= w <= en - min_len]
+                if not cands:
+                    break
+                cut = min(cands, key=lambda w: abs(w - goal))
+                cuts.append(dict(start=round(prev, 3), end=round(cut, 3), who=who, beat=b["index"]))
+                prev = cut
+            cuts.append(dict(start=round(prev, 3), end=round(en, 3), who=who, beat=b["index"]))
+    return cuts
 
 
 # ================================================================== audio ===
@@ -444,6 +478,7 @@ def export_timeline(story, tl, path):
         mouth={k: [round(float(x), 2) for x in v] for k, v in mouth_tracks(tl).items()},
         hits=[round(w, 3) for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down")],
         honks=[round(w, 3) for n, w, _ in tl["events"] if n == "honk"],
+        cuts=tl["cuts"],
     )
     with open(path, "w") as f:
         json.dump(data, f)

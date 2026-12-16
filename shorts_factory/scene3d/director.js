@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BG } from './world.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const ease = x => { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 2.2); };
 const lerp = (a, b, u) => a + (b - a) * u;
 
 function hash(...a) { let h = 2166136261; for (const v of a) { h ^= Math.floor(v * 1000); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
@@ -21,24 +21,9 @@ export class Director {
     this.stage = stage.clone(); this.layout = layout; this.beat = b;
     const zone = (BG[b.bg] || {}).zone;
     this.indoor = zone === 'room';
-    const lines = this.TL.lines.filter(l => l.start >= b.start - .01 && l.start < b.end);
-    // cut points: every line start, long stretches split into ~2.8 s pieces
-    let cuts = [{ t: b.start, who: lines[0] ? lines[0].who : 'narrator' }];
-    lines.forEach((l, i) => { if (i > 0 && l.start - cuts[cuts.length - 1].t > .9) cuts.push({ t: l.start, who: l.who }); else if (i > 0) cuts[cuts.length - 1].who = l.who; });
-    const segs = [];
-    cuts.forEach((c, i) => {
-      const end = i + 1 < cuts.length ? cuts[i + 1].t : b.end;
-      const len = end - c.t, n = Math.max(1, Math.round(len / 2.9));
-      // split at word starts close to equal divisions
-      const words = lines.flatMap(l => l.words.map(w => w[1])).filter(w => w > c.t + 1.2 && w < end - 1.2);
-      let prev = c.t;
-      for (let k = 1; k < n; k++) {
-        const target = c.t + len * k / n;
-        let best = null; for (const w of words) if (w > prev + 1.3 && (best === null || Math.abs(w - target) < Math.abs(best - target))) best = w;
-        if (best) { segs.push({ start: prev, end: best, who: c.who }); prev = best; }
-      }
-      segs.push({ start: prev, end, who: c.who });
-    });
+    let segs;
+    if (this.TL.cuts) segs = this.TL.cuts.filter(c => c.beat === b.index).map(c => ({ start: c.start, end: c.end, who: c.who }));
+    if (!segs || !segs.length) segs = [{ start: b.start, end: b.end, who: 'narrator' }];
     const on = b.on_screen || [];
     const focus = b.focus && layout[b.focus] ? b.focus : on[0];
     let last = this.lastType || '';
@@ -126,7 +111,7 @@ export class Director {
     const fwd = id => V(Math.sin(yawOf(id)), 0, Math.cos(yawOf(id)));
     switch (s.type) {
       case 'drone': { // high aerial establishing shot diving down to the hero
-        const a = sd * .5 + u * .4 * sd;
+        const a = sd * .5 + u * .6 * sd;
         pos = V(S.x + Math.sin(a) * lerp(70, 9, u), lerp(58, 5.5, Math.pow(u, .8)), S.z + Math.cos(a) * lerp(90, 13, u));
         look = S.clone().lerp(tgt, u).add(V(0, lerp(0, -.5, u), 0)); fov = lerp(55, 40, u); break;
       }
@@ -208,7 +193,7 @@ export class Director {
     // handheld drift + impact shake + punch-in on every cut
     pos.x += Math.sin(t * 1.3) * .07 + Math.sin(t * 2.9) * .03; pos.y += Math.sin(t * 1.7) * .05;
     for (const h of this.hits) { const d = t - h; if (d >= 0 && d < .35) { const k = (1 - d / .35) * .35; pos.x += Math.sin(t * 87) * k; pos.y += Math.cos(t * 71) * k; } }
-    fov *= 1 + .07 * Math.exp(-T * 9);
+    fov *= 1 + .14 * Math.exp(-T * 13);
     return { pos, look, fov, roll };
   }
 }

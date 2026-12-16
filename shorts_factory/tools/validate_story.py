@@ -18,7 +18,7 @@ from factory import sfx  # noqa: E402
 BGS = {"party_town", "night_street", "blackout", "gaming_night", "snow_town", "snow_night", "dawn", "morning",
        "park_day", "park_night", "station", "kitchen", "bakery", "cozy_room", "gym"}
 MOODS = {"neutral", "happy", "sad", "shock"}
-WPS = 2.75  # words per second of the narrator (measured)
+WPS = 2.9  # words per second of the narrator (measured)
 
 
 def check(path):
@@ -57,7 +57,7 @@ def check(path):
             if who in cast:
                 people.add(who)
             words += len(ln.get("text", "").split())
-        dur = words / WPS + 0.2 * len(b.get("lines", [])) + b.get("tail", 0.3)
+        dur = words / WPS + 0.12 * len(b.get("lines", [])) + 0.12
         total += dur
         if not b.get("lines"):
             errs.append(f"{tag}: no lines")

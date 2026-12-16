@@ -48,6 +48,14 @@ Cast keys: `voice`, `speed`, `skin`, `hair`, `hair_style` (short, long, bun, cur
 beanie, police, chef, bald), `shirt`, `pants`, `acc` (glasses, beard, headphones, apron, scarf,
 badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` for animals (`"emoji": "🪿"` becomes a 3D goose).
 
+## Tempo (for short attention spans)
+- **A cut about every 1.6 s.** `plan_cuts()` in `make_short.py` plans the cuts at word boundaries. The 3D director and the audio both use the same plan, and each cut gets a quiet swish.
+- **Between chapters:** a whip-pan with motion blur. **Every other cut:** a 0.07 s zoom blur plus a punch-in.
+- **Energetic shots:** every shot starts fast and then settles.
+- **Pauses:** 0.07 s between lines and 0.12 s between chapters. The narrator speaks at 1.11×.
+- **Chapter cards:** they animate in within 0.2 s.
+- **Per-story tuning:** `"pace": {"line_gap": 0.07, "beat_gap": 0.12, "cut": 1.6, "swish_db": -30}`.
+
 ## Voice
 One adult male narrator reads the whole story, including the characters' quoted lines. The characters still
 lip-sync their own lines. The default is a Kokoro blend, `am_michael*0.7+am_onyx*0.3`: deep (~106 Hz),

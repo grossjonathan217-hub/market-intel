@@ -220,7 +220,14 @@ def snow_chime():
     return _norm(out)
 
 
+def swish():
+    n = int(SR * 0.16)
+    x = _hp(_rng.standard_normal(n), 2500) * np.sin(np.pi * np.linspace(0, 1, n)) ** 2
+    return _norm(x)
+
+
 LIBRARY = {
+    "swish": swish,
     "whoosh": whoosh, "pop": pop, "ding": ding, "sparkle": sparkle, "boom": boom,
     "thud": thud, "bounce": bounce, "riser": riser, "scratch": scratch,
     "sad_trombone": sad_trombone, "cheer": cheer, "clap": clap,

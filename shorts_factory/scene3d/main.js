@@ -125,9 +125,9 @@ function overlay(t, b) {
   $('bar').style.width = (W * t / TL.total) + 'px';
   const card = $('card');
   if (b.label) {
-    const p = ease(bt / .35);
+    const p = ease(bt / .2);
     card.style.opacity = 1; card.style.transform = `translateX(-50%) translateY(${(1 - p) * -170}px)`;
-    const sub = b.sub && bt > .25 ? `<br><div class="s" style="opacity:${ease((bt - .25) / .3)}">${b.sub}</div>` : '';
+    const sub = b.sub && bt > .12 ? `<br><div class="s" style="opacity:${ease((bt - .12) / .2)}">${b.sub}</div>` : '';
     card.innerHTML = `<div class="l" style="background:${b.label_color || '#ff3d6e'}">${b.label}</div>${sub}`;
   } else card.style.opacity = 0;
   const icons = b.icons || [];
@@ -156,7 +156,16 @@ function overlay(t, b) {
     const c = who === 'crowd' ? { name: 'EVERYONE', caption: '#f2ff26' } : TL.cast[who];
     wh.textContent = c.name.toUpperCase(); wh.style.background = c.caption || '#5ef2ff'; wh.style.opacity = 1;
   } else wh.style.opacity = 0;
-  $('flash').style.opacity = b.index > 0 && bt < .12 ? .6 * (1 - bt / .12) : 0;
+  // transitions: whip-pan between beats, quick zoom-blur on every camera cut
+  const cv = document.getElementById('c');
+  const last = b.index === TL.beats.length - 1, W2 = .11;
+  let tx = 0, blur = 0, sc = 1;
+  if (!last && t > b.end - W2) { const k = (t - (b.end - W2)) / W2; tx = -k * k * 300; blur = k * 16; sc = (360 + Math.abs(tx)) / 360; }
+  else if (b.index > 0 && bt < W2) { const k = 1 - bt / W2; tx = k * k * 300; blur = k * 16; sc = (360 + Math.abs(tx)) / 360; }
+  else { const sh = director.curShot; if (sh && t - sh.start < .07 && sh.start > b.start + .01) { const k = 1 - (t - sh.start) / .07; sc = 1 + .05 * k; blur = 3 * k; } }
+  cv.style.transform = `translateX(${tx}px) scale(${sc})`;
+  cv.style.filter = blur > .2 ? `blur(${blur}px)` : 'none';
+  $('flash').style.opacity = b.index > 0 && bt < .05 ? .25 * (1 - bt / .05) : 0;
 }
 
 window.renderFrame = (f) => {
