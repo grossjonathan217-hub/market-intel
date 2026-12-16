@@ -3268,6 +3268,7 @@ function showUsage(expired){
     ${expired ? `<div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="lock-out">Abmelden</button><button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>` : ""}
     ${isPro?`<p class="foot" style="text-align:center">Als Nächstes hinterlegst du ein Zahlungsmittel und bestätigst ${USAGES[base].name}-Pro (${PRO_PRICE}, monatlich kündbar). Brichst du ab, nutzt du ${USAGES[base].name} einfach kostenlos.</p>`:""}
     ${sel==="premium"&&!expired?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Ohne deine Bestellung wird nichts abgebucht.</b></p>`:""}
+    ${LEGAL_LINKS}
     <p class="foot" id="usage-msg" style="text-align:center"></p></div>`;
     if (expired){
       if (sel === "premium") checkout(bg.querySelector("#usage-pay"), () => { clearInterval(lockTimer); bg.remove(); toast("Danke! Premium ist aktiv ✓"); start(); });
