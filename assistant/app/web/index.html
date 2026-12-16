@@ -1085,7 +1085,7 @@ html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135de
     </div>
     <button class="linkbtn hidden" id="auth-back" onclick="authStep('start')">‹ Zurück</button>
     <p class="foot" id="login-msg"></p>
-    <p class="foot legal-links" style="text-align:center"><a href="/impressum" target="_blank">Impressum</a> · <a href="/datenschutz" target="_blank">Datenschutz</a> · <a href="/agb" target="_blank">AGB</a> · <a href="/widerruf" target="_blank">Widerruf</a><br><a href="/kuendigen" target="_blank"><b>Verträge hier kündigen</b></a></p>
+    <p class="foot legal-links" style="text-align:center"><a href="/impressum" target="_blank">Impressum</a> · <a href="/datenschutz" target="_blank">Datenschutz</a> · <a href="/agb" target="_blank">AGB</a> · <a href="/widerruf" target="_blank">Widerruf</a><br><a href="/kuendigen" target="_blank"><b>Verträge hier kündigen</b></a> · <a href="/widerrufen" target="_blank"><b>Vertrag widerrufen</b></a></p>
     <p class="foot" id="install-hint">
       Tipp: Öffne diese Seite in Safari und tippe auf <b>Teilen → Zum Home-Bildschirm</b>. Nur dann gehen Mitteilungen.
       Melde dich danach in der App vom Home-Bildschirm an.
@@ -3598,7 +3598,7 @@ window.aboInfo = () => { const A = window._abo; if (!A) return;
       ${row("🔁", "Nächste Abbuchung", A.free ? "Keine" : A.cancelled ? "Keine (gekündigt)" : dl(A.next))}</div>
     <p class="foot">Die Abo-ID brauchst du zum Kündigen – tippe sie an, um sie zu kopieren.${A.free ? " Vor dem Start wird nichts abgebucht; bevor Bezahlen eingeführt wird, fragen wir dich vorher." : ""}</p>
     <div class="group">${A.free ? `<button type="button" class="cell ic" data-resend><span class="badge b-blue">✉️</span><span class="grow" style="color:var(--accent)">Bestätigungs-E-Mail erneut senden</span></button>` : ""}
-      ${A.cancelled ? "" : `<button type="button" class="cell ic" onclick="this.closest('.sheet-bg').remove();${A.free ? `freeCancel('${esc(A.name)}')` : "cancelSub()"}"><span class="badge b-red">✕</span><span class="grow" style="color:var(--bad)">Abo kündigen</span></button>`}</div>`, async () => {}, "Fertig");
+      ${A.cancelled ? "" : `<button type="button" class="cell ic" onclick="this.closest('.sheet-bg').remove();${A.free ? `freeCancel('${esc(A.name)}')` : "cancelSub()"}"><span class="badge b-red">✕</span><span class="grow" style="color:var(--bad)">Abo kündigen</span></button>`}${A.free ? "" : `<a class="cell ic" href="/widerrufen" target="_blank"><span class="badge b-orange">↩️</span><span class="grow">Vertrag widerrufen (14 Tage)</span><span class="chev">›</span></a>`}</div>`, async () => {}, "Fertig");
   const rb = [...document.querySelectorAll(".sheet-bg")].pop().querySelector("[data-resend]");
   if (rb) rb.onclick = async () => { rb.disabled = true;
     try { const r = await post("/app/api/pay/free/resend", {}); toast(r.mail_sent ? "E-Mail gesendet ✓" : "E-Mail konnte gerade nicht gesendet werden"); }
@@ -3722,10 +3722,11 @@ window.adminProvider = () => { const p = ((window._pay || {}).provider) || {};
     <div class="group"><div class="cell"><input class="field2" name="name" placeholder="Vor- und Nachname (bzw. Firma)" value="${esc(p.name || "")}"></div>
       <div class="cell"><textarea class="field2" name="address" rows="2" placeholder="Straße Nr.\nPLZ Ort (ladungsfähige Anschrift, kein Postfach)">${esc(p.address || "")}</textarea></div>
       <div class="cell"><input class="field2" name="email" type="email" placeholder="E-Mail für Kunden" value="${esc(p.email || "")}"></div>
+      <div class="cell"><input class="field2" name="phone" type="tel" placeholder="Telefon (freiwillig, zweiter schneller Kontaktweg)" value="${esc(p.phone || "")}"></div>
       <label class="cell"><input type="checkbox" name="kl" ${p.small_business !== false ? "checked" : ""}><span class="grow">Kleinunternehmer (§ 19 UStG, keine Umsatzsteuer)</span></label></div>
     <p class="foot">Ansehen: <a href="/impressum" target="_blank">Impressum</a> · <a href="/agb" target="_blank">AGB</a> · <a href="/widerruf" target="_blank">Widerruf</a><br>Die Texte sind sorgfältige Vorlagen – vor dem echten Verkauf bitte rechtlich prüfen lassen.</p>`,
     async (bg) => { const f = bg.querySelector("form");
-      await post("/app/api/admin/provider", {name: f.name.value, address: f.address.value, email: f.email.value, small_business: f.kl.checked}); toast("Gespeichert ✓"); renderAdmin(); });
+      await post("/app/api/admin/provider", {name: f.name.value, address: f.address.value, email: f.email.value, phone: f.phone.value, small_business: f.kl.checked}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.adminGemini = () => { const G = ((window._pay || {}).gemini) || {};
   sheet("Gemini-Tarif", `<div class="tip"><i data-g="✨"></i> Jetzt: <b>${G.mode === "kostenpflichtig" ? "kostenpflichtig" : "kostenlos"}</b>. Kostenpflichtig heißt: höhere Limits und bessere Verfügbarkeit, abgerechnet pro Nutzung über Google.</div>
@@ -4008,7 +4009,8 @@ window.legalPage = () => {
     <a class="cell ic" href="/impressum" target="_blank"><span class="badge b-gray">📄</span><span class="grow">Impressum</span><span class="chev">›</span></a>
     <a class="cell ic" href="/agb" target="_blank"><span class="badge b-gray">⚖️</span><span class="grow">AGB</span><span class="chev">›</span></a>
     <a class="cell ic" href="/widerruf" target="_blank"><span class="badge b-gray">↩️</span><span class="grow">Widerrufsbelehrung</span><span class="chev">›</span></a>
-    <a class="cell ic" href="/kuendigen" target="_blank"><span class="badge b-red">✕</span><span class="grow" style="color:var(--bad)">Verträge hier kündigen</span><span class="chev">›</span></a></div>`;
+    <a class="cell ic" href="/kuendigen" target="_blank"><span class="badge b-red">✕</span><span class="grow" style="color:var(--bad)">Verträge hier kündigen</span><span class="chev">›</span></a>
+    <a class="cell ic" href="/widerrufen" target="_blank"><span class="badge b-orange">↩️</span><span class="grow">Vertrag widerrufen</span><span class="chev">›</span></a></div>`;
 };
 window.privacyPage = async (keep) => {
   let a = null; try { a = await api("/app/api/account"); } catch(e){ toast(e.message); return; }

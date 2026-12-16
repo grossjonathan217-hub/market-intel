@@ -726,6 +726,7 @@ AGES_KEY = "app_ages"           # {uid: {"birth": JJJJ-MM-TT, "parent": {...}|No
 AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/account/birth", "/app/api/parent/link",
                "/app/api/account/delete", "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account"}
 CANCEL_REQ_KEY = "cancel_requests"   # Kündigungen über die öffentliche Seite (Nachweis)
+WITHDRAW_REQ_KEY = "withdraw_requests"   # Widerrufe über /widerrufen (Nachweis)
 INACTIVE_WARN_KEY = "inactive_warned"
 
 
@@ -4272,6 +4273,70 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
                            '<p><button onclick="print()" style="padding:12px 18px;font-size:16px;border:0;'
                            'border-radius:10px;background:#0a84ff;color:#fff">Bestätigung drucken / speichern</button></p>')
 
+    # ---- Widerrufsfunktion (EU-RL 2023/2673, gilt seit 19.06.2026): zwei Schritte, Eingangsbestätigung per E-Mail ----
+    def withdraw_form(err: str = "", v: dict | None = None, confirm: bool = False) -> str:
+        v = v or {}
+        e = _html.escape
+        if confirm:
+            hidden = "".join(f'<input type="hidden" name="{k}" value="{e(v.get(k, ""))}">' for k in ("name", "email", "sub"))
+            return legal._page("Vertrag widerrufen", f"""
+<p>Bitte prüfe deine Angaben und bestätige den Widerruf.</p>
+<div class="box">Name: {e(v.get('name', ''))}<br>E-Mail: {e(v.get('email', ''))}<br>Vertrag: YPA-Abonnement
+{f"<br>Abo-Nummer: {e(v.get('sub', ''))}" if v.get('sub') else ""}</div>
+<form method="post" action="/widerrufen">{hidden}<input type="hidden" name="step" value="ok">
+<p><button type="submit" style="width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#d70015;color:#fff">Widerruf bestätigen</button></p></form>
+<p><a href="/widerrufen">Angaben ändern</a></p>""")
+        return legal._page("Vertrag widerrufen", f"""
+<p>Hier widerrufst du deinen Vertrag über ein YPA-Abonnement (Premium, Pro oder Familie) innerhalb der
+Widerrufsfrist von 14 Tagen – ohne Anmeldung und ohne Angabe von Gründen. Du bekommst eine Eingangsbestätigung
+per E-Mail. Nach dem Widerruf erhältst du dein Geld zurück, abzüglich des Wertersatzes für die Tage, an denen das
+Abo auf deinen Wunsch schon lief (siehe <a href="/widerruf">Widerrufsbelehrung</a>).</p>
+{f'<p style="color:#d70015"><b>{e(err)}</b></p>' if err else ""}
+<form method="post" action="/widerrufen" class="box"><input type="hidden" name="step" value="pruefen">
+<p><label>Dein Name<br><input name="name" required maxlength="80" value="{e(v.get('name', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label>E-Mail-Adresse deines YPA-Kontos (dorthin geht die Bestätigung)<br><input name="email" type="email" required maxlength="200" value="{e(v.get('email', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label>Abo-Nummer (freiwillig, aus der Bestätigungs-E-Mail)<br><input name="sub" maxlength="40" value="{e(v.get('sub', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><button type="submit" style="width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#0a6cff;color:#fff">Weiter</button></p>
+</form>""")
+
+    @app.get("/widerrufen", response_class=HTMLResponse, include_in_schema=False)
+    async def withdraw_page():
+        return withdraw_form()
+
+    @app.post("/widerrufen", response_class=HTMLResponse, include_in_schema=False)
+    async def withdraw_submit(request: Request):
+        f = await request.form()
+        v = {k: str(f.get(k) or "").strip()[:200] for k in ("name", "email", "sub")}
+        v["name"], v["sub"], v["email"] = v["name"][:80], v["sub"][:40], v["email"].lower()
+        if len(v["name"]) < 2 or not EMAIL_RE.match(v["email"]):
+            return HTMLResponse(withdraw_form("Bitte Name und E-Mail-Adresse angeben.", v), 400)
+        if str(f.get("step") or "") != "ok":
+            return withdraw_form(v=v, confirm=True)
+        ip = client_ip(request)
+        now_ts = root.now().timestamp()
+        hits = [t for t in cancel_hits.get("w" + ip, []) if now_ts - t < 3600]
+        if len(hits) >= 10:
+            return HTMLResponse(withdraw_form("Zu viele Versuche – bitte in einer Stunde erneut oder per E-Mail widerrufen.", v), 429)
+        cancel_hits["w" + ip] = [*hits, now_ts]
+        at = paypal.stamp(root)
+        rec = {"at": at, **v, "ip_hash": _h(ip)[:16], "status": "eingegangen"}
+        reqs = root.store.get(WITHDRAW_REQ_KEY) or []
+        root.store.set(WITHDRAW_REQ_KEY, [*reqs, rec][-5000:])
+        when = at[:16].replace("T", " ")
+        lines = [f"Eingang: {when} Uhr", "Erklärung: Widerruf des Vertrags über ein YPA-Abonnement",
+                 f"Name: {v['name']}", f"E-Mail: {v['email']}"] + ([f"Abo-Nummer: {v['sub']}"] if v["sub"] else [])
+        await mail_to(v["email"], "Eingangsbestätigung deines Widerrufs", "Hallo,\n\nwir haben deinen Widerruf erhalten:\n\n"
+                      + "\n".join(lines) + "\n\nWir bearbeiten ihn umgehend und zahlen dir das Geld innerhalb von "
+                      "14 Tagen über PayPal zurück (abzüglich Wertersatz für bereits genutzte Tage, siehe Widerrufsbelehrung).")
+        inner = getattr(root.wa, "_inner", root.wa)
+        asyncio.create_task(inner.send("↩️ *Widerruf über die Webseite* eingegangen – bitte in der App unter "
+                                       "Administrator → Nutzer → Widerruf / Erstattung bearbeiten."))
+        e_ = _html.escape
+        return legal._page("Widerruf eingegangen", '<div class="box">' + "<br>".join(e_(x) for x in lines) + "</div>"
+                           "<p>Dein Widerruf ist bei uns eingegangen. Eine Bestätigung geht an deine E-Mail-Adresse.</p>"
+                           '<p><button onclick="print()" style="padding:12px 18px;font-size:16px;border:0;'
+                           'border-radius:10px;background:#0a6cff;color:#fff">Bestätigung drucken / speichern</button></p>')
+
     # ---- Eltern-Zustimmung (unter 16, Art. 8 DSGVO) ----
     def parent_url(uid: int) -> str:
         tok = secrets.token_urlsafe(24)
@@ -4513,7 +4578,8 @@ werden.</label></p>
         owner_only(svc)
         d = await request.json()
         p = {"name": str(d.get("name") or "").strip()[:120], "address": str(d.get("address") or "").strip()[:300],
-             "email": str(d.get("email") or "").strip()[:120], "small_business": bool(d.get("small_business", True))}
+             "email": str(d.get("email") or "").strip()[:120], "phone": str(d.get("phone") or "").strip()[:40],
+             "small_business": bool(d.get("small_business", True))}
         if not (p["name"] and p["address"] and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", p["email"])):
             raise HTTPException(400, "Bitte vollständigen Namen, ladungsfähige Anschrift und E-Mail eintragen.")
         root.store.set(legal.KEY, p)

@@ -100,6 +100,11 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Server: SSH nur mit Schlüssel (kein Passwort-Login), automatische Sicherheits-Updates an.
 - [ ] Bezahlen einmal im PayPal-Testmodus durchspielen (neue Sicherheitsregel CSP).
 
+- [ ] **Gemini-Bedingungen (Stand 12/2026, laut Suche):** Nutzung erst ab 18 und nicht für Dienste, die sich an unter 18-Jährige richten oder von ihnen genutzt werden; in EWR/CH/UK nur bezahlte Dienste. → Entscheiden: (a) Gemini nur bezahlt + YPA ab 18, oder (b) für Schüler-Konten einen KI-Anbieter wählen, der Minderjährige mit Schutzmaßnahmen erlaubt. Bezahlten Gemini-Tarif sofort einschalten (Admin → Gemini-Tarif).
+- [ ] Anbieter im Impressum: solange das Familiengericht (§ 112 BGB) nicht entschieden hat, mit den Eltern klären, wer Anbieter ist (ggf. ein Elternteil). Wohnadresse wird öffentlich – Alternative: Impressum-/Anschriften-Service.
+- [ ] Eingegangene Widerrufe (Telegram-Hinweis) im Admin über „Widerruf / Erstattung“ bearbeiten; Rückzahlung binnen 14 Tagen.
+- [ ] GitHub-Repo privat machen (Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten).
+
 ## App Store (später)
 - [x] Datenschutz-URL öffentlich (/datenschutz), Impressum in der App (Profil → Rechtliches), Konto löschen in der App, Links unter jedem Kauf-Knopf.
 - [ ] YPA ist eine Web-App: für den App Store braucht es eine iOS-Hülle (z. B. Capacitor) und einen Apple-Entwickler-Account (99 €/Jahr, ab 18 bzw. über die Eltern).

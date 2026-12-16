@@ -323,6 +323,22 @@ def test_public_cancel_page_without_login(svc, settings, pp):
     assert "kuendigen" in owner.get("/agb").text and "Verträge hier kündigen" in owner.get("/impressum").text
 
 
+def test_public_withdraw_page_two_steps(svc, settings, pp):
+    from fastapi.testclient import TestClient
+    owner, sent = _owner(svc, settings)
+    anon = TestClient(owner.app, base_url="https://testserver")
+    assert "Vertrag widerrufen" in anon.get("/widerrufen").text
+    r = anon.post("/widerrufen", data={"step": "pruefen", "name": "Wim", "email": "W@example.org"})
+    assert r.status_code == 200 and "Widerruf bestätigen" in r.text and not svc.store.get("withdraw_requests")
+    assert anon.post("/widerrufen", data={"step": "ok", "name": "", "email": "x"}).status_code == 400
+    r = anon.post("/widerrufen", data={"step": "ok", "name": "Wim", "email": "W@example.org", "sub": "I-1"})
+    assert r.status_code == 200 and "eingegangen" in r.text and "w@example.org" in r.text
+    rec = svc.store.get("withdraw_requests")[-1]
+    assert rec["email"] == "w@example.org" and rec["sub"] == "I-1"
+    assert any("Widerruf über die Webseite" in m["text"] for m in sent)
+    assert "/widerrufen" in owner.get("/widerruf").text and "/widerrufen" in owner.get("/agb").text
+
+
 def test_admin_refund(svc, settings, pp):
     owner, _ = _owner(svc, settings)
     _setup_shop(owner)

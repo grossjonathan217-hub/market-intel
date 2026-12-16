@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-11.1"
+AGB_VERSION = "2026-12-16.1"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -23,7 +23,7 @@ CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;marg
 def provider(root) -> dict:
     p = root.store.get(KEY) or {}
     return {"name": p.get("name", ""), "address": p.get("address", ""), "email": p.get("email", ""),
-            "small_business": bool(p.get("small_business", True))}
+            "phone": p.get("phone", ""), "small_business": bool(p.get("small_business", True))}
 
 
 def complete(root) -> bool:
@@ -41,7 +41,7 @@ def _page(title: str, body: str) -> str:
             f'content="width=device-width,initial-scale=1"><title>{title}</title><style>{CSS}</style></head>'
             f'<body><h1>{title}</h1>{body}<p class="muted"><a href="/impressum">Impressum</a> · <a href="/agb">AGB</a>'
             ' · <a href="/widerruf">Widerrufsbelehrung</a> · <a href="/datenschutz">Datenschutz</a>'
-            ' · <a href="/kuendigen"><b>Verträge hier kündigen</b></a></p></body></html>')
+            ' · <a href="/kuendigen"><b>Verträge hier kündigen</b></a> · <a href="/widerrufen"><b>Vertrag widerrufen</b></a></p></body></html>')
 
 
 def _who(root) -> str:
@@ -50,12 +50,15 @@ def _who(root) -> str:
         return '<p class="muted">Die Anbieter-Angaben werden gerade eingetragen.</p>'
     e = html.escape
     return (f'<div class="box"><b>{e(p["name"])}</b><br>{e(p["address"]).replace(chr(10), "<br>")}<br>'
-            f'E-Mail: <a href="mailto:{e(p["email"])}">{e(p["email"])}</a></div>')
+            f'E-Mail: <a href="mailto:{e(p["email"])}">{e(p["email"])}</a>'
+            + (f'<br>Telefon: {e(p["phone"])}' if p.get("phone") else "") + '</div>')
 
 
 def impressum(root) -> str:
     return _page("Impressum", "<h2>Angaben gemäß § 5 DDG</h2>" + _who(root) +
                  "<h2>Verantwortlich für den Inhalt</h2><p>Die oben genannte Person.</p>"
+                 "<h2>Hinweis zur KI</h2><p>YPA ist ein KI-Assistent: Antworten im Chat werden von künstlicher "
+                 "Intelligenz (Google Gemini) automatisch erzeugt und können Fehler enthalten.</p>"
                  "<h2>Verbraucherstreitbeilegung</h2><p>Wir sind nicht bereit und nicht verpflichtet, an "
                  "Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>")
 
@@ -76,6 +79,8 @@ kein tägliches Nachrichtenlimit, ein leistungsstärkeres KI-Modell für schwier
 Vorrang im Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
 des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz (Google Gemini). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
+Für Mängel gelten die gesetzlichen Rechte für digitale Produkte (§§ 327 ff. BGB); der Anbieter stellt die dafür
+nötigen Aktualisierungen bereit.
 Der Anbieter bemüht sich um eine hohe Verfügbarkeit, schuldet aber keine ununterbrochene Erreichbarkeit;
 Wartung, Störungen bei Drittanbietern und höhere Gewalt bleiben vorbehalten.</p>
 <p>Das Familien-Abo schaltet Premium für das Konto des Kunden (Hauptkonto) und bis zu drei (Familie) bzw. fünf
@@ -122,6 +127,8 @@ Bereits gezahlte Beträge werden nicht anteilig erstattet, soweit
 gesetzlich nichts anderes gilt. Das Recht zur außerordentlichen Kündigung bleibt unberührt.</p>
 <h2>§ 7 Widerrufsrecht</h2>
 <p>Verbrauchern steht ein gesetzliches Widerrufsrecht zu, siehe <a href="/widerruf">Widerrufsbelehrung</a>.
+Der Widerruf kann auch über die Schaltfläche
+„<a href="/widerrufen">Vertrag widerrufen</a>“ (in der App unter Profil → Rechtliches) erklärt werden.
 Verlangt der Kunde ausdrücklich, dass die Leistung vor Ablauf der Widerrufsfrist beginnt, hat er im Fall des
 Widerrufs Wertersatz für die bis dahin erbrachte Leistung zu zahlen; das Widerrufsrecht erlischt mit
 vollständiger Vertragserfüllung.</p>
@@ -140,12 +147,26 @@ Im Übrigen ist die Haftung ausgeschlossen.</p>
 <p>Siehe <a href="/datenschutz">Datenschutzerklärung</a>. Zahlungsdaten verarbeitet PayPal; der Anbieter
 erhält keine Kartendaten.</p>
 <h2>§ 12 Änderungen</h2>
-<p>Preis- oder Leistungsänderungen werden mindestens 30 Tage vorher in der App angekündigt. Der Kunde kann bis
-zum Inkrafttreten kündigen.</p>
+<p>Preiserhöhungen gelten für einen laufenden Vertrag nur, wenn der Kunde ihnen ausdrücklich zustimmt; sie werden
+mindestens 30 Tage vorher in der App und per E-Mail angekündigt. Stimmt der Kunde nicht zu, läuft der Vertrag zum
+bisherigen Preis weiter; beide Seiten können dann wie in § 6 kündigen.</p>
+<p>Der Anbieter darf die App ändern, soweit es dafür einen triftigen Grund gibt (z. B. Sicherheit, neue Technik,
+geänderte Gesetze oder Änderungen bei Drittanbietern wie der KI), dem Kunden keine zusätzlichen Kosten entstehen
+und er klar informiert wird (§ 327r BGB). Beeinträchtigt eine Änderung die Nutzung mehr als nur unerheblich, wird
+der Kunde rechtzeitig vorher per E-Mail informiert und kann den Vertrag innerhalb von 30 Tagen nach der Änderung
+kostenlos beenden.</p>
+<h2>§ 12a Vertragstext und Sprache</h2>
+<p>Vertragssprache ist Deutsch. Vor dem Klick auf „Zahlungspflichtig abonnieren“ kann der Kunde seine Auswahl
+prüfen und mit „Zurück“ korrigieren. Nach dem Abschluss erhält er eine Bestätigung mit den Vertragsdaten per
+E-Mail. Diese AGB sind jederzeit unter <a href="/agb">/agb</a> abrufbar und können gespeichert oder gedruckt
+werden.</p>
 <h2>§ 13 Schlussbestimmungen</h2>
 <p>Es gilt deutsches Recht unter Ausschluss des UN-Kaufrechts; zwingende Verbraucherschutzvorschriften des
 Staates, in dem der Kunde seinen gewöhnlichen Aufenthalt hat, bleiben unberührt. Sollte eine Bestimmung
-unwirksam sein, bleibt der Vertrag im Übrigen wirksam.</p>"""
+unwirksam sein, bleibt der Vertrag im Übrigen wirksam.</p>
+<h2>§ 14 Streitbeilegung</h2>
+<p>Der Anbieter ist nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer
+Verbraucherschlichtungsstelle teilzunehmen.</p>"""
     return _page("Allgemeine Geschäftsbedingungen (AGB)", body)
 
 
@@ -161,6 +182,8 @@ Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.</p>
 E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte
 Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Zur Wahrung der Widerrufsfrist reicht
 es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+<p>Sie können Ihren Widerruf auch einfach über die Schaltfläche <a href="/widerrufen"><b>„Vertrag widerrufen“</b></a>
+erklären (in der App unter Profil → Rechtliches). Wir bestätigen Ihnen den Eingang dann unverzüglich per E-Mail.</p>
 <h2>Folgen des Widerrufs</h2>
 <p>Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben,
 unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren
@@ -180,7 +203,7 @@ Widerrufsrecht bei vollständiger Vertragserfüllung durch uns verlieren.</p>
 <h2>Muster-Widerrufsformular</h2>
 <div class="box">(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden
 Sie es zurück.)<br><br>An: {who}<br><br>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen
-Vertrag über die Erbringung der folgenden Dienstleistung: YPA Premium<br>Bestellt am (*):<br>Name des/der
+Vertrag über die Erbringung der folgenden Dienstleistung: YPA-Abonnement (Premium, Pro, Familie oder Familie Plus)<br>Bestellt am (*):<br>Name des/der
 Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Kontos:<br>Datum:<br><br>
 (*) Unzutreffendes streichen.</div>"""
     return _page("Widerrufsbelehrung", body)
@@ -284,6 +307,16 @@ bezahlten Zeitraum, die Abbuchungen und einen Nachweis deiner Zustimmungen (Zeit
 IP-Adresse) – zur Vertragserfüllung und um Rechtsansprüche nachweisen zu können (Art. 6 Abs. 1 lit. b, c und
 f DSGVO). Erst wenn du bezahlst oder ein Zahlungsmittel hinterlegst, lädt die App Bausteine von PayPal; dabei erhält PayPal technisch bedingt deine IP-Adresse und Geräteangaben. Vorher wird nichts von PayPal geladen. Es gilt zusätzlich die Datenschutzerklärung von PayPal.</p>
 
+<h3>Sprache und Stimme</h3>
+<p>Sprichst du mit YPA (Gesprächsmodus oder Sprachnachricht), wird die Aufnahme zur Beantwortung an Google Gemini
+geschickt (wie eine angehängte Datei, siehe Nr. 6). Nutzt du das Mikrofon in der Suchleiste, erkennt die
+Spracherkennung deines Browsers bzw. Geräts den Text (z. B. Apple oder Google, je nach Gerät); YPA erhält nur
+den erkannten Text. Mikrofon-Zugriff gibt es nur nach deiner Erlaubnis.</p>
+
+<h3>Geteilte Listen und Familien-Abo</h3>
+<p>Teilst du eine Liste, sehen alle eingeladenen Mitglieder deren Inhalt sowie die Vornamen der Mitglieder. Beim
+Familien-Abo sieht das Hauptkonto nur, welche Konten dazugehören (Vorname, E-Mail), aber keine Inhalte.</p>
+
 <h2>10. Mitteilungen (Push)</h2>
 <p>Schaltest du Mitteilungen ein, wird eine Geräte-Adresse gespeichert. Die Zustellung läuft über den
 Push-Dienst deines Geräts bzw. Browsers (z. B. Apple). Der Inhalt ist verschlüsselt. Ausschalten jederzeit in
@@ -293,7 +326,9 @@ den Einstellungen (Art. 6 Abs. 1 lit. a DSGVO).</p>
 <p>Was du über „Nachricht ans Entwickler-Team“ schickst (Text, Screenshots), sieht nur der Betreiber. Der
 Betreiber wird darüber per Telegram (Telegram FZ-LLC, Dubai) benachrichtigt – ohne deinen Namen und ohne
 Inhalte. Technische Fehler werden ohne persönliche Inhalte (Namen, E-Mails und Texte werden entfernt) zur
-Fehlerbehebung in einem privaten Projekt bei GitHub (GitHub Inc., USA) erfasst (Art. 6 Abs. 1 lit. f DSGVO).</p>
+Fehlerbehebung als Eintrag in einem Projekt bei GitHub (GitHub Inc., USA) erfasst (Art. 6 Abs. 1 lit. f DSGVO).
+Diese Einträge enthalten nur den technischen Fehler (Programmstelle und Fehlermeldung), keine Daten, die auf dich
+schließen lassen.</p>
 
 <h2>12. Cookies und Speicher im Browser</h2>
 <p>Wir setzen nur ein technisch notwendiges Anmelde-Cookie und speichern App-Einstellungen (z. B. Design)
@@ -317,9 +352,15 @@ Vertragsende).</li></ul>
 <h2>15. Deine Rechte</h2>
 <p>Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung
 (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO) sowie das Recht, eine Einwilligung
-jederzeit für die Zukunft zu widerrufen. In der App kannst du im Profil → Konto alle deine Daten
+jederzeit für die Zukunft zu widerrufen. In der App kannst du im Profil → Datenschutz alle deine Daten
 herunterladen und dein Konto mit allen Daten sofort löschen. Du kannst dich außerdem bei einer
 Datenschutz-Aufsichtsbehörde beschweren, z. B. bei der Behörde deines Bundeslandes.</p>
+<div class="box"><b>Widerspruchsrecht (Art. 21 DSGVO):</b> Verarbeiten wir Daten auf Grundlage eines berechtigten
+Interesses (Art. 6 Abs. 1 lit. f DSGVO, z. B. Server-Protokolle, Fehlerberichte), kannst du dem aus Gründen, die
+sich aus deiner besonderen Situation ergeben, jederzeit widersprechen – eine E-Mail an die oben genannte Adresse
+genügt.</div>
+<p>Ohne E-Mail-Adresse, Passwort und Geburtsdatum können wir kein Konto anlegen; alle anderen Angaben sind
+freiwillig.</p>
 
 <h2>16. Sicherheit</h2>
 <p>Verschlüsselte Verbindung (HTTPS), Passwörter nur als Hash, Zugangsdaten zu anderen Diensten
