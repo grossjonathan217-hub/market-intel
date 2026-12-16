@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.27** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.28** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.28 Goldenes Premium im Nutzung-Balken
+- „Nutzung“ zeigt PREMIUM als goldenes Abzeichen (wie neben „Profil“), PRO silbern (`.utag`).
 
 ### 16.12.2026 – v1.27 Modul wechseln
 - Profil → „Nutzung“ zeigt Stufe + Modul (z. B. „Premium Schüler“, „Pro Berufstätig“) und ist antippbar.
