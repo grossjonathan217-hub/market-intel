@@ -174,7 +174,7 @@ class Assistant:
             return (f"🎟️ Einladungscode: *{code}*\nGilt {webapp.INVITE_DAYS} Tage und nur für ein Konto.\n"
                     f"📲 Link zum Weitergeben (Installation + Code): {link}\n"
                     "Ihre Daten sind komplett von deinen getrennt – du siehst nichts von ihr, sie nichts von dir. "
-                    "Alle Konten siehst du in der App unter Einstellungen → Administrator.")
+                    "Alle Konten siehst du in der App im Profil → Administrator.")
         if cmd in ("hilfe", "/hilfe", "help", "?"):
             return HELP
         if cmd in ("/status", "status", "selbsttest"):

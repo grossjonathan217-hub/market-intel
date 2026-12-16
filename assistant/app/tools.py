@@ -608,7 +608,7 @@ class ToolRunner:
                 if name in PREMIUM_TOOLS:
                     return {"error": "Das ist eine Premium-Funktion (Abo- und Fristen-Wächter, Tagesplan, Rückwärts "
                                      "planen). Sag freundlich, dass es sie mit Premium gibt – in der App auf „Heute“ "
-                                     "oder in den Einstellungen."}
+                                     "oder im Profil."}
                 return {"error": "Diese Funktion ist in diesem Konto (noch) nicht freigeschaltet. Freischalten geht "
                                  "in der App unter „Einrichtung“ → „Funktionen freischalten“."}
         if fn is None:

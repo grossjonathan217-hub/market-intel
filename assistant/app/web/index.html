@@ -171,6 +171,7 @@ input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;paddi
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs svg{width:26px;height:26px}
+.tab-av{width:26px;height:26px;border-radius:50%;background:linear-gradient(150deg,#2f8bff,#0b2a66) center/cover no-repeat;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;letter-spacing:.2px;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--muted) 45%,transparent)}nav.tabs button.on .tab-av{box-shadow:0 0 0 2px currentColor}
 nav.tabs button.on{color:var(--accent)}
 nav.tabs button svg{color:color-mix(in srgb,var(--accent) 45%,var(--muted))}nav.tabs button.on svg{color:var(--accent);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 55%,transparent))}
 /* Chat */
@@ -1074,7 +1075,7 @@ body.kb #sbar{bottom:0}
   <button data-v="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
   <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
-  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Einstellungen</button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Profil</button>
 </nav>
 <div id="toast"></div>
 
@@ -1262,7 +1263,7 @@ function show(v, from){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
-  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Einstellungen",account:"Konto",admin:"Administrator"}[v]||"";
+  $("#title").textContent = {today:"Heute",chat:"Chat",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Profil",account:"Konto",admin:"Administrator"}[v]||"";
   $("#hbrand").classList.remove("hidden");
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#quota").classList.toggle("hidden", v!=="chat" || !myQuota);
@@ -2757,7 +2758,7 @@ async function checkout(box, done, plan = "premium"){
     fb.onclick = async () => { fb.disabled = true;
       try { const r = await post("/app/api/pay/free", {plan}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; refreshHint();
         alert(`Upgrade durchgeführt ✓\n\nDeine Abo-ID: ${r.free_id}\n\n` + (r.mail_sent ? "Wir haben dir eine Bestätigung per E-Mail geschickt. Bewahre sie auf – du brauchst die Abo-ID zum Kündigen."
-          : "Die Bestätigungs-E-Mail konnte gerade nicht gesendet werden. Bitte notiere dir die Abo-ID oder mach einen Screenshot – du brauchst sie zum Kündigen. Du findest sie auch in den Einstellungen."));
+          : "Die Bestätigungs-E-Mail konnte gerade nicht gesendet werden. Bitte notiere dir die Abo-ID oder mach einen Screenshot – du brauchst sie zum Kündigen. Du findest sie auch im Profil."));
         done(r); }
       catch(e){ box.querySelector("[data-fmsg]").textContent = e.message; fb.disabled = false; } };
     return; }
@@ -3326,13 +3327,19 @@ window.openDay = async (a, b, day) => {
 function initials(n){ const p = String(n||"").trim().split(/\s+/).filter(Boolean); return ((p[0]||"?")[0] + (p.length>1 ? p[p.length-1][0] : "")).toUpperCase(); }
 function avatarHtml(acc){ return acc.avatar ? `<span class="avatar" style="background-image:url('/app/api/account/avatar?v=${avatarV}')"></span>` : `<span class="avatar">${esc(initials(acc.name))}</span>`; }
 let avatarV = Date.now();
+async function refreshTabAvatar(){ try { setTabAvatar(await api("/app/api/me")); } catch(_){} }
+function setTabAvatar(me){  // Profil-Tab unten: eigenes Bild, sonst Initialen
+  const b = document.querySelector('nav.tabs button[data-v="more"]'); if (!b || !me) return;
+  b.querySelectorAll("svg,.tab-av").forEach(x => x.remove());
+  b.insertAdjacentHTML("afterbegin", me.avatar ? `<span class="tab-av" style="background-image:url('/app/api/account/avatar?v=${avatarV}')"></span>` : `<span class="tab-av">${esc(initials(me.name))}</span>`);
+}
 function ago2(iso){ if(!iso) return ""; const m=(Date.now()-new Date(iso))/6e4; if(m<5) return "gerade aktiv"; if(m<60) return `vor ${Math.round(m)} Min. aktiv`; const h=m/60; if(h<24) return `vor ${Math.round(h)} Std. aktiv`; return `vor ${Math.round(h/24)} Tagen aktiv`; }
 const DEV_ICON = {iPhone:"📱", iPad:"📱", Mac:"💻", "Windows-PC":"💻", Android:"📱"};
 async function renderAccount(){
   const el = $("#account");
   let a; try { a = await api("/app/api/account"); } catch(_){ return; }
   const since = a.since ? new Date(a.since).toLocaleDateString("de-DE",{month:"long",year:"numeric"}) : "";
-  let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
+  let h = `<button class="back" onclick="show('more')">‹ Profil</button>
     <div class="acc-hero"><label style="cursor:pointer;display:inline-block">${avatarHtml(a)}<input type="file" accept="image/*" class="hidden" onchange="setAvatar(this)"><span class="edit">Bild ändern</span></label>
     <h2>${esc(a.name)}</h2><div class="muted small">${since?`Mitglied seit ${esc(since)}`:""}</div></div>`;
   h += `<div class="group"><button class="cell" onclick="renameAccount()"><span class="grow">Name</span><span class="val">${esc(a.name)}</span><span class="chev">›</span></button></div>`;
@@ -3451,7 +3458,7 @@ function viewBar(){
   return `<div class="sec">Als Nutzer ansehen</div><div class="card viewbar">
     <div class="seg" id="seg-vt">${VIEW_TIERS.map(([k,n])=>`<button type="button" data-k="${k}" class="${viewTier===k?"on":""}" onclick="viewTierSet('${k}')">${n}</button>`).join("")}</div>
     <div class="vmods">${VIEW_MODS.map(m=>`<button type="button" onclick="viewAs('${m}')"><span class="vg">${USAGES[m].g}</span><b>${USAGES[m].name}</b></button>`).join("")}</div></div>
-    <p class="foot">Öffnet ein eigenes Testkonto, das du wie ein Nutzer verwendest – dein Admin-Konto bleibt unverändert. Kalender, E-Mails, Stundenplan und Wohnort werden übernommen. Zurück geht's in den Einstellungen. Testkonten zählen nirgends mit · <a href="#" onclick="viewReset();return false">Testkonto neu starten</a></p>`;
+    <p class="foot">Öffnet ein eigenes Testkonto, das du wie ein Nutzer verwendest – dein Admin-Konto bleibt unverändert. Kalender, E-Mails, Stundenplan und Wohnort werden übernommen. Zurück geht's im Profil. Testkonten zählen nirgends mit · <a href="#" onclick="viewReset();return false">Testkonto neu starten</a></p>`;
 }
 window.viewTierSet = k => { viewTier = k; document.querySelectorAll("#seg-vt button").forEach(b=>b.classList.toggle("on", b.dataset.k===k)); };
 async function reloadAs(view){
@@ -3470,13 +3477,13 @@ window.viewBack = async () => { try { await post("/app/api/view/back"); } catch(
 
 async function renderAdmin(){
   const el = $("#admin");
-  let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Einstellungen</button><div class="card muted">${esc(e.message)}</div>`; return; }
+  let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Profil</button><div class="card muted">${esc(e.message)}</div>`; return; }
   window._adm = a;
   let pay = null; try { pay = await api("/app/api/admin/pay"); } catch(_){}
   let upd = null; try { upd = await api("/app/api/admin/update"); } catch(_){}
   window._upd = upd;
   window._pay = pay;
-  let h = `<button class="back" onclick="show('more')">‹ Einstellungen</button>
+  let h = `<button class="back" onclick="show('more')">‹ Profil</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
       <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('pro')"><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></button><button onclick="admList('premium')"><b>${(a.tiers||{}).premium||0}</b><span>Premium</span></button></div></div>`;
   admCache = {t: Date.now(), a};
@@ -3529,7 +3536,7 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     <button type="button" class="btn full pp-btn" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium wieder abonnieren</button>`,
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
-const freeInfo = (nm) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.</div><p class="foot">Abo-ID, Abbuchungen und Kündigen: Einstellungen → Aktuelles Abonnement → Infos zum Abo.</p>`;
+const freeInfo = (nm) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.</div><p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p>`;
 window.aboInfo = () => { const A = window._abo; if (!A) return;
   const dl = (d) => d ? esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"})) : "–";
   const row = (ic, t, v) => `<div class="cell ic"><span class="badge b-gray">${ic}</span><span class="grow">${t}</span><span class="val">${v}</span></div>`;
@@ -3559,7 +3566,7 @@ window.premiumSheet = async () => {
   let info;
   if (P.free) info = freeInfo("Premium");
   else if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Einstellungen → Aktuelles Abonnement → Infos zum Abo.</p>`;
+  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p>`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
   else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (20 €), danach 20 € im Monat.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
   else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
@@ -3599,7 +3606,7 @@ window.familySheet = async () => {
       ${F.free > 0 ? `<button type="button" class="btn small" style="margin-top:10px" onclick="familyInvite()">＋ Neuen Einladungslink erstellen</button>`
         : `<p class="foot">Alle Plätze sind vergeben.${F.plan === "familie" ? " Mehr Platz gibt es mit Familie Plus (bis zu 6 Konten)." : ""}</p>`}
       ${used.length ? `<div class="sec">Benutzte Links</div><div class="group">${used.map(i => `<div class="cell" style="opacity:.75"><div class="grow">${esc(i.note || "Einladung")} <span class="small muted">· ${esc(i.code)}</span><div class="small muted">✓ Benutzt von ${esc(i.used_name || "?")} am ${dl(i.used_at)}${i.left ? " · ausgetreten" : ""} – nicht mehr gültig</div></div><span class="pill">verbraucht</span></div>`).join("")}</div>` : ""}
-      <p class="foot">Kündigen und Abo-Infos findest du wie gewohnt unter Einstellungen → Aktuelles Abonnement. Endet das Familien-Abo, endet Premium auch für alle Mitglieder – ihre Daten bleiben erhalten.</p>`, async () => {}, "Fertig");
+      <p class="foot">Kündigen und Abo-Infos findest du wie gewohnt im Profil → Aktuelles Abonnement. Endet das Familien-Abo, endet Premium auch für alle Mitglieder – ihre Daten bleiben erhalten.</p>`, async () => {}, "Fertig");
     return; }
   let sel = "familie";
   const card = (k) => { const p = F.plans[k];
@@ -3609,8 +3616,8 @@ window.familySheet = async () => {
       <div class="prem-price">${euro(p.price)} / Monat<span class="prem-trial">≈ ${euro((parseFloat(p.price) / p.slots).toFixed(2))} pro Person</span></div></label>`; };
   sheet("Familien-Abo", `${card("familie")}${card("familie_plus")}
     <ul class="prem-list" style="margin:10px 4px">${FAM_ITEMS.map(x => `<li>${x}</li>`).join("")}</ul>
-    <p class="foot">So geht's: Du schließt das Abo ab und bist das Hauptkonto. Danach erstellst du unter Einstellungen → Familien-Abo für jede Person einen eigenen Einladungslink. Jeder Link gilt nur für <b>eine</b> Anmeldung – danach ist er ungültig.</p>
-    ${myPremium && myPremium.active && !myPremium.trial && !myPremium.free ? `<div class="tip"><i data-g="💎"></i> Du hast schon Premium. Zum Wechseln aufs Familien-Abo schreib uns kurz (Einstellungen → Nachricht ans Entwickler-Team) – wir rechnen den Rest an.</div>` : `<div data-checkout></div>`}
+    <p class="foot">So geht's: Du schließt das Abo ab und bist das Hauptkonto. Danach erstellst du im Profil → Familien-Abo für jede Person einen eigenen Einladungslink. Jeder Link gilt nur für <b>eine</b> Anmeldung – danach ist er ungültig.</p>
+    ${myPremium && myPremium.active && !myPremium.trial && !myPremium.free ? `<div class="tip"><i data-g="💎"></i> Du hast schon Premium. Zum Wechseln aufs Familien-Abo schreib uns kurz (Profil → Nachricht ans Entwickler-Team) – wir rechnen den Rest an.</div>` : `<div data-checkout></div>`}
     <a class="pay-link" href="/agb" target="_blank">AGB</a>`, async () => {}, "Fertig");
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   const draw = () => { const box = sb.querySelector("[data-checkout]"); if (!box) return;
@@ -3640,7 +3647,7 @@ window.proSheet = async () => {
   let info;
   if (R.active && R.free) info = freeInfo(R.name);
   else if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Einstellungen → Aktuelles Abonnement → Infos zum Abo.</p><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
+  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;
   else info = `<div data-checkout></div>`;
   sheet(esc(R.name), `${card}${info}<a class="pay-link" href="/agb" target="_blank">AGB</a>`, async () => {}, "Fertig");
@@ -3923,7 +3930,7 @@ window.editPassword = () => { const a = window._acc;
 window.renameAccount = async () => { const cur = $("#account h2").textContent; const n = prompt("Dein Name", cur); if (!n || n.trim()===cur) return;
   try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 window.setAvatar = async (inp) => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);
-  try { await api("/app/api/account/avatar",{method:"POST", body:fd}); avatarV = Date.now(); toast("Bild gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
+  try { await api("/app/api/account/avatar",{method:"POST", body:fd}); avatarV = Date.now(); toast("Bild gespeichert ✓"); renderAccount(); refreshTabAvatar(); } catch(e){ toast(e.message); } };
 window.revokeOthers = async () => { if (!confirm("Alle anderen Geräte abmelden? Nur dieses Gerät bleibt angemeldet.")) return;
   try { const r = await post("/app/api/sessions/revoke_all",{}); toast(`${r.n} Gerät${r.n===1?"":"e"} abgemeldet ✓`); renderAccount(); } catch(e){ toast(e.message); } };
 window.revokeDevice = async (id, name) => { if (!confirm(`${name} abmelden?`)) return;
@@ -4164,7 +4171,7 @@ window.logout = async () => { const lr = await post("/app/api/logout"); if (lr &
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); applyTier();
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier();
     const A = me.age || {};
     if (isGuest && A.birth_missing){ showBirth(); return; }
     if (isGuest && A.needs_parent){ showParentWait(); return; }

@@ -583,7 +583,7 @@ class Tenants:
             shutil.rmtree(b)
 
     def daily_limit(self) -> int:
-        """Vom Admin einstellbar (Einstellungen → Administrator)."""
+        """Vom Admin einstellbar (Profil → Administrator)."""
         return int(self.root.store.get("guest_daily_limit") or GUEST_DAILY_MESSAGES)
 
     def soft_limit(self) -> int:

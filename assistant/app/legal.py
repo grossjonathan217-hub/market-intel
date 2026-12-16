@@ -116,7 +116,7 @@ danach endet das Abonnement.</p>
 <h2>§ 6 Laufzeit und Kündigung</h2>
 <p>Das Abonnement läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
 über die Schaltfläche „Verträge hier kündigen“ (auch ohne Anmeldung unter <a href="/kuendigen">/kuendigen</a>),
-in der App unter Einstellungen oder per E-Mail an den Anbieter. Nach der
+in der App im Profil oder per E-Mail an den Anbieter. Nach der
 Kündigung bleibt das Abonnement bis zum Ende des bezahlten Monats aktiv; es erfolgt keine weitere Abbuchung.
 Bereits gezahlte Beträge werden nicht anteilig erstattet, soweit
 gesetzlich nichts anderes gilt. Das Recht zur außerordentlichen Kündigung bleibt unberührt.</p>
@@ -294,7 +294,7 @@ Vertragsende).</li></ul>
 <h2>15. Deine Rechte</h2>
 <p>Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung
 (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO) sowie das Recht, eine Einwilligung
-jederzeit für die Zukunft zu widerrufen. In der App kannst du unter Einstellungen → Konto alle deine Daten
+jederzeit für die Zukunft zu widerrufen. In der App kannst du im Profil → Konto alle deine Daten
 herunterladen und dein Konto mit allen Daten sofort löschen. Du kannst dich außerdem bei einer
 Datenschutz-Aufsichtsbehörde beschweren, z. B. bei der Behörde deines Bundeslandes.</p>
 

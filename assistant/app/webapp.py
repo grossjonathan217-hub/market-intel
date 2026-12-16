@@ -1046,7 +1046,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not quiet and note.startswith("📱"):  # echte Anmeldung auf einem Gerät -> genau sagen, wo
             dev = device_name(request.headers.get("user-agent", ""))
             notify(uid, f"{note}\n🖥️ Gerät: *{dev}* · {root.now():%d.%m. %H:%M} Uhr\n"
-                        "Warst du das nicht? Einstellungen → Konto → Geräte → „Auf allen anderen Geräten abmelden“ "
+                        "Warst du das nicht? Profil → Konto → Geräte → „Auf allen anderen Geräten abmelden“ "
                         "und danach das Passwort ändern.", login=True)
         elif not quiet:
             notify(uid, note)
@@ -1091,7 +1091,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         row = rows[0] if rows else None
         if row and not row["pw_hash"] and not tenants_folder(row["id"]):
             raise HTTPException(400, "Noch kein Passwort festgelegt – melde dich mit dem Telegram-Code an und lege "
-                                     "es unter Einstellungen → Konto fest.")
+                                     "es im Profil → Konto fest.")
         # Immer gleich viel rechnen, damit man an der Antwortzeit nicht erkennt, ob es die E-Mail gibt
         ok = check_pw(str(data.get("password") or ""), row["pw_hash"] if row else DUMMY_HASH)
         if not row or not ok:
@@ -1972,7 +1972,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not mf or mf not in family_members(root, folder_of_svc(svc)):
             raise HTTPException(404, "Dieses Mitglied gibt es nicht.")
         family_kick(mf, "👨‍👩‍👧 Du bist nicht mehr im Familien-Abo. Deine Daten bleiben erhalten. Wähle ein "
-                        "kostenloses Modul oder hol dir Premium selbst – unter Einstellungen.")
+                        "kostenloses Modul oder hol dir Premium selbst – im Profil.")
         return family_view(uid, svc)
 
     @app.post("/app/api/family/leave")
@@ -2400,6 +2400,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         v = viewing(request)
         vrow = root.store.query("SELECT test FROM app_users WHERE id = ?", (v,)) if v else []
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
+                "avatar": os.path.exists(avatar_path(svc)),
                 "viewing": {"module": vrow[0]["test"]} if vrow else None,
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
@@ -2962,7 +2963,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         root.store.set(PREMIUM_KEY, allp)
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send("💎 *Premium-Anfrage* eingegangen. Nach der Zahlung in der App "
-                                       "freischalten: Einstellungen → Administrator → Konto antippen."))
+                                       "freischalten: Profil → Administrator → Konto antippen."))
         asyncio.create_task(push_all(root, "Neue Premium-Anfrage.", "Premium-Anfrage", "/app/#admin"))
 
     @app.post("/app/api/premium/trial")
@@ -3350,7 +3351,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 f"Hallo {name},\n\ndein Upgrade auf YPA {pkg} ist aktiv (seit {when}).\n\n"
                 f"Deine Abo-ID: {fid}\n\n"
                 "Bitte bewahre diese E-Mail auf: Zum Kündigen brauchst du die Abo-ID.\n"
-                f"Kündigen: in der App unter Einstellungen → {pkg} → „Abo kündigen“"
+                f"Kündigen: in der App im Profil → {pkg} → „Abo kündigen“"
                 + (f" oder auf {base}/kuendigen" if base else "") + ".\n\n"
                 "Kosten: Vor dem offiziellen Start kostet das Abo nichts, es wird nichts abgebucht. Bevor Bezahlen "
                 "eingeführt wird, fragen wir dich vorher.\n\nViele Grüße\nYPAssistant"))
@@ -3508,7 +3509,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €)\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-                "Kündigen jederzeit zum Monatsende: Einstellungen → Premium → Verträge hier kündigen.\n"
+                "Kündigen jederzeit zum Monatsende: Profil → Premium → Verträge hier kündigen.\n"
                 "AGB: /agb · Widerrufsbelehrung: /widerruf"))
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({sub_id})."))
@@ -3716,7 +3717,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(409, "Du hast Premium schon abonniert.")
         if plan in FAMILY_PLANS and open_sub:
             raise HTTPException(409, "Du hast schon ein Abo. Zum Wechseln aufs Familien-Abo schreib uns kurz über "
-                                     "Einstellungen → Nachricht ans Entwickler-Team – wir rechnen den Rest an.")
+                                     "Profil → Nachricht ans Entwickler-Team – wir rechnen den Rest an.")
         if plan == "pro" and pro["active"] and open_sub:
             raise HTTPException(409, "Du hast Pro schon abonniert.")
         if plan == "pro" and prem["active"] and not prem["trial"]:
@@ -3750,7 +3751,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 f"An diesem Tag werden {price} € (erster Monat) von {method_label(m)} abgebucht, danach monatlich {price} €.\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), Beginn nach dem Test "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-                "Kündigen jederzeit – auch vor der ersten Abbuchung: Einstellungen → Premium → Verträge hier kündigen."))
+                "Kündigen jederzeit – auch vor der ersten Abbuchung: Profil → Premium → Verträge hier kündigen."))
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Premium bestellt* nach dem Test ({number})."))
             return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": prem["until"]}
@@ -3801,7 +3802,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({price} €, danach monatlich)\n"
             f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
             "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-            "Kündigen jederzeit zum Monatsende: Einstellungen → Verträge hier kündigen (oder /kuendigen).\n"
+            "Kündigen jederzeit zum Monatsende: Profil → Verträge hier kündigen (oder /kuendigen).\n"
             "AGB: /agb · Widerrufsbelehrung: /widerruf"))
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send(f"💶 *Neues Abo: {name}* bezahlt ({number}, {amount} €)."))
@@ -3842,7 +3843,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 gsvc, _ = tenants.get(uid)
                 msg = (f"⚠️ *Zahlung fehlgeschlagen:* Der Betrag ({amount} €) konnte nicht von "
                        f"{method_label(m)} abgebucht werden – das Zahlungsmittel ist *nicht belastbar*. {name} ist "
-                       "pausiert. Bitte unter Einstellungen → Konto → Zahlungsmittel ein anderes hinterlegen; dann "
+                       "pausiert. Bitte im Profil → Konto → Zahlungsmittel ein anderes hinterlegen; dann "
                        "wird sofort erneut versucht.")
                 gsvc.store.note("konto", msg)
                 await push_all(gsvc, msg, "Zahlung fehlgeschlagen")

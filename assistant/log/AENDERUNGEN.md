@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.23** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.24** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.24 Profil statt Einstellungen
+- Seite und Tab heißen jetzt „Profil“; alle Hinweise „Einstellungen → …“ in App und Server-Texten auf „Profil → …“ umgestellt (iPhone-/Safari-/Govee-Einstellungen bleiben).
+- Tab-Symbol unten = eigenes Profilbild, sonst Initialen; `/app/api/me` liefert dafür `avatar`.
 
 ### 16.12.2026 – v1.23 Warteliste
 - Öffentliche Seite `/warteliste` (ohne Konto): Vorname, E-Mail, Nutzung; Bestätigung per E-Mail (Double-Opt-in), Austragen-Link in jeder Mail.

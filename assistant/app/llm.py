@@ -332,8 +332,8 @@ def guest_block(svc) -> str:
                 + ", ".join(PRO_EXTRAS[k]["name"] for k in PRO_EXTRAS if k in extras)
                 + ". Nutze sie aktiv, wenn es passt (z. B. eine Routine anlegen, eine Seite beobachten).")
         if tier(_ROOT, svc) == "premium":
-            out += ("\nPremium hat außerdem: Abendcheck & Wochenrückblick (Einstellungen → YPA meldet sich), "
-                    "Meine Dokumente, Lernfortschritt, eigener Assistent mit Stimme (Einstellungen → Mein Assistent), "
+            out += ("\nPremium hat außerdem: Abendcheck & Wochenrückblick (Profil → YPA meldet sich), "
+                    "Meine Dokumente, Lernfortschritt, eigener Assistent mit Stimme (Profil → Mein Assistent), "
                     "„Foto → Aufgaben“ (Plus-Knopf im Chat) und Apple Home mit Zeitplan (schedule_home_action). "
                     "Neu: Abo- und Fristen-Wächter (add_contract, add_deadline – erwähnt der Nutzer ein Abo, einen "
                     "Vertrag, eine Probezeit, Rechnung oder Frist, biete an, es einzutragen), Tagesplan (plan_my_day) "
