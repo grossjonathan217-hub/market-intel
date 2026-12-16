@@ -1,0 +1,63 @@
+{
+  "title": "In this town, everybody goes out partying... except me",
+  "caption": "In this town, everybody parties. Except Maya. 🍜 #inthistown #hussHussHuss #storytime #fyp",
+  "narrator": {"voice": "am_michael", "speed": 1.07},
+  "music": {"bpm": 100, "key": "A", "seed": 11},
+  "cast": {
+    "maya": {"name": "Maya", "voice": "af_bella", "speed": 1.05, "skin": "#c68642", "hair": "#1d120a", "hair_style": "bun", "shirt": "#ff5a5f", "pants": "#2d3047", "acc": ["apron"], "prop": "🍜", "caption": "#ff9ea1"},
+    "kofi": {"name": "DJ Kofi", "voice": "am_fenrir", "speed": 1.05, "skin": "#6b4226", "hair": "#0e0e0e", "hair_style": "short", "shirt": "#7b2ff7", "pants": "#111111", "acc": ["headphones", "glasses"], "cap": "#ff3d7f", "caption": "#c59bff"},
+    "sam": {"name": "Big Sam", "voice": "am_onyx", "speed": 1.0, "skin": "#e0ac69", "hair": "#3b2a1a", "hair_style": "bald", "shirt": "#111111", "pants": "#222222", "acc": ["beard"], "caption": "#7dff9a"}
+  },
+  "beats": [
+    {"bg": "party_town", "label": "IN THIS TOWN...", "energy": "high", "on_screen": ["maya"], "focus": "maya",
+     "mood": {"maya": "sad"}, "icons": ["🪩", "🎉", "🕺"],
+     "lines": [
+       {"who": "narrator", "text": "In this town, everybody goes out partying."},
+       {"who": "maya", "text": "Except me.", "sfx": [{"name": "scratch", "at": 0.0}]},
+       {"who": "narrator", "text": "And at three A.M., that's about to become a huge problem.", "sfx": [{"name": "boom", "after": true, "at": -0.2}]}
+     ]},
+    {"bg": "night_street", "label": "THE PROBLEM", "sub": "Every kitchen closes at midnight", "energy": "low", "on_screen": [], "icons": ["🕛", "🚫", "🍽️"],
+     "lines": [
+       {"who": "narrator", "text": "Every Saturday, the whole town dances until sunrise. But every single kitchen closes at midnight.", "sfx": [{"name": "tick", "at": 0.2}]},
+       {"who": "narrator", "text": "So by three A.M., hundreds of people are starving. And nobody can do anything about it.", "sfx": [{"name": "sad_trombone", "after": true, "at": -0.6}]}
+     ]},
+    {"bg": "kitchen", "label": "MEET MAYA", "sub": "17 · cooks while the town parties", "energy": "mid", "on_screen": ["maya"], "focus": "maya", "enter": ["maya"], "icons": ["🌶️", "🍜"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Meet Maya. Seventeen. While everyone parties, she's in her grandma's kitchen, perfecting one recipe. Spicy midnight noodles."},
+       {"who": "maya", "text": "Batch number two hundred. This one's finally right.", "sfx": [{"name": "ding", "after": true, "at": -0.1}]}
+     ]},
+    {"bg": "party_town", "label": "MEET DJ KOFI", "sub": "Runs the loudest party in town", "label_color": "#7b2ff7", "energy": "high", "on_screen": ["kofi"], "focus": "kofi", "enter": ["kofi"], "icons": ["🎧", "🔊"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "This is DJ Kofi. He runs the loudest party in town."},
+       {"who": "kofi", "text": "My crowd dances for six hours straight. Then they get hungry. And then they get grumpy. Real grumpy."}
+     ]},
+    {"bg": "night_street", "label": "MEET BIG SAM", "sub": "The bouncer. Has seen it all.", "label_color": "#1fae5b", "energy": "mid", "on_screen": ["sam"], "focus": "sam", "enter": ["sam"], "icons": ["🚪", "🪴"], "mood": {"sam": "shock"},
+     "sfx": [{"name": "thud", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "And this is Big Sam, the bouncer. He's seen it all."},
+       {"who": "sam", "text": "Last week, a guy tried to eat a flower pot. I'm not kidding. These people need food."}
+     ]},
+    {"bg": "night_street", "label": "THE PLAN", "label_color": "#ff8a00", "energy": "high", "on_screen": ["maya"], "focus": "maya", "enter": ["maya"], "icons": ["🚲", "🍲", "⏰"],
+     "sfx": [{"name": "riser", "at": 0.3}],
+     "lines": [
+       {"who": "narrator", "text": "So Maya has an idea. She loads a giant pot onto her bike, and at two fifty-nine, she parks right outside the club."},
+       {"who": "maya", "text": "Noodles! Hot noodles! Three bucks!", "sfx": [{"name": "bell", "at": 0.0}]}
+     ]},
+    {"bg": "party_town", "label": "3:00 A.M.", "label_color": "#ff3d6e", "energy": "high", "on_screen": ["kofi", "maya", "sam"], "focus": "maya", "icons": ["😮", "🍜", "🔥"],
+     "mood": {"maya": "happy", "kofi": "shock", "sam": "happy"},
+     "sfx": [{"name": "scratch", "at": 0.1}],
+     "lines": [
+       {"who": "narrator", "text": "Kofi stops the music. The crowd smells the spice. Within ten minutes, the line wraps around the whole block."},
+       {"who": "narrator", "text": "Big Sam keeps the line moving. And Kofi drops a brand new track, just for Maya.", "sfx": [{"name": "boom", "after": true, "at": -0.1}]}
+     ]},
+    {"bg": "party_town", "label": "HAPPY ENDING", "label_color": "#1fae5b", "energy": "happy", "particles_front": true, "on_screen": ["kofi", "maya", "sam"], "focus": "maya",
+     "mood": {"*": "happy"}, "icons": ["🎉", "🍜", "❤️"],
+     "sfx": [{"name": "cheer", "at": 0.2}, {"name": "sparkle", "at": 0.1}],
+     "lines": [
+       {"who": "crowd", "text": "Huss! Huss! Huss!", "sfx": [{"name": "clap", "at": 0.0}]},
+       {"who": "narrator", "text": "Now in this town, everybody still goes out partying. And everybody ends the night at Maya's.", "pre": 0.15}
+     ], "tail": 0.8}
+  ]
+}

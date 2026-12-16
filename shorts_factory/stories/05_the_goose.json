@@ -1,0 +1,61 @@
+{
+  "title": "In this town, everybody has a dog... except me",
+  "caption": "In this town, everybody has a dog. Except Nina. She has Gus. 🪿 #inthistown #goose #storytime #fyp",
+  "narrator": {"voice": "af_heart", "speed": 1.07},
+  "music": {"bpm": 100, "key": "G", "seed": 55},
+  "cast": {
+    "nina": {"name": "Nina", "voice": "af_sky", "speed": 1.05, "skin": "#f1c27d", "hair": "#e67e22", "hair_style": "long", "shirt": "#3498db", "pants": "#2c3e50", "acc": ["scarf"], "scarf": "#f1c40f", "caption": "#8fd3ff"},
+    "gus": {"name": "Gus", "kind": "emoji", "emoji": "🪿", "size": 0.9, "flip": true, "voice": "af_sky", "caption": "#ffffff"},
+    "patel": {"name": "Mrs. Patel", "voice": "bf_isabella", "speed": 1.04, "skin": "#c68642", "hair": "#1a1a1a", "hair_style": "bun", "shirt": "#9b59b6", "pants": "#4a235a", "acc": ["glasses"], "prop": "🐩", "caption": "#e2b0ff"},
+    "brick": {"name": "Officer Brick", "voice": "am_onyx", "speed": 1.02, "skin": "#ffdbac", "hair": "#3b2a1a", "hair_style": "police", "shirt": "#1f3a8a", "pants": "#111a33", "acc": ["badge"], "caption": "#8fb3ff"},
+    "ollie": {"name": "Ollie", "voice": "am_puck", "speed": 1.06, "skin": "#8d5524", "hair": "#111111", "hair_style": "cap", "cap": "#e74c3c", "shirt": "#f1c40f", "pants": "#2c3e50", "caption": "#ffe27a"}
+  },
+  "beats": [
+    {"bg": "park_day", "label": "IN THIS TOWN...", "energy": "high", "on_screen": ["nina", "gus"], "focus": "nina", "icons": ["🐕", "🐶", "🦮"],
+     "lines": [
+       {"who": "narrator", "text": "In this town, everybody has a dog."},
+       {"who": "nina", "text": "Except me. I have Gus.", "sfx": [{"name": "honk", "after": true, "at": 0.0}]},
+       {"who": "narrator", "text": "Gus is a goose. And tonight, Gus saves everyone.", "pre": 0.5, "sfx": [{"name": "boom", "after": true, "at": -0.2}]}
+     ]},
+    {"bg": "park_night", "label": "THE PROBLEM", "sub": "300 dogs. Gone.", "energy": "low", "on_screen": [], "icons": ["🎆", "🐕", "💨"],
+     "lines": [
+       {"who": "narrator", "text": "New Year's Eve. The fireworks start. And every single dog in town panics, breaks loose, and disappears into the dark.", "sfx": [{"name": "boom", "at": 1.0, "gain": -16}]},
+       {"who": "narrator", "text": "Three hundred dogs. Gone.", "sfx": [{"name": "sad_trombone", "after": true, "at": -0.3}]}
+     ]},
+    {"bg": "park_night", "label": "MEET MRS. PATEL", "sub": "Her poodle won Best in Show 9×", "label_color": "#9b59b6", "energy": "low", "on_screen": ["patel"], "focus": "patel", "enter": ["patel"], "icons": ["🐩", "🏆"], "mood": {"patel": "sad"},
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Meet Mrs. Patel. Her poodle, Duchess, has won Best in Show nine times."},
+       {"who": "patel", "text": "Duchess has never spent one night outside. She'll be terrified!"}
+     ]},
+    {"bg": "park_night", "label": "MEET OFFICER BRICK", "sub": "His police dog ran away too", "label_color": "#1f3a8a", "energy": "mid", "on_screen": ["brick"], "focus": "brick", "enter": ["brick"], "icons": ["🚓", "🐕‍🦺"], "mood": {"brick": "sad"},
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "This is Officer Brick, with his police dog, Rex. Except, Rex ran away too."},
+       {"who": "brick", "text": "Honestly? This is the most embarrassing night of my career."}
+     ]},
+    {"bg": "park_night", "label": "MEET OLLIE", "sub": "Lost his chihuahua, Taco", "label_color": "#e67e22", "energy": "mid", "on_screen": ["ollie"], "focus": "ollie", "enter": ["ollie"], "icons": ["🌮", "🔦"], "mood": {"ollie": "shock"},
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "And little Ollie lost his chihuahua, Taco. Taco is very small. And very loud."},
+       {"who": "ollie", "text": "If you hear tiny screaming, that's Taco."}
+     ]},
+    {"bg": "park_night", "label": "THE PLAN", "sub": "Geese are natural guards", "label_color": "#ff8a00", "energy": "high", "on_screen": ["nina", "gus"], "focus": "nina", "enter": ["nina", "gus"], "icons": ["🪿", "📢", "🌲"],
+     "sfx": [{"name": "riser", "at": 0.3}],
+     "lines": [
+       {"who": "narrator", "text": "Nobody laughs at Nina anymore. Because geese are natural guards. They're loud, they're bossy, and dogs are scared of them."},
+       {"who": "nina", "text": "Gus. Go get them.", "sfx": [{"name": "honk", "after": true}]}
+     ]},
+    {"bg": "park_night", "label": "11:58 P.M.", "label_color": "#ff3d6e", "energy": "high", "on_screen": ["patel", "gus", "brick", "ollie"], "focus": "gus", "icons": ["🐩", "🐕‍🦺", "🌮"], "mood": {"patel": "happy", "brick": "shock", "ollie": "happy"},
+     "lines": [
+       {"who": "narrator", "text": "Gus storms the forest, honking like a fire alarm. One by one, the dogs run straight out.", "sfx": [{"name": "honk", "at": 0.6}, {"name": "bark", "after": true}]},
+       {"who": "narrator", "text": "Duchess. Rex. And finally, a tiny, screaming Taco."}
+     ]},
+    {"bg": "park_night", "label": "HAPPY ENDING", "label_color": "#1fae5b", "energy": "happy", "particles": "fireworks", "on_screen": ["patel", "brick", "nina", "gus", "ollie"], "focus": "nina", "mood": {"*": "happy"}, "icons": ["🎉", "🪿", "❤️"],
+     "sfx": [{"name": "cheer", "at": 0.2}],
+     "lines": [
+       {"who": "crowd", "text": "Huss! Huss! Huss!", "sfx": [{"name": "clap"}]},
+       {"who": "narrator", "text": "By midnight, every dog is home. And now, in this town, everybody has a dog. Except the town hero. She has a goose.", "pre": 0.15, "sfx": [{"name": "honk", "after": true, "at": 0.1}]}
+     ], "tail": 1.0}
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "title": "In this town, everyone gets a sweater on December 3rd... except me",
+  "caption": "In this town, everyone gets a sweater on December 3rd. Except Theo. 🧶 #inthistown #storytime #christmas #fyp",
+  "narrator": {"voice": "af_heart", "speed": 1.06},
+  "music": {"bpm": 92, "key": "D", "seed": 22},
+  "cast": {
+    "theo": {"name": "Theo", "voice": "am_puck", "speed": 1.05, "skin": "#f1c27d", "hair": "#a0522d", "hair_style": "curly", "shirt": "#6c7a89", "pants": "#34495e", "caption": "#8fd3ff"},
+    "june": {"name": "Grandma June", "voice": "bf_alice", "speed": 1.0, "skin": "#ffdbac", "hair": "#d9d9d9", "hair_style": "bun", "shirt": "#c0392b", "pants": "#5d4037", "acc": ["glasses", "sweater"], "stripe": "#ffffff", "prop": "🧶", "caption": "#ff9e9e"},
+    "mo": {"name": "Mo the Tailor", "voice": "bm_lewis", "speed": 1.04, "skin": "#8d5524", "hair": "#111111", "hair_style": "short", "shirt": "#2e86de", "pants": "#222f3e", "acc": ["beard", "glasses"], "beard": "#2a2a2a", "prop": "✂️", "caption": "#ffd36b"},
+    "lily": {"name": "Lily", "voice": "af_nova", "skin": "#e0ac69", "hair": "#2b1b0e", "hair_style": "long", "shirt": "#27ae60", "pants": "#2c3e50", "acc": ["sweater"], "caption": "#a5ffb5"}
+  },
+  "beats": [
+    {"bg": "snow_town", "label": "IN THIS TOWN...", "energy": "high", "on_screen": ["theo"], "focus": "theo", "mood": {"theo": "sad"}, "icons": ["🧶", "🎁", "❄️"],
+     "lines": [
+       {"who": "narrator", "text": "In this town, everyone gets a brand new sweater on December third."},
+       {"who": "theo", "text": "Except me.", "sfx": [{"name": "scratch"}]},
+       {"who": "narrator", "text": "And this year, nobody's getting one at all.", "sfx": [{"name": "boom", "after": true, "at": -0.2}]}
+     ]},
+    {"bg": "snow_night", "label": "THE PROBLEM", "sub": "2,000 people. 0 sweaters.", "energy": "low", "on_screen": [], "icons": ["🤕", "🧶", "🥶"],
+     "lines": [
+       {"who": "narrator", "text": "For forty years, one woman has knitted a sweater for every single person in town. But this November, she broke her wrist."},
+       {"who": "narrator", "text": "Two thousand people. Zero sweaters. And it's getting very, very cold.", "sfx": [{"name": "sad_trombone", "after": true, "at": -0.5}]}
+     ]},
+    {"bg": "cozy_room", "label": "MEET GRANDMA JUNE", "sub": "91 · fastest needles in the county", "energy": "mid", "on_screen": ["june"], "focus": "june", "enter": ["june"], "icons": ["🧶", "🩹"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Meet Grandma June. Ninety-one years old, and the fastest needles in the county."},
+       {"who": "june", "text": "I can knit a whole scarf during one commercial break. But with this cast? Not a single stitch."}
+     ]},
+    {"bg": "snow_town", "label": "MEET THEO", "sub": "10 · new in town", "label_color": "#2e86de", "energy": "mid", "on_screen": ["theo"], "focus": "theo", "enter": ["theo"], "icons": ["🏠", "🤷"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "And this is Theo. Ten years old. He moved here in the summer. He's never had a sweater, and he hasn't made a single friend."},
+       {"who": "theo", "text": "Grandma June? What if you teach me?", "sfx": [{"name": "ding", "after": true}]}
+     ]},
+    {"bg": "cozy_room", "label": "MEET MO", "sub": "The town tailor", "label_color": "#ff8a00", "energy": "mid", "on_screen": ["mo", "theo"], "focus": "mo", "enter": ["mo"], "icons": ["✂️", "🪡"], "mood": {"theo": "shock"},
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Mo the tailor just laughs."},
+       {"who": "mo", "text": "Kid, two thousand sweaters in three weeks? That's impossible. Unless... we get a little help."}
+     ]},
+    {"bg": "snow_town", "label": "THE PLAN", "sub": "Teach the whole town to knit", "label_color": "#ff8a00", "energy": "high", "on_screen": ["june", "theo", "mo", "lily"], "focus": "theo", "enter": ["lily"], "icons": ["📣", "🧶", "🚪"],
+     "sfx": [{"name": "riser", "at": 0.3}],
+     "lines": [
+       {"who": "narrator", "text": "So Grandma June teaches. Mo hands out needles. And Theo knocks on every single door in town."},
+       {"who": "lily", "text": "Wait, you're the new kid? Okay. Show me how.", "sfx": [{"name": "sparkle", "after": true}]},
+       {"who": "narrator", "text": "Kids, parents, even the mailman. Everybody learns to knit."}
+     ]},
+    {"bg": "snow_night", "label": "DECEMBER 3RD", "label_color": "#c0392b", "energy": "high", "on_screen": ["mo", "june", "theo", "lily"], "focus": "june", "icons": ["🎁", "🧶"], "mood": {"theo": "shock"},
+     "sfx": [{"name": "snow_chime", "at": 0.2}],
+     "lines": [
+       {"who": "narrator", "text": "On December third, the whole town walks out wearing sweaters they made themselves. And Grandma June has one more surprise."},
+       {"who": "june", "text": "Theo, this one's for you. I knitted it with one hand.", "sfx": [{"name": "sparkle", "after": true}]}
+     ]},
+    {"bg": "snow_town", "label": "HAPPY ENDING", "label_color": "#1fae5b", "energy": "happy", "particles": "confetti", "particles_front": true, "on_screen": ["mo", "june", "theo", "lily"], "focus": "theo", "mood": {"*": "happy"}, "icons": ["🎉", "🧶", "❤️"],
+     "sfx": [{"name": "cheer", "at": 0.2}],
+     "lines": [
+       {"who": "crowd", "text": "Huss! Huss! Huss!", "sfx": [{"name": "clap"}]},
+       {"who": "narrator", "text": "Theo finally gets his sweater. And two thousand new friends.", "pre": 0.15}
+     ], "tail": 0.9}
+  ]
+}

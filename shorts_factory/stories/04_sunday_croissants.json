@@ -1,0 +1,59 @@
+{
+  "title": "In this town, everybody sleeps in on Sundays... except me",
+  "caption": "In this town, everybody sleeps in on Sundays. Except Sam. 🥐 #inthistown #storytime #smallbusiness #fyp",
+  "narrator": {"voice": "bm_george", "speed": 1.08},
+  "music": {"bpm": 96, "key": "C", "seed": 44},
+  "cast": {
+    "sam": {"name": "Sam", "voice": "am_eric", "speed": 1.05, "skin": "#8d5524", "hair": "#111111", "hair_style": "beanie", "cap": "#e74c3c", "shirt": "#2ecc71", "pants": "#2c3e50", "prop": "🔔", "caption": "#9dffb0"},
+    "pierre": {"name": "Pierre", "voice": "bm_fable", "speed": 1.03, "skin": "#ffdbac", "hair": "#5b3a1a", "hair_style": "chef", "shirt": "#ffffff", "pants": "#3d3d3d", "acc": ["beard"], "beard": "#5b3a1a", "prop": "🥐", "caption": "#ffd36b"},
+    "okafor": {"name": "Mrs. Okafor", "voice": "af_aoede", "speed": 1.05, "skin": "#6b4226", "hair": "#1a1a1a", "hair_style": "curly", "shirt": "#f368e0", "pants": "#341f97", "acc": ["glasses"], "prop": "📱", "caption": "#ffa6f0"}
+  },
+  "beats": [
+    {"bg": "dawn", "label": "IN THIS TOWN...", "energy": "high", "on_screen": ["sam"], "focus": "sam", "icons": ["😴", "🛏️", "💤"],
+     "lines": [
+       {"who": "narrator", "text": "In this town, everybody sleeps in on Sundays."},
+       {"who": "sam", "text": "Except me.", "sfx": [{"name": "scratch"}]},
+       {"who": "narrator", "text": "And that's the only reason the town bakery still exists.", "sfx": [{"name": "boom", "after": true, "at": -0.2}]}
+     ]},
+    {"bg": "bakery", "label": "THE PROBLEM", "sub": "Last weekend. Ever.", "energy": "low", "on_screen": [], "icons": ["🥖", "🪧", "😢"],
+     "lines": [
+       {"who": "narrator", "text": "The bakery is one hundred years old. But on Sunday mornings, nobody's awake to buy bread."},
+       {"who": "narrator", "text": "So the owner just made an announcement. This is the last weekend. Ever.", "sfx": [{"name": "sad_trombone", "after": true, "at": -0.5}]}
+     ]},
+    {"bg": "bakery", "label": "MEET PIERRE", "sub": "3rd generation baker", "label_color": "#d35400", "energy": "mid", "on_screen": ["pierre"], "focus": "pierre", "enter": ["pierre"], "icons": ["🥐", "⏰"], "mood": {"pierre": "sad"},
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Meet Pierre. Third generation baker. Up at four A.M. every day for thirty years."},
+       {"who": "pierre", "text": "I bake the best croissants in the country. And nobody comes to eat them."}
+     ]},
+    {"bg": "dawn", "label": "MEET SAM", "sub": "Runs 10 km every Sunday at 5 A.M.", "label_color": "#27ae60", "energy": "mid", "on_screen": ["sam"], "focus": "sam", "enter": ["sam"], "icons": ["🏃", "🏘️"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "This is Sam. He runs ten kilometers every Sunday at five A.M. Right past every sleeping house in town."},
+       {"who": "sam", "text": "Wait. What if the bread came to them?", "sfx": [{"name": "ding", "after": true}]}
+     ]},
+    {"bg": "morning", "label": "MEET MRS. OKAFOR", "sub": "Runs the town group chat", "label_color": "#f368e0", "energy": "mid", "on_screen": ["okafor"], "focus": "okafor", "enter": ["okafor"], "icons": ["💬", "📸"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Meet Mrs. Okafor. She runs the town group chat. Two thousand members. Nothing happens here without her."},
+       {"who": "okafor", "text": "Darling, give me five minutes and one good photo."}
+     ]},
+    {"bg": "bakery", "label": "THE PLAN", "sub": "Croissant delivery, on foot", "label_color": "#ff8a00", "energy": "high", "on_screen": ["okafor", "pierre", "sam"], "focus": "sam", "icons": ["📲", "🧺", "🔥"],
+     "sfx": [{"name": "riser", "at": 0.3}],
+     "lines": [
+       {"who": "narrator", "text": "So Mrs. Okafor posts the offer. Sam straps a bread basket to his back. And Pierre bakes three times more than ever before."}
+     ]},
+    {"bg": "dawn", "label": "SUNDAY, 6 A.M.", "label_color": "#ff3d6e", "energy": "high", "on_screen": ["sam"], "focus": "sam", "icons": ["🔔", "🚪", "🥐"], "mood": {"sam": "happy"},
+     "sfx": [{"name": "bell", "at": 0.3}],
+     "lines": [
+       {"who": "sam", "text": "Fresh croissants! Still warm!"},
+       {"who": "narrator", "text": "Doors open. People in pajamas grab warm croissants. Sam sells out in forty minutes.", "sfx": [{"name": "ding", "after": true}]}
+     ]},
+    {"bg": "morning", "label": "HAPPY ENDING", "label_color": "#1fae5b", "energy": "happy", "particles": "confetti", "particles_front": true, "on_screen": ["okafor", "sam", "pierre"], "focus": "sam", "mood": {"*": "happy"}, "icons": ["🎉", "🥐", "❤️"],
+     "sfx": [{"name": "cheer", "at": 0.2}],
+     "lines": [
+       {"who": "crowd", "text": "Huss! Huss! Huss!", "sfx": [{"name": "clap"}]},
+       {"who": "narrator", "text": "The bakery is saved. Pierre hires two more runners. And now, in this town, everybody wakes up early on Sundays. For croissants.", "pre": 0.15}
+     ], "tail": 0.9}
+  ]
+}

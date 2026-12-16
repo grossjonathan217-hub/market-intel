@@ -1,0 +1,52 @@
+# Shorts Factory: "In this town…" story videos
+
+Takes a small JSON story and builds a finished **1080×1920 YouTube Short / TikTok**
+with voice, captions, sound effects and music. Everything runs locally. There are
+no API calls, so making more videos costs no tokens.
+
+```bash
+./setup.sh                                   # once: deps + Kokoro voice model (~350 MB)
+python make_short.py stories/*.json --jobs 4 # render everything -> output/
+python make_short.py stories/05_the_goose.json --preview   # fast low-res check
+python contact_sheet.py stories/05_the_goose.json          # 1 frame per beat -> PNG
+```
+
+Each story produces `output/<id>.mp4`, `<id>.srt` (subtitles) and `<id>_script.txt`
+(the timed script plus a suggested post caption).
+
+## What each tool does
+
+| File | Job |
+|---|---|
+| `factory/voice.py` | Kokoro TTS (54 voices). Trims silence so pacing is tighter than a human read. Light studio chain (rumble cut, presence, soft compression). Estimates word timings for captions. Layers voices for crowd chants ("Huss! Huss! Huss!"). Results are cached in `cache/tts`. |
+| `factory/sfx.py` | 19 synthesized effects: whoosh, pop, ding, sparkle, boom, thud, bounce, riser, record scratch, sad trombone, crowd cheer, clap, power down/up, goose honk, bark, bell, clock tick, snow chime. No licensing issues. |
+| `factory/music.py` | Background beat that follows the story's energy: `low` (problem), `mid`, `high` (hook/plan) and `happy` (major key for the ending). |
+| `factory/scenes.py` | 15 backgrounds (party town, night street, blackout, snow town, dawn, park, kitchen, bakery, gym…), particles (confetti, snow, fireworks, sparks), blocky toy-style characters with hairstyles, accessories, lip-sync, blinking and moods (`happy`, `sad`, `shock`), and emoji props. |
+| `make_short.py` | Builds the timeline, mixes the audio (voice at the front, music ducked to −27 dB under speech, SFX at −19 dB under speech and −11 dB in gaps, loudnorm to −14 LUFS), and renders word-by-word captions, chapter cards, a progress bar, punch-in zooms, camera shake on hits and flash transitions, then encodes the MP4. |
+| `contact_sheet.py` | One frame per beat, for a quick visual check. |
+
+## Writing a new video (the formula)
+
+Copy `stories/_template.json.example` and keep this structure (about 10 s per beat, 65–80 s in total):
+
+1. **Hook** (`IN THIS TOWN...`): "In this town, everybody X." → hero: "Except me." → a stake ("…and tonight, everything breaks").
+2. **THE PROBLEM**: what is wrong, in numbers ("300 dogs. Gone.").
+3. to 5. **MEET …**: one new person per beat, each with `label` + `sub` + a short line of their own.
+6. **THE PLAN**: the hero's idea (`riser` SFX, `energy: high`).
+7. **Climax**: a time stamp as the label ("3:00 A.M."), and the plan works.
+8. **HAPPY ENDING**: everyone `mood: happy`, crowd "Huss! Huss! Huss!", a callback to the hook line.
+
+Beat keys: `bg`, `label`, `sub`, `label_color`, `energy`, `on_screen`, `focus`, `enter`,
+`mood` (`{"name": "happy"}` or `{"*": "happy"}`), `icons` (emojis), `particles`,
+`particles_front`, `sfx` ([{name, at}]), `transition_sfx`, `tail`.
+Line keys: `who` (`narrator` / cast id / `crowd`), `text`, `pause`, `pre`, `sfx` ([{name, at, after}]).
+Cast keys: `voice`, `speed`, `skin`, `hair`, `hair_style` (short, long, bun, curly, spiky, cap,
+beanie, police, chef, bald), `shirt`, `pants`, `acc` (glasses, beard, headphones, apron, scarf,
+badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` for animals.
+
+Good voices: narrator `am_michael`, `af_heart`, `bm_george`. Characters: `af_bella`, `af_nova`,
+`af_sky`, `am_fenrir`, `am_onyx`, `am_liam`, `am_puck`, `bf_alice`, `bf_isabella`, `bm_lewis`, `bm_fable`.
+
+## Posting tip
+The music is original, so it is safe to post. If you want the trend sound ("Numbers" by TEMPOREX),
+add it in the TikTok/YouTube editor at 5–10 % volume. Your voice and SFX stay on top.

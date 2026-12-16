@@ -1,0 +1,59 @@
+{
+  "title": "In this town, everyone games all night... except me",
+  "caption": "In this town, everyone games all night. Except Zoe. ⚡ #inthistown #gaming #storytime #fyp",
+  "narrator": {"voice": "am_michael", "speed": 1.07},
+  "music": {"bpm": 104, "key": "E", "seed": 33},
+  "cast": {
+    "zoe": {"name": "Zoe", "voice": "af_nova", "speed": 1.05, "skin": "#ffdbac", "hair": "#1a1a1a", "hair_style": "cap", "cap": "#f39c12", "shirt": "#e67e22", "pants": "#2c3e50", "acc": ["glasses"], "prop": "🔧", "caption": "#ffc36b"},
+    "jax": {"name": "Jax", "voice": "am_liam", "speed": 1.06, "skin": "#e0ac69", "hair": "#00d1ff", "hair_style": "spiky", "shirt": "#8e44ad", "pants": "#111111", "acc": ["headphones"], "cap": "#00d1ff", "prop": "📱", "caption": "#c59bff"},
+    "walt": {"name": "Grandpa Walt", "voice": "bm_george", "speed": 1.02, "skin": "#c68642", "hair": "#eeeeee", "hair_style": "short", "shirt": "#16a085", "pants": "#4b4b4b", "acc": ["glasses", "beard"], "beard": "#eeeeee", "prop": "🎮", "caption": "#7dffd8"}
+  },
+  "beats": [
+    {"bg": "gaming_night", "label": "IN THIS TOWN...", "energy": "high", "on_screen": ["zoe"], "focus": "zoe", "mood": {"zoe": "neutral"}, "icons": ["🎮", "🕹️", "👾"],
+     "lines": [
+       {"who": "narrator", "text": "In this town, everyone plays video games all night."},
+       {"who": "zoe", "text": "Except me. I fix things.", "sfx": [{"name": "scratch"}]},
+       {"who": "narrator", "text": "And tonight, everything breaks.", "sfx": [{"name": "power_down", "after": true, "at": -0.1}]}
+     ]},
+    {"bg": "blackout", "label": "THE PROBLEM", "sub": "Launch night. Total blackout.", "energy": "low", "on_screen": [], "icons": ["🔌", "💥", "🌑"],
+     "lines": [
+       {"who": "narrator", "text": "It's launch night for the biggest game of the year. At midnight, every console in town switches on at once."},
+       {"who": "narrator", "text": "And boom. The whole power grid goes down.", "sfx": [{"name": "boom", "at": 0.5}]}
+     ]},
+    {"bg": "blackout", "label": "MEET JAX", "sub": "Famous streamer · 500K fans waiting", "label_color": "#8e44ad", "energy": "low", "on_screen": ["jax"], "focus": "jax", "enter": ["jax"], "icons": ["📱", "💬"], "mood": {"jax": "sad"},
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "Meet Jax, the town's famous streamer. Half a million fans are waiting."},
+       {"who": "jax", "text": "Chat, I swear, I'm not leaving. I'm just... standing in the dark now. Live."}
+     ]},
+    {"bg": "blackout", "label": "MEET GRANDPA WALT", "sub": "80 · still the best player in town", "label_color": "#16a085", "energy": "mid", "on_screen": ["walt"], "focus": "walt", "enter": ["walt"], "icons": ["🏆", "⏳"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "This is Grandpa Walt. Eighty years old, and still the best player in town."},
+       {"who": "walt", "text": "I waited three years for this game. I can wait one more hour. Probably."}
+     ]},
+    {"bg": "station", "label": "MEET ZOE", "sub": "14 · reads power manuals for fun", "label_color": "#e67e22", "energy": "mid", "on_screen": ["zoe"], "focus": "zoe", "enter": ["zoe"], "icons": ["📘", "⚡", "🔧"],
+     "sfx": [{"name": "pop", "at": 0.15}],
+     "lines": [
+       {"who": "narrator", "text": "And this is Zoe. Fourteen. She spends her nights reading old electrical manuals instead of gaming."},
+       {"who": "zoe", "text": "The transformer is overloaded. We need power. Lots of it. Fast.", "sfx": [{"name": "ding", "after": true}]}
+     ]},
+    {"bg": "station", "label": "THE PLAN", "sub": "Pedal power", "label_color": "#ff8a00", "energy": "high", "on_screen": ["zoe"], "focus": "zoe", "icons": ["🚲", "🔋", "📣"],
+     "sfx": [{"name": "riser", "at": 0.3}],
+     "lines": [
+       {"who": "narrator", "text": "So Zoe drags every exercise bike out of the town gym, wires them straight to the power station, and grabs a megaphone."},
+       {"who": "zoe", "text": "Everybody who wants to play tonight, start pedaling!"}
+     ]},
+    {"bg": "station", "label": "1:00 A.M.", "label_color": "#ff3d6e", "energy": "high", "particles": "sparks", "on_screen": ["jax", "zoe", "walt"], "focus": "zoe", "icons": ["🚲", "🚲", "🚲"], "mood": {"jax": "happy", "walt": "happy"},
+     "lines": [
+       {"who": "narrator", "text": "Two hundred gamers pedal like their lives depend on it. Jax streams the whole thing. Walt sets the speed record."},
+       {"who": "narrator", "text": "And at one A.M., the lights flicker back on.", "sfx": [{"name": "power_up", "after": true, "at": -0.6}]}
+     ]},
+    {"bg": "gaming_night", "label": "HAPPY ENDING", "label_color": "#1fae5b", "energy": "happy", "particles": "confetti", "particles_front": true, "on_screen": ["jax", "zoe", "walt"], "focus": "zoe", "mood": {"*": "happy"}, "icons": ["🎉", "⚡", "🎮"],
+     "sfx": [{"name": "cheer", "at": 0.2}],
+     "lines": [
+       {"who": "crowd", "text": "Huss! Huss! Huss!", "sfx": [{"name": "clap"}]},
+       {"who": "narrator", "text": "Now in this town, everyone still games all night. But they all know who the real final boss is.", "pre": 0.15}
+     ], "tail": 0.9}
+  ]
+}
