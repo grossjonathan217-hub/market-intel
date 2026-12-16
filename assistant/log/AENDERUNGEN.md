@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.24** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.25** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.25 Konto in Profil
+- Konto-Seite in die Profil-Seite eingebaut: oben Profilbild, Name, Nutzung, Anmeldung & Sicherheit, Datenschutz, Dienste, Geräte; darunter alle bisherigen Profil-Punkte; „Abmelden“ ganz unten über der Fußzeile.
+- Alte Ansicht `account` leitet auf `more` (Profil) um.
 
 ### 16.12.2026 – v1.24 Profil statt Einstellungen
 - Seite und Tab heißen jetzt „Profil“; alle Hinweise „Einstellungen → …“ in App und Server-Texten auf „Profil → …“ umgestellt (iPhone-/Safari-/Govee-Einstellungen bleiben).

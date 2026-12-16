@@ -1254,6 +1254,7 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
   q.classList.toggle("hidden", current !== "chat");
 }
 function show(v, from){
+  if (v === "account") v = "more";  // Konto steht jetzt oben im Profil
   const prevView = current;
   document.querySelectorAll(".sheet-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
@@ -3335,12 +3336,13 @@ function setTabAvatar(me){  // Profil-Tab unten: eigenes Bild, sonst Initialen
 }
 function ago2(iso){ if(!iso) return ""; const m=(Date.now()-new Date(iso))/6e4; if(m<5) return "gerade aktiv"; if(m<60) return `vor ${Math.round(m)} Min. aktiv`; const h=m/60; if(h<24) return `vor ${Math.round(h)} Std. aktiv`; return `vor ${Math.round(h/24)} Tagen aktiv`; }
 const DEV_ICON = {iPhone:"📱", iPad:"📱", Mac:"💻", "Windows-PC":"💻", Android:"📱"};
-async function renderAccount(){
-  const el = $("#account");
-  let a; try { a = await api("/app/api/account"); } catch(_){ return; }
+async function renderAccount(){  // Konto gehört jetzt oben auf die Profil-Seite
+  if (current === "account") return show("more");
+  return renderMore();
+}
+async function accountHtml(a){
   const since = a.since ? new Date(a.since).toLocaleDateString("de-DE",{month:"long",year:"numeric"}) : "";
-  let h = `<button class="back" onclick="show('more')">‹ Profil</button>
-    <div class="acc-hero"><label style="cursor:pointer;display:inline-block">${avatarHtml(a)}<input type="file" accept="image/*" class="hidden" onchange="setAvatar(this)"><span class="edit">Bild ändern</span></label>
+  let h = `<div class="acc-hero"><label style="cursor:pointer;display:inline-block">${avatarHtml(a)}<input type="file" accept="image/*" class="hidden" onchange="setAvatar(this)"><span class="edit">Bild ändern</span></label>
     <h2>${esc(a.name)}</h2><div class="muted small">${since?`Mitglied seit ${esc(since)}`:""}</div></div>`;
   h += `<div class="group"><button class="cell" onclick="renameAccount()"><span class="grow">Name</span><span class="val">${esc(a.name)}</span><span class="chev">›</span></button></div>`;
   if (a.guest && myUsage && USAGES[myUsage]) h += `<div class="group"><div class="cell"><span class="grow">Nutzung</span><span class="val">${USAGES[myUsage].name}</span></div></div>
@@ -3368,8 +3370,7 @@ async function renderAccount(){
     ${a.sessions.length > 1 ? `<div class="group" style="margin-top:10px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="revokeOthers()">Auf allen anderen Geräten abmelden</button></div>` : ""}
     <p class="foot">Ein verlorenes oder fremdes Gerät antippen, um es abzumelden. Geräte, die 90 Tage nicht benutzt wurden, werden automatisch abgemeldet.</p>
     <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
-  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
-  el.innerHTML = h;
+  return h;
 }
 window.inviteUser = () => {
   sheet("Jemanden einladen", `<div class="group"><div class="cell"><input class="field2" name="note" maxlength="60" placeholder="Für wen? (z. B. Max) – nur für dich sichtbar"></div></div>
@@ -3953,7 +3954,7 @@ async function renderMoreInner(){
   let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
   let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
-  h += acc ? `<div class="group" style="margin-top:10px"><button class="acc-cell" data-sb="Konto Profil Passwort ändern E-Mail Name Profilbild Abmelden Konto löschen" onclick="show('account')">${avatarHtml(acc)}<div class="grow"><div style="font-size:20px;font-weight:600">${esc(acc.name)}</div><div class="small muted">${isGuest?"YPA-Konto, Geräte, Datenschutz":"YPA-Konto, Geräte, Dienste"}</div></div>${hintBtn()}<span class="chev">›</span></button></div>` : "";
+  h += acc ? await accountHtml(acc) : "";
   if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
     h += `<div class="sec">YPA & du</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
       <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
@@ -4013,6 +4014,7 @@ async function renderMoreInner(){
   for (const [e, c, title, items] of (isGuest ? GUEST_FEATURES.filter(x=>myUsage==="schueler"||(myPremium&&myPremium.active)||x[2]!=="Lernen") : FEATURES)) h += `<div class="group"><div class="cell ic"><span class="badge b-${c}">${e}</span><span class="grow" style="font-weight:600">${title}</span></div>${items.map(x=>`<div class="cell feat" style="--inset:58px;padding-left:58px">${esc(x)}</div>`).join("")}</div>`;
   h += `<p class="foot">Frag einfach im Chat – ganz normal, wie du mit einem Menschen schreibst.</p>`;
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
   el.innerHTML = h;
 }
