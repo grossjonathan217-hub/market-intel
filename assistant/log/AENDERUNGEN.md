@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.28** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.29** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.29 Datenschutz-Seite
+- Profil: Balken „Datenschutz“ öffnet eigene Seite (`privacyPage()`): Privater Speicher, Daten herunterladen, Konto löschen, Datenschutzerklärung und alle angemeldeten Geräte (abmelden). Geräte stehen nicht mehr direkt im Profil.
 
 ### 16.12.2026 – v1.28 Goldenes Premium im Nutzung-Balken
 - „Nutzung“ zeigt PREMIUM als goldenes Abzeichen (wie neben „Profil“), PRO silbern (`.utag`).

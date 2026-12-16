@@ -3361,18 +3361,11 @@ async function accountHtml(a){
   window._acc = a;
   h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>`;
-  if (a.guest) h += `<div class="sec">Datenschutz</div><div class="group">
-    <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Niemand sonst kann sie sehen.</div></div></div>
-    <a class="cell ic" href="/app/api/account/export.zip" download="ypa-meine-daten.zip"><span class="badge b-blue">⬇️</span><div class="grow" style="color:var(--accent)">Meine Daten herunterladen<div class="small muted">ZIP: Chat zum Lesen, alle Daten und deine Dateien</div></div></a>
-    <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
-  else h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${a.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button></div>`;
+  if (!a.guest) h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
     <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
   else h += ``;
-  h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-blue">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
-    ${a.sessions.length > 1 ? `<div class="group" style="margin-top:10px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="revokeOthers()">Auf allen anderen Geräten abmelden</button></div>` : ""}
-    <p class="foot">Ein verlorenes oder fremdes Gerät antippen, um es abzumelden. Geräte, die 90 Tage nicht benutzt wurden, werden automatisch abgemeldet.</p>
-    <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
   return h;
 }
 window.inviteUser = () => {
@@ -3935,10 +3928,28 @@ window.renameAccount = async () => { const cur = $("#account h2").textContent; c
   try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
 window.setAvatar = async (inp) => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);
   try { await api("/app/api/account/avatar",{method:"POST", body:fd}); avatarV = Date.now(); toast("Bild gespeichert ✓"); renderAccount(); refreshTabAvatar(); } catch(e){ toast(e.message); } };
+/* Datenschutz: eigene Seite mit allen Datenschutz-Punkten und den angemeldeten Geräten */
+window.privacyPage = async (keep) => {
+  let a = null; try { a = await api("/app/api/account"); } catch(e){ toast(e.message); return; }
+  let p = keep && document.querySelector(".sheet-bg[data-priv]");
+  if (!p){ p = listPage("Datenschutz"); p.dataset.priv = "1"; p.querySelector("[data-x]").onclick = () => { p.remove(); if (current === "more") renderMore(); }; }
+  let h = "";
+  if (a.guest) h += `<div class="sec">Dein Konto</div><div class="group">
+    <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Niemand sonst kann sie sehen.</div></div></div>
+    <a class="cell ic" href="/app/api/account/export.zip" download="ypa-meine-daten.zip"><span class="badge b-blue">⬇️</span><div class="grow" style="color:var(--accent)">Meine Daten herunterladen<div class="small muted">ZIP: Chat zum Lesen, alle Daten und deine Dateien</div></div></a>
+    <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
+  h += `<div class="group" style="margin-top:12px"><a class="cell ic" href="/datenschutz" target="_blank"><span class="badge b-gray">📄</span><span class="grow">Datenschutzerklärung</span><span class="chev">›</span></a></div>`;
+  h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-blue">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
+    ${a.sessions.length > 1 ? `<div class="group" style="margin-top:10px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="revokeOthers()">Auf allen anderen Geräten abmelden</button></div>` : ""}
+    <p class="foot">Ein verlorenes oder fremdes Gerät antippen, um es abzumelden. Geräte, die 90 Tage nicht benutzt wurden, werden automatisch abgemeldet.</p>
+    <p class="foot">Tippe auf ein anderes Gerät, um es abzumelden.</p>`;
+  p.querySelector("[data-body]").innerHTML = h;
+};
+const refreshPriv = () => document.querySelector(".sheet-bg[data-priv]") ? privacyPage(true) : renderAccount();
 window.revokeOthers = async () => { if (!confirm("Alle anderen Geräte abmelden? Nur dieses Gerät bleibt angemeldet.")) return;
-  try { const r = await post("/app/api/sessions/revoke_all",{}); toast(`${r.n} Gerät${r.n===1?"":"e"} abgemeldet ✓`); renderAccount(); } catch(e){ toast(e.message); } };
+  try { const r = await post("/app/api/sessions/revoke_all",{}); toast(`${r.n} Gerät${r.n===1?"":"e"} abgemeldet ✓`); refreshPriv(); } catch(e){ toast(e.message); } };
 window.revokeDevice = async (id, name) => { if (!confirm(`${name} abmelden?`)) return;
-  try { await post("/app/api/sessions/revoke",{id}); toast("Abgemeldet ✓"); renderAccount(); } catch(e){ toast(e.message); } };
+  try { await post("/app/api/sessions/revoke",{id}); toast("Abgemeldet ✓"); refreshPriv(); } catch(e){ toast(e.message); } };
 async function renderMore(){  // Einstellungen dürfen nie leer bleiben
   try { await renderMoreInner(); }
   catch(e){ console.error(e); reportErr("Einstellungen", e); moreFallback("Ein Teil der Einstellungen konnte nicht geladen werden. Der Fehler wurde automatisch gemeldet."); }
