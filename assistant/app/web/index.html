@@ -173,6 +173,7 @@ nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:va
 nav.tabs svg{width:26px;height:26px}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
 .foot a{text-decoration:underline}
+.legal-links{text-align:center;font-size:13px;color:var(--muted);margin:10px 0 4px}.legal-links a{color:var(--muted);text-decoration:underline}
 .utag{display:inline-block;font-family:-apple-system,system-ui,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:1.8px;padding:3px 9px;border-radius:6px;margin-right:8px;vertical-align:1px;-webkit-text-fill-color:currentColor}
 .utag.gold{color:#4a3510;background:linear-gradient(135deg,#fff6dc 0%,#dcb867 42%,#fff6dc 58%,#a8802f 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 6px rgba(220,184,103,.6)}
 .utag.silver{color:#2e3642;background:linear-gradient(135deg,#f7f9fb 0%,#cfd6df 42%,#f7f9fb 58%,#98a2b0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 6px rgba(152,162,176,.55)}
@@ -2776,6 +2777,8 @@ function loadPayPal(cid){
     sc.onload = () => { window._ppCid = cid; ok(); }; sc.onerror = () => bad(new Error("PayPal konnte nicht geladen werden – Internetverbindung prüfen."));
     document.head.appendChild(sc); });
 }
+/* Unter jedem Kauf-Knopf: Nutzungsbedingungen, Datenschutz, Widerruf (App-Store-Vorgabe) */
+const LEGAL_LINKS = `<p class="legal-links"><a href="/agb" target="_blank" rel="noopener">Nutzungsbedingungen (AGB)</a> · <a href="/datenschutz" target="_blank" rel="noopener">Datenschutz</a> · <a href="/widerruf" target="_blank" rel="noopener">Widerruf</a></p>`;
 async function checkout(box, done, plan = "premium"){
   if (!box) return;
   let c; try { c = await api("/app/api/pay/config"); } catch(e){ box.innerHTML = `<p class="foot">${esc(e.message)}</p>`; return; }
@@ -2810,7 +2813,7 @@ async function checkout(box, done, plan = "premium"){
     <label class="pay-ok"><input type="checkbox" data-c="waiver"><span>${esc(K.waiver)}</span></label>
     <label class="pay-ok"><input type="checkbox" data-c="adult"><span>${esc(K.adult)}</span></label>
     <div class="sec" style="margin-top:14px">Bezahlen mit</div><div class="group" data-pms></div>
-    <button type="button" class="btn full pp-btn" data-buy disabled>Zahlungspflichtig abonnieren · ${total}${fromPro ? " (abzgl. Guthaben)" : ""}</button>
+    <button type="button" class="btn full pp-btn" data-buy disabled>Zahlungspflichtig abonnieren · ${total}${fromPro ? " (abzgl. Guthaben)" : ""}</button>${LEGAL_LINKS}
     <p class="foot" data-pmsg>${T ? `Dein Gratis-Test läuft weiter. Erst am <b>${esc(td)}</b> (letzter Testtag) werden ${total} abgebucht – bis dahin jederzeit kostenlos kündbar. Danach` : `Heute werden ${total}${fromPro ? " (abzüglich Pro-Guthaben)" : ""} abgebucht, danach`} jeden Monat ${euro(price)} vom gewählten Zahlungsmittel – bis du kündigst.${c.mode === "sandbox" ? " <b>Testmodus: es fließt kein echtes Geld.</b>" : ""}</p>`;
   const boxes = [...box.querySelectorAll("[data-c]")], buy = box.querySelector("[data-buy]"), msg = box.querySelector("[data-pmsg]");
   let sel = null;
@@ -3594,7 +3597,7 @@ window.premiumSheet = async () => {
   else info = (proOn ? `<div class="tip"><i data-g="🚀"></i> Du hast <b>${esc(myPro.name)}</b>. Wechselst du zu Premium, bekommst du alles – dein restliches Pro-Guthaben wird angerechnet.</div>` : "") + (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Bestellst du jetzt, geht es ohne Unterbrechung weiter – abgebucht wird erst am <b>${dl(P.until)}</b>:</div>` : "") + `<div data-checkout></div>`;
   const label = canTrial ? "Gratis testen" : "Fertig";
   const famLink = P.family_member || P.family ? "" : `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">Für die ganze Familie?<div class="small muted">Gemeinsame Einkaufsliste, Aufgaben verteilen – für 4 oder 6 Konten</div></div><span class="chev">›</span></button>`;
-  sheet("Premium", `${premiumCard(false, "")}${info}${famLink}${canTrial?"":`<a class="pay-link" href="/agb" target="_blank">AGB</a>`}`, async () => {
+  sheet("Premium", `${premiumCard(false, "")}${info}${famLink}${LEGAL_LINKS}`, async () => {
     if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); }
   }, label);
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
@@ -3639,7 +3642,7 @@ window.familySheet = async () => {
     <ul class="prem-list" style="margin:10px 4px">${FAM_ITEMS.map(x => `<li>${x}</li>`).join("")}</ul>
     <p class="foot">So geht's: Du schließt das Abo ab und bist das Hauptkonto. Danach erstellst du im Profil → Familien-Abo für jede Person einen eigenen Einladungslink. Jeder Link gilt nur für <b>eine</b> Anmeldung – danach ist er ungültig.</p>
     ${myPremium && myPremium.active && !myPremium.trial && !myPremium.free ? `<div class="tip"><i data-g="💎"></i> Du hast schon Premium. Zum Wechseln aufs Familien-Abo schreib uns kurz (Profil → Nachricht ans Entwickler-Team) – wir rechnen den Rest an.</div>` : `<div data-checkout></div>`}
-    <a class="pay-link" href="/agb" target="_blank">AGB</a>`, async () => {}, "Fertig");
+    ${LEGAL_LINKS}`, async () => {}, "Fertig");
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   const draw = () => { const box = sb.querySelector("[data-checkout]"); if (!box) return;
     checkout(box, (r) => { sb.remove(); toast(`${F.plans[sel].name} ist aktiv ✓ – jetzt Einladungslinks erstellen`); myPremium = r.premium; refreshHint(); familySheet(); }, sel); };
@@ -3671,7 +3674,7 @@ window.proSheet = async () => {
   else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;
   else info = `<div data-checkout></div>`;
-  sheet(esc(R.name), `${card}${info}<a class="pay-link" href="/agb" target="_blank">AGB</a>`, async () => {}, "Fertig");
+  sheet(esc(R.name), `${card}${info}${LEGAL_LINKS}`, async () => {}, "Fertig");
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   checkout(sb && sb.querySelector("[data-checkout]"), () => { sb.remove(); toast(`Danke! ${R.name} ist aktiv ✓`); refreshHint(); start(); }, "pro");
 };

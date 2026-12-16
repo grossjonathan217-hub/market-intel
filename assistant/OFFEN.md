@@ -99,3 +99,9 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Auftragsverarbeitungsverträge (AVV) prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace).
 - [ ] Server: SSH nur mit Schlüssel (kein Passwort-Login), automatische Sicherheits-Updates an.
 - [ ] Bezahlen einmal im PayPal-Testmodus durchspielen (neue Sicherheitsregel CSP).
+
+## App Store (später)
+- [x] Datenschutz-URL öffentlich (/datenschutz), Impressum in der App (Profil → Rechtliches), Konto löschen in der App, Links unter jedem Kauf-Knopf.
+- [ ] YPA ist eine Web-App: für den App Store braucht es eine iOS-Hülle (z. B. Capacitor) und einen Apple-Entwickler-Account (99 €/Jahr, ab 18 bzw. über die Eltern).
+- [ ] Apple verlangt für digitale Abos meist In-App-Kauf über Apple (statt PayPal) – dann auch Knopf „Käufe wiederherstellen“. Vorher entscheiden.
+- [ ] In App Store Connect: Datenschutz-Angaben („Nutrition Label“: Kontakt, Nutzerinhalte, Kennungen), Altersfreigabe, Demo-Zugang für Apple-Prüfer.

@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.34** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.35** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.35 Links unter Kauf-Knöpfen
+- `LEGAL_LINKS` (Nutzungsbedingungen/AGB · Datenschutz · Widerruf) unter jedem Kauf-Knopf und in Premium/Pro/Familie. App-Store-Punkte in OFFEN.md.
 
 ### 16.12.2026 – v1.34 Sicherheit & Datenweitergabe
 - Content-Security-Policy für `/app/` (`APP_CSP` in webapp.py; nur eigene Inhalte + PayPal). Geprüft: 0 Verstöße in allen Ansichten.
