@@ -11,6 +11,7 @@ import hashlib
 PRICES = [("gpt-5-mini", 0.25, 2.00), ("tts", 0.50, 10.0), ("image", 0.30, 30.0), ("flash-lite", 0.10, 0.40), ("pro", 2.00, 12.00),
           ("flash", 0.30, 2.50)]
 USD_EUR = 0.92
+CACHE_FACTOR = 0.10  # zwischengespeicherte Eingabe kostet bei OpenAI (GPT-5 mini) und Gemini rund 10 %
 KEY = "ai_cost:"
 TIERS = {"free": "Kostenlos", "pro": "Pro", "premium": "Premium", "admin": "Admin (du)"}
 
@@ -28,11 +29,13 @@ def record(store, month: str, tier: str, user: str, model: str, usage: dict | No
     if not usage:
         return
     tin = int(usage.get("promptTokenCount") or 0)
+    cached = min(tin, int(usage.get("cachedContentTokenCount") or 0))  # zwischengespeichert: nur 10 % des Preises
     tout = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
     pin, pout = price(model)
-    usd = tin / 1e6 * pin + tout / 1e6 * pout
+    usd = (tin - cached) / 1e6 * pin + cached / 1e6 * pin * CACHE_FACTOR + tout / 1e6 * pout
     data = store.get(KEY + month) or {}
     row = data.setdefault(tier, {"calls": 0, "in": 0, "out": 0, "usd": 0.0, "users": []})
+    row["cached"] = row.get("cached", 0) + cached
     row["calls"] += 1
     row["in"] += tin
     row["out"] += tout

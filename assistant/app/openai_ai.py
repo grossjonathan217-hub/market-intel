@@ -16,6 +16,7 @@ Schutz des Schlüssels:
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 import re
@@ -229,7 +230,8 @@ def _to_gemini(data: dict) -> dict:
     u = data.get("usage") or {}
     return {"candidates": [{"content": {"role": "model", "parts": parts}}],
             "usageMetadata": {"promptTokenCount": u.get("prompt_tokens", 0),
-                              "candidatesTokenCount": u.get("completion_tokens", 0)}}
+                              "candidatesTokenCount": u.get("completion_tokens", 0),
+                              "cachedContentTokenCount": ((u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)}}
 
 
 def _safe_error(status: int, r: httpx.Response) -> dict:
@@ -257,6 +259,10 @@ async def generate(client: httpx.AsyncClient, k: str, body: dict, effort: str = 
         raise Unsupported("Bild- oder Tonausgabe über diesen Weg gibt es mit OpenAI nicht")
     req: dict = {"model": CHAT_MODEL, "messages": await _messages(client, k, body),
                  "reasoning_effort": effort, "max_completion_tokens": MAX_OUT}
+    from .errors import CURRENT_USER
+    uid = CURRENT_USER.get()  # feste, nicht zurückführbare Kennung je Konto: OpenAI findet den Zwischenspeicher öfter
+    if uid is not None:
+        req["prompt_cache_key"] = "ypa-" + hashlib.sha256(f"ypa:{uid}".encode()).hexdigest()[:16]
     tools = _tools(body)
     if tools:
         req["tools"] = tools

@@ -132,3 +132,28 @@ async def test_self_harm_shows_help_for_users(svc, berlin, monkeypatch):
     assert "116 111" in await _gem(svc, handler).chat([], "ich will nicht mehr leben", berlin(2026, 12, 16, 12))
     from app.errors import scrub
     assert KEY not in scrub(f"Fehler mit {KEY}")
+
+
+async def test_cache_key_per_account_and_cached_tokens_cost_less(svc):
+    from app import aicost
+    from app.errors import CURRENT_USER
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content).get("prompt_cache_key"))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}],
+                                         "usage": {"prompt_tokens": 1000, "completion_tokens": 10,
+                                                   "prompt_tokens_details": {"cached_tokens": 800}}})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    tok = CURRENT_USER.set(7)
+    try:
+        _, data = await openai_ai.generate(client, KEY, {"contents": [{"role": "user", "parts": [{"text": "hi"}]}]})
+    finally:
+        CURRENT_USER.reset(tok)
+    await openai_ai.generate(client, KEY, {"contents": [{"role": "user", "parts": [{"text": "hi"}]}]})
+    assert seen[0].startswith("ypa-") and "7" != seen[0][4:] and seen[1] is None
+    assert data["usageMetadata"]["cachedContentTokenCount"] == 800
+    aicost.record(svc.store, "2026-12", "pro", "a", "gpt-5-mini", data["usageMetadata"])
+    usd = svc.store.get(aicost.KEY + "2026-12")["pro"]["usd"]
+    assert abs(usd - (200 * 0.25 + 800 * 0.025 + 10 * 2.0) / 1e6) < 1e-9

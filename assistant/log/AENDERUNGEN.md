@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.44** (`app/web/sw.js`). Tests: 287 grün (`python -m pytest -q`).
+- App-Version: **v1.44** (`app/web/sw.js`). Tests: 288 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – OpenAI-Caching
+- `prompt_cache_key` je Konto (gehashte Kennung) → OpenAI trifft den Zwischenspeicher öfter.
+- KI-Kosten im Admin rechnen zwischengespeicherte Eingabe mit 10 % (`aicost.CACHE_FACTOR`), vorher zu hoch.
 
 ### 16.12.2026 – Admin-Testkonten ohne Nachrichten
 - Minutentakt überspringt Testkonten (`app_users.test`): keine Erinnerungen, Rückfragen, Premium-/Pro-Nachrichten. Admin und echte Nutzer unverändert.
