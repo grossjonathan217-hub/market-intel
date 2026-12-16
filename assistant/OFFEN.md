@@ -91,3 +91,11 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] GitHub-Repository privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen).
 - [x] „Unterstützen“-Knopf in der App.
 - [ ] Ältere Punkte: PayPal-„#weiter“-Ablauf, Speicher von db-rest prüfen, bezahlte Gemini-Stufe.
+
+## Sicherheit & Recht (Stand v1.34)
+- [ ] Gemini-Bedingungen live prüfen (ai.google.dev/gemini-api/terms): Laut Archiv gelten für Nutzung aus EWR/CH/UK auch beim kostenlosen Kontingent die Datenregeln der bezahlten Dienste (kein Training mit Chats). Falls nicht mehr so: auf kostenpflichtigen Tarif umstellen.
+- [ ] Im Admin die Anbieter-Angaben (Name, Anschrift, E-Mail) vollständig eintragen – sonst ist das Impressum leer.
+- [ ] Rechtstexte (AGB, Datenschutz, Widerruf) vor dem echten Verkauf von Anwalt oder Abmahnschutz-Dienst prüfen lassen.
+- [ ] Auftragsverarbeitungsverträge (AVV) prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace).
+- [ ] Server: SSH nur mit Schlüssel (kein Passwort-Login), automatische Sicherheits-Updates an.
+- [ ] Bezahlen einmal im PayPal-Testmodus durchspielen (neue Sicherheitsregel CSP).

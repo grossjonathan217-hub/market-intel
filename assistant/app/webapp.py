@@ -704,7 +704,7 @@ PENDING = "wartet"
 REJECTED_KEY = "app_rejected"
 # Gesperrte Premium-Konten (nicht bezahlt) dürfen nur noch das hier: Status sehen, abmelden, Zahlung anfragen,
 # eigene Daten herunterladen und das Konto löschen.
-LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/premium/request", "/app/api/account/delete",
+LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/premium/request", "/app/api/account/delete",
                 "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
                 "/app/api/pay/confirm", "/app/api/pay/cancel", "/app/api/usage", "/app/api/pay/methods",
                 "/app/api/pay/methods/setup", "/app/api/pay/methods/save", "/app/api/pay/methods/check",
@@ -723,7 +723,7 @@ CONSENT_TEXTS = {
 }
 CONSENT_MAX_AGE = timedelta(hours=2)
 AGES_KEY = "app_ages"           # {uid: {"birth": JJJJ-MM-TT, "parent": {...}|None, "ptok": Hash}}
-AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/account/birth", "/app/api/parent/link",
+AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/account/birth", "/app/api/parent/link",
                "/app/api/account/delete", "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account"}
 CANCEL_REQ_KEY = "cancel_requests"   # Kündigungen über die öffentliche Seite (Nachweis)
 INACTIVE_WARN_KEY = "inactive_warned"
@@ -875,6 +875,16 @@ def install_html(code: str, admin: bool) -> str:
 <a class="btn" href="{join}">App öffnen</a></body></html>"""
 
 
+# Was die App laden darf: nur eigene Inhalte, dazu PayPal (erst beim Bezahlen). Eingeschleuster Code könnte so
+# weder fremde Skripte nachladen noch Daten an fremde Server schicken.
+_PP = "https://www.paypal.com https://*.paypal.com https://*.paypalobjects.com"
+APP_CSP = ("default-src 'self'; "
+           f"script-src 'self' 'unsafe-inline' {_PP}; style-src 'self' 'unsafe-inline'; "
+           f"img-src 'self' data: blob: {_PP}; connect-src 'self' {_PP}; frame-src {_PP}; "
+           "font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; "
+           "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+
+
 def client_ip(request: Request) -> str:
     """Echte Adresse des Nutzers. Port 8000 ist nur über Caddy erreichbar → X-Forwarded-For ist vertrauenswürdig."""
     fwd = request.headers.get("x-forwarded-for", "")
@@ -971,7 +981,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.get("/app/", include_in_schema=False)
     async def app_index():
-        return FileResponse(os.path.join(WEB_DIR, "index.html"), headers={"Cache-Control": "no-cache"})
+        return FileResponse(os.path.join(WEB_DIR, "index.html"), headers={"Cache-Control": "no-cache",
+                                                                         "Content-Security-Policy": APP_CSP})
 
     @app.get("/app/sw.js", include_in_schema=False)
     async def app_sw():
@@ -1246,6 +1257,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                 (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via,
                                  PENDING if approval else None))
         set_age(root, uid, birth=birth)
+        data_ack_set(uid)  # Häkchen bei der Registrierung = Datenweitergabe bestätigt
         if approval:
             # Erst nach der Freigabe wird der Datentresor angelegt; bis dahin sieht er nur die Warte-Seite
             inner = getattr(root.wa, "_inner", root.wa)
@@ -2411,6 +2423,30 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         root.store.execute("DELETE FROM app_sessions WHERE user_id = ? AND substr(token_hash, 1, 12) = ?", (uid, sid))
         return {"ok": True}
 
+    DATA_ACK_KEY = "data_ack"  # {uid: {"v": Version, "at": Zeitpunkt}}
+
+    def data_ack_ok(uid: int) -> bool:
+        return ((root.store.get(DATA_ACK_KEY) or {}).get(str(uid)) or {}).get("v") == legal.DATA_ACK_VERSION
+
+    def data_ack_set(uid: int) -> None:
+        allv = root.store.get(DATA_ACK_KEY) or {}
+        allv[str(uid)] = {"v": legal.DATA_ACK_VERSION, "at": root.now().isoformat()}
+        root.store.set(DATA_ACK_KEY, allv)
+
+    @app.get("/app/api/data_ack")
+    async def data_ack_get(request: Request):
+        uid, _, _ = ctx(request)
+        return {"ok": data_ack_ok(uid), "version": legal.DATA_ACK_VERSION,
+                "recipients": [{"icon": i, "name": n, "what": w} for i, n, w in legal.RECIPIENTS]}
+
+    @app.post("/app/api/data_ack")
+    async def data_ack_post(request: Request):
+        uid, _, _ = ctx(request)
+        if not (await request.json()).get("ok"):
+            raise HTTPException(400, "Bitte bestätige die Hinweise.")
+        data_ack_set(uid)
+        return {"ok": True}
+
     @app.get("/app/api/me")
     async def me(request: Request):
         uid, svc, _ = ctx(request)
@@ -2425,6 +2461,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         vrow = root.store.query("SELECT test FROM app_users WHERE id = ?", (v,)) if v else []
         return {"user_id": uid, "guest": svc.guest, "name": user_row(uid)["name"], "settings": st,
                 "avatar": os.path.exists(avatar_path(svc)),
+                "data_ack": data_ack_ok(uid) or not svc.guest or bool(v),
                 "viewing": {"module": vrow[0]["test"]} if vrow else None,
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
@@ -2575,7 +2612,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.post("/app/api/chat")
     async def chat(request: Request):
-        _, svc, assistant = ctx(request)
+        uid, svc, assistant = ctx(request)
+        if svc.guest and not viewing(request) and not data_ack_ok(uid):
+            raise HTTPException(428, "Bitte bestätige zuerst die Hinweise zur Datenweitergabe (App neu öffnen).")
         form = await request.form()
         text = str(form.get("text") or "").strip()[:8000]
         up = form.get("file")

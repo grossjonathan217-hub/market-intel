@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.33** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.34** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.34 Sicherheit & Datenweitergabe
+- Content-Security-Policy für `/app/` (`APP_CSP` in webapp.py; nur eigene Inhalte + PayPal). Geprüft: 0 Verstöße in allen Ansichten.
+- opentelemetry-api 1.45.0 → 1.45.2 (2 bekannte Lücken; pip-audit jetzt sauber).
+- Datenweitergabe einmal bestätigen: `legal.RECIPIENTS` + `DATA_ACK_VERSION`; `/app/api/data_ack`; Registrierung zählt als Bestätigung; ohne Bestätigung kein KI-Chat (428). Version erhöhen = alle fragen neu.
+- Datenschutzerklärung: E-Mail-Versand über Gmail, Bestätigung der Datenweitergabe. Offene Recht-Punkte in OFFEN.md.
 
 ### 16.12.2026 – v1.33 Farbkontrast
 - CSS-Block am Ende von `<style>` (Kommentar „Lesbarkeit“): hell grauer Text #5f6878, Gold-Überschriften #866420, Blau (kostenlos) #0062cc, Rot #d70015, Status-Farben dunkler; dunkel „Neu“-Schild #c9373c, graue Pillen heller, blaue Knöpfe (kostenlos) #0a6cff. axe-Prüfung: 0 Kontrastfehler (Gast + Admin, hell + dunkel).

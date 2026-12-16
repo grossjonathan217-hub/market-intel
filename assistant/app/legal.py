@@ -187,6 +187,21 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
 
 
 PRIVACY_VERSION = "2026-12-16"
+
+# Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
+# dann fragt die App alle Nutzer erneut.
+DATA_ACK_VERSION = "2026-12-16"
+RECIPIENTS = [
+    ("🖥️", "Oracle (Server in Frankfurt)", "Speichert dein Konto und deine Inhalte – als Auftragsverarbeiter."),
+    ("✨", "Google Gemini (KI)", "Bekommt deine Nachrichten, den Gesprächsverlauf, Gemerktes und angehängte Dateien, "
+                                "um zu antworten. Übermittlung auch in die USA (EU-US Data Privacy Framework)."),
+    ("✉️", "Google Gmail (E-Mail-Versand)", "Verschickt E-Mails an dich, z. B. Codes und Bestätigungen."),
+    ("💳", "PayPal (nur beim Bezahlen)", "Bekommt Zahlungsdaten erst, wenn du ein Abo abschließt oder ein "
+                                        "Zahlungsmittel hinterlegst."),
+    ("🔗", "Dienste, die du selbst verbindest", "Nur wenn du sie einschaltest, z. B. Stundenplan, Kalender oder "
+                                               "E-Mail-Postfach."),
+]
+
 MIN_AGE, PARENT_AGE, ADULT_AGE = 13, 16, 18
 INACTIVE_MONTHS = 12
 
@@ -225,6 +240,14 @@ möchtest, sowie den Zeitpunkt der Eintragung und Bestätigung. Wir nutzen das n
 später deinen Einladungscode zu schicken (Art. 6 Abs. 1 lit. a DSGVO, Einwilligung). Unbestätigte Einträge löschen
 wir nach 30 Tagen, eingeladene 30 Tage nach der Einladung. Austragen kannst du dich jederzeit über den Link in
 jeder E-Mail.</p>
+
+<h3>E-Mails an dich</h3>
+<p>E-Mails der App (z. B. Anmelde- und Rücksetz-Codes, Bestätigungen, Abo-Nachrichten, Warteliste) verschicken
+wir über ein Postfach bei Google (Gmail, Google Ireland Ltd.). Dabei verarbeitet Google deine E-Mail-Adresse und den
+Inhalt der E-Mail (Art. 6 Abs. 1 lit. b DSGVO; bei der Warteliste lit. a).</p>
+<h3>Bestätigung der Datenweitergabe</h3>
+<p>Beim ersten Öffnen der App (und erneut, wenn ein Empfänger dazukommt) zeigen wir dir, an welche Stellen
+Daten gehen, und speichern deine Bestätigung mit Zeitpunkt und Version.</p>
 
 <h2>5. Inhalte im Assistenten</h2>
 <p>Chats, To-dos, Erinnerungen, Notizen, Listen, hochgeladene Dateien und das, was sich der Assistent über

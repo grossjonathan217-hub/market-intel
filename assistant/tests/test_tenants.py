@@ -1331,3 +1331,19 @@ def test_usage_switch_wipes_data_keeps_login(svc, settings):
     gs, _ = tenants.open(tenants.guest_folders()[0])
     assert gs.store.get("marker") is None                              # alte Daten weg
     assert owner.post("/app/api/usage/switch", json={"usage": "privat", "confirm": "WECHSELN"}).status_code == 400
+
+
+def test_data_ack_once_and_versioned(svc, settings, monkeypatch):
+    from app import legal
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "d@example.org", "Dana")
+    assert g.get("/app/api/me").json()["data_ack"] is True            # Häkchen bei der Registrierung zählt
+    r = g.get("/app/api/data_ack").json()
+    assert r["ok"] and any("Gemini" in x["name"] for x in r["recipients"])
+    monkeypatch.setattr(legal, "DATA_ACK_VERSION", "2099-01-01")      # neuer Empfänger -> neu bestätigen
+    assert g.get("/app/api/me").json()["data_ack"] is False
+    assert g.post("/app/api/chat", data={"text": "Hallo"}).status_code == 428
+    assert g.post("/app/api/data_ack", json={"ok": False}).status_code == 400
+    assert g.post("/app/api/data_ack", json={"ok": True}).json()["ok"]
+    assert g.get("/app/api/me").json()["data_ack"] is True
+    assert owner.get("/app/api/me").json()["data_ack"] is True          # Admin wird nicht gefragt
