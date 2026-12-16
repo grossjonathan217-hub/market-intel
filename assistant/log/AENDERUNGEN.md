@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.44** (`app/web/sw.js`). Tests: 286 grün (`python -m pytest -q`).
+- App-Version: **v1.44** (`app/web/sw.js`). Tests: 287 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – Admin-Testkonten ohne Nachrichten
+- Minutentakt überspringt Testkonten (`app_users.test`): keine Erinnerungen, Rückfragen, Premium-/Pro-Nachrichten. Admin und echte Nutzer unverändert.
 
 ### 16.12.2026 – v1.44 Wischen, Fehler löschen, Einkaufsliste leeren
 - Fehler #6 (Heute: `d` war leer) behoben; #5 (Lampe offline) ist kein Programmfehler mehr → kein Fehlerbericht (`not_a_bug`).

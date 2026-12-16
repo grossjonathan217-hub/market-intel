@@ -420,7 +420,10 @@ async def minute_tick(svc: Services) -> None:
     if tenants is not None:
         from .tenants import enabled
         from .errors import CURRENT_USER
+        tests = {r["folder"] for r in svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")}
         for uid, folder in tenants.guest_accounts():
+            if folder in tests:  # Admin-Testkonten bekommen keine Nachrichten von selbst
+                continue
             token = CURRENT_USER.set(uid)  # Fehler dieses Kontos tauchen beim Admin unter seinem Namen auf
             quiet = tenants.quiet.get(folder)
             if quiet and now < quiet:  # in diesem Konto ist gerade nichts fällig -> gar nicht erst öffnen

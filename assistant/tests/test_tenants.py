@@ -627,6 +627,23 @@ def test_minute_tick_skips_quiet_accounts(svc, settings):
     assert folder not in svc.tenants.quiet
 
 
+def test_minute_tick_skips_admin_test_accounts(svc, settings):
+    import asyncio
+
+    from app import jobs
+    owner, _ = _owner(svc, settings)
+    assert owner.post("/app/api/admin/view", json={"module": "schueler"}).json()["ok"]
+    test_folder = svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")[0]["folder"]
+    opened = []
+    real_open = svc.tenants.open
+    svc.tenants.open = lambda f, tick=False: (opened.append(f), real_open(f, tick))[1]
+    try:
+        asyncio.run(jobs.minute_tick(svc))
+    finally:
+        svc.tenants.open = real_open
+    assert test_folder not in opened
+
+
 def test_admin_unlocks_pro_and_counts_tiers(svc, settings):
     owner, _ = _owner(svc, settings)
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "r@example.org", "Rita")
