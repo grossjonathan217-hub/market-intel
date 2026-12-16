@@ -171,6 +171,8 @@ input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;paddi
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs svg{width:26px;height:26px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+.foot a{text-decoration:underline}
 .utag{display:inline-block;font-family:-apple-system,system-ui,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:1.8px;padding:3px 9px;border-radius:6px;margin-right:8px;vertical-align:1px;-webkit-text-fill-color:currentColor}
 .utag.gold{color:#4a3510;background:linear-gradient(135deg,#fff6dc 0%,#dcb867 42%,#fff6dc 58%,#a8802f 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 6px rgba(220,184,103,.6)}
 .utag.silver{color:#2e3642;background:linear-gradient(135deg,#f7f9fb 0%,#cfd6df 42%,#f7f9fb 58%,#98a2b0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 6px rgba(152,162,176,.55)}
@@ -981,7 +983,7 @@ body.kb #sbar{bottom:0}
     <div id="auth-start">
       <button class="btn full" onclick="authStep('login')">Anmelden</button>
       <button class="btn sec full" style="margin-top:10px" onclick="authStep('register')">Konto erstellen</button>
-      <p class="foot" style="text-align:center"><i data-g="🔒"></i> Deine Daten liegen in deinem eigenen, abgeschotteten Speicher. Niemand sonst – auch kein anderer Nutzer – kann sie sehen.</p>
+      <p class="foot" style="text-align:center"><i data-g="🔒"></i> Deine Daten liegen in deinem eigenen, abgeschotteten Speicher. Andere Nutzer können sie nicht sehen.</p>
     </div>
     <!-- Anmelden -->
     <div id="auth-login" class="hidden">
@@ -2410,7 +2412,7 @@ const GUIDES = [
 ];
 function ago(iso){ if(!iso) return null; const d=(Date.now()-new Date(iso))/864e5; return d<1?"heute":d<2?"gestern":`vor ${Math.floor(d)} Tagen`; }
 /* Eigene Konten: Funktionen selbst freischalten (Zugangsdaten nur verschlüsselt im eigenen Tresor) */
-const PRIV = `<div class="tip"><i data-g="🔒"></i> Deine Zugangsdaten werden geprüft und <b>verschlüsselt nur in deinem Konto</b> gespeichert. Niemand sonst sieht sie. Ausschalten löscht sie sofort.</div>`;
+const PRIV = `<div class="tip"><i data-g="🔒"></i> Deine Zugangsdaten werden geprüft und <b>verschlüsselt nur in deinem Konto</b> gespeichert. Sie werden nie angezeigt – auch nicht dir. Ausschalten löscht sie sofort.</div>`;
 const FEAT = [
  {key:"wecker", title:"⏰ Wecker", short:true, about:"Dein Assistent stellt deinen iPhone-Wecker, z. B. „Weck mich morgen um 6:30“. Dazu legst du einmal einen Kurzbefehl an."},
  {key:"screen", title:"📱 Bildschirmzeit", short:true, about:"Dein Assistent merkt, wenn du zu lange auf TikTok & Co. bist, und erinnert dich an deine To-dos. Limits stellst du im Chat ein."},
@@ -3788,7 +3790,7 @@ window.feedbackSheet = () => {
 window.fbPick = async (input) => {
   for (const f of [...input.files].slice(0, 5 - window._fbFiles.length)) window._fbFiles.push(await shrinkImage(f));
   input.value = "";
-  $("#fb-prev").innerHTML = window._fbFiles.map((f,i)=>`<div style="position:relative"><img src="${URL.createObjectURL(f)}" style="width:72px;height:72px;object-fit:cover;border-radius:10px"><button type="button" onclick="window._fbFiles.splice(${i},1);fbPick({files:[],value:''})" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;border:0;background:var(--bad);color:#fff;font-size:13px">✕</button></div>`).join("");
+  $("#fb-prev").innerHTML = window._fbFiles.map((f,i)=>`<div style="position:relative"><img alt="Vorschau des gewählten Bildes" src="${URL.createObjectURL(f)}" style="width:72px;height:72px;object-fit:cover;border-radius:10px"><button type="button" onclick="window._fbFiles.splice(${i},1);fbPick({files:[],value:''})" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;border:0;background:var(--bad);color:#fff;font-size:13px">✕</button></div>`).join("");
 };
 window.myFeedback = async () => {
   let r; try { r = await api("/app/api/feedback"); } catch(e){ toast(e.message); return; }
@@ -3811,7 +3813,7 @@ window.adminFeedbackOpen = async (id) => {
   if (x.status === "neu") { post(`/app/api/admin/feedback/${id}`, {status:"gelesen"}).catch(()=>{}); x.status = "gelesen"; }
   sheet("Nachricht", `<div class="small muted" style="margin:0 4px 8px"><b>${esc(x.kind_label)}</b> von <b>${esc(x.name)}</b> · ${esc(new Date(x.ts).toLocaleString("de-DE",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}))}</div>
     <div class="card" style="white-space:pre-wrap">${esc(x.text)}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 4px">${x.files.map(n=>`<a href="/app/api/admin/feedback/${x.id}/${n}" target="_blank"><img src="/app/api/admin/feedback/${x.id}/${n}" style="width:96px;height:96px;object-fit:cover;border-radius:10px"></a>`).join("")}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 4px">${x.files.map(n=>`<a href="/app/api/admin/feedback/${x.id}/${n}" target="_blank"><img alt="Anhang ${n}" src="/app/api/admin/feedback/${x.id}/${n}" style="width:96px;height:96px;object-fit:cover;border-radius:10px"></a>`).join("")}</div>
     ${x.reply?`<div class="tip">Deine Antwort: ${esc(x.reply)}</div>`:""}
     <div class="sec">Antworten</div><div class="group"><div class="cell"><textarea class="field2" name="reply" rows="4" maxlength="3000" placeholder="Kommt bei ${esc(x.name)} im Chat an" style="resize:vertical"></textarea></div></div>
     <div class="group" style="margin-top:12px"><button type="button" class="cell" style="justify-content:center;color:var(--ok)" onclick="adminFeedbackDone(${x.id}, this)"><i data-g="✓"></i> Als erledigt markieren</button></div>
@@ -3945,7 +3947,7 @@ window.privacyPage = async (keep) => {
   if (!p){ p = listPage("Datenschutz"); p.dataset.priv = "1"; p.querySelector("[data-x]").onclick = () => { p.remove(); if (current === "more") renderMore(); }; }
   let h = "";
   if (a.guest) h += `<div class="sec">Dein Konto</div><div class="group">
-    <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Niemand sonst kann sie sehen.</div></div></div>
+    <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Andere Nutzer können sie nicht sehen.</div></div></div>
     <a class="cell ic" href="/app/api/account/export.zip" download="ypa-meine-daten.zip"><span class="badge b-blue">⬇️</span><div class="grow" style="color:var(--accent)">Meine Daten herunterladen<div class="small muted">ZIP: Chat zum Lesen, alle Daten und deine Dateien</div></div></a>
     <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
   h += `<div class="group" style="margin-top:12px"><a class="cell ic" href="/datenschutz" target="_blank"><span class="badge b-gray">📄</span><span class="grow">Datenschutzerklärung</span><span class="chev">›</span></a></div>`;

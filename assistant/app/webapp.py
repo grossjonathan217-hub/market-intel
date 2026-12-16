@@ -856,8 +856,8 @@ def install_html(code: str, admin: bool) -> str:
                  f'<div class="code">{code}</div><div class="muted" style="text-align:center">gilt {INVITE_DAYS} Tage, '
                  f'nur für ein Konto</div></div>' if code else "")
         extra += ('<div class="card"><b><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2f8bff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Deine Daten gehören dir</b><p class="muted" style="margin:6px 0 0">'
-                  "Jedes Konto hat einen eigenen, getrennten Speicher. Niemand sonst – auch nicht andere Nutzer "
-                  "oder der Administrator – kann deine Chats, To-dos oder Notizen sehen. Du kannst deine Daten "
+                  "Jedes Konto hat einen eigenen, getrennten Speicher. Andere Nutzer können deine Chats, To-dos oder "
+                  "Notizen nicht sehen, und die App hat keine Funktion, mit der der Administrator sie liest. Du kannst deine Daten "
                   'jederzeit herunterladen oder dein Konto löschen. <a href="/datenschutz">Datenschutzerklärung</a>'
                   "</p></div>")
     join = f"/app/#join={code}" if code else "/app/"
@@ -873,6 +873,12 @@ def install_html(code: str, admin: bool) -> str:
 <li><b>Zum Home-Bildschirm</b> wählen → <b>Hinzufügen</b>. Die App heißt dann <b>{name}</b>.</li>{last}</ol>
 <p class="muted" style="margin:10px 0 0">Android: Menü ⋮ → „App installieren“.</p></div>
 <a class="btn" href="{join}">App öffnen</a></body></html>"""
+
+
+def client_ip(request: Request) -> str:
+    """Echte Adresse des Nutzers. Port 8000 ist nur über Caddy erreichbar → X-Forwarded-For ist vertrauenswürdig."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
 
 
 def mount(app: FastAPI, root: Services, root_assistant) -> None:
@@ -1076,8 +1082,23 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     def fails_key(email: str) -> str:
         return "app_pw_fails:" + _h(email)[:16]
 
+    ip_hits: dict[str, list[float]] = {}
+
+    def ip_limited(kind: str, request: Request, limit: int, window: float, add: bool = False) -> bool:
+        """Zählt pro Adresse (z. B. fehlgeschlagene Anmeldungen). True = Grenze erreicht."""
+        k, now_ts = f"{kind}:{client_ip(request)}", root.now().timestamp()
+        hits = [t for t in ip_hits.get(k, []) if now_ts - t < window]
+        if add:
+            hits.append(now_ts)
+        ip_hits[k] = hits
+        if len(ip_hits) > 20000:  # Speicher begrenzen
+            ip_hits.clear()
+        return len(hits) >= limit + (1 if add else 0)
+
     @app.post("/app/api/login/password")
     async def login_password(request: Request):
+        if ip_limited("pwfail", request, 50, 900):  # viele falsche Passwörter von einer Adresse (verschiedene Konten)
+            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
         data = await request.json()
         email = str(data.get("email") or "").strip().lower()
         key = fails_key(email)
@@ -1095,6 +1116,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         # Immer gleich viel rechnen, damit man an der Antwortzeit nicht erkennt, ob es die E-Mail gibt
         ok = check_pw(str(data.get("password") or ""), row["pw_hash"] if row else DUMMY_HASH)
         if not row or not ok:
+            ip_limited("pwfail", request, 50, 900, add=True)
             fails["n"] += 1
             root.store.set(key, fails)
             if row and fails["n"] >= 3:
@@ -1178,6 +1200,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Neues Konto mit eigenem, abgeschottetem Datentresor."""
         if tenants is None:
             raise HTTPException(503, "Neue Konten sind gerade nicht möglich.")
+        if ip_limited("register", request, 20, 3600, add=True):
+            raise HTTPException(429, "Von hier wurden gerade sehr viele Konten angelegt – bitte in einer Stunde nochmal.")
         data = await request.json()
         name = str(data.get("name") or "").strip()[:60]
         email = str(data.get("email") or "").strip().lower()[:200]
@@ -1256,8 +1280,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         ensure(svc)
         svc.store.set("app_settings", {"push": False, "notify_via": "app", "tab3": "todos"})
         svc.store.add_message("model", f"👋 Hallo {name}! Ich bin dein persönlicher Assistent. Dein Konto ist "
-                                       "komplett privat – niemand sonst kann deine Nachrichten, To-dos oder "
-                                       "Notizen sehen.\n\n"
+                                       "privat – andere Nutzer können deine Nachrichten, To-dos oder "
+                                       "Notizen nicht sehen.\n\n"
                                        f"ℹ️ Jeden Tag hast du {tenants.soft_limit()} ausführliche Antworten frei, danach "
                                        "antworte ich kürzer. To-dos, Erinnerungen und Wecker zählen nicht mit.\n\n"
                                        "⚙️ Unter *Einrichtung* kannst du Wecker, Wetter, Kalender, E-Mails und "
@@ -3489,7 +3513,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import folder_of_svc
         rec = {"at": paypal.stamp(root), "user": uid, "folder": folder_of_svc(svc), "agb_version": legal.AGB_VERSION,
                "texts": CONSENT_TEXTS, "plan": plan, "price": f"{plan_price(plan)} € / Monat",
-               "ip_hash": _h(request.client.host if request.client else "")[:16]}
+               "ip_hash": _h(client_ip(request))[:16]}
         allc = root.store.get(CONSENTS_KEY) or []
         root.store.set(CONSENTS_KEY, [*allc, rec][-20000:])
         return {"ok": True, "at": rec["at"]}
@@ -4022,7 +4046,7 @@ einverstanden. Meine E-Mail-Adresse wird nur für die Warteliste genutzt (<a hre
 
     @app.post("/warteliste", response_class=HTMLResponse, include_in_schema=False)
     async def waitlist_submit(request: Request):
-        ip = request.client.host if request.client else "?"
+        ip = client_ip(request)
         now_ts = root.now().timestamp()
         hits = [t for t in wl_hits.get(ip, []) if now_ts - t < 3600]
         if len(hits) >= 10:
@@ -4149,7 +4173,7 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
 
     @app.post("/kuendigen", response_class=HTMLResponse, include_in_schema=False)
     async def cancel_submit(request: Request):
-        ip = request.client.host if request.client else "?"
+        ip = client_ip(request)
         now_ts = root.now().timestamp()
         hits = [t for t in cancel_hits.get(ip, []) if now_ts - t < 3600]
         if len(hits) >= 10:
@@ -4277,7 +4301,7 @@ werden.</label></p>
             return HTMLResponse(parent_page(uid, tok, "Bitte Name, E-Mail und das Häkchen ausfüllen."), 400)
         if email == (user_row(uid)["email"] or "").lower():
             return HTMLResponse(parent_page(uid, tok, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht die des Kindes."), 400)
-        ip = request.client.host if request.client else ""
+        ip = client_ip(request)
         set_age(root, uid, ptok=None, parent={"name": name, "email": email, "at": paypal.stamp(root),
                                                "ip_hash": _h(ip)[:16], "privacy_version": legal.PRIVACY_VERSION})
         if tenants is not None and tenants.folder_of(uid) and not root.store.query(

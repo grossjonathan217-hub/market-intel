@@ -16,7 +16,7 @@ AGB_VERSION = "2026-12-11.1"
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
        "color:#f2f2f7}.box{background:#1c1c1e!important}}h1{font-size:26px}h2{font-size:18px;margin-top:26px}"
-       ".box{background:#fff;border-radius:14px;padding:14px 18px;margin:14px 0}.muted{color:#8e8e93;font-size:14px}"
+       ".box{background:#fff;border-radius:14px;padding:14px 18px;margin:14px 0}.muted{color:#636366;font-size:14px}@media(prefers-color-scheme:dark){.muted{color:#aeaeb2}}"
        "a{color:#0a84ff}input,textarea,button{box-sizing:border-box;max-width:100%;border-radius:10px;border:1px solid #8e8e93}")
 
 
@@ -259,7 +259,7 @@ bzw. deine PayPal-E-Mail-Adresse und ob es belastbar ist. Entfernst du ein Zahlu
 Konto, wird es auch bei PayPal gelöscht. Wir speichern außerdem die Vertragsnummer, den Status, den
 bezahlten Zeitraum, die Abbuchungen und einen Nachweis deiner Zustimmungen (Zeitpunkt, Wortlaut, gekürzter Hash der
 IP-Adresse) – zur Vertragserfüllung und um Rechtsansprüche nachweisen zu können (Art. 6 Abs. 1 lit. b, c und
-f DSGVO). Es gilt zusätzlich die Datenschutzerklärung von PayPal.</p>
+f DSGVO). Erst wenn du bezahlst oder ein Zahlungsmittel hinterlegst, lädt die App Bausteine von PayPal; dabei erhält PayPal technisch bedingt deine IP-Adresse und Geräteangaben. Vorher wird nichts von PayPal geladen. Es gilt zusätzlich die Datenschutzerklärung von PayPal.</p>
 
 <h2>10. Mitteilungen (Push)</h2>
 <p>Schaltest du Mitteilungen ein, wird eine Geräte-Adresse gespeichert. Die Zustellung läuft über den
