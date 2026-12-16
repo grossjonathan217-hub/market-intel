@@ -134,9 +134,20 @@ def mix(tl, story, path):
     out = np.tanh(out * 1.05) / math.tanh(1.05)
     tmp = path.replace(".wav", ".raw.wav")
     sf.write(tmp, out.astype(np.float32), SR)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-af",
-                    "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", path], check=True)
+    loudnorm(tmp, path)
     os.remove(tmp)
+
+
+def loudnorm(src, dst, extra=None):
+    """Two-pass EBU R128 normalisation to -14 LUFS (single pass lands ~1.5 dB low)."""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-af",
+                          "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    m = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
+    af = ("loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I={input_i}:measured_TP={input_tp}:"
+          "measured_LRA={input_lra}:measured_thresh={input_thresh}:offset={target_offset}").format(**m)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", af, "-ar", "48000"]
+                   + (extra or []) + [dst], check=True)
 
 
 # =============================================================== captions ===
