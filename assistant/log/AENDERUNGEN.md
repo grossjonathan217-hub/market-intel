@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.41** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
+- App-Version: **v1.42** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.42 Datenschutz-Check: alle Dienste
+- Datenschutz Nr. 17 „Übersicht: alle eingesetzten Dienste“ (immer / bei Nutzung / ohne Kontodaten / nur Betreiber / nicht eingesetzt); Wikipedia, db.transport.rest, Gmail, iCloud ergänzt. Version 2026-12-16.2.
+- Geprüft: keine Google Fonts/CDN, kein Analytics (Cookie-Banner nicht nötig), Uploads nur hinter Login, Bilder alle selbst erstellt, keine Test-Bewertungen.
+- Unsichere Punkte für den Anwalt in `OFFEN.md`.
 
 ### 16.12.2026 – v1.41 Profil: „Weitere Nutzer“ über „Dein Assistent“
 

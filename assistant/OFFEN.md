@@ -7,6 +7,13 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.
 - [ ] Auftragsverarbeitungsverträge (AVV) abschließen bzw. prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace) – und beim neuen KI-Anbieter.
 - [ ] AGB (mit Familien-Abo), Datenschutz und Widerruf vor dem echten Verkauf von Anwalt oder Abmahnschutz-Dienst prüfen lassen.
+- [ ] Für den Anwalt (Prüfung v1.42, unsicher eingeordnet):
+  - Gmail-Konto als Absender der App-E-Mails: privates Gmail statt Google Workspace hat keinen AVV – reicht das?
+  - Yahoo Finance, Google News, Wikipedia: Nutzung der Abrufe nach deren Bedingungen erlaubt (gewerblich)?
+  - Werbebilder: zeigen App-Screenshots mit Emojis (Noto-Schrift, freie Lizenz) – Kennzeichnung nötig?
+  - Telegram (Dubai) und GitHub (USA) für Betreiber-Hinweise/Fehlerberichte: Drittland-Übermittlung so ok?
+  - Claude (Anthropic) ist im Code noch als Wahl-KI vorhanden (aus, solange OpenAI an ist) – ganz entfernen oder in den Datenschutz?
+  - Haftung für KI-Antworten und Hilfe-Hinweis bei Krisen ausreichend?
 
 ## OpenAI-Umstieg (v1.39)
 - [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.

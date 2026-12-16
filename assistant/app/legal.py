@@ -222,7 +222,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-16"
+PRIVACY_VERSION = "2026-12-16.2"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -329,14 +329,15 @@ besonders sensiblen Daten (z. B. Gesundheitsdaten) ein, wenn das nicht nötig is
 
 <h2>7. Dienste, die du selbst verbindest</h2>
 <p>Nur wenn du es in der App einschaltest, greift der Assistent auf weitere Dienste zu, z. B. deinen
-Stundenplan (WebUntis, Untis GmbH), dein E-Mail-Postfach oder deinen Kalender. Deine Zugangsdaten werden
+Stundenplan (WebUntis, Untis GmbH, Österreich), dein E-Mail-Postfach (Gmail, Google Ireland Ltd.) oder deinen
+Kalender (iCloud, Apple Distribution International Ltd., Irland). Deine Zugangsdaten werden
 verschlüsselt in deinem Tresor gespeichert und nur für den Abruf verwendet. Rechtsgrundlage ist deine
 Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit durch Ausschalten widerrufen kannst.</p>
 
 <h2>8. Weitere Abrufe ohne Kontodaten</h2>
 <p>Für Wetter, Orte, Bus und Bahn, Wechselkurse, Nachrichten und Aktienkurse fragt der Server öffentliche
-Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, Frankfurter, Google News, tagesschau.de, Yahoo
-Finance). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
+Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, db.transport.rest, Frankfurter, Wikipedia,
+Google News, tagesschau.de, Yahoo Finance). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
 Name, deine E-Mail oder deine IP-Adresse.</p>
 
 <h2>9. Bezahlung (Premium)</h2>
@@ -409,6 +410,18 @@ freiwillig.</p>
 <p>Verschlüsselte Verbindung (HTTPS), Passwörter nur als Hash, Zugangsdaten zu anderen Diensten
 verschlüsselt, getrennte Datentresore je Konto, Schutz vor zu vielen Anmeldeversuchen.</p>
 
-<h2>17. Änderungen</h2>
+<h2>17. Übersicht: alle eingesetzten Dienste</h2>
+<ul><li><b>Immer:</b> Oracle Cloud (Server, Frankfurt) · {ai_name()} (KI) · Google Gmail (E-Mails der App)</li>
+<li><b>Nur wenn du es nutzt:</b> PayPal (Bezahlung) · Push-Dienst deines Geräts (Apple, Google oder Mozilla) ·
+Spracherkennung deines Browsers · WebUntis · Gmail-Postfach · iCloud-Kalender</li>
+<li><b>Ohne deine Kontodaten, nur vom Server:</b> Open-Meteo · OpenStreetMap/Nominatim · Transitous ·
+db.transport.rest · Frankfurter · Wikipedia · Google News · tagesschau.de · Yahoo Finance</li>
+<li><b>Nur für den Betreiber:</b> Telegram (Hinweise ohne Inhalte) · GitHub (Fehlerberichte ohne persönliche
+Daten, Programmcode)</li>
+<li><b>Nicht eingesetzt:</b> Analyse- oder Tracking-Tools, Werbenetzwerke, Social-Media-Plugins, externe
+Schriftarten (z. B. Google Fonts) oder Inhalte von fremden Servern (CDN). Schriften kommen von deinem Gerät.
+Ein Link zu Chefkoch öffnet sich nur, wenn du ihn antippst.</li></ul>
+
+<h2>18. Änderungen</h2>
 <p>Ändert sich die Verarbeitung, passen wir diese Erklärung an und weisen in der App darauf hin.</p>"""
     return _page("Datenschutzerklärung", body)
