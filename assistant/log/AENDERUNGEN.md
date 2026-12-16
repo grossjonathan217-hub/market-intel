@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.30** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.31** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.31 Zurück-Knöpfe
+- `listPage()` schließt jetzt standardmäßig beim Tippen auf „Zurück“ (vorher ohne Wirkung bei „Was dein Assistent kann“, „Rechtliches“, „Modul wechseln“).
 
 ### 16.12.2026 – v1.30 Rechtliches-Balken
 - Profil: Balken „Rechtliches“ (ohne Überschrift) unter „Datenschutz“ öffnet eigene Seite (`legalPage()`): Impressum, AGB, Widerruf, Kündigen. Datenschutzerklärung nur noch auf der Datenschutz-Seite. Alte Rechtliches-Gruppe im Profil entfernt.

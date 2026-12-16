@@ -2198,6 +2198,7 @@ function listPage(title){
   const bg = document.createElement("div"); bg.className = "sheet-bg";
   bg.innerHTML = `<div class="sheet">${pageBar(esc(title))}<div data-body></div><p class="foot" data-msg></p></div>`;
   document.body.appendChild(bg);
+  bg.querySelector("[data-x]").onclick = () => bg.remove();  // Standard: Zurück schließt die Seite
   return bg;
 }
 window.openList = async (id) => {
