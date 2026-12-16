@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from factory import music, scenes, sfx, voice  # noqa: E402
+from factory import music, scenes, sfx, visualizer, voice  # noqa: E402
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "output")
@@ -63,7 +63,7 @@ def build_timeline(story):
             if who == "crowd":
                 audio = voice.crowd_chant(ln["text"], ln.get("voices", CROWD))
             elif who == "narrator" or single:
-                audio = voice.synth(ln["text"], narr["voice"], narr.get("speed", 1.06))
+                audio = voice.synth_best(ln["text"], narr["voice"], narr.get("speed", 1.04))
                 if single and who != "narrator":
                     t += 0.05  # tiny breath before a quoted line
             else:
@@ -88,6 +88,9 @@ def build_timeline(story):
     tl = dict(total=total, beats=beats, lines=lines, events=events,
               voice=voice_track[:n], owner=owner[:n], cast_ids=cast_ids)
     tl["cuts"] = plan_cuts(tl, pace["cut"])
+    tl["vis"] = visualizer.analyze(lines, beats)
+    for st in tl["vis"]["stickers"]:
+        tl["events"].append(("pop", st["t"], -27))
     for c in tl["cuts"]:
         if c["start"] > beats[c["beat"]]["start"] + 0.01:  # intra-beat cut: soft swish
             tl["events"].append(("swish", max(0, c["start"] - 0.06), pace["swish_db"]))
@@ -479,6 +482,7 @@ def export_timeline(story, tl, path):
         hits=[round(w, 3) for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down")],
         honks=[round(w, 3) for n, w, _ in tl["events"] if n == "honk"],
         cuts=tl["cuts"],
+        **tl["vis"],
     )
     with open(path, "w") as f:
         json.dump(data, f)

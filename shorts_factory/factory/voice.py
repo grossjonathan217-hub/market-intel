@@ -147,6 +147,35 @@ def synth(text, voice, speed=1.04, lang="en-us", raw=False):
     return y
 
 
+def _variants(v, speed):
+    """Three 'takes' of the same voice: base, slightly slower+deeper, slightly faster+brighter."""
+    m = re.match(r"^(\w+)\*([\d.]+)\+(\w+)\*([\d.]+)$", v)
+    if m:
+        a, wa, b, wb = m.group(1), float(m.group(2)), m.group(3), float(m.group(4))
+        return [(v, speed), (f"{a}*{wa - .05:.2f}+{b}*{wb + .05:.2f}", speed * .97),
+                (f"{a}*{wa + .05:.2f}+{b}*{wb - .05:.2f}", speed * 1.03)]
+    return [(v, speed), (v, speed * .97), (v, speed * 1.03)]
+
+
+def synth_best(text, v, speed):
+    """Record 3 takes and keep the clearest one (offline recognizer + pitch-glitch + click check)."""
+    key = hashlib.sha1(json.dumps(["best", speakable(text), v, speed, 1]).encode()).hexdigest()[:16]
+    path = os.path.join(CACHE, key + ".json")
+    if os.path.exists(path):
+        cv, cs = json.load(open(path))
+        return synth(text, cv, cs)
+    from factory import asr
+    best = None
+    for cv, cs in _variants(v, speed):
+        y = synth(text, cv, cs)
+        sc = asr.score(speakable(text), y)
+        if best is None or sc < best[0] - 1e-6:
+            best = (sc, cv, cs, y)
+    os.makedirs(CACHE, exist_ok=True)
+    json.dump([best[1], best[2]], open(path, "w"))
+    return best[3]
+
+
 def crowd_chant(text, voices, speed=1.0):
     """Layer several voices with tiny offsets -> group chant ("Huss! Huss! Huss!")."""
     layers = []

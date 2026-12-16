@@ -54,6 +54,11 @@ export class Director {
         other = others[0] || null;
       }
       if ((type === 'two' || type === 'ots') && !other) type = 'medium';
+      // show what is said: object close-ups and big crowd shots
+      const ins = (this.TL.inserts || []).find(x => x.start >= s.start - .2 && x.start < s.end - .3);
+      const act = (this.TL.actions || []).find(x => x.scope === 'all' && x.start < s.end && x.end > s.start + .3);
+      if (ins && s.who === 'narrator' && !(isMeet && k === 0) && !(b.index === 0 && k === 0)) { type = 'insert'; s.emoji = ins.emoji; }
+      else if (act && s.who !== 'crowd' && !(b.index === 0 && k === 0) && !(final && k === segs.length - 1) && !speaker && hash(k, b.index, 3) < .75) type = this.indoor ? 'room_corner' : (act.action === 'queue' ? 'queue' : 'crowd');
       s.type = type; s.target = target; s.other = other; s.side = hash(k, b.index, 7) < .5 ? -1 : 1;
       last2.unshift(last); last2.length = 1; last = type;
     });
@@ -102,6 +107,7 @@ export class Director {
 
   camera(t, b) {
     const s = this.shotAt(t);
+    if (this.insertSprite) this.insertSprite.visible = s.type === 'insert';
     const T = t - s.start, D = Math.max(.5, s.end - s.start), u = ease(T / D), sd = s.side;
     const S = this.stage, G = this.groupCenter();
     const gl = G.clone().add(V(0, 3.2, 0));
@@ -185,6 +191,20 @@ export class Director {
       case 'room_wide': { pos = S.clone().add(V(lerp(-4, 4, u) * sd, 7, 22)); look = S.clone().add(V(0, 4, -8)); fov = 44; break; }
       case 'room_corner': { pos = S.clone().add(V(15 * sd, 11, 13 - u * 3)); look = G.clone().add(V(0, 2.5, -2)); fov = 44; break; }
       case 'room_dolly': { pos = S.clone().add(V(lerp(10, -10, u) * sd, 4.5, 8)); look = S.clone().add(V(0, 4, -12)); fov = 44; break; }
+      case 'crowd': { // high, wide, moving: the whole town doing the thing
+        const a = sd * (.5 - u * .5);
+        pos = S.clone().add(V(Math.sin(a) * lerp(30, 24, u), lerp(17, 12, u), Math.cos(a) * lerp(30, 24, u))); look = S.clone().add(V(0, 1, -6)); fov = 50; break;
+      }
+      case 'queue': {
+        pos = S.clone().add(V(lerp(-4, 2, u), 6, 16)); look = S.clone().add(V(14, 2, -12)); fov = 50; break;
+      }
+      case 'insert': { // close-up of the object being talked about
+        const P = S.clone().add(V(-2.5 * sd, 3.4, 7.5));
+        this.insertSprite.position.copy(P).add(V(0, Math.sin(T * 3) * .12, 0));
+        const sc = 2.4 * (1 + .25 * Math.exp(-T * 9) * Math.cos(T * 25));
+        this.insertSprite.scale.set(sc, sc, 1);
+        pos = P.clone().add(V(Math.sin(sd * .3 + T * .2) * lerp(5.2, 4.4, u), .4, Math.cos(sd * .3 + T * .2) * lerp(5.2, 4.4, u))); look = P.clone(); fov = 40; break;
+      }
       default: { pos = G.clone().add(V(0, 5, 18)); look = gl; }
     }
     if (this.indoor) { // keep the camera inside the room

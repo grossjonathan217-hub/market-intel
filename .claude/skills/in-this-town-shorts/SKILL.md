@@ -10,5 +10,5 @@ Rendering, voice, music, SFX and QC are local tools, so keep the main conversati
 2. Delegate rendering: Agent `shorts-producer` with the story paths. It runs `tools/produce.sh` (validate, render, QC) and returns PASS/FAIL lines.
 3. Optionally open each `output/<id>_qc.png` once, then send the `output/<id>.mp4` files and the post caption from `output/<id>_script.txt`.
 
-Manual commands: `tools/validate_story.py`, `make_short.py --workers 4`, `tools/qc.py output/*.mp4`,
+Manual commands: `tools/validate_story.py`, `tools/storyboard.py` (script→picture plan + stills), `make_short.py --workers 4`, `tools/qc.py output/*.mp4`,
 `contact_sheet.py` (stills), `tools/voice_audition.py` (compare narrator voices; the default is in `factory/voice.py: NARRATOR`).

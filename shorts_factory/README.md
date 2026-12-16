@@ -66,7 +66,17 @@ mild de-esser, speed 1.04, and a text normaliser (`speakable()`: Mrs. → Missus
 `tools/speech_check.py` speaks every line, runs an offline recognizer (pocketsphinx) over it and reports clarity (WER),
 clicks and cut-off onsets, and `--compare` compares voice settings. Measured: 0 clicks, 0 cut-off onsets, and clarity equal to unprocessed Kokoro.
 `tools/voice_audition.py` renders every male voice and blend side by side, with pitch, liveliness and fluency
-numbers, into `output/audition/all.wav`. To give characters their own voices again, set `"voice_mode": "multi"` in a story.
+numbers, into `output/audition/all.wav`. **Best take:** every narrator line is spoken 3 ways (small blend and speed variations), each take is scored by the offline recognizer plus pitch-glitch and click detectors (`factory/asr.py`), and the cleanest take is used. The choice is cached, so re-renders cost nothing.
+To give characters their own voices again, set `"voice_mode": "multi"` in a story.
+
+## Script → picture (the video shows what is said)
+`factory/visualizer.py` reads the script before rendering and turns it into stage directions:
+- **Crowd actions:** "the whole town dances" → all 30 townspeople dance. The same works for sleep, panic, run, queue, eat, pedal, knit, game, shiver, wait, hungry and cheer. "Everyone except me" → the hero does not join in.
+- **Insert shots:** a noun the narrator stresses (recipe, soup, book, …) gets a close-up cut of that object.
+- **Lights:** "the lights go out/on" switches the town's lights, with flicker.
+- **Stickers:** emoji popping in sync with the spoken word, with a soft pop.
+
+`tools/storyboard.py stories/NN.json` prints this plan and renders one still per event into `output/NN_storyboard.png`, so the plan can be checked in seconds without rendering the whole video. To add a new action, add one regex line in `ACTIONS` and a pose in `scene3d/avatar.js`.
 
 ## Low-token workflow (agents + tools)
 | Tool | What it does |
@@ -77,6 +87,7 @@ numbers, into `output/audition/all.wav`. To give characters their own voices aga
 | `tools/validate_story.py` | instant check: keys, cast, backgrounds, SFX, ~10 s beats, >60 s, hook + happy ending |
 | `tools/qc.py` | checks the finished MP4: duration, 1080x1920, −14 LUFS, peaks, white/black/frozen frames, plus a 16-frame sheet |
 | `tools/voice_audition.py` | compares narrator voices |
+| `tools/storyboard.py` | script→picture plan + stills at each event (fast preview) |
 | `tools/speech_check.py` | pronunciation/smoothness check per line (offline recognizer, clicks, cut-off starts) |
 
 ## Posting tip

@@ -1,7 +1,7 @@
 // Entry: loads the timeline exported by make_short.py and exposes
 // window.renderFrame(f) for the headless renderer (render3d.js).
 import * as THREE from 'three';
-import { World, ZONES, BG, rng } from './world.js';
+import { World, ZONES, BG, rng, emojiTexture } from './world.js';
 import { Avatar, randomSpec } from './avatar.js';
 import { Director } from './director.js';
 
@@ -18,7 +18,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, W / H, .1, 2000);
 const $ = id => document.getElementById(id);
 
-let solids = [];
+let solids = [], insertSprite;
 const ray = new THREE.Raycaster();
 let TL, world, director, cast = {}, npcs = [], curBeat = -1, stage = new THREE.Vector3(), layout = {};
 
@@ -31,12 +31,15 @@ async function setup() {
   for (const id of TL.cast_ids) { const a = new Avatar(TL.cast[id], i++); scene.add(a.root); a.root.visible = false; cast[id] = a; }
   const r = rng(99 + (TL.seed || 0));
   const snowy = TL.beats.some(b => (b.bg || '').startsWith('snow'));
-  for (let k = 0; k < 16; k++) {
+  for (let k = 0; k < 30; k++) {
     const a = new Avatar(randomSpec(r, snowy), 10 + k); a.root.scale.setScalar(.92 + r() * .1);
     a.home = { ang: r() * Math.PI * 2, rad: 9 + r() * 10, lane: -10 - r() * 14, speed: 2 + r() * 1.6, phase: r() * 40, x0: (r() - .5) * 30 };
     scene.add(a.root); npcs.push(a);
   }
   director = new Director(TL, cast);
+  insertSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🍜') }));
+  insertSprite.visible = false; scene.add(insertSprite); director.insertSprite = insertSprite;
+  insertSprite.userData.nc = true;
   // camera collision: everything solid except characters, ground-level decals, sky and effects
   for (const a of [...Object.values(cast), ...npcs]) a.root.traverse(o => { o.userData.nc = true; });
   solids = [];
@@ -77,20 +80,48 @@ function enterBeat(b) {
   director.enterBeat(b, stage, layout);
 }
 
+function actionAt(t, scope) {
+  let r = null;
+  for (const x of TL.actions || []) if (t >= x.start && t < x.end && (!scope || x.scope === scope)) r = x;
+  return r;
+}
+
 function placeNPCs(t, b) {
   const zone = (BG[b.bg] || {}).zone;
   const env = world.env;
   const happy = b.energy === 'happy';
+  const act = happy ? { action: 'cheer' } : (zone === 'room' ? null : actionAt(t, 'all'));
+  const A = act ? act.action : null;
+  const N = npcs.length;
   npcs.forEach((a, k) => {
-    if (zone === 'room' || (k > 9 && zone !== 'plaza' && !happy)) { a.root.visible = false; return; }
-    a.root.visible = true;
     const h = a.home;
-    let pos, yaw, st = { t, mood: 'neutral' };
-    if (happy) {
-      const ang = Math.PI + (k / 15 - .5) * 2.6;
-      pos = new THREE.Vector3(stage.x + Math.sin(ang) * (8 + (k % 3) * 2.5), 0, stage.z - 4 - Math.abs(Math.cos(ang)) * 6 - (k % 3) * 2);
-      yaw = Math.atan2(stage.x - pos.x, stage.z + 8 - pos.z);
-      st.mood = 'happy';
+    const crowdAll = !!A;
+    if (zone === 'room' && !A) { a.root.visible = false; return; }
+    if (!crowdAll && k >= 14) { a.root.visible = false; return; }
+    a.root.visible = true;
+    let pos, yaw = 0, st = { t, mood: 'neutral' };
+    const C = zone === 'room' ? stage.clone().add(new THREE.Vector3(0, 0, -6)) : stage;
+    if (A === 'queue') { // a long line snaking away from the hero
+      const d = 4 + k * 1.9, x = C.x + 3 + d * .55, z = C.z - 3 - Math.sin(d * .18) * 4 - d * .25;
+      pos = new THREE.Vector3(x + Math.sin(t * 2 + k) * .05, 0, z); yaw = -Math.PI / 2 - .4; st.action = 'wait';
+    } else if (A === 'run' || A === 'panic') {
+      const ang = h.ang, sp = 5 + (k % 4), span = 60, d = ((t * sp + h.phase * 3) % span) - span / 2;
+      pos = new THREE.Vector3(C.x + Math.cos(ang) * d, 0, C.z - 6 + Math.sin(ang) * d * .6);
+      yaw = Math.atan2(Math.cos(ang), Math.sin(ang) * .6); st.action = A;
+    } else if (A === 'sleep') {
+      pos = new THREE.Vector3(C.x + ((k % 8) - 3.5) * 3.2, 0, C.z - 4 - Math.floor(k / 8) * 4.2); yaw = 0; st.action = 'sleep';
+    } else if (A === 'pedal' && world.bikes.visible) {
+      const bk = world.bikes.children[k % world.bikes.children.length];
+      if (k < world.bikes.children.length) { pos = bk.position.clone().add(new THREE.Vector3(0, .9, -.2)); yaw = 0; st.action = 'pedal'; }
+      else { pos = new THREE.Vector3(C.x + ((k % 10) - 4.5) * 3, 0, C.z - 22 - Math.floor(k / 10) * 3); yaw = 0; st.action = 'cheer'; }
+    } else if (A) { // dance, cheer, game, eat, knit, wait, hungry, shiver, walk, pedal (in place)
+      const ring = Math.floor(k / 10), i = k % 10;
+      const ang = Math.PI + (i / 9 - .5) * (2.2 + ring * .4);
+      const R = 9 + ring * 4.5;
+      pos = new THREE.Vector3(C.x + Math.sin(ang) * R, 0, C.z - 2 + Math.cos(ang) * R * .8);
+      yaw = Math.atan2(C.x - pos.x, C.z + 10 - pos.z);
+      st.action = A === 'dance' ? null : A; st.dance = A === 'dance'; if (A === 'walk') { st.walk = true; }
+      if (A === 'cheer') st.mood = 'happy';
     } else if (env === 'party') {
       pos = new THREE.Vector3(stage.x + Math.cos(h.ang) * h.rad, 0, stage.z - 12 + Math.sin(h.ang) * 6);
       yaw = Math.sin(t + k) * .5; st.dance = true;
@@ -102,11 +133,42 @@ function placeNPCs(t, b) {
       const dir = d < span ? 1 : -1, x = d < span ? d - span / 2 : span * 1.5 - d;
       pos = new THREE.Vector3(stage.x + x, 0, stage.z + h.lane);
       yaw = dir * Math.PI / 2; st.walk = true;
-      if (zone === 'station') { pos = new THREE.Vector3(stage.x + h.x0, 0, stage.z + h.lane * .6); yaw = Math.PI; st.walk = false; st.dance = b.energy === 'high'; }
+      if (zone === 'station') { pos = new THREE.Vector3(stage.x + h.x0, 0, stage.z + h.lane * .6); yaw = Math.PI; st.walk = false; }
     }
     a.root.position.copy(pos); a.root.rotation.y = yaw;
     a.animate(st);
   });
+}
+
+// ---- lights that follow the script ("the grid goes down", "the lights flicker back on")
+let envDefaults = null;
+function applyLights(t, b) {
+  const ev = (TL.lights || []).filter(e => e.t >= b.start && e.t < b.end);
+  if (!ev.length) return;
+  let state = ev[0].state === 'off' ? 'on' : 'off', since = -9;
+  for (const e of ev) if (t >= e.t) { state = e.state; since = t - e.t; }
+  let on = state === 'on';
+  if (on && since >= 0 && since < .8) on = Math.sin(since * 47) > -.2 && Math.sin(since * 23) > -.5; // flicker
+  world.bldMat.emissiveIntensity = on ? 1.1 : 0;
+  world.bldMat.emissive.set(on ? '#ffd27a' : '#000000');
+  world.pools.visible = on; world.lampHeadMat.color.set(on ? '#fff0c0' : '#555a66');
+  world.transMat.emissiveIntensity = on ? .8 : 0;
+  renderer.toneMappingExposure = (world.exposure || 1) * (on ? 1.05 : .85);
+}
+
+// ---- word-synced stickers
+function stickers(t) {
+  const el = $('stk');
+  let html = '';
+  (TL.stickers || []).forEach((s, i) => {
+    const a = t - s.t;
+    if (a < 0 || a > 1.15) return;
+    const pop = a < .12 ? 1.35 * (a / .12) : 1 + .35 * Math.exp(-(a - .12) * 14) * Math.cos((a - .12) * 30);
+    const fade = a > .95 ? 1 - (a - .95) / .2 : 1;
+    const x = i % 2 ? 76 : 24, rot = (i % 2 ? 1 : -1) * (8 + 4 * Math.sin(i));
+    html += `<span style="left:${x}%;transform:translate(-50%,-50%) scale(${Math.max(0, pop)}) rotate(${rot}deg);opacity:${fade}">${s.emoji}</span>`;
+  });
+  el.innerHTML = html;
 }
 
 function placeCast(t, b, f) {
@@ -125,7 +187,12 @@ function placeCast(t, b, f) {
     a.root.position.copy(p); a.root.rotation.y = yaw;
     const mouth = (TL.mouth[id] || [])[f] || 0;
     const honk = (TL.honks || []).some(h => t >= h && t < h + .6);
-    a.animate({ t, mouth, mood: moodOf(b, id), walk, honk: a.kind === 'goose' && honk, dance: world.env === 'party' && b.energy === 'high' && mouth < .05 && moodOf(b, id) === 'neutral' });
+    const ca = actionAt(t, 'cast') || actionAt(t, 'all');
+    let cact = ca ? ca.action : null;
+    if (ca && ca.scope === 'all' && !['dance', 'cheer', 'pedal', 'game', 'knit', 'eat'].includes(cact)) cact = null;
+    if (moodOf(b, id) === 'sad' && cact === 'dance') cact = null; // "...except me"
+    if (cact === 'queue' || cact === 'wait' && mouth > .05) cact = null;
+    a.animate({ t, mouth, mood: moodOf(b, id), walk, action: cact, honk: a.kind === 'goose' && honk, dance: world.env === 'party' && b.energy === 'high' && mouth < .05 && moodOf(b, id) === 'neutral' });
   }
 }
 
@@ -141,7 +208,7 @@ function overlay(t, b) {
     const sub = b.sub && bt > .12 ? `<br><div class="s" style="opacity:${ease((bt - .12) / .2)}">${b.sub}</div>` : '';
     card.innerHTML = `<div class="l" style="background:${b.label_color || '#ff3d6e'}">${b.label}</div>${sub}`;
   } else card.style.opacity = 0;
-  const icons = b.icons || [];
+  const icons = (TL.stickers && TL.stickers.length) ? [] : (b.icons || []);
   const ic = $('icons');
   if (icons.length && bt < 2.6) {
     ic.innerHTML = icons.map((e, i) => { const p = ease((bt - .2 - i * .12) / .3); const out = bt > 2.2 ? ease((bt - 2.2) / .4) : 0; return `<span style="transform:scale(${Math.max(0, p - out)}) translateY(${Math.sin(t * 3 + i) * 6}px)">${e}</span>`; }).join('');
@@ -186,6 +253,7 @@ window.renderFrame = (f) => {
   director.update(t, b);
   placeCast(t, b, f);
   placeNPCs(t, b);
+  applyLights(t, b);
   const cam = director.camera(t, b);
   // keep the camera out of buildings/props: pull it in front of the first obstacle
   const blocked = () => { const d = cam.pos.clone().sub(cam.look), l = d.length(); if (l < .5) return null; d.normalize(); ray.set(cam.look, d); ray.far = l; const h = ray.intersectObjects(solids, false)[0]; return h ? { h, d } : null; };
@@ -199,6 +267,12 @@ window.renderFrame = (f) => {
   world.update(t, stage, camera.position, cam.look);
   renderer.render(scene, camera);
   overlay(t, b);
+  stickers(t);
+  // insert shot prop
+  const sh = director.curShot;
+  if (sh && sh.type === 'insert') {
+    if (insertSprite.userData.e !== sh.emoji) { insertSprite.material.map = emojiTexture(sh.emoji); insertSprite.material.needsUpdate = true; insertSprite.userData.e = sh.emoji; }
+  }
   return true;
 };
 

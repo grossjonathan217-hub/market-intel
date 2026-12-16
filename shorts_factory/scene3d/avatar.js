@@ -145,13 +145,14 @@ export class Avatar {
       this.beak.position.z = .9; this.beak.scale.y = 1 + m * 2 + (st.honk ? Math.abs(Math.sin(t * 20)) * 2 : 0);
       const flap = mood === 'happy' || st.honk || st.walk ? Math.sin(t * 16) * .6 : Math.sin(t * 2) * .05;
       this.wings[0].rotation.z = -Math.abs(flap); this.wings[1].rotation.z = Math.abs(flap);
-      const w = st.walk ? Math.sin(t * 12) * .6 : 0;
+      if (st.action === 'run' || st.action === 'panic') st.walk = true;
+      const w = st.walk ? Math.sin(t * (st.action ? 18 : 12)) * .6 : 0;
       this.legs[0].rotation.x = w; this.legs[1].rotation.x = -w;
       this.body.rotation.z = st.walk ? Math.sin(t * 12) * .08 : 0;
       return;
     }
-    const blink = ((t * 1.0) % 3.4) < .13;
-    this.drawFace(m, mood, blink);
+    const blink = st.action === 'sleep' || ((t * 1.0) % 3.4) < .13;
+    this.drawFace(m, st.action === 'cheer' ? 'happy' : st.action === 'panic' ? 'shock' : st.action === 'hungry' ? 'sad' : mood, blink);
     let y = 0, armL = [0, 0], armR = [0, 0], legSwing = 0, headX = 0, headY = 0, torsoX = 0, rootRZ = 0;
     const breathe = Math.sin(t * 2.2) * .025;
     if (st.walk) {
@@ -170,7 +171,35 @@ export class Avatar {
       armL = [Math.sin(t * 5) * .5 - .5, -1.6 - Math.sin(t * 5) * .6]; armR = [-Math.sin(t * 5) * .5 - .5, 1.6 - Math.sin(t * 5) * .6];
       legSwing = Math.sin(t * 5) * .3;
     }
-    if (m > .05 && mood !== 'happy') { // talking gestures
+    const act = st.action;
+    if (act === 'run' || act === 'panic') {
+      const f = act === 'panic' ? 15 : 13;
+      legSwing = Math.sin(t * f) * 1.0; y = Math.abs(Math.cos(t * f)) * .35; torsoX = .18;
+      armL = act === 'panic' ? [-2.6 + Math.sin(t * 20) * .3, -.4] : [-legSwing, 0];
+      armR = act === 'panic' ? [-2.6 + Math.cos(t * 20) * .3, .4] : [legSwing, 0];
+    } else if (act === 'pedal') {
+      y = -.55; legSwing = 0;
+      armL = [-1.1, -.1]; armR = [-1.1, .1]; torsoX = .25;
+    } else if (act === 'knit') {
+      armL = [-1.15 + Math.sin(t * 9) * .12, .45]; armR = [-1.15 - Math.sin(t * 9) * .12, -.45]; headX = .3;
+    } else if (act === 'eat') {
+      const k = (Math.sin(t * 4) + 1) / 2; armR = [-2.2 * k - .3, .55 * k]; headX = -.05;
+    } else if (act === 'game') {
+      armL = [-1.25 + Math.sin(t * 17) * .05, .35]; armR = [-1.25 + Math.cos(t * 15) * .05, -.35]; headX = .32;
+    } else if (act === 'hungry') {
+      armL = [-.7, .5]; armR = [-.7, -.5]; headX = .3; torsoX = .12;
+    } else if (act === 'shiver') {
+      armL = [-.9, .8]; armR = [-.9, -.8]; this.root.position.x += Math.sin(t * 60) * .04;
+    } else if (act === 'wait') {
+      armR = [-1.6, .3]; headX = .25; headY = Math.sin(t * .8) * .2;
+    } else if (act === 'cheer') {
+      y = Math.abs(Math.sin(t * 6.5)) * 1.2; armL = [Math.sin(t * 13) * .25, -2.6]; armR = [Math.sin(t * 13 + 1) * .25, 2.6]; headX = -.15;
+    }
+    if (act === 'sleep') {
+      armL = [0, -.1]; armR = [0, .1]; legSwing = 0; y = 0; headX = 0;
+    }
+    if (act && act !== 'sleep' && act !== 'cheer' && m <= .05) { /* action owns the body */ }
+    else if (m > .05 && mood !== 'happy') { // talking gestures
       armR = [-.6 - Math.sin(t * 3.1) * .45 * (.5 + m), .35 + Math.sin(t * 2.3) * .25];
       if (Math.sin(t * .9) > .2) armL = [-.4 - Math.sin(t * 2.7) * .3, -.3];
       headX += Math.sin(t * 8.5) * .07 * (.4 + m); headY = Math.sin(t * 1.7) * .15;
@@ -179,10 +208,13 @@ export class Avatar {
     }
     this.hips.position.y = y;
     this.legs[0].rotation.x = legSwing; this.legs[1].rotation.x = -legSwing;
+    if (act === 'pedal') { this.legs[0].rotation.x = -1.2 + Math.sin(t * 11) * .6; this.legs[1].rotation.x = -1.2 - Math.sin(t * 11) * .6; }
     this.arms[0].rotation.set(armL[0], 0, armL[1]); this.arms[1].rotation.set(armR[0], 0, armR[1]);
     this.torso.rotation.x = torsoX; this.torso.scale.y = 1 + breathe;
     this.neckP.rotation.set(headX, headY, 0);
     this.root.rotation.z = rootRZ;
+    this.root.rotation.x = st.action === 'sleep' ? -Math.PI / 2 : 0;
+    if (st.action === 'sleep') this.root.position.y = .55;
   }
 }
 
