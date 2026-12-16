@@ -6,11 +6,19 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.44** (`app/web/sw.js`). Tests: 288 grün (`python -m pytest -q`).
+- App-Version: **v1.44** (`app/web/sw.js`). Tests: 295 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – KI-Kosten senken (7 Punkte)
+- Systemtext: Regelzeilen, die nur Werkzeuge nicht mitgeschickter Gruppen nennen, fallen weg (`llm.filter_rules`); `load_tools` liefert die Regeln der Gruppe mit. ~4.070 → ~2.640 Tokens.
+- Grundausstattung kleiner: Countdowns, Gemerktes verwalten (neue Gruppen), Hausaufgaben → schule, Quellen → recherche. ~3.430 → ~2.960 Tokens.
+- Gemerktes: 20/40/80 statt 40/80/150, passende zuerst (bis zur Hälfte).
+- OpenAI-Denkstufe „minimal“ bei kurzer Plauderei (`effort_for`), sonst „low“, starkes Modell „medium“.
+- Uhrzeit/Datum ohne KI (`clock_reply`) für alle Konten; Danke/Okay im Sparmodus jetzt auch beim Admin.
+- Vorlesen: dieselbe Nachricht nochmal = aus dem Zwischenspeicher (10 je Konto), zählt nicht aufs Limit.
 
 ### 16.12.2026 – OpenAI-Caching
 - `prompt_cache_key` je Konto (gehashte Kennung) → OpenAI trifft den Zwischenspeicher öfter.

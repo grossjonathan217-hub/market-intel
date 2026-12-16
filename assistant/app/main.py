@@ -205,8 +205,10 @@ class Assistant:
             if not quick:
                 quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
                          or await alarm.school_quick(svc, text))
-            if not quick and svc.guest and getattr(svc.llm, "saving", lambda: False)():
-                quick = _saver_ack(svc, text)
+            if not quick:  # Uhrzeit/Datum brauchen keine KI; Danke/Okay im Sparmodus auch nicht (alle Konten)
+                from .llm import clock_reply
+                quick = clock_reply(text, now) or (_saver_ack(svc, text)
+                                                   if getattr(svc.llm, "saving", lambda: False)() else None)
             if quick:
                 return quick
         try:

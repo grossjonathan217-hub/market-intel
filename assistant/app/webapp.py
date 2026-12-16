@@ -728,6 +728,7 @@ AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/
                "/app/api/account/delete", "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account"}
 CANCEL_REQ_KEY = "cancel_requests"   # Kündigungen über die öffentliche Seite (Nachweis)
 WITHDRAW_REQ_KEY = "withdraw_requests"   # Widerrufe über /widerrufen (Nachweis)
+TTS_CACHE_MAX = 10  # zuletzt vorgelesene Nachrichten je Konto (im Arbeitsspeicher)
 INACTIVE_WARN_KEY = "inactive_warned"
 
 
@@ -2331,6 +2332,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Nichts zum Vorlesen.")
         v = data.get("voice") if data.get("voice") in premium.VOICES else (
             voice.settings(svc).get("voice") or svc.settings.gemini_tts_voice)
+        # Dieselbe Nachricht nochmal anhören: aus dem Zwischenspeicher, ohne neue KI-Kosten und ohne aufs Limit zu zählen
+        cache = getattr(svc, "_tts_cache", None)
+        if cache is None:
+            cache = svc._tts_cache = {}
+        ck = hashlib.sha256(f"{v}|{text}".encode()).hexdigest()
+        if ck in cache:
+            cache[ck] = cache.pop(ck)
+            return Response(cache[ck], media_type="audio/wav")
         if not premium.speak_allowed(svc):
             raise HTTPException(429, "Für heute ist genug vorgelesen – morgen geht es weiter.")
         if svc.llm is None:
@@ -2340,7 +2349,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except Exception as e:
             log.exception("Vorlesen fehlgeschlagen")
             raise HTTPException(502, "Vorlesen hat gerade nicht geklappt – versuch es gleich nochmal.") from e
-        return Response(voice.pcm_to_wav(pcm), media_type="audio/wav")
+        wav = voice.pcm_to_wav(pcm)
+        cache[ck] = wav
+        while len(cache) > TTS_CACHE_MAX:
+            cache.pop(next(iter(cache)))
+        return Response(wav, media_type="audio/wav")
 
     @app.get("/app/api/docs")
     async def docs_list(request: Request):

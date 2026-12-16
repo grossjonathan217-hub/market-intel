@@ -23,14 +23,14 @@ MAX_STEPS = 15
 SAVER_STEPS = 6           # höchstens so viele Werkzeug-Runden pro Nachricht
 SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
 SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
-SAVER_MEMORIES = 40       # Gemerktes: die neuesten + alle zur Nachricht passenden
+SAVER_MEMORIES = 20       # Gemerktes: die zur Nachricht passenden zuerst, dann die neuesten
 
 # KI-Stufen (bei eingeschaltetem Sparmodus): kostenlos = spar, Pro und Admin = mittel, Premium = voll.
 # history: letzte Nachrichten, old_chars: ältere lange Texte kürzen (None = nie), memories: Gemerktes, steps: Werkzeug-Runden
 PROFILES = {
     "spar": {"history": SAVER_HISTORY, "old_chars": SAVER_OLD_CHARS, "memories": SAVER_MEMORIES, "steps": SAVER_STEPS},
-    "mittel": {"history": 15, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 80, "steps": 10},
-    "voll": {"history": 15, "old_chars": None, "memories": 150, "steps": MAX_STEPS},
+    "mittel": {"history": 15, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 40, "steps": 10},
+    "voll": {"history": 15, "old_chars": None, "memories": 80, "steps": MAX_STEPS},
 }
 TOO_MUCH = "Wow, das war etwas viel auf einmal 😅 Ich fange erst mit einem Teil an und mache gleich den anderen."
 TOO_MUCH_NOTE = ("Die Arbeitsschritte für diese Nachricht sind aufgebraucht. Sag in 1–3 kurzen Sätzen, was du schon "
@@ -51,6 +51,33 @@ LIGHT_NOTE = ("KURZMODUS: Die ausführlichen Antworten für heute sind aufgebrau
 _ACK = re.compile(r"^\s*(?:(danke|dankeschön|vielen dank|merci|thx|thanks|danke dir)|"
                   r"(ok|okay|oki|okey|alles klar|passt|super|cool|top|perfekt|gut|nice|jo|ja ok|👍|👌|🙏|❤️))"
                   r"[\s!.😊🙂😄👍🙏]*$", re.I)
+
+
+# Kurze Plauderei ohne Auftrag: OpenAI darf „minimal“ nachdenken (günstiger); sonst „low“
+_TASKY = re.compile(r"\d|\?|erinner|termin|to-?do|liste|kauf|weck|plan|rechne|hausaufg|notiz|merk|lösch|schreib|"
+                    r"such|wetter|\bbus|bahn|mail|kalender|morgen|heute|\buhr|woche|erklär|warum|wann|wie |was |wo |"
+                    r"hilf|mach|trag|zeig|sag mir|finde|vergiss|ändere|verschieb|licht|lampe", re.I)
+
+
+def effort_for(message: str, groups: set[str] | None, attachments: bool = False) -> str:
+    m = (message or "").strip()
+    if attachments or groups or not m or len(m) > 80 or _TASKY.search(m):
+        return "low"
+    return "minimal"
+
+
+_CLOCK = re.compile(r"^\s*(wie spät ist es|wie viel uhr ist es|wieviel uhr ist es|wie spät|uhrzeit|welche uhrzeit"
+                    r"( haben wir)?|welcher tag ist heute|was ist heute für ein tag|welches datum( ist heute| haben wir)?"
+                    r"|der wievielte ist heute|welchen tag haben wir( heute)?)\s*\??\s*$", re.I)
+
+
+def clock_reply(text: str, now: datetime) -> str | None:
+    """Uhrzeit/Datum ohne KI-Anfrage."""
+    if not _CLOCK.match(text or ""):
+        return None
+    if re.search(r"spät|uhr", text, re.I):
+        return f"Es ist {now:%H:%M} Uhr 🕐"
+    return f"Heute ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y} 📅"
 
 
 def ack_reply(text: str) -> str | None:
@@ -105,11 +132,56 @@ def rules_block(rules: list[str] | None) -> str:
     return ("Von mir bestätigte Verbesserungen – befolge sie immer:\n" + "\n".join(f"- {r}" for r in rules) + "\n")
 
 
+_TOOL_WORD = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")
+
+
+def _rule_groups(line: str) -> set[str] | None:
+    """Werkzeuggruppen, zu denen eine Regelzeile gehört. None = gehört zur Grundausstattung (immer mitschicken)."""
+    from . import toolsel
+    names = set(_TOOL_WORD.findall(line)) & {d["name"] for d in DECLARATIONS}
+    if not names or names - toolsel.GROUPED:
+        return None
+    return {toolsel.group_of(n) for n in names}
+
+
+def filter_rules(text: str, groups: set[str] | None) -> str:
+    """Regeln, die nur Werkzeuge nicht mitgeschickter Gruppen betreffen, weglassen (spart Tokens).
+    groups=None: alles behalten. Die feste Reihenfolge bleibt, damit der Zwischenspeicher greift."""
+    if groups is None:
+        return text
+    out = []
+    for line in text.split("\n"):
+        g = _rule_groups(line) if line.startswith("- ") else None
+        if g is None or g & groups:
+            out.append(line)
+    return "\n".join(out)
+
+
+def rules_for_group(group: str) -> str:
+    """Die Regeln einer Gruppe (für load_tools, wenn die Gruppe nachgeladen wird)."""
+    return "\n".join(line for line in _STATIC_RULES.split("\n")
+                     if line.startswith("- ") and group in (_rule_groups(line) or set()))
+
+
 def system_prompt(now: datetime, calendars: list[str] | None = None,
                   memories: list[dict] | None = None, persona: dict | None = None,
-                  rules: list[str] | None = None, extra: str = "") -> str:
+                  rules: list[str] | None = None, extra: str = "", groups: set[str] | None = None) -> str:
     extra_block = ("\n" + extra) if extra else ""
-    return (
+    static = filter_rules(_STATIC_RULES, groups)
+    return (static
+        # Ab hier ändert sich der Text (Uhrzeit, Konto, Gemerktes). Alles davor bleibt bei jeder Anfrage gleich,
+        # damit der Anbieter den Anfang zwischenspeichern und günstiger berechnen kann (Caching).
+        + "\nAktuelle Lage:\n"
+        + persona_block(persona, tone=False)
+        + f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
+        + (calendar_rules(calendars) if calendars else "")
+        + rules_block(rules)
+        + memory_block(memories)
+        + extra_block
+    )
+
+
+_STATIC_RULES = (
         "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
         + TONE_RULES +
@@ -283,16 +355,7 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
         "Vergangenheit), weise darauf hin.\n"
         "- Bist du unsicher, was ich meine (unklares Datum, Uhrzeit, Person, Kalender), stell eine kurze Rückfrage, "
         "bevor du etwas einträgst oder änderst. Bei eindeutigen Dingen nicht unnötig nachfragen.\n"
-        # Ab hier ändert sich der Text (Uhrzeit, Konto, Gemerktes). Alles davor bleibt bei jeder Anfrage gleich,
-        # damit Google den Anfang zwischenspeichern und günstiger berechnen kann (Caching).
-        + "\nAktuelle Lage:\n"
-        + persona_block(persona, tone=False)
-        + f"Jetzt ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}, {now:%H:%M} Uhr (Zeitzone {now.tzname()}).\n"
-        + (calendar_rules(calendars) if calendars else "")
-        + rules_block(rules)
-        + memory_block(memories)
-        + extra_block
-    )
+)
 
 
 GUEST_NOTE = (
@@ -358,7 +421,7 @@ def select_memories(memories: list[dict], message: str = "", limit: int = MEMORY
     if len(memories) <= limit:
         return memories
     words = {w for w in re.findall(r"\w{4,}", (message or "").lower())}
-    relevant = [m for m in memories if words & set(re.findall(r"\w{4,}", m["text"].lower()))][:limit // 3]
+    relevant = [m for m in memories if words & set(re.findall(r"\w{4,}", m["text"].lower()))][:limit // 2]
     ids = {m["id"] for m in relevant}
     recent = [m for m in memories if m["id"] not in ids][-(limit - len(relevant)):]
     return sorted(relevant + recent, key=lambda m: m["id"])
@@ -458,7 +521,10 @@ class Gemini:
                 log.exception("Zähler für Werkzeug-Nachforderung")
         names = [t for t in toolsel.GROUPS[group]["tools"]
                  if t in {d["name"] for d in getattr(self.tools, "declarations", DECLARATIONS)}]
-        return {"ok": True, "loaded": names, "hinweis": "Die Werkzeuge stehen jetzt bereit – nutze sie direkt."}
+        out = {"ok": True, "loaded": names, "hinweis": "Die Werkzeuge stehen jetzt bereit – nutze sie direkt."}
+        if rules := rules_for_group(group):
+            out["regeln"] = rules
+        return out
 
     def lighting(self) -> bool:
         try:
@@ -502,7 +568,8 @@ class Gemini:
     async def _send_openai(self, oai_key: str, model: str, body: dict) -> httpx.Response:
         """OpenAI eingeschaltet: Anfrage übersetzen; Google bekommt dann nichts mehr."""
         from . import openai_ai
-        effort = "medium" if model == self.pro_model and model != self.model else "low"
+        # Starkes Modell (schwere Aufgaben) „medium“, Chat „low“, kurze Plauderei „minimal“
+        effort = "medium" if model == self.pro_model and model != self.model else (getattr(self, "_effort", None) or "low")
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
@@ -741,7 +808,8 @@ class Gemini:
         mem_limit = min(prof["memories"], MEMORY_MAX)
         system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message, mem_limit),
                                store.get("persona"),
-                               active_rules(svc), extra)
+                               active_rules(svc), extra, groups=self._groups)
+        self._effort = effort_for(message, self._groups, bool(attachments))
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")
         text = None
@@ -758,7 +826,10 @@ class Gemini:
                 text = None
         if text is None:
             # Chat immer mit dem sparsamen Modell; das starke Modell nur für schwere Aufgaben (deep, json_task)
-            text = await self._gemini_chat(history, message, attachments, system, "model", used)
+            try:
+                text = await self._gemini_chat(history, message, attachments, system, "model", used)
+            finally:
+                self._effort = None
         self.last_tools = [n for n, _ in used]
         if self._groups is not None:
             from . import toolsel

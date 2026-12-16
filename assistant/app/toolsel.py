@@ -15,9 +15,10 @@ GROUPS: dict[str, dict] = {
     "schule": {
         "label": "Schule: Stundenplan, Noten, Lernpläne, freie Zeit",
         "tools": ["get_timetable", "get_grades", "add_grade", "delete_grade", "grade_needed", "create_study_plan",
-                  "set_tutor_mode", "find_free_time"],
+                  "set_tutor_mode", "find_free_time", "add_homework", "get_homework"],
         "kw": r"note|zeugnis|stundenplan|stunden|schule|klausur|klassenarbeit|\btest|prüfung|lernplan|vertretung|"
-              r"untis|durchschnitt|frei(e|en)? zeit|zeitfenster|nachhilfe|lernmodus|tutor",
+              r"untis|durchschnitt|frei(e|en)? zeit|zeitfenster|nachhilfe|lernmodus|tutor|hausaufg|\bha\b|\bhü\b|"
+              r"aufgabe auf|abgabe",
     },
     "lernen": {
         "label": "Lernen: Lernkarten, Abfragen, Probeklausur, Formeln",
@@ -25,6 +26,17 @@ GROUPS: dict[str, dict] = {
                   "make_flashcards", "next_flashcard", "grade_flashcard", "list_flashcard_decks", "create_mock_exam",
                   "grade_mock_exam", "show_formula"],
         "kw": r"lernkart|karteikart|vokabel|abfrag|frag mich|quiz|probeklausur|formel|\blern|üben|wiederhol",
+    },
+    "countdown": {
+        "label": "Countdowns: Tage bis zu einem Ereignis",
+        "tools": ["add_countdown", "list_countdowns", "delete_countdown"],
+        "kw": r"countdown|runterzähl|zähl.{0,20}runter|wie (lange|viele tage) (noch|bis)|tage bis|noch \d+ tage",
+    },
+    "gedaechtnis": {
+        "label": "Gemerktes verwalten: anzeigen, ändern, vergessen",
+        "tools": ["forget", "update_memory", "list_memories"],
+        "kw": r"vergiss|vergessen|gemerkt|was weißt du|was du (über mich )?weißt|stimmt nicht mehr|nicht mehr "
+              r"(richtig|aktuell)|korrigier|änder.{0,20}(merk|info)",
     },
     "email": {
         "label": "E-Mail: Mails lesen und Entwürfe",
@@ -77,8 +89,8 @@ GROUPS: dict[str, dict] = {
     "recherche": {
         "label": "Recherche und Dokumente: gründliche Suche, Links, YouTube, Fotos/PDFs, schwere Aufgaben, Python",
         "tools": ["deep_research", "think_deeply", "read_webpage", "summarize_youtube", "search_documents",
-                  "get_document", "delete_document", "run_python"],
-        "kw": r"recherch|vergleich|https?://|www\.|\blink|youtube|video|dokument|arbeitsblatt|\bpdf|foto|beweis|"
+                  "get_document", "delete_document", "run_python", "get_sources"],
+        "kw": r"recherch|vergleich|https?://|www\.|\blink|youtube|video|dokument|arbeitsblatt|\bpdf|foto|beweis|quelle|woher weißt|"
               r"aufsatz|erörter|python|statistik|gründlich|ausführlich|zusammenfass",
     },
     "kreativ": {

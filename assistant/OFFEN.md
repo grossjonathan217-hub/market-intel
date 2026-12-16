@@ -38,7 +38,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Admin → „KI-Kosten (echt)“ nach 2–4 Wochen ansehen und mit den Schätzungen im Businessplan vergleichen.
 - [ ] Nach dem Update: Admin → „Werkzeug-Auswahl“ prüfen; oft nachgeforderte Gruppen melden → Schlagwörter verbessern.
 - [ ] Echte Gemini-Abrechnung mit den Schätzungen im Businessplan vergleichen (Kosten pro Nachricht, Caching-Rabatt).
-- [ ] Optional: Anweisungen kürzen und je Modul laden (Kostenpunkt 3).
+- [x] Anweisungen je Werkzeuggruppe, kleinere Grundausstattung, weniger Gemerktes, Denkstufe „minimal“ bei Plauderei, Uhrzeit/Datum ohne KI, Vorlesen zwischengespeichert (16.12.). Grundlast pro Anfrage ca. 7.500 → 5.600 Tokens.
+- [ ] MESSEN: Admin → „KI-Kosten (echt)“: Kosten pro Nachricht am 16.12. notieren, nach 1–2 Wochen vergleichen. Antworten schlechter? (z. B. Lernkarten, Countdowns, Hausaufgaben) → melden, dann Schlagwörter in `toolsel.py` ergänzen.
 - Abgelehnt: Schlagwort-Abkürzungen ohne KI (Kostenpunkt 4).
 
 ## Verknüpfungen
