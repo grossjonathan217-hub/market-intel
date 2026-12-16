@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.36** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
+- App-Version: **v1.37** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.37 Pro Silber, Premium Gold
+- Auswahl- und Kaufseiten: Pro-Karten (`.pro-pick`, `.pro-opt`) blau mit Silber, Premium (`.premium-opt`) blau mit Gold – CSS-Block am Ende von `<style>`.
 
 ### 16.12.2026 – v1.36 Rechtslinks auf der Modul-Auswahl
 - `LEGAL_LINKS` auch auf der Seite „Wie möchtest du deinen Assistenten nutzen?“ (`showUsage`). Farb-Entwurf Pro silber / Premium gold liegt beim Nutzer zur Freigabe.

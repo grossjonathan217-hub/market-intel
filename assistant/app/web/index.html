@@ -986,6 +986,33 @@ html:root[data-theme=dark]:not(.x):not(.y) body .pill:not(.ok):not(.todo){color:
 @media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.x):not(.y) body .pill:not(.ok):not(.todo){color:#a1a1a6!important}}
 @media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.x):not(.y) body:not(.tier-premium):not(.tier-pro):not(.tier-admin) .btn:not(.sec){background:#0a6cff!important}}
 html:root[data-theme=dark]:not(.x):not(.y) body:not(.tier-premium):not(.tier-pro):not(.tier-admin) .btn:not(.sec){background:#0a6cff!important}
+/* Pro = Blau mit Silber, Premium = Blau mit Gold (Auswahl- und Kaufseiten) */
+html:root:not(.x):not(.y) body .pro-pick{background:linear-gradient(150deg,#16357e,#0b1a46 60%,#1a3d8c)!important;color:#fff!important;border:2px solid #c9d1dc!important;box-shadow:0 10px 26px rgba(31,110,255,.3),inset 0 1px 0 rgba(255,255,255,.14)!important}
+html:root:not(.x):not(.y) body .pro-pick.on{border-color:#eef2f7!important;box-shadow:0 0 0 4px rgba(201,209,220,.45),0 10px 26px rgba(31,110,255,.35)!important}
+html:root:not(.x):not(.y) body .pro-pick .muted,html:root:not(.x):not(.y) body .pro-pick ul.pro-list{color:#dbe6f7!important}
+html:root:not(.x):not(.y) body .pro-pick .pro-name{background:linear-gradient(135deg,#ffffff,#c9d1dc 50%,#98a2b0);-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent}
+html:root:not(.x):not(.y) body .pro-pick .pro-price{color:#fff!important}
+html:root:not(.x):not(.y) body .pro-pick ul.pro-list li::before{background:linear-gradient(135deg,#f7f9fb,#98a2b0)!important;filter:drop-shadow(0 0 3px rgba(255,255,255,.5))}
+html:root:not(.x):not(.y) body .pro-pick .radio{border-color:#c9d1dc!important}html:root:not(.x):not(.y) body .pro-pick .radio.on{border-color:#fff!important;background:radial-gradient(circle,#dfe5ec 45%,transparent 50%)!important}
+html:root:not(.x):not(.y) body .pro-pick .ribbon,html:root:not(.x):not(.y) body .pro-rib{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
+html:root:not(.x):not(.y) body .pro-pick .badge{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important}
+html:root:not(.x):not(.y) body .premium-opt::before{background:linear-gradient(135deg,#fff6dc,#dcb867,#a8802f,#fff6dc)!important}
+html:root:not(.x):not(.y) body .premium-opt.on{box-shadow:0 0 0 4px rgba(220,184,103,.5),0 10px 30px rgba(31,110,255,.45)!important}
+html:root:not(.x):not(.y) body .premium-opt .prem-name{background:linear-gradient(135deg,#fff6dc,#dcb867 50%,#b08a3a)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
+html:root:not(.x):not(.y) body .premium-opt ul.prem-list li::before{background:linear-gradient(135deg,#fff6dc,#dcb867)!important;filter:drop-shadow(0 0 3px rgba(220,184,103,.7))!important}
+html:root:not(.x):not(.y) body .premium-opt .ribbon{background:linear-gradient(90deg,#fff6dc,#dcb867,#a8802f)!important;color:#4a3510!important}
+html:root:not(.x):not(.y) body .premium-opt .radio{border-color:#dcb867!important}html:root:not(.x):not(.y) body .premium-opt .radio.on{border-color:#fff6dc!important;background:radial-gradient(circle,#dcb867 45%,transparent 50%)!important}
+html:root:not(.x):not(.y) body .premium-opt .prem-trial{background:linear-gradient(135deg,#fff6dc,#dcb867)!important;color:#4a3510!important}
+html:root:not(.x):not(.y) body .premium-opt .badge{background:linear-gradient(135deg,#fff6dc,#dcb867 45%,#a8802f)!important}
+html:root:not(.x):not(.y) body .pro-opt{background:linear-gradient(150deg,#16357e,#0b1a46 60%,#1a3d8c)!important;color:#fff!important;border:2px solid #c9d1dc!important;box-shadow:0 10px 26px rgba(31,110,255,.3),inset 0 1px 0 rgba(255,255,255,.14)!important}
+html:root:not(.x):not(.y) body .pro-opt .muted,html:root:not(.x):not(.y) body .pro-opt ul.prem-list,html:root:not(.x):not(.y) body .pro-opt ul.pro-list{color:#dbe6f7!important}
+html:root:not(.x):not(.y) body .pro-opt .pro-name{background:linear-gradient(135deg,#ffffff,#c9d1dc 50%,#98a2b0);-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent}
+html:root:not(.x):not(.y) body .pro-opt .prem-price,html:root:not(.x):not(.y) body .pro-opt .pro-price{color:#fff!important}
+html:root:not(.x):not(.y) body .pro-opt ul li::before{background:linear-gradient(135deg,#f7f9fb,#98a2b0)!important;filter:drop-shadow(0 0 3px rgba(255,255,255,.5))!important}
+html:root:not(.x):not(.y) body .pro-opt ul.prem-list{list-style:none!important}html:root:not(.x):not(.y) body .pro-opt ul.prem-list li{position:relative}html:root:not(.x):not(.y) body .pro-opt ul.prem-list li::before{content:"";position:absolute;left:-20px;top:4px;width:11px;height:11px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+html:root:not(.x):not(.y) body .pro-opt .prem-trial{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
+html:root:not(.x):not(.y) body .pro-opt .badge{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important}
+html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
 </style>
 </head>
 <body>
