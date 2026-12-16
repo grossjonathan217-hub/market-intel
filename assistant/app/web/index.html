@@ -1073,7 +1073,7 @@ html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135de
       <p class="foot" id="rg-approval" style="padding-top:0">Ohne Einladungscode bestätigt der Admin dein Konto – meist geht das schnell.</p>
       <label class="consent"><input type="checkbox" id="rg-accept"> <span>Ich habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen. Mir ist bewusst, dass meine Nachrichten von einer KI (Google Gemini) beantwortet werden, die Fehler machen kann.</span></label>
       <button class="btn full" style="margin-top:6px">Konto erstellen</button>
-      <p class="foot" style="text-align:center">YPA ist ab 13 Jahren. Unter 16 brauchst du die Zustimmung deiner Eltern – dafür bekommst du nach der Registrierung einen Link.</p>
+      <p class="foot" style="text-align:center">YPA ist ab 16 Jahren.</p>
       <button type="button" class="linkbtn" onclick="authStep('login')">Schon ein Konto? <b>Anmelden</b></button>
     </form>
     <!-- Wartet auf Freigabe durch den Admin -->
@@ -2762,12 +2762,19 @@ function ageScreen(html){ if (document.querySelector(".age-bg")) return null; $(
   bg.querySelector("[data-out]").onclick = async () => { await fetch("/app/api/logout", {method:"POST"}); bg.remove(); showLogin(); };
   return bg; }
 window.showBirth = () => { const bg = ageScreen(`<div style="margin-top:30px"><i data-g="🎂" class="hero-ig"></i></div>
-    <h2 style="margin:14px 0 6px">Wann bist du geboren?</h2><p class="muted" style="margin:0 0 16px">Das fragen wir einmal, weil YPA ab 13 ist, unter 16 die Eltern zustimmen müssen und Abos erst ab 18 gehen. Es kann danach nicht mehr geändert werden.</p>
+    <h2 style="margin:14px 0 6px">Wann bist du geboren?</h2><p class="muted" style="margin:0 0 16px">Das fragen wir einmal, weil YPA ab 16 ist und Abos erst ab 18 gehen. Es kann danach nicht mehr geändert werden.</p>
     <div class="group"><label class="cell" style="gap:10px"><span class="muted">Geburtsdatum</span><input class="field2" type="date" id="bd-in" style="text-align:right"></label></div>
     <button class="btn full" id="bd-ok" style="margin-top:12px">Weiter</button><p class="foot" id="bd-msg"></p>`); if (!bg) return;
   bg.querySelector("#bd-ok").onclick = async () => { const v = bg.querySelector("#bd-in").value; if (!v){ bg.querySelector("#bd-msg").textContent = "Bitte Datum wählen."; return; }
     if (!confirm(`Geburtsdatum ${new Date(v).toLocaleDateString("de-DE")} speichern? Es kann nicht mehr geändert werden.`)) return;
     try { await post("/app/api/account/birth", {birth: v}); bg.remove(); start(); } catch(e){ bg.querySelector("#bd-msg").textContent = e.message; } };
+};
+window.showTooYoung = () => { const bg = ageScreen(`<div style="margin-top:30px"><i data-g="🌱" class="hero-ig"></i></div>
+    <h2 style="margin:14px 0 6px">YPA ist jetzt ab 16</h2><p class="muted" style="margin:0 0 16px">Damit deine Daten gut geschützt sind, kann man YPA erst ab 16 Jahren nutzen. Dein Konto ruht bis zu deinem 16. Geburtstag – danach geht es hier einfach weiter. Bis dahin geht nichts an die KI.</p>
+    <button class="btn full" id="ty-dl">Meine Daten herunterladen</button>
+    <button class="btn full sec" id="ty-del" style="margin-top:10px;color:var(--bad)">Konto löschen</button>`); if (!bg) return;
+  bg.querySelector("#ty-dl").onclick = () => { location.href = "/app/api/account/export.zip"; };
+  bg.querySelector("#ty-del").onclick = () => deleteAccount();
 };
 window.showParentWait = () => { const bg = ageScreen(`<div style="margin-top:30px"><i data-g="👪" class="hero-ig"></i></div>
     <h2 style="margin:14px 0 6px">Fast geschafft – deine Eltern müssen zustimmen</h2><p class="muted" style="margin:0 0 16px">Weil du unter 16 bist, braucht YPA die Zustimmung eines Elternteils. Schick ihnen den Link – sobald sie zugestimmt haben, geht es hier automatisch weiter.</p>
@@ -4313,6 +4320,7 @@ async function start(){
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier(); if (me.data_ack === false) dataAckSheet();
     const A = me.age || {};
     if (isGuest && A.birth_missing){ showBirth(); return; }
+    if (isGuest && A.too_young){ showTooYoung(); return; }
     if (isGuest && A.needs_parent){ showParentWait(); return; }
     if (isGuest && !myUsage){ showUsage(); return; }
     if (me.locked){ showLocked(me); return; }

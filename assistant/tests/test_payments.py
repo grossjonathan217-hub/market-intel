@@ -262,30 +262,32 @@ def _reg(app, email, name, birth, invite):
     return c, r
 
 
-def test_age_rules_and_parent_consent(svc, settings):
+def test_age_rules_from_16(svc, settings):
     import re as _re
     owner, _ = _owner(svc, settings)
     inv = lambda: owner.post("/app/api/invite").json()["code"]  # noqa: E731
     y = svc.now().year
-    _, r = _reg(owner.app, "kid@example.org", "Kid", f"{y - 10}-01-01", inv())
-    assert r.status_code == 400 and "13" in r.json()["detail"]             # unter 13: nein
+    _, r = _reg(owner.app, "kid@example.org", "Kid", f"{y - 14}-01-01", inv())
+    assert r.status_code == 400 and "16" in r.json()["detail"]             # unter 16: nein
     _, r = _reg(owner.app, "x@example.org", "X", "", inv())
     assert r.status_code == 400                                            # Geburtsdatum Pflicht
-    teen, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 14}-01-01", inv())
+    teen, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 17}-01-01", inv())
     assert r.status_code == 200
     me = teen.get("/app/api/me").json()
-    assert me["age"]["needs_parent"] and not me["age"]["adult"]
-    assert teen.get("/app/api/todos").status_code == 423                  # gesperrt bis Eltern zustimmen
-    url = teen.post("/app/api/parent/link").json()["url"]
-    tok = _re.search(r"t=([\w-]+)", url).group(1)
-    assert "Tom" in owner.get(f"/eltern?t={tok}").text
-    assert owner.post("/eltern", data={"t": tok, "name": "Mama", "email": "teen@example.org", "ok": "1"}).status_code == 400
-    assert owner.post("/eltern", data={"t": tok, "name": "Mama", "email": "mama@example.org", "ok": "1"}).status_code == 200
-    assert owner.get(f"/eltern?t={tok}").status_code == 404                # nur einmal nutzbar
-    assert teen.get("/app/api/todos").status_code == 200
+    assert not me["age"]["needs_parent"] and not me["age"]["too_young"] and not me["age"]["adult"]
+    assert teen.get("/app/api/todos").status_code == 200                  # ab 16 ohne Eltern-Zustimmung
     teen.post("/app/api/usage", json={"usage": "schueler"})
     assert teen.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True}).status_code in (403, 503)
     assert not teen.get("/app/api/pay/config").json()["adult"]
+    # altes Konto einer 14-Jährigen (vor der Regel ab 16): ruht, Daten laden/löschen geht
+    uid = teen.get("/app/api/me").json()["user_id"]
+    ages = svc.store.get("app_ages")
+    ages[str(uid)]["birth"] = f"{y - 14}-01-01"
+    svc.store.set("app_ages", ages)
+    assert teen.get("/app/api/me").json()["age"]["too_young"]
+    assert teen.get("/app/api/todos").status_code == 423
+    assert teen.post("/app/api/chat", json={"text": "hi"}).status_code == 423
+    assert teen.get("/app/api/account/export").status_code == 200
     # altes Konto ohne Geburtsdatum: einmal nachtragen, danach fest
     old = _guest(owner.app, inv(), "old@example.org", "Olaf")
     uid = old.get("/app/api/me").json()["user_id"]

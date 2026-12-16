@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.39** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
+- App-Version: **v1.40** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.40 YPA ab 16
+- `legal.MIN_AGE = 16` (OpenAI: unter 16 nur mit Zero Data Retention). Registrierung unter 16 abgelehnt, keine Eltern-Zustimmung mehr nötig.
+- Alte Konten unter 16: „too_young“ → ruhen (423), Seite „YPA ist jetzt ab 16“ mit Daten herunterladen / Konto löschen; nichts geht an die KI.
+- Texte angepasst: Anmeldung, Geburtsdatum, AGB § 8 (Version 2026-12-16.2), Datenschutz Nr. 13.
 
 ### 16.12.2026 – v1.39 OpenAI GPT-5 mini als KI-Anbieter
 - Neues Modul `app/openai_ai.py`: übersetzt alle internen Gemini-Anfragen nach OpenAI (Chat, Werkzeuge, Fotos, PDFs, JSON) und zurück; Sprachnachrichten über gpt-4o-mini-transcribe, Vorlesen über gpt-4o-mini-tts.

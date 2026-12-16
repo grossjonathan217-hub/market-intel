@@ -798,8 +798,9 @@ def age_status(root: Services, uid: int) -> dict:
     if not r.get("birth"):
         return {"birth_missing": True, "needs_parent": False, "adult": False, "age": None}
     a = years_old(r["birth"], root.now().date())
-    return {"birth_missing": False, "age": a, "adult": a >= ADULT_AGE,
-            "needs_parent": a < PARENT_AGE and not r.get("parent")}
+    from .legal import MIN_AGE
+    return {"birth_missing": False, "age": a, "adult": a >= ADULT_AGE, "too_young": a < MIN_AGE,
+            "needs_parent": a < PARENT_AGE and not r.get("parent") and a >= MIN_AGE}
 
 
 def parse_birth(v: str, today: date) -> str:
@@ -966,6 +967,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             st = age_status(root, uid)
             if st["birth_missing"]:
                 raise HTTPException(428, "Bitte gib einmal dein Geburtsdatum ein.")
+            if st.get("too_young"):
+                raise HTTPException(423, "YPA ist jetzt ab 16 – dein Konto ruht bis zu deinem 16. Geburtstag.")
             if st["needs_parent"]:
                 raise HTTPException(423, "Dein Konto wartet auf die Zustimmung deiner Eltern.")
         from .tenants import LOCK_MSG, premium_locked

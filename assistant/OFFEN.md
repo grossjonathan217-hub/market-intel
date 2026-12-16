@@ -11,7 +11,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## OpenAI-Umstieg (v1.39)
 - [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.
 - [ ] Im Admin → „KI-Anbieter: OpenAI“ Schlüssel eintragen (vorher im Profil ein Admin-Passwort festlegen), einschalten, einmal chatten, Foto und Sprachnachricht testen.
-- [ ] Alter entscheiden: OpenAI verlangt für Nutzer unter dem digitalen Einwilligungsalter (DE: 16) „Zero Data Retention“ (nur auf Antrag). → YPA ab 16 machen oder ZDR bei OpenAI beantragen.
+- [x] YPA ab 16 (v1.40). Werbung, Poster, Warteliste und Pitch-Texte auf „ab 16“ prüfen.
 - [ ] Später: Bilder erzeugen, Code ausführen, Live-Gespräch mit OpenAI nachbauen (aktuell gesperrt, wenn OpenAI an ist).
 
 ## ⚠️ ZUERST

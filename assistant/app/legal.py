@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-16.1"
+AGB_VERSION = "2026-12-16.2"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -146,7 +146,7 @@ Verlangt der Kunde ausdrücklich, dass die Leistung vor Ablauf der Widerrufsfris
 Widerrufs Wertersatz für die bis dahin erbrachte Leistung zu zahlen; das Widerrufsrecht erlischt mit
 vollständiger Vertragserfüllung.</p>
 <h2>§ 8 Mindestalter</h2>
-<p>Die App darf ab 13 Jahren genutzt werden, unter 16 Jahren nur mit Zustimmung eines Erziehungsberechtigten.
+<p>Die App darf ab 16 Jahren genutzt werden.
 Das kostenpflichtige Abonnement können nur volljährige Personen abschließen.</p>
 <h2>§ 9 Pflichten des Kunden</h2>
 <p>Der Kunde nutzt den Assistenten nicht für rechtswidrige Zwecke und hält seine Zugangsdaten geheim. Bei
@@ -273,7 +273,7 @@ DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es
 Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>"""
 
 
-MIN_AGE, PARENT_AGE, ADULT_AGE = 13, 16, 18
+MIN_AGE, PARENT_AGE, ADULT_AGE = 16, 16, 18  # ab 16 (OpenAI: unter 16 nur mit Zero Data Retention)
 INACTIVE_MONTHS = 12
 
 
@@ -378,9 +378,10 @@ im Speicher deines Browsers. Keine Werbe- oder Tracking-Cookies, daher kein Cook
 (§ 25 Abs. 2 TDDDG).</p>
 
 <h2>13. Kinder und Jugendliche</h2>
-<p>YPA darf ab {MIN_AGE} Jahren genutzt werden. Unter {PARENT_AGE} Jahren wird das Konto erst freigeschaltet,
-wenn ein Elternteil über einen Bestätigungslink zugestimmt hat (Art. 8 DSGVO); dabei speichern wir Name und
-E-Mail des Elternteils und den Zeitpunkt. Kostenpflichtige Abos können nur Volljährige abschließen.</p>
+<p>YPA darf ab {MIN_AGE} Jahren genutzt werden. Konten von Personen unter {MIN_AGE} Jahren, die vor dieser Regel
+angelegt wurden, ruhen bis zum {MIN_AGE}. Geburtstag: Es gehen keine Daten an die KI; die Daten können jederzeit
+heruntergeladen oder gelöscht werden. Früher gegebene Zustimmungen von Eltern (Name, E-Mail, Zeitpunkt) bewahren wir
+als Nachweis auf, bis das Konto gelöscht wird. Kostenpflichtige Abos können nur Volljährige abschließen.</p>
 
 <h2>14. Wie lange wir speichern</h2>
 <ul><li>Inhalte und Konto: bis du sie bzw. dein Konto löschst.</li>
