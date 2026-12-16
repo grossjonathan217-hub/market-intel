@@ -74,6 +74,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Bei größeren Änderungen „neue Sicherung“ sagen → neues Paket mit Datum.
 
 ## Spenden und Werbung
+- [x] Warteliste gebaut (v1.23): Link `/warteliste` für die Bio, Verwaltung unter Admin → Warteliste.
+- [ ] Warteliste testen: selbst eintragen, Bestätigungs-Mail antippen, im Admin „Nächste Person einladen“.
 - [ ] GoFundMe-Ziel: 5.000 € lassen (500 € als Rücklage erklären) oder auf 4.500 € senken; Werbebilder ggf. anpassen.
 - [ ] Danach der Reihe nach: Jugend gründet → Rotary/Lions/Sparkasse → Poster mit QR-Code zur GoFundMe-Seite
       (soll erklären, warum spenden, und stark dazu anregen; kein PayPal).

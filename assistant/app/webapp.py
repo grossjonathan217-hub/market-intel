@@ -1495,6 +1495,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "free_upgrades": bool(root.store.get(FREE_UPGRADE_KEY, True)),
                 "links_new": __import__("app.links", fromlist=["x"]).admin_list(root)["new"],
                 "donate_open": __import__("app.donate", fromlist=["x"]).admin_view(root)["open"],
+                "waitlist": __import__("app.waitlist", fromlist=["x"]).admin_view(root)["waiting"],
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
                                  or [{"n": 0}])[0]["n"],
                 "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
@@ -3322,7 +3323,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def mail_user(uid: int, subject: str, body: str) -> bool:
         """E-Mail an die Adresse des Nutzerkontos – über das in der App verbundene Postfach des Admins."""
         rows = root.store.query("SELECT email FROM app_users WHERE id = ?", (uid,))
-        to = (rows[0]["email"] if rows else "") or ""
+        return await mail_to((rows[0]["email"] if rows else "") or "", subject, body)
+
+    async def mail_to(to: str, subject: str, body: str) -> bool:
+        """E-Mail an eine beliebige Adresse (z. B. Warteliste) – über das Postfach des Admins."""
         if not to or not root.gmail.configured:
             return False
         from email.message import EmailMessage
@@ -3937,6 +3941,151 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return {"ok": True, "premium": premium_info(root, folder), "already": True}
         r = await do_cancel(uid, folder, "App")
         return {"ok": True, "premium": premium_info(root, folder), "message": r["message"]}
+
+    # ---- Warteliste (öffentlich, ohne Konto) ----
+    from . import waitlist as WL
+    wl_hits: dict[str, list[float]] = {}
+    btn = ("width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;"
+           "background:#1d4fc4;color:#fff")
+    inp = "width:100%;padding:10px;font-size:16px"
+
+    def wl_base() -> str:
+        return (root.settings.base_url or "").rstrip("/")
+
+    def wl_form(err: str = "", v: dict | None = None) -> str:
+        v = v or {}
+        e = _html.escape
+        n = WL.admin_view(root)["total"]
+        sel = lambda k: "checked" if v.get("use") == k else ""  # noqa: E731
+        return legal._page("YPA – Warteliste", f"""
+<p><b>YPA</b> ist dein persönlicher Assistent: Du schreibst ihm, was ansteht, und er erinnert dich an Termine,
+Aufgaben und deine Einkaufsliste.</p>
+<p>Gerade ist der Platz auf dem Server noch begrenzt. Trag dich ein – wir schreiben dir, sobald dein Platz frei ist.</p>
+{f'<p class="muted">Schon {n} Personen warten.</p>' if n >= 10 else ""}
+{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
+<form method="post" action="/warteliste" class="box">
+<p><label>Vorname (freiwillig)<br><input name="name" maxlength="40" autocomplete="given-name" value="{e(v.get('name', ''))}" style="{inp}"></label></p>
+<p><label>E-Mail-Adresse<br><input name="email" type="email" required maxlength="200" autocomplete="email" value="{e(v.get('email', ''))}" style="{inp}"></label></p>
+<p><b>Wofür möchtest du YPA nutzen?</b> (freiwillig)<br>
+<label><input type="radio" name="use" value="schule" {sel("schule")}> Schule</label><br>
+<label><input type="radio" name="use" value="beruf" {sel("beruf")}> Beruf</label><br>
+<label><input type="radio" name="use" value="privat" {sel("privat")}> Privat</label></p>
+<p style="display:none"><label>Bitte leer lassen<input name="website" tabindex="-1" autocomplete="off"></label></p>
+<p><label><input type="checkbox" name="ok" value="1" required> Ich bin mindestens {legal.PARENT_AGE} Jahre alt oder ein Elternteil ist
+einverstanden. Meine E-Mail-Adresse wird nur für die Warteliste genutzt (<a href="/datenschutz">Datenschutz</a>).</label></p>
+<p><button type="submit" style="{btn}">Auf die Warteliste</button></p>
+</form>""")
+
+    def wl_mail_text(name: str, lines: str, tok: str) -> str:
+        hi = f"Hallo {name}," if name else "Hallo,"
+        return (f"{hi}\n\n{lines}\n\nDu möchtest doch nicht mehr auf der Warteliste stehen? Hier austragen:\n"
+                f"{wl_base()}/warteliste/austragen?t={tok}\n\nViele Grüße\nDein YPA-Team")
+
+    @app.get("/warteliste", response_class=HTMLResponse, include_in_schema=False)
+    async def waitlist_page():
+        return wl_form()
+
+    @app.post("/warteliste", response_class=HTMLResponse, include_in_schema=False)
+    async def waitlist_submit(request: Request):
+        ip = request.client.host if request.client else "?"
+        now_ts = root.now().timestamp()
+        hits = [t for t in wl_hits.get(ip, []) if now_ts - t < 3600]
+        if len(hits) >= 10:
+            return HTMLResponse(wl_form("Zu viele Versuche – bitte in einer Stunde nochmal."), 429)
+        wl_hits[ip] = [*hits, now_ts]
+        f = await request.form()
+        v = {k: str(f.get(k) or "").strip() for k in ("name", "email", "use", "ok", "website")}
+        done = legal._page("Fast geschafft!", "<p>Wir haben dir eine E-Mail geschickt. Tippe auf den Link darin, "
+                           "um deinen Platz auf der Warteliste zu bestätigen.</p><p class=\"muted\">Keine E-Mail da? "
+                           "Schau auch im Spam-Ordner nach.</p>")
+        if v["website"]:  # Spam-Schutz: Bots füllen das versteckte Feld aus
+            return HTMLResponse(done)
+        if not WL.EMAIL_RE.match(v["email"].lower()):
+            return HTMLResponse(wl_form("Bitte gib eine gültige E-Mail-Adresse an.", v), 400)
+        if not v["ok"]:
+            return HTMLResponse(wl_form("Bitte setze das Häkchen unten.", v), 400)
+        tok, _new = WL.add(root, v["email"], v["name"], v["use"])
+        if not tok:
+            return HTMLResponse(wl_form("Die Warteliste ist gerade voll – bitte versuch es später nochmal.", v), 429)
+        e = WL.get(root, tok)
+        if e and not e["confirmed"]:
+            sent = await mail_to(e["email"], "Bitte bestätige deinen Platz auf der YPA-Warteliste", wl_mail_text(
+                e["name"], "schön, dass du YPA ausprobieren möchtest! Bitte bestätige deinen Platz auf der "
+                f"Warteliste mit diesem Link:\n{wl_base()}/warteliste/ok?t={tok}\n\nOhne Bestätigung wird dein "
+                f"Eintrag nach {WL.CONFIRM_DAYS} Tagen automatisch gelöscht.", tok))
+            if not sent:  # kein Postfach verbunden: Eintrag bleibt, der Admin sieht ihn als unbestätigt
+                return HTMLResponse(legal._page("Du stehst auf der Liste!", "<p>Danke! Wir schreiben dir, "
+                                                "sobald dein Platz frei ist.</p>"))
+        return HTMLResponse(done)
+
+    @app.get("/warteliste/ok", response_class=HTMLResponse, include_in_schema=False)
+    async def waitlist_confirm(t: str = ""):
+        before = WL.get(root, t)
+        e = WL.confirm(root, t)
+        if not e:
+            return HTMLResponse(legal._page("Link ungültig", "<p>Dieser Link ist ungültig oder du wurdest "
+                                            'schon ausgetragen. <a href="/warteliste">Neu eintragen</a></p>'), 404)
+        pos = WL.position(root, t)
+        if before and not before["confirmed"]:
+            await mail_to(e["email"], "Du bist auf der YPA-Warteliste!", wl_mail_text(
+                e["name"], f"du bist dabei – auf Platz {pos} der Warteliste. Sobald dein Platz frei ist, "
+                "bekommst du von uns eine E-Mail mit deinem persönlichen Einladungscode.", t))
+        what = (f"<p>Du bist auf <b>Platz {pos}</b>. Sobald dein Platz frei ist, bekommst du eine E-Mail mit "
+                "deinem Einladungscode.</p>") if pos else "<p>Du hast deine Einladung schon bekommen – schau in dein Postfach.</p>"
+        return HTMLResponse(legal._page("Du bist dabei!", what))
+
+    @app.get("/warteliste/austragen", response_class=HTMLResponse, include_in_schema=False)
+    async def waitlist_leave_page(t: str = ""):
+        if not WL.get(root, t):
+            return HTMLResponse(legal._page("Ausgetragen", "<p>Du stehst nicht (mehr) auf der Warteliste.</p>"))
+        return HTMLResponse(legal._page("Von der Warteliste austragen", f"""<p>Möchtest du dich wirklich austragen?
+Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/warteliste/austragen">
+<input type="hidden" name="t" value="{_html.escape(t)}"><p><button type="submit" style="{btn};background:#ff3b30">Austragen</button></p></form>"""))
+
+    @app.post("/warteliste/austragen", response_class=HTMLResponse, include_in_schema=False)
+    async def waitlist_leave(request: Request):
+        f = await request.form()
+        WL.remove(root, str(f.get("t") or ""))
+        return HTMLResponse(legal._page("Ausgetragen", "<p>Du wurdest ausgetragen und deine E-Mail-Adresse "
+                                        "gelöscht.</p>"))
+
+    @app.get("/app/api/admin/waitlist")
+    async def admin_waitlist(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        return {**WL.admin_view(root), "mail_ok": bool(root.gmail.configured), "link": f"{wl_base()}/warteliste",
+                "days": INVITE_DAYS}
+
+    @app.post("/app/api/admin/waitlist/invite")
+    async def admin_waitlist_invite(request: Request):
+        """Lädt Einträge ein: ids = bestimmte, sonst die nächsten n Bestätigten. Schickt je einen Einladungscode."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        data = await request.json()
+        ids = [str(i) for i in (data.get("ids") or [])] or WL.next_up(root, min(int(data.get("next") or 0), 50))
+        sent, manual = 0, []
+        for tok in ids:
+            e = WL.get(root, tok)
+            if not e or e["invited"]:
+                continue
+            code = create_invite(root, f"Warteliste: {e['name'] or e['email']}")
+            ok = await mail_to(e["email"], "Dein Platz bei YPA ist frei!", wl_mail_text(
+                e["name"], f"gute Nachrichten: Dein Platz bei YPA ist frei!\n\nDein Einladungscode: {code}\n"
+                f"(gilt {INVITE_DAYS} Tage, nur für ein Konto)\n\nHier installierst du YPA und meldest dich an:\n"
+                f"{links(code)['user']}", tok))
+            WL.mark_invited(root, tok)
+            if ok:
+                sent += 1
+            else:
+                manual.append({"email": e["email"], "code": code, "link": links(code)["user"]})
+        return {"ok": True, "sent": sent, "manual": manual, **WL.admin_view(root)}
+
+    @app.post("/app/api/admin/waitlist/remove")
+    async def admin_waitlist_remove(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        WL.remove(root, str((await request.json()).get("id") or ""))
+        return {"ok": True, **WL.admin_view(root)}
 
     # ---- öffentliche Kündigungsseite (ohne Anmeldung, § 312k BGB) ----
     cancel_hits: dict[str, list[float]] = {}

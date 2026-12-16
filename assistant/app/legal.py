@@ -186,7 +186,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-09"
+PRIVACY_VERSION = "2026-12-16"
 MIN_AGE, PARENT_AGE, ADULT_AGE = 13, 16, 18
 INACTIVE_MONTHS = 12
 
@@ -218,6 +218,13 @@ die angemeldeten Geräte (Gerätetyp, zuletzt aktiv) und die gewählte Nutzungsa
 deines Kontos (Art. 6 Abs. 1 lit. b DSGVO). Das Geburtsdatum brauchen wir, um das Mindestalter, die
 Zustimmung der Eltern und die Volljährigkeit für kostenpflichtige Abos zu prüfen (Art. 6 Abs. 1 lit. c und
 lit. b DSGVO). Neue Konten bestätigt der Betreiber oder sie werden per Einladungscode freigeschaltet.</p>
+
+<h3>Warteliste</h3>
+<p>Auf der Warteliste speichern wir deine E-Mail-Adresse, freiwillig deinen Vornamen und wofür du YPA nutzen
+möchtest, sowie den Zeitpunkt der Eintragung und Bestätigung. Wir nutzen das nur, um dir die Bestätigung und
+später deinen Einladungscode zu schicken (Art. 6 Abs. 1 lit. a DSGVO, Einwilligung). Unbestätigte Einträge löschen
+wir nach 30 Tagen, eingeladene 30 Tage nach der Einladung. Austragen kannst du dich jederzeit über den Link in
+jeder E-Mail.</p>
 
 <h2>5. Inhalte im Assistenten</h2>
 <p>Chats, To-dos, Erinnerungen, Notizen, Listen, hochgeladene Dateien und das, was sich der Assistent über

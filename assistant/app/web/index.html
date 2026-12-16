@@ -3007,6 +3007,35 @@ window.donFromPage = async () => {
   for (let i = 0; i < 30 && !$("#xdon-in"); i++) await new Promise(r => setTimeout(r, 100));
   scrollTo({top: 0, behavior: "smooth"}); donAsk();
 };
+window.adminWaitlist = async () => {
+  let d; try { d = await api("/app/api/admin/waitlist"); } catch(e){ toast(e.message); return; }
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  window._wl = d;
+  const day = (x) => esc(dateDE(x, {day:"numeric", month:"short"}));
+  const pill = (it) => it.invited ? `<span class="pill">eingeladen</span>` : it.confirmed ? `<span class="pill todo">Platz ${it.pos}</span>` : `<span class="pill" style="opacity:.7">unbestätigt</span>`;
+  sheet("Warteliste", `<div class="card" style="text-align:center"><div style="font-size:30px;font-weight:700">${d.waiting}</div><div class="small muted">warten auf einen Platz · ${d.unconfirmed} unbestätigt · ${d.invited} eingeladen</div></div>
+    <div class="sec">Link zum Eintragen</div><div class="group"><button type="button" class="cell ic" onclick="wlCopy()"><span class="badge b-blue">🔗</span><div class="grow small" style="word-break:break-all">${esc(d.link)}</div><span class="val">Kopieren</span></button></div>
+    <p class="foot">Diesen Link in die Bio setzen. Interessierte tragen sich ohne Konto ein und bestätigen per E-Mail.</p>
+    ${d.mail_ok ? "" : `<p class="foot" style="color:var(--bad)">Kein Postfach verbunden – Bestätigungen und Einladungen können nicht per E-Mail verschickt werden. Einladungscodes zeigt YPA dir dann hier zum Weitergeben.</p>`}
+    ${d.waiting ? `<div class="sec">Plätze freigeben</div><div class="group">${[1,5,10].filter(n => n <= Math.max(1, d.waiting)).map(n => `<button type="button" class="cell ic" onclick="wlInvite({next:${n}})"><span class="badge b-green">✉️</span><div class="grow">${n === 1 ? "Nächste Person" : `Nächste ${n} Personen`} einladen</div><span class="chev">›</span></button>`).join("")}</div>
+    <p class="foot">Jede Person bekommt einen eigenen Einladungscode (gilt ${d.days} Tage) per E-Mail. Wer zuerst bestätigt hat, ist zuerst dran.</p>` : ""}
+    <div class="sec">Einträge</div><div class="group">${d.items.length ? d.items.map((it, i) => `<div class="cell" style="display:block"><div class="row between"><b>${esc(it.name || it.email)}</b>${pill(it)}</div>
+      <div class="small muted">${it.name ? esc(it.email) + " · " : ""}${it.use ? esc(it.use) + " · " : ""}seit ${day(it.at)}${it.invited ? " · eingeladen " + day(it.invited) : ""}</div>
+      <div class="row" style="gap:8px;margin-top:8px">${it.invited ? "" : `<button type="button" class="btn sec small" onclick="wlInvite({ids:[window._wl.items[${i}].id]})">Einladen</button>`}<button type="button" class="btn sec small" onclick="wlRemove(${i})">Entfernen</button></div></div>`).join("") : `<div class="cell muted">Noch niemand auf der Warteliste.</div>`}</div>`, async () => {}, "Fertig");
+};
+window.wlCopy = async () => { try { await navigator.clipboard.writeText(window._wl.link); toast("Link kopiert ✓"); } catch(_){ prompt("Link kopieren:", window._wl.link); } };
+window.wlInvite = async (body) => {
+  if (!confirm("Einladung jetzt verschicken?")) return;
+  let r; try { r = await post("/app/api/admin/waitlist/invite", body); } catch(e){ toast(e.message); return; }
+  if (r.manual && r.manual.length) alert("Diese Einladungen bitte selbst weitergeben (kein Postfach verbunden):\n\n" + r.manual.map(m => `${m.email}: ${m.code}\n${m.link}`).join("\n\n"));
+  else toast(r.sent ? `${r.sent} ${r.sent === 1 ? "Einladung" : "Einladungen"} verschickt ✓` : "Niemand zum Einladen");
+  adminWaitlist();
+};
+window.wlRemove = async (i) => { const it = window._wl.items[i];
+  if (!confirm(`${it.email} von der Warteliste entfernen?`)) return;
+  try { await post("/app/api/admin/waitlist/remove", {id: it.id}); toast("Entfernt ✓"); } catch(e){ toast(e.message); return; }
+  adminWaitlist();
+};
 window.adminDonate = async () => {
   const a = await api("/app/api/admin/donate"), C = a.config;
   const rows = a.items.map(x => `<div class="cell ic"><span class="badge b-${x.status === "ok" ? "teal" : x.status === "offen" ? "blue" : "gray"}">${x.public ? "💙" : "🔒"}</span>
@@ -3463,7 +3492,8 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminGemini()"><span class="badge b-indigo spark">✨</span><div class="grow">Gemini-Tarif<div class="small muted">${pay.gemini.mode === "kostenpflichtig" ? "Kostenpflichtig – höhere Limits, Abrechnung über Google" : "Kostenlos – Umschalten nach Hinterlegen der Karte bei Google"}</div></div><span class="val">${pay.gemini.mode === "kostenpflichtig" ? "Bezahlt" : "Gratis"}</span><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLinks()"><span class="badge b-indigo">🔗</span><div class="grow">Neue Verknüpfungen<div class="small muted">Wünsche von Nutzern – pro Modul freigeben</div></div>${a.links_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.links_new} neu</span>`:""}<span class="chev">›</span></button>
-    <button class="cell ic" onclick="adminDonate()"><span class="badge b-blue">💙</span><div class="grow">Unterstützung<div class="small muted">Kasten auf „Heute“, Ziel und Unterstützer</div></div>${a.donate_open?`<span class="pill" style="background:var(--bad);color:#fff">${a.donate_open} offen</span>`:""}<span class="chev">›</span></button></div>`;
+    <button class="cell ic" onclick="adminDonate()"><span class="badge b-blue">💙</span><div class="grow">Unterstützung<div class="small muted">Kasten auf „Heute“, Ziel und Unterstützer</div></div>${a.donate_open?`<span class="pill" style="background:var(--bad);color:#fff">${a.donate_open} offen</span>`:""}<span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminWaitlist()"><span class="badge b-indigo">⏳</span><div class="grow">Warteliste<div class="small muted">Eintragen ohne Konto (Link für die Bio) – Plätze freigeben</div></div>${a.waitlist?`<span class="pill">${a.waitlist} warten</span>`:""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Fehler & Limits</div><div class="group">
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>

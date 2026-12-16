@@ -15,6 +15,7 @@ Nur bei Bedarf die passende Datei öffnen.
 - `app/tenants.py`, `app/db.py`, `app/config.py` – Konten, Datentresor, Einstellungen.
 - `app/jobs.py` – geplante Aufgaben (Erinnerungen, Berichte).
 - `app/premium.py`, `app/pro.py`, `app/paypal.py`, `app/legal.py`, `app/donate.py` – Abo, Zahlung, Rechtstexte, Unterstützung.
+- `app/waitlist.py` – Warteliste (öffentliche Seite `/warteliste`, Admin-Ansicht).
 - `app/lists.py`, `app/rezepte.py`, `app/kitchen.py` – geteilte Listen, Rezepte.
 - `app/monthly.py`, `app/planner.py`, `app/reminders.py`, `app/routines.py` – Monatsbericht, Tagesplan, Erinnerungen.
 - `app/school.py`, `app/homework.py`, `app/alarm.py`, `app/screentime.py`, `app/lights.py` – Schule, Wecker, Bildschirmzeit, Licht.

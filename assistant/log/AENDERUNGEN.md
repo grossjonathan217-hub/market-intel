@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.22** (`app/web/sw.js`). Tests: 273 grün (`python -m pytest -q`).
+- App-Version: **v1.23** (`app/web/sw.js`). Tests: 275 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.23 Warteliste
+- Öffentliche Seite `/warteliste` (ohne Konto): Vorname, E-Mail, Nutzung; Bestätigung per E-Mail (Double-Opt-in), Austragen-Link in jeder Mail.
+- Admin → Posteingang → „Warteliste“: Link kopieren, nächste 1/5/10 einladen (eigener Einladungscode per Mail), Einträge entfernen.
+- Ohne verbundenes Postfach zeigt der Admin die Codes zum Weitergeben an.
+- Unbestätigte und eingeladene Einträge werden nach 30 Tagen gelöscht; Datenschutz ergänzt (Stand 16.12.).
+- Code: `app/waitlist.py`, Routen in `app/webapp.py` (`mail_to`), Tests `tests/test_waitlist.py`.
 
 ### 16.12.2026 – keine App-Änderung
 - Logdatei und Verzeichnis angelegt; Hinweis in `CLAUDE.md`.
@@ -32,4 +39,5 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Automatische E-Mails (Stand heute)
 Laufen über das im Admin verbundene Gmail-Postfach (`mail_user` in `app/webapp.py`):
-Passwort-vergessen-Code, Abo-Bestätigung mit Abo-ID, Abo-ID erneut senden, Kündigungs-Bestätigung.
+Passwort-vergessen-Code, Abo-Bestätigung mit Abo-ID, Abo-ID erneut senden, Kündigungs-Bestätigung,
+Warteliste: Bitte bestätigen, Du bist dabei, Dein Platz ist frei.
