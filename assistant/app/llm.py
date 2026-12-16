@@ -493,8 +493,38 @@ class Gemini:
         except Exception:  # noqa: BLE001
             log.debug("Kostenzählung übersprungen", exc_info=True)
 
+    @property
+    def ready(self) -> bool:
+        """Ist überhaupt eine KI eingerichtet (OpenAI eingeschaltet oder ein Gemini-Schlüssel)?"""
+        from . import openai_ai
+        return openai_ai.on() or bool(self.api_key)
+
+    async def _send_openai(self, oai_key: str, model: str, body: dict) -> httpx.Response:
+        """OpenAI eingeschaltet: Anfrage übersetzen; Google bekommt dann nichts mehr."""
+        from . import openai_ai
+        effort = "medium" if model == self.pro_model and model != self.model else "low"
+        r = None
+        for delay in (*RETRY_DELAYS, None):
+            try:
+                status, data = await openai_ai.generate(self.client, oai_key, body, effort)
+            except httpx.TransportError:
+                if delay is None:
+                    raise
+                await self._sleep(delay)
+                continue
+            r = httpx.Response(status, json=data)
+            if status not in RETRY_STATUS or delay is None:
+                self._track(openai_ai.CHAT_MODEL, r)
+                return r
+            log.warning("OpenAI antwortet %s – neuer Versuch in %ss", status, delay)
+            await self._sleep(delay)
+        return r
+
     async def _send(self, model: str, body: dict) -> httpx.Response:
         """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
+        from . import openai_ai
+        if oai_key := openai_ai.key():
+            return await self._send_openai(oai_key, model, body)
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
@@ -513,9 +543,19 @@ class Gemini:
 
     async def _post(self, body: dict, attr: str = "model") -> dict:
         """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird."""
+        from . import openai_ai
+        oai = openai_ai.on()
         model = getattr(self, attr)
         r = await self._send(model, body)
-        if r.status_code == 404:
+        if oai and r.status_code >= 400:
+            if r.status_code in RETRY_STATUS or r.status_code == 429:
+                from . import load
+                load.mark_ai_busy()
+            msg = (r.json().get("error") or {}).get("message") or f"OpenAI-Fehler {r.status_code}"
+            if r.status_code in RETRY_STATUS:
+                raise GeminiBusy(msg)
+            raise RuntimeError(msg)
+        if r.status_code == 404 and not oai:
             # Google schaltet alte Modelle ab und nennt in der Meldung den Nachfolger -> automatisch wechseln
             try:
                 msg = r.json().get("error", {}).get("message", "")
@@ -526,7 +566,7 @@ class Gemini:
                 log.warning("Gemini-Modell %s abgeschaltet – wechsle zu %s", model, m.group(1))
                 setattr(self, attr, m.group(1))
                 r = await self._send(m.group(1), body)
-        if (r.status_code in RETRY_STATUS or r.status_code == 429) and attr == "model":
+        if (r.status_code in RETRY_STATUS or r.status_code == 429) and attr == "model" and not oai:
             for fb in self.fallbacks:  # anderes Modell = andere Auslastung und eigenes Kontingent
                 if fb == model:
                     continue
@@ -554,6 +594,11 @@ class Gemini:
         return r.json()
 
     async def ping(self) -> str:
+        from . import openai_ai
+        if k := openai_ai.key():
+            if not await openai_ai.verify(k, self.client):
+                raise RuntimeError("OpenAI antwortet nicht")
+            return openai_ai.CHAT_MODEL
         r = await self.client.get(f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}",
                                   headers={"x-goog-api-key": self.api_key})
         if r.status_code >= 400:
@@ -586,7 +631,7 @@ class Gemini:
     async def search(self, query: str) -> dict:
         """Websuche: zuerst Google (Gemini-Grounding); ist dessen Gratis-Limit voll oder gibt es einen Fehler,
         automatisch Wikipedia + Google News (ohne Limit). Gleiche Fragen werden 30 Min zwischengespeichert."""
-        if not self.api_key:
+        if not self.ready:
             raise RuntimeError("Gemini ist noch nicht eingerichtet")
         cache = getattr(self, "_search_cache", {})
         self._search_cache = cache
@@ -615,6 +660,9 @@ class Gemini:
                 "quelle": "Wikipedia/Google News (Google-Suche war gerade nicht verfügbar)"}
 
     async def _google_search(self, query: str) -> dict:
+        from . import openai_ai
+        if openai_ai.on():
+            raise openai_ai.Unsupported("Google-Suche nur mit Gemini")
         data = await self._post({
             "contents": [{"role": "user", "parts": [{"text": (
                 "Recherchiere im Internet und antworte sachlich auf Deutsch. Nenne nur, was die Quellen belegen; "
@@ -632,6 +680,10 @@ class Gemini:
 
     async def transcribe(self, audio: bytes, mime: str = "audio/ogg") -> str:
         """Schreibt eine Sprachnachricht wortgetreu ab."""
+        from . import openai_ai
+        if k := openai_ai.key():
+            text = await openai_ai.transcribe(self.client, k, audio, mime)
+            return "" if text in ("", "(unverständlich)") else text
         if not self.api_key:
             raise RuntimeError("Gemini ist noch nicht eingerichtet")
         data = await self._post({
@@ -647,6 +699,9 @@ class Gemini:
 
     async def speak(self, text: str, voice: str = "Kore") -> bytes:
         """Text -> Sprache. Liefert rohes PCM (24 kHz, 16 Bit, mono)."""
+        from . import openai_ai
+        if k := openai_ai.key():
+            return await openai_ai.speak(self.client, k, text, voice)
         data = await self._post({
             "contents": [{"role": "user", "parts": [{"text": "Sprich natürlich, freundlich und locker auf Deutsch:\n"
                                                              + text}]}],
@@ -662,10 +717,14 @@ class Gemini:
     async def chat(self, history: list[dict], message: str, now: datetime,
                    attachments: list[dict] | None = None) -> str:
         """attachments: [{'mime': 'image/jpeg', 'data': bytes}] – Fotos/PDFs zur aktuellen Nachricht."""
-        if not self.api_key:
+        if not self.ready:
             return "⚠️ Gemini ist noch nicht eingerichtet (GEMINI_API_KEY fehlt)."
         svc = self.tools.svc
         store = svc.store
+        from . import openai_ai
+        if (k := openai_ai.key()) and getattr(svc, "guest", False) and await openai_ai.self_harm(self.client, k, message):
+            log.info("Sicherheitsprüfung: Hilfe-Hinweis statt KI-Antwort")
+            return openai_ai.HELP_TEXT
         from . import agent, coach, toolsel
         from .improve import active_rules
         extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
@@ -686,7 +745,8 @@ class Gemini:
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")
         text = None
-        if choice == "claude" and not light and getattr(svc.settings, "anthropic_api_key", ""):
+        from . import openai_ai
+        if choice == "claude" and not light and not openai_ai.on() and getattr(svc.settings, "anthropic_api_key", ""):
             try:
                 from .claude import Claude
                 if getattr(self, "_claude", None) is None:
@@ -795,6 +855,9 @@ class Gemini:
 
     async def run_code(self, task: str) -> dict:
         """Echte Python-Ausführung bei Google (Code-Execution). Liefert Text, Ergebnisse und Bilder."""
+        from . import openai_ai
+        if openai_ai.on():
+            raise openai_ai.Unsupported("Code ausführen gibt es mit OpenAI in YPA noch nicht.")
         data = await self._post({"contents": [{"role": "user", "parts": [{"text": task}]}],
                                  "tools": [{"code_execution": {}}], "generationConfig": {"temperature": 0.2}})
         parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts", [])
@@ -814,6 +877,9 @@ class Gemini:
 
     async def make_image(self, prompt: str) -> tuple[bytes | None, str]:
         """Bild erzeugen (Gemini-Bildmodell). Gibt (Bild, Text) zurück."""
+        from . import openai_ai
+        if openai_ai.on():
+            raise openai_ai.Unsupported("Bilder erzeugen gibt es mit OpenAI in YPA noch nicht.")
         data = await self._post({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                                  "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}, attr="image_model")
         img, text = None, ""
@@ -846,7 +912,7 @@ class Gemini:
 
     async def json_task(self, instruction: str, material: str, strong: bool = False) -> str:
         """Auftrag, dessen Antwort reines JSON sein soll. strong: zuerst das große Modell versuchen."""
-        if not self.api_key:
+        if not self.ready:
             return "[]"
         body = {
             "contents": [{"role": "user", "parts": [{"text": f"{instruction}\n\n{material}"}]}],
@@ -862,7 +928,7 @@ class Gemini:
 
     async def summarize(self, instruction: str, material: str, now: datetime) -> str:
         """Einfacher Text-Auftrag ohne Funktionen (z. B. Nachrichten für GW zusammenfassen)."""
-        if not self.api_key:
+        if not self.ready:
             return material[:1500]
         store = self.tools.svc.store
         data = await self._generate([{"role": "user", "parts": [{"text": f"{instruction}\n\n{material}"}]}],

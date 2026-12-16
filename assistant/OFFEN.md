@@ -8,6 +8,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Auftragsverarbeitungsverträge (AVV) abschließen bzw. prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace) – und beim neuen KI-Anbieter.
 - [ ] AGB (mit Familien-Abo), Datenschutz und Widerruf vor dem echten Verkauf von Anwalt oder Abmahnschutz-Dienst prüfen lassen.
 
+## OpenAI-Umstieg (v1.39)
+- [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.
+- [ ] Im Admin → „KI-Anbieter: OpenAI“ Schlüssel eintragen (vorher im Profil ein Admin-Passwort festlegen), einschalten, einmal chatten, Foto und Sprachnachricht testen.
+- [ ] Alter entscheiden: OpenAI verlangt für Nutzer unter dem digitalen Einwilligungsalter (DE: 16) „Zero Data Retention“ (nur auf Antrag). → YPA ab 16 machen oder ZDR bei OpenAI beantragen.
+- [ ] Später: Bilder erzeugen, Code ausführen, Live-Gespräch mit OpenAI nachbauen (aktuell gesperrt, wenn OpenAI an ist).
+
 ## ⚠️ ZUERST
 - [ ] ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
 

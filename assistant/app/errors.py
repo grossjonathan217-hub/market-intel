@@ -42,6 +42,7 @@ def scrub(text: str) -> str:
     """Geheimes und Persönliches unkenntlich machen."""
     text = re.sub(r"(?i)(token|key|secret|password|passwort|pw|auth|cookie)([=:\"' ]+)[^\s&\"',]+", r"\1\2***", text)
     text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "<email>", text)
+    text = re.sub(r"sk-[A-Za-z0-9_\-]{8,}", "<geheim>", text)                  # OpenAI-Schlüssel
     text = re.sub(r"\b\d{6,}:[\w-]{20,}\b", "<bot-token>", text)          # Telegram-Bot-Token
     text = re.sub(r"\b[A-Za-z0-9_-]{32,}\b", "<geheim>", text)            # lange Schlüssel
     text = re.sub(r"\+?\d[\d ]{8,}\d", "<nummer>", text)

@@ -20,6 +20,19 @@ CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;marg
        "a{color:#0a84ff}input,textarea,button{box-sizing:border-box;max-width:100%;border-radius:10px;border:1px solid #8e8e93}")
 
 
+def ai_openai() -> bool:
+    """Läuft die KI gerade über OpenAI? Dann nennen alle Texte OpenAI statt Google."""
+    try:
+        from . import openai_ai
+        return openai_ai.on()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def ai_name() -> str:
+    return "OpenAI GPT-5 mini" if ai_openai() else "Google Gemini"
+
+
 def provider(root) -> dict:
     p = root.store.get(KEY) or {}
     return {"name": p.get("name", ""), "address": p.get("address", ""), "email": p.get("email", ""),
@@ -58,7 +71,7 @@ def impressum(root) -> str:
     return _page("Impressum", "<h2>Angaben gemäß § 5 DDG</h2>" + _who(root) +
                  "<h2>Verantwortlich für den Inhalt</h2><p>Die oben genannte Person.</p>"
                  "<h2>Hinweis zur KI</h2><p>YPA ist ein KI-Assistent: Antworten im Chat werden von künstlicher "
-                 "Intelligenz (Google Gemini) automatisch erzeugt und können Fehler enthalten.</p>"
+                 "Intelligenz (" + ai_name() + ") automatisch erzeugt und können Fehler enthalten.</p>"
                  "<h2>Verbraucherstreitbeilegung</h2><p>Wir sind nicht bereit und nicht verpflichtet, an "
                  "Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>")
 
@@ -77,7 +90,7 @@ Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 Nachrichtenlimit auf. Pro erweitert das beim Konto gewählte kostenlose Modul (Schüler, Berufstätig oder Privat):
 kein tägliches Nachrichtenlimit, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
 Vorrang im Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
-des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz (Google Gemini). Antworten können
+des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz ({ai_name()}). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Für Mängel gelten die gesetzlichen Rechte für digitale Produkte (§§ 327 ff. BGB); der Anbieter stellt die dafür
 nötigen Aktualisierungen bereit.
@@ -225,6 +238,41 @@ RECIPIENTS = [
                                                "E-Mail-Postfach."),
 ]
 
+OPENAI_RECIPIENT = ("✨", "OpenAI (KI, GPT-5 mini)", "Bekommt deine Nachrichten, den Gesprächsverlauf, Gemerktes und "
+                    "angehängte Dateien (auch Sprachaufnahmen), um zu antworten. Kein Training mit deinen Daten; "
+                    "Übermittlung auch in die USA (EU-Standardvertragsklauseln).")
+
+
+def recipients() -> list[tuple[str, str, str]]:
+    if not ai_openai():
+        return RECIPIENTS
+    return [OPENAI_RECIPIENT if r[1].startswith("Google Gemini") else r for r in RECIPIENTS]
+
+
+def ack_version() -> str:
+    """Wechselt der KI-Anbieter, bestätigen alle Nutzer die Datenweitergabe neu."""
+    return DATA_ACK_VERSION + ("-openai" if ai_openai() else "")
+
+
+def _ai_section() -> str:
+    if ai_openai():
+        return """<h2>6. Künstliche Intelligenz (OpenAI)</h2>
+<p>Um deine Nachrichten zu beantworten, werden der Nachrichtentext, der bisherige Gesprächsverlauf, gemerkte
+Fakten und von dir angehängte Dateien (auch Sprachaufnahmen) an OpenAI übermittelt (OpenAI API, Modell GPT-5 mini;
+OpenAI Ireland Ltd. bzw. OpenAI, L.L.C., USA) – als Auftragsverarbeiter nach Art. 28 DSGVO. OpenAI verwendet Daten
+aus der API nicht zum Training seiner Modelle und speichert sie höchstens bis zu 30 Tage zur Erkennung von
+Missbrauch. Die Übermittlung in die USA stützt sich auf EU-Standardvertragsklauseln. Rechtsgrundlage: Art. 6
+Abs. 1 lit. b DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es findet keine
+automatisierte Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>"""
+    return """<h2>6. Künstliche Intelligenz (Google Gemini)</h2>
+<p>Um deine Nachrichten zu beantworten, werden der Nachrichtentext, der bisherige Gesprächsverlauf, gemerkte
+Fakten und von dir angehängte Dateien an Google übermittelt (Google Gemini API; Google Ireland Ltd. bzw.
+Google LLC, USA). Die Übermittlung in die USA stützt sich auf den Angemessenheitsbeschluss der EU-Kommission
+(EU-US Data Privacy Framework), unter dem Google zertifiziert ist. Rechtsgrundlage: Art. 6 Abs. 1 lit. b
+DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es findet keine automatisierte
+Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>"""
+
+
 MIN_AGE, PARENT_AGE, ADULT_AGE = 13, 16, 18
 INACTIVE_MONTHS = 12
 
@@ -241,7 +289,7 @@ Datenschutz genügt eine E-Mail an die oben genannte Adresse.</p>
 <li>Der Betreiber liest keine Chats, To-dos oder Notizen; in der Verwaltung sieht er nur Name, E-Mail,
 Registrierungs- und Nutzungsdatum, gewählte Nutzungsart und den Premium-Status.</li>
 <li>Keine Werbung, kein Tracking, keine Analyse-Tools, kein Verkauf von Daten.</li>
-<li>Deine Nachrichten werden zur Beantwortung an eine KI (Google Gemini) geschickt.</li></ul>
+<li>Deine Nachrichten werden zur Beantwortung an eine KI ({ai_name()}) geschickt.</li></ul>
 
 <h2>3. Server (Hosting)</h2>
 <p>Die App läuft auf einem Server von Oracle (Oracle Cloud Infrastructure) im Rechenzentrum
@@ -277,13 +325,7 @@ Daten gehen, und speichern deine Bestätigung mit Zeitpunkt und Version.</p>
 dich merkt, liegen in deinem Datentresor auf dem Server (Art. 6 Abs. 1 lit. b DSGVO). Bitte gib keine
 besonders sensiblen Daten (z. B. Gesundheitsdaten) ein, wenn das nicht nötig ist.</p>
 
-<h2>6. Künstliche Intelligenz (Google Gemini)</h2>
-<p>Um deine Nachrichten zu beantworten, werden der Nachrichtentext, der bisherige Gesprächsverlauf, gemerkte
-Fakten und von dir angehängte Dateien an Google übermittelt (Google Gemini API; Google Ireland Ltd. bzw.
-Google LLC, USA). Die Übermittlung in die USA stützt sich auf den Angemessenheitsbeschluss der EU-Kommission
-(EU-US Data Privacy Framework), unter dem Google zertifiziert ist. Rechtsgrundlage: Art. 6 Abs. 1 lit. b
-DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es findet keine automatisierte
-Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>
+{_ai_section()}
 
 <h2>7. Dienste, die du selbst verbindest</h2>
 <p>Nur wenn du es in der App einschaltest, greift der Assistent auf weitere Dienste zu, z. B. deinen
@@ -308,7 +350,7 @@ IP-Adresse) – zur Vertragserfüllung und um Rechtsansprüche nachweisen zu kö
 f DSGVO). Erst wenn du bezahlst oder ein Zahlungsmittel hinterlegst, lädt die App Bausteine von PayPal; dabei erhält PayPal technisch bedingt deine IP-Adresse und Geräteangaben. Vorher wird nichts von PayPal geladen. Es gilt zusätzlich die Datenschutzerklärung von PayPal.</p>
 
 <h3>Sprache und Stimme</h3>
-<p>Sprichst du mit YPA (Gesprächsmodus oder Sprachnachricht), wird die Aufnahme zur Beantwortung an Google Gemini
+<p>Sprichst du mit YPA (Gesprächsmodus oder Sprachnachricht), wird die Aufnahme zur Beantwortung an {ai_name()}
 geschickt (wie eine angehängte Datei, siehe Nr. 6). Nutzt du das Mikrofon in der Suchleiste, erkennt die
 Spracherkennung deines Browsers bzw. Geräts den Text (z. B. Apple oder Google, je nach Gerät); YPA erhält nur
 den erkannten Text. Mikrofon-Zugriff gibt es nur nach deiner Erlaubnis.</p>

@@ -427,7 +427,8 @@ def migrate_root_secrets(root: Services) -> None:
     """Geheimnisse des Besitzers (PayPal, Gemini-Schlüssel, Postfach) einmalig auf den eigenen Schlüssel umstellen."""
     from . import aikey, paypal
     from .tenants import reseal
-    for key, field in ((paypal.KEY, "secret"), (aikey.KEY, "key"), (ADMIN_MAIL_KEY, "password")):
+    from . import openai_ai
+    for key, field in ((paypal.KEY, "secret"), (aikey.KEY, "key"), (openai_ai.KEY, "key"), (ADMIN_MAIL_KEY, "password")):
         c = root.store.get(key)
         if isinstance(c, dict):
             new = reseal(root.settings.data_dir, c.get(field) or "")
@@ -898,8 +899,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     ensure(root)
     tenants = root.tenants
     _VAPID_DIR = root.settings.data_dir
-    from . import aikey
+    from . import aikey, openai_ai
     aikey._ROOT = root
+    openai_ai._ROOT = root
     migrate_root_secrets(root)
     try:
         n = root.store.sort_old_into_topics()  # einmalig: alte Bot-Nachrichten in Themen-Chats
@@ -2427,18 +2429,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     DATA_ACK_KEY = "data_ack"  # {uid: {"v": Version, "at": Zeitpunkt}}
 
     def data_ack_ok(uid: int) -> bool:
-        return ((root.store.get(DATA_ACK_KEY) or {}).get(str(uid)) or {}).get("v") == legal.DATA_ACK_VERSION
+        return ((root.store.get(DATA_ACK_KEY) or {}).get(str(uid)) or {}).get("v") == legal.ack_version()
 
     def data_ack_set(uid: int) -> None:
         allv = root.store.get(DATA_ACK_KEY) or {}
-        allv[str(uid)] = {"v": legal.DATA_ACK_VERSION, "at": root.now().isoformat()}
+        allv[str(uid)] = {"v": legal.ack_version(), "at": root.now().isoformat()}
         root.store.set(DATA_ACK_KEY, allv)
 
     @app.get("/app/api/data_ack")
     async def data_ack_get(request: Request):
         uid, _, _ = ctx(request)
-        return {"ok": data_ack_ok(uid), "version": legal.DATA_ACK_VERSION,
-                "recipients": [{"icon": i, "name": n, "what": w} for i, n, w in legal.RECIPIENTS]}
+        return {"ok": data_ack_ok(uid), "version": legal.ack_version(),
+                "recipients": [{"icon": i, "name": n, "what": w} for i, n, w in legal.recipients()]}
 
     @app.post("/app/api/data_ack")
     async def data_ack_post(request: Request):
@@ -4553,7 +4555,7 @@ werden.</label></p>
         from .tenants import PREMIUM_KEY
         subs = [e for e in (root.store.get(PREMIUM_KEY) or {}).values() if e.get("sub_id")]
         return {"paypal": paypal.public(root), "provider": legal.provider(root), "legal_ok": legal.complete(root),
-                "gemini": aikey.status(root),
+                "gemini": aikey.status(root), "openai": openai_ai.status(root),
                 "subs": {"active": sum(1 for e in subs if not e.get("cancelled") and e.get("sub_status") in
                                        paypal.ACTIVE), "total": len(subs)}}
 
@@ -4584,6 +4586,51 @@ werden.</label></p>
             raise HTTPException(400, "Bitte vollständigen Namen, ladungsfähige Anschrift und E-Mail eintragen.")
         root.store.set(legal.KEY, p)
         return {"ok": True, "provider": legal.provider(root), "legal_ok": legal.complete(root)}
+
+    oai_fails: list[float] = []
+
+    @app.post("/app/api/admin/openai")
+    async def admin_openai(request: Request):
+        """OpenAI-Schlüssel eintragen/umschalten/entfernen – nur Besitzer, nur mit Passwort, jede Änderung per Telegram."""
+        uid, svc, _ = ctx(request)
+        owner_only(svc)
+        now_ts = root.now().timestamp()
+        oai_fails[:] = [t for t in oai_fails if now_ts - t < 3600]
+        if len(oai_fails) >= 5:
+            raise HTTPException(429, "Zu viele falsche Versuche – bitte in einer Stunde erneut.")
+        d = await request.json()
+        row = user_row(uid)
+        if not (row and row["pw_hash"]):
+            raise HTTPException(400, "Lege zuerst im Profil ein Passwort für dein Admin-Konto fest – damit wird der Schlüssel geschützt.")
+        if not check_pw(str(d.get("password") or ""), row["pw_hash"]):
+            oai_fails.append(now_ts)
+            raise HTTPException(400, "Passwort falsch.")
+        action = str(d.get("action") or "")
+        inner = getattr(root.wa, "_inner", root.wa)
+        if action == "remove":
+            st = openai_ai.remove(root)
+            asyncio.create_task(inner.send("🔑 *OpenAI-Schlüssel wurde entfernt.* YPA nutzt wieder Gemini. "
+                                           "Warst du das nicht? Sofort Passwort ändern und den Schlüssel bei OpenAI löschen."))
+            return {"ok": True, "openai": st}
+        k = str(d.get("key") or "").strip()
+        if k:
+            if not openai_ai.valid_format(k):
+                raise HTTPException(400, "Das sieht nicht wie ein OpenAI-API-Schlüssel aus (beginnt mit „sk-“).")
+            try:
+                ok = await openai_ai.verify(k)
+            except httpx.HTTPError:
+                raise HTTPException(502, "OpenAI ist gerade nicht erreichbar – bitte später erneut.") from None
+            if not ok:
+                raise HTTPException(400, "OpenAI lehnt diesen Schlüssel ab oder er darf GPT-5 mini nicht nutzen.")
+        try:
+            st = openai_ai.save(root, k=k or None, on_=d["on"] if isinstance(d.get("on"), bool) else None)
+        except ValueError as ex:
+            raise HTTPException(400, str(ex)) from None
+        asyncio.create_task(inner.send(
+            "🔑 *OpenAI-Einstellung geändert:* " + ("neuer Schlüssel (…" + st["last4"] + "), " if k else "")
+            + ("OpenAI ist AN" if st["on"] else "OpenAI ist AUS (Gemini)")
+            + ". Warst du das nicht? Sofort Passwort ändern und den Schlüssel bei OpenAI löschen."))
+        return {"ok": True, "openai": st}
 
     @app.post("/app/api/admin/gemini")
     async def admin_gemini(request: Request):

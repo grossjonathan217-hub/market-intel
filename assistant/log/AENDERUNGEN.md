@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.38** (`app/web/sw.js`). Tests: 278 grün (`python -m pytest -q`).
+- App-Version: **v1.39** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.39 OpenAI GPT-5 mini als KI-Anbieter
+- Neues Modul `app/openai_ai.py`: übersetzt alle internen Gemini-Anfragen nach OpenAI (Chat, Werkzeuge, Fotos, PDFs, JSON) und zurück; Sprachnachrichten über gpt-4o-mini-transcribe, Vorlesen über gpt-4o-mini-tts.
+- Admin → „KI-Anbieter: OpenAI“: Schlüssel nur mit Admin-Passwort, geprüft, verschlüsselt, nie angezeigt (nur letzte 4 Zeichen), Telegram-Meldung bei jeder Änderung, 5 Fehlversuche → 1 h Pause.
+- Ist OpenAI an, geht nichts mehr an Google (Google-Suche → freie Suche, Bilder/Code/Live gesperrt).
+- Datenschutz, AGB, Impressum und „Wohin deine Daten gehen“ nennen automatisch OpenAI; alle Nutzer bestätigen neu.
+- Sicherheitsprüfung (OpenAI Moderation, kostenlos): bei Selbstgefährdung Hilfe-Nummern statt KI-Antwort.
 
 ### 16.12.2026 – v1.38 Rechtsprüfung
 - Neue Seite `/widerrufen` („Vertrag widerrufen“, Pflicht seit 19.06.2026): zwei Schritte, Eingangsbestätigung per E-Mail, Hinweis an Admin; Links in Rechtliches, Abo-Fenster, Fußzeilen.

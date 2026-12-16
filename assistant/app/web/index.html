@@ -3548,6 +3548,7 @@ async function renderAdmin(){
   if (pay) h += `<div class="sec">Bezahlung & KI</div><div class="group">
     <button class="cell ic" onclick="adminPayPal()"><span class="badge b-blue">💶</span><div class="grow">PayPal-Konto (Einnahmen)<div class="small muted">${pay.paypal.ready ? `Verbunden · ${pay.paypal.mode === "live" ? "Live" : "Testmodus"} · ${pay.subs.active} aktive Abos` : "Noch nicht verbunden – Kunden können noch nicht bezahlen"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminProvider()"><span class="badge b-gray">📄</span><div class="grow">Anbieter-Angaben<div class="small muted">${pay.legal_ok ? `Impressum, AGB, Widerruf · ${esc(pay.provider.name)}` : "Fehlen noch – ohne sie ist keine Bezahlung möglich"}</div></div><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminOpenAI()"><span class="badge b-green">🔐</span><div class="grow">KI-Anbieter: OpenAI (GPT-5 mini)<div class="small muted">${pay.openai && pay.openai.on ? `Aktiv · Schlüssel …${esc(pay.openai.last4)} · Google bekommt nichts mehr` : pay.openai && pay.openai.has_key ? "Schlüssel hinterlegt – noch aus (Gemini aktiv)" : "Noch nicht eingerichtet – Gemini aktiv"}</div></div><span class="val">${pay.openai && pay.openai.on ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminGemini()"><span class="badge b-indigo spark">✨</span><div class="grow">Gemini-Tarif<div class="small muted">${pay.gemini.mode === "kostenpflichtig" ? "Kostenpflichtig – höhere Limits, Abrechnung über Google" : "Kostenlos – Umschalten nach Hinterlegen der Karte bei Google"}</div></div><span class="val">${pay.gemini.mode === "kostenpflichtig" ? "Bezahlt" : "Gratis"}</span><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLinks()"><span class="badge b-indigo">🔗</span><div class="grow">Neue Verknüpfungen<div class="small muted">Wünsche von Nutzern – pro Modul freigeben</div></div>${a.links_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.links_new} neu</span>`:""}<span class="chev">›</span></button>
@@ -3727,6 +3728,24 @@ window.adminProvider = () => { const p = ((window._pay || {}).provider) || {};
     <p class="foot">Ansehen: <a href="/impressum" target="_blank">Impressum</a> · <a href="/agb" target="_blank">AGB</a> · <a href="/widerruf" target="_blank">Widerruf</a><br>Die Texte sind sorgfältige Vorlagen – vor dem echten Verkauf bitte rechtlich prüfen lassen.</p>`,
     async (bg) => { const f = bg.querySelector("form");
       await post("/app/api/admin/provider", {name: f.name.value, address: f.address.value, email: f.email.value, phone: f.phone.value, small_business: f.kl.checked}); toast("Gespeichert ✓"); renderAdmin(); });
+};
+window.adminOpenAI = () => { const O = ((window._pay || {}).openai) || {};
+  sheet("KI-Anbieter: OpenAI", `<div class="tip"><i data-g="🔐"></i> ${O.on ? `<b>OpenAI ist an.</b> Alle Antworten kommen von GPT-5 mini; an Google geht nichts mehr.` : `<b>OpenAI ist aus.</b> Noch antwortet Gemini.`}${O.has_key ? ` Schlüssel …${esc(O.last4)} (geprüft ${esc((O.checked || "").replace("T", " "))}).` : ""}</div>
+    <ol class="small" style="padding-left:20px;line-height:1.5"><li>Bei OpenAI (platform.openai.com) ein <b>eigenes Projekt „YPA“</b> anlegen, dort ein <b>monatliches Budget-Limit</b> setzen.</li><li>Im Projekt einen API-Schlüssel mit <b>eingeschränkten Rechten</b> erstellen (nur Modelle/Chat und Audio).</li><li>Hier einfügen und mit deinem <b>Admin-Passwort</b> bestätigen. Der Schlüssel wird geprüft, verschlüsselt gespeichert und nie wieder angezeigt.</li></ol>
+    <div class="group"><div class="cell"><input class="field2" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${O.has_key ? "Schlüssel hinterlegt ✓ (neu einfügen zum Ersetzen)" : "sk-… (OpenAI-API-Schlüssel)"}"></div></div>
+    <div class="group"><label class="cell"><input type="radio" name="on" value="1" ${O.on ? "checked" : ""}><span class="grow">OpenAI nutzen (GPT-5 mini)</span></label>
+      <label class="cell"><input type="radio" name="on" value="0" ${O.on ? "" : "checked"}><span class="grow">Aus (Gemini)</span></label></div>
+    <div class="group"><div class="cell"><input class="field2" name="pw" type="password" autocomplete="current-password" placeholder="Dein Admin-Passwort (Pflicht)"></div></div>
+    ${O.has_key ? `<button type="button" class="btn full sec" style="color:var(--bad)" data-rm>Schlüssel entfernen</button>` : ""}
+    <p class="foot">Jede Änderung meldet YPA dir per Telegram. Nach 5 falschen Passwörtern ist eine Stunde Pause.</p>`,
+    async (bg) => { const f = bg.querySelector("form");
+      const r = await post("/app/api/admin/openai", {key: f.key.value.trim(), on: f.on.value === "1", password: f.pw.value});
+      f.key.value = ""; f.pw.value = ""; toast(r.openai.on ? "OpenAI ist an ✓" : "Gespeichert ✓"); renderAdmin(); }, "Speichern");
+  const bg = [...document.querySelectorAll(".sheet-bg")].pop(), rm = bg && bg.querySelector("[data-rm]");
+  if (rm) rm.onclick = async () => { const f = bg.querySelector("form");
+    if (!f.pw.value) { toast("Bitte zuerst dein Admin-Passwort eingeben."); return; }
+    if (!confirm("OpenAI-Schlüssel wirklich entfernen? YPA nutzt dann wieder Gemini.")) return;
+    try { await post("/app/api/admin/openai", {action: "remove", password: f.pw.value}); bg.remove(); toast("Entfernt"); renderAdmin(); } catch(e){ toast(e.message); } };
 };
 window.adminGemini = () => { const G = ((window._pay || {}).gemini) || {};
   sheet("Gemini-Tarif", `<div class="tip"><i data-g="✨"></i> Jetzt: <b>${G.mode === "kostenpflichtig" ? "kostenpflichtig" : "kostenlos"}</b>. Kostenpflichtig heißt: höhere Limits und bessere Verfügbarkeit, abgerechnet pro Nutzung über Google.</div>

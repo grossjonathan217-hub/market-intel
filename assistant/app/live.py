@@ -46,6 +46,11 @@ async def find_live_model(svc: Services) -> str:
 async def bridge(ws: WebSocket, svc: Services) -> None:
     from .llm import memory_block, persona_block
     await ws.accept()
+    from . import openai_ai
+    if openai_ai.on():  # OpenAI aktiv: nichts an Google schicken
+        await ws.send_text(json.dumps({"error": "Das Live-Gespräch gibt es mit OpenAI noch nicht."}))
+        await ws.close()
+        return
     try:
         model = await find_live_model(svc)
     except Exception as e:  # noqa: BLE001
