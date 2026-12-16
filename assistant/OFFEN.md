@@ -3,6 +3,11 @@
 Kurze Liste der offenen Punkte. Wenn gefragt wird „Was ist noch zu tun?“: diese Liste nennen.
 Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwörter oder Server-Adressen hier eintragen.
 
+## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)
+- [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.
+- [ ] Auftragsverarbeitungsverträge (AVV) abschließen bzw. prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace) – und beim neuen KI-Anbieter.
+- [ ] AGB (mit Familien-Abo), Datenschutz und Widerruf vor dem echten Verkauf von Anwalt oder Abmahnschutz-Dienst prüfen lassen.
+
 ## ⚠️ ZUERST
 - [ ] ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
 
@@ -32,7 +37,6 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## Premium-Ausbau
 - [x] YPA meldet sich von selbst (Abendcheck, Wochenrückblick), Dokumente, Foto → Aufgaben, Lernfortschritt, eigener Assistent mit Stimme, Apple-Home-Zeitplan, Daten-Export als ZIP.
 - [x] Familien-Abo gebaut: Familie (4 Konten, 40 €) und Familie Plus (6 Konten, 50 €), Einladungslinks für je eine Anmeldung.
-- [ ] AGB mit Familien-Abo vor dem echten Verkauf rechtlich prüfen lassen.
 - [x] Geteilte Listen (v1.15): Einkauf, To-dos und freie Listen; teilen per Code/Link (nur der Ersteller braucht Premium); Mitteilungen „bei jeder Änderung“ oder „nur Wichtiges“; Zuteilen mit Datum; Chat kann Listen füllen.
 - [x] Lieblingsgerichte → Zutaten auf die Einkaufsliste; Rezepte Schritt für Schritt aus der eigenen YPA-Sammlung (ohne KI, zählt nicht als Nachricht). Chefkoch nur als Link.
 - [ ] Geteilte Listen auf 2 Handys testen: Liste erstellen, „Einladung senden“, auf dem 2. Handy beitreten, abhaken → erscheint nach ein paar Sekunden beim anderen; Mitteilung beim Zuteilen kommt an.
@@ -88,7 +92,6 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Mit Eltern beim Steuerberater fragen: Zählen Unterstützungen als Einnahmen? (Keine Spendenquittungen ausstellen.)
 
 ## Optional
-- [ ] GitHub-Repository privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen).
 - [x] „Unterstützen“-Knopf in der App.
 - [ ] Ältere Punkte: PayPal-„#weiter“-Ablauf, Speicher von db-rest prüfen, bezahlte Gemini-Stufe.
 
@@ -96,14 +99,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Gemini-Bedingungen live prüfen (ai.google.dev/gemini-api/terms): Laut Archiv gelten für Nutzung aus EWR/CH/UK auch beim kostenlosen Kontingent die Datenregeln der bezahlten Dienste (kein Training mit Chats). Falls nicht mehr so: auf kostenpflichtigen Tarif umstellen.
 - [ ] Im Admin die Anbieter-Angaben (Name, Anschrift, E-Mail) vollständig eintragen – sonst ist das Impressum leer.
 - [ ] Rechtstexte (AGB, Datenschutz, Widerruf) vor dem echten Verkauf von Anwalt oder Abmahnschutz-Dienst prüfen lassen.
-- [ ] Auftragsverarbeitungsverträge (AVV) prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace).
 - [ ] Server: SSH nur mit Schlüssel (kein Passwort-Login), automatische Sicherheits-Updates an.
 - [ ] Bezahlen einmal im PayPal-Testmodus durchspielen (neue Sicherheitsregel CSP).
 
 - [ ] **Gemini-Bedingungen (Stand 12/2026, laut Suche):** Nutzung erst ab 18 und nicht für Dienste, die sich an unter 18-Jährige richten oder von ihnen genutzt werden; in EWR/CH/UK nur bezahlte Dienste. → Entscheiden: (a) Gemini nur bezahlt + YPA ab 18, oder (b) für Schüler-Konten einen KI-Anbieter wählen, der Minderjährige mit Schutzmaßnahmen erlaubt. Bezahlten Gemini-Tarif sofort einschalten (Admin → Gemini-Tarif).
 - [ ] Anbieter im Impressum: solange das Familiengericht (§ 112 BGB) nicht entschieden hat, mit den Eltern klären, wer Anbieter ist (ggf. ein Elternteil). Wohnadresse wird öffentlich – Alternative: Impressum-/Anschriften-Service.
 - [ ] Eingegangene Widerrufe (Telegram-Hinweis) im Admin über „Widerruf / Erstattung“ bearbeiten; Rückzahlung binnen 14 Tagen.
-- [ ] GitHub-Repo privat machen (Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten).
 
 ## App Store (später)
 - [x] Datenschutz-URL öffentlich (/datenschutz), Impressum in der App (Profil → Rechtliches), Konto löschen in der App, Links unter jedem Kauf-Knopf.
