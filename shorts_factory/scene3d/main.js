@@ -18,6 +18,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, W / H, .1, 2000);
 const $ = id => document.getElementById(id);
 
+let solids = [];
+const ray = new THREE.Raycaster();
 let TL, world, director, cast = {}, npcs = [], curBeat = -1, stage = new THREE.Vector3(), layout = {};
 
 async function setup() {
@@ -35,6 +37,15 @@ async function setup() {
     scene.add(a.root); npcs.push(a);
   }
   director = new Director(TL, cast);
+  // camera collision: everything solid except characters, ground-level decals, sky and effects
+  for (const a of [...Object.values(cast), ...npcs]) a.root.traverse(o => { o.userData.nc = true; });
+  solids = [];
+  scene.traverse(o => {
+    if (!o.isMesh || o.userData.nc || o === world.sky || o.material.transparent) return;
+    const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    if (g.boundingBox.max.y - g.boundingBox.min.y < .6) return; // floors, roads, water
+    solids.push(o);
+  });
   window.TOTAL_FRAMES = Math.floor(TL.total * TL.fps);
   window.ready = true;
 }
@@ -176,6 +187,12 @@ window.renderFrame = (f) => {
   placeCast(t, b, f);
   placeNPCs(t, b);
   const cam = director.camera(t, b);
+  // keep the camera out of buildings/props: pull it in front of the first obstacle
+  const blocked = () => { const d = cam.pos.clone().sub(cam.look), l = d.length(); if (l < .5) return null; d.normalize(); ray.set(cam.look, d); ray.far = l; const h = ray.intersectObjects(solids, false)[0]; return h ? { h, d } : null; };
+  let bl = blocked();
+  // far shots: rise above the obstacle; close shots: step in front of it
+  for (let k = 0; bl && k < 8 && cam.pos.distanceTo(cam.look) > 22; k++) { cam.pos.y += 6; bl = blocked(); }
+  if (bl) cam.pos.copy(cam.look).addScaledVector(bl.d, Math.max(1.2, bl.h.distance - .8));
   camera.position.copy(cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix();
   camera.lookAt(cam.look);
   if (cam.roll) camera.rotateZ(cam.roll);
