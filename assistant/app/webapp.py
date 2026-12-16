@@ -981,6 +981,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(403, "Nur für den Besitzer")
 
     # Statische Teile (ohne Login, enthalten keine Daten)
+    @app.get("/", include_in_schema=False)
+    async def root_redirect():
+        return Response(status_code=307, headers={"Location": "/app/"})
+
     @app.get("/app", include_in_schema=False)
     async def app_redirect():
         return Response(status_code=307, headers={"Location": "/app/"})

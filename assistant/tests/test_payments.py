@@ -325,6 +325,13 @@ def test_public_cancel_page_without_login(svc, settings, pp):
     assert "kuendigen" in owner.get("/agb").text and "Verträge hier kündigen" in owner.get("/impressum").text
 
 
+def test_root_redirects_to_app(svc, settings, pp):
+    from fastapi.testclient import TestClient
+    owner, _ = _owner(svc, settings)
+    r = TestClient(owner.app, base_url="https://testserver").get("/", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/app/"
+
+
 def test_public_withdraw_page_two_steps(svc, settings, pp):
     from fastapi.testclient import TestClient
     owner, sent = _owner(svc, settings)
