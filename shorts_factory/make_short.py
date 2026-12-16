@@ -32,7 +32,7 @@ FPS = 30
 W, H = scenes.W, scenes.H
 FONT_BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 FONT_BOLD = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
-CROWD = ["am_michael", "am_fenrir", "af_bella", "am_liam", "af_nova", "am_eric"]
+CROWD = ["am_michael*0.7+am_onyx*0.3", "am_fenrir", "am_onyx", "am_puck", "am_echo", "bm_george"]
 
 
 def db(x):
@@ -41,7 +41,8 @@ def db(x):
 
 # =============================================================== timeline ===
 def build_timeline(story):
-    narr = story.get("narrator", {"voice": "am_michael", "speed": 1.06})
+    narr = {**voice.NARRATOR, **story.get("narrator", {})} if story.get("narrator_override") else dict(voice.NARRATOR)
+    single = story.get("voice_mode", "single") == "single"  # one narrator reads every line
     cast = story["cast"]
     t = 0.2
     beats, lines, events = [], [], []
@@ -58,8 +59,10 @@ def build_timeline(story):
             who = ln.get("who", "narrator")
             if who == "crowd":
                 audio = voice.crowd_chant(ln["text"], ln.get("voices", CROWD))
-            elif who == "narrator":
+            elif who == "narrator" or single:
                 audio = voice.synth(ln["text"], narr["voice"], narr.get("speed", 1.06))
+                if single and who != "narrator":
+                    t += 0.08  # tiny breath before a quoted line
             else:
                 c = cast[who]
                 audio = voice.synth(ln["text"], c["voice"], c.get("speed", 1.04))

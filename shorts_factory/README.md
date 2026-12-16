@@ -48,8 +48,23 @@ Cast keys: `voice`, `speed`, `skin`, `hair`, `hair_style` (short, long, bun, cur
 beanie, police, chef, bald), `shirt`, `pants`, `acc` (glasses, beard, headphones, apron, scarf,
 badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` for animals (`"emoji": "🪿"` becomes a 3D goose).
 
-Good voices: narrator `am_michael`, `af_heart`, `bm_george`. Characters: `af_bella`, `af_nova`,
-`af_sky`, `am_fenrir`, `am_onyx`, `am_liam`, `am_puck`, `bf_alice`, `bf_isabella`, `bm_lewis`, `bm_fable`.
+## Voice
+One adult male narrator reads the whole story, including the characters' quoted lines. The characters still
+lip-sync their own lines. The default is a Kokoro blend, `am_michael*0.7+am_onyx*0.3`: deep (~106 Hz),
+calm but not monotone. It goes through a broadcast chain: pauses shortened to at most 0.24 s, added warmth,
+presence and a de-esser, soft compression and a tiny room. Change it in `factory/voice.py` (`NARRATOR`).
+`tools/voice_audition.py` renders every male voice and blend side by side, with pitch, liveliness and fluency
+numbers, into `output/audition/all.wav`. To give characters their own voices again, set `"voice_mode": "multi"` in a story.
+
+## Low-token workflow (agents + tools)
+| Tool | What it does |
+|---|---|
+| `.claude/agents/shorts-writer.md` | Sonnet agent: turns ideas into validated story JSON |
+| `.claude/agents/shorts-producer.md` | Haiku agent: renders and runs QC, returns one line per video |
+| `tools/produce.sh` | validate → render → QC in one command |
+| `tools/validate_story.py` | instant check: keys, cast, backgrounds, SFX, ~10 s beats, >60 s, hook + happy ending |
+| `tools/qc.py` | checks the finished MP4: duration, 1080x1920, −14 LUFS, peaks, white/black/frozen frames, plus a 16-frame sheet |
+| `tools/voice_audition.py` | compares narrator voices |
 
 ## Posting tip
 The music is original, so it is safe to post. If you want the trend sound ("Numbers" by TEMPOREX),

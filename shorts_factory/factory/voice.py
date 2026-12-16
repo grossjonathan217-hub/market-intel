@@ -39,37 +39,80 @@ def _trim(x, thresh=0.012, pad=0.03):
     return x[a:b]
 
 
+NARRATOR = {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.08}  # deep, calm, adult
+
+
+def _band(x, lo, hi):
+    return sosfilt(butter(2, [lo, hi], btype="band", fs=SR, output="sos"), x)
+
+
+def _tighten(x, max_gap=0.24, thresh=0.008):
+    """Shorten long silences inside a line -> smoother than a human read."""
+    env = np.convolve(np.abs(x), np.ones(441) / 441, "same")
+    quiet = env < thresh
+    out, i, n = [], 0, len(x)
+    keep = int(max_gap * SR)
+    while i < n:
+        if quiet[i]:
+            j = i
+            while j < n and quiet[j]:
+                j += 1
+            seg = x[i:j]
+            if len(seg) > keep:
+                h = keep // 2
+                seg = np.concatenate([seg[:h], seg[-h:]])
+            out.append(seg)
+            i = j
+        else:
+            j = i
+            while j < n and not quiet[j]:
+                j += 1
+            out.append(x[i:j])
+            i = j
+    return np.concatenate(out) if out else x
+
+
 def _polish(x):
-    """Light 'studio' chain: rumble cut, a touch of presence, soft compression."""
-    x = sosfilt(butter(2, 75, btype="high", fs=SR, output="sos"), x)
-    pres = sosfilt(butter(2, [2500, 6000], btype="band", fs=SR, output="sos"), x)
-    x = x + 0.18 * pres
-    # soft-knee compression via smoothed envelope
-    env = np.abs(x)
-    k = int(SR * 0.01)
-    env = np.convolve(env, np.ones(k) / k, mode="same")
-    thr = 0.18
-    gain = np.where(env > thr, (thr + (env - thr) * 0.45) / np.maximum(env, 1e-6), 1.0)
+    """Broadcast-style chain: rumble cut, warmth, presence, de-ess, soft compression, tiny room."""
+    x = sosfilt(butter(2, 70, btype="high", fs=SR, output="sos"), x)
+    x = x + 0.22 * _band(x, 110, 320)          # chest / warmth
+    x = x + 0.12 * _band(x, 2500, 5000)        # presence, intelligibility
+    # de-esser: duck the 5-9 kHz band when it gets hot
+    ess = _band(x, 5000, 9000)
+    e = np.convolve(np.abs(ess), np.ones(220) / 220, "same")
+    red = np.clip((e - 0.03) / 0.05, 0, 1) * 0.55
+    x = x - ess * red
+    # soft-knee compression
+    env = np.convolve(np.abs(x), np.ones(441) / 441, mode="same")
+    thr = 0.16
+    gain = np.where(env > thr, (thr + (env - thr) * 0.4) / np.maximum(env, 1e-6), 1.0)
     x = x * gain
+    # very small room (early reflections) so it doesn't sound "dry robotic"
+    room = np.zeros_like(x)
+    for d, g in ((0.011, .10), (0.019, .07), (0.031, .05), (0.047, .03)):
+        k = int(d * SR)
+        room[k:] += x[:-k] * g
+    x = x + sosfilt(butter(2, 3500, btype="low", fs=SR, output="sos"), room)
     return x / (np.max(np.abs(x)) or 1) * 0.89
 
 
 def synth(text, voice, speed=1.06, lang="en-us"):
     os.makedirs(CACHE, exist_ok=True)
-    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 3]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 4]).encode()).hexdigest()[:16]
     path = os.path.join(CACHE, key + ".wav")
     if os.path.exists(path):
         x, _ = sf.read(path, dtype="float32")
         return x
-    if "+" in voice:  # blend two voices, e.g. "af_heart+af_bella"
-        a, b = voice.split("+")
+    if "+" in voice or "*" in voice:  # blend: "am_michael*0.6+am_fenrir*0.4"
         eng = _engine()
-        style = (eng.get_voice_style(a) + eng.get_voice_style(b)) / 2
+        parts = [(p.split("*")[0], float(p.split("*")[1]) if "*" in p else 1.0) for p in voice.split("+")]
+        tot = sum(w for _, w in parts)
+        style = sum(eng.get_voice_style(n) * (w / tot) for n, w in parts)
         y, sr = eng.create(text, voice=style, speed=speed, lang=lang)
     else:
         y, sr = _engine().create(text, voice=voice, speed=speed, lang=lang)
     y = resample_poly(y.astype(np.float64), 147, 80) if sr == 24000 else y  # 24k -> 44.1k
-    y = _polish(_trim(y)).astype(np.float32)
+    y = _polish(_tighten(_trim(y))).astype(np.float32)
     sf.write(path, y, SR)
     return y
 
