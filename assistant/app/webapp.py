@@ -2956,7 +2956,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def usage_switch(request: Request):
         """Modul wechseln (z. B. Schüler → Berufstätig). Alle Daten im Konto werden dabei gelöscht –
         Anmeldung, Name, Profilbild, Abo und Zahlungsmittel bleiben."""
-        uid, svc, _ = ctx(request)
+        _, svc, _ = ctx(request)
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto hat keine Nutzungsart.")
         if viewing(request):
