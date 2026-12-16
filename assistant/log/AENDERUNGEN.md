@@ -6,11 +6,13 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.40** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
+- App-Version: **v1.41** (`app/web/sw.js`). Tests: 283 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.41 Profil: „Weitere Nutzer“ über „Dein Assistent“
 
 ### 16.12.2026 – v1.40 YPA ab 16
 - `legal.MIN_AGE = 16` (OpenAI: unter 16 nur mit Zero Data Retention). Registrierung unter 16 abgelehnt, keine Eltern-Zustimmung mehr nötig.
