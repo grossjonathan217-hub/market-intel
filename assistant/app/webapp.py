@@ -1733,6 +1733,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                         "reported": e.get("reported")})
         return {"errors": out, "repo": root.settings.github_repo if root.settings.github_token else ""}
 
+    @app.post("/app/api/admin/errors/{fp}/delete")
+    async def admin_error_delete(request: Request, fp: str):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import errors as err
+        if not re.fullmatch(r"[0-9a-f]{6,64}", fp) or not err.delete(root, fp):
+            raise HTTPException(404, "Fehler nicht gefunden.")
+        return {"ok": True}
+
     @app.post("/app/api/admin/settings")
     async def admin_settings(request: Request):
         """Tageslimit für Nutzer und Kurzbefehl-Vorlagen (iCloud-Links) einstellen."""
@@ -2234,6 +2243,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 return {"ok": True}
             if data.get("clear_done"):
                 return {"ok": True, "removed": L.clear_done(root, lid, me)}
+            if data.get("clear_all"):
+                n = L.clear_all(root, lid, me)
+                if n:
+                    L.notify(root, lid, me, "aenderung", f"{who} hat die ganze Liste geleert.")
+                return {"ok": True, "removed": n}
             if "edit" in data:
                 e = data["edit"] or {}
                 it = L.edit_item(root, lid, me, iid, e.get("text"), e.get("assignee", "-"), e.get("due", "-"))

@@ -118,6 +118,8 @@ class CaptureHandler(logging.Handler):
         exc = rec.exc_info[1] if rec.exc_info else None
         if exc is None and rec.levelno < logging.CRITICAL:
             return
+        if getattr(exc, "not_a_bug", False):  # z. B. Lampe offline: Nutzer bekommt schon Bescheid
+            return
         where = f"{rec.name}: {rec.getMessage()[:80]}"
         record(self.svc, scrub(where), exc, rec.getMessage())
 
@@ -128,6 +130,16 @@ def install(svc: Services) -> None:
         if isinstance(h, CaptureHandler):
             root.removeHandler(h)
     root.addHandler(CaptureHandler(svc))
+
+
+def delete(svc: Services, fp: str) -> bool:
+    """Einen Fehler aus der Liste entfernen (tritt er wieder auf, wird er neu erfasst)."""
+    data = svc.store.get(KEY) or {}
+    if fp not in data:
+        return False
+    data.pop(fp)
+    svc.store.set(KEY, data)
+    return True
 
 
 def recent(svc: Services, n: int = 10) -> list[dict]:

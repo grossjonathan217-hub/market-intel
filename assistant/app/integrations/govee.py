@@ -27,6 +27,11 @@ def parse_color(color: str) -> int:
     return (r << 16) + (g << 8) + b
 
 
+class GoveeOffline(RuntimeError):
+    """Lampe ist nicht im WLAN – kein Programmfehler, nur Bescheid geben (kein Fehlerbericht)."""
+    not_a_bug = True
+
+
 class Govee:
     def __init__(self, api_key: str, client: httpx.AsyncClient | None = None):
         self.api_key = api_key
@@ -69,7 +74,8 @@ class Govee:
         r.raise_for_status()
         data = r.json()
         if data.get("code") not in (200, None):
-            raise RuntimeError(f"Govee: {data.get('msg') or data}")
+            msg = str(data.get("msg") or data)
+            raise (GoveeOffline if "offline" in msg.lower() else RuntimeError)(f"Govee: {msg}")
 
     async def control(self, name: str | None = None, power: bool | None = None, brightness: int | None = None,
                       color: str | None = None, color_temp_k: int | None = None) -> list[str]:

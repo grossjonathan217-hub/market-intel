@@ -69,6 +69,8 @@ def test_done_assign_and_notify(root, monkeypatch):
     with pytest.raises(ValueError):
         L.edit_item(root, lid, A, ids[0], assignee="c" * 24)
     assert L.clear_done(root, lid, A) == 2
+    L.add_items(root, lid, A, ['x', 'y'])
+    assert L.clear_all(root, lid, A) == 2 and not L.detail(root, lid, A)['items']
 
 
 def test_find_list_by_name(root):

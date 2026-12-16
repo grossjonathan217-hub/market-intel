@@ -308,6 +308,11 @@ def clear_done(root, lid: int, me: str) -> int:
     return root.store.execute("DELETE FROM shared_items WHERE list_id = ? AND done = 1", (int(lid),)) or 0
 
 
+def clear_all(root, lid: int, me: str) -> int:
+    get_list(root, lid, me)
+    return root.store.execute("DELETE FROM shared_items WHERE list_id = ?", (int(lid),)) or 0
+
+
 def find_list(root, me: str, name: str | None, kind: str | None = None) -> dict | None:
     """Liste über den Namen finden (für den Chat). Ohne Namen: die erste passende Art."""
     lists = my_lists(root, me)

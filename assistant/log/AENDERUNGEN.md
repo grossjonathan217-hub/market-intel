@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.43** (`app/web/sw.js`). Tests: 284 grün (`python -m pytest -q`).
+- App-Version: **v1.44** (`app/web/sw.js`). Tests: 286 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 16.12.2026 – v1.44 Wischen, Fehler löschen, Einkaufsliste leeren
+- Fehler #6 (Heute: `d` war leer) behoben; #5 (Lampe offline) ist kein Programmfehler mehr → kein Fehlerbericht (`not_a_bug`).
+- Admin → Fehler: einzelne Fehler löschen (`POST /app/api/admin/errors/{fp}/delete`).
+- Wischen: Tipp auf den roten Knopf schließt die Zeile nicht mehr (Ursache für „nur die Ecke klappt“); ganz wegwischen löscht. Listen-Einträge auch wischbar.
+- Rückfrage „Wirklich löschen?“ mit Ja / Nein / Ja und nicht mehr anzeigen + „Fertig“.
+- Einkaufsliste: „Alles löschen“ oben rechts (`clear_all`).
 
 ### 16.12.2026 – v1.43 Startadresse
 - Aufruf der Startadresse ohne `/app/` leitet jetzt auf `/app/` weiter (vorher „Not Found“).

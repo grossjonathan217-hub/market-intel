@@ -55,3 +55,27 @@ def test_app_icon_variants(svc, settings):
     m = owner.get("/app/manifest.webmanifest?icon=silber").json()
     assert all(i["src"].endswith("?v=silber") for i in m["icons"]) and m["start_url"].endswith("icon=silber")
     assert "icon=" not in owner.get("/app/manifest.webmanifest").json()["start_url"]
+
+
+def test_admin_can_delete_single_error(svc, settings):
+    from app import errors
+    from tests import test_tenants as T
+    owner, _ = T._owner(svc, settings)
+    owner.post("/app/api/client-error", json={"where": "Heute", "msg": "boom"})
+    fp = owner.get("/app/api/admin/errors").json()["errors"][0]["fp"]
+    assert owner.post(f"/app/api/admin/errors/{fp}/delete", json={}).status_code == 200
+    assert not owner.get("/app/api/admin/errors").json()["errors"]
+    assert owner.post("/app/api/admin/errors/zz../delete", json={}).status_code == 404
+    assert fp not in (svc.store.get(errors.KEY) or {})
+
+
+def test_lamp_offline_is_no_bug_report(svc):
+    import logging
+    from app import errors
+    from app.integrations.govee import GoveeOffline
+    errors.install(svc)
+    try:
+        raise GoveeOffline("Govee: Device is offline.")
+    except GoveeOffline:
+        logging.getLogger("app.test").exception("Licht aus fehlgeschlagen")
+    assert not svc.store.get(errors.KEY)
