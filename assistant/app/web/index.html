@@ -1228,6 +1228,24 @@ html:root body #sbar .in{padding:0 8px 0 15px}
 html:root body .hsearch input{padding:0 15px 0 40px;background-position:14px 50%}
 :root[data-theme=dark] body #sbar .in,:root[data-theme=dark] body .hsearch input{border-color:rgba(255,255,255,.16)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) body #sbar .in,:root:not([data-theme=light]) body .hsearch input{border-color:rgba(255,255,255,.16)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)!important}}
+
+/* Premium: Sternenhimmel – hellblaue Sterne, die weiß aufleuchten, ab und zu eine Sternschnuppe (nur 4 Hauptseiten) */
+#sparks{position:absolute;left:0;top:0;width:100%;height:100vh;pointer-events:none;z-index:0;display:none;overflow:hidden;--sb:#9ccfff;--sg:rgba(156,207,255,.9);--sp:#fff;--sh:#cfe6ff}
+body.tier-premium.main-v:not(.nostars) #sparks{display:block}
+body.tier-premium.main-v:not(.nostars) main{position:relative;z-index:1}
+#sparks i{position:absolute;width:var(--s,2px);height:var(--s,2px);color:var(--sb);opacity:var(--b,.35);animation:tw var(--d,6s) ease-in-out var(--w,0s) infinite}
+#sparks i.dot{border-radius:50%;background:currentColor;box-shadow:0 0 3px 0 currentColor}
+#sparks i.st{filter:drop-shadow(0 0 2px currentColor)}
+#sparks i.st::before,#sparks i.st::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:50%}
+#sparks i.st::before{width:100%;height:16%}#sparks i.st::after{width:16%;height:100%}
+@keyframes tw{0%,100%{opacity:var(--b,.35);color:var(--sb);transform:scale(.8)}50%{opacity:1;color:var(--sp);transform:scale(1.2)}}
+#sparks .shoot{position:absolute;width:150px;height:2px;margin-top:-1px;opacity:0;transform-origin:0 50%;transform:rotate(32deg);display:none;border-radius:2px;
+  background:linear-gradient(90deg,transparent 0%,rgba(156,207,255,.35) 55%,var(--sg) 85%,var(--sp) 100%);filter:drop-shadow(0 0 3px var(--sh))}
+#sparks .shoot.go{display:block;animation:shootmv 2.6s cubic-bezier(.33,.0,.55,1) forwards}
+@keyframes shootmv{0%{opacity:0;transform:translate(0,0) rotate(32deg)}8%{opacity:1}75%{opacity:.9}100%{opacity:0;transform:translate(62vw,40vh) rotate(32deg)}}
+:root[data-theme=light] #sparks{--sb:#7db8ff;--sg:rgba(95,168,255,.9);--sp:#1f6fff;--sh:#7db8ff}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) #sparks{--sb:#7db8ff;--sg:rgba(95,168,255,.9);--sp:#1f6fff;--sh:#7db8ff}}
+@media (prefers-reduced-motion:reduce){#sparks{display:none!important}}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -1535,13 +1553,35 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
     q.querySelector(".qbar i").style.width = pct + "%"; }
   q.classList.toggle("hidden", current !== "chat");
 }
+
+/* Premium-Sternenhimmel: liegt hinter allem und scrollt mit (langer Himmel), selten eine Sternschnuppe */
+(() => { const box = document.createElement("div"); box.id = "sparks"; box.setAttribute("aria-hidden", "true");
+  const BLOCK = 900; let blocks = 0;
+  const addBlock = (n) => { let seed = 11 + n * 7919; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    let h = ""; for (let k = 0; k < 52; k++){
+      const star = k % 6 === 0, size = star ? 4 + r() * 2.5 : 1.2 + r() * 2;
+      h += `<i class="${star ? "st" : "dot"}" style="left:${(r()*98+1).toFixed(1)}%;top:${(n*BLOCK + r()*BLOCK).toFixed(0)}px;--s:${size.toFixed(1)}px;--d:${(4+r()*7).toFixed(1)}s;--w:${(-r()*11).toFixed(1)}s;--b:${(.25+r()*.35).toFixed(2)}"></i>`; }
+    box.insertAdjacentHTML("beforeend", h); };
+  box.innerHTML = `<b class="shoot"></b>`; document.body.appendChild(box);
+  const fit = () => { if (!document.body.classList.contains("tier-premium")) return;
+    const H = Math.max(document.body.offsetHeight, innerHeight);
+    box.style.height = H + "px"; while (blocks * BLOCK < H && blocks < 12) addBlock(blocks++); };
+  try { new ResizeObserver(fit).observe(document.body); } catch(_){ setInterval(fit, 2000); }
+  addEventListener("resize", fit); window.starFit = fit; fit();
+  const sh = box.querySelector(".shoot");
+  window.shootStar = () => { sh.classList.remove("go"); sh.style.left = (Math.random()*45 - 5) + "%"; sh.style.top = (scrollY + innerHeight * (Math.random()*.2 + .02)) + "px";
+    void sh.offsetWidth; sh.classList.add("go"); setTimeout(() => sh.classList.remove("go"), 2700); };
+  const next = () => setTimeout(() => { const b = document.body.classList;
+    if (b.contains("tier-premium") && b.contains("main-v") && !b.contains("nostars") && document.visibilityState === "visible" && !matchMedia("(prefers-reduced-motion:reduce)").matches) shootStar();
+    next(); }, 25000 + Math.random() * 35000);
+  next(); })();
 function show(v, from){
   if (v === "account") v = "more";  // Konto steht jetzt oben im Profil
   const prevView = current;
   document.querySelectorAll(".sheet-bg,.ablk-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
   cameFrom = from || null;
-  current = v; document.body.classList.toggle("on-today", v === "today"); document.body.classList.toggle("on-admin", v === "admin");
+  current = v; document.body.classList.toggle("main-v", ["today","chat","setup","more"].includes(v)); document.body.classList.toggle("on-today", v === "today"); document.body.classList.toggle("on-admin", v === "admin");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
@@ -3481,7 +3521,7 @@ let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
 const premOn = () => isGuest && myPremium && myPremium.active;
-function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
+function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
 /* Premium-Design „Smaragd & Gold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
 /* Unterstützung für den Entwickler: Kasten auf „Heute“ (✕ blendet 30 Tage aus) mit Bestätigung im Kasten */
@@ -3869,6 +3909,10 @@ const glassT = () => { const v = parseInt(localStorage.getItem("ypa-glass"), 10)
 const applyGlass = (t) => { const r = document.documentElement.style; r.setProperty("--glass", (100 - t) + "%"); r.setProperty("--glass-blur", Math.round(2 + (100 - t) * 0.18) + "px"); };
 applyGlass(glassT());
 window.setGlass = (v) => { const t = Math.max(0, Math.min(95, +v)); localStorage.setItem("ypa-glass", t); applyGlass(t); const l = $("#glass-val"); if (l) l.textContent = t + " %"; };
+const starsOn = () => localStorage.getItem("ypa-stars") !== "0";
+document.body.classList.toggle("nostars", !starsOn());
+window.setStars = (on) => { localStorage.setItem("ypa-stars", on ? "1" : "0"); document.body.classList.toggle("nostars", !on);
+  document.querySelectorAll("#seg-stars button").forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === on)); };
 window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
 
 /* --- Verlauf --- */
@@ -4750,7 +4794,7 @@ window.premiumPage = () => {
   const theme = localStorage.getItem("ypa-theme") || "auto";
   // Darstellung: Hell/Dunkel oben, darunter im selben Block die persönlichen Punkte (Mein Assistent, App-Symbol)
   p.querySelector("[data-body]").innerHTML = `<div class="sec" style="margin-top:4px">Darstellung</div><div class="group"><div class="cell"><div class="seg grow" id="seg-theme" style="margin:0">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>
-    <div class="cell glrow" style="display:block"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Glas-Transparenz</span><span class="muted" id="glass-val">${glassT()} %</span></div>
+    ${isPrem() ? `<div class="cell"><span class="grow">Sternenhimmel</span><div class="seg" id="seg-stars" style="margin:0;width:150px">${[["1","An"],["0","Aus"]].map(([v,n]) => `<button type="button" data-v="${v}" class="${(v === "1") === starsOn() ? "on" : ""}" onclick="setStars(${v === "1"})">${n}</button>`).join("")}</div></div>` : ""}<div class="cell glrow" style="display:block"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Glas-Transparenz</span><span class="muted" id="glass-val">${glassT()} %</span></div>
       <div class="glprev" style="background:${esc(getComputedStyle(document.body).background)}"><div class="msg model">Hi! Wie kann ich dir helfen?</div><div class="msg user">Was steht heute an?</div><div class="msg model">Um 15 Uhr Training.</div><div class="msg user">Danke, super! 👍</div>
         <div class="gb"><span>${($("#btn-attach svg")||{}).outerHTML||"+"}</span><span class="f">${esc(($("#input")||{}).placeholder||"Assistent fragen")}</span><span>${($("#btn-mic svg")||{}).outerHTML||""}</span></div></div>
       <input type="range" min="0" max="95" step="1" value="${glassT()}" oninput="setGlass(this.value)" aria-label="Glas-Transparenz" style="margin-top:10px"></div>${groups[0][1]}</div>` + groups.slice(2).map(([t, rows]) => `<div class="sec">${t}</div><div class="group">${rows}</div>`).join("") +
