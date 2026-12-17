@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.66** (`app/web/sw.js`). Tests: 308 grün (`python -m pytest -q`).
+- App-Version: **v1.67** (`app/web/sw.js`). Tests: 308 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.67 Assistent, Glas-Blasen, Glas-Transparenz, Kontosuche
+- Chat heißt jetzt Assistent (Leiste, Titel, Eingabefeld)
+- Eingabe ohne Balken: Plus, Feld, Mikrofon, Sprechen je eigene Glas-Blase
+- Darstellung: Regler Glas-Transparenz mit Vorschau im Chat-Look
+- Admin: Suche nach Name/E-Mail in den Kontolisten
 
 ### 17.12.2026 – v1.66 Roter Rand oben entfernt
 - Fehler-Banner ist versteckt komplett unsichtbar (auch mit iPhone-Notch)
