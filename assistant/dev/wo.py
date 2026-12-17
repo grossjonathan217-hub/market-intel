@@ -48,15 +48,17 @@ def source(name):
                 k = i
                 while k > 0 and L[k - 1].lstrip().startswith("@"):
                     k -= 1
-            else:  # JS: bis die Klammern wieder ausgeglichen sind
-                depth, j, k, seen = 0, i, i, False
-                while j < len(L):
-                    s = re.sub(r"(['\"`])(?:\\.|(?!\1).)*\1", "", L[j])
-                    depth += s.count("{") + s.count("(") - s.count("}") - s.count(")")
-                    seen = seen or "{" in s
+            else:  # JS: bis zur schließenden Klammer auf gleicher Einrückung (oder Einzeiler)
+                ind, k = len(ln) - len(ln.lstrip()), i
+                close = re.compile(r"^" + " " * ind + r"\}[\s;),]*$")
+                j = i + 1
+                if not ln.rstrip().endswith(("{", "(", "=>", "`")):
+                    while j < len(L) and L[j].startswith(" " * (ind + 1)):  # Einzeiler mit Fortsetzungszeilen
+                        j += 1
+                else:
+                    while j < len(L) and not close.match(L[j]):
+                        j += 1
                     j += 1
-                    if seen and depth <= 0:
-                        break
             print(f"== {rel(p)}:{k + 1}")
             print("\n".join(L[k:j]).rstrip())
 

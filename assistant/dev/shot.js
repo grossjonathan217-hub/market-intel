@@ -1,9 +1,9 @@
 // Screenshot der lokalen Test-App (vorher: python dev/server.py &).
-// node dev/shot.js [owner|guest] "<JS nach dem Laden, z. B. show('todos')>" [name] [dark]
+// node dev/shot.js [owner|guest] "<JS nach dem Laden, z. B. show('todos')>" [name] [dark|light] [full]
 // Gibt JS-Fehler und den Pfad aus. Bilder landen in dev/shots/ (nicht im Repo).
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
 (async () => {
-  const [who = 'owner', js = '', name = 'shot', dark] = process.argv.slice(2);
+  const [who = 'owner', js = '', name = 'shot', theme, full] = process.argv.slice(2); const dark = theme === 'dark';
   const b = await chromium.launch();
   const c = await b.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, colorScheme: dark ? 'dark' : 'light'});
   const ck = JSON.parse(fs.readFileSync(path.join(__dirname, '.cookies.json')));
@@ -11,9 +11,9 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
   const p = await c.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('http://127.0.0.1:8765/app/'); await p.waitForTimeout(1200);
-  if (js) { const r = await p.evaluate(async (code) => { try { const v = await eval(code); return v === undefined ? '' : String(v).slice(0, 300); } catch (e) { return 'FEHLER: ' + e.message; } }, js); if (r) console.log(r); }
+  if (js) { const r = await p.evaluate(async (code) => { try { const AF = Object.getPrototypeOf(async function(){}).constructor; const v = /\breturn\b|;|\bawait\b/.test(code) ? await new AF(code)() : await eval(code); return v === undefined ? '' : String(v).slice(0, 300); } catch (e) { return 'FEHLER: ' + e.message; } }, js); if (r) console.log(r); }
   await p.waitForTimeout(700);
   const dir = path.join(__dirname, 'shots'); fs.mkdirSync(dir, {recursive: true});
-  const out = path.join(dir, name + '.png'); await p.screenshot({path: out});
+  const out = path.join(dir, name + '.png'); await p.screenshot({path: out, fullPage: !!full});
   console.log(out); console.log(errs.length ? 'JS-Fehler: ' + errs.join(' | ') : 'keine JS-Fehler'); await b.close();
 })();

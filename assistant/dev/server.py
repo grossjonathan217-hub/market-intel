@@ -79,6 +79,27 @@ async def _handle(self, text, att=None):
     return "Morgen um 16 Uhr reparierst du das Fahrrad, um 18 Uhr ist Training. [[home:x|y]]"
 M.Assistant.handle = _handle
 for sv in (svc, svc.tenants.get(uid)[0]): sv.llm = FakeLLM()
+
+# Beispiel-Stundenplan (Mo–Fr) und Kalender für beide Konten
+from datetime import datetime as _dt, time as _t
+class _U:
+    configured = True
+_PLAN = [("07:30", "08:15", "Mathematik", "M"), ("08:15", "09:00", "Mathematik", "M"), ("09:20", "10:05", "Englisch", "E"),
+         ("10:05", "10:50", "Biologie", "Bio"), ("11:10", "11:55", "Deutsch", "D"), ("11:55", "12:40", "Sport", "Sp")]
+def _fake_lessons(sv):
+    async def lessons(day, use_cache=True):
+        if day.weekday() >= 5:
+            return []
+        out = []
+        for i, (a, b, long, short) in enumerate(_PLAN):
+            mk = lambda hm: _dt.combine(day, _t(int(hm[:2]), int(hm[3:])), sv.settings.tz)
+            out.append({"date": day, "start": mk(a), "end": mk(b), "subject": short, "subject_long": long,
+                        "room": f"R{101 + i}", "cancelled": i == 4 and day.weekday() == 4, "info": ""})
+        return out
+    return lessons
+for sv in (svc, svc.tenants.get(uid)[0]):
+    sv.untis = _U(); sv.lessons = _fake_lessons(sv); sv.calendar = svc.calendar
+svc.calendar.events.append({"uid": "e3", "summary": "Geburtstag Lena", "start": cal_now + timedelta(days=2), "end": cal_now + timedelta(days=2), "all_day": True})
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)
