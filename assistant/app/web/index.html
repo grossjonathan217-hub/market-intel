@@ -277,9 +277,20 @@ body.kb #ctx{bottom:56px}
   animation:ablkin .3s cubic-bezier(.2,.9,.3,1)}
 .ablk::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.3) 50%,rgba(255,255,255,0) 65%);opacity:.3}
 .ablk .t{font-size:13px;color:rgba(255,255,255,.6);text-align:center;padding:12px 14px 10px;position:relative}
-.ablk button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:none;border:0;border-top:.5px solid rgba(255,255,255,.16);position:relative;padding:15px;font:inherit;font-size:17px;color:#fff;text-align:center}
-.ablk button:active{background:rgba(255,255,255,.1)}
+.ablk button:not(.sw-del){display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:none;border:0;border-top:.5px solid rgba(255,255,255,.16);position:relative;padding:15px;font:inherit;font-size:17px;color:#fff;text-align:center}
+.ablk button:not(.sw-del):active{background:rgba(255,255,255,.1)}
 .ablk button.bad{color:#ff6b6b}
+.ablk{max-height:80vh;overflow-y:auto}
+.ablk .pm{display:flex;align-items:center;gap:12px;padding:11px 16px;color:#fff;font-size:16px;text-align:left}
+.ablk .pm .small{color:rgba(255,255,255,.6);font-size:13px}
+.ablk .pms .sw{border-top:.5px solid rgba(255,255,255,.12)}.ablk .pms>.pm{border-top:.5px solid rgba(255,255,255,.12)}
+.ablk .sw-front{background:#2a2e3a}.ablk .sw:not(.open):not(.dragging) .sw-front{background:transparent}.ablk .sw+.sw::before{display:none}
+.ablk .hint{font-size:12px;color:rgba(255,255,255,.5);text-align:center;padding:6px 14px 10px;position:relative}
+.ablk .pcode{border-top:.5px solid rgba(255,255,255,.16);text-align:center;padding:14px;position:relative}
+.ablk .pcode .small{color:rgba(255,255,255,.6);font-size:12px}
+.ablk .pcode b{display:block;font-size:30px;letter-spacing:4px;color:#fff;margin-top:4px;user-select:all;-webkit-user-select:all}
+.bar h1 input.h1edit:focus-visible{outline:none!important}
+.h1edit{font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px solid var(--accent);outline:0!important;box-shadow:none;border-radius:0;width:100%;padding:0;margin:0}
 .ablk button .ok{color:#7fd0ff}
 @keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
@@ -2405,7 +2416,7 @@ function drawList(bg, d){
   bg.querySelector(".bar h1").textContent = d.name;
   const open = d.items.filter(i => !i.done), done = d.items.filter(i => i.done);
   const others = d.members.filter(m => !m.me);
-  let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span><button onclick="listShare()">Teilen ›</button></div>`;
+  let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span><button onclick="listPeople()">Teilen & Personen ›</button></div>`;
   if (d.kind === "einkauf"){
     h += `<div class="sec">Lieblingsgerichte</div><div class="lchips">${(d.favs||[]).map(f => `<button class="chip" onclick='dishPage(${JSON.stringify(f)})'>${esc(f)}</button>`).join("")}<button class="chip add" onclick="addDish()">＋ Gericht</button></div>`;
   }
@@ -2447,13 +2458,41 @@ window.listClearAll = async () => { const bg = openListPage, d = curList(); if (
 window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); [...document.querySelectorAll(".sheet-bg")].pop().remove(); reloadList(bg); } catch(e){ toast(e.message); } };
 /* Aktionsmenü: kleiner Block unten, Tippen daneben schließt */
-function actionBlock(title, items){
+function glassBlock(html){
   const bg = document.createElement("div"); bg.className = "ablk-bg";
-  bg.innerHTML = `<div class="ablk">${title ? `<div class="t">${esc(title)}</div>` : ""}${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.bad ? "bad" : ""}">${esc(it.label)}${it.on ? ' <span class="ok">✓</span>' : ""}</button>`).join("")}</div>`;
-  bg.onclick = (e) => { const b = e.target.closest("button[data-i]");
-    if (b){ bg.remove(); items[+b.dataset.i].run(); } else if (!e.target.closest(".ablk")) bg.remove(); };
-  document.body.appendChild(bg);
+  bg.innerHTML = `<div class="ablk">${html}</div>`;
+  bg.addEventListener("click", (e) => { if (!e.target.closest(".ablk")) bg.remove(); });
+  document.body.appendChild(bg); return bg;
 }
+function actionBlock(title, items){
+  const bg = glassBlock(`${title ? `<div class="t">${esc(title)}</div>` : ""}${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.bad ? "bad" : ""}">${esc(it.label)}${it.on ? ' <span class="ok">✓</span>' : ""}</button>`).join("")}`);
+  bg.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b){ bg.remove(); items[+b.dataset.i].run(); } });
+}
+/* Teilen & Personen: wer ist dabei (seit wann), wegwischen = entfernen, Code kopieren/teilen */
+window.listPeople = async () => { const d0 = curList(); if (!d0) return;
+  const bg = glassBlock(`<div class="t">Teilen & Personen</div><div data-p></div>`), box = bg.querySelector("[data-p]");
+  let inv = null; try { inv = (await post("/app/api/lists", {id: d0.id, invite: true})).invite; } catch(_){}
+  const draw = () => { const d = curList() || d0;
+    const row = (m) => { const inner = `<div class="pm">${lav([m],1)}<div class="grow">${esc(m.me ? "Du" : m.name)}<div class="small">${m.owner ? "hat die Liste erstellt" : "dabei"}${m.seit ? " seit " + esc(dateDE(m.seit)) : ""}</div></div></div>`;
+      return d.owner && !m.me ? swipe(inner, `listKickSw(${JSON.stringify(m.id).replace(/"/g, "&quot;")}, ${JSON.stringify(m.name).replace(/"/g, "&quot;")}, this)`) : inner; };
+    box.innerHTML = `<div class="pms">${d.members.map(row).join("")}</div>
+      ${d.owner && d.members.length > 1 ? `<div class="hint">Zum Entfernen nach links wischen</div>` : ""}
+      ${inv ? `<div class="pcode"><div class="small">Einladungs-Code · gilt bis ${esc(dateDE(inv.expires))}</div><b>${esc(inv.code)}</b></div>
+      <button type="button" data-copy>Code kopieren</button><button type="button" data-share>Code teilen</button>` : `<div class="hint">Einladen geht gerade nicht.</div>`}`; };
+  draw(); bg._draw = draw; window._peopleBlk = bg;
+  bg.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-copy]")){ try { await navigator.clipboard.writeText(inv.code); toast("Code kopiert ✓"); } catch(_){ prompt("Code kopieren:", inv.code); } }
+    if (e.target.closest("[data-share]")){ const d = curList() || d0, link = `${location.origin}/app/#liste=${inv.code}`;
+      const text = `Mach bei meiner Liste „${d.name}“ in YPA mit: ${link} (Code: ${inv.code})`;
+      try { if (navigator.share){ await navigator.share({title: d.name, text}); return; } } catch(_){ return; }
+      try { await navigator.clipboard.writeText(text); toast("Einladung kopiert ✓"); } catch(_){ prompt("Diesen Text verschicken:", text); } }
+  });
+};
+window.listKickSw = async (folder, name, btn) => { const d = curList();
+  if (!confirm(`${name} aus der Liste entfernen?`)){ closeSw(btn); return; }
+  try { await post("/app/api/lists", {id: d.id, remove_member: folder}); removeRow(btn);
+    const n = await api("/app/api/lists/" + d.id); openListPage._d = n; drawList(openListPage, n);
+    setTimeout(() => window._peopleBlk && window._peopleBlk._draw(), 300); toast(`${name} entfernt`); } catch(e){ toast(e.message); closeSw(btn); } };
 /* Einstellungen einer Liste */
 window.listSettings = () => { const d = curList(); if (!d) return;
   actionBlock(`${d.emoji || ""} ${d.name}`.trim(), [
@@ -2464,32 +2503,20 @@ window.listSettings = () => { const d = curList(); if (!d) return;
     {label: d.owner ? "Liste löschen" : "Liste verlassen", bad: true, run: listDelete}]);
 };
 window.listRename = () => { const bg = openListPage, d = curList(); if (!d) return;
-  sheet("Umbenennen", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="40" value="${esc(d.name)}"></div></div>`,
-    async (sb) => { await post("/app/api/lists", {id: d.id, rename: sb.querySelector("[name=name]").value}); reloadList(bg); }); };
+  const h = bg.querySelector(".bar h1"); if (!h || h.querySelector("input")) return;
+  h.innerHTML = `<input class="h1edit" maxlength="40" value="${esc(d.name)}" enterkeyhint="done" aria-label="Name der Liste">`;
+  const inp = h.querySelector("input"); inp.focus(); inp.setSelectionRange(0, inp.value.length);
+  let done = false;
+  const fin = async (save) => { if (done) return; done = true; const v = inp.value.trim();
+    if (save && v && v !== d.name){ try { await post("/app/api/lists", {id: d.id, rename: v}); d.name = v; toast("Umbenannt ✓"); reloadList(bg); } catch(e){ toast(e.message); } }
+    h.textContent = d.name; };
+  inp.onkeydown = (e) => { if (e.key === "Enter"){ e.preventDefault(); inp.blur(); } if (e.key === "Escape"){ fin(false); } };
+  inp.onblur = () => fin(true);
+};
 window.listDelete = async () => { const bg = openListPage, d = curList(); if (!d) return;
   if (!confirm(d.owner ? (d.members.length > 1 ? "Liste für alle löschen?" : "Liste löschen?") : "Liste verlassen? Du siehst sie dann nicht mehr.")) return;
   try { await post("/app/api/lists", {id: d.id, delete: true}); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
-window.listShare = async () => { const bg = openListPage, d = curList(); if (!d) return;
-  let inv = null; try { inv = (await post("/app/api/lists", {id: d.id, invite: true})).invite; } catch(e){ toast(e.message); }
-  const link = inv ? `${location.origin}/app/#liste=${inv.code}` : "";
-  const p = listPage("Liste teilen"); const pclose = () => { p.remove(); reloadList(bg); }; p.querySelector("[data-x]").onclick = pclose;
-  const draw = (dd) => { p.querySelector("[data-body]").innerHTML = `<div class="small muted" style="margin:-4px 0 8px">${esc(dd.name)}</div>
-    ${inv ? `<div class="card lcode"><div class="small muted">Einladungs-Code</div><b>${esc(inv.code)}</b><div class="small muted">gilt bis ${esc(dateDE(inv.expires))}</div></div>
-    <button type="button" class="btn full savebtn" onclick="listSendLink()">Einladung senden</button>` : ""}
-    <div class="sec">Mitglieder</div><div class="group">${dd.members.map(m => `<div class="cell ic">${lav([m],1)}<div class="grow">${esc(m.name)}<div class="small muted">${m.owner ? "hat die Liste erstellt" : "kann bearbeiten"}</div></div>${dd.owner && !m.me ? `<button class="linkbtn" style="color:var(--bad)" onclick='listKick(${JSON.stringify(m.id)}, ${JSON.stringify(m.name)})'>Entfernen</button>` : ""}</div>`).join("")}</div>
-    <div class="sec">Mitteilungen an alle</div><div class="group">
-      <label class="cell"><div class="grow">Bei jeder Änderung<div class="small muted">neue Einträge und Abgehaktes</div></div><input type="radio" name="nt" value="alle" ${dd.notify==="alle"?"checked":""} onchange="listNotify('alle')" style="width:22px;height:22px"></label>
-      <label class="cell"><div class="grow">Nur Wichtiges<div class="small muted">wenn dir etwas zugeteilt wird oder die Liste fertig ist</div></div><input type="radio" name="nt" value="wichtig" ${dd.notify!=="alle"?"checked":""} onchange="listNotify('wichtig')" style="width:22px;height:22px"></label></div>
-    <p class="foot">Jeder YPA-Nutzer kann mitmachen – auch mit kostenlosem Konto. Wer den Link öffnet, wird nach der Anmeldung gefragt, ob er mitmachen will.</p>`; };
-  draw(d); p._draw = draw; p._link = link; p._inv = inv; window._sharePage = p;
-};
-window.listSendLink = async () => { const p = window._sharePage, d = curList(); if (!p || !p._inv) return;
-  const text = `Mach bei meiner Liste „${d.name}“ in YPA mit: ${p._link} (Code: ${p._inv.code})`;
-  try { if (navigator.share) { await navigator.share({title: d.name, text}); return; } } catch(_){ return; }
-  try { await navigator.clipboard.writeText(text); toast("Link kopiert ✓"); } catch(_){ prompt("Diesen Text verschicken:", text); } };
 window.listNotify = async (mode) => { const d = curList(); try { await post("/app/api/lists", {id: d.id, notify: mode}); d.notify = mode; toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
-window.listKick = async (folder, name) => { const d = curList(); if (!confirm(`${name} aus der Liste entfernen?`)) return;
-  try { await post("/app/api/lists", {id: d.id, remove_member: folder}); const n = await api("/app/api/lists/" + d.id); openListPage._d = n; window._sharePage._draw(n); } catch(e){ toast(e.message); } };
 
 /* Gerichte & Rezepte (eigene Sammlung – ohne KI, kostenlos) */
 window.addDish = () => {

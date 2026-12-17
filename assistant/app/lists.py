@@ -132,9 +132,11 @@ def detail(root, lid: int, me: str) -> dict:
         it["zustaendig"] = nm(it.get("assignee"))
         it["mir"] = it.get("assignee") == me
     mem = members(root, L["id"])
+    seit = {r["folder"]: r["joined"] for r in root.store.query(
+        "SELECT folder, joined FROM shared_members WHERE list_id = ?", (L["id"],))}
     return {"id": L["id"], "kind": L["kind"], "name": L["name"], "emoji": KINDS[L["kind"]][0],
             "notify": L["notify"], "owner": L["owner"] == me, "owner_name": member_name(root, L["owner"]),
-            "members": [_person(root, f, me) | {"owner": f == L["owner"]} for f in mem],
+            "members": [_person(root, f, me) | {"owner": f == L["owner"], "seit": (seit.get(f) or "")[:10]} for f in mem],
             "items": items, "open": sum(1 for i in items if not i["done"]),
             "done": sum(1 for i in items if i["done"])}
 
