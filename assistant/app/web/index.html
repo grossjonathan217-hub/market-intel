@@ -325,6 +325,30 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u) body.d2 .sheet .bar{to
    damit ihr oberer Rand nicht mit verblasst (im Browser unverändert) */
 html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header{top:calc(env(safe-area-inset-top) + 18px);margin-top:calc(env(safe-area-inset-top) + 18px)}
 html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{top:18px;margin-top:18px}
+/* Monats-Kalender unter „Anstehend → Termine“ */
+.calm{margin-top:14px;border-radius:22px;background:var(--card);overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+[data-cf]:empty{display:none}
+.calm-h{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:10px 6px 4px}
+.calm-h b{text-align:center;font-size:17px;letter-spacing:-.2px}
+.calm-h button{border:0;background:none;color:var(--accent);font-size:22px;line-height:1;padding:6px;cursor:pointer}
+.calm-wd{display:grid;grid-template-columns:repeat(7,1fr);padding:0 6px;font-size:11px;font-weight:600;color:var(--muted);text-align:center;letter-spacing:.3px}
+.calm-vp{overflow:hidden;position:relative}
+.calm-g{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:50px;padding:4px 6px 8px;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
+.calm-g.out-l{transform:translateX(-35%);opacity:0}.calm-g.out-r{transform:translateX(35%);opacity:0}
+.calm-g.in-l{transform:translateX(35%);opacity:0;transition:none}.calm-g.in-r{transform:translateX(-35%);opacity:0;transition:none}
+.calm-d{border-top:.5px solid color-mix(in srgb,var(--text) 8%,transparent);padding:3px 2px 0;min-width:0;overflow:hidden;cursor:pointer}
+.calm-d .n{display:block;width:22px;height:22px;margin:0 auto 2px;border-radius:50%;font-size:13px;line-height:22px;text-align:center}
+.calm-d.oth .n{color:var(--muted);opacity:.45}
+.calm-d.tod .n{background:var(--accent);color:#fff;font-weight:700}
+.calm-d .c{display:block;font-size:9.5px;line-height:13px;padding:0 3px;margin:0 0 1px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:#fff;background:var(--cc)}
+.calm-d .c.past{background:color-mix(in srgb,var(--muted) 30%,transparent);color:var(--muted);text-decoration:line-through}
+.calm-d .more{display:block;font-size:9px;color:var(--muted);text-align:center;line-height:11px}
+.calrow{position:relative;display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px;border-top:.5px solid rgba(255,255,255,.16);color:#fff;font-size:16px;text-align:left}
+.calrow .tm{width:74px;flex:none;color:rgba(255,255,255,.6);font-size:14px;font-variant-numeric:tabular-nums}
+.calrow .ti{min-width:0;flex:1}.calrow .ti small{display:block;font-size:12px;color:rgba(255,255,255,.55)}
+.calrow.past .ti{color:rgba(255,255,255,.5);text-decoration:line-through}
+.evdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--cc)}
 /* Titel auf Heute und Admin etwas größer */
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-today #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-admin #title{font-size:25px!important;letter-spacing:-.4px!important}
 /* Fenster: Pfeil · Titel · Aktion in einer Zeile → kleinere Leiste */
@@ -1684,6 +1708,59 @@ function onTop(pg, fn){
     if ([...document.querySelectorAll(".sheet-bg")].pop() === pg) fn(); });
   pg._obs.observe(document.body, {childList: true});
 }
+/* ---- Monats-Kalender (Anstehend → Termine) ---- */
+const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const isoD = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const calDays = () => +(localStorage.getItem("ypa-caldays") || 4);
+const calUp = (up) => { const lim = new Date(); lim.setDate(lim.getDate() + calDays() - 1); return up.filter(e => e.date <= isoD(lim)); };
+async function calEvents(y, m, host){
+  try { const r = await api(`/app/api/calendar/month?m=${y}-${String(m+1).padStart(2,"0")}`);
+    if (host) host.querySelector("[data-cf]").textContent = r.connected ? "" : "Verbinde deinen Kalender unter Einrichtung – dann stehen hier deine Termine.";
+    return r.events || []; }
+  catch(e){ if (host) host.querySelector("[data-cf]").textContent = e.message || "Kalender gerade nicht erreichbar."; return []; }
+}
+function calMonth(host){
+  const now = new Date(); let y = now.getFullYear(), m = now.getMonth(), busy = false;
+  host.innerHTML = `<div class="calm"><div class="calm-h"><button type="button" data-p aria-label="Voriger Monat">‹</button><b data-t></b><button type="button" data-n aria-label="Nächster Monat">›</button></div>
+    <div class="calm-wd">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<span>${w}</span>`).join("")}</div><div class="calm-vp"><div class="calm-g"></div></div></div><p class="foot" data-cf></p>`;
+  const g = host.querySelector(".calm-g"), t = host.querySelector("[data-t]"), today = isoD(now);
+  const draw = async () => { t.textContent = `${MONTHS[m]} ${y}`;
+    const ev = await calEvents(y, m, host), by = {}; ev.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+    const first = new Date(y, m, 1), start = new Date(y, m, 1 - ((first.getDay() + 6) % 7));
+    let h = ""; for (let i = 0; i < 42; i++){ const d = new Date(start); d.setDate(start.getDate() + i); const k = isoD(d), L = by[k] || [];
+      h += `<div class="calm-d${d.getMonth() !== m ? " oth" : ""}${k === today ? " tod" : ""}" data-d="${k}"><span class="n">${d.getDate()}</span>${L.slice(0, 2).map(e => `<span class="c${k < today ? " past" : ""}" style="--cc:${esc(e.color || "var(--accent)")}">${esc(e.title)}</span>`).join("")}${L.length > 2 ? `<span class="more">+${L.length - 2}</span>` : ""}</div>`; }
+    g.innerHTML = h; host._by = by; };
+  const go = async (dir) => { if (busy) return; busy = true;
+    g.classList.add(dir > 0 ? "out-l" : "out-r"); await new Promise(r => setTimeout(r, 200));
+    m += dir; if (m < 0){ m = 11; y--; } if (m > 11){ m = 0; y++; }
+    await draw(); g.classList.remove("out-l", "out-r"); g.classList.add(dir > 0 ? "in-l" : "in-r"); void g.offsetWidth;
+    g.classList.remove("in-l", "in-r"); setTimeout(() => busy = false, 320); };
+  host.querySelector("[data-p]").onclick = () => go(-1); host.querySelector("[data-n]").onclick = () => go(1);
+  let sx = null, sy = 0; const cal = host.querySelector(".calm");
+  cal.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+  cal.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1); });
+  g.addEventListener("click", e => { const c = e.target.closest("[data-d]"); if (!c) return; const L = (host._by || {})[c.dataset.d] || [];
+    const past = c.dataset.d < today;
+    const dd = new Date(c.dataset.d + "T12:00"), dl = `${["So","Mo","Di","Mi","Do","Fr","Sa"][dd.getDay()]}, ${dd.getDate()}. ${MONTHS[dd.getMonth()]}`;
+    glassBlock(`<div class="t">${esc(dl)}</div>${L.length ? L.map(e => `<div class="calrow${past ? " past" : ""}"><span class="tm">${e.all_day ? "ganztägig" : esc(e.time)}</span><span class="evdot" style="--cc:${esc(e.color || "var(--accent)")}"></span><span class="ti">${esc(e.title)}<small>${esc(e.calendar || "")}</small></span></div>`).join("") : `<p class="calrow" style="justify-content:center;color:rgba(255,255,255,.6)">Keine Termine</p>`}`); });
+  draw();
+}
+window.calSettings = () => { const n = calDays();
+  actionBlock("Kalender", [{label: "Termin hinzufügen", run: () => calAdd()},
+    ...[1,2,3,4,5,7].map(k => ({label: `Oben: ${k === 1 ? "nur heute" : `heute + nächste ${k - 1} Tage`}`, on: k === n, run: () => { localStorage.setItem("ypa-caldays", k); toast("Gespeichert ✓"); const pg = document.querySelector("[data-calm]")?.closest(".sheet-bg"); if (pg){ pg.remove(); todayPage("planung"); } }}))]); };
+window.calAdd = () => { sheet("Neuer Termin", `<div class="group"><div class="cell"><input class="field2" name="t" placeholder="Titel, z. B. Zahnarzt" maxlength="120"></div>
+    <label class="cell" style="gap:10px"><span class="muted">Datum</span><input class="field2" name="d" type="date" value="${isoD(new Date())}" style="text-align:right"></label>
+    <label class="cell" style="gap:10px"><span class="muted">Uhrzeit</span><input class="field2" name="h" type="time" style="text-align:right"></label>
+    <label class="cell" style="gap:10px"><span class="muted">Kalender</span><select class="field2" name="c" style="text-align:right"><option value="">Standard</option></select></label></div>
+    <p class="foot">Ohne Uhrzeit = ganztägig. Der Termin landet direkt in deinem verbundenen Kalender.</p>`,
+  async (f) => { const title = f.querySelector("[name=t]").value.trim();
+    if (!title) throw new Error("Bitte gib einen Titel ein.");
+    await post("/app/api/calendar/add", {title, date: f.querySelector("[name=d]").value, time: f.querySelector("[name=h]").value, calendar: f.querySelector("[name=c]").value});
+    toast("Termin gespeichert ✓"); localStorage.removeItem(TODAY_KEY);
+    const h = document.querySelector("[data-calm]"); if (h) calMonth(h); loadToday(true); }, "Hinzufügen");
+  api("/app/api/calendar/names").then(r => { const sel = [...document.querySelectorAll(".sheet select[name=c]")].pop(); if (!sel) return;
+    sel.innerHTML = `<option value="">Standard</option>` + (r.calendars || []).map(c => `<option>${esc(c.name)}</option>`).join(""); }).catch(() => {}); };
 /* Detailseite zu einem Balken auf „Heute“ */
 window.todayPage = (kind) => {
   const d = window._todayD || {}, td = window._todayTd || {today:[]}, PR = d.prem || {};
@@ -1691,24 +1768,24 @@ window.todayPage = (kind) => {
   const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
   let title = "", b = "";
   if (kind === "termine"){ title = "Termine";
-    const by = {}; up.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+    const by = {}; calUp(up).forEach(e => (by[e.date] = by[e.date] || []).push(e));
     b = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
       : `<div class="card" style="text-align:center">Keine Termine in den nächsten Tagen <i data-g="🎉"></i></div>`;
-    b += `<p class="foot">Heute und die nächsten 3 Tage. Neue Termine trägst du im Chat ein („Zahnarzt Freitag 16 Uhr“).</p>`; }
+    b += `<p class="foot">${calDays() === 1 ? "Heute" : `Heute und die nächsten ${calDays() - 1} Tage`} (einstellbar unter Anstehend). Neue Termine trägst du im Chat ein („Zahnarzt Freitag 16 Uhr“).</p>`; }
   else if (kind === "schule"){ const S = d.school; title = "Stundenplan";
     if (!S || S.error) b = `<div class="card" style="text-align:center">${S ? "Untis ist gerade nicht erreichbar." : "Keine Schule in den nächsten Tagen 🎉"}</div>`;
     else { const act = S.lessons.filter(l=>!l.cancelled);
       b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`; }
     b += `<p class="foot">Ab 20 Uhr siehst du hier schon den nächsten Schultag.</p>`; }
   else if (kind === "planung"){ title = "Anstehend";
-    const by = {}; up.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+    const by = {}; calUp(up).forEach(e => (by[e.date] = by[e.date] || []).push(e));
     const termine = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
       : `<div class="group"><div class="cell muted">Keine Termine in den nächsten Tagen 🎉</div></div>`;
     const todos = `<div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
     const listen = `<div data-lists><div class="group"><div class="cell muted">Lade …</div></div></div>`;
     b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos","Listen"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
-      <div data-tab="0">${termine}</div><div data-tab="1" hidden>${todos}</div><div data-tab="2" hidden>${listen}</div>`;
-    setTimeout(() => planLists(), 0); }
+      <div data-tab="0">${termine}<div data-calm></div><div class="group" style="margin-top:12px"><button type="button" class="cell ic" onclick="calSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div></div><div data-tab="1" hidden>${todos}</div><div data-tab="2" hidden>${listen}</div>`;
+    setTimeout(() => { planLists(); const h = document.querySelector("[data-calm]"); if (h) calMonth(h); }, 0); }
   else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
     b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
   else if (kind === "todos"){ title = "To-dos heute";

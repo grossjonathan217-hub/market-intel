@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import time as _time
 import logging
 import uuid
 from datetime import date, datetime, timedelta
@@ -220,6 +222,19 @@ class ICloudCalendar:
                 return cals[lower.index(pref)]
         return cals[0]
 
+    def _colors_sync(self) -> dict[str, str]:
+        """Farben der Kalender, wie sie in iCloud eingestellt sind (#RRGGBB)."""
+        from caldav.elements.ical import CalendarColor
+        out = {}
+        for c in self._calendars():
+            try:
+                col = str(c.get_property(CalendarColor()) or "").strip()
+            except Exception:  # noqa: BLE001 – Farbe ist nur schön, nicht nötig
+                col = ""
+            if re.fullmatch(r"#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?", col):
+                out[(c.name or "").strip()] = col[:7].lower()
+        return out
+
     def _names_sync(self) -> list[str]:
         return [(c.name or "").strip() for c in self._calendars()]
 
@@ -285,6 +300,16 @@ class ICloudCalendar:
             raise RuntimeError("iCloud ist noch nicht eingerichtet (ICLOUD_USER / ICLOUD_APP_PASSWORD)")
         ical = build_event_ical(summary, start, end, location, description, uid=uid)
         return await asyncio.to_thread(self._add_sync, ical, calendar)
+
+    async def calendar_colors(self) -> dict[str, str]:
+        if not self.configured:
+            return {}
+        now = _time.monotonic()
+        if getattr(self, "_col_cache", None) and now - self._col_cache[0] < 3600:  # Farben ändern sich selten
+            return self._col_cache[1]
+        cols = await asyncio.to_thread(self._colors_sync)
+        self._col_cache = (now, cols)
+        return cols
 
     async def calendar_names(self) -> list[str]:
         if not self.configured:

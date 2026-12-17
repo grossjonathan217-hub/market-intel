@@ -247,7 +247,7 @@ def calendar_changed(svc: Services) -> None:
 
 
 WEEKDAYS_DE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-UPCOMING_DAYS = 4     # Termine: heute + die nächsten 3 Tage
+UPCOMING_DAYS = 7     # Termine: heute + bis zu 6 Tage (wie viele oben stehen, stellt jeder in der App ein)
 SCHOOL_SWITCH_HOUR = 20  # ab 20 Uhr zeigt „Heute“ schon den Stundenplan des nächsten Schultags
 
 
@@ -4688,6 +4688,83 @@ werden.</label></p>
             gsvc, _ = tenants.get(uid)
             gsvc.store.note("mitteilungen", "✅ Deine Eltern haben zugestimmt – du kannst YPA jetzt nutzen.")
         return legal._page("Danke!", "<p>Deine Zustimmung ist gespeichert. Dein Kind kann YPA jetzt nutzen.</p>")
+
+    # ---- Monats-Kalender (Anstehend → Termine) ----
+    cal_cache: dict[tuple, tuple[float, list]] = {}
+
+    def cal_ev(e: dict, cols: dict) -> dict:
+        return {"date": e["start"].date().isoformat(), "title": e.get("summary", ""), "all_day": e.get("all_day", False),
+                "time": "" if e.get("all_day") else f"{e['start']:%H:%M}", "location": e.get("location") or "",
+                "calendar": e.get("calendar") or "", "color": cols.get((e.get("calendar") or "").strip(), "")}
+
+    @app.get("/app/api/calendar/month")
+    async def calendar_month(request: Request, m: str = ""):
+        """Termine eines Monats (mit den Tagen davor/danach, die im Raster stehen) samt Kalenderfarben."""
+        uid, svc, _ = ctx(request)
+        if not re.fullmatch(r"\d{4}-\d{2}", m) or not 1 <= int(m[5:]) <= 12:
+            raise HTTPException(400, "Monat bitte als JJJJ-MM.")
+        if not svc.calendar.configured:
+            return {"connected": False, "events": []}
+        key = (uid, m)  # je Konto getrennt
+        hit = cal_cache.get(key)
+        if hit and root.now().timestamp() - hit[0] < 120:  # Server schonen: 2 Minuten merken
+            return {"connected": True, "events": hit[1]}
+        first = datetime(int(m[:4]), int(m[5:]), 1, tzinfo=svc.settings.tz)
+        start, end = first - timedelta(days=7), first + timedelta(days=45)
+        try:
+            evs = await svc.calendar.list_events(start, end)
+            cols = await svc.calendar.calendar_colors() if hasattr(svc.calendar, "calendar_colors") else {}
+        except Exception as ex:  # noqa: BLE001
+            raise HTTPException(503, f"Kalender gerade nicht erreichbar: {str(ex)[:120]}") from None
+        out = [cal_ev(e, cols) for e in sorted(evs, key=lambda x: x["start"])]
+        if len(cal_cache) > 500:
+            cal_cache.clear()
+        cal_cache[key] = (root.now().timestamp(), out)
+        return {"connected": True, "events": out}
+
+    @app.get("/app/api/calendar/names")
+    async def calendar_list(request: Request):
+        _, svc, _ = ctx(request)
+        if not svc.calendar.configured:
+            return {"connected": False, "calendars": []}
+        try:
+            names = await svc.calendar.calendar_names() if hasattr(svc.calendar, "calendar_names") else []
+            cols = await svc.calendar.calendar_colors() if hasattr(svc.calendar, "calendar_colors") else {}
+        except Exception:  # noqa: BLE001
+            names, cols = [], {}
+        return {"connected": True, "calendars": [{"name": n, "color": cols.get(n, "")} for n in names if n]}
+
+    @app.post("/app/api/calendar/add")
+    async def calendar_add(request: Request):
+        """Termin selbst eintragen – landet direkt im verbundenen Kalender."""
+        uid, svc, _ = ctx(request)
+        if not svc.calendar.configured:
+            raise HTTPException(400, "Verbinde zuerst deinen Kalender unter Einrichtung.")
+        data = await request.json()
+        title = str(data.get("title") or "").strip()[:120]
+        if not title:
+            raise HTTPException(400, "Bitte gib einen Titel ein.")
+        try:
+            day = date.fromisoformat(str(data.get("date") or ""))
+        except ValueError:
+            raise HTTPException(400, "Bitte wähle ein Datum.") from None
+        tm = str(data.get("time") or "").strip()
+        if tm:
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", tm):
+                raise HTTPException(400, "Bitte prüfe die Uhrzeit.")
+            start = datetime.combine(day, datetime.strptime(tm, "%H:%M").time(), svc.settings.tz)
+            end = start + timedelta(hours=1)
+        else:
+            start, end = day, None
+        cal = str(data.get("calendar") or "").strip()[:80] or None
+        try:
+            name = await svc.calendar.add_event(title, start, end, calendar=cal)
+        except Exception as ex:  # noqa: BLE001
+            raise HTTPException(503, f"Der Termin konnte nicht gespeichert werden: {str(ex)[:120]}") from None
+        svc.store.set(EVENTS_KEY, None)  # „Heute“ neu laden
+        for k in [k for k in cal_cache if k[0] == uid]:
+            cal_cache.pop(k, None)
+        return {"ok": True, "calendar": name}
 
     # ---- Eltern bezahlen für ihr minderjähriges Kind (Link per E-Mail, Vertragspartner sind die Eltern) ----
     def ppay_get(t: str) -> dict | None:

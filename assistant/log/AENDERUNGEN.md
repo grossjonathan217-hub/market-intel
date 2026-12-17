@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.58** (`app/web/sw.js`). Tests: 302 grün (`python -m pytest -q`).
+- App-Version: **v1.59** (`app/web/sw.js`). Tests: 305 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.59 Monats-Kalender unter Anstehend
+- Kalender mit echten Terminen und Kalenderfarben, Wischen = Monat wechseln
+- Vergangene Termine grau durchgestrichen, Tag antippen = Termine des Tages
+- Einstellungen: Termin selbst hinzufügen, Anzahl Tage oben (Standard heute + 3)
+- Neue Endpunkte /app/api/calendar/month, names, add
 
 ### 17.12.2026 – v1.58 Home-Bildschirm: oberer Rand nicht mehr verblasst
 - Als Home-Bildschirm-App sitzen die Glas-Leisten 18 px unter der Statusleiste, damit der iOS-Verlauf ihren Rand nicht weichzeichnet (Browser unverändert)
