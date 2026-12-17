@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.50** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.51** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.51 Fix: Rand der Glas-Leiste oben
+- Heller Glanzstreifen innen oben entfernt – Rand oben jetzt genauso wie unten
 
 ### 17.12.2026 – v1.50 Feinheiten: Pfeil, Anstehend, Einkaufswagen, Modul-Rand
 - Zurück-Text überall weg, nur Pfeil; Fenstertitel neben dem Pfeil (kleinere Leiste)
