@@ -281,16 +281,8 @@ body.kb #ctx{bottom:56px}
 .ablk button:not(.sw-del):active{background:rgba(255,255,255,.1)}
 .ablk button.bad{color:#ff6b6b}
 .ablk{max-height:80vh;overflow-y:auto}
-.ablk .pm{display:flex;align-items:center;gap:12px;padding:11px 16px;color:#fff;font-size:16px;text-align:left}
-.ablk .pm .small{color:rgba(255,255,255,.6);font-size:13px}
-.ablk .pms .sw{border-top:.5px solid rgba(255,255,255,.12)}.ablk .pms>.pm{border-top:.5px solid rgba(255,255,255,.12)}
-.ablk .sw-front{background:#2a2e3a}.ablk .sw:not(.open):not(.dragging) .sw-front{background:transparent}.ablk .sw+.sw::before{display:none}
-.ablk .hint{font-size:12px;color:rgba(255,255,255,.5);text-align:center;padding:6px 14px 10px;position:relative}
-.ablk .pcode{border-top:.5px solid rgba(255,255,255,.16);text-align:center;padding:14px;position:relative}
-.ablk .pcode .small{color:rgba(255,255,255,.6);font-size:12px}
-.ablk .pcode b{display:block;font-size:30px;letter-spacing:4px;color:#fff;margin-top:4px;user-select:all;-webkit-user-select:all}
 .bar h1 input.h1edit:focus-visible{outline:none!important}
-.h1edit{font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px solid var(--accent);outline:0!important;box-shadow:none;border-radius:0;width:100%;padding:0;margin:0}
+.h1edit{font:inherit;letter-spacing:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,var(--muted) 55%,transparent);outline:0!important;box-shadow:none;border-radius:0;width:100%;padding:0 0 2px;margin:0;-webkit-appearance:none;appearance:none}
 .ablk button .ok{color:#7fd0ff}
 @keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
@@ -2468,31 +2460,40 @@ function actionBlock(title, items){
   const bg = glassBlock(`${title ? `<div class="t">${esc(title)}</div>` : ""}${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.bad ? "bad" : ""}">${esc(it.label)}${it.on ? ' <span class="ok">✓</span>' : ""}</button>`).join("")}`);
   bg.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b){ bg.remove(); items[+b.dataset.i].run(); } });
 }
-/* Teilen & Personen: wer ist dabei (seit wann), wegwischen = entfernen, Code kopieren/teilen */
+/* Teilen & Personen (eigenes Fenster): wer ist dabei, seit wann; wischen = entfernen; Code kopieren/teilen */
 window.listPeople = async () => { const d0 = curList(); if (!d0) return;
-  const bg = glassBlock(`<div class="t">Teilen & Personen</div><div data-p></div>`), box = bg.querySelector("[data-p]");
+  const p = listPage("Teilen & Personen"); window._peoplePg = p;
   let inv = null; try { inv = (await post("/app/api/lists", {id: d0.id, invite: true})).invite; } catch(_){}
   const draw = () => { const d = curList() || d0;
-    const row = (m) => { const inner = `<div class="pm">${lav([m],1)}<div class="grow">${esc(m.me ? "Du" : m.name)}<div class="small">${m.owner ? "hat die Liste erstellt" : "dabei"}${m.seit ? " seit " + esc(dateDE(m.seit)) : ""}</div></div></div>`;
+    const row = (m) => { const inner = `<div class="cell ic">${lav([m],1)}<div class="grow">${esc(m.me ? "Du" : m.name)}<div class="small muted">${m.owner ? "hat die Liste erstellt" : "dabei"}${m.seit ? " seit " + esc(dateDE(m.seit)) : ""}</div></div></div>`;
       return d.owner && !m.me ? swipe(inner, `listKickSw(${JSON.stringify(m.id).replace(/"/g, "&quot;")}, ${JSON.stringify(m.name).replace(/"/g, "&quot;")}, this)`) : inner; };
-    box.innerHTML = `<div class="pms">${d.members.map(row).join("")}</div>
-      ${d.owner && d.members.length > 1 ? `<div class="hint">Zum Entfernen nach links wischen</div>` : ""}
-      ${inv ? `<div class="pcode"><div class="small">Einladungs-Code · gilt bis ${esc(dateDE(inv.expires))}</div><b>${esc(inv.code)}</b></div>
-      <button type="button" data-copy>Code kopieren</button><button type="button" data-share>Code teilen</button>` : `<div class="hint">Einladen geht gerade nicht.</div>`}`; };
-  draw(); bg._draw = draw; window._peopleBlk = bg;
-  bg.addEventListener("click", async (e) => {
-    if (e.target.closest("[data-copy]")){ try { await navigator.clipboard.writeText(inv.code); toast("Code kopiert ✓"); } catch(_){ prompt("Code kopieren:", inv.code); } }
-    if (e.target.closest("[data-share]")){ const d = curList() || d0, link = `${location.origin}/app/#liste=${inv.code}`;
-      const text = `Mach bei meiner Liste „${d.name}“ in YPA mit: ${link} (Code: ${inv.code})`;
-      try { if (navigator.share){ await navigator.share({title: d.name, text}); return; } } catch(_){ return; }
-      try { await navigator.clipboard.writeText(text); toast("Einladung kopiert ✓"); } catch(_){ prompt("Diesen Text verschicken:", text); } }
-  });
+    p.querySelector("[data-body]").innerHTML = `<div class="small muted" style="margin:-4px 0 8px">${esc(d.emoji || "")} ${esc(d.name)}</div>
+      <div class="sec">Personen · ${d.members.length}</div><div class="group">${d.members.map(row).join("")}</div>
+      ${d.owner && d.members.length > 1 ? `<p class="foot">Zum Entfernen nach links wischen.</p>` : ""}
+      ${inv ? `<div class="sec">Einladen</div><div class="card lcode"><div class="small muted">Einladungs-Code · gilt bis ${esc(dateDE(inv.expires))}</div><b style="user-select:all;-webkit-user-select:all">${esc(inv.code)}</b></div>
+      <div class="group"><button class="cell ic" onclick="peopleCopy()"><span class="badge b-blue">⧉</span><span class="grow" style="color:var(--accent)">Code kopieren</span></button>
+      <button class="cell ic" onclick="peopleShare()"><span class="badge b-teal">⇪</span><span class="grow" style="color:var(--accent)">Code teilen</span></button></div>
+      <p class="foot">Jeder YPA-Nutzer kann mitmachen – auch mit kostenlosem Konto.</p>` : `<p class="foot">Einladen geht gerade nicht.</p>`}`; };
+  p._draw = draw; p._inv = inv; draw();
 };
+window.peopleCopy = async () => { const inv = window._peoplePg && window._peoplePg._inv; if (!inv) return;
+  try { await navigator.clipboard.writeText(inv.code); toast("Code kopiert ✓"); } catch(_){ prompt("Code kopieren:", inv.code); } };
+window.peopleShare = async () => { const inv = window._peoplePg && window._peoplePg._inv, d = curList(); if (!inv || !d) return;
+  const text = `Mach bei meiner Liste „${d.name}“ in YPA mit: ${location.origin}/app/#liste=${inv.code} (Code: ${inv.code})`;
+  try { if (navigator.share){ await navigator.share({title: d.name, text}); return; } } catch(_){ return; }
+  try { await navigator.clipboard.writeText(text); toast("Einladung kopiert ✓"); } catch(_){ prompt("Diesen Text verschicken:", text); } };
+/* Ja/Nein-Frage als Glas-Block */
+function glassAsk(title, yes, no = "Abbrechen"){
+  return new Promise(res => { let done = false; const fin = (v) => { if (!done){ done = true; res(v); } };
+    actionBlock(title, [{label: yes, bad: true, run: () => fin(true)}, {label: no, run: () => fin(false)}]);
+    const bg = [...document.querySelectorAll(".ablk-bg")].pop();
+    bg.addEventListener("click", (e) => { if (!e.target.closest(".ablk")) fin(false); }); });
+}
 window.listKickSw = async (folder, name, btn) => { const d = curList();
-  if (!confirm(`${name} aus der Liste entfernen?`)){ closeSw(btn); return; }
+  if (!(await glassAsk(`${name} wirklich aus der Liste entfernen?`, "Entfernen"))){ closeSw(btn); return; }
   try { await post("/app/api/lists", {id: d.id, remove_member: folder}); removeRow(btn);
     const n = await api("/app/api/lists/" + d.id); openListPage._d = n; drawList(openListPage, n);
-    setTimeout(() => window._peopleBlk && window._peopleBlk._draw(), 300); toast(`${name} entfernt`); } catch(e){ toast(e.message); closeSw(btn); } };
+    setTimeout(() => window._peoplePg && window._peoplePg._draw(), 300); toast(`${name} entfernt`); } catch(e){ toast(e.message); closeSw(btn); } };
 /* Einstellungen einer Liste */
 window.listSettings = () => { const d = curList(); if (!d) return;
   actionBlock(`${d.emoji || ""} ${d.name}`.trim(), [
@@ -2505,7 +2506,7 @@ window.listSettings = () => { const d = curList(); if (!d) return;
 window.listRename = () => { const bg = openListPage, d = curList(); if (!d) return;
   const h = bg.querySelector(".bar h1"); if (!h || h.querySelector("input")) return;
   h.innerHTML = `<input class="h1edit" maxlength="40" value="${esc(d.name)}" enterkeyhint="done" aria-label="Name der Liste">`;
-  const inp = h.querySelector("input"); inp.focus(); inp.setSelectionRange(0, inp.value.length);
+  const inp = h.querySelector("input"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
   let done = false;
   const fin = async (save) => { if (done) return; done = true; const v = inp.value.trim();
     if (save && v && v !== d.name){ try { await post("/app/api/lists", {id: d.id, rename: v}); d.name = v; toast("Umbenannt ✓"); reloadList(bg); } catch(e){ toast(e.message); } }
