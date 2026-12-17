@@ -282,6 +282,11 @@ body.kb #ctx{bottom:56px}
 .ablk button.bad{color:#ff6b6b}
 .ablk{max-height:80vh;overflow-y:auto}
 .bar h1 input.h1edit:focus-visible{outline:none!important}
+.lcode .pcode{display:flex;align-items:center;justify-content:center;gap:10px}
+.lcode .pcode b{margin:0}
+.pcopy{background:none;border:0;color:var(--accent);padding:6px;border-radius:10px;display:grid;place-items:center}
+.pcopy:active,.pshare:active{opacity:.5}
+.pshare{background:none;border:0;color:var(--accent);font:inherit;font-size:16px;display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 8px}
 .h1edit{font:inherit;letter-spacing:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,var(--muted) 55%,transparent);outline:0!important;box-shadow:none;border-radius:0;width:100%;padding:0 0 2px;margin:0;-webkit-appearance:none;appearance:none}
 .ablk button .ok{color:#7fd0ff}
 @keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -2470,9 +2475,9 @@ window.listPeople = async () => { const d0 = curList(); if (!d0) return;
     p.querySelector("[data-body]").innerHTML = `<div class="small muted" style="margin:-4px 0 8px">${esc(d.emoji || "")} ${esc(d.name)}</div>
       <div class="sec">Personen · ${d.members.length}</div><div class="group">${d.members.map(row).join("")}</div>
       ${d.owner && d.members.length > 1 ? `<p class="foot">Zum Entfernen nach links wischen.</p>` : ""}
-      ${inv ? `<div class="sec">Einladen</div><div class="card lcode"><div class="small muted">Einladungs-Code · gilt bis ${esc(dateDE(inv.expires))}</div><b style="user-select:all;-webkit-user-select:all">${esc(inv.code)}</b></div>
-      <div class="group"><button class="cell ic" onclick="peopleCopy()"><span class="badge b-blue">⧉</span><span class="grow" style="color:var(--accent)">Code kopieren</span></button>
-      <button class="cell ic" onclick="peopleShare()"><span class="badge b-teal">⇪</span><span class="grow" style="color:var(--accent)">Code teilen</span></button></div>
+      ${inv ? `<div class="sec">Einladen</div><div class="card lcode"><div class="small muted">Einladungs-Code · gilt bis ${esc(dateDE(inv.expires))}</div>
+      <div class="pcode"><b style="user-select:all;-webkit-user-select:all">${esc(inv.code)}</b><button type="button" class="pcopy" onclick="peopleCopy()" aria-label="Code kopieren"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg></button></div>
+      <button type="button" class="pshare" onclick="peopleShare()"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>Teilen</button></div>
       <p class="foot">Jeder YPA-Nutzer kann mitmachen – auch mit kostenlosem Konto.</p>` : `<p class="foot">Einladen geht gerade nicht.</p>`}`; };
   p._draw = draw; p._inv = inv; draw();
 };
