@@ -1192,13 +1192,15 @@ html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135de
     <form id="auth-register" class="hidden" onsubmit="register(event)">
       <div class="group">
         <div class="cell"><input class="field2" id="rg-name" autocomplete="given-name" placeholder="Vorname" maxlength="60"></div>
+        <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Geburtsdatum</span><input class="field2" id="rg-birth" type="date" autocomplete="bday" style="text-align:right" oninput="rgAge()"></label>
         <div class="cell"><input class="field2" id="rg-email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse"></div>
+        <div class="cell hidden" id="rg-parent-cell"><input class="field2" id="rg-parent" type="email" autocapitalize="off" placeholder="E-Mail eines Elternteils"></div>
         <div class="cell"><input class="field2" id="rg-pw" type="password" autocomplete="new-password" placeholder="Passwort (mind. 8 Zeichen + Zahl)"></div>
         <div class="cell"><input class="field2" id="rg-pw2" type="password" autocomplete="new-password" placeholder="Passwort wiederholen"></div>
       </div>
+      <p class="foot hidden" id="rg-parent-hint" style="padding-top:0;margin-top:-4px">Du bist unter 18: Deine Eltern bekommen eine kurze Info. Pro oder Premium bezahlen sie über einen Link per E-Mail – nutzen kannst du alles selbst.</p>
       <p class="foot" id="rg-pw-hint" style="padding-top:0;margin-top:-4px">Bitte verliere dein Passwort nicht. Zur Not kannst du es später in der App ändern.</p>
       <div class="group">
-        <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Geburtsdatum</span><input class="field2" id="rg-birth" type="date" autocomplete="bday" style="text-align:right"></label>
         <div class="cell" id="rg-invite-cell"><input class="field2" id="rg-invite" autocapitalize="characters" autocomplete="off" placeholder="Einladungscode (optional)"></div>
       </div>
       <p class="foot" id="rg-approval" style="padding-top:0">Ohne Einladungscode bestätigt der Admin dein Konto – meist geht das schnell.</p>
@@ -1332,6 +1334,7 @@ async function api(path, opts={}){
   if (r.status === 403 && data && /Freigabe/.test(data.detail || "")){ showPending(); throw new Error("pending"); }
   if (r.status === 402){ showLocked(); throw new Error("locked"); }
   if (r.status === 428){ showBirth(); throw new Error("birth"); }
+  if (r.status === 412){ const e = new Error((data && data.detail) || "Code nötig"); e.needCode = true; throw e; }
   if (r.status === 423){ showParentWait(); throw new Error("parent"); }
   if (r.status >= 500 && r.headers.get("X-Offline") !== "1") throw new Error("Es gab einen Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.");
   if (!r.ok) throw new Error((data && data.detail) || ("Fehler " + r.status));
@@ -1558,13 +1561,36 @@ window.pwResetStep = (email) => {
       toast("Passwort geändert ✓");
       if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }, "Speichern");
 };
+/* E-Mail-Code: run(code) aufrufen; fehlt der Code (412), schickt der Server ihn und wir fragen ihn im Glas-Fenster ab */
+async function withCode(run){
+  try { return await run(""); }
+  catch(e){ if (!e.needCode) throw e;
+    return await new Promise((ok, bad) => {
+      sheet("Code eingeben", `<p class="foot" style="padding-top:0" data-cinfo>${esc(e.message)}</p>
+        <div class="group"><div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-stelliger Code" style="text-align:center;font-size:22px;letter-spacing:6px"></div></div>
+        <button type="button" class="linkbtn" data-again style="display:block;margin:6px auto 0">Neuen Code senden</button>`,
+        async (bg) => { const c = bg.querySelector("[name=code]").value.replace(/\D/g, "");
+          if (c.length !== 6) throw new Error("Bitte den 6-stelligen Code eingeben.");
+          ok(await run(c)); }, "Bestätigen");
+      const bg = [...document.querySelectorAll(".sheet-bg")].pop();
+      bg.querySelector("[data-x]").onclick = () => { bg.remove(); bad(new Error("Abgebrochen.")); };
+      bg.querySelector("[data-again]").onclick = async () => {
+        try { await run(""); } catch(e2){ bg.querySelector("[data-cinfo]").textContent = e2.message; if (e2.needCode) toast("Neuer Code gesendet ✓"); } };
+    }); }
+}
+window.rgAge = () => { const v = $("#rg-birth").value; let u = false;
+  if (v){ const b = new Date(v+"T12:00"), t = new Date(); let a = t.getFullYear()-b.getFullYear(); if (t < new Date(t.getFullYear(), b.getMonth(), b.getDate())) a--; u = a < 18; }
+  $("#rg-parent-cell").classList.toggle("hidden", !u); $("#rg-parent-hint").classList.toggle("hidden", !u); };
 window.register = async (e) => { e.preventDefault();
   const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
-    invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value};
+    invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value,
+    parent_email: $("#rg-parent-cell").classList.contains("hidden") ? "" : $("#rg-parent").value};
   if (body.password !== $("#rg-pw2").value){ $("#login-msg").textContent = "Die Passwörter stimmen nicht überein."; $("#rg-pw2").focus(); return; }
   if (!body.birth){ $("#login-msg").textContent = "Bitte gib dein Geburtsdatum ein."; return; }
   if (!body.accept){ $("#login-msg").textContent = "Bitte bestätige die Datenschutzerklärung."; return; }
-  try { const r = await post("/app/api/register", body); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
+  if (body.parent_email === "" && !$("#rg-parent-cell").classList.contains("hidden")){ $("#login-msg").textContent = "Bitte gib die E-Mail eines Elternteils ein."; $("#rg-parent").focus(); return; }
+  $("#login-msg").textContent = "";
+  try { const r = await withCode((code) => post("/app/api/register", {...body, code})); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
   catch(err){ $("#login-msg").textContent = err.message; } };
 
@@ -3118,6 +3144,15 @@ const LEGAL_LINKS = `<p class="legal-links"><a href="/agb" target="_blank" rel="
 async function checkout(box, done, plan = "premium"){
   if (!box) return;
   let c; try { c = await api("/app/api/pay/config"); } catch(e){ box.innerHTML = `<p class="foot">${esc(e.message)}</p>`; return; }
+  if (!c.adult && (c.family || {})[plan]){ box.innerHTML = `<div class="tip"><i data-g="👨‍👩‍👧"></i> Ein Familien-Abo schließt ein Elternteil in seinem eigenen Konto ab und schickt dir dann einen Einladungslink.</div>`; return; }
+  if (!c.adult){ const pm = c.parent_email || "";
+    box.innerHTML = `<div class="tip"><i data-g="👨‍👩‍👧"></i> Du bist unter 18 – <b>deine Eltern ${c.free ? "schalten es frei" : "bezahlen"}</b>. Sie bekommen einen Link per E-Mail und schließen das Abo dort ab. Danach hast du ${plan==="pro"?"Pro":"Premium"} sofort.</div>
+      <div class="group"><div class="cell"><input class="field2" data-pmail type="email" autocapitalize="off" placeholder="E-Mail eines Elternteils" value="${esc(pm)}"></div></div>
+      <button type="button" class="btn full" data-ask>Link an Eltern senden</button><p class="small muted" data-amsg style="text-align:center"></p>`;
+    box.querySelector("[data-ask]").onclick = async (ev) => { const b = ev.target; b.disabled = true;
+      try { const r = await post("/app/api/pay/parent", {plan, email: box.querySelector("[data-pmail]").value}); b.textContent = "Gesendet ✓"; box.querySelector("[data-amsg]").textContent = `Link an ${r.email} geschickt. Sobald deine Eltern abgeschlossen haben, bekommst du eine Mitteilung.`; }
+      catch(err){ box.querySelector("[data-amsg]").textContent = err.message; b.disabled = false; } };
+    return; }
   if (c.free){  // vor dem Start: ohne Zahlung freischalten
     box.innerHTML = `<button type="button" class="btn full pp-btn" data-free>Upgrade durchführen</button><p class="foot" data-fmsg>Du bekommst eine Bestätigung per E-Mail mit deiner Abo-ID. Bewahre sie auf – du brauchst sie zum Kündigen.</p>`;
     const fb = box.querySelector("[data-free]");
@@ -3133,7 +3168,6 @@ async function checkout(box, done, plan = "premium"){
     const rq = box.querySelector("[data-req]"); if (myPremium && myPremium.requested) rq.disabled = true;
     rq.onclick = async () => { rq.disabled = true; try { await post("/app/api/premium/request"); rq.textContent = "Angefragt ✓"; } catch(err){ toast(err.message); rq.disabled = false; } };
     return; }
-  if (!c.adult){ box.innerHTML = `<div class="tip"><i data-g="🔞"></i> Premium kaufen geht erst ab 18 Jahren. Den kostenlosen 7-Tage-Test kannst du trotzdem nutzen – und deine Eltern können Premium später für ihr eigenes Konto abschließen.</div>`; return; }
   const fam = (c.family || {})[plan], isPro = plan === "pro", T = isPro || fam ? null : c.trial_until;
   if (!T && !c.has_ok_method){
     box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> Zum Abonnieren brauchst du zuerst ein <b>belastbares Zahlungsmittel</b> (PayPal, Visa oder Mastercard).</div><button type="button" class="btn full" data-gopm>Zahlungsmittel hinterlegen</button>`;
@@ -3190,7 +3224,7 @@ window.payHintSheet = () => { const d = payHintUntil ? esc(dateDE(payHintUntil,{
 window.payMethods = async (after) => {
   let pm; try { pm = await api("/app/api/pay/methods"); } catch(e){ toast(e.message); return; }
   const close = () => { const b = [...document.querySelectorAll(".sheet-bg")].pop(); if (b) b.remove(); };
-  if (!pm.adult){ sheet("Zahlungsmittel", `<div class="tip"><i data-g="🔞"></i> Zahlungsmittel hinterlegen und Premium kaufen geht erst ab 18 Jahren.</div>`, async () => {}, "Fertig"); return; }
+  if (!pm.adult){ sheet("Zahlungsmittel", `<div class="tip"><i data-g="👨‍👩‍👧"></i> Du bist unter 18 – dein Abo schließen deine Eltern ab und bezahlen es. Ein eigenes Zahlungsmittel brauchst du nicht.</div>`, async () => {}, "Fertig"); return; }
   if (!pm.ready){ sheet("Zahlungsmittel", `<div class="tip"><i data-g="⏳"></i> Die Bezahlung wird gerade eingerichtet – bald kannst du hier PayPal, Visa oder Mastercard hinterlegen.</div>`, async () => {}, "Fertig"); return; }
   sheet("Zahlungsmittel", `${pm.methods.length ? `<div class="group">${pm.methods.map(m => `<button type="button" class="cell ic" data-m="${esc(m.id)}"><span class="badge b-blue">${m.type === "card" ? "💳" : "🅿️"}</span><div class="grow">${esc(m.label)}<div class="small muted">${m.default ? "Standard für Abbuchungen" : "Tippen für Optionen"}${m.reason ? ` · ${esc(m.reason)}` : ""}</div></div>${pmPill(m)}</button>`).join("")}</div>` : `<p class="foot" style="margin-top:0">Noch kein Zahlungsmittel hinterlegt.</p>`}
     <div class="sec">Hinzufügen</div>
@@ -3621,7 +3655,7 @@ function showUsage(expired){
       if (sel === "premium") checkout(bg.querySelector("#usage-pay"), () => { clearInterval(lockTimer); bg.remove(); toast("Danke! Premium ist aktiv ✓"); start(); });
       bg.querySelector("#lock-out").onclick = async () => { clearInterval(lockTimer); await fetch("/app/api/logout", {method:"POST"}); bg.remove(); showLogin(); };
       bg.querySelector("#lock-del").onclick = async () => { const pw = prompt("Konto und alle Daten endgültig löschen? Zur Bestätigung dein Passwort eingeben:"); if (!pw) return;
-        try { await post("/app/api/account/delete", {password: pw}); clearInterval(lockTimer); localStorage.removeItem("ypa-seen"); bg.remove(); showLogin(); toast("Konto gelöscht"); } catch(e){ toast(e.message); } };
+        try { await withCode((code) => post("/app/api/account/delete", {password: pw, code})); clearInterval(lockTimer); localStorage.removeItem("ypa-seen"); bg.remove(); showLogin(); toast("Konto gelöscht"); } catch(e){ toast(e.message); } };
     }
     const ok = bg.querySelector("#usage-ok");
     if (!ok) return;
@@ -4286,7 +4320,7 @@ window.broadcast = () => {
 window.deleteAccount = () => {
   sheet("Konto löschen", `<p class="foot" style="padding-top:0">Dein Konto und <b>alle</b> deine Daten (Chat, To-dos, Notizen, Gemerktes, Dateien) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</p>
     <div class="group"><div class="cell"><input class="field2" id="del-pw" type="password" autocomplete="current-password" placeholder="Passwort zur Bestätigung"></div></div>`,
-    async () => { await post("/app/api/account/delete", {password: $("#del-pw").value}); try { await caches.delete("ypa-api"); } catch(_){} localStorage.removeItem("ypa-seen"); toast("Konto gelöscht"); showLogin(); }, "Löschen");
+    async () => { const pw = $("#del-pw").value; await withCode((code) => post("/app/api/account/delete", {password: pw, code})); try { await caches.delete("ypa-api"); } catch(_){} localStorage.removeItem("ypa-seen"); toast("Konto gelöscht"); showLogin(); }, "Löschen");
 };
 const SVC_G = {telegram:"💬", gmail:"📧", icloud:"📅", untis:"🏫", govee:"💡"};  // eigene Symbole statt fremder Marken-Logos  // Ersatz, falls das echte App-Symbol nicht geladen werden kann. Logos: Simple Icons (CC0); Marken gehören den jeweiligen Inhabern
 const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
@@ -4321,7 +4355,8 @@ window.editPassword = () => { const a = window._acc;
     <p class="foot">Mindestens 8 Zeichen, mit Buchstaben und Zahlen. Das iPhone kann dir ein sicheres Passwort vorschlagen und speichern.</p>`,
     async (bg) => { const f = bg.querySelector("form");
       if (f.n1.value !== f.n2.value) throw new Error("Die Passwörter stimmen nicht überein.");
-      await post("/app/api/account/password", {current: f.cur ? f.cur.value : "", new: f.n1.value}); toast("Passwort gespeichert ✓"); renderAccount(); });
+      const cur = f.cur ? f.cur.value : "", nw = f.n1.value;
+      await withCode((code) => post("/app/api/account/password", {current: cur, new: nw, code})); toast("Passwort gespeichert ✓"); renderAccount(); });
 };
 window.renameAccount = async () => { const cur = $("#account h2").textContent; const n = prompt("Dein Name", cur); if (!n || n.trim()===cur) return;
   try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };

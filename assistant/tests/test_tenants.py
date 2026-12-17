@@ -17,10 +17,13 @@ def _owner(svc, settings):
     return client, sent
 
 
-def _guest(app, invite, email="gast@example.org", name="Gast"):
+def _guest(app, invite, email="gast@example.org", name="Gast", mails=None):
     g = TestClient(app, base_url="https://testserver")
-    r = g.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": invite,
-                                          "accept": True, "birth": "1990-05-01"})
+    body = {"name": name, "email": email, "password": PW, "invite": invite, "accept": True, "birth": "1990-05-01"}
+    r = g.post("/app/api/register", json=body)
+    if r.status_code == 412 and mails:  # Mail-Versand eingerichtet: Code aus der letzten Mail eingeben
+        import re
+        r = g.post("/app/api/register", json={**body, "code": re.search(r"\b(\d{6})\b", mails[-1].get_content())[1]})
     assert r.status_code == 200, r.text
     return g
 
@@ -1112,7 +1115,7 @@ def test_family_subscription_and_single_use_links(svc, settings):
     # Anmeldung mit dem Link: sofort Premium, ohne Admin-Freigabe
     lea = TestClient(owner.app, base_url="https://testserver")
     body = {"name": "Lea", "email": "lea2@example.org", "password": PW, "invite": lea_code, "accept": True,
-            "birth": "2010-05-01"}
+            "birth": "2010-05-01", "parent_email": "papa@example.org"}
     assert lea.post("/app/api/register", json=body).status_code == 200
     me = lea.get("/app/api/me").json()
     assert me["premium"]["active"] and me["premium"]["family_member"] and me["usage"] == "premium"

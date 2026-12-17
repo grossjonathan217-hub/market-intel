@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-16.2"
+AGB_VERSION = "2026-12-17"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -147,7 +147,10 @@ Widerrufs Wertersatz für die bis dahin erbrachte Leistung zu zahlen; das Widerr
 vollständiger Vertragserfüllung.</p>
 <h2>§ 8 Mindestalter</h2>
 <p>Die App darf ab 16 Jahren genutzt werden.
-Das kostenpflichtige Abonnement können nur volljährige Personen abschließen.</p>
+Das kostenpflichtige Abonnement können nur volljährige Personen abschließen. Für Minderjährige schließt ein
+Elternteil (Erziehungsberechtigter) das Abonnement über einen Link per E-Mail ab; Vertragspartner und Zahler ist
+dann der Elternteil, die oder der Minderjährige nutzt die Leistungen. Kündigen kann der Elternteil jederzeit unter
+„Verträge hier kündigen“ mit seiner E-Mail-Adresse und der Abo-Nummer.</p>
 <h2>§ 9 Pflichten des Kunden</h2>
 <p>Der Kunde nutzt den Assistenten nicht für rechtswidrige Zwecke und hält seine Zugangsdaten geheim. Bei
 schweren Verstößen kann der Anbieter das Konto nach vorheriger Abmahnung sperren.</p>
@@ -222,7 +225,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-16.2"
+PRIVACY_VERSION = "2026-12-17"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -382,7 +385,11 @@ im Speicher deines Browsers. Keine Werbe- oder Tracking-Cookies, daher kein Cook
 <p>YPA darf ab {MIN_AGE} Jahren genutzt werden. Konten von Personen unter {MIN_AGE} Jahren, die vor dieser Regel
 angelegt wurden, ruhen bis zum {MIN_AGE}. Geburtstag: Es gehen keine Daten an die KI; die Daten können jederzeit
 heruntergeladen oder gelöscht werden. Früher gegebene Zustimmungen von Eltern (Name, E-Mail, Zeitpunkt) bewahren wir
-als Nachweis auf, bis das Konto gelöscht wird. Kostenpflichtige Abos können nur Volljährige abschließen.</p>
+als Nachweis auf, bis das Konto gelöscht wird. Bei Konten unter 18 Jahren speichern wir die bei der Anmeldung
+angegebene E-Mail-Adresse eines Elternteils (Art. 6 Abs. 1 lit. b und f DSGVO): Der Elternteil bekommt eine kurze
+Info über das Konto und – nur wenn das Kind es anfordert – einen Link, um ein Abo abzuschließen und zu bezahlen.
+Schließt ein Elternteil ein Abo ab, speichern wir Name, E-Mail, Zeitpunkt und Zustimmung als Vertragsnachweis
+(Aufbewahrung wie bei Zahlungen). Kostenpflichtige Abos schließen nur Volljährige ab.</p>
 
 <h2>14. Wie lange wir speichern</h2>
 <ul><li>Inhalte und Konto: bis du sie bzw. dein Konto löschst.</li>

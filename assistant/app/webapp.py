@@ -783,7 +783,8 @@ LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api
                 "/app/api/account/export", "/app/api/account/export.zip", "/app/api/account", "/app/api/pay/config", "/app/api/pay/consent",
                 "/app/api/pay/confirm", "/app/api/pay/cancel", "/app/api/usage", "/app/api/pay/methods",
                 "/app/api/pay/methods/setup", "/app/api/pay/methods/save", "/app/api/pay/methods/check",
-                "/app/api/pay/methods/default", "/app/api/pay/methods/delete", "/app/api/pay/buy"}
+                "/app/api/pay/methods/default", "/app/api/pay/methods/delete", "/app/api/pay/buy",
+                "/app/api/pay/parent"}
 METHODS_KEY = "pay_methods"     # {Ordner: [{"id", "type", "brand", "last4", "expiry", "email", "ok", "checked", "default"}]}
 PAY_CUSTOMERS_KEY = "pay_customers"   # {Ordner: PayPal-Kunden-ID}
 BILLING_RETRIES = 3             # so viele Tage hintereinander wird eine fällige Monatszahlung versucht
@@ -796,6 +797,9 @@ CONSENT_TEXTS = {
                "Zeit zahle."),
     "adult": "Ich bin volljährig (mindestens 18 Jahre alt).",
 }
+PARENT_CONSENT = "Ich bin volljährig und erziehungsberechtigt für das Kind, für das ich dieses Abo abschließe."
+PARENT_PAY_KEY = "parent_pay"   # {Hash des Links: {"uid", "plan", "email", "created"}} – Eltern bezahlen fürs Kind
+PARENT_PAY_DAYS = 7
 CONSENT_MAX_AGE = timedelta(hours=2)
 AGES_KEY = "app_ages"           # {uid: {"birth": JJJJ-MM-TT, "parent": {...}|None, "ptok": Hash}}
 AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/account/birth", "/app/api/parent/link",
@@ -1226,6 +1230,53 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
 
+    # --- Bestätigungs-Codes per E-Mail (Anmeldung, Passwort ändern, Konto löschen) ---
+    def mail_ready() -> bool:
+        return bool(app_sender(root) or root.gmail.configured)
+
+    def mask_mail(m: str) -> str:
+        a, _, b = (m or "").partition("@")
+        return f"{a[:2]}•••@{b}" if b else m
+
+    CODE_WHAT = {"register": ("dein neues YPA-Konto zu bestätigen", "Konto bestätigen"),
+                 "password": ("dein YPA-Passwort zu ändern", "Passwort ändern"),
+                 "delete": ("dein YPA-Konto endgültig zu löschen", "Konto löschen")}
+
+    async def need_code(purpose: str, ident: str, given, to: str) -> None:
+        """Ohne Code: einen 6-stelligen Code an `to` schicken und mit 412 antworten (die App fragt ihn dann ab).
+        Mit Code: prüfen (15 Minuten gültig, höchstens 5 Versuche). Ohne eingerichteten Mail-Versand: kein Code."""
+        if not mail_ready():
+            return
+        key = f"mcode:{purpose}:{_h(ident.lower())[:16]}"
+        st = root.store.get(key) or {}
+        code = re.sub(r"\D", "", str(given or ""))
+        if code:
+            if not st.get("code") or datetime.fromisoformat(st["expires"]) < root.now():
+                raise HTTPException(400, "Der Code ist abgelaufen – tippe auf „Neuen Code senden“.")
+            if st.get("tries", 0) >= 5:
+                raise HTTPException(429, "Zu viele Versuche – tippe auf „Neuen Code senden“.")
+            if not secrets.compare_digest(_h(code), st["code"]):
+                st["tries"] = st.get("tries", 0) + 1
+                root.store.set(key, st)
+                raise HTTPException(400, "Falscher Code.")
+            root.store.set(key, {"sent": st.get("sent", [])})
+            return
+        sent = [t for t in st.get("sent", []) if (root.now() - datetime.fromisoformat(t)).total_seconds() < 3600]
+        if len(sent) >= 5:
+            raise HTTPException(429, "Du hast schon mehrere Codes angefordert – warte bitte eine Stunde.")
+        code = f"{secrets.randbelow(10**6):06d}"
+        root.store.set(key, {"code": _h(code), "tries": 0, "sent": sent + [root.now().isoformat()],
+                             "expires": (root.now() + timedelta(minutes=15)).isoformat()})
+        what, subj = CODE_WHAT[purpose]
+        if not await mail_to(to, f"{code} ist dein YPA-Code ({subj})", (
+                f"Hallo,\n\nmit diesem Code bestätigst du, {what}:\n\n    {code}\n\n"
+                "Er gilt 15 Minuten. Gib ihn in der App ein.\n\n"
+                "Du warst das nicht? Dann ignoriere diese E-Mail – es passiert nichts.\n\nDein YPA-Team")):
+            raise HTTPException(400, "Die E-Mail mit dem Code konnte gerade nicht gesendet werden – bitte versuch es "
+                                     "gleich nochmal.")
+        raise HTTPException(412, f"Wir haben dir einen 6-stelligen Code an {mask_mail(to)} geschickt. Schau auch "
+                                 "im Spam-Ordner nach.")
+
     # --- Passwort vergessen: 6-stelliger Code per E-Mail (über das im Admin verbundene Postfach) ---
     def reset_key(email: str) -> str:
         return "pw_reset:" + _h(email)[:16]
@@ -1311,8 +1362,17 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not data.get("accept"):
             raise HTTPException(400, "Bitte bestätige die Datenschutzhinweise.")
         birth = parse_birth(data.get("birth"), root.now().date())
+        from .legal import ADULT_AGE
+        pmail = ""
+        if years_old(birth, root.now().date()) < ADULT_AGE:
+            pmail = str(data.get("parent_email") or "").strip().lower()[:200]
+            if not EMAIL_RE.match(pmail):
+                raise HTTPException(400, "Du bist unter 18 – bitte gib die E-Mail-Adresse eines Elternteils ein.")
+            if pmail == email:
+                raise HTTPException(400, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht deine eigene.")
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
+        await need_code("register", email, data.get("code"), email)  # E-Mail-Adresse bestätigen
         from .tenants import FAMILY_INV_KEY, family_invite_valid, family_norm
         code_in = str(data.get("invite") or "").strip()
         fam = family_invite_valid(root, code_in) if code_in else None
@@ -1341,7 +1401,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                 "VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
                                 (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via,
                                  PENDING if approval else None))
-        set_age(root, uid, birth=birth)
+        set_age(root, uid, birth=birth, **({"pmail": pmail} if pmail else {}))
+        if pmail:
+            asyncio.create_task(mail_to(pmail, f"{name} nutzt jetzt YPA", (
+                f"Hallo,\n\n{name} hat gerade ein Konto bei YPA – Your Personal Assistant erstellt und dich als "
+                "Elternteil angegeben.\n\nYPA ist ein KI-Assistent für Schule und Alltag. Die Nutzung ist kostenlos. "
+                f"Möchte {name} Pro oder Premium, bekommst du einen Link per E-Mail: Abschließen und bezahlen "
+                f"kannst nur du – {name} selbst kann nichts kaufen.\n\n"
+                "Das warst nicht du bzw. kennst du das Konto nicht? Antworte nicht auf diese E-Mail, sondern schreib uns "
+                "über das Impressum der App.\n\nDein YPA-Team")))
         data_ack_set(uid)  # Häkchen bei der Registrierung = Datenweitergabe bestätigt
         if approval:
             # Erst nach der Freigabe wird der Datentresor angelegt; bis dahin sieht er nur die Warte-Seite
@@ -1977,6 +2045,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Mindestens 8 Zeichen, mit Buchstaben und Zahlen.")
         if not row["email"]:
             raise HTTPException(400, "Lege zuerst eine E-Mail-Adresse fest.")
+        if uid != owner_id(root):
+            await need_code("password", str(uid), data.get("code"), row["email"])
         root.store.execute("UPDATE app_users SET pw_hash = ?, pw_changed = ? WHERE id = ?",
                            (hash_pw(new), root.now().isoformat(), uid))
         # Wie bei Apple: andere Geräte werden abgemeldet
@@ -2505,8 +2575,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Das ist ein Testkonto – zum Zurücksetzen unter Administrator → „Als Nutzer "
                                      "ansehen“ neu starten.")
         row = user_row(uid)
-        if not check_pw(str((await request.json()).get("password") or ""), row["pw_hash"]):
+        data = await request.json()
+        if not check_pw(str(data.get("password") or ""), row["pw_hash"]):
             raise HTTPException(400, "Passwort falsch.")
+        if row["email"]:
+            await need_code("delete", str(uid), data.get("code"), row["email"])
         for m in methods_of(row["folder"]):
             await paypal.delete_token(root, m["id"])
         methods_store(row["folder"], [])
@@ -3535,6 +3608,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
                 "custom_id": folder_of_svc(svc) if svc.guest else "", "sub": sub_view(e),
                 "adult": (not svc.guest) or age_status(root, uid)["adult"],
+                "parent_email": age_rec(root, uid).get("pmail", "") if svc.guest else "",
                 "trial_until": (premium_info(root, folder_of_svc(svc)) if svc.guest else {}).get("until")
                 if svc.guest and premium_info(root, folder_of_svc(svc))["trial"] else None,
                 "has_ok_method": svc.guest and any(m.get("ok") for m in methods_of(folder_of_svc(svc)))}
@@ -3612,6 +3686,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         plan = str(data.get("plan") or "")
         if plan != "free" and not root.store.get(FREE_UPGRADE_KEY, True):
             raise HTTPException(403, "Kostenlose Upgrades sind beendet – bitte über die Kasse abonnieren.")
+        if plan != "free" and not age_status(root, uid)["adult"]:
+            raise HTTPException(403, "Du bist unter 18 – das Abo schließen deine Eltern über den Link per E-Mail ab.")
         from .tenants import FAMILY_PLANS, family_head
         if plan not in ("pro", "premium", "free", *FAMILY_PLANS):
             raise HTTPException(400, "Unbekanntes Paket.")
@@ -3682,12 +3758,17 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
         from .tenants import folder_of_svc
-        rec = {"at": paypal.stamp(root), "user": uid, "folder": folder_of_svc(svc), "agb_version": legal.AGB_VERSION,
-               "texts": CONSENT_TEXTS, "plan": plan, "price": f"{plan_price(plan)} € / Monat",
-               "ip_hash": _h(client_ip(request))[:16]}
+        return {"ok": True, "at": consent_save(uid, folder_of_svc(svc), plan, request)["at"]}
+
+    def consent_save(uid: int, folder: str, plan: str, request: Request, payer: dict | None = None) -> dict:
+        """Zustimmung festhalten; payer = Name/E-Mail der Eltern, wenn sie für ihr Kind abschließen."""
+        rec = {"at": paypal.stamp(root), "user": uid, "folder": folder, "agb_version": legal.AGB_VERSION,
+               "texts": {**CONSENT_TEXTS, **({"adult": PARENT_CONSENT} if payer else {})}, "plan": plan,
+               "price": f"{plan_price(plan)} € / Monat", "ip_hash": _h(client_ip(request))[:16],
+               **({"payer": payer} if payer else {})}
         allc = root.store.get(CONSENTS_KEY) or []
         root.store.set(CONSENTS_KEY, [*allc, rec][-20000:])
-        return {"ok": True, "at": rec["at"]}
+        return rec
 
     def last_consent(folder: str) -> dict | None:
         for c in reversed(root.store.get(CONSENTS_KEY) or []):
@@ -3777,10 +3858,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "ok": False if expired else m.get("ok"), "checked": m.get("checked"),
                 "reason": "abgelaufen" if expired else m.get("reason")}
 
-    def adult_guest(uid: int, svc: Services) -> str:
+    def adult_guest(uid: int, svc: Services, parent: bool = False) -> str:
+        """parent=True: die Eltern bezahlen über ihren E-Mail-Link für ihr minderjähriges Kind."""
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto bezahlt nichts.")
-        if not age_status(root, uid)["adult"]:
+        if not parent and not age_status(root, uid)["adult"]:
             raise HTTPException(403, "Zahlungsmittel und Premium-Kauf gibt es erst ab 18 Jahren.")
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
@@ -3817,15 +3899,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Einrichtungs-Token für PayPal-Konto oder Karte (die Daten gibt der Kunde nur bei PayPal ein)."""
         uid, svc, _ = ctx(request)
         folder = adult_guest(uid, svc)
+        return {"id": await method_setup(folder, (await request.json()).get("type"), request, "/app/")}
+
+    async def method_setup(folder: str, kind: str, request: Request, back: str) -> str:
         if len(methods_of(folder)) >= 5:
             raise HTTPException(400, "Höchstens 5 Zahlungsmittel – entferne zuerst eins.")
-        kind = "card" if (await request.json()).get("type") == "card" else "paypal"
+        kind = "card" if kind == "card" else "paypal"
         cust = (root.store.get(PAY_CUSTOMERS_KEY) or {}).get(folder)
         base = (root.settings.base_url or str(request.base_url)).rstrip("/")
         if base.startswith("http://") and "127.0.0.1" not in base and "localhost" not in base:
             base = "https://" + base[7:]
         try:
-            return {"id": await paypal.setup_token(root, kind, cust, f"{base}/app/")}
+            return await paypal.setup_token(root, kind, cust, f"{base}{back}")
         except paypal.PayPalError as ex:
             raise HTTPException(502, str(ex)) from None
 
@@ -3834,7 +3919,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Bestätigtes Zahlungsmittel speichern und gleich auf Belastbarkeit prüfen."""
         uid, svc, _ = ctx(request)
         folder = adult_guest(uid, svc)
-        setup = str((await request.json()).get("setup_token") or "").strip()
+        rec = await method_save(uid, folder, str((await request.json()).get("setup_token") or "").strip())
+        return {"ok": True, "method": method_view(rec)}
+
+    async def method_save(uid: int, folder: str, setup: str) -> dict:
         if not re.match(r"^[A-Za-z0-9-]{6,64}$", setup):
             raise HTTPException(400, "Ungültiges Zahlungsmittel.")
         try:
@@ -3858,7 +3946,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except HTTPException:
             pass
         await retry_due(uid, folder)
-        return {"ok": True, "method": method_view(rec)}
+        return rec
 
     @app.post("/app/api/pay/methods/check")
     async def pay_method_check(request: Request):
@@ -3872,6 +3960,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.post("/app/api/pay/methods/default")
     async def pay_method_default(request: Request):
         uid, svc, _ = ctx(request)
+        if svc.guest and not age_status(root, uid)["adult"]:
+            raise HTTPException(403, "Zahlungsmittel verwalten deine Eltern.")
         from .tenants import folder_of_svc
         folder = folder_of_svc(svc)
         mid = str((await request.json()).get("id") or "")
@@ -3886,6 +3976,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.post("/app/api/pay/methods/delete")
     async def pay_method_delete(request: Request):
         uid, svc, _ = ctx(request)
+        if svc.guest and not age_status(root, uid)["adult"]:
+            raise HTTPException(403, "Zahlungsmittel verwalten deine Eltern.")
         from .tenants import folder_of_svc
         folder = folder_of_svc(svc)
         mid = str((await request.json()).get("id") or "")
@@ -3925,8 +4017,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         Im Premium-Test bestellt: erste Abbuchung am letzten Testtag. Von Pro auf Premium: Pro-Rest wird angerechnet."""
         uid, svc, _ = ctx(request)
         folder = adult_guest(uid, svc)
+        return await do_buy(uid, svc, folder, await request.json())
+
+    async def do_buy(uid: int, svc: Services, folder: str, data: dict) -> dict:
         from .tenants import PRO_PLANS, USAGE_KEY, premium_info, pro_info
-        data = await request.json()
         mid = str(data.get("method_id") or "")
         from .tenants import FAMILY_PLANS, family_head
         plan = data.get("plan") if data.get("plan") in ("pro", *FAMILY_PLANS) else "premium"
@@ -4360,6 +4454,14 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
                "art": v["art"], "grund": v["grund"][:500], "ip_hash": _h(ip)[:16], "status": "eingegangen"}
         rows = root.store.query("SELECT id, folder FROM app_users WHERE lower(email) = ? AND folder IS NOT NULL",
                                 (rec["email"],))
+        if not rows and rec["sub"]:  # Eltern kündigen das Abo ihres Kindes (Zahler-E-Mail + Abo-Nummer)
+            from .tenants import PREMIUM_KEY
+            given = re.sub(r"\s+", "", rec["sub"]).upper()
+            for fo, pe in (root.store.get(PREMIUM_KEY) or {}).items():
+                if (pe.get("payer") or {}).get("email") == rec["email"] and given in (
+                        str(pe.get("sub_id") or "").upper(), str(pe.get("free_id") or "").upper()):
+                    rows = root.store.query("SELECT id, folder FROM app_users WHERE folder = ?", (fo,))
+                    break
         e = pay_entry(rows[0]["folder"]) if rows else {}
         done = None
         given = re.sub(r"\s+", "", rec["sub"]).upper()
@@ -4381,6 +4483,10 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
                     rec["status"] = "gekündigt"
                 except HTTPException:
                     rec["status"] = "PayPal-Fehler – manuell bearbeiten"
+        if done and (e.get("payer") or {}).get("email"):  # Abo der Eltern: Bestätigung auch an sie
+            await mail_to(e["payer"]["email"], "Kündigung bestätigt: YPA-Abo deines Kindes", (
+                f"Hallo {e['payer'].get('name', '')},\n\ndas Abo {done.get('sub_id') or e.get('free_id', '')} ist gekündigt "
+                f"({at[:16].replace('T', ' ')} Uhr). Es wird nichts mehr abgebucht.\n\nViele Grüße\nYPAssistant"))
         reqs = root.store.get(CANCEL_REQ_KEY) or []
         root.store.set(CANCEL_REQ_KEY, [*reqs, rec][-5000:])
         if rec["status"] not in ("gekündigt", "war schon gekündigt"):
@@ -4501,7 +4607,7 @@ Abo auf deinen Wunsch schon lief (siehe <a href="/widerruf">Widerrufsbelehrung</
 <p><b>{e(row['name'])}</b> (geboren am {birth}) möchte <b>YPA – Your Personal Assistant</b> nutzen, einen
 KI-Assistenten für Schule und Alltag. Weil {e(row['name'])} unter 16 ist, brauchen wir deine Zustimmung als
 Erziehungsberechtigte(r) (Art. 8 DSGVO).</p>
-<ul><li>Die Nutzung ist kostenlos (mit Tageslimit). Kostenpflichtige Abos sind erst ab 18 möglich.</li>
+<ul><li>Die Nutzung ist kostenlos (mit Tageslimit). Kostenpflichtige Abos kann nur ein Elternteil abschließen und bezahlen.</li>
 <li>Nachrichten werden zur Beantwortung an Google Gemini geschickt. Details:
 <a href="/datenschutz" target="_blank">Datenschutzerklärung</a>.</li>
 <li>Du kannst die Zustimmung jederzeit per E-Mail widerrufen (siehe <a href="/impressum" target="_blank">Impressum</a>);
@@ -4544,6 +4650,237 @@ werden.</label></p>
             gsvc, _ = tenants.get(uid)
             gsvc.store.note("mitteilungen", "✅ Deine Eltern haben zugestimmt – du kannst YPA jetzt nutzen.")
         return legal._page("Danke!", "<p>Deine Zustimmung ist gespeichert. Dein Kind kann YPA jetzt nutzen.</p>")
+
+    # ---- Eltern bezahlen für ihr minderjähriges Kind (Link per E-Mail, Vertragspartner sind die Eltern) ----
+    def ppay_get(t: str) -> dict | None:
+        if not t or len(t) > 100:
+            return None
+        r = (root.store.get(PARENT_PAY_KEY) or {}).get(_h(t))
+        if not r or datetime.fromisoformat(r["created"]) + timedelta(days=PARENT_PAY_DAYS) < root.now():
+            return None
+        if tenants is None or not tenants.folder_of(r["uid"]) or age_status(root, r["uid"])["adult"]:
+            return None
+        return r
+
+    def ppay_drop(t: str) -> None:
+        allt = root.store.get(PARENT_PAY_KEY) or {}
+        allt.pop(_h(t), None)
+        root.store.set(PARENT_PAY_KEY, allt)
+
+    @app.post("/app/api/pay/parent")
+    async def pay_parent(request: Request):
+        """Minderjährige: Link zum Abschließen und Bezahlen an ein Elternteil schicken."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Nur für Nutzerkonten.")
+        if age_status(root, uid)["adult"]:
+            raise HTTPException(400, "Du bist volljährig – du kannst selbst abonnieren.")
+        from .tenants import PRO_PLANS, USAGE_KEY
+        data = await request.json()
+        plan = "pro" if data.get("plan") == "pro" else "premium"
+        if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
+            raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
+        email = str(data.get("email") or "").strip().lower()[:200]
+        if not EMAIL_RE.match(email):
+            raise HTTPException(400, "Bitte gib die E-Mail-Adresse eines Elternteils ein.")
+        if email == (user_row(uid)["email"] or "").lower():
+            raise HTTPException(400, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht deine eigene.")
+        if not mail_ready():
+            raise HTTPException(400, "E-Mails können gerade nicht verschickt werden – bitte versuch es später nochmal.")
+        sent = [t for t in (svc.store.get("parent_pay_sent") or []) if root.now().timestamp() - t < 3600]
+        if len(sent) >= 3:
+            raise HTTPException(429, "Du hast schon mehrere Links geschickt – warte bitte eine Stunde.")
+        t = secrets.token_urlsafe(24)
+        base = (root.settings.base_url or str(request.base_url)).rstrip("/")
+        name, pkg = user_name(uid), plan_name(svc, plan).removeprefix("YPA ")
+        free = bool(root.store.get(FREE_UPGRADE_KEY, True))
+        cost = ("Vor dem offiziellen Start ist das Abo kostenlos – es wird nichts abgebucht." if free else
+                f"Kosten: {plan_price(plan)} € pro Monat, jederzeit zum Monatsende kündbar.")
+        if not await mail_to(email, f"{name} möchte YPA {pkg} – bitte bestätigen", (
+                f"Hallo,\n\n{name} nutzt YPA – Your Personal Assistant (KI-Assistent für Schule und Alltag) und möchte "
+                f"{pkg}. Weil {name} unter 18 ist, kannst nur du das Abo abschließen.\n\n{cost}\n\n"
+                f"Hier abschließen (der Link gilt {PARENT_PAY_DAYS} Tage):\n{base}/eltern/zahlen?t={t}\n\n"
+                f"Du möchtest das nicht? Dann ignoriere diese E-Mail – {name} nutzt YPA einfach weiter kostenlos.\n\n"
+                "Dein YPA-Team")):
+            raise HTTPException(400, "Die E-Mail konnte gerade nicht gesendet werden – bitte versuch es gleich nochmal.")
+        allt = {k: v for k, v in (root.store.get(PARENT_PAY_KEY) or {}).items() if v["uid"] != uid}
+        allt[_h(t)] = {"uid": uid, "plan": plan, "email": email, "created": root.now().isoformat()}
+        root.store.set(PARENT_PAY_KEY, allt)
+        svc.store.set("parent_pay_sent", sent + [root.now().timestamp()])
+        set_age(root, uid, pmail=email)
+        return {"ok": True, "email": mask_mail(email)}
+
+    def ppay_page(t: str, r: dict, err: str = "") -> str:
+        import json as _json
+        e = _html.escape
+        uid, plan = r["uid"], r["plan"]
+        gsvc, _ = tenants.get(uid)
+        name, pkg = user_name(uid), plan_name(gsvc, plan).removeprefix("YPA ")
+        age = age_status(root, uid)["age"]
+        free = bool(root.store.get(FREE_UPGRADE_KEY, True))
+        ready = paypal.ready(root) and legal.complete(root)
+        price = "kostenlos bis zum offiziellen Start" if free else f"{plan_price(plan).replace('.', ',')} € pro Monat · monatlich kündbar"
+        head = f"""<p><b>{e(name)}</b> ({age}) nutzt <b>YPA – Your Personal Assistant</b> und möchte <b>{e(pkg)}</b>.
+Weil {e(name)} unter 18 ist, schließt du als Elternteil das Abo ab{"" if free else " und bezahlst es"}. {e(name)} kann danach
+alle Funktionen nutzen – eine Zahlungsmöglichkeit bekommt {e(name)} nicht.</p>
+<div class="box"><p style="margin:0"><b>YPA {e(pkg)}</b> für {e(name)}<br>{price}<br>
+<span class="muted">Vertragspartner{"" if free else " und Zahler"}: du</span></p></div>
+{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}"""
+        checks = f"""<p><label>Dein Name<br><input name="name" id="pn" required maxlength="80" style="width:100%;padding:10px;font-size:16px"></label></p>
+<p><label><input type="checkbox" name="parent" value="1" class="ck" required> Ich bin volljährig und erziehungsberechtigt für {e(name)}.</label></p>
+<p><label><input type="checkbox" name="agb" value="1" class="ck" required> Ich stimme den <a href="/agb" target="_blank">AGB</a> zu
+und verlange den sofortigen Beginn; mir ist bekannt, dass mein Widerrufsrecht damit erlischt
+(<a href="/widerruf" target="_blank">Widerrufsbelehrung</a>).</label></p>"""
+        btn = "width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px"
+        if free:
+            return legal._page(f"Abo für {e(name)}", head + f"""<form method="post" action="/eltern/zahlen" class="box">
+<input type="hidden" name="t" value="{e(t)}">{checks}
+<p><button type="submit" style="{btn};background:#0a84ff;color:#fff">{e(pkg)} freischalten</button></p>
+<p class="muted" style="text-align:center">Du bekommst eine Bestätigung mit der Abo-ID per E-Mail.</p></form>""")
+        if not ready:
+            return legal._page(f"Abo für {e(name)}", head + "<p>Die Online-Bezahlung wird gerade eingerichtet – bitte "
+                                                           "öffne den Link in ein paar Tagen nochmal.</p>")
+        cid = paypal.public(root)["client_id"]
+        return legal._page(f"Abo für {e(name)} bezahlen", head + f"""<div class="box">{checks}
+<p style="margin-bottom:6px"><b>Bezahlen mit</b></p><div id="ppb"></div>
+<p><button type="button" id="cardb" style="{btn};background:#111;color:#fff">Mit Karte bezahlen</button></p>
+<div id="cf" hidden><div id="cfn"></div><div id="cfnum"></div><div id="cfexp"></div><div id="cfcvv"></div>
+<p><button type="button" id="cfs" style="{btn};background:#111;color:#fff">Zahlungspflichtig abonnieren</button></p></div>
+<p id="msg" style="font-weight:600"></p>
+<p class="muted" style="text-align:center">Heute wird der erste Monat abgebucht (läuft bei {e(name)} gerade der
+Gratis-Test, erst an dessen letztem Tag). Kündigen jederzeit über den Link in der Bestätigungs-E-Mail.</p></div>
+<script src="https://www.paypal.com/sdk/js?client-id={e(cid)}&currency=EUR&locale=de_DE&components=buttons,card-fields"></script>
+<script>
+const T={_json.dumps(t)}, msg=document.getElementById("msg");
+const ok=()=>document.getElementById("pn").value.trim().length>=2&&[...document.querySelectorAll(".ck")].every(x=>x.checked);
+const need=()=>{{msg.textContent="Bitte zuerst deinen Namen eintragen und beide Häkchen setzen.";}};
+const api=async(step,b)=>{{const r=await fetch("/eltern/zahlen/api",{{method:"POST",headers:{{"Content-Type":"application/json"}},
+  body:JSON.stringify({{t:T,step,...b}})}});const d=await r.json().catch(()=>({{}}));if(!r.ok)throw new Error(d.detail||"Fehler "+r.status);return d;}};
+const setup=async(type)=>{{try{{return (await api("setup",{{type}})).id;}}catch(e){{msg.textContent=e.message;throw e;}}}};
+const saved=async(st)=>{{msg.textContent="Wird geprüft und abgeschlossen …";
+  try{{const m=await api("save",{{setup_token:st}});
+    const r=await api("buy",{{method_id:m.id,name:document.getElementById("pn").value,parent:true,agb:true,waiver:true}});
+    document.body.innerHTML="<h1>Danke!</h1><p>"+r.text+"</p>";}}catch(e){{msg.textContent=e.message;}}}};
+if(!window.paypal){{msg.textContent="PayPal konnte nicht geladen werden – bitte die Seite neu laden.";}}
+else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",label:"paypal"}},
+  onClick:(d,a)=>ok()?a.resolve():(need(),a.reject()),createVaultSetupToken:()=>setup("paypal"),
+  onApprove:(d)=>saved(d.vaultSetupToken),onCancel:()=>{{msg.textContent="Abgebrochen.";}},
+  onError:()=>{{msg.textContent=msg.textContent||"Bei PayPal ist etwas schiefgegangen.";}}}}).render("#ppb");
+document.getElementById("cardb").onclick=()=>{{if(!ok())return need();if(!window.paypal)return;
+  const cf=paypal.CardFields({{createVaultSetupToken:()=>setup("card"),onApprove:(d)=>saved(d.vaultSetupToken),
+    onError:()=>{{msg.textContent="Die Karte konnte nicht gespeichert werden.";}},style:{{input:{{"font-size":"16px"}}}}}});
+  if(!cf.isEligible()){{msg.textContent="Karten gehen gerade nicht – bitte PayPal nutzen.";return;}}
+  document.getElementById("cf").hidden=false;document.getElementById("cardb").hidden=true;
+  cf.NameField({{placeholder:"Name auf der Karte"}}).render("#cfn");cf.NumberField({{placeholder:"Kartennummer"}}).render("#cfnum");
+  cf.ExpiryField({{placeholder:"MM/JJ"}}).render("#cfexp");cf.CVVField({{placeholder:"CVC"}}).render("#cfcvv");
+  document.getElementById("cfs").onclick=async(ev)=>{{if(!ok())return need();ev.target.disabled=true;msg.textContent="Karte wird geprüft …";
+    try{{await cf.submit();}}catch(_){{msg.textContent="Bitte die Kartendaten prüfen.";ev.target.disabled=false;}}}};}};
+</script>""")
+
+    def ppay_html(body: str, status: int = 200) -> HTMLResponse:
+        return HTMLResponse(body, status, headers={"Content-Security-Policy": APP_CSP, "X-Robots-Tag": "noindex",
+                                                   "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+
+    PPAY_BAD = "<p>Dieser Link ist ungültig, abgelaufen oder wurde schon benutzt. Dein Kind kann in der App einen neuen schicken.</p>"
+
+    @app.get("/eltern/zahlen", response_class=HTMLResponse, include_in_schema=False)
+    async def ppay_get_page(t: str = ""):
+        r = ppay_get(t)
+        if r is None:
+            return ppay_html(legal._page("Link ungültig", PPAY_BAD), 404)
+        return ppay_html(ppay_page(t, r))
+
+    def ppay_payer(r: dict, name: str, request: Request) -> dict:
+        return {"name": name, "email": r["email"], "at": paypal.stamp(root), "ip_hash": _h(client_ip(request))[:16]}
+
+    async def ppay_done(r: dict, payer: dict, what: str) -> None:
+        """Abo gehört den Eltern: Zahler merken, Bestätigung an die Eltern, Mitteilung ans Kind."""
+        folder = tenants.folder_of(r["uid"])
+        e = pay_entry(folder)
+        e["payer"] = payer
+        pay_store(folder, e)
+        name = user_name(r["uid"])
+        base = (root.settings.base_url or "").rstrip("/")
+        await mail_to(r["email"], f"Bestätigung: Abo für {name}", (
+            f"Hallo {payer['name']},\n\n{what}\n\nKündigen kannst du jederzeit"
+            + (f" auf {base}/kuendigen" if base else " über „Verträge hier kündigen“ auf der YPA-Seite")
+            + " – mit dieser E-Mail-Adresse und der Abo-Nummer.\n\nViele Grüße\nYPAssistant"))
+        gsvc, _ = tenants.get(r["uid"])
+        gsvc.store.note("mitteilungen", "🎉 Deine Eltern haben dein Abo abgeschlossen – viel Spaß!")
+        tenants.reload(folder)
+
+    @app.post("/eltern/zahlen", response_class=HTMLResponse, include_in_schema=False)
+    async def ppay_free(request: Request):
+        """Vor dem Start: die Eltern schalten Pro/Premium fürs Kind kostenlos frei."""
+        f = await request.form()
+        t = str(f.get("t") or "")
+        r = ppay_get(t)
+        if r is None:
+            return ppay_html(legal._page("Link ungültig", PPAY_BAD), 404)
+        name = str(f.get("name") or "").strip()[:80]
+        if len(name) < 2 or f.get("parent") != "1" or f.get("agb") != "1":
+            return ppay_html(ppay_page(t, r, "Bitte deinen Namen eintragen und beide Häkchen setzen."), 400)
+        if not root.store.get(FREE_UPGRADE_KEY, True):
+            return ppay_html(ppay_page(t, r), 409)
+        from .tenants import PREMIUM_KEY
+        folder = tenants.folder_of(r["uid"])
+        e = pay_entry(folder)
+        if e.get("sub_id") and not e.get("cancelled") and not e.get("free_upgrade"):
+            return ppay_html(legal._page("Schon abgeschlossen", "<p>Für dieses Konto läuft schon ein bezahltes Abo.</p>"), 409)
+        fid = e.get("free_id") if e.get("free_upgrade") and e.get("free_id") else new_free_id()
+        keep = {k: e[k] for k in ("trial_used", "requested") if k in e}
+        new = {**keep, "until": FREE_UNTIL, "since": root.now().date().isoformat(), "free_upgrade": True, "free_id": fid,
+               **({"plan": "pro"} if r["plan"] == "pro" else {})}
+        allp = root.store.get(PREMIUM_KEY) or {}
+        allp[folder] = new
+        root.store.set(PREMIUM_KEY, allp)
+        consent_save(r["uid"], folder, r["plan"], request, ppay_payer(r, name, request))
+        pkg = plan_name(folder, r["plan"]).removeprefix("YPA ")
+        ppay_drop(t)
+        await ppay_done(r, ppay_payer(r, name, request),
+                        f"du hast YPA {pkg} für {user_name(r['uid'])} freigeschaltet. Abo-ID: {fid}\n"
+                        "Vor dem offiziellen Start kostet das Abo nichts. Bevor Bezahlen eingeführt wird, fragen wir dich vorher.")
+        return ppay_html(legal._page("Danke!", f"<p>{_html.escape(pkg)} ist jetzt für {_html.escape(user_name(r['uid']))} "
+                                               f"aktiv. Abo-ID: <b>{fid}</b> – wir haben sie dir auch per E-Mail geschickt.</p>"))
+
+    @app.post("/eltern/zahlen/api", include_in_schema=False)
+    async def ppay_api(request: Request):
+        """Bezahl-Schritte der Eltern-Seite: Zahlungsmittel einrichten, speichern, Abo abschließen."""
+        if ip_limited("ppay", request, 60, 3600, add=True):
+            raise HTTPException(429, "Zu viele Versuche – bitte in einer Stunde nochmal.")
+        data = await request.json()
+        t = str(data.get("t") or "")
+        r = ppay_get(t)
+        if r is None:
+            raise HTTPException(404, "Dieser Link ist ungültig oder abgelaufen.")
+        uid = r["uid"]
+        gsvc, _ = tenants.get(uid)
+        folder = adult_guest(uid, gsvc, parent=True)
+        step = data.get("step")
+        if step == "setup":
+            return {"id": await method_setup(folder, data.get("type"), request, "/eltern/zahlen?t=" + t)}
+        if step == "save":
+            m = await method_save(uid, folder, str(data.get("setup_token") or "").strip())
+            if m.get("ok") is not True:
+                raise HTTPException(402, "Dieses Zahlungsmittel wurde abgelehnt – bitte ein anderes wählen.")
+            return {"id": m["id"]}
+        if step != "buy":
+            raise HTTPException(400, "Unbekannter Schritt.")
+        name = str(data.get("name") or "").strip()[:80]
+        if len(name) < 2 or data.get("parent") is not True or data.get("agb") is not True or data.get("waiver") is not True:
+            raise HTTPException(400, "Bitte deinen Namen eintragen und beide Häkchen setzen.")
+        payer = ppay_payer(r, name, request)
+        consent_save(uid, folder, r["plan"], request, payer)
+        res = await do_buy(uid, gsvc, folder, {"method_id": str(data.get("method_id") or ""), "plan": r["plan"]})
+        ppay_drop(t)
+        pkg = plan_name(folder, r["plan"]).removeprefix("YPA ")
+        price = plan_price(r["plan"]).replace(".", ",")
+        when = (f"Erste Abbuchung am {date.fromisoformat(res['first_due']).strftime('%d.%m.%Y')} (Ende des Gratis-Tests)"
+                if res.get("first_due") else "Der erste Monat wurde heute abgebucht")
+        await ppay_done(r, payer, f"du hast YPA {pkg} für {user_name(uid)} abgeschlossen.\nAbo-Nummer: {res['number']}\n"
+                                  f"{when}, danach monatlich {price} €.")
+        return {"ok": True, "text": _html.escape(f"{pkg} ist für {user_name(uid)} aktiv. Abo-Nummer: {res['number']}. "
+                                                 "Die Bestätigung kommt per E-Mail.")}
 
     @app.post("/app/api/account/birth")
     async def account_birth(request: Request):

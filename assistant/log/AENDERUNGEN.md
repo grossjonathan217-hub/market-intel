@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.52** (`app/web/sw.js`). Tests: 297 grün (`python -m pytest -q`).
+- App-Version: **v1.53** (`app/web/sw.js`). Tests: 301 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.53 E-Mail-Codes + Eltern bezahlen für Minderjährige
+- 6-stelliger Code per E-Mail bei Anmeldung, Passwort ändern und Konto löschen (nur wenn Mail-Versand eingerichtet)
+- Unter 18: Feld für Eltern-E-Mail bei der Anmeldung, Eltern bekommen kurze Info
+- Kauf unter 18: Link an Eltern; Seite /eltern/zahlen (kostenlos freischalten oder PayPal/Karte), Eltern sind Vertragspartner, Kündigen mit Eltern-E-Mail
+- AGB § 8 und Datenschutz Nr. 13 angepasst (Stand 2026-12-17)
 
 ### 17.12.2026 – v1.52 App-Mails über eigenen Absender
 - Admin → ‚App-Mails (Absender)‘: SMTP-Dienst (z. B. Brevo) mit noreply@… eintragen, wird vorher geprüft und verschlüsselt gespeichert

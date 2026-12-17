@@ -253,12 +253,12 @@ def test_premium_end_keeps_account_and_offers_modules(svc, settings):
     assert not b.get("/app/api/me").json()["premium_ended"]
 
 
-def _reg(app, email, name, birth, invite):
+def _reg(app, email, name, birth, invite, **more):
     from fastapi.testclient import TestClient
     from tests.test_tenants import PW
     c = TestClient(app, base_url="https://testserver")
-    r = c.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": invite,
-                                          "accept": True, "birth": birth})
+    _reg.last = {"name": name, "email": email, "password": PW, "invite": invite, "accept": True, "birth": birth, **more}
+    r = c.post("/app/api/register", json=_reg.last)
     return c, r
 
 
@@ -271,8 +271,13 @@ def test_age_rules_from_16(svc, settings):
     assert r.status_code == 400 and "16" in r.json()["detail"]             # unter 16: nein
     _, r = _reg(owner.app, "x@example.org", "X", "", inv())
     assert r.status_code == 400                                            # Geburtsdatum Pflicht
-    teen, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 17}-01-01", inv())
+    _, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 17}-01-01", inv())
+    assert r.status_code == 400 and "Elternteil" in r.json()["detail"]     # unter 18: Eltern-E-Mail Pflicht
+    _, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 17}-01-01", inv(), parent_email="teen@example.org")
+    assert r.status_code == 400                                            # nicht die eigene Adresse
+    teen, r = _reg(owner.app, "teen@example.org", "Tom", f"{y - 17}-01-01", inv(), parent_email="mama@example.org")
     assert r.status_code == 200
+    assert svc.store.get("app_ages")[str(teen.get("/app/api/me").json()["user_id"])]["pmail"] == "mama@example.org"
     me = teen.get("/app/api/me").json()
     assert not me["age"]["needs_parent"] and not me["age"]["too_young"] and not me["age"]["adult"]
     assert teen.get("/app/api/todos").status_code == 200                  # ab 16 ohne Eltern-Zustimmung
@@ -435,7 +440,8 @@ def test_payment_methods_saved_and_checked(svc, settings, pp):
     # Minderjährige können keine Zahlungsmittel hinterlegen
     from tests.test_payments import _reg
     y = svc.now().year
-    t, _ = _reg(owner.app, "t17@example.org", "Teo", f"{y - 17}-01-01", owner.post("/app/api/invite").json()["code"])
+    t, _ = _reg(owner.app, "t17@example.org", "Teo", f"{y - 17}-01-01", owner.post("/app/api/invite").json()["code"],
+                parent_email="eltern@example.org")
     assert t.post("/app/api/pay/methods/setup", json={"type": "paypal"}).status_code == 403
 
 

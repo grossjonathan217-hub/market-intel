@@ -48,10 +48,12 @@ def test_waitlist_signup_confirm_invite_and_leave(svc, settings, monkeypatch):
     mail = sent[-1]
     assert mail["To"] == "lea@example.org" and "frei" in mail["Subject"]
     code = re.search(r"Einladungscode: ([A-Z0-9]{4}-[A-Z0-9]{4})", mail.get_content()).group(1)
-    g = _guest(owner.app, code, "lea@example.org", "Lea")
+    before = len(sent)
+    g = _guest(owner.app, code, "lea@example.org", "Lea", sent)
     assert g.get("/app/api/me").status_code == 200
+    assert len(sent) == before + 1 and "Konto bestätigen" in sent[-1]["Subject"]   # E-Mail-Code bei der Anmeldung
     # Max trägt sich aus
-    leave = _link(sent[-2], "/warteliste/austragen")
+    leave = _link(sent[before - 2], "/warteliste/austragen")
     t = leave.split("t=")[1]
     assert "Austragen" in anon.get(f"/warteliste/austragen?t={t}").text
     assert "ausgetragen" in anon.post("/warteliste/austragen", data={"t": t}).text

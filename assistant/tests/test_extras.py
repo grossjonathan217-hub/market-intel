@@ -10,11 +10,14 @@ from tests.test_payments import _add_method, _setup_shop, all_texts, pp  # noqa:
 from tests.test_tenants import PW, _owner
 
 
-def _reg(owner, email, name, birth, usage=None):
+def _reg(owner, email, name, birth, usage=None, mails=None):
     g = TestClient(owner.app, base_url="https://testserver")
     code = owner.post("/app/api/invite").json()["code"]
-    r = g.post("/app/api/register", json={"name": name, "email": email, "password": PW, "invite": code,
-                                          "accept": True, "birth": birth})
+    body = {"name": name, "email": email, "password": PW, "invite": code, "accept": True, "birth": birth}
+    r = g.post("/app/api/register", json=body)
+    if r.status_code == 412 and mails:  # E-Mail-Versand eingerichtet: erst den Code aus der Mail eingeben
+        import re
+        r = g.post("/app/api/register", json={**body, "code": re.search(r"\b(\d{6})\b", mails[-1].get_content())[1]})
     assert r.status_code == 200, r.text
     if usage:
         g.post("/app/api/usage", json={"usage": usage})
@@ -244,7 +247,10 @@ def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):
     svc.store.set("mail_important", {"ts": svc.now().isoformat(), "list": []})
     m = owner.get("/app/api/today").json()["mails"]
     assert m["list"] == [] and not m["pending"] and not m.get("setup")            # „Keine wichtigen …“
-    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "privat")
+    mails = []
+    monkeypatch.setattr(webapp, "MAIL_SEND", lambda u, pw, msg: mails.append(msg))
+    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "privat", mails)
+    assert "Konto bestätigen" in mails[0]["Subject"]
     assert g.get("/app/api/today").json()["mails"]["setup"]                       # Gast: eigenes Postfach
     assert g.post("/app/api/admin/mail", json={"off": True}).status_code in (403, 400)
     assert owner.post("/app/api/admin/mail", json={"off": True}).json()["ok"]

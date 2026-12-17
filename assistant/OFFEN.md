@@ -14,6 +14,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
   - Telegram (Dubai) und GitHub (USA) für Betreiber-Hinweise/Fehlerberichte: Drittland-Übermittlung so ok?
   - Claude (Anthropic) ist im Code noch als Wahl-KI vorhanden (aus, solange OpenAI an ist) – ganz entfernen oder in den Datenschutz?
   - Haftung für KI-Antworten und Hilfe-Hinweis bei Krisen ausreichend?
+  - Abo für 16–17-Jährige: Eltern schließen über E-Mail-Link ab und bezahlen (Vertragspartner = Eltern, Kind nutzt) – so ok (§§ 107 ff. BGB, AGB § 8)?
 
 ## OpenAI-Umstieg (v1.39)
 - [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.
@@ -31,6 +32,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] App-Mails über eigenen Absender (noreply@eigene-Domain) mit EU-Dienst (z. B. Brevo, kostenloser Plan, AVV abschließen):
       Domain beim Dienst bestätigen (DNS-Einträge), Absender anlegen, SMTP-Schlüssel erstellen → Admin → „App-Mails (Absender)“.
       Danach mit Testkonto „Passwort vergessen“ testen. (Ersetzt den Gmail-Weg und löst die AVV-Frage.)
+      Ab dann gilt automatisch: Code per E-Mail bei Anmeldung, Passwort ändern und Konto löschen; Eltern-Links für Abos.
+      Testen: neues Konto (unter 18, mit Eltern-Adresse) → Code kommt → Premium → „Link an Eltern senden“ → Link öffnen.
 - [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
       „Passwort vergessen“-Codes raus (App-Passwort ging beim privaten Konto nicht → eigene Gmail nur für YPA anlegen).
 - [x] KI-Sparen für alle (11.12.): Sparmodus + Werkzeugauswahl für alle Stufen und Admin; Chat immer sparsames Modell, starkes nur bei schweren Aufgaben. Tageslimits unverändert.
