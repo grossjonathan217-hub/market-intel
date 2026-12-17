@@ -267,6 +267,16 @@ body.kb #ctx{bottom:56px}
 .b-tg{background:#26a5e4}.b-white{background:#fff}.badge.logo{overflow:hidden}.badge.logo img{width:100%;height:100%;display:block}
 .badge svg{width:19px;height:19px}.b-white svg{width:22px;height:22px}
 /* Eingabe-Blatt (wie iOS) */
+/* kleiner durchsichtiger Block unten (Aktionsmenü); Tippen daneben schließt */
+.ablk-bg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.18);display:flex;align-items:flex-end;justify-content:center;animation:fadein .2s ease}
+.ablk{width:calc(100% - 20px);max-width:520px;margin:0 0 calc(env(safe-area-inset-bottom) + 10px);border-radius:16px;overflow:hidden;
+  background:color-mix(in srgb,var(--card) 72%,transparent);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);
+  border:.5px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.25);animation:ablkin .25s cubic-bezier(.2,.9,.3,1)}
+.ablk .t{font-size:13px;color:var(--muted);text-align:center;padding:12px 14px 10px}
+.ablk button{display:block;width:100%;background:none;border:0;border-top:.5px solid var(--line);padding:15px;font:inherit;font-size:17px;color:var(--accent);text-align:center}
+.ablk button.bad{color:var(--bad)}
+@keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
 .sheet-bg{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:stretch}
 .sheet{width:100%;max-width:720px;margin:0 auto;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);animation:pgin .25s ease}
 @keyframes pgin{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
@@ -1312,7 +1322,7 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
 function show(v, from){
   if (v === "account") v = "more";  // Konto steht jetzt oben im Profil
   const prevView = current;
-  document.querySelectorAll(".sheet-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
+  document.querySelectorAll(".sheet-bg,.ablk-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
   cameFrom = from || null;
   current = v;
@@ -2430,21 +2440,27 @@ window.listClearAll = async () => { const bg = openListPage, d = curList(); if (
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {clear_all: true}); toast("Liste geleert ✓"); reloadList(bg); } catch(e){ toast(e.message); } };
 window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); [...document.querySelectorAll(".sheet-bg")].pop().remove(); reloadList(bg); } catch(e){ toast(e.message); } };
-/* Einstellungen einer Liste: eigene Seite hinter einem Balken */
-window.listSettings = () => { const d0 = curList(); if (!d0) return;
-  const p = listPage("Einstellungen"); p.dataset.lset = "1";
-  const draw = () => { const d = curList() || d0; p.querySelector("[data-body]").innerHTML = `<div class="small muted" style="margin:-4px 0 8px">${esc(d.emoji || "")} ${esc(d.name)}</div><div class="group">
-    <button class="cell" onclick="listRename()"><span class="grow">Umbenennen</span><span class="chev">›</span></button>
-    <button class="cell" onclick="listShare()"><span class="grow">Teilen & Mitteilungen</span><span class="val small">${d.notify === "alle" ? "bei jeder Änderung" : "nur Wichtiges"}</span><span class="chev">›</span></button></div>
-    <div class="group" style="margin-top:22px"><button class="cell" onclick="listDelete()"><span class="grow" style="color:var(--bad)">${d.owner ? "Liste löschen" : "Liste verlassen"}</span></button></div>`; };
-  draw(); onTop(p, () => setTimeout(draw, 400));  // nach Umbenennen/Teilen neu zeichnen
+/* Aktionsmenü: kleiner Block unten, Tippen daneben schließt */
+function actionBlock(title, items){
+  const bg = document.createElement("div"); bg.className = "ablk-bg";
+  bg.innerHTML = `<div class="ablk">${title ? `<div class="t">${esc(title)}</div>` : ""}${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.bad ? "bad" : ""}">${esc(it.label)}</button>`).join("")}</div>`;
+  bg.onclick = (e) => { const b = e.target.closest("button[data-i]");
+    if (b){ bg.remove(); items[+b.dataset.i].run(); } else if (!e.target.closest(".ablk")) bg.remove(); };
+  document.body.appendChild(bg);
+}
+/* Einstellungen einer Liste */
+window.listSettings = () => { const d = curList(); if (!d) return;
+  actionBlock(`${d.emoji || ""} ${d.name}`.trim(), [
+    {label: "Umbenennen", run: listRename},
+    {label: `Teilen & Mitteilungen · ${d.notify === "alle" ? "bei jeder Änderung" : "nur Wichtiges"}`, run: listShare},
+    {label: d.owner ? "Liste löschen" : "Liste verlassen", bad: true, run: listDelete}]);
 };
 window.listRename = () => { const bg = openListPage, d = curList(); if (!d) return;
   sheet("Umbenennen", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="40" value="${esc(d.name)}"></div></div>`,
     async (sb) => { await post("/app/api/lists", {id: d.id, rename: sb.querySelector("[name=name]").value}); reloadList(bg); }); };
 window.listDelete = async () => { const bg = openListPage, d = curList(); if (!d) return;
   if (!confirm(d.owner ? (d.members.length > 1 ? "Liste für alle löschen?" : "Liste löschen?") : "Liste verlassen? Du siehst sie dann nicht mehr.")) return;
-  try { await post("/app/api/lists", {id: d.id, delete: true}); document.querySelectorAll(".sheet-bg[data-lset]").forEach(x => x.remove()); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
+  try { await post("/app/api/lists", {id: d.id, delete: true}); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
 window.listShare = async () => { const bg = openListPage, d = curList(); if (!d) return;
   let inv = null; try { inv = (await post("/app/api/lists", {id: d.id, invite: true})).invite; } catch(e){ toast(e.message); }
   const link = inv ? `${location.origin}/app/#liste=${inv.code}` : "";
