@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.46** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.47** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.47 Listen: Bearbeiten-Block, Umbenennen oben, Teilen & Personen mit Entfernen
+- Einstellungen einer Liste als Glas-Block unter ‚Bearbeiten‘ (Umbenennen, Mitteilungen, Löschen)
+- Umbenennen direkt im Titel
+- Teilen & Personen als eigenes Fenster: Personen seit wann, wischen zum Entfernen mit Glas-Frage, Code mit Kopieren und Teilen
 
 ### 17.12.2026 – v1.46 Heute: Termine, To-dos & Listen in einem Balken
 - Ein Balken statt zwei, zeigt nächsten Termin und offene/überfällige To-dos
