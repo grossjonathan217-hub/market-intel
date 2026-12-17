@@ -1,64 +1,362 @@
 {
-  "title": "In this town, everybody dances... except me",
-  "caption": "In this town, everybody dances. Except Leo. Until Saturday. 🕺 #inthistown #hussHussHuss #storytime #fyp",
-  "narrator": "warm",
-  "music": {"bpm": 104, "key": "C", "seed": 23},
-  "cast": {
-    "leo": {"name": "Leo", "voice": "am_puck", "speed": 1.05, "skin": "#f1c27d", "hair": "#6b3e1f", "hair_style": "spiky", "shirt": "#3fa9f5", "pants": "#2d3047", "caption": "#8fd3ff"},
-    "rosa": {"name": "Grandma Rosa", "voice": "af_sarah", "speed": 1.0, "skin": "#e0ac69", "hair": "#e6e6e6", "hair_style": "bun", "shirt": "#e63977", "pants": "#3a2a4a", "acc": ["glasses"], "caption": "#ff9ec4"},
-    "benny": {"name": "Coach Benny", "voice": "am_fenrir", "speed": 1.05, "skin": "#8d5524", "hair": "#111111", "hair_style": "cap", "cap": "#1f3a8a", "shirt": "#ff8a00", "pants": "#222222", "acc": ["badge"], "caption": "#ffc36b"}
+ "title": "In this town, everybody dances... except me",
+ "caption": "In this town, everybody dances. Except Leo. Until Saturday. 🕺 #inthistown #hussHussHuss #storytime #fyp",
+ "narrator": "warm",
+ "music": {
+  "bpm": 104,
+  "key": "C",
+  "seed": 23
+ },
+ "cast": {
+  "leo": {
+   "name": "Leo",
+   "voice": "am_puck",
+   "speed": 1.05,
+   "skin": "#f1c27d",
+   "hair": "#6b3e1f",
+   "hair_style": "spiky",
+   "shirt": "#3fa9f5",
+   "pants": "#2d3047",
+   "caption": "#8fd3ff"
   },
-  "beats": [
-    {"bg": "party_town", "label": "IN THIS TOWN...", "energy": "high", "on_screen": ["leo"], "focus": "leo",
-     "mood": {"leo": "sad"},
-     "lines": [
-       {"who": "narrator", "text": "In this town, everybody dances."},
-       {"who": "leo", "text": "Except me.", "sfx": [{"name": "scratch", "at": 0.0}]},
-       {"who": "narrator", "text": "And on Saturday, that is going to cost the whole town its trophy.", "sfx": [{"name": "boom", "after": true, "at": -0.2}]}
-     ]},
-    {"bg": "morning", "label": "THE PROBLEM", "sub": "One rule: everybody dances", "energy": "low", "on_screen": [],
-     "lines": [
-       {"who": "narrator", "text": "Every year, our town has a dance battle against the town next door. And there is only one rule."},
-       {"who": "narrator", "text": "Every single person has to dance. If even one person sits out, we lose. This year, that person is Leo.", "sfx": [{"name": "sad_trombone", "after": true, "at": -0.5}]}
-     ]},
-    {"bg": "cozy_room", "label": "MEET LEO", "sub": "12 · two left feet", "energy": "mid", "on_screen": ["leo"], "focus": "leo", "enter": ["leo"], "mood": {"leo": "sad"},
-     "sfx": [{"name": "pop", "at": 0.15}],
-     "lines": [
-       {"who": "narrator", "text": "Meet Leo. Twelve years old. He has tried ballet, hip hop and salsa, and he fell over every single time.", "sfx": [{"name": "thud", "after": true, "at": -0.3}]},
-       {"who": "leo", "text": "My feet just don't listen to me."}
-     ]},
-    {"bg": "gym", "label": "MEET GRANDMA ROSA", "sub": "81 · best dancer in town", "label_color": "#e63977", "energy": "mid", "on_screen": ["rosa"], "focus": "rosa", "enter": ["rosa"], "mood": {"rosa": "happy"},
-     "sfx": [{"name": "sparkle", "at": 0.15}],
-     "lines": [
-       {"who": "narrator", "text": "This is Grandma Rosa. Eighty-one years old, and still the best dancer in town."},
-       {"who": "rosa", "text": "Everybody can dance, sweetheart. You just haven't found your dance yet."}
-     ]},
-    {"bg": "park_day", "label": "MEET COACH BENNY", "sub": "Runs the team. Panicking.", "label_color": "#ff8a00", "energy": "mid", "on_screen": ["benny"], "focus": "benny", "enter": ["benny"], "mood": {"benny": "shock"},
-     "sfx": [{"name": "pop", "at": 0.15}],
-     "lines": [
-       {"who": "narrator", "text": "And this is Coach Benny. He runs the town's dance team, and right now, he is in full panic mode."},
-       {"who": "benny", "text": "Six days left. Six! We are doomed!", "sfx": [{"name": "error_buzz", "after": true, "at": -0.2}]}
-     ]},
-    {"bg": "gym", "label": "THE PLAN", "sub": "Trip. Spin. Freeze.", "label_color": "#ff8a00", "energy": "high", "on_screen": ["leo", "rosa"], "focus": "leo", "enter": ["leo"], "mood": {"rosa": "happy"},
-     "sfx": [{"name": "riser", "at": 0.3}],
-     "lines": [
-       {"who": "narrator", "text": "So Grandma Rosa has an idea. Every time Leo trips, he has to turn it into a move."},
-       {"who": "narrator", "text": "Trip, spin and freeze. Over and over, for six days straight."},
-       {"who": "leo", "text": "Wait. That actually looks kind of cool.", "sfx": [{"name": "ding", "after": true, "at": -0.1}]}
-     ]},
-    {"bg": "party_town", "label": "SATURDAY NIGHT", "label_color": "#ff3d6e", "energy": "high", "on_screen": ["leo", "benny", "rosa"], "focus": "leo",
-     "mood": {"leo": "neutral", "benny": "shock", "rosa": "happy"},
-     "lines": [
-       {"who": "narrator", "text": "Saturday night. The other town dances perfectly. Then Leo walks on stage, and trips.", "sfx": [{"name": "thud", "after": true, "at": -0.15}]},
-       {"who": "narrator", "text": "But he spins, and he freezes. And then, the whole town dances his move.", "sfx": [{"name": "bass_drop", "after": true, "at": -0.6}]}
-     ]},
-    {"bg": "party_town", "label": "HAPPY ENDING", "label_color": "#1fae5b", "energy": "happy", "particles_front": true, "on_screen": ["leo", "rosa", "benny"], "focus": "leo",
-     "mood": {"*": "happy"},
-     "sfx": [{"name": "cheer", "at": 0.2}],
-     "lines": [
-       {"who": "crowd", "text": "Huss! Huss! Huss!", "sfx": [{"name": "clap", "at": 0.0}]},
-       {"who": "benny", "text": "We won! We actually won!"},
-       {"who": "narrator", "text": "Now in this town, everybody dances. And everybody dances like Leo.", "pre": 0.1}
-     ], "tail": 0.8}
-  ]
+  "rosa": {
+   "name": "Grandma Rosa",
+   "voice": "af_sarah",
+   "speed": 1.0,
+   "skin": "#e0ac69",
+   "hair": "#e6e6e6",
+   "hair_style": "bun",
+   "shirt": "#e63977",
+   "pants": "#3a2a4a",
+   "acc": [
+    "glasses"
+   ],
+   "caption": "#ff9ec4"
+  },
+  "benny": {
+   "name": "Coach Benny",
+   "voice": "am_fenrir",
+   "speed": 1.05,
+   "skin": "#8d5524",
+   "hair": "#111111",
+   "hair_style": "cap",
+   "cap": "#1f3a8a",
+   "shirt": "#ff8a00",
+   "pants": "#222222",
+   "acc": [
+    "badge"
+   ],
+   "caption": "#ffc36b"
+  }
+ },
+ "beats": [
+  {
+   "bg": "party_town",
+   "label": "IN THIS TOWN...",
+   "energy": "high",
+   "on_screen": [
+    "leo"
+   ],
+   "focus": "leo",
+   "mood": {
+    "leo": "sad"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "In this town, everybody dances."
+    },
+    {
+     "who": "leo",
+     "text": "Except me.",
+     "sfx": [
+      {
+       "name": "scratch",
+       "at": 0.0
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And on Saturday, that is going to cost the whole town its trophy.",
+     "sfx": [
+      {
+       "name": "boom",
+       "after": true,
+       "at": -0.2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "morning",
+   "label": "THE PROBLEM",
+   "sub": "One rule: everybody dances",
+   "energy": "low",
+   "on_screen": [],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Every year, our town has a dance battle against the town next door. And there is only one rule."
+    },
+    {
+     "who": "narrator",
+     "text": "Every single person has to dance. If even one person sits out, we lose. This year, that person is Leo.",
+     "sfx": [
+      {
+       "name": "sad_trombone",
+       "after": true,
+       "at": -0.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "cozy_room",
+   "label": "MEET LEO",
+   "sub": "12 · two left feet",
+   "energy": "mid",
+   "on_screen": [
+    "leo"
+   ],
+   "focus": "leo",
+   "enter": [
+    "leo"
+   ],
+   "mood": {
+    "leo": "sad"
+   },
+   "sfx": [
+    {
+     "name": "pop",
+     "at": 0.15
+    }
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Meet Leo. Twelve years old. He has tried ballet, hip hop and salsa, and he fell over every single time.",
+     "sfx": [
+      {
+       "name": "thud",
+       "after": true,
+       "at": -0.3
+      }
+     ]
+    },
+    {
+     "who": "leo",
+     "text": "My feet just don't listen to me."
+    }
+   ]
+  },
+  {
+   "bg": "gym",
+   "label": "MEET GRANDMA ROSA",
+   "sub": "81 · best dancer in town",
+   "label_color": "#e63977",
+   "energy": "mid",
+   "on_screen": [
+    "rosa"
+   ],
+   "focus": "rosa",
+   "enter": [
+    "rosa"
+   ],
+   "mood": {
+    "rosa": "happy"
+   },
+   "sfx": [
+    {
+     "name": "sparkle",
+     "at": 0.15
+    }
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "This is Grandma Rosa. Eighty-one years old, and still the best dancer in town."
+    },
+    {
+     "who": "rosa",
+     "text": "Everybody can dance, sweetheart. You just haven't found your dance yet."
+    }
+   ]
+  },
+  {
+   "bg": "park_day",
+   "label": "MEET COACH BENNY",
+   "sub": "Runs the team. Panicking.",
+   "label_color": "#ff8a00",
+   "energy": "mid",
+   "on_screen": [
+    "benny"
+   ],
+   "focus": "benny",
+   "enter": [
+    "benny"
+   ],
+   "mood": {
+    "benny": "shock"
+   },
+   "sfx": [
+    {
+     "name": "pop",
+     "at": 0.15
+    }
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "And this is Coach Benny. He runs the town's dance team, and right now, he is in full panic mode."
+    },
+    {
+     "who": "benny",
+     "text": "Six days left. Six! We are doomed!",
+     "sfx": [
+      {
+       "name": "error_buzz",
+       "after": true,
+       "at": -0.2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "gym",
+   "label": "THE PLAN",
+   "sub": "Trip. Spin. Freeze.",
+   "label_color": "#ff8a00",
+   "energy": "high",
+   "on_screen": [
+    "leo",
+    "rosa"
+   ],
+   "focus": "leo",
+   "enter": [
+    "leo"
+   ],
+   "mood": {
+    "rosa": "happy"
+   },
+   "sfx": [
+    {
+     "name": "riser",
+     "at": 0.3
+    }
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "So Grandma Rosa has an idea. Every time Leo trips, he has to turn it into a move."
+    },
+    {
+     "who": "narrator",
+     "text": "Trip, spin and freeze. Over and over, for six days straight."
+    },
+    {
+     "who": "leo",
+     "text": "Wait. That actually looks kind of cool.",
+     "sfx": [
+      {
+       "name": "ding",
+       "after": true,
+       "at": -0.1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "party_town",
+   "label": "SATURDAY NIGHT",
+   "label_color": "#ff3d6e",
+   "energy": "high",
+   "on_screen": [
+    "leo",
+    "benny",
+    "rosa"
+   ],
+   "focus": "leo",
+   "mood": {
+    "leo": "neutral",
+    "benny": "shock",
+    "rosa": "happy"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Saturday night. The other town dances perfectly. Then Leo walks on stage, and trips.",
+     "sfx": [
+      {
+       "name": "thud",
+       "after": true,
+       "at": -0.15
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "But he spins, and he freezes. And then, the whole town dances his move.",
+     "sfx": [
+      {
+       "name": "bass_drop",
+       "after": true,
+       "at": -0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "party_town",
+   "label": "HAPPY ENDING",
+   "label_color": "#1fae5b",
+   "energy": "happy",
+   "particles_front": true,
+   "on_screen": [
+    "leo",
+    "rosa",
+    "benny"
+   ],
+   "focus": "leo",
+   "mood": {
+    "*": "happy"
+   },
+   "sfx": [
+    {
+     "name": "cheer",
+     "at": 0.2
+    }
+   ],
+   "lines": [
+    {
+     "who": "crowd",
+     "text": "Huss! Huss! Huss!",
+     "sfx": [
+      {
+       "name": "clap",
+       "at": 0.0
+      }
+     ]
+    },
+    {
+     "who": "benny",
+     "text": "We won! We actually won!"
+    },
+    {
+     "who": "narrator",
+     "text": "Now in this town, everybody dances. And everybody dances like Leo.",
+     "pre": 0.1
+    }
+   ],
+   "tail": 0.8
+  }
+ ],
+ "lexicon": {
+  "Rosa": "ɹˈOzə"
+ }
 }
