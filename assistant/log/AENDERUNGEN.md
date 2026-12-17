@@ -12,6 +12,10 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 17.12.2026 – Design-Werkzeug
+- dev/design.py: Seiten-Tafeln mit Test-CSS, Vorher/Nachher, hell/dunkel, kleine Vorschau zum Token-Sparen
+- stil-Modus: berechnete Stile als Text
+
 ### 17.12.2026 – v1.47 Listen: Bearbeiten-Block, Umbenennen oben, Teilen & Personen mit Entfernen
 - Einstellungen einer Liste als Glas-Block unter ‚Bearbeiten‘ (Umbenennen, Mitteilungen, Löschen)
 - Umbenennen direkt im Titel
