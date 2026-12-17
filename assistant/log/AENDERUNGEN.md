@@ -12,6 +12,9 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 17.12.2026 – Mail-Versand im Protokoll sichtbar
+- Jede App-Mail schreibt eine Zeile ins Server-Protokoll (Empfänger gekürzt, Code ausgeblendet) – Fehler nennen den Empfänger
+
 ### 17.12.2026 – v1.56 Einladungs-Abfrage: Hintergrund zeigt Anmelde-Seite
 - Hinter der Abfrage beim Einladungslink steht jetzt die Anmelde-Seite statt einer leeren Fläche
 

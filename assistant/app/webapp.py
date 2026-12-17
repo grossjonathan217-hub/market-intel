@@ -3638,12 +3638,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                     await asyncio.to_thread(MAIL_SEND, snd["user"], snd["password"], msg)
                 else:
                     await asyncio.to_thread(smtp_send, snd["host"], int(snd["port"]), snd["user"], snd["password"], msg)
+                log.info("App-Mail gesendet über %s an %s: %s", snd["host"], mask_mail(to), re.sub(r"\d{6}", "······", subject)[:60])
                 return True
             msg["From"] = root.gmail.user
             await asyncio.to_thread(MAIL_SEND or _smtp_send, root.gmail.user, root.gmail.password, msg)
+            log.info("App-Mail gesendet über Gmail an %s: %s", mask_mail(to), re.sub(r"\d{6}", "······", subject)[:60])
             return True
         except Exception:  # noqa: BLE001
-            log.exception("Bestätigungs-Mail konnte nicht gesendet werden")
+            log.exception("App-Mail an %s konnte nicht gesendet werden", mask_mail(to))
             return False
 
     def free_mail(kind: str, name: str, pkg: str, fid: str) -> tuple[str, str]:
