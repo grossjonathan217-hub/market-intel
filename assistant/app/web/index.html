@@ -1507,11 +1507,15 @@ async function planLists(){
   let d; try { d = await refreshListsMode(); } catch(_){} if (!d){ el.innerHTML = `<div class="group"><div class="cell muted">Listen gerade nicht erreichbar</div></div>`; return; }
   el.innerHTML = listsHtml(d).replace('onclick="openMyTodos()"', `onclick="window._goMyTodos=true;show('todos','today')"`);
   // Kommt man aus einer Liste zurück, Zahlen neu laden
-  const pg = el.closest(".sheet-bg");
-  if (pg && !pg._obs){ pg._obs = new MutationObserver(() => {
-      if (!pg.isConnected) return pg._obs.disconnect();
-      if ([...document.querySelectorAll(".sheet-bg")].pop() === pg) planLists(); });
-    pg._obs.observe(document.body, {childList: true}); }
+  onTop(el.closest(".sheet-bg"), planLists);
+}
+/* fn aufrufen, sobald die Seite pg wieder ganz oben liegt (ein Fenster darüber wurde geschlossen) */
+function onTop(pg, fn){
+  if (!pg || pg._obs) return;
+  pg._obs = new MutationObserver(() => {
+    if (!pg.isConnected) return pg._obs.disconnect();
+    if ([...document.querySelectorAll(".sheet-bg")].pop() === pg) fn(); });
+  pg._obs.observe(document.body, {childList: true});
 }
 /* Detailseite zu einem Balken auf „Heute“ */
 window.todayPage = (kind) => {
@@ -2395,10 +2399,7 @@ function drawList(bg, d){
   if (d.kind === "einkauf") h += `<p class="foot">Mehrere Sachen auf einmal: mit Komma trennen. Abhaken gilt für alle.</p>`;
   if (done.length) h += `<div class="sec">Erledigt · ${done.length}</div><div class="group">${done.slice(0, 30).map(it => listItemRow(d, it)).join("")}</div>
     <button type="button" class="linkbtn" style="display:block;margin:8px auto 0;color:var(--bad)" onclick="listClearDone()">Erledigte löschen</button>`;
-  h += `<div class="sec">Einstellungen</div><div class="group">
-    <button class="cell" onclick="listRename()"><span class="grow">Umbenennen</span><span class="chev">›</span></button>
-    <button class="cell" onclick="listShare()"><span class="grow">Teilen & Mitteilungen</span><span class="val small">${d.notify === "alle" ? "bei jeder Änderung" : "nur Wichtiges"}</span><span class="chev">›</span></button>
-    <button class="cell" onclick="listDelete()"><span class="grow" style="color:var(--bad)">${d.owner ? "Liste löschen" : "Liste verlassen"}</span></button></div>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="listSettings()"><span class="badge b-gray">⚙️</span><div class="grow">Einstellungen<div class="small muted">Umbenennen, Teilen, ${d.owner ? "Löschen" : "Verlassen"}</div></div><span class="chev">›</span></button></div>`;
   bg.querySelector("[data-body]").innerHTML = h;
 }
 const curList = () => openListPage && openListPage._d;
@@ -2429,12 +2430,21 @@ window.listClearAll = async () => { const bg = openListPage, d = curList(); if (
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {clear_all: true}); toast("Liste geleert ✓"); reloadList(bg); } catch(e){ toast(e.message); } };
 window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); [...document.querySelectorAll(".sheet-bg")].pop().remove(); reloadList(bg); } catch(e){ toast(e.message); } };
+/* Einstellungen einer Liste: eigene Seite hinter einem Balken */
+window.listSettings = () => { const d0 = curList(); if (!d0) return;
+  const p = listPage("Einstellungen"); p.dataset.lset = "1";
+  const draw = () => { const d = curList() || d0; p.querySelector("[data-body]").innerHTML = `<div class="small muted" style="margin:-4px 0 8px">${esc(d.emoji || "")} ${esc(d.name)}</div><div class="group">
+    <button class="cell" onclick="listRename()"><span class="grow">Umbenennen</span><span class="chev">›</span></button>
+    <button class="cell" onclick="listShare()"><span class="grow">Teilen & Mitteilungen</span><span class="val small">${d.notify === "alle" ? "bei jeder Änderung" : "nur Wichtiges"}</span><span class="chev">›</span></button></div>
+    <div class="group" style="margin-top:22px"><button class="cell" onclick="listDelete()"><span class="grow" style="color:var(--bad)">${d.owner ? "Liste löschen" : "Liste verlassen"}</span></button></div>`; };
+  draw(); onTop(p, () => setTimeout(draw, 400));  // nach Umbenennen/Teilen neu zeichnen
+};
 window.listRename = () => { const bg = openListPage, d = curList(); if (!d) return;
   sheet("Umbenennen", `<div class="group"><div class="cell"><input class="field2" name="name" maxlength="40" value="${esc(d.name)}"></div></div>`,
     async (sb) => { await post("/app/api/lists", {id: d.id, rename: sb.querySelector("[name=name]").value}); reloadList(bg); }); };
 window.listDelete = async () => { const bg = openListPage, d = curList(); if (!d) return;
   if (!confirm(d.owner ? (d.members.length > 1 ? "Liste für alle löschen?" : "Liste löschen?") : "Liste verlassen? Du siehst sie dann nicht mehr.")) return;
-  try { await post("/app/api/lists", {id: d.id, delete: true}); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
+  try { await post("/app/api/lists", {id: d.id, delete: true}); document.querySelectorAll(".sheet-bg[data-lset]").forEach(x => x.remove()); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
 window.listShare = async () => { const bg = openListPage, d = curList(); if (!d) return;
   let inv = null; try { inv = (await post("/app/api/lists", {id: d.id, invite: true})).invite; } catch(e){ toast(e.message); }
   const link = inv ? `${location.origin}/app/#liste=${inv.code}` : "";
