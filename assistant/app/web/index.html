@@ -3520,13 +3520,13 @@ window.aboutPage = async () => {
     ${D.enabled ? `<div class="dfoot"><button type="button" class="dcta" onclick="$('#donpage').remove();donPage()">💙 Unsere Unterstützer</button></div>` : ""}`;
   document.body.appendChild(pg);
 };
-/* Neues „Heute“: „YPA unterstützen“ antippen klappt an derselben Stelle die Spendenkarte auf (kein neues Fenster) */
+/* Heute: der dezente Knopf bleibt stehen, beim Antippen klappt der Spendenblock darunter auf */
 window.donOpen = async (ask) => {
   const D = await donData(); if (!D || !D.enabled) return toast("Unterstützen ist gerade nicht möglich.");
   let box = $("#xdon");
   if (!box){ const b = document.querySelector(".don2"); if (!b) return;
-    b.insertAdjacentHTML("afterend", `<div class="xdon" id="xdon"><div id="xdon-in">${donMain(D)}</div></div>`); b.remove(); box = $("#xdon"); }
-  box.scrollIntoView({behavior: "smooth", block: "center"});
+    b.insertAdjacentHTML("afterend", `<div class="xdon" id="xdon"><div id="xdon-in">${donMain(D)}</div></div>`); }
+  box = $("#xdon"); box.scrollIntoView({behavior: "smooth", block: "center"});
   if (ask) donAsk();
 };
 window.donFromPage = async () => {
