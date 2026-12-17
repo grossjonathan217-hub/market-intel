@@ -318,6 +318,21 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u) body.d2 .sheet .bar{to
   background:color-mix(in srgb,var(--card) 24%,transparent)!important;backdrop-filter:blur(14px) saturate(170%)!important;-webkit-backdrop-filter:blur(14px) saturate(170%)!important;
   border:.5px solid color-mix(in srgb,#fff 55%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 30px -14px rgba(10,30,90,.35)}
 :root[data-theme=dark] body.d2 .sheet .bar{border-color:rgba(255,255,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px -12px rgba(0,0,0,.7)}
+/* Titel auf Heute und Admin etwas größer */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-today #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-admin #title{font-size:25px!important;letter-spacing:-.4px!important}
+/* Fenster: Pfeil · Titel · Aktion in einer Zeile → kleinere Leiste */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{display:grid!important;grid-template-columns:40px 1fr 40px;align-items:center;padding:6px 8px!important;min-height:48px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bk{grid-column:1;grid-row:1;margin:0;padding:6px;justify-content:center}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar h1{grid-column:2;grid-row:1;margin:0!important;font-size:19px!important;line-height:1.2!important;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr{grid-column:3;grid-row:1;margin:0;padding:6px;display:grid;place-items:center;color:var(--bad)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr svg{width:23px;height:23px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .h1edit{text-align:center}
+/* Glas-Rand in der Zweitfarbe des Moduls (dezent), innen unverändert */
+body.d2{--mod2:color-mix(in srgb,var(--accent) 60%,#fff)}
+body.d2.tier-pro{--mod2:#cfd6df}
+body.d2.tier-premium{--mod2:#dcb867}
+body.d2.tier-admin{--mod2:#94a3b8}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{border:1px solid color-mix(in srgb,var(--mod2) 55%,transparent)!important}
 /* ===== Design 3: Feinheiten ===== */
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 header{border-bottom-color:transparent;transition:border-color .25s,box-shadow .25s}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3.scrolled header{border-bottom-color:color-mix(in srgb,var(--text) 10%,transparent);box-shadow:0 6px 24px -18px rgba(0,0,0,.45)}
@@ -1421,7 +1436,7 @@ function show(v, from){
   document.querySelectorAll(".sheet-bg,.ablk-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
   cameFrom = from || null;
-  current = v; document.body.classList.toggle("on-today", v === "today");
+  current = v; document.body.classList.toggle("on-today", v === "today"); document.body.classList.toggle("on-admin", v === "admin");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
@@ -1639,7 +1654,7 @@ window.todayPage = (kind) => {
     else { const act = S.lessons.filter(l=>!l.cancelled);
       b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`; }
     b += `<p class="foot">Ab 20 Uhr siehst du hier schon den nächsten Schultag.</p>`; }
-  else if (kind === "planung"){ title = "Termine, To-dos & Listen";
+  else if (kind === "planung"){ title = "Anstehend";
     const by = {}; up.forEach(e => (by[e.date] = by[e.date] || []).push(e));
     const termine = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
       : `<div class="group"><div class="cell muted">Keine Termine in den nächsten Tagen 🎉</div></div>`;
@@ -1723,7 +1738,7 @@ async function renderTodayInner(d, td){
   const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length, e0 = up[0];
   const parts = [e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "keine Termine",
                  over ? `${over} To-do überfällig` : openT.length ? `${openT.length} To-dos offen` : "To-dos erledigt ✓"];
-  h += bar("🗂️","blue","Termine, To-dos & Listen", parts.join(" · "), "", "todayPage('planung')", over > 0);
+  h += bar("🗂️","blue","Anstehend", parts.join(" · "), "", "todayPage('planung')", over > 0);
   if (!isGuest && tab3 === "todos") h += bar("💡","yellow","Licht", d.lights ? "steuern" : "nicht verbunden", "", "show('light','today')");
   // E-Mails
   if (d.mails){ const M = d.mails;
@@ -2222,7 +2237,7 @@ window.talkStart = async () => {
   const micAn = ac.createAnalyser(); micAn.fftSize = 1024; ac.createMediaStreamSource(stream).connect(micAn);
   const outAn = ac.createAnalyser(); outAn.fftSize = 1024; outAn.connect(ac.destination);
   const el = document.createElement("div"); el.className = "talkpage";
-  el.innerHTML = `<div class="t-top"><button type="button" class="bk" data-a="back">${BACK_SVG}Zurück</button><span class="t-time">00:00</span></div>
+  el.innerHTML = `<div class="t-top"><button type="button" class="bk" data-a="back" aria-label="Zurück">${BACK_SVG}</button><span class="t-time">00:00</span></div>
     <h1>Gespräch</h1><div class="t-state"></div>
     <div class="t-orbw"><div class="t-orb" data-a="orb">${TK_LOGO}<span>YPA</span></div></div>
     <div class="t-heard"></div><div class="t-say"></div>
@@ -2483,7 +2498,7 @@ window.openList = async (id) => {
   const close = () => { clearInterval(bg._t); bg.remove(); if (openListPage === bg) openListPage = null; if (current === "todos") renderTodos(); };
   bg.querySelector("[data-x]").onclick = close;
   openListPage = bg; bg._d = d; drawList(bg, d);
-  if (d.kind === "einkauf") bg.querySelector(".bar .bk").insertAdjacentHTML("afterend", `<button type="button" class="bclr" onclick="listClearAll()">Alles löschen</button>`);
+  if (d.kind === "einkauf") bg.querySelector(".bar .bk").insertAdjacentHTML("afterend", `<button type="button" class="bclr" onclick="listClearAll()" aria-label="Ganze Liste löschen">${TRASH}</button>`);
   bg._t = setInterval(async () => {  // Änderungen der anderen sehen
     if (!document.body.contains(bg)) { clearInterval(bg._t); return; }
     if (bg !== [...document.querySelectorAll(".sheet-bg")].pop()) return;
@@ -2541,7 +2556,7 @@ window.listSwipeDel = async (iid, btn) => { const bg = openListPage; if (!bg) re
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); removeRow(btn); setTimeout(() => reloadList(bg), 300); } catch(e){ toast(e.message); closeSw(btn); } };
 window.listClearAll = async () => { const bg = openListPage, d = curList(); if (!bg || !d) return;
   if (!d.items.length){ toast("Die Liste ist schon leer"); return; }
-  if (!confirm(`Alle ${d.items.length} Einträge der Einkaufsliste löschen?`)) return;
+  if (!(await glassAsk(`Wirklich die ganze Liste löschen? (${d.items.length} ${d.items.length === 1 ? "Eintrag" : "Einträge"})`, "Löschen"))) return;
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {clear_all: true}); toast("Liste geleert ✓"); reloadList(bg); } catch(e){ toast(e.message); } };
 window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); [...document.querySelectorAll(".sheet-bg")].pop().remove(); reloadList(bg); } catch(e){ toast(e.message); } };
@@ -3318,7 +3333,7 @@ window.donPage = async () => {
   const list = D.supporters.length ? D.supporters.map((s,i) => `<div class="dit"><div class="dava${s.name ? "" : " p"}" style="${s.name ? `background:${DON_COL[i % DON_COL.length]}` : ""}">${s.name ? esc(s.name.slice(0,1).toUpperCase()) : "🔒"}</div>
       <div class="grow"><b>${s.name ? esc(s.name) : "Privat"}</b><div class="${s.greet ? "dq" : "small muted"}">${s.greet ? `„${esc(s.greet)}“` : s.name ? "hat geholfen 💙" : "möchte anonym bleiben"}</div></div><span class="small muted">${s.date ? esc(dateDE(s.date, {day:"numeric", month:"short"})) : ""}</span></div>`).join("")
     : `<div class="dit"><div class="grow muted" style="text-align:center;padding:14px 0">Hier ist noch Platz – vielleicht bist du die erste Person? 💙</div></div>`;
-  pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()">‹ Zurück</button>
+  pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()" aria-label="Zurück">‹</button>
     <h2>${D.count ? `Danke an ${D.count} Unterstützer` : "Unsere Unterstützer"}</h2><div class="ds">Ihr bringt YPA dem größeren Server näher.</div>
     ${D.percent !== null ? `<div class="dbar"><i style="width:${D.percent}%"></i></div><div class="dm"><span>${D.percent} % erreicht</span><span>Ziel: größerer Server</span></div>` : ""}</div>
     <div class="dlist">${list}</div>
@@ -3331,7 +3346,7 @@ window.aboutPage = async () => {
   const D = await donData(true); if (!D) return;
   const pg = document.createElement("div"); pg.className = "donpage"; pg.id = "donpage";
   const story = String(D.story || "").split(/\n\s*\n/).map(x => `<p>${esc(x.trim()).replace(/\n/g, "<br>")}</p>`).join("");
-  pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()">‹ Zurück</button>
+  pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()" aria-label="Zurück">‹</button>
     <h2>Über YPA</h2><div class="ds">Die Geschichte hinter der App</div></div>
     <div class="dstory">${story}</div>
     ${D.enabled ? `<div class="dfoot"><button type="button" class="dcta" onclick="$('#donpage').remove();donPage()">💙 Unsere Unterstützer</button></div>` : ""}`;
@@ -4261,7 +4276,7 @@ window.deleteAccount = () => {
 };
 const SVC_G = {telegram:"💬", gmail:"📧", icloud:"📅", untis:"🏫", govee:"💡"};  // eigene Symbole statt fremder Marken-Logos  // Ersatz, falls das echte App-Symbol nicht geladen werden kann. Logos: Simple Icons (CC0); Marken gehören den jeweiligen Inhabern
 const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
-const pageBar = (title) => `<div class="bar"><button type="button" class="bk" data-x>${BACK_SVG}Zurück</button><h1>${title}</h1></div>`;
+const pageBar = (title) => `<div class="bar"><button type="button" class="bk" data-x aria-label="Zurück">${BACK_SVG}</button><h1>${title}</h1></div>`;
 // Jedes Fenster ist eine ganze Seite: oben links „Zurück“, darunter der Name.
 // Reine Anzeige-Seiten („Fertig“/„Später“) haben keinen Knopf – „Zurück“ führt dann ihre Aktion aus (z. B. neu laden).
 // Alle anderen haben unten einen großen Knopf; „Zurück“ verlässt dann ohne Speichern.
