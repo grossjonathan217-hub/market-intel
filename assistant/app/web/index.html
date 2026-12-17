@@ -270,18 +270,17 @@ body.kb #ctx{bottom:56px}
 /* kleiner durchsichtiger Block unten (Aktionsmenü); Tippen daneben schließt */
 .ablk-bg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.18);display:flex;align-items:flex-end;justify-content:center;animation:fadein .2s ease}
 .ablk{width:calc(100% - 20px);max-width:520px;margin:0 0 calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;overflow:hidden;position:relative;
-  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.18));
-  backdrop-filter:blur(28px) saturate(200%) brightness(1.08);-webkit-backdrop-filter:blur(28px) saturate(200%) brightness(1.08);
-  border:1px solid rgba(255,255,255,.55);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(255,255,255,.2),0 12px 40px rgba(0,0,0,.22);
+  background:linear-gradient(180deg,rgba(40,44,56,.55),rgba(20,22,30,.62));
+  backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 14px 44px rgba(0,0,0,.4);
   animation:ablkin .3s cubic-bezier(.2,.9,.3,1)}
-.ablk::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 65%);opacity:.6}
-:root[data-theme=dark] .ablk::before{opacity:.22}
-:root[data-theme=dark] .ablk{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border-color:rgba(255,255,255,.18);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 40px rgba(0,0,0,.5)}
-.ablk .t{font-size:13px;color:var(--muted);text-align:center;padding:12px 14px 10px;position:relative}
-.ablk button{display:block;width:100%;background:none;border:0;border-top:.5px solid rgba(255,255,255,.35);position:relative;padding:15px;font:inherit;font-size:17px;color:var(--accent);text-align:center}
-.ablk button.bad{color:var(--bad)}
+.ablk::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.3) 50%,rgba(255,255,255,0) 65%);opacity:.3}
+.ablk .t{font-size:13px;color:rgba(255,255,255,.6);text-align:center;padding:12px 14px 10px;position:relative}
+.ablk button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:none;border:0;border-top:.5px solid rgba(255,255,255,.16);position:relative;padding:15px;font:inherit;font-size:17px;color:#fff;text-align:center}
+.ablk button:active{background:rgba(255,255,255,.1)}
+.ablk button.bad{color:#ff6b6b}
+.ablk button .ok{color:#7fd0ff}
 @keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .sheet-bg{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:stretch}
@@ -2416,7 +2415,7 @@ function drawList(bg, d){
   if (d.kind === "einkauf") h += `<p class="foot">Mehrere Sachen auf einmal: mit Komma trennen. Abhaken gilt für alle.</p>`;
   if (done.length) h += `<div class="sec">Erledigt · ${done.length}</div><div class="group">${done.slice(0, 30).map(it => listItemRow(d, it)).join("")}</div>
     <button type="button" class="linkbtn" style="display:block;margin:8px auto 0;color:var(--bad)" onclick="listClearDone()">Erledigte löschen</button>`;
-  h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="listSettings()"><span class="badge b-gray">⚙️</span><div class="grow">Einstellungen<div class="small muted">Umbenennen, Teilen, ${d.owner ? "Löschen" : "Verlassen"}</div></div><span class="chev">›</span></button></div>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="listSettings()"><span class="badge b-gray">✏️</span><div class="grow">Bearbeiten<div class="small muted">Umbenennen, Mitteilungen, ${d.owner ? "Löschen" : "Verlassen"}</div></div><span class="chev">›</span></button></div>`;
   bg.querySelector("[data-body]").innerHTML = h;
 }
 const curList = () => openListPage && openListPage._d;
@@ -2450,7 +2449,7 @@ window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
 /* Aktionsmenü: kleiner Block unten, Tippen daneben schließt */
 function actionBlock(title, items){
   const bg = document.createElement("div"); bg.className = "ablk-bg";
-  bg.innerHTML = `<div class="ablk">${title ? `<div class="t">${esc(title)}</div>` : ""}${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.bad ? "bad" : ""}">${esc(it.label)}</button>`).join("")}</div>`;
+  bg.innerHTML = `<div class="ablk">${title ? `<div class="t">${esc(title)}</div>` : ""}${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.bad ? "bad" : ""}">${esc(it.label)}${it.on ? ' <span class="ok">✓</span>' : ""}</button>`).join("")}</div>`;
   bg.onclick = (e) => { const b = e.target.closest("button[data-i]");
     if (b){ bg.remove(); items[+b.dataset.i].run(); } else if (!e.target.closest(".ablk")) bg.remove(); };
   document.body.appendChild(bg);
@@ -2459,7 +2458,9 @@ function actionBlock(title, items){
 window.listSettings = () => { const d = curList(); if (!d) return;
   actionBlock(`${d.emoji || ""} ${d.name}`.trim(), [
     {label: "Umbenennen", run: listRename},
-    {label: `Teilen & Mitteilungen · ${d.notify === "alle" ? "bei jeder Änderung" : "nur Wichtiges"}`, run: listShare},
+    {label: "Mitteilungen", run: () => actionBlock("Mitteilungen bekommen …", [
+      {label: "Bei jeder Änderung", on: d.notify === "alle", run: () => listNotify("alle")},
+      {label: "Nur Wichtiges", on: d.notify !== "alle", run: () => listNotify("wichtig")}])},
     {label: d.owner ? "Liste löschen" : "Liste verlassen", bad: true, run: listDelete}]);
 };
 window.listRename = () => { const bg = openListPage, d = curList(); if (!d) return;
