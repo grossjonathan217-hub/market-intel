@@ -4673,6 +4673,13 @@ window.logout = async () => { const lr = await post("/app/api/logout"); if (lr &
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 async function start(){
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier(); if (me.data_ack === false) dataAckSheet();
+    // Einladungslink geöffnet, obwohl schon jemand angemeldet ist: fragen, statt einfach das alte Konto zu öffnen
+    const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];
+    if (join){
+      const neu = await glassAsk(`Du bist schon als ${me.name || "jemand"} angemeldet. Mit diesem Einladungslink ein neues Konto erstellen?`, "Abmelden & neues Konto", "Angemeldet bleiben", false);
+      if (neu){ await fetch("/app/api/logout", {method:"POST", credentials:"same-origin"}); showLogin(); return; }
+      history.replaceState(null, "", location.pathname + location.search);
+    }
     const A = me.age || {};
     if (isGuest && A.birth_missing){ showBirth(); return; }
     if (isGuest && A.too_young){ showTooYoung(); return; }
