@@ -1,5 +1,5 @@
 // Service Worker: App-Hülle offline bereithalten + Push-Benachrichtigungen anzeigen
-const CACHE = "ypa-v1.56";
+const CACHE = "ypa-v1.57";
 const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/ypa-192.png", "/app/ypa-180.png"];
 
 self.addEventListener("install", (e) => {

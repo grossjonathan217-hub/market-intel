@@ -78,7 +78,9 @@ def test_parents_unlock_free_before_launch(svc, settings, monkeypatch):
     assert not c["adult"] and c["parent_email"] == "mama@example.org"
     assert t.post("/app/api/pay/parent", json={"plan": "premium", "email": "teen@example.org"}).status_code == 400
     r = t.post("/app/api/pay/parent", json={"plan": "premium", "email": "papa@example.org"})
-    assert r.status_code == 200 and sent[-1]["To"] == "papa@example.org"
+    assert r.status_code == 400 and "festgelegt" in r.json()["detail"]          # Eltern-Adresse ist fest
+    r = t.post("/app/api/pay/parent", json={"plan": "premium"})
+    assert r.status_code == 200 and sent[-1]["To"] == "mama@example.org"
     link = _link(sent[-1])
     anon = TestClient(owner.app, base_url="https://testserver")
     page = anon.get(link)
@@ -89,13 +91,13 @@ def test_parents_unlock_free_before_launch(svc, settings, monkeypatch):
     assert r.status_code == 200 and "aktiv" in r.text
     assert t.get("/app/api/me").json()["premium"]["active"]
     conf = sent[-1]
-    assert conf["To"] == "papa@example.org" and "Abo-ID" in conf.get_content()
+    assert conf["To"] == "mama@example.org" and "Abo-ID" in conf.get_content()
     fid = re.search(r"Abo-ID: (\S+)", conf.get_content())[1]
     assert anon.get(link).status_code == 404                                             # Link verbraucht
     c = svc.store.get("pay_consents")[-1]
-    assert c["payer"]["email"] == "papa@example.org" and "erziehungsberechtigt" in c["texts"]["adult"]
+    assert c["payer"]["email"] == "mama@example.org" and "erziehungsberechtigt" in c["texts"]["adult"]
     # Kündigen mit der E-Mail der Eltern und der Abo-ID
-    r = anon.post("/kuendigen", data={"name": "Pia Papa", "email": "papa@example.org", "sub": fid})
+    r = anon.post("/kuendigen", data={"name": "Pia Papa", "email": "mama@example.org", "sub": fid})
     assert "gekündigt" in r.text
     assert not t.get("/app/api/me").json()["premium"]["active"]
 
@@ -114,7 +116,9 @@ def test_parents_pay_with_paypal(svc, settings, monkeypatch, pp):
     page = anon.get(link)
     assert "paypal.com/sdk" in page.text and "paypal.com" in page.headers["content-security-policy"]
     api = lambda **b: anon.post("/eltern/zahlen/api", json={"t": tok, **b})  # noqa: E731
-    sid = api(step="setup", type="card").json()["id"]
+    assert api(step="setup", type="card").status_code == 400                      # Eltern: nur PayPal (ab 18)
+    assert "card-fields" not in page.text
+    sid = api(step="setup", type="paypal").json()["id"]
     mid = api(step="save", setup_token=sid).json()["id"]
     assert api(step="buy", method_id=mid, name="Mia").status_code == 400        # Zustimmungen fehlen
     r = api(step="buy", method_id=mid, name="Mia Mama", parent=True, agb=True, waiver=True)
@@ -122,7 +126,33 @@ def test_parents_pay_with_paypal(svc, settings, monkeypatch, pp):
     assert pp.charges[-1][1] == "10.00"                                          # Pro, von den Eltern bezahlt
     assert t.get("/app/api/me").json()["pro"]["active"]
     assert sent[-1]["To"] == "mama@example.org" and "Abo-Nummer" in sent[-1].get_content()
-    assert api(step="setup", type="card").status_code == 404                     # Link verbraucht
+    assert api(step="setup", type="paypal").status_code == 404                   # Link verbraucht
+    assert svc.store.get("pay_consents")[-1]["payer"]["paypal"]                  # Nachweis mit PayPal-Konto
     # das Kind kann die Zahlungsmittel der Eltern nicht ändern
     assert t.post("/app/api/pay/methods/delete", json={"id": mid}).status_code == 403
     assert TestClient(owner.app).get("/eltern/zahlen?t=falsch").status_code == 404
+
+
+def test_parent_address_rules_and_change(svc, settings, monkeypatch):
+    owner, _ = _owner(svc, settings)
+    sent = _mail_on(svc, monkeypatch)
+    t = _teen(owner, sent, svc)
+    y = svc.now().year
+    body = lambda **k: {"name": "Sam", "email": "sam@example.org", "password": PW, "accept": True,  # noqa: E731
+                        "birth": f"{y - 16}-03-03", "invite": owner.post("/app/api/invite").json()["code"], **k}
+    g = TestClient(owner.app, base_url="https://testserver")
+    r = g.post("/app/api/register", json=body(parent_email="x@trashmail.de"))
+    assert r.status_code == 400 and "Wegwerf" in r.json()["detail"]
+    r = g.post("/app/api/register", json=body(parent_email="teen@example.org"))      # Adresse eines Kontos unter 18
+    assert r.status_code == 400 and "unter 18" in r.json()["detail"]
+    r = g.post("/app/api/register", json=body(parent_email="mama@example.org"))      # Geschwister: gleiche Eltern ok
+    assert r.status_code in (200, 412)
+    # Eltern-Adresse ändern: nur mit Code an die bisherige Eltern-Adresse
+    r = t.post("/app/api/parent/email", json={"email": "neu@example.org"})
+    assert r.status_code == 412 and "bisherige Eltern-Adresse" in r.json()["detail"]
+    assert sent[-1]["To"] == "mama@example.org" and "Eltern-Adresse ändern" in sent[-1]["Subject"]
+    code = _code(sent[-1])
+    assert t.post("/app/api/parent/email", json={"email": "neu@example.org", "code": "111111"}).status_code == 400
+    r = t.post("/app/api/parent/email", json={"email": "neu@example.org", "code": code})
+    assert r.status_code == 200 and t.get("/app/api/pay/config").json()["parent_email"] == "neu@example.org"
+    assert any(m["To"] == "neu@example.org" for m in sent)

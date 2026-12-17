@@ -15,6 +15,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
   - Claude (Anthropic) ist im Code noch als Wahl-KI vorhanden (aus, solange OpenAI an ist) – ganz entfernen oder in den Datenschutz?
   - Haftung für KI-Antworten und Hilfe-Hinweis bei Krisen ausreichend?
   - Abo für 16–17-Jährige: Eltern schließen über E-Mail-Link ab und bezahlen (Vertragspartner = Eltern, Kind nutzt) – so ok (§§ 107 ff. BGB, AGB § 8)?
+    Schutz: Eltern-Adresse fest (Ändern nur mit Code an die alte), keine Wegwerf-/Kinder-Adressen, Eltern zahlen nur per PayPal (ab 18),
+    Nachweis (Name, E-Mail, PayPal-Adresse, Zeit, Erklärung). Echter Altersnachweis (eID/Video-Ident) wäre kostenpflichtig – reicht das so?
 
 ## OpenAI-Umstieg (v1.39)
 - [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.

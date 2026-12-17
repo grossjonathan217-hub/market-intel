@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.56** (`app/web/sw.js`). Tests: 301 grün (`python -m pytest -q`).
+- App-Version: **v1.57** (`app/web/sw.js`). Tests: 302 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.57 Eltern-Sicherheit
+- Eltern-Adresse fest; Ändern nur mit Code an die bisherige Eltern-Adresse
+- Keine Wegwerf-Adressen und keine Adressen von Konten unter 18 als Eltern-Adresse (gleiche Eltern für Geschwister ok)
+- Eltern bezahlen nur mit PayPal (ab 18), PayPal-Adresse als Nachweis
+- Eltern bekommen Kündigungs-Bestätigungen immer mit
 
 ### 17.12.2026 – Mail-Versand im Protokoll sichtbar
 - Jede App-Mail schreibt eine Zeile ins Server-Protokoll (Empfänger gekürzt, Code ausgeblendet) – Fehler nennen den Empfänger

@@ -1561,6 +1561,14 @@ window.pwResetStep = (email) => {
       toast("Passwort geändert ✓");
       if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }, "Speichern");
 };
+/* Eltern-Adresse ändern: geht nur mit Code, den die bisherige Eltern-Adresse bekommt */
+window.parentMailChange = (after) => {
+  sheet("Eltern-Adresse ändern", `<div class="group"><div class="cell"><input class="field2" name="pm" type="email" autocapitalize="off" placeholder="Neue E-Mail eines Elternteils"></div></div>
+    <p class="foot">Deine Eltern bekommen an die bisherige Adresse einen Code. Nur mit diesem Code kann die Adresse geändert werden.</p>`,
+    async (bg) => { const v = bg.querySelector("[name=pm]").value;
+      const r = await withCode((code) => post("/app/api/parent/email", {email: v, code}));
+      toast(`Eltern-Adresse: ${r.email} ✓`); if (after) after(); }, "Weiter");
+};
 /* E-Mail-Code: run(code) aufrufen; fehlt der Code (412), schickt der Server ihn und wir fragen ihn im Glas-Fenster ab */
 async function withCode(run){
   try { return await run(""); }
@@ -3147,11 +3155,14 @@ async function checkout(box, done, plan = "premium"){
   if (!c.adult && (c.family || {})[plan]){ box.innerHTML = `<div class="tip"><i data-g="👨‍👩‍👧"></i> Ein Familien-Abo schließt ein Elternteil in seinem eigenen Konto ab und schickt dir dann einen Einladungslink.</div>`; return; }
   if (!c.adult){ const pm = c.parent_email || "";
     box.innerHTML = `<div class="tip"><i data-g="👨‍👩‍👧"></i> Du bist unter 18 – <b>deine Eltern ${c.free ? "schalten es frei" : "bezahlen"}</b>. Sie bekommen einen Link per E-Mail und schließen das Abo dort ab. Danach hast du ${plan==="pro"?"Pro":"Premium"} sofort.</div>
-      <div class="group"><div class="cell"><input class="field2" data-pmail type="email" autocapitalize="off" placeholder="E-Mail eines Elternteils" value="${esc(pm)}"></div></div>
+      ${pm ? `<div class="group"><div class="cell ic"><span class="badge b-indigo">✉️</span><div class="grow">${esc(pm)}<div class="small muted">Eltern-Adresse</div></div></div></div>
+        <button type="button" class="linkbtn" data-pchg style="display:block;margin:-4px auto 8px">Eltern-Adresse ändern</button>`
+        : `<div class="group"><div class="cell"><input class="field2" data-pmail type="email" autocapitalize="off" placeholder="E-Mail eines Elternteils"></div></div>`}
       <button type="button" class="btn full" data-ask>Link an Eltern senden</button><p class="small muted" data-amsg style="text-align:center"></p>`;
     box.querySelector("[data-ask]").onclick = async (ev) => { const b = ev.target; b.disabled = true;
-      try { const r = await post("/app/api/pay/parent", {plan, email: box.querySelector("[data-pmail]").value}); b.textContent = "Gesendet ✓"; box.querySelector("[data-amsg]").textContent = `Link an ${r.email} geschickt. Sobald deine Eltern abgeschlossen haben, bekommst du eine Mitteilung.`; }
+      try { const pi = box.querySelector("[data-pmail]"); const r = await post("/app/api/pay/parent", {plan, email: pi ? pi.value : ""}); b.textContent = "Gesendet ✓"; box.querySelector("[data-amsg]").textContent = `Link an ${r.email} geschickt. Sobald deine Eltern abgeschlossen haben, bekommst du eine Mitteilung.`; }
       catch(err){ box.querySelector("[data-amsg]").textContent = err.message; b.disabled = false; } };
+    const pc = box.querySelector("[data-pchg]"); if (pc) pc.onclick = () => parentMailChange(() => checkout(box, done, plan));
     return; }
   if (c.free){  // vor dem Start: ohne Zahlung freischalten
     box.innerHTML = `<button type="button" class="btn full pp-btn" data-free>Upgrade durchführen</button><p class="foot" data-fmsg>Du bekommst eine Bestätigung per E-Mail mit deiner Abo-ID. Bewahre sie auf – du brauchst sie zum Kündigen.</p>`;

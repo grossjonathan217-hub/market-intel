@@ -388,7 +388,8 @@ heruntergeladen oder gelöscht werden. Früher gegebene Zustimmungen von Eltern 
 als Nachweis auf, bis das Konto gelöscht wird. Bei Konten unter 18 Jahren speichern wir die bei der Anmeldung
 angegebene E-Mail-Adresse eines Elternteils (Art. 6 Abs. 1 lit. b und f DSGVO): Der Elternteil bekommt eine kurze
 Info über das Konto und – nur wenn das Kind es anfordert – einen Link, um ein Abo abzuschließen und zu bezahlen.
-Schließt ein Elternteil ein Abo ab, speichern wir Name, E-Mail, Zeitpunkt und Zustimmung als Vertragsnachweis
+Schließt ein Elternteil ein Abo ab (bezahlt wird dann nur über PayPal, weil es PayPal-Konten erst ab 18 gibt),
+speichern wir Name, E-Mail, die Adresse des PayPal-Kontos, Zeitpunkt und Zustimmung als Vertragsnachweis
 (Aufbewahrung wie bei Zahlungen). Kostenpflichtige Abos schließen nur Volljährige ab.</p>
 
 <h2>14. Wie lange wir speichern</h2>

@@ -800,6 +800,19 @@ CONSENT_TEXTS = {
 PARENT_CONSENT = "Ich bin volljährig und erziehungsberechtigt für das Kind, für das ich dieses Abo abschließe."
 PARENT_PAY_KEY = "parent_pay"   # {Hash des Links: {"uid", "plan", "email", "created"}} – Eltern bezahlen fürs Kind
 PARENT_PAY_DAYS = 7
+# Bekannte Wegwerf-Adressen: als Eltern-Adresse nicht erlaubt (kostenlose, kleine Liste – Endungen reichen)
+DISPOSABLE_DOMAINS = {
+    "mailinator.com", "yopmail.com", "yopmail.fr", "guerrillamail.com", "guerrillamail.de", "sharklasers.com",
+    "grr.la", "10minutemail.com", "10minutemail.de", "temp-mail.org", "tempmail.com", "tempmail.de", "tempmail.net",
+    "temp-mail.io", "tempmailo.com", "throwawaymail.com", "trashmail.com", "trashmail.de", "trash-mail.com",
+    "trash-mail.de", "wegwerfmail.de", "wegwerfemail.de", "wegwerf-email.de", "einrot.com", "byom.de",
+    "spambog.com", "spambog.de", "getnada.com", "nada.email", "maildrop.cc", "dispostable.com", "fakeinbox.com",
+    "emailondeck.com", "mohmal.com", "minuteinbox.com", "mytemp.email", "tempr.email", "discard.email",
+    "mailnesia.com", "mintemail.com", "mailcatch.com", "spamgourmet.com", "burnermail.io", "inboxkitten.com",
+    "emailfake.com", "fakemail.net", "luxusmail.org", "muellmail.com", "muell.email", "temporary-mail.net",
+    "33mail.com", "anonaddy.me", "tmail.ws", "tmpmail.org", "tmpmail.net", "1secmail.com", "1secmail.org",
+    "1secmail.net", "mail.tm", "mail.gw", "dropmail.me", "spam4.me", "linshiyouxiang.net",
+}
 CONSENT_MAX_AGE = timedelta(hours=2)
 AGES_KEY = "app_ages"           # {uid: {"birth": JJJJ-MM-TT, "parent": {...}|None, "ptok": Hash}}
 AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/account/birth", "/app/api/parent/link",
@@ -1238,11 +1251,31 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         a, _, b = (m or "").partition("@")
         return f"{a[:2]}•••@{b}" if b else m
 
+    def parent_mail_ok(email: str, own: str) -> str:
+        """Eltern-Adresse prüfen: gültig, nicht die eigene, keine Wegwerf-Adresse und nicht die Anmelde-Adresse
+        eines Kontos unter 18. (Eine Eltern-Adresse darf für mehrere Kinder gelten.)"""
+        email = str(email or "").strip().lower()[:200]
+        if not EMAIL_RE.match(email):
+            raise HTTPException(400, "Bitte gib die E-Mail-Adresse eines Elternteils ein.")
+        if email == (own or "").strip().lower():
+            raise HTTPException(400, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht deine eigene.")
+        dom = email.rsplit("@", 1)[1]
+        if dom in DISPOSABLE_DOMAINS or any(dom.endswith("." + d) for d in DISPOSABLE_DOMAINS):
+            raise HTTPException(400, "Wegwerf-Adressen gehen hier nicht – bitte die echte Adresse eines Elternteils.")
+        for r in root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
+            a = age_status(root, r["id"])
+            if not a["birth_missing"] and not a["adult"]:
+                raise HTTPException(400, "Diese Adresse gehört zu einem Konto unter 18 – bitte die Adresse eines "
+                                         "Elternteils angeben.")
+        return email
+
     CODE_WHAT = {"register": ("dein neues YPA-Konto zu bestätigen", "Konto bestätigen"),
+                 "pmail": ("dass die Eltern-Adresse für das YPA-Konto deines Kindes geändert wird. Gib den Code "
+                           "nur weiter, wenn du das möchtest", "Eltern-Adresse ändern"),
                  "password": ("dein YPA-Passwort zu ändern", "Passwort ändern"),
                  "delete": ("dein YPA-Konto endgültig zu löschen", "Konto löschen")}
 
-    async def need_code(purpose: str, ident: str, given, to: str) -> None:
+    async def need_code(purpose: str, ident: str, given, to: str, hint: str = "") -> None:
         """Ohne Code: einen 6-stelligen Code an `to` schicken und mit 412 antworten (die App fragt ihn dann ab).
         Mit Code: prüfen (15 Minuten gültig, höchstens 5 Versuche). Ohne eingerichteten Mail-Versand: kein Code."""
         if not mail_ready():
@@ -1274,8 +1307,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "Du warst das nicht? Dann ignoriere diese E-Mail – es passiert nichts.\n\nDein YPA-Team")):
             raise HTTPException(400, "Die E-Mail mit dem Code konnte gerade nicht gesendet werden – bitte versuch es "
                                      "gleich nochmal.")
-        raise HTTPException(412, f"Wir haben dir einen 6-stelligen Code an {mask_mail(to)} geschickt. Schau auch "
-                                 "im Spam-Ordner nach.")
+        raise HTTPException(412, hint.format(mail=mask_mail(to)) or (
+            f"Wir haben dir einen 6-stelligen Code an {mask_mail(to)} geschickt. Schau auch im Spam-Ordner nach."))
 
     # --- Passwort vergessen: 6-stelliger Code per E-Mail (über das im Admin verbundene Postfach) ---
     def reset_key(email: str) -> str:
@@ -1365,11 +1398,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .legal import ADULT_AGE
         pmail = ""
         if years_old(birth, root.now().date()) < ADULT_AGE:
-            pmail = str(data.get("parent_email") or "").strip().lower()[:200]
-            if not EMAIL_RE.match(pmail):
+            if not str(data.get("parent_email") or "").strip():
                 raise HTTPException(400, "Du bist unter 18 – bitte gib die E-Mail-Adresse eines Elternteils ein.")
-            if pmail == email:
-                raise HTTPException(400, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht deine eigene.")
+            pmail = parent_mail_ok(data.get("parent_email"), email)
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
         await need_code("register", email, data.get("code"), email)  # E-Mail-Adresse bestätigen
@@ -3714,6 +3745,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             root.store.set(PREMIUM_KEY, allp)
             sub, body = free_mail("end", user_name(uid), pkg_of(e), e["free_id"])
             sent = await mail_user(uid, sub, body)
+            if (e.get("payer") or {}).get("email"):  # von den Eltern freigeschaltet: sie bekommen die Info auch
+                await mail_to(e["payer"]["email"], sub, body)
             svc.store.note("konto", body)
             return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "mail_sent": sent}
         fid = e.get("free_id") if e.get("free_upgrade") and e.get("free_id") else new_free_id()
@@ -4250,6 +4283,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
             gsvc.store.note("konto", txt)
+        if (e.get("payer") or {}).get("email"):  # Abo der Eltern: Bestätigung immer auch an sie
+            asyncio.create_task(mail_to(e["payer"]["email"], f"Kündigung bestätigt: {name} ({e['sub_id']})",
+                                        txt.replace("*", "") + "\n\nViele Grüße\nYPAssistant"))
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send(f"📭 Ein Abo wurde gekündigt ({name}, {e['sub_id']}, {kind}, über {via})."))
         return {**e, "message": txt}
@@ -4485,7 +4521,7 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
                     rec["status"] = "gekündigt"
                 except HTTPException:
                     rec["status"] = "PayPal-Fehler – manuell bearbeiten"
-        if done and (e.get("payer") or {}).get("email"):  # Abo der Eltern: Bestätigung auch an sie
+        if done and e.get("free_upgrade") and (e.get("payer") or {}).get("email"):  # Gratis-Abo der Eltern
             await mail_to(e["payer"]["email"], "Kündigung bestätigt: YPA-Abo deines Kindes", (
                 f"Hallo {e['payer'].get('name', '')},\n\ndas Abo {done.get('sub_id') or e.get('free_id', '')} ist gekündigt "
                 f"({at[:16].replace('T', ' ')} Uhr). Es wird nichts mehr abgebucht.\n\nViele Grüße\nYPAssistant"))
@@ -4682,11 +4718,12 @@ werden.</label></p>
         plan = "pro" if data.get("plan") == "pro" else "premium"
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
             raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
-        email = str(data.get("email") or "").strip().lower()[:200]
-        if not EMAIL_RE.match(email):
-            raise HTTPException(400, "Bitte gib die E-Mail-Adresse eines Elternteils ein.")
-        if email == (user_row(uid)["email"] or "").lower():
-            raise HTTPException(400, "Bitte die E-Mail-Adresse eines Elternteils angeben, nicht deine eigene.")
+        stored = age_rec(root, uid).get("pmail") or ""
+        given = str(data.get("email") or "").strip().lower()
+        if stored and given and given != stored:
+            raise HTTPException(400, "Die Eltern-Adresse ist festgelegt. Zum Ändern tippe auf „Eltern-Adresse ändern“ "
+                                     "– deine Eltern müssen das mit einem Code bestätigen.")
+        email = stored or parent_mail_ok(given, user_row(uid)["email"])
         if not mail_ready():
             raise HTTPException(400, "E-Mails können gerade nicht verschickt werden – bitte versuch es später nochmal.")
         sent = [t for t in (svc.store.get("parent_pay_sent") or []) if root.now().timestamp() - t < 3600]
@@ -4711,6 +4748,36 @@ werden.</label></p>
         svc.store.set("parent_pay_sent", sent + [root.now().timestamp()])
         set_age(root, uid, pmail=email)
         return {"ok": True, "email": mask_mail(email)}
+
+    @app.post("/app/api/parent/email")
+    async def parent_email_change(request: Request):
+        """Eltern-Adresse festlegen bzw. ändern – ändern nur mit Code an die bisherige Eltern-Adresse."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest or age_status(root, uid)["adult"]:
+            raise HTTPException(400, "Nur für Konten unter 18.")
+        data = await request.json()
+        new = parent_mail_ok(data.get("email"), user_row(uid)["email"])
+        old = age_rec(root, uid).get("pmail") or ""
+        if new == old:
+            return {"ok": True, "email": new}
+        name = user_name(uid)
+        if old:
+            if not mail_ready():
+                raise HTTPException(400, "E-Mails können gerade nicht verschickt werden – bitte später nochmal.")
+            await need_code("pmail", str(uid), data.get("code"), old,
+                            "Wir haben einen Code an die bisherige Eltern-Adresse ({mail}) geschickt. Frag deine Eltern "
+                            "nach dem Code – nur mit ihm kann die Adresse geändert werden.")
+            asyncio.create_task(mail_to(old, f"Eltern-Adresse für {name} geändert", (
+                f"Hallo,\n\ndu hast bestätigt, dass die Eltern-Adresse für das YPA-Konto von {name} auf "
+                f"{mask_mail(new)} geändert wird. Ab jetzt gehen Infos und Abo-Links dorthin.\n\nDein YPA-Team")))
+        set_age(root, uid, pmail=new)
+        allt = {k: v for k, v in (root.store.get(PARENT_PAY_KEY) or {}).items() if v["uid"] != uid}
+        root.store.set(PARENT_PAY_KEY, allt)  # alte Links gelten nicht mehr
+        asyncio.create_task(mail_to(new, f"Du bist jetzt als Elternteil für {name} eingetragen", (
+            f"Hallo,\n\n{name} nutzt YPA – Your Personal Assistant und hat dich als Elternteil eingetragen. "
+            f"Möchte {name} Pro oder Premium, bekommst du einen Link per E-Mail: Abschließen und bezahlen kannst nur "
+            "du.\n\nKennst du das Konto nicht? Schreib uns über das Impressum der App.\n\nDein YPA-Team")))
+        return {"ok": True, "email": new}
 
     def ppay_page(t: str, r: dict, err: str = "") -> str:
         import json as _json
@@ -4744,14 +4811,13 @@ und verlange den sofortigen Beginn; mir ist bekannt, dass mein Widerrufsrecht da
                                                            "öffne den Link in ein paar Tagen nochmal.</p>")
         cid = paypal.public(root)["client_id"]
         return legal._page(f"Abo für {e(name)} bezahlen", head + f"""<div class="box">{checks}
-<p style="margin-bottom:6px"><b>Bezahlen mit</b></p><div id="ppb"></div>
-<p><button type="button" id="cardb" style="{btn};background:#111;color:#fff">Mit Karte bezahlen</button></p>
-<div id="cf" hidden><div id="cfn"></div><div id="cfnum"></div><div id="cfexp"></div><div id="cfcvv"></div>
-<p><button type="button" id="cfs" style="{btn};background:#111;color:#fff">Zahlungspflichtig abonnieren</button></p></div>
+<p style="margin-bottom:6px"><b>Bezahlen mit PayPal</b></p><div id="ppb"></div>
+<p class="muted">Für Eltern geht nur PayPal: Ein PayPal-Konto gibt es erst ab 18 – so ist sicher, dass ein
+Erwachsener bezahlt.</p>
 <p id="msg" style="font-weight:600"></p>
 <p class="muted" style="text-align:center">Heute wird der erste Monat abgebucht (läuft bei {e(name)} gerade der
 Gratis-Test, erst an dessen letztem Tag). Kündigen jederzeit über den Link in der Bestätigungs-E-Mail.</p></div>
-<script src="https://www.paypal.com/sdk/js?client-id={e(cid)}&currency=EUR&locale=de_DE&components=buttons,card-fields"></script>
+<script src="https://www.paypal.com/sdk/js?client-id={e(cid)}&currency=EUR&locale=de_DE&components=buttons"></script>
 <script>
 const T={_json.dumps(t)}, msg=document.getElementById("msg");
 const ok=()=>document.getElementById("pn").value.trim().length>=2&&[...document.querySelectorAll(".ck")].every(x=>x.checked);
@@ -4768,15 +4834,6 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
   onClick:(d,a)=>ok()?a.resolve():(need(),a.reject()),createVaultSetupToken:()=>setup("paypal"),
   onApprove:(d)=>saved(d.vaultSetupToken),onCancel:()=>{{msg.textContent="Abgebrochen.";}},
   onError:()=>{{msg.textContent=msg.textContent||"Bei PayPal ist etwas schiefgegangen.";}}}}).render("#ppb");
-document.getElementById("cardb").onclick=()=>{{if(!ok())return need();if(!window.paypal)return;
-  const cf=paypal.CardFields({{createVaultSetupToken:()=>setup("card"),onApprove:(d)=>saved(d.vaultSetupToken),
-    onError:()=>{{msg.textContent="Die Karte konnte nicht gespeichert werden.";}},style:{{input:{{"font-size":"16px"}}}}}});
-  if(!cf.isEligible()){{msg.textContent="Karten gehen gerade nicht – bitte PayPal nutzen.";return;}}
-  document.getElementById("cf").hidden=false;document.getElementById("cardb").hidden=true;
-  cf.NameField({{placeholder:"Name auf der Karte"}}).render("#cfn");cf.NumberField({{placeholder:"Kartennummer"}}).render("#cfnum");
-  cf.ExpiryField({{placeholder:"MM/JJ"}}).render("#cfexp");cf.CVVField({{placeholder:"CVC"}}).render("#cfcvv");
-  document.getElementById("cfs").onclick=async(ev)=>{{if(!ok())return need();ev.target.disabled=true;msg.textContent="Karte wird geprüft …";
-    try{{await cf.submit();}}catch(_){{msg.textContent="Bitte die Kartendaten prüfen.";ev.target.disabled=false;}}}};}};
 </script>""")
 
     def ppay_html(body: str, status: int = 200) -> HTMLResponse:
@@ -4860,9 +4917,15 @@ document.getElementById("cardb").onclick=()=>{{if(!ok())return need();if(!window
         folder = adult_guest(uid, gsvc, parent=True)
         step = data.get("step")
         if step == "setup":
-            return {"id": await method_setup(folder, data.get("type"), request, "/eltern/zahlen?t=" + t)}
+            if data.get("type") != "paypal":
+                raise HTTPException(400, "Eltern bezahlen über PayPal (ein PayPal-Konto gibt es erst ab 18).")
+            return {"id": await method_setup(folder, "paypal", request, "/eltern/zahlen?t=" + t)}
         if step == "save":
             m = await method_save(uid, folder, str(data.get("setup_token") or "").strip())
+            if m.get("type") != "paypal":
+                await paypal.delete_token(root, m["id"])
+                methods_store(folder, [x for x in methods_of(folder) if x["id"] != m["id"]])
+                raise HTTPException(400, "Eltern bezahlen über PayPal (ein PayPal-Konto gibt es erst ab 18).")
             if m.get("ok") is not True:
                 raise HTTPException(402, "Dieses Zahlungsmittel wurde abgelehnt – bitte ein anderes wählen.")
             return {"id": m["id"]}
@@ -4872,6 +4935,10 @@ document.getElementById("cardb").onclick=()=>{{if(!ok())return need();if(!window
         if len(name) < 2 or data.get("parent") is not True or data.get("agb") is not True or data.get("waiver") is not True:
             raise HTTPException(400, "Bitte deinen Namen eintragen und beide Häkchen setzen.")
         payer = ppay_payer(r, name, request)
+        pm = next((x for x in methods_of(folder) if x["id"] == str(data.get("method_id") or "")), None)
+        if not pm or pm.get("type") != "paypal":
+            raise HTTPException(400, "Bitte mit PayPal bezahlen.")
+        payer["paypal"] = pm.get("email") or ""
         consent_save(uid, folder, r["plan"], request, payer)
         res = await do_buy(uid, gsvc, folder, {"method_id": str(data.get("method_id") or ""), "plan": r["plan"]})
         ppay_drop(t)
