@@ -9,15 +9,40 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     const c = await b.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, colorScheme: s.dark ? 'dark' : 'light'});
     await c.addCookies(Object.entries(ck[s.who || 'guest']).map(([name, value]) => ({name, value, url: 'http://127.0.0.1:8765'})));
     const p = await c.newPage(); const errs = [];
-    p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-    await p.goto('http://127.0.0.1:8765/app/'); await p.waitForTimeout(1000);
-    const res = await p.evaluate(async ({css, cls, js, stil}) => {
+    p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${r.url().replace('http://127.0.0.1:8765', '')}`); }); p.on('dialog', d => d.accept());
+    await p.goto('http://127.0.0.1:8765/app/'); await p.waitForFunction(() => typeof show === 'function', null, {timeout: 15000}).catch(() => {}); await p.waitForTimeout(800);
+    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef}) => {
       localStorage.setItem('ypa-onb-hide', '1');
       if (cls) document.body.classList.add(...cls.split(',').filter(Boolean));
       if (css) { const st = document.createElement('style'); st.id = 'dz'; st.textContent = css; document.body.appendChild(st); }
       const wait = (ms) => new Promise(r => setTimeout(r, ms));
       try { const AF = Object.getPrototypeOf(async function(){}).constructor; await new AF('wait', js)(wait); } catch (e) { return {err: 'FEHLER im Seiten-JS: ' + e.message}; }
       await wait(500);
+      if (s_pruef) {  // typische Darstellungsfehler finden (Text statt Bild)
+        scrollTo(0, 0); await wait(200);
+        const P = [], W = innerWidth, name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.classList[0] ? '.' + e.classList[0] : '') + ((e.innerText || '').trim() ? ' „' + e.innerText.trim().slice(0, 24).replace(/\s+/g, ' ') + '“' : '');
+        const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.top < innerHeight; };
+        const sh = [...document.querySelectorAll('.sheet-bg')].pop(); const bt = document.body.getBoundingClientRect().top;
+        if (Math.abs(bt) > 0.5) P.push({art: 'Streifen oben', info: `Seite beginnt ${Math.round(bt)} px zu tief (Rand-Zusammenfall: margin-top eines Kindes schiebt <body>)`, loesung: 'body{display:flow-root} oder padding statt margin-top'});
+        const hb = getComputedStyle(document.documentElement).backgroundColor, bb = getComputedStyle(document.body).backgroundColor;
+        if (hb === 'rgba(0, 0, 0, 0)' && bb !== 'rgba(0, 0, 0, 0)') P.push({art: 'Hintergrund', info: '<html> hat keinen Hintergrund – beim Ziehen/Überscrollen blitzt Schwarz/Weiß', loesung: 'html{background:var(--bg)}'});
+        if (document.documentElement.scrollWidth > W + 1) {
+          const wide = [...document.querySelectorAll('body *')].filter(e => vis(e) && e.getBoundingClientRect().right > W + 1).slice(0, 3).map(name);
+          P.push({art: 'Zu breit', info: `Seite ${document.documentElement.scrollWidth}px statt ${W}px: ` + wide.join(', '), loesung: 'max-width:100%, min-width:0 oder overflow-wrap:anywhere'});
+        }
+        const cut = [...(sh || document.body).querySelectorAll('*')].filter(e => vis(e) && e.children.length === 0 && (e.innerText || '').trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow.includes('hidden') && getComputedStyle(e).textOverflow !== 'ellipsis').slice(0, 3);
+        if (cut.length) P.push({art: 'Text abgeschnitten', info: cut.map(name).join(', '), loesung: 'text-overflow:ellipsis oder Zeilenumbruch erlauben'});
+        const small = [...(sh || document).querySelectorAll('button,a')].filter(e => vis(e) && !e.closest('#tabs') && !(e.parentElement && e.parentElement.closest('.cell,button,a,label')) && (() => { const r = e.getBoundingClientRect(); return r.width < 28 || r.height < 28; })());
+        if (small.length) P.push({art: 'Kleine Tippfläche', info: `${small.length}× unter 28 px, z. B. ` + small.slice(0, 3).map(name).join(', '), loesung: 'mind. 44×44 px (padding vergrößern)'});
+        const hdr = sh ? sh.querySelector('.bar') : document.querySelector('header');
+        if (hdr) { const hb2 = hdr.getBoundingClientRect().bottom, first = [...(sh ? sh.querySelectorAll('[data-body] > *') : document.querySelectorAll('.view.active > *'))].find(e => vis(e));
+          if (first && first.getBoundingClientRect().top < hb2 - 2 && !hdr.contains(first)) P.push({art: 'Unter der Leiste versteckt', info: name(first) + ` beginnt bei ${Math.round(first.getBoundingClientRect().top)}px, Leiste endet bei ${Math.round(hb2)}px`, loesung: 'Abstand oben am Inhalt vergrößern'}); }
+        const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b] = m.slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return {L: .2126 * r + .7152 * g + .0722 * b, a: m[3] === undefined ? 1 : +m[3]}; };
+        const bgOf = (e) => { for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.backgroundImage !== 'none') return null; const l = lum(cs.backgroundColor); if (l && l.a > .9) return l.L; } return null; };
+        const low = [...(sh || document.body).querySelectorAll('*')].filter(e => vis(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => { const f = lum(getComputedStyle(e).color), b = bgOf(e); if (!f || b === null || f.a < .9) return false; const r = (Math.max(f.L, b) + .05) / (Math.min(f.L, b) + .05); return r < 3; }).slice(0, 3);
+        if (low.length) P.push({art: 'Schwacher Kontrast', info: low.map(name).join(', '), loesung: 'Schrift dunkler/heller (Verhältnis mind. 3:1)'});
+        return {pruef: P};
+      }
       if (!stil) return {};
       const keys = ['font-family','font-size','font-weight','line-height','letter-spacing','color','background-color','background-image','margin','padding','border-radius','border','box-shadow','text-align','opacity','backdrop-filter'];
       const out = [...document.querySelectorAll(stil)].filter(e => e.offsetParent !== null || e === document.body).slice(0, 3).map(e => {
@@ -30,7 +55,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     }, s);
     if (process.env.DZ_DEBUG) console.error('scrollY vor Bild', await p.evaluate(() => scrollY));
     if (s.out) await p.screenshot({path: s.out});
-    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil}));
+    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef}));
     await c.close();
   }
   await b.close();

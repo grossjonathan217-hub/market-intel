@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.48** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.49** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.49 Fix: Streifen oben + Prüf-Werkzeug
+- Dunkler, verblassender Streifen über der Glas-Leiste behoben (Seite wurde durch den Abstand nach unten geschoben)
+- dev/design.py pruef: findet Darstellungsfehler automatisch und nennt die Lösung
 
 ### 17.12.2026 – v1.48 Neues Design: ruhig, zentriert, Glas
 - Schwebende Glas-Leiste oben (rund, Abstand zum Rand, leicht durchsichtig), Titel zentriert ohne Premium-Schild
