@@ -1499,6 +1499,16 @@ function allHomework(d, td){
 function dayWord(iso){ const l = dueLabel(iso); return l.charAt(0).toUpperCase() + l.slice(1); }
 const lessonRow = (l) => `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
 const eventRow = (e) => `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
+window.planTab = (btn, i) => { const pg = btn.closest("[data-body]");
+  pg.querySelectorAll(".seg button").forEach((b, j) => b.classList.toggle("on", j === i));
+  pg.querySelectorAll("[data-tab]").forEach(t => t.hidden = +t.dataset.tab !== i); };
+async function planLists(){
+  const el = [...document.querySelectorAll("[data-lists]")].pop(); if (!el) return;
+  let d; try { d = await api("/app/api/lists"); } catch(e){ el.innerHTML = `<div class="cell muted">${esc(e.message)}</div>`; return; }
+  const back = "[...document.querySelectorAll('.sheet-bg')].pop().remove();";
+  el.innerHTML = (d.lists || []).map(L => `<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${L.open} offen${L.shared ? "" : " · nur du"}</div></div><span class="chev">›</span></button>`).join("")
+    + `<button class="cell ic" onclick="${back}show('todos','today')"><span class="badge b-blue">☰</span><span class="grow" style="color:var(--accent)">Alle To-dos und Listen</span><span class="chev">›</span></button>`;
+}
 /* Detailseite zu einem Balken auf „Heute“ */
 window.todayPage = (kind) => {
   const d = window._todayD || {}, td = window._todayTd || {today:[]}, PR = d.prem || {};
@@ -1515,6 +1525,21 @@ window.todayPage = (kind) => {
     else { const act = S.lessons.filter(l=>!l.cancelled);
       b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`; }
     b += `<p class="foot">Ab 20 Uhr siehst du hier schon den nächsten Schultag.</p>`; }
+  else if (kind === "planung"){ title = "Termine, To-dos & Listen";
+    const by = {}; up.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+    const termine = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
+      : `<div class="group"><div class="cell muted">Keine Termine in den nächsten Tagen 🎉</div></div>`;
+    const todos = `<div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
+    const listen = `<div class="group" data-lists><div class="cell muted">Lade …</div></div>`;
+    if (window._planVar === "B"){
+      b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos","Listen"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
+        <div data-tab="0">${termine}</div><div data-tab="1" hidden>${todos}</div><div data-tab="2" hidden>${listen}</div>`;
+    } else {
+      b = `<div class="sec" style="font-size:15px">📅 Termine</div>${termine.replace(/<div class="sec">/g, '<div class="sec" style="margin-top:6px">')}
+        <div class="sec" style="font-size:15px;margin-top:22px">✓ To-dos heute</div>${todos}
+        <div class="sec" style="font-size:15px;margin-top:22px">☰ Listen</div>${listen}`;
+    }
+    setTimeout(() => planLists(), 0); }
   else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
     b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
   else if (kind === "todos"){ title = "To-dos heute";
@@ -1563,12 +1588,6 @@ async function renderTodayInner(d, td){
   const bar = (badge, color, title, sub, val, onclick, warn) => `<button class="cell ic tbar" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${title}${sub ? `<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div>` : ""}</div>${val !== "" && val != null ? `<span class="val${warn ? " tb-warn" : ""}">${val}</span>` : ""}<span class="chev">›</span></button>`;
   h += `<div class="sec">Auf einen Blick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
-  // Termine (heute + nächste Tage)
-  const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
-  if (d.upcoming || up.length || !isGuest){
-    const e0 = up[0];
-    h += bar("📅","red","Termine", e0 ? `${dayWord(e0.date)} ${e0.time ? esc(e0.time) : "ganztägig"} · ${esc(e0.title)}` : (d.events_error ? "Kalender gerade nicht erreichbar" : d.upcoming ? "Keine Termine in den nächsten Tagen" : "Kalender nicht verbunden"), up.length || "", "todayPage('termine')");
-  }
   // Stundenplan (ab 20 Uhr der nächste Schultag)
   const S = d.school;
   if (S !== undefined){
@@ -1581,10 +1600,13 @@ async function renderTodayInner(d, td){
   // Hausaufgaben
   if (hw.length){ const o = hw.filter(t=>!t.done);
     h += bar("📝","purple","Hausaufgaben", o.length ? `${esc(o[0].text.replace(/^📝\s*/, ""))}${o[0].due ? " · bis " + dueLabel(o[0].due) : ""}` : "Alles erledigt 🎉", o.length || "", "todayPage('hausaufgaben')"); }
-  // To-dos
+  // Termine, To-dos und Listen in einem Balken
+  const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
   const todayIso = new Date().toISOString().slice(0, 10);
-  const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length;
-  h += bar("✓","blue","To-dos heute", over ? `${over} überfällig · ${esc(openT[0].text)}` : openT.length ? esc(openT[0].text) + (openT.length > 1 ? ` und ${openT.length - 1} weitere` : "") : "Alles erledigt 🎉", openT.length || "", "todayPage('todos')", over > 0);
+  const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length, e0 = up[0];
+  const parts = [e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "keine Termine",
+                 over ? `${over} To-do überfällig` : openT.length ? `${openT.length} To-dos offen` : "To-dos erledigt ✓"];
+  h += bar("🗂️","blue","Termine, To-dos & Listen", parts.join(" · "), "", "todayPage('planung')", over > 0);
   if (!isGuest && tab3 === "todos") h += bar("💡","yellow","Licht", d.lights ? "steuern" : "nicht verbunden", "", "show('light','today')");
   // E-Mails
   if (d.mails){ const M = d.mails;

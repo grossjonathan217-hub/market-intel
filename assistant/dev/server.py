@@ -31,6 +31,9 @@ g = T._guest(owner.app, code, "nutzer@example.org", "Nutzer")
 g.post("/app/api/usage", json={"usage": "schueler"})
 uid = owner.get("/app/api/admin").json()["users"][0]["id"]
 g.post("/app/api/premium/request"); owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})
+for name, kind, items in (("Einkauf", "einkauf", ["Milch", "Brot", "Äpfel"]), ("Geschenke", "frei", ["Buch für Lena"])):
+    lid = g.post("/app/api/lists", json={"create": {"name": name, "kind": kind}}).json()["list"]["id"]
+    g.post(f"/app/api/lists/{lid}/items", json={"add": items})
 from datetime import timedelta, datetime
 from app import planner
 for sv in (svc, svc.tenants.get(uid)[0]):
