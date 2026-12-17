@@ -5,3 +5,8 @@
 - Antworten auf Deutsch, einfach und Schritt für Schritt.
 - App-Version steht in `assistant/app/web/sw.js` (`CACHE = "ypa-v1.00"`). Bei jeder Änderung an der App-Oberfläche um 0.01 erhöhen: v1.00 → v1.01 → … → v1.99 → v2.00. Prüf-Befehl für den Server: `grep -o 'ypa-v[0-9.]*' /srv/app/web/sw.js`.
 - Update-Befehl für den Nutzer (Server-Adresse nur im Chat nennen, nie ins Repo): `cd ~/market-intel/assistant && git pull && (nohup sh -c 'sudo docker compose up -d --build && sudo docker image prune -f && sudo docker builder prune -f --keep-storage 1GB' > build.log 2>&1 &)` – löscht nach jedem Update das vorherige Abbild und hält den Bau-Zwischenspeicher unter 1 GB.
+- Werkzeuge zum Token-Sparen (in `assistant/dev/`, immer zuerst nutzen):
+  - `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion zeigen · `python dev/wo.py -e [muster]` API-Endpunkte – statt große Dateien (`index.html`, `webapp.py`) zu lesen.
+  - `python dev/test.py` nur passende Tests, kurze Ausgabe (`alle` = alle, `lists ai` = bestimmte).
+  - `python dev/server.py &` Test-App mit Beispieldaten, dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht im Repo).
+  - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` Version erhöhen + Protokoll-Eintrag in einem Schritt.

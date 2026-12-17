@@ -12,6 +12,11 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 17.12.2026 – Entwickler-Werkzeuge zum Token-Sparen
+- `dev/wo.py` (Code/Funktion/Endpunkte finden), `dev/test.py` (nur passende Tests, kurze Ausgabe).
+- `dev/server.py` + `dev/shot.js` (Test-App + Screenshot), `dev/fertig.py` (Version + Protokoll).
+- `seen.txt` (Testausgabe) aus dem Repo entfernt.
+
 ### 16.12.2026 – KI-Kosten senken (7 Punkte)
 - Systemtext: Regelzeilen, die nur Werkzeuge nicht mitgeschickter Gruppen nennen, fallen weg (`llm.filter_rules`); `load_tools` liefert die Regeln der Gruppe mit. ~4.070 → ~2.640 Tokens.
 - Grundausstattung kleiner: Countdowns, Gemerktes verwalten (neue Gruppen), Hausaufgaben → schule, Quellen → recherche. ~3.430 → ~2.960 Tokens.

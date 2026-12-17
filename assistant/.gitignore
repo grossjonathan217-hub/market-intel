@@ -3,3 +3,6 @@ data/
 keys/
 __pycache__/
 .pytest_cache/
+seen.txt
+dev/.cookies.json
+dev/shots/

@@ -1,0 +1,85 @@
+"""Test-Server mit Beispieldaten (Admin + Nutzer, Premium) auf http://127.0.0.1:8765 – KI ist ersetzt.
+Start: python dev/server.py &   Danach: node dev/shot.js …
+"""
+import os, sys, tempfile, threading, json, time
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tests"))
+os.chdir(ROOT)
+import httpx, uvicorn
+from fastapi.testclient import TestClient
+from app.config import Settings
+from app.db import Store
+from app.integrations.db_transport import Transit
+from app.integrations.gmail import Gmail
+from app.integrations.govee import Govee
+from app.integrations.untis import Untis
+from app.services import Services
+from app.whatsapp import WhatsApp
+from tests.conftest import FakeCalendar, Recorder
+from tests import test_tenants as T
+
+s = Settings(); s.data_dir = tempfile.mkdtemp(); s.wa_token="tok"; s.wa_phone_number_id="123"; s.wa_owner_number="4917612345678"
+s.wa_verify_token="verify"; s.wa_app_secret=""; s.focus_token="focus-secret"
+rec = Recorder(); store = Store(":memory:")
+wa = WhatsApp(s, store, httpx.AsyncClient(transport=httpx.MockTransport(rec.handler)))
+svc = Services(settings=s, store=store, wa=wa, calendar=FakeCalendar(), gmail=Gmail("", ""), govee=Govee(""),
+               untis=Untis("", "", "", "", s.tz), transit=Transit("https://example.invalid"))
+owner, _ = T._owner(svc, s)
+code = owner.post("/app/api/invite").json()["code"]
+g = T._guest(owner.app, code, "nutzer@example.org", "Nutzer")
+
+g.post("/app/api/usage", json={"usage": "schueler"})
+uid = owner.get("/app/api/admin").json()["users"][0]["id"]
+g.post("/app/api/premium/request"); owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})
+from datetime import timedelta, datetime
+from app import planner
+for sv in (svc, svc.tenants.get(uid)[0]):
+    now = sv.now(); D = lambda n: (now.date() + timedelta(days=n)).isoformat()
+    sv.store.add_todo("Mathe lernen", D(0), None, None, None, D(0), None)
+    sv.store.add_todo("Oma anrufen", D(0), "19:30", None, None, D(0), None)
+    sv.store.add_todo("Bewerbung abschicken", D(-1), None, None, None, D(-1), None)
+    sv.store.add_todo("📝 Englisch Vokabeln S. 42", D(1), None, "hausaufgabe", "Englisch", D(1), None)
+    sv.store.add_todo("Fahrrad reparieren", D(1), "16:00", None, None, D(1), None)
+    planner.add_item(sv, "probe", "Streaming-Dienst", D(3), cost=9.99, period="monat")
+    planner.add_item(sv, "vertrag", "Handyvertrag", D(45), notice_days=30, cost=19.99, period="monat")
+    from app.premium import STUDY_KEY
+    import random
+    random.seed(3)
+    for day in range(1, 31):
+        for _ in range(random.randint(0, 3)):
+            ts = f"2026-11-{day:02d}T17:00:00+01:00"
+            sv.store.execute("INSERT INTO todos(text, done, created, done_at) VALUES('x', 1, ?, ?)", (ts, ts))
+    sv.store.set(STUDY_KEY, {f"2026-11-{d:02d}": 1 for d in (3,4,5,6,7,8,12,13,20,21,22,26,27,28)})
+    for m, mins in (("2026-07", 150), ("2026-08", 190), ("2026-09", 170), ("2026-10", 290), ("2026-11", 400), ("2026-12", 120)):
+        sv.store.set(f"time_saved:{m}", {"aufgaben": [40, mins // 2], "planen": [6, mins // 4], "lernen": [5, mins - mins // 2 - mins // 4]})
+    planner.add_item(sv, "frist", "Rechnung Stadtwerke", D(5), cost=48.5)
+    planner.add_item(sv, "abo", "Musik-Abo", cost=10.99, period="monat")
+    planner.plan_backwards(sv, "Mathe-Prüfung", D(9), [{"text": "Themen sammeln", "date": D(0)}, {"text": "Aufgaben Kapitel 3", "date": D(2)}, {"text": "Probeklausur schreiben", "date": D(6)}, {"text": "Fehler wiederholen", "date": D(8)}])
+    for k, n in (("aufgaben", 14), ("planen", 3), ("unterwegs", 4), ("lernen", 2), ("wissen", 6), ("erinnern", 9)):
+        for _ in range(n): planner.log_saved(sv, k, planner.SAVED_TOOLS.get({"aufgaben":"add_todo","planen":"plan_backwards","unterwegs":"find_connections","lernen":"make_flashcards","wissen":"web_search"}.get(k,"x"), (k, 1))[1])
+cal_now = svc.now().replace(second=0, microsecond=0)
+svc.calendar.events = [{"uid": "e1", "summary": "Zahnarzt", "start": cal_now.replace(hour=16, minute=0), "end": cal_now.replace(hour=16, minute=45), "all_day": False},
+                       {"uid": "e2", "summary": "Training", "start": (cal_now + timedelta(days=1)).replace(hour=18, minute=0), "end": (cal_now + timedelta(days=1)).replace(hour=19, minute=30), "all_day": False}]
+
+import math, struct
+import app.main as M
+SEEN = []
+class FakeLLM:
+    async def transcribe(self, data, mime): return "Was steht morgen an?"
+    async def speak(self, text, v):
+        sr = 24000; out = bytearray()
+        for i in range(int(sr * 2.5)):
+            t = i / sr; amp = 0.5 * abs(math.sin(t * 7)) * (0.6 + 0.4 * math.sin(t * 2.3))
+            out += struct.pack("<h", int(12000 * amp * math.sin(2 * math.pi * 220 * t)))
+        return bytes(out)
+async def _mp3(data, mime): return data, mime
+M.to_mp3 = _mp3
+async def _handle(self, text, att=None):
+    SEEN.append(text)
+    return "Morgen um 16 Uhr reparierst du das Fahrrad, um 18 Uhr ist Training. [[home:x|y]]"
+M.Assistant.handle = _handle
+for sv in (svc, svc.tenants.get(uid)[0]): sv.llm = FakeLLM()
+cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
+json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
+print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)
+uvicorn.run(owner.app, host="127.0.0.1", port=8765, log_level="warning")
