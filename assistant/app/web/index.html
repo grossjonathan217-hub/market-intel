@@ -321,6 +321,10 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u) body.d2 .sheet .bar{to
   background:color-mix(in srgb,var(--card) 24%,transparent)!important;backdrop-filter:blur(14px) saturate(170%)!important;-webkit-backdrop-filter:blur(14px) saturate(170%)!important;
   border:.5px solid color-mix(in srgb,#fff 55%,transparent)!important;box-shadow:0 10px 30px -14px rgba(10,30,90,.35)}
 :root[data-theme=dark] body.d2 .sheet .bar{border-color:rgba(255,255,255,.14)!important;box-shadow:0 10px 30px -12px rgba(0,0,0,.7)}
+/* Home-Bildschirm-App: iOS zeichnet direkt unter der Statusleiste einen weichen Verlauf – Glas-Leisten etwas tiefer,
+   damit ihr oberer Rand nicht mit verblasst (im Browser unverändert) */
+html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header{top:calc(env(safe-area-inset-top) + 18px);margin-top:calc(env(safe-area-inset-top) + 18px)}
+html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{top:18px;margin-top:18px}
 /* Titel auf Heute und Admin etwas größer */
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-today #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-admin #title{font-size:25px!important;letter-spacing:-.4px!important}
 /* Fenster: Pfeil · Titel · Aktion in einer Zeile → kleinere Leiste */
@@ -1303,6 +1307,7 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 document.addEventListener("DOMContentLoaded", () => iconize(document));
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const STANDALONE = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+if (STANDALONE) document.documentElement.classList.add("pwa");
 let helpCtx = null, tab3 = "light", premF = null;
 function applyTab3(t){
   tab3 = t;

@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.57** (`app/web/sw.js`). Tests: 302 grün (`python -m pytest -q`).
+- App-Version: **v1.58** (`app/web/sw.js`). Tests: 302 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.58 Home-Bildschirm: oberer Rand nicht mehr verblasst
+- Als Home-Bildschirm-App sitzen die Glas-Leisten 18 px unter der Statusleiste, damit der iOS-Verlauf ihren Rand nicht weichzeichnet (Browser unverändert)
 
 ### 17.12.2026 – v1.57 Eltern-Sicherheit
 - Eltern-Adresse fest; Ändern nur mit Code an die bisherige Eltern-Adresse
