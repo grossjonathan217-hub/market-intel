@@ -1246,6 +1246,10 @@ body.tier-premium.main-v:not(.nostars) main{position:relative;z-index:1}
 :root[data-theme=light] #sparks{--sb:#7db8ff;--sg:rgba(95,168,255,.9);--sp:#1f6fff;--sh:#7db8ff}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]) #sparks{--sb:#7db8ff;--sg:rgba(95,168,255,.9);--sp:#1f6fff;--sh:#7db8ff}}
 @media (prefers-reduced-motion:reduce){#sparks{display:none!important}}
+
+/* Chat-Blasen nie durchsichtig (auch nicht über dem Sternenhimmel) */
+html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium .msg.msg:not(.user),html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-pro .msg.msg:not(.user){background:#17204a!important}
+@media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium .msg.msg:not(.user),html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4) body.tier-pro .msg.msg:not(.user){background:#17204a!important}}
 </style>
 </head>
 <body class="d2 d3 on-today">
