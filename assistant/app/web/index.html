@@ -291,6 +291,38 @@ body.kb #ctx{bottom:56px}
 .ablk button .ok{color:#7fd0ff}
 @keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
+/* ===== Design 2 (Entwurf): ruhig, zentriert, eindeutig ===== */
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 header{padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:8px}
+body.d2 header .top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+body.d2 header .left{display:contents}
+body.d2 header .left > div{grid-column:2;text-align:center;min-width:0}
+body.d2 header #btn-hist{grid-column:1;grid-row:1}
+body.d2 header .brand{grid-column:3;justify-self:end}
+body.d2 header .brand svg{width:30px!important;height:30px!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 #title{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif!important;font-size:20px!important;font-weight:650!important;letter-spacing:-.2px!important;margin:0!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 #title::after{content:none!important;display:none!important}
+body.d2 header .sub{font-size:13px;margin-top:1px}
+body.d2.on-today header .sub{display:none}
+/* Einrichtung: zusammenhängende Gruppen statt vieler Einzelkarten */
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide{margin:0!important;border-radius:0!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide:not(details.guide + details.guide){border-top-left-radius:var(--radius)!important;border-top-right-radius:var(--radius)!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide:not(:has(+ details.guide)){border-bottom-left-radius:var(--radius)!important;border-bottom-right-radius:var(--radius)!important;margin-bottom:8px!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide + details.guide{border-top:.5px solid var(--line)!important}
+body.d2 .quota{justify-content:center;text-align:center}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .sec{color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;font-size:12.5px;font-weight:600;letter-spacing:.6px;margin:26px 4px 8px;background:none!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;font-size:15px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.ok{color:#22a35a!important;-webkit-text-fill-color:#22a35a!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.todo{color:var(--accent)!important;-webkit-text-fill-color:var(--accent)!important}
+body.d2 .foot{text-align:center}
+/* Heute: ruhiger Kopf in der Mitte */
+.hero2{text-align:center;padding:18px 8px 6px}
+.hero2 .hg{font:700 28px/1.15 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.4px}
+.hero2 .hd{color:var(--muted);font-size:15px;margin-top:4px}
+.hero2 .hs{display:flex;justify-content:center;gap:10px;margin-top:18px}
+.hero2 .hs button{flex:0 1 104px;background:var(--card);border:.5px solid var(--line);border-radius:16px;padding:12px 6px 10px;font:inherit;color:var(--text)}
+.hero2 .hs b{display:block;font-size:22px;font-weight:650}
+.hero2 .hs span{font-size:12px;color:var(--muted)}
+.don2{display:block;margin:22px auto 4px;background:none;border:0;color:var(--muted);font:inherit;font-size:14px}
 .sheet-bg{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:stretch}
 .sheet{width:100%;max-width:720px;margin:0 auto;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);animation:pgin .25s ease}
 @keyframes pgin{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
@@ -1602,11 +1634,20 @@ async function renderTodayInner(d, td){
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
+  const PR = d.prem || null, D2 = document.body.classList.contains("d2");
+  let tail = "";
+  if (D2){
+    h += hero2(d, td);
+    if (PR) tail += await safePart("gespart", () => premSaved(PR.gespart));
+    tail += await safePart("monatsbericht", monthBar);
+    const D = await donData().catch(() => null);
+    if (D && D.enabled) tail += `<button type="button" class="don2" onclick="donAsk()">🤍 YPA unterstützen</button>`;
+  } else {
   h += await safePart("spenden", donCard);
   h += await safePart("pro", () => proBar()) + await safePart("premium", () => premCard(d, td));
-  const PR = d.prem || null;
   if (PR) h += await safePart("gespart", () => premSaved(PR.gespart));
   h += await safePart("monatsbericht", monthBar);
+  }
   // Auf einen Blick: je Thema ein Balken mit dem Wichtigsten, Antippen zeigt alles
   td = td || {today:[]};
   const hw = allHomework(d, td), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
@@ -1651,7 +1692,7 @@ async function renderTodayInner(d, td){
     if (L) h += bar("🎯","purple","Deine Ziele", L.length ? `${esc(L[0].titel)}${L[0].naechster ? " · " + esc(L[0].naechster.text) : ""}` : "Ziel rückwärts planen", L.length || "", "todayPage('ziele')");
   }
   h += `</div>`;
-  h += onbLater;
+  h += (typeof tail === "string" ? tail : "") + onbLater;
   el.innerHTML = h;
 }
 const ADMIN_SVC = [["email","✉️","blue","E-Mails (Gmail)"],["kalender","📅","purple","Kalender (iCloud)"],["stundenplan","🏫","orange","Stundenplan (WebUntis)"],["licht","💡","yellow","Licht (Govee)"],["ort","📍","teal","Wohnort & Haltestellen"]];
@@ -3421,6 +3462,16 @@ window.planDelete = async (id) => {
   if (!confirm("Ziel und alle offenen Schritte löschen?")) return;
   try { await post("/app/api/premium/plans", {id, delete: true}); document.querySelector(".sheet-bg")?.remove(); toast("Gelöscht"); loadToday(); } catch(e){ toast(e.message); }
 };
+function hero2(d, td){
+  const hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";
+  const iso = new Date().toLocaleDateString("sv-SE"), day = (d.days || []).find(x => x.date === iso || x.label === "Heute");
+  const nT = day ? (day.events || []).length : 0, nO = ((td && td.today) || []).filter(t => !t.done).length;
+  const datum = new Date().toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"});
+  return `<div class="hero2"><div class="hg">${gruss}${myName ? `, ${esc(myName)}` : ""}</div><div class="hd">${esc(datum)}</div>
+    <div class="hs"><button onclick="todayPage('planung')"><b>${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
+    <button onclick="todayPage('planung')"><b>${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
+    <button onclick="show('setup','today')"><b>${d.alarm ? esc(d.alarm.time) : "–"}</b><span>Wecker</span></button></div></div>`;
+}
 function premCard(d, td){
   if (!premOn()) return "";
   const P = myPremium, hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";
