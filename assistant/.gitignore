@@ -6,3 +6,4 @@ __pycache__/
 seen.txt
 dev/.cookies.json
 dev/shots/
+/dev/design.css

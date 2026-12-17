@@ -1,0 +1,137 @@
+"""Design-Werkzeug: Seiten der Test-App aufnehmen, eigenes CSS ausprobieren, Vorher/Nachher-Tafel bauen.
+Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nicht im Repo).
+
+  python dev/design.py heute listen                 Tafel mit diesen Seiten (hell)
+  python dev/design.py heute --beide                hell + dunkel
+  python dev/design.py heute chat --css dev/design.css --vergleich
+                                                    vorher / neu nebeneinander (CSS nur im Test)
+  python dev/design.py heute --klasse d2,d3         Klassen am <body> setzen
+  python dev/design.py heute:400                    vorher 400 px scrollen
+  python dev/design.py stil ".hero2 .hg" heute      berechnete Stile als Text (statt Bild)
+  python dev/design.py "show('more')"               eigenes JS statt Seitenname
+
+Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, planung, admin
+Ausgabe: <name>.png (groß, für den Nutzer) und <name>_klein.png (halbe Größe, spart Token beim Ansehen).
+Weitere Schalter: --name NAME, --wer owner|guest, --lassen (Server läuft weiter), --nur-klein
+"""
+import json, os, socket, subprocess, sys, tempfile, time
+
+DEV = os.path.dirname(os.path.abspath(__file__)); SHOTS = os.path.join(DEV, "shots")
+RESET = "localStorage.removeItem('ypa-today'); const t=document.querySelector('#today'); if(t) t.innerHTML='';"
+PAGES = {
+    "heute": RESET + "show('today'); await wait(900);",
+    "chat": "show('chat'); await wait(700);",
+    "listen": "show('todos'); await wait(700);",
+    "einrichtung": "show('setup'); await wait(800);",
+    "profil": "show('more'); await wait(800);",
+    "admin": "show('admin'); await wait(900);",
+    "liste": "show('todos'); await wait(600); openList(1); await wait(700);",
+    "personen": "show('todos'); await wait(600); openList(1); await wait(700); listPeople(); await wait(700);",
+    "bearbeiten": "show('todos'); await wait(600); openList(1); await wait(700); listSettings(); await wait(500);",
+    "planung": RESET + "show('today'); await wait(900); todayPage('planung'); await wait(700);",
+}
+TITLES = {"heute": "Heute", "chat": "Chat", "listen": "Listen", "einrichtung": "Einrichtung", "profil": "Profil",
+          "admin": "Admin", "liste": "Liste", "personen": "Teilen & Personen", "bearbeiten": "Bearbeiten", "planung": "Termine & To-dos"}
+
+
+def port_open():
+    with socket.socket() as s:
+        s.settimeout(0.3); return s.connect_ex(("127.0.0.1", 8765)) == 0
+
+
+def server():
+    if port_open():
+        return None
+    log = open(os.path.join(tempfile.gettempdir(), "ypa-dev-server.log"), "w")
+    pr = subprocess.Popen([sys.executable, os.path.join(DEV, "server.py")], stdout=log, stderr=subprocess.STDOUT)
+    for _ in range(60):
+        time.sleep(0.25)
+        if port_open():
+            return pr
+    sys.exit("Test-Server startet nicht – siehe " + log.name)
+
+
+def page_js(arg):
+    name, _, scroll = arg.partition(":")
+    js = PAGES.get(name, name if not scroll else arg)
+    label = TITLES.get(name, "eigenes JS")
+    if scroll.isdigit() and name in PAGES:
+        js += f"await wait(700); const sh=[...document.querySelectorAll('.sheet-bg .sheet')].pop(); if(sh) sh.scrollTop={scroll}; else scrollTo(0,{scroll}); await wait(400);"
+        label += f" ↓{scroll}"
+    return js, label
+
+
+def board(items, out):
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
+    except OSError:
+        f = ImageFont.load_default()
+    o = Image.new("RGB", (20 + 410 * len(items), 904), "white"); d = ImageDraw.Draw(o)
+    for i, (png, label) in enumerate(items):
+        d.text((20 + i * 410, 18), label, fill="black", font=f)
+        o.paste(Image.open(png).convert("RGB").crop((0, 0, 390, 844)), (20 + i * 410, 50))
+    o.save(out)
+    o.resize((o.width // 2, o.height // 2)).save(out.replace(".png", "_klein.png"))
+    for png, _ in items:
+        os.remove(png)
+
+
+def main(argv):
+    opt = {"css": "", "klasse": "", "name": "", "wer": "guest"}; flags = set(); args = []
+    it = iter(argv)
+    for a in it:
+        if a.startswith("--") and a[2:] in opt:
+            opt[a[2:]] = next(it, "")
+        elif a.startswith("--"):
+            flags.add(a[2:])
+        else:
+            args.append(a)
+    stil = None
+    if args and args[0] == "stil":
+        stil = args[1]; args = args[2:] or ["heute"]
+    if not args:
+        sys.exit(__doc__)
+    css = open(opt["css"]).read() if opt["css"] else ""
+    themes = [False, True] if "beide" in flags else [True] if "dark" in flags else [False]
+    variants = [("vorher", "", ""), ("neu", css, opt["klasse"])] if "vergleich" in flags else [("", css, opt["klasse"])]
+    os.makedirs(SHOTS, exist_ok=True)
+    shots = []
+    for a in args:
+        js, label = page_js(a)
+        for dark in themes:
+            for vname, vcss, vcls in variants:
+                lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
+                out = None if stil else os.path.join(SHOTS, f"_t{len(shots)}.png")
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": opt["wer"], "out": out, "stil": stil})
+    pr = server()
+    try:
+        job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")
+        json.dump({"shots": shots}, open(job, "w"))
+        r = subprocess.run(["node", os.path.join(DEV, "design.js"), job], capture_output=True, text=True, cwd=os.path.dirname(DEV))
+    finally:
+        if pr and "lassen" not in flags:
+            pr.terminate(); pr.wait(10)
+    if r.returncode:
+        sys.exit(r.stderr[-800:])
+    res = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
+    errs = [f"{x['label']}: {' | '.join(x['errs'])}" for x in res if x["errs"]]
+    if stil:
+        for x in res:
+            print(f"== {x['label']}")
+            for i, s in enumerate(x["stil"] or []):
+                print(f"  [{i}] " + "; ".join(f"{k}: {v}" for k, v in s.items()))
+            if not x["stil"]:
+                print("  (nichts gefunden)")
+    else:
+        name = opt["name"] or "design_" + "_".join(a.split(":")[0] for a in args if a in PAGES or ":" in a)[:40] or "design"
+        out = os.path.join(SHOTS, name + ".png")
+        board([(x["out"], x["label"]) for x in res], out)
+        if "nur-klein" in flags:
+            os.remove(out)
+        print(out.replace(".png", "_klein.png") + ("" if "nur-klein" in flags else "\n" + out))
+    print("JS-Fehler: " + " ;; ".join(errs) if errs else "keine JS-Fehler")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

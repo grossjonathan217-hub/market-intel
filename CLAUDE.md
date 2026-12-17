@@ -9,4 +9,5 @@
   - `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion zeigen · `python dev/wo.py -e [muster]` API-Endpunkte – statt große Dateien (`index.html`, `webapp.py`) zu lesen.
   - `python dev/test.py` nur passende Tests, kurze Ausgabe (`alle` = alle, `lists ai` = bestimmte).
   - `python dev/server.py &` Test-App mit Beispieldaten, dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht im Repo).
+  - `python dev/design.py <seiten…> [--css datei] [--klasse a,b] [--vergleich] [--beide|--dark] [--nur-klein]` Design ausprobieren: startet Test-Server selbst, Tafel mit Seiten (heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, planung, admin; `heute:400` = gescrollt). Zum Ansehen immer `_klein.png` lesen (spart Token). `python dev/design.py stil "<selektor>" <seite>` = Stile als Text statt Bild. Test-CSS in `dev/design.css` (nicht im Repo).
   - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` Version erhöhen + Protokoll-Eintrag in einem Schritt.
