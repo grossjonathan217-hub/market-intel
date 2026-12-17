@@ -94,3 +94,24 @@ def test_tts_cache_no_double_cost(svc, settings, monkeypatch):
     assert r1.status_code == 200, r1.text
     r2 = owner.post("/app/api/speak", json={"text": "Hallo du"})
     assert r2.status_code == 200 and r1.content == r2.content and len(calls) == 1
+
+
+async def test_school_day_switches_at_20_and_skips_weekend(svc):
+    from datetime import date, timedelta
+
+    from app import webapp
+    tz = ZoneInfo("Europe/Berlin")
+
+    async def lessons(day, use_cache=True):
+        if day.weekday() >= 5:
+            return []
+        s = datetime(day.year, day.month, day.day, 8, tzinfo=tz)
+        return [{"start": s, "end": s + timedelta(minutes=45), "subject": "M", "cancelled": False}]
+    svc.lessons = lessons
+    fri = date(2026, 12, 18)
+    d = await webapp.school_day(svc, datetime(2026, 12, 18, 19, 59, tzinfo=tz), [])
+    assert d["label"] == "Heute" and d["date"] == fri.isoformat()
+    d = await webapp.school_day(svc, datetime(2026, 12, 18, 20, 0, tzinfo=tz), [])
+    assert d["label"] == "Montag" and d["date"] == "2026-12-21"
+    d = await webapp.school_day(svc, datetime(2026, 12, 17, 21, 0, tzinfo=tz), [])
+    assert d["label"] == "Morgen"

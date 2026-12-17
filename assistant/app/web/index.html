@@ -233,6 +233,7 @@ body.kb #ctx{bottom:56px}
 .sw+.sw::before{content:"";position:absolute;top:0;right:0;left:var(--inset,16px);border-top:.5px solid var(--line);z-index:2}
 .sw-del{position:absolute;right:0;top:0;bottom:0;width:84px;background:var(--bad);color:#fff;display:grid;place-items:center}
 .sw-del svg{width:22px;height:22px}
+.tb-warn{color:var(--bad)!important}
 .sw:not(.open):not(.dragging) .sw-del{visibility:hidden}
 .sw-front{position:relative;z-index:1;background:var(--card);transition:transform .25s ease;touch-action:pan-y}
 .sw-front.drag{transition:none}
@@ -1489,6 +1490,49 @@ async function renderToday(d, td){
     $("#today").innerHTML = `<div class="group"><div class="cell"><i data-g="⚠️"></i> Ein Teil von „Heute“ konnte nicht geladen werden. Der Fehler wurde automatisch gemeldet.</div>
       <button class="cell" onclick="localStorage.removeItem(TODAY_KEY);$('#today').innerHTML='';loadToday(true)"><span class="grow" style="color:var(--accent)">Neu laden</span></button></div>`; }
 }
+/* Hausaufgaben: alle offenen (heute + nächste Tage), nach Abgabe sortiert */
+function allHomework(d, td){
+  const m = new Map(); (td.today || []).filter(t => t.kind === "hausaufgabe").forEach(t => m.set(t.id, t));
+  (d.homework || []).forEach(t => { if (!m.has(t.id)) m.set(t.id, {...t, kind: "hausaufgabe"}); });
+  return [...m.values()].sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+}
+function dayWord(iso){ const l = dueLabel(iso); return l.charAt(0).toUpperCase() + l.slice(1); }
+const lessonRow = (l) => `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
+const eventRow = (e) => `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
+/* Detailseite zu einem Balken auf „Heute“ */
+window.todayPage = (kind) => {
+  const d = window._todayD || {}, td = window._todayTd || {today:[]}, PR = d.prem || {};
+  const hw = allHomework(d, td), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
+  const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
+  let title = "", b = "";
+  if (kind === "termine"){ title = "Termine";
+    const by = {}; up.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+    b = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
+      : `<div class="card" style="text-align:center">Keine Termine in den nächsten Tagen <i data-g="🎉"></i></div>`;
+    b += `<p class="foot">Heute und die nächsten 3 Tage. Neue Termine trägst du im Chat ein („Zahnarzt Freitag 16 Uhr“).</p>`; }
+  else if (kind === "schule"){ const S = d.school; title = "Stundenplan";
+    if (!S || S.error) b = `<div class="card" style="text-align:center">${S ? "Untis ist gerade nicht erreichbar." : "Keine Schule in den nächsten Tagen 🎉"}</div>`;
+    else { const act = S.lessons.filter(l=>!l.cancelled), ev = up.filter(e => e.date === S.date);
+      b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`;
+      if (ev.length) b += `<div class="sec">Termine an diesem Tag</div><div class="group">${ev.map(eventRow).join("")}</div>`; }
+    b += `<p class="foot">Ab 20 Uhr siehst du hier schon den nächsten Schultag.</p>`; }
+  else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
+    b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
+  else if (kind === "todos"){ title = "To-dos heute";
+    b = `<div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>
+      <div class="group" style="margin-top:12px"><button class="cell ic" onclick="[...document.querySelectorAll('.sheet-bg')].pop().remove();show('todos','today')"><span class="badge b-blue">☰</span><span class="grow">Alle To-dos und Listen</span><span class="chev">›</span></button></div>
+      <p class="foot">Abhaken = erledigt, nach links wischen = löschen.</p>`; }
+  else if (kind === "mails"){ const M = d.mails || {list:[]}; title = "E-Mails";
+    b = `<div class="sec">Wichtig und ungelesen</div><div class="group">${M.list.length ? M.list.map(m => `<div class="cell ic mail-row"><button type="button" class="check" aria-label="Abhaken" onclick="mailDone('${esc(m.uid)}',this)"></button><div class="grow"><b>${esc(m.from)}</b><div class="small">${esc(m.subject || "(ohne Betreff)")}</div>${m.kurz ? `<div class="small muted">${esc(m.kurz)}</div>` : ""}</div></div>`).join("")
+      : `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`}</div>
+      <div class="group" style="margin-top:12px"><button class="cell ic" onclick="inboxSheet()"><span class="badge b-indigo">📬</span><div class="grow">Postfach<div class="small muted">Alle Mails ansehen und als wichtig markieren</div></div><span class="chev">›</span></button></div>
+      <p class="foot">Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`; }
+  else if (kind === "plan"){ title = "Dein Tag"; b = premPlan(PR.plan) + premTomorrow(PR.morgen) || `<div class="card" style="text-align:center">Heute ist nichts mehr geplant <i data-g="🎉"></i></div>`; }
+  else if (kind === "fristen"){ title = "Abos & Fristen"; b = premWatch(PR.fristen); }
+  else if (kind === "ziele"){ title = "Deine Ziele"; b = premPlans(PR.plaene); }
+  const bg = listPage(title); bg.querySelector("[data-body]").innerHTML = b;
+  bg.querySelector("[data-x]").onclick = () => { bg.remove(); loadToday(); };
+};
 async function renderTodayInner(d, td){
   d = d || {};
   const el = $("#today");
@@ -1513,44 +1557,53 @@ async function renderTodayInner(d, td){
   const PR = d.prem || null;
   if (PR) h += await safePart("gespart", () => premSaved(PR.gespart));
   h += await safePart("monatsbericht", monthBar);
-  h += `<div class="sec">Überblick</div><div class="group">`;
-  if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
+  // Auf einen Blick: je Thema ein Balken mit dem Wichtigsten, Antippen zeigt alles
   td = td || {today:[]};
-  const open = td.today.filter(t=>!t.done).length;
-  const link = (badge, color, main, val, onclick, sub="") => `<button class="cell ic" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}<span class="chev">›</span></button>`;
-  if (isGuest) h += link("✓","blue","Offene Aufgaben", String(open), "show('todos','today')");
-  else if (tab3 === "todos") h += link("💡","yellow","Licht", d.lights?"steuern":"nicht verbunden", "show('light','today')");
-  else h += link(listsInfo && listsInfo.mode ? "☰" : "✓","blue", listsInfo && listsInfo.mode ? "Listen" : "Offene Aufgaben", String(open), "show('todos','today')");
-  h += `</div>`;
+  const hw = allHomework(d, td), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
+  window._todayD = d; window._todayTd = td;
+  const bar = (badge, color, title, sub, val, onclick, warn) => `<button class="cell ic tbar" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${title}${sub ? `<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div>` : ""}</div>${val !== "" && val != null ? `<span class="val${warn ? " tb-warn" : ""}">${val}</span>` : ""}<span class="chev">›</span></button>`;
+  h += `<div class="sec">Auf einen Blick</div><div class="group">`;
+  if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
+  // Termine (heute + nächste Tage)
+  const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
+  if (d.upcoming || up.length || !isGuest){
+    const e0 = up[0];
+    h += bar("📅","red","Termine", e0 ? `${dayWord(e0.date)} ${e0.time ? esc(e0.time) : "ganztägig"} · ${esc(e0.title)}` : (d.events_error ? "Kalender gerade nicht erreichbar" : d.upcoming ? "Keine Termine in den nächsten Tagen" : "Kalender nicht verbunden"), up.length || "", "todayPage('termine')");
+  }
+  // Stundenplan (ab 20 Uhr der nächste Schultag)
+  const S = d.school;
+  if (S !== undefined){
+    let sub = "Keine Schule in den nächsten Tagen 🎉", warn = false;
+    if (S && S.error) sub = "Untis gerade nicht erreichbar";
+    else if (S){ const act = S.lessons.filter(l=>!l.cancelled), canc = S.lessons.length - act.length;
+      sub = `${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)} · ${act.length} Std.${canc ? ` · ${canc} fällt aus` : ""}`; warn = canc > 0; }
+    h += bar("🏫","teal","Stundenplan", sub, "", "todayPage('schule')", warn);
+  } else if (!isGuest && d.days && d.days[0] && d.days[0].lessons === null) h += bar("🏫","teal","Stundenplan", "Untis ist nicht eingerichtet", "", "show('setup','today')");
+  // Hausaufgaben
+  if (hw.length){ const o = hw.filter(t=>!t.done);
+    h += bar("📝","purple","Hausaufgaben", o.length ? `${esc(o[0].text.replace(/^📝\s*/, ""))}${o[0].due ? " · bis " + dueLabel(o[0].due) : ""}` : "Alles erledigt 🎉", o.length || "", "todayPage('hausaufgaben')"); }
+  // To-dos
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length;
+  h += bar("✓","blue","To-dos heute", over ? `${over} überfällig · ${esc(openT[0].text)}` : openT.length ? esc(openT[0].text) + (openT.length > 1 ? ` und ${openT.length - 1} weitere` : "") : "Alles erledigt 🎉", openT.length || "", "todayPage('todos')", over > 0);
+  if (!isGuest && tab3 === "todos") h += bar("💡","yellow","Licht", d.lights ? "steuern" : "nicht verbunden", "", "show('light','today')");
+  // E-Mails
   if (d.mails){ const M = d.mails;
-    h += `<div class="sec">Wichtige E-Mails</div><div class="group">`;
-    if (M.setup) h += `<button class="cell ic" onclick="${isGuest ? "show('setup','today')" : "adminMail()"}"><span class="badge b-blue spark">✉️</span><div class="grow">E-Mail verbinden<div class="small muted">Dann stehen hier deine wichtigen, ungelesenen Mails zum Abhaken.</div></div><span class="chev">›</span></button>`;
-    else if (M.list.length) h += d.mails.list.map(m => `<div class="cell ic mail-row"><button type="button" class="check" aria-label="Abhaken" onclick="mailDone('${esc(m.uid)}',this)"></button><div class="grow"><b>${esc(m.from)}</b><div class="small">${esc(m.subject || "(ohne Betreff)")}</div>${m.kurz ? `<div class="small muted">${esc(m.kurz)}</div>` : ""}</div></div>`).join("");
-    else if (M.pending) h += `<div class="cell muted small">Postfach wird gerade sortiert …</div>`;
-    else if (M.error) h += `<div class="cell muted small"><i data-g="⚠️"></i> Postfach gerade nicht erreichbar – ich versuche es gleich nochmal.</div>`;
-    else h += `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`;
-    if (!M.setup) h += `<button class="cell ic" onclick="inboxSheet()"><span class="badge b-indigo">📬</span><div class="grow">Postfach<div class="small muted">Alle Mails ansehen und als wichtig markieren</div></div><span class="chev">›</span></button>`;
-    h += `</div>`;
-    if (!M.setup) h += `<p class="foot">Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`;
+    if (M.setup) h += bar("✉️","indigo","E-Mails", "Verbinden – dann stehen hier deine wichtigen Mails", "", isGuest ? "show('setup','today')" : "adminMail()");
+    else h += bar("✉️","indigo","E-Mails", M.list.length ? `${esc(M.list[0].from)}: ${esc(M.list[0].subject || "(ohne Betreff)")}` : M.pending ? "Postfach wird gerade sortiert …" : M.error ? "Postfach gerade nicht erreichbar" : "Keine wichtigen ungelesenen ✓", M.list.length || "", "todayPage('mails')");
   }
-  for (const day of d.days){
-    if (PR && day.label === "Morgen"){ h += premPlan(PR.plan) + premTomorrow(PR.morgen); continue; }
-    let range = "";
-    if (day.lessons && day.lessons.length){ const act = day.lessons.filter(l=>!l.cancelled); if (act.length) range = ` · ${esc(act[0].start)}–${esc(act[act.length-1].end)}`; }
-    if (isGuest && day.lessons === null && !day.events.length) continue;  // ohne Stundenplan/Kalender nichts anzeigen
-    h += `<div class="sec">${esc(day.label)}${range}</div><div class="group">`;
-    if (day.lessons === null && isGuest) {}
-    else if (day.lessons === null) h += `<div class="cell muted small">${day.lessons_error?"Untis gerade nicht erreichbar":"Untis ist nicht eingerichtet"}</div>`;
-    else if (!day.lessons.length) h += `<div class="cell muted">Keine Schule <i data-g="🎉"></i></div>`;
-    else for (const l of day.lessons) h += `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
-    for (const e of day.events) h += `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
-    h += `</div>`;
+  // Premium
+  if (PR){
+    const P = PR.plan, nowHM = new Date().toTimeString().slice(0, 5);
+    const nb = P && !P.vorbei ? (P.bloecke || []).find(b => b.bis > nowHM) : null;
+    h += bar("🗓️","indigo","Dein Tag", nb ? `${esc(nb.von)} · ${esc(nb.titel)}` : "Plan für heute und morgen", "", "todayPage('plan')");
+    const F = PR.fristen;
+    if (F){ const f0 = F.bald[0] || F.liste[0];
+      h += bar("📌","orange","Abos & Fristen", f0 ? `${esc(f0.name)}${f0.tage != null ? " · " + tageTxt(f0.tage) : ""}` : "Abo, Vertrag oder Frist hinzufügen", F.liste.length || "", "todayPage('fristen')", !!(f0 && f0.tage != null && f0.tage <= 3)); }
+    const L = PR.plaene;
+    if (L) h += bar("🎯","purple","Deine Ziele", L.length ? `${esc(L[0].titel)}${L[0].naechster ? " · " + esc(L[0].naechster.text) : ""}` : "Ziel rückwärts planen", L.length || "", "todayPage('ziele')");
   }
-  const hw = td.today.filter(t=>t.kind==="hausaufgabe"), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
-  if (hw.length) h += `<div class="sec">Hausaufgaben</div><div class="group">${hw.map(todoRow).join("")}</div>`;
-  h += `<div class="sec">To-dos heute</div><div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
-  if (hw.length) h += `<p class="foot">Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`;
-  if (PR) h += premWatch(PR.fristen) + premPlans(PR.plaene);
+  h += `</div>`;
   h += onbLater;
   el.innerHTML = h;
 }

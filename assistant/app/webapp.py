@@ -246,6 +246,31 @@ def calendar_changed(svc: Services) -> None:
     svc.store.set(EVENTS_KEY, None)
 
 
+WEEKDAYS_DE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+UPCOMING_DAYS = 4     # Termine: heute + die nächsten 3 Tage
+SCHOOL_SWITCH_HOUR = 20  # ab 20 Uhr zeigt „Heute“ schon den Stundenplan des nächsten Schultags
+
+
+async def school_day(svc: Services, now: datetime, days: list[dict]) -> dict | None:
+    """Der Schultag, den „Heute“ zeigt: heute (bis 20 Uhr), sonst der nächste Tag mit Unterricht (bis 7 Tage)."""
+    first = 1 if now.hour >= SCHOOL_SWITCH_HOUR else 0
+    for i in range(first, 8):
+        d = now.date() + timedelta(days=i)
+        if i < len(days):
+            if days[i].get("lessons_error"):
+                return {"error": True}
+            lessons = days[i].get("lessons") or []
+        else:
+            try:
+                lessons = [_lesson_json(x) for x in (await svc.lessons(d) or [])]
+            except Exception:  # noqa: BLE001
+                return {"error": True}
+        if any(not x["cancelled"] for x in lessons):
+            label = "Heute" if i == 0 else "Morgen" if i == 1 else WEEKDAYS_DE[d.weekday()]
+            return {"label": label, "date": d.isoformat(), "lessons": lessons}
+    return None
+
+
 async def today_data(svc: Services, fresh: bool = False) -> dict:
     """Überblick für „Heute“. Stundenplan (10 Min.) und Kalender (5 Min.) werden zwischengespeichert – das macht
     die App schnell und spart Anfragen an Untis/iCloud. fresh=True (nach unten ziehen) lädt alles neu."""
@@ -274,12 +299,18 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
                 evs = [{**e, "start": datetime.fromisoformat(e["start"]),
                         "end": datetime.fromisoformat(e["end"]) if e.get("end") else None} for e in cache["events"]]
             else:
-                evs = await svc.calendar.list_events(start, start + timedelta(days=2))
+                evs = await svc.calendar.list_events(start, start + timedelta(days=UPCOMING_DAYS))
                 svc.store.set(EVENTS_KEY, {"day": now.date().isoformat(), "ts": now.isoformat(), "events": [
                     {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in e.items()
                      if k in ("summary", "all_day", "start", "end", "location")} for e in evs]})
-            for e in evs:
+            out["upcoming"] = []
+            for e in sorted(evs, key=lambda x: x["start"]):
                 idx = (e["start"].date() - now.date()).days
+                ends = e.get("end") if isinstance(e.get("end"), datetime) else None
+                if 0 <= idx < UPCOMING_DAYS and not (ends and not e.get("all_day") and ends <= now):
+                    out["upcoming"].append({"date": e["start"].date().isoformat(), "title": e.get("summary", ""),
+                                            "all_day": e.get("all_day", False), "location": e.get("location") or "",
+                                            "time": "" if e.get("all_day") else f"{e['start']:%H:%M}"})
                 if 0 <= idx < 2:
                     out["days"][idx]["events"].append({
                         "title": e.get("summary", ""), "all_day": e.get("all_day", False),
@@ -288,6 +319,8 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
                                                         and e["end"].date() == e["start"].date()) else ""})
         except Exception:  # noqa: BLE001
             out["events_error"] = True
+    if svc.untis.configured:
+        out["school"] = await school_day(svc, now, out["days"])
     todos = svc.store.open_todos()
     out["homework"] = [{"id": t["id"], "text": t["text"].removeprefix("📝 "), "due": t.get("due")}
                        for t in todos if t.get("kind") == "hausaufgabe"]
