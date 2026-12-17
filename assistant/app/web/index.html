@@ -303,6 +303,46 @@ html:root:not(.x):not(.y):not(.z):not(.w) body.d2 #title{font-family:-apple-syst
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 #title::after{content:none!important;display:none!important}
 body.d2 header .sub{font-size:13px;margin-top:1px}
 body.d2.on-today header .sub{display:none}
+
+/* Design 2: Glas-Leiste oben auf jeder Seite */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d2 header{background:color-mix(in srgb,var(--bg) 52%,transparent)!important;backdrop-filter:blur(26px) saturate(190%)!important;-webkit-backdrop-filter:blur(26px) saturate(190%)!important;border-bottom:.5px solid color-mix(in srgb,var(--text) 9%,transparent)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d2 header::after{content:none!important;display:none!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d2 .sheet .bar{background:color-mix(in srgb,var(--bg) 52%,transparent)!important;backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);border-bottom:.5px solid color-mix(in srgb,var(--text) 9%,transparent)}
+/* ===== Design 3 (Entwurf): Feinheiten ===== */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 header{border-bottom-color:transparent;transition:border-color .25s,box-shadow .25s}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3.scrolled header{border-bottom-color:color-mix(in srgb,var(--text) 10%,transparent);box-shadow:0 6px 24px -18px rgba(0,0,0,.45)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 header::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);pointer-events:none}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .view.active{animation:vfade .28s ease}
+@keyframes vfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .group{border-radius:16px!important;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 8px 24px -20px rgba(10,30,90,.5)!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .cell{transition:background .15s}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 button.cell:active{background:color-mix(in srgb,var(--accent) 8%,transparent)!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .cell .chev{font-size:17px;opacity:.35}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .sec{font-size:11.5px!important;letter-spacing:1.1px!important;margin:30px 6px 8px!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 b,html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .cell .val,html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .lcode b{font-variant-numeric:tabular-nums}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d2 .sheet .bar h1{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif!important;font-weight:700!important;letter-spacing:-.3px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px;opacity:.85}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .tb-warn{color:color-mix(in srgb,var(--bad) 85%,var(--text))!important}
+/* Heute */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2{padding-top:26px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hd{order:-1;font-size:12px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;margin:0 0 6px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2{display:flex;flex-direction:column;align-items:center}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hg{font-size:30px;background:linear-gradient(180deg,var(--text),color-mix(in srgb,var(--text) 70%,var(--accent)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hs{gap:12px;margin-top:22px;width:100%}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hs button{flex:1 1 0;max-width:112px;border-radius:20px;padding:14px 6px 12px;border:.5px solid color-mix(in srgb,var(--text) 8%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--card) 100%,#fff 30%),var(--card));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 26px -18px rgba(10,30,90,.55);transition:transform .15s}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hs button:active{transform:scale(.96)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hs b{font-size:24px;letter-spacing:-.5px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 .hs b.zero{color:var(--muted)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .don2{border:.5px solid var(--line);border-radius:99px;padding:8px 16px;margin-top:26px}
+/* Tab-Leiste: Glas + weiche Markierung */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 nav.tabs{background:color-mix(in srgb,var(--bg) 55%,transparent)!important;backdrop-filter:blur(26px) saturate(190%)!important;-webkit-backdrop-filter:blur(26px) saturate(190%)!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 nav.tabs button{position:relative;font-weight:500}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 nav.tabs button.on{font-weight:650}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 nav.tabs button.on::before{content:"";position:absolute;top:4px;left:50%;width:52px;height:32px;margin-left:-26px;border-radius:16px;background:color-mix(in srgb,var(--accent) 13%,transparent);z-index:-1}
+:root[data-theme=dark] body.d3 .group{box-shadow:0 1px 0 rgba(255,255,255,.06) inset!important}
+:root[data-theme=dark] body.d3 .hero2 .hs button{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 85%,#fff 8%),var(--card));box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+:root[data-theme=dark] body.d3 header::before{opacity:.25}
 /* Einrichtung: zusammenhängende Gruppen statt vieler Einzelkarten */
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide{margin:0!important;border-radius:0!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide:not(details.guide + details.guide){border-top-left-radius:var(--radius)!important;border-top-right-radius:var(--radius)!important}
@@ -3462,15 +3502,16 @@ window.planDelete = async (id) => {
   if (!confirm("Ziel und alle offenen Schritte löschen?")) return;
   try { await post("/app/api/premium/plans", {id, delete: true}); document.querySelector(".sheet-bg")?.remove(); toast("Gelöscht"); loadToday(); } catch(e){ toast(e.message); }
 };
+addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 4), {passive: true});
 function hero2(d, td){
   const hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";
   const iso = new Date().toLocaleDateString("sv-SE"), day = (d.days || []).find(x => x.date === iso || x.label === "Heute");
   const nT = day ? (day.events || []).length : 0, nO = ((td && td.today) || []).filter(t => !t.done).length;
   const datum = new Date().toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"});
   return `<div class="hero2"><div class="hg">${gruss}${myName ? `, ${esc(myName)}` : ""}</div><div class="hd">${esc(datum)}</div>
-    <div class="hs"><button onclick="todayPage('planung')"><b>${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
-    <button onclick="todayPage('planung')"><b>${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
-    <button onclick="show('setup','today')"><b>${d.alarm ? esc(d.alarm.time) : "–"}</b><span>Wecker</span></button></div></div>`;
+    <div class="hs"><button onclick="todayPage('planung')"><b class="${nT ? "" : "zero"}">${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
+    <button onclick="todayPage('planung')"><b class="${nO ? "" : "zero"}">${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
+    <button onclick="show('setup','today')"><b class="${d.alarm ? "" : "zero"}">${d.alarm ? esc(d.alarm.time) : "–"}</b><span>Wecker</span></button></div></div>`;
 }
 function premCard(d, td){
   if (!premOn()) return "";
