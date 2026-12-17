@@ -1364,3 +1364,33 @@ def test_data_ack_once_and_versioned(svc, settings, monkeypatch):
     assert g.post("/app/api/data_ack", json={"ok": True}).json()["ok"]
     assert g.get("/app/api/me").json()["data_ack"] is True
     assert owner.get("/app/api/me").json()["data_ack"] is True          # Admin wird nicht gefragt
+
+
+def test_app_sender_noreply_via_smtp_service(svc, settings, monkeypatch):
+    """Eigener Absender (z. B. noreply@… über Brevo): geprüft, verschlüsselt gespeichert, für App-Mails genutzt."""
+    from app import webapp
+    owner, _ = _owner(svc, settings)
+    a = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "kunde@example.org", "Kim")
+    logins, sent = [], []
+    monkeypatch.setattr(webapp, "smtp_check", lambda h, p, u, pw: logins.append((h, p, u, pw)))
+    monkeypatch.setattr(webapp, "MAIL_SEND", lambda user, pw, msg: sent.append((user, pw, msg)))
+    # unvollständig → Fehler, nichts gespeichert
+    assert owner.post("/app/api/admin/services", json={"key": "absender", "host": "smtp-relay.brevo.com"}).status_code == 400
+    assert a.post("/app/api/admin/services", json={"key": "absender"}).status_code in (401, 403)
+    r = owner.post("/app/api/admin/services", json={"key": "absender", "host": "smtp-relay.brevo.com", "port": "587",
+                                                    "user": "login@smtp-brevo.com", "password": "geheim-123",
+                                                    "from": "noreply@ypa-beispiel.de", "name": "YPA"}).json()
+    assert r["ok"] and logins == [("smtp-relay.brevo.com", 587, "login@smtp-brevo.com", "geheim-123")]
+    view = r["services"]["absender"]
+    assert view["on"] and view["from"] == "noreply@ypa-beispiel.de" and "password" not in view
+    assert "geheim-123" not in str(svc.store.get(webapp.ADMIN_SVC_KEY))  # verschlüsselt
+    # „Passwort vergessen“ geht jetzt auch ohne Gmail – über den eigenen Absender
+    from fastapi.testclient import TestClient
+    anon = TestClient(owner.app, base_url="https://testserver")
+    assert anon.post("/app/api/password/forgot", json={"email": "kunde@example.org"}).status_code == 200
+    user, pw, msg = sent[-1]
+    assert (user, pw) == ("login@smtp-brevo.com", "geheim-123") and msg["To"] == "kunde@example.org"
+    assert "noreply@ypa-beispiel.de" in msg["From"] and "YPA" in msg["From"]
+    # falscher Port wird abgewiesen
+    assert owner.post("/app/api/admin/services", json={"key": "absender", "host": "smtp.x.de", "port": "22", "user": "u",
+                                                       "password": "p", "from": "noreply@x.de"}).status_code == 400

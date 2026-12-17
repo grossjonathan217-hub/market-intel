@@ -404,7 +404,47 @@ ADMIN_MAIL_KEY = "admin_gmail"  # Postfach des Besitzers, in der App verbunden (
 
 
 ADMIN_SVC_KEY = "admin_services"  # Dienste des Besitzers, in der App verbunden (Passwörter verschlüsselt)
-ADMIN_SVC_SECRET = {"kalender": "password", "stundenplan": "password", "licht": "key"}
+ADMIN_SVC_SECRET = {"kalender": "password", "stundenplan": "password", "licht": "key", "absender": "password"}
+SMTP_PORTS = (465, 587, 2525, 25)
+
+
+def smtp_check(host: str, port: int, user: str, password: str) -> None:
+    """Nur anmelden (nichts senden) – prüft die Zugangsdaten des Mail-Dienstes."""
+    import smtplib
+    import ssl
+    ctx_ = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=20, context=ctx_) as s:
+            s.login(user, password)
+    else:
+        with smtplib.SMTP(host, port, timeout=20) as s:
+            s.starttls(context=ctx_)
+            s.login(user, password)
+
+
+def smtp_send(host: str, port: int, user: str, password: str, msg) -> None:
+    import smtplib
+    import ssl
+    ctx_ = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=30, context=ctx_) as s:
+            s.login(user, password)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=30) as s:
+            s.starttls(context=ctx_)
+            s.login(user, password)
+            s.send_message(msg)
+
+
+def app_sender(root: Services) -> dict | None:
+    """In der App eingerichteter Absender für App-Mails (z. B. noreply@… über Brevo) – sonst None."""
+    from .tenants import unseal
+    a = (root.store.get(ADMIN_SVC_KEY) or {}).get("absender")
+    if not a:
+        return None
+    pw = unseal(root.settings.data_dir, a.get("password", ""))
+    return a | {"password": pw} if pw else None
 _ENV_DEFAULTS: dict[int, object] = {}  # ursprüngliche Einstellungen aus der .env (zum Zurückfallen beim Trennen)
 
 
@@ -451,6 +491,7 @@ def admin_services_view(root: Services) -> dict:
         "kalender": {"on": root.calendar.configured, "app": "kalender" in a, **pub("kalender")},
         "stundenplan": {"on": root.untis.configured, "app": "stundenplan" in a, **pub("stundenplan")},
         "licht": {"on": root.govee.configured, "app": "licht" in a, **pub("licht")},
+        "absender": {"on": "absender" in a, "app": "absender" in a, **pub("absender")},
         "ort": {"on": bool(s.home_city), "app": "ort" in a, "city": s.home_city, "stop": s.home_stop,
                 "school_stop": s.school_stop},
     }
@@ -1195,7 +1236,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         email = str(data.get("email") or "").strip().lower()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise HTTPException(400, "Bitte gib deine E-Mail-Adresse ein.")
-        if not root.gmail.configured:
+        if not (root.gmail.configured or app_sender(root)):
             raise HTTPException(400, "Das Zurücksetzen per E-Mail ist gerade nicht möglich. Schreib bitte dem "
                                      "Entwickler-Team, dann helfen wir dir.")
         key = reset_key(email)
@@ -2866,7 +2907,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import seal
         data = await request.json()
         key = str(data.get("key") or "")
-        if key not in ("kalender", "stundenplan", "licht", "ort"):
+        if key not in ("kalender", "stundenplan", "licht", "ort", "absender"):
             raise HTTPException(400, "Unbekannter Dienst")
         a = root.store.get(ADMIN_SVC_KEY) or {}
         if data.get("off"):
@@ -2893,6 +2934,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                        .timetable(root.now().date()), 30)
                 entry |= {"server": server, "school": g("school"), "user": g("user"),
                           "password": seal(dd, g("password"))}
+            elif key == "absender":
+                host = re.sub(r"^\w+://|/.*$", "", g("host").lower())
+                port = int(g("port") or 587) if g("port").isdigit() or not g("port") else 0
+                frm = g("from").lower()
+                if not (re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", host) and port in SMTP_PORTS and g("user")
+                        and g("password", 300) and EMAIL_RE.match(frm)):
+                    raise ValueError("Bitte Server, Port (587 oder 465), Benutzer, Passwort/Schlüssel und Absender-Adresse eingeben.")
+                await asyncio.wait_for(asyncio.to_thread(smtp_check, host, port, g("user"), g("password", 300)), 30)
+                entry |= {"host": host, "port": port, "user": g("user"), "from": frm,
+                          "name": g("name", 60) or "YPA", "password": seal(dd, g("password", 300))}
             elif key == "licht":
                 if len(g("apikey")) < 10:
                     raise ValueError("Bitte den Govee-API-Schlüssel einfügen (kommt per E-Mail von Govee).")
@@ -3495,15 +3546,26 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     async def mail_to(to: str, subject: str, body: str) -> bool:
         """E-Mail an eine beliebige Adresse (z. B. Warteliste) – über das Postfach des Admins."""
-        if not to or not root.gmail.configured:
+        snd = app_sender(root)
+        if not to or not (snd or root.gmail.configured):
             return False
         from email.message import EmailMessage
+        from email.utils import formataddr, make_msgid
 
         from .agent import _smtp_send
         msg = EmailMessage()
-        msg["From"], msg["To"], msg["Subject"] = root.gmail.user, to, subject
+        msg["To"], msg["Subject"] = to, subject
         msg.set_content(body)
         try:
+            if snd:  # eigener Absender (z. B. noreply@… über einen EU-Mail-Dienst)
+                msg["From"] = formataddr((snd.get("name") or "YPA", snd["from"]))
+                msg["Message-ID"] = make_msgid(domain=snd["from"].split("@")[1])
+                if MAIL_SEND:
+                    await asyncio.to_thread(MAIL_SEND, snd["user"], snd["password"], msg)
+                else:
+                    await asyncio.to_thread(smtp_send, snd["host"], int(snd["port"]), snd["user"], snd["password"], msg)
+                return True
+            msg["From"] = root.gmail.user
             await asyncio.to_thread(MAIL_SEND or _smtp_send, root.gmail.user, root.gmail.password, msg)
             return True
         except Exception:  # noqa: BLE001
@@ -4221,7 +4283,7 @@ Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/wartel
     async def admin_waitlist(request: Request):
         _, svc, _ = ctx(request)
         owner_only(svc)
-        return {**WL.admin_view(root), "mail_ok": bool(root.gmail.configured), "link": f"{wl_base()}/warteliste",
+        return {**WL.admin_view(root), "mail_ok": bool(root.gmail.configured or app_sender(root)), "link": f"{wl_base()}/warteliste",
                 "days": INVITE_DAYS}
 
     @app.post("/app/api/admin/waitlist/invite")

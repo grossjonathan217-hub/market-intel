@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.51** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.52** (`app/web/sw.js`). Tests: 297 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.52 App-Mails über eigenen Absender
+- Admin → ‚App-Mails (Absender)‘: SMTP-Dienst (z. B. Brevo) mit noreply@… eintragen, wird vorher geprüft und verschlüsselt gespeichert
+- Codes, Bestätigungen und Warteliste-Mails gehen dann über diesen Absender, sonst wie bisher über Gmail
 
 ### 17.12.2026 – v1.51 Fix: Rand der Glas-Leiste oben
 - Heller Glanzstreifen innen oben entfernt – Rand oben jetzt genauso wie unten

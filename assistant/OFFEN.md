@@ -28,6 +28,9 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Zahlungen einrichten: Anbieter empfehlen (PayPal oder besser), dann „Kostenlos upgraden“ im Admin ausschalten.
       Entscheiden, was mit kostenlos freigeschalteten Konten passiert (Hinweis an Nutzer, Frist, Umstieg aufs Abo).
       Diese Konten haben eine Abo-ID „YPA-XXXX-XXXX“ (per E-Mail verschickt); damit kündigen sie in der App oder auf /kuendigen.
+- [ ] App-Mails über eigenen Absender (noreply@eigene-Domain) mit EU-Dienst (z. B. Brevo, kostenloser Plan, AVV abschließen):
+      Domain beim Dienst bestätigen (DNS-Einträge), Absender anlegen, SMTP-Schlüssel erstellen → Admin → „App-Mails (Absender)“.
+      Danach mit Testkonto „Passwort vergessen“ testen. (Ersetzt den Gmail-Weg und löst die AVV-Frage.)
 - [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
       „Passwort vergessen“-Codes raus (App-Passwort ging beim privaten Konto nicht → eigene Gmail nur für YPA anlegen).
 - [x] KI-Sparen für alle (11.12.): Sparmodus + Werkzeugauswahl für alle Stufen und Admin; Chat immer sparsames Modell, starkes nur bei schweren Aufgaben. Tageslimits unverändert.

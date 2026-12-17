@@ -1767,7 +1767,7 @@ async function renderTodayInner(d, td){
   h += (typeof tail === "string" ? tail : "") + onbLater;
   el.innerHTML = h;
 }
-const ADMIN_SVC = [["email","✉️","blue","E-Mails (Gmail)"],["kalender","📅","purple","Kalender (iCloud)"],["stundenplan","🏫","orange","Stundenplan (WebUntis)"],["licht","💡","yellow","Licht (Govee)"],["ort","📍","teal","Wohnort & Haltestellen"]];
+const ADMIN_SVC = [["email","✉️","blue","E-Mails (Gmail)"],["kalender","📅","purple","Kalender (iCloud)"],["stundenplan","🏫","orange","Stundenplan (WebUntis)"],["licht","💡","yellow","Licht (Govee)"],["ort","📍","teal","Wohnort & Haltestellen"],["absender","📤","indigo","App-Mails (Absender)"]];
 window.adminSvc = (k) => {
   if (k === "email") return adminMail();
   const x = (window._adminSvc || {})[k] || {}, v = (f) => esc(x[f] || "");
@@ -1788,6 +1788,12 @@ window.adminSvc = (k) => {
     body = `${fromServer}<ol class="small" style="padding-left:20px;line-height:1.5"><li>Govee-App → Profil → Einstellungen → <b>API-Schlüssel beantragen</b> (kommt per E-Mail).</li><li>Schlüssel hier einfügen. Die Lampen müssen in der Govee-App eingerichtet und online sein.</li></ol>
       <div class="group">${inp("apikey","Govee-API-Schlüssel","password")}</div>${x.lamps ? `<p class="foot">Gefundene Lampen: ${v("lamps")}</p>` : ""}${lock}${off}`;
     send = (f) => ({apikey: f.apikey.value}); }
+  else if (k === "absender"){ title = "App-Mails (Absender)";
+    body = `<p class="small muted" style="margin:0 0 10px">Von dieser Adresse verschickt YPA Codes, Bestätigungen und Warteliste-Mails (z. B. noreply@deine-domain). Ohne Eintrag wird das Gmail-Postfach genutzt.</p>
+      <ol class="small" style="padding-left:20px;line-height:1.5"><li>Beim Mail-Dienst (z. B. Brevo) die Domain bestätigen und die Absender-Adresse anlegen.</li><li>Dort den <b>SMTP-Zugang</b> öffnen: Server, Port, Benutzer und SMTP-Schlüssel hier eintragen.</li></ol>
+      <div class="group">${inp("host","SMTP-Server (z. B. smtp-relay.brevo.com)","text",v("host"))}${inp("port","Port (587 oder 465)","text",v("port") || "587")}${inp("user","SMTP-Benutzer (Login)","text",v("user"))}${inp("password","SMTP-Schlüssel / Passwort","password")}</div>
+      <div class="group" style="margin-top:12px">${inp("from","Absender-Adresse (z. B. noreply@…)","email",v("from"))}${inp("name","Absender-Name","text",v("name") || "YPA")}</div>${lock}${off}`;
+    send = (f) => ({host: f.host.value, port: f.port.value, user: f.user.value, password: f.password.value, from: f.from.value, name: f.name.value}); }
   else { title = "Wohnort & Haltestellen";
     body = `${fromServer}<div class="group">${inp("city","Wohnort (z. B. Köln)","text",v("city"))}${inp("stop","Haltestelle zu Hause (optional)","text",v("stop"))}${inp("school_stop","Haltestelle Schule/Arbeit (optional, für Bus-Alarm)","text",v("school_stop"))}</div>
       <p class="foot">Für Wetter, Bahnverbindungen und den Bus-Alarm.</p>${off}`;
@@ -2877,7 +2883,7 @@ async function loadSetup(){
   let sv = {}; try { sv = await api("/app/api/admin/services"); } catch(_){}
   window._adminSvc = sv;
   let h = `<div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
-    const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
+    const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : k==="absender" ? (x.from ? `${x.name || "YPA"} <${x.from}>` : "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
     return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>
     <p class="foot">Zugangsdaten werden vor dem Speichern geprüft und verschlüsselt auf dem Server abgelegt – nie wieder angezeigt.</p>`;
   h += `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
