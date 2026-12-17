@@ -742,6 +742,11 @@ def image_kind(data: bytes) -> tuple[str, str] | None:
 def forget_user(root: Services, uid: int) -> None:
     import shutil
     try:
+        from . import quiz
+        quiz.forget(root.store, uid)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         for r in root.store.query("SELECT id FROM app_feedback WHERE user_id = ?", (uid,)):
             shutil.rmtree(feedback_dir(root, r["id"]), ignore_errors=True)
         root.store.execute("DELETE FROM app_feedback WHERE user_id = ?", (uid,))
@@ -932,8 +937,18 @@ def set_age(root: Services, uid: int, **kw) -> dict:
 
 
 def pending_users(root: Services) -> list[dict]:
-    return root.store.query("SELECT id, name, email, created FROM app_users WHERE status = ? ORDER BY created",
+    from . import quiz
+    rows = root.store.query("SELECT id, name, email, created FROM app_users WHERE status = ? ORDER BY created",
                             (PENDING,))
+    is_open = quiz.is_open(root.store)
+    for r in rows:  # Kauf-Wert + Empfehlung aus der Kennenlern-Umfrage
+        q = quiz.get(root.store, r["id"])
+        r["score"] = q["score"] if q else None
+        r["plan"] = quiz.PLAN_NAMES.get(q["plan"]) if q else None
+        r["payer"] = quiz.PAYER.get((q["a"] if q else {}).get("zahlt", "")) if q else None
+        r["source"] = quiz.SOURCES.get((q["a"] if q else {}).get("quelle", "")) if q else None
+        r["auto_at"] = quiz.auto_at(q, r["created"]).isoformat() if is_open else None
+    return rows
 
 
 YPA_CSS = '.ypa-logo{line-height:1.1;margin:14px 0 6px}.ypa{position:relative;display:inline-block;font-size:46px;font-weight:800;letter-spacing:3px;background:linear-gradient(135deg,#9fd4ff,#2f8bff 50%,#1557c9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(47,139,255,.35))}.ypa .sp,.ypa-full b::after{content:"";position:absolute;background:#6fb8ff;filter:drop-shadow(0 0 4px #2f8bff);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:twinkle 2.6s ease-in-out infinite}.ypa .s1{width:16px;height:16px;top:-6px;right:-16px}.ypa .s2{width:9px;height:9px;top:16px;right:-24px;animation-delay:.8s}.ypa .s3{width:8px;height:8px;bottom:2px;left:-12px;animation-delay:1.6s}.ypa-full{font-size:20px;font-weight:700;margin-top:10px}.ypa-full b{position:relative;color:#2f8bff;font-weight:800}.ypa-full b::after{width:8px;height:8px;top:-5px;right:-5px;background:#7fc4ff}.ypa-full b:nth-child(2)::after{animation-delay:.9s}.ypa-full b:nth-child(3)::after{animation-delay:1.8s}@keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.6) rotate(20deg);opacity:.55}}@media (prefers-reduced-motion:reduce){.ypa .sp,.ypa-full b::after{animation:none}}'
@@ -1226,6 +1241,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def login_password(request: Request):
         if ip_limited("pwfail", request, 50, 900):  # viele falsche Passwörter von einer Adresse (verschiedene Konten)
             raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
+        auto_approve()  # „App offen“: fällige Anmeldungen vorher freischalten
         data = await request.json()
         email = str(data.get("email") or "").strip().lower()
         key = fails_key(email)
@@ -1433,7 +1449,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(400, "Einladungscode ungültig oder abgelaufen – lass das Feld einfach leer, dann "
                                      "bestätigt der Admin dein Konto.")
         open_signup = bool(getattr(root.settings, "app_open_signup", False))
-        approval = not inv and not open_signup
+        from . import quiz
+        answers = quiz.clean(data.get("quiz"))
+        app_open = quiz.is_open(root.store)
+        # „App offen“: ab Kauf-Wert 30 sofort, darunter erst nach 3 Minuten (bis dahin Warte-Seite)
+        approval = not inv and not open_signup and not (app_open and quiz.score(answers) >= quiz.OPEN_MIN)
         if approval and len(pending_users(root)) >= PENDING_MAX:
             raise HTTPException(429, "Gerade warten sehr viele Anmeldungen – bitte versuch es später nochmal.")
         via = "Offene Registrierung" if open_signup else "Registrierung (vom Admin bestätigt)"
@@ -1451,6 +1471,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                 (name, root.now().isoformat(), email, hash_pw(pw), root.now().isoformat(), folder, via,
                                  PENDING if approval else None))
         set_age(root, uid, birth=birth, **({"pmail": pmail} if pmail else {}))
+        qentry = quiz.save(root.store, uid, answers, root.now())
+        rec = {"plan": qentry["plan"]} if qentry else None
         if pmail:
             asyncio.create_task(mail_to(pmail, f"{name} nutzt jetzt YPA", (
                 f"Hallo,\n\n{name} hat gerade ein Konto bei YPA – Your Personal Assistant erstellt und dich als "
@@ -1460,6 +1482,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "Das warst nicht du bzw. kennst du das Konto nicht? Antworte nicht auf diese E-Mail, sondern schreib uns "
                 "über das Impressum der App.\n\nDein YPA-Team")))
         data_ack_set(uid)  # Häkchen bei der Registrierung = Datenweitergabe bestätigt
+        if approval and app_open:  # wird in 3 Minuten automatisch freigeschaltet – keine Meldung an den Admin
+            return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True, "rec": rec})
         if approval:
             # Erst nach der Freigabe wird der Datentresor angelegt; bis dahin sieht er nur die Warte-Seite
             inner = getattr(root.wa, "_inner", root.wa)
@@ -1468,7 +1492,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "Annehmen oder ablehnen direkt in der App: als Admin anmelden → *Heute* (oben)."))
             asyncio.create_task(push_all(root, "Neue Anmeldung – tippe zum Annehmen oder Ablehnen.",
                                          "Neue Anmeldung", "/app/#today"))
-            return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
+            return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True, "rec": rec})
         if fam:  # Familien-Link: Link ist ab jetzt verbraucht, das Konto hat Premium über die Familie
             from .tenants import USAGE_KEY, family_join
             if family_join(root, code_in, folder, uid, name):
@@ -1487,11 +1511,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                                 "Funktionen und ohne Tageslimit. Deine Daten bleiben trotzdem nur "
                                                 "deine: Niemand aus der Familie sieht deine Chats oder To-dos.")
                 return res
-        return welcome(request, uid, name)
+        return welcome(request, uid, name, {"ok": True, "rec": rec} if rec else None)
 
-    def welcome(request: Request | None, uid: int, name: str):
+    def welcome(request: Request | None, uid: int, name: str, payload: dict | None = None):
         svc, _ = tenants.get(uid)
         ensure(svc)
+        from . import quiz
+        q = quiz.get(root.store, uid)
+        if q and quiz.memory_text(q["a"]):
+            try:
+                svc.store.add_memory(quiz.memory_text(q["a"]))
+            except Exception:  # noqa: BLE001
+                log.exception("Ansprache konnte nicht gemerkt werden")
         svc.store.set("app_settings", {"push": False, "notify_via": "app", "tab3": "todos"})
         svc.store.add_message("model", f"👋 Hallo {name}! Ich bin dein persönlicher Assistent. Dein Konto ist "
                                        "privat – andere Nutzer können deine Nachrichten, To-dos oder "
@@ -1503,11 +1534,36 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                        "besten gleich, wo du wohnst, dann richte ich Wetter und Bahn für dich ein.")
         if request is None:
             return None
-        return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.")
+        return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.", payload=payload)
+
+    def approve_user(uid: int, name: str, how: str = "freigegeben") -> None:
+        root.store.execute("UPDATE app_users SET status = NULL, via = ? WHERE id = ? AND status = ?",
+                           (f"Registrierung, {how} am " + root.now().strftime("%d.%m.%Y"), uid, PENDING))
+        welcome(None, uid, name)
+        if mail_ready():
+            asyncio.create_task(mail_user(uid, "Dein YPA-Konto ist freigeschaltet 🎉", (
+                f"Hallo {name},\n\ndein Konto bei YPA – Your Personal Assistant ist jetzt freigeschaltet. "
+                "Öffne einfach die App und leg los.\n\nDein YPA-Team")))
+
+    def auto_approve() -> int:
+        """„App offen“: wartende Anmeldungen automatisch annehmen (ab Kauf-Wert 30 sofort, sonst nach 3 Min.)."""
+        from . import quiz
+        if tenants is None or not quiz.is_open(root.store):
+            return 0
+        n = 0
+        for r in pending_users(root):
+            if r.get("auto_at") and datetime.fromisoformat(r["auto_at"]) <= root.now():
+                try:
+                    approve_user(r["id"], r["name"], "automatisch freigegeben")
+                    n += 1
+                except Exception:  # noqa: BLE001
+                    log.exception("Automatische Freigabe fehlgeschlagen")
+        return n
 
     @app.get("/app/api/register/status")
     async def register_status(request: Request):
         """Für die Warte-Seite: wurde mein Konto schon freigegeben?"""
+        auto_approve()
         tok = request.cookies.get(COOKIE) or ""
         if tok and _h(tok) in (root.store.get(REJECTED_KEY) or {}):
             return {"status": "abgelehnt"}
@@ -1522,7 +1578,19 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Offene Anmeldungen (nur Admin) – für „Heute“ und die Einstellungen."""
         _, svc, _ = ctx(request)
         owner_only(svc)
-        return {"pending": pending_users(root)}
+        auto_approve()
+        from . import quiz
+        return {"pending": pending_users(root), "app_open": quiz.is_open(root.store)}
+
+    @app.post("/app/api/admin/app_open")
+    async def admin_app_open(request: Request):
+        """Schalter „App offen“: Anmeldungen automatisch annehmen (ab Kauf-Wert 30 sofort, sonst nach 3 Min.)."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        from . import quiz
+        root.store.set(quiz.APP_OPEN_KEY, bool((await request.json()).get("on")))
+        n = auto_approve()
+        return {"ok": True, "app_open": quiz.is_open(root.store), "approved": n}
 
     @app.post("/app/api/admin/approve")
     async def admin_approve(request: Request):
@@ -1535,9 +1603,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not rows:
             raise HTTPException(404, "Diese Anfrage gibt es nicht mehr.")
         if data.get("ok"):
-            root.store.execute("UPDATE app_users SET status = NULL, via = ? WHERE id = ?",
-                               ("Registrierung, freigegeben am " + root.now().strftime("%d.%m.%Y"), uid))
-            welcome(None, uid, rows[0]["name"])
+            approve_user(uid, rows[0]["name"])
             return {"ok": True, "approved": True}
         rej = {k: v for k, v in (root.store.get(REJECTED_KEY) or {}).items()
                if datetime.fromisoformat(v) > root.now() - timedelta(days=7)}
@@ -1713,7 +1779,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def admin(request: Request):
         _, svc, _ = ctx(request)
         owner_only(svc)
+        auto_approve()
         from . import errors as err
+        from . import quiz
         ov = admin_overview(root)
         week = (root.now() - timedelta(days=7)).isoformat()
         errs: dict[int, int] = {}
@@ -1741,6 +1809,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "premium_requests": premium_requests,
                 "templates": root.store.get("shortcut_templates") or {}, "errors_week": open_errs,
                 "saver": bool(root.store.get(SAVER_KEY, True)),
+                "app_open": quiz.is_open(root.store), "sources": quiz.sources(root.store),
                 "free_upgrades": bool(root.store.get(FREE_UPGRADE_KEY, True)),
                 "links_new": __import__("app.links", fromlist=["x"]).admin_list(root)["new"],
                 "donate_open": __import__("app.donate", fromlist=["x"]).admin_view(root)["open"],

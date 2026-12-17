@@ -1250,6 +1250,39 @@ body.tier-premium.main-v:not(.nostars) main{position:relative;z-index:1}
 /* Chat-Blasen nie durchsichtig (auch nicht über dem Sternenhimmel) */
 html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium .msg.msg:not(.user),html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-pro .msg.msg:not(.user){background:#17204a!important}
 @media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium .msg.msg:not(.user),html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4) body.tier-pro .msg.msg:not(.user){background:#17204a!important}}
+
+/* Kennenlern-Umfrage vor der Registrierung + Tarif-Empfehlung (blaues Sternen-Design) */
+#onb{position:fixed;inset:0;z-index:55;overflow-y:auto;-webkit-overflow-scrolling:touch;color:#fff;
+  background:radial-gradient(120% 80% at 50% 0%,#1d3a9e 0%,#06113a 55%,#020308 100%)}
+#onb .st{position:absolute;width:2px;height:2px;border-radius:50%;background:#bfe0ff;box-shadow:0 0 4px #9ccfff;pointer-events:none}
+#onb .in{position:relative;min-height:100%;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;box-sizing:border-box}
+#onb .segs{display:flex;gap:4px}#onb .segs i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}#onb .segs i.on{background:#fff;box-shadow:0 0 6px #9ccfff}
+#onb .x{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px}
+#onb .x button{background:none;border:0;color:rgba(255,255,255,.75);font:inherit;padding:6px 0}#onb .x span{opacity:.7}
+#onb .big{text-align:center;font-size:72px;margin-top:5vh;filter:drop-shadow(0 10px 30px rgba(90,166,255,.5))}
+body:has(#view-login.active) header{visibility:hidden}
+#onb h1{font-size:27px;line-height:1.2;text-align:center;margin:14px 0 0}#onb .sub{color:rgba(255,255,255,.78)!important;text-align:center;margin-top:8px;font-size:15px}
+#onb .pills{margin-top:auto;padding-top:26px;display:flex;flex-direction:column;gap:10px}
+#onb .pills button,#onb .ghost{display:block;width:100%;text-align:center;padding:15px;border-radius:30px;font:inherit;font-size:17px;font-weight:600;color:#fff;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);-webkit-tap-highlight-color:transparent;transition:transform .12s}
+#onb .pills button:active{transform:scale(.98)}#onb .pills button.on{background:#fff;color:#0b1f63;border-color:#fff}
+#onb .pills button.go{background:#fff;color:#0b1f63;margin-top:4px}#onb .pills button.go:disabled{opacity:.45}
+#onb .pills button b{color:#2450d8;margin-right:6px}#onb .ghost{background:none;border:0;opacity:.75;padding:10px}
+#onb.fade .in>*{animation:onbin .28s ease}@keyframes onbin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#onb #auth-register{margin-top:18px}
+#onb #auth-register .group{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.18);box-shadow:none!important}
+#onb #auth-register .cell{border-color:rgba(255,255,255,.12)!important;color:#fff}
+#onb #auth-register .field2{color:#fff;color-scheme:dark}#onb #auth-register .field2::placeholder{color:rgba(255,255,255,.55)}
+#onb #auth-register .foot,#onb #auth-register .muted,#onb #auth-register .consent{color:rgba(255,255,255,.72)!important}
+#onb #auth-register a{color:#9ccfff}#onb #auth-register .btn{background:#fff!important;color:#0b1f63!important;border-radius:30px}
+#onb #auth-register>.linkbtn{display:none}
+#onb .wait{padding:11px 14px;border-radius:16px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);text-align:center;margin-top:4px}
+#onb .plan{background:rgba(255,255,255,.1);border:1.5px solid #9ccfff;border-radius:24px;padding:16px 20px;margin-top:16px;box-shadow:0 0 40px rgba(90,166,255,.35)}
+#onb .plan div{margin:7px 0;font-size:15px}
+#onb .alt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:10px;padding:12px 16px;border-radius:18px;color:#fff;font:inherit;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}#onb .alt .g{flex:1}#onb .alt b{display:block;font-size:16px}#onb .alt small{opacity:.7;font-size:13px}
+#onb .alt .p{font-weight:700;font-size:16px;white-space:nowrap}#onb .alt .p small{font-weight:400;font-size:12px}
+body.onb-on #autherr{z-index:200}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -1267,7 +1300,7 @@ html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium
     <!-- Start: beim ersten Öffnen -->
     <div id="auth-start">
       <button class="btn full" onclick="authStep('login')">Anmelden</button>
-      <button class="btn sec full" style="margin-top:10px" onclick="authStep('register')">Konto erstellen</button>
+      <button class="btn sec full" style="margin-top:10px" onclick="quizOpen()">Konto erstellen</button>
       <p class="foot" style="text-align:center"><i data-g="🔒"></i> Deine Daten liegen in deinem eigenen, abgeschotteten Speicher. Andere Nutzer können sie nicht sehen.</p>
     </div>
     <!-- Anmelden -->
@@ -1278,7 +1311,7 @@ html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium
         <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
       </form>
       <button class="linkbtn" type="button" onclick="pwForgot()">Passwort vergessen?</button>
-      <button class="linkbtn" onclick="authStep('register')">Noch kein Konto? <b>Konto erstellen</b></button>
+      <button class="linkbtn" onclick="quizOpen()">Noch kein Konto? <b>Konto erstellen</b></button>
     </div>
     <!-- Admin-Anmeldung: nur mit Code, der ausschließlich per Telegram an den Admin geht -->
     <div id="auth-admin" class="hidden">
@@ -1369,7 +1402,8 @@ html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Profil</button>
 </nav>
-<div id="toast"></div><div id="autherr" role="alert" onclick="this.classList.remove('show')"></div>
+<div id="toast"></div><div id="onb" class="hidden"></div>
+<div id="autherr" role="alert" onclick="this.classList.remove('show')"></div>
 
 <script>
 "use strict";
@@ -1625,9 +1659,10 @@ function showLogin(){
   $("#title").textContent = ""; $("#subtitle").textContent = ""; $("#btn-hist").classList.add("hidden"); $("#hbrand").classList.add("hidden");
   $("#install-hint").classList.toggle("hidden", STANDALONE);
   // Beim allerersten Öffnen: Start-Bildschirm, sonst direkt „Anmelden“
-  const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];
-  authStep(join ? "register" : (localStorage.getItem("ypa-seen") ? "login" : "start"));
+  const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1], seen = localStorage.getItem("ypa-seen");
+  authStep(join ? "register" : (seen ? "login" : "start"));
   if (join) $("#rg-invite").value = join.toUpperCase();
+  else if (!seen && !localStorage.getItem("ypa-quiz-done")) quizOpen();
   fetch("/app/api/signup").then(r=>r.json()).then(d=>{ signupApproval = !!d.approval; $("#rg-approval").classList.toggle("hidden", !signupApproval); }).catch(()=>{});
 }
 
@@ -1644,9 +1679,90 @@ $("#btn-login").onclick = async () => {
 };
 $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"").length===6) $("#btn-login").click(); });
 
+
+/* --- Kennenlern-Umfrage vor der Registrierung (Antworten bleiben auf dem Gerät, bis das Konto erstellt ist) --- */
+const QZ = [
+  {k:"anrede", e:"👋", t:"Wie dürfen wir dich ansprechen?", s:"Damit YPA richtig mit dir redet.", o:[["w","Weiblich"],["m","Männlich"],["d","Divers"],["x","Keine Angabe"]]},
+  {k:"taetig", e:"🎒", t:"Was machst du gerade?", s:"", o:[["schule","🏫 Schule"],["ausbildung","🎓 Ausbildung / Studium"],["beruf","💼 Beruf"],["anderes","✨ Anderes"]]},
+  {k:"vergessen", e:"🧠", t:"Wie oft vergisst du Sachen?", s:"Sei ehrlich – niemand sieht's 😄", o:[["staendig","🙈 Ständig"],["manchmal","🤷 Manchmal"],["selten","🙂 Selten"],["nie","😎 Nie"]]},
+  {k:"hilfe", multi:true, e:"🎯", t:"Wobei soll YPA dir am meisten helfen?", s:"Mehrere Antworten möglich", o:[["termine","📅 Termine"],["lernen","📚 Hausaufgaben & Lernen"],["todos","✅ To-dos"],["mails","✉️ E-Mails"],["zuhause","💡 Licht & Zuhause"],["geburtstage","🎂 Geburtstage"]]},
+  {k:"zahlt", e:"💳", t:"Wer würde für YPA bezahlen, wenn es dir gefällt?", s:"Du kannst YPA vorher kostenlos nutzen.", o:[["selbst","🙋 Ich selbst"],["eltern","👨‍👩‍👧 Meine Eltern"],["teilen","🤝 Wir teilen"],["kostenlos","🆓 Ich möchte nur kostenlos"]]},
+  {k:"wert", e:"💎", t:"Wie viel wäre dir ein Assistent im Monat wert, der an alles denkt?", s:"Zum Vergleich: Nachhilfe kostet oft 20–40 € pro Stunde.", o:[["nichts","Nichts – nur kostenlos"],["bis10","bis 10 €"],["bis25","10–25 €"],["bis40","25–40 €"],["mehr","mehr als 40 €"]]},
+  {k:"familie", e:"👨‍👩‍👧‍👦", t:"Wer in deiner Familie könnte YPA auch gebrauchen?", s:"Mit dem Familien-Abo spart ihr zusammen.", o:[["ich","🙋 Nur ich"],["geschwister","👫 Meine Geschwister"],["eltern","👪 Meine Eltern"],["alle","🏡 Die ganze Familie"]]},
+  {k:"tempo", e:"⚡", t:"Wie schnell möchtest du loslegen?", s:"", o:[["sofort","🚀 Sofort – ich brauch das jetzt"],["woche","📆 Diese Woche"],["schauen","👀 Ich schau erst mal nur"]]},
+  {k:"quelle", e:"📣", t:"Wie hast du von uns erfahren?", s:"", o:[["tiktok","📱 TikTok"],["instagram","📸 Instagram"],["freunde","🧑‍🤝‍🧑 Freunde"],["schule","🏫 Schule"],["anderes","✨ Anderes"]]},
+];
+let qz = {i: 0, a: {}};
+const qzSave = () => { try { localStorage.setItem("ypa-quiz", JSON.stringify(qz)); } catch(_){} };
+const quizAnswers = () => { try { return (JSON.parse(localStorage.getItem("ypa-quiz") || "null") || {}).a || null; } catch(_){ return null; } };
+function onbStars(){ let s = 5, h = ""; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let k = 0; k < 46; k++) h += `<span class="st" style="left:${(r()*100).toFixed(1)}%;top:${(r()*100).toFixed(1)}%;opacity:${(.3+r()*.6).toFixed(2)}"></span>`; return h; }
+function regFormHome(){ const f = $("#auth-register"), p = $("#auth-pending"); if (f && p && f.parentNode !== p.parentNode) p.parentNode.insertBefore(f, p); }
+window.quizOpen = () => {
+  try { qz = JSON.parse(localStorage.getItem("ypa-quiz") || "null") || {i: 0, a: {}}; } catch(_){ qz = {i: 0, a: {}}; }
+  document.body.classList.add("onb-on"); $("#onb").classList.remove("hidden"); quizRender();
+};
+window.quizHide = () => { regFormHome(); $("#onb").classList.add("hidden"); document.body.classList.remove("onb-on"); };
+window.quizClose = (to) => { quizHide(); authStep(to || "start"); };
+function quizDone(){ quizHide(); try { localStorage.setItem("ypa-quiz-done", "1"); localStorage.removeItem("ypa-quiz"); } catch(_){} }
+window.quizBack = () => { if (qz.i > 0){ qz.i--; qzSave(); quizRender(); } else quizClose("start"); };
+window.quizPick = (v) => { const q = QZ[qz.i];
+  if (q.multi){ const cur = new Set(qz.a[q.k] || []); cur.has(v) ? cur.delete(v) : cur.add(v); qz.a[q.k] = [...cur]; qzSave(); quizRender(true); return; }
+  qz.a[q.k] = v; qzSave(); quizRender(true); setTimeout(() => { qz.i++; qzSave(); quizRender(); }, 220); };
+window.quizNext = () => { qz.i++; qzSave(); quizRender(); };
+function quizRender(keep){
+  const el = $("#onb"), N = QZ.length + 1, i = Math.min(qz.i, QZ.length);
+  regFormHome();
+  let h = `${onbStars()}<div class="in"><div class="segs">${Array.from({length: N}, (_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
+    <div class="x"><button type="button" onclick="quizBack()">‹ Zurück</button><span>${i < QZ.length ? `${i+1} von ${N}` : "Letzter Schritt"}</span><button type="button" onclick="quizClose('login')">Anmelden</button></div>`;
+  if (i < QZ.length){
+    const q = QZ[i], cur = qz.a[q.k], sel = (v) => q.multi ? (cur || []).includes(v) : cur === v;
+    h += `<div class="big">${q.e}</div><h1>${esc(q.t)}</h1>${q.s ? `<div class="sub">${esc(q.s)}</div>` : ""}<div class="pills">`
+      + q.o.map(([v, t]) => `<button type="button" class="${sel(v) ? "on" : ""}" onclick="quizPick('${v}')">${q.multi && sel(v) ? "<b>✓</b>" : ""}${esc(t)}</button>`).join("")
+      + (q.multi ? `<button type="button" class="go" onclick="quizNext()" ${(cur || []).length ? "" : "disabled"}>Weiter</button>` : "") + `</div></div>`;
+    el.innerHTML = h;
+  } else {
+    el.innerHTML = h + `<div class="big" style="font-size:56px;margin-top:3vh">🚀</div><h1>Fast geschafft!</h1><div class="sub">Erstell dein Konto – dann richten wir alles für dich ein.</div><div id="onb-form"></div>
+      <button type="button" class="ghost" onclick="quizClose('login')">Schon ein Konto? <b>Anmelden</b></button></div>`;
+    const f = $("#auth-register"); $("#onb-form").appendChild(f); f.classList.remove("hidden");
+  }
+  if (!keep){ el.classList.remove("fade"); void el.offsetWidth; el.classList.add("fade"); el.scrollTop = 0; }
+}
+/* Tarif-Empfehlung nach der Registrierung (auch während das Konto noch freigeschaltet wird) */
+const REC = {
+  familie: {e: "👨‍👩‍👧‍👦", n: "Familien-Abo", l: ["👪 Familie · 4 Personen · <b>40 € / Monat</b>", "🏡 Familie Plus · 6 Personen · <b>50 € / Monat</b>", "✨ Alles aus Premium – pro Person nur 10 €"]},
+  premium: {e: "💎", n: "Premium", l: ["✨ YPA meldet sich von selbst", "📸 Foto → Aufgaben", "📁 Dokumente merken & wiederfinden", "💶 <b>20 € / Monat</b>"]},
+  pro: {e: "⭐", n: "Pro", l: ["🚀 Mehr Funktionen für dein Modul", "💶 <b>10 € / Monat</b>"]},
+  free: {e: "🆓", n: "Kostenlos starten", l: ["✅ Erst mal alles kostenlos ausprobieren", "⬆️ Upgraden kannst du jederzeit unter Profil"]},
+};
+const REC_ALT = {familie: ["💎", "Premium", "Alles für dich allein", "20 €", "premium"], premium: ["💎", "Premium", "Alles für dich allein", "20 €", "premium"],
+  pro: ["⭐", "Pro", "Mehr Funktionen für dein Modul", "10 €", "pro"], fam: ["👪", "Familien-Abo", "Ab 4 Personen · pro Person 10 €", "40 €", "familie"]};
+window.showRec = (rec, pending) => {
+  const p = (rec && REC[rec.plan]) ? rec.plan : "free", R = REC[p];
+  const alts = {familie: ["premium", "pro"], premium: ["pro", "fam"], pro: ["premium", "fam"], free: ["pro", "premium"]}[p].map(k => REC_ALT[k]);
+  const el = $("#onb"); document.body.classList.add("onb-on"); el.classList.remove("hidden");
+  el.innerHTML = `${onbStars()}<div class="in">${pending ? `<div class="wait">⏳ Dein Konto wird gerade freigeschaltet – meist in wenigen Minuten.</div>` : ""}
+    <div class="big" style="font-size:56px;margin-top:3vh">${R.e}</div><div class="sub" style="margin-top:6px">Nach deinen Antworten passt am besten</div><h1 style="font-size:32px;margin-top:4px">${R.n}</h1>
+    <div class="plan">${R.l.map(x => `<div>${x}</div>`).join("")}</div>
+    ${alts.map(([e, n, d, pr, k]) => `<button type="button" class="alt" onclick="recPick('${k}', ${pending})"><span>${e}</span><span class="g"><b>${n}</b><small>${d}</small></span><span class="p">${pr} <small>/ Monat</small></span></button>`).join("")}
+    <div class="pills"><button type="button" class="go" onclick="recPick('${p}', ${pending})">${p === "free" ? "Kostenlos loslegen" : esc(R.n) + " wählen"}</button>
+    ${p === "free" ? "" : `<button type="button" class="ghost" onclick="recPick('free', ${pending})">Erst mal kostenlos</button>`}</div></div>`;
+  el.classList.remove("fade"); void el.offsetWidth; el.classList.add("fade"); el.scrollTop = 0;
+};
+window.recPick = (plan, pending) => {
+  $("#onb").classList.add("hidden"); document.body.classList.remove("onb-on");
+  try { if (plan === "free") localStorage.removeItem("ypa-want"); else localStorage.setItem("ypa-want", plan); } catch(_){}
+  if (plan !== "free" && pending) toast("Gemerkt ✓ – sobald dein Konto frei ist, geht es weiter.");
+  if (plan !== "free" && !pending && isGuest && current) openWant();
+};
+function openWant(){
+  const w = localStorage.getItem("ypa-want"); if (!w) return; localStorage.removeItem("ypa-want");
+  const f = {familie: window.familySheet, premium: window.premiumSheet, pro: window.proSheet}[w]; if (f) f();
+}
+
 let signupApproval = true, pendingTimer = null;
 function showPending(){
-  showLogin(); authStep("pending");
+  showLogin(); quizHide(); authStep("pending");
   renderPendDon();
   clearInterval(pendingTimer);
   const check = async () => {
@@ -1731,14 +1847,16 @@ window.rgAge = () => { const v = $("#rg-birth").value; let u = false;
 window.register = async (e) => { e.preventDefault();
   const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
     invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value,
-    parent_email: $("#rg-parent-cell").classList.contains("hidden") ? "" : $("#rg-parent").value};
+    parent_email: $("#rg-parent-cell").classList.contains("hidden") ? "" : $("#rg-parent").value, quiz: quizAnswers()};
   if (body.password !== $("#rg-pw2").value){ authErr("Die Passwörter stimmen nicht überein.", "Registrierung nicht möglich"); $("#rg-pw2").focus(); return; }
   if (!body.birth){ authErr("Bitte gib dein Geburtsdatum ein.", "Registrierung nicht möglich"); return; }
   if (!body.accept){ authErr("Bitte bestätige die Datenschutzerklärung.", "Registrierung nicht möglich"); return; }
   if (body.parent_email === "" && !$("#rg-parent-cell").classList.contains("hidden")){ authErr("Bitte gib die E-Mail eines Elternteils ein.", "Registrierung nicht möglich"); $("#rg-parent").focus(); return; }
   $("#login-msg").textContent = "";
   try { const r = await withCode((code) => post("/app/api/register", {...body, code})); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
-    if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
+    quizDone();
+    if (r && r.pending){ showPending(); showRec(r.rec, true); return; }
+    await freshLogin(); start(); showRec(r && r.rec, false); }
   catch(err){ if (!err.needCode) authErr(err.message, "Registrierung nicht möglich"); } };
 
 /* --- Heute --- */
@@ -4168,6 +4286,9 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminCost()"><span class="badge b-blue">📊</span><div class="grow">KI-Kosten (echt)<div class="small muted">Was jede Stufe dich wirklich kostet</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
+  const src = a.sources || [];
+  h += `<div class="sec">Start</div><div class="group"><button class="cell ic" onclick="adminAppOpen()"><span class="badge b-green">🚀</span><div class="grow">App offen<div class="small muted">${a.app_open ? "An – Kauf-Wert ab 30 sofort, alle anderen nach 3 Minuten freigeschaltet" : "Aus – du nimmst Anmeldungen selbst an (mit Kauf-Wert)"}</div></div><span class="val">${a.app_open ? "An" : "Aus"}</span><span class="chev">›</span></button></div>`;
+  h += `<div class="sec">Woher kommen die Leute?</div>` + (src.length ? `<div class="group">${src.map(x=>`<div class="cell ic"><div class="grow">${esc(x.label)}<div style="height:6px;border-radius:3px;background:var(--line,rgba(127,127,127,.2));margin-top:6px;overflow:hidden"><div style="height:100%;width:${x.pct}%;background:var(--accent)"></div></div></div><span class="val">${x.n} · ${x.pct} %</span></div>`).join("")}</div>` : `<div class="card muted" style="text-align:center">Noch keine Antworten aus der Kennenlern-Umfrage.</div>`);
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Einladen & Links</div><div class="group">
     <button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><span class="grow" style="color:var(--accent)">Jemanden einladen</span><span class="chev">›</span></button>
@@ -4184,7 +4305,13 @@ async function renderAdmin(){
 }
 /* Neue Anmeldungen: ein Balken, darin die Liste – jede einzeln annehmen oder ablehnen (nur Admin) */
 const pendBar = (n) => `<div class="group" style="margin-top:12px"><button class="cell ic pend-bar" onclick="pendingList()"><span class="badge b-blue spark">🙋</span><div class="grow"><b>Neue Anmeldungen</b><div class="small muted">Tippen, um sie anzunehmen oder abzulehnen</div></div><span class="pill" style="background:var(--accent);color:#fff">${n}</span><span class="chev">›</span></button></div>`;
-const pendRows = (list) => list.length ? `<div class="group">${list.map(u=>`<div class="cell" style="display:block" data-pend="${u.id}"><div class="row" style="gap:12px;align-items:center"><span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(u.name))}</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email||"")} · ${esc(dateDE(u.created))}</div></div></div>
+const pendQuiz = (u) => {
+  const bits = [u.plan, u.payer, u.source].filter(Boolean).map(esc);
+  let auto = "";
+  if (u.auto_at) { const m = Math.ceil((new Date(u.auto_at) - Date.now()) / 60000); auto = `<div class="small" style="color:var(--accent)">Automatisch: ${m <= 0 ? "gleich" : `in ${m} Min.`}</div>`; }
+  return (bits.length ? `<div class="small muted">${bits.join(" · ")}</div>` : "") + auto;
+};
+const pendRows = (list) => list.length ? `<div class="group">${list.map(u=>`<div class="cell" style="display:block" data-pend="${u.id}"><div class="row" style="gap:12px;align-items:center"><span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(u.name))}</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email||"")} · ${esc(dateDE(u.created))}</div>${pendQuiz(u)}</div>${u.score==null?"":`<span title="Kauf-Wert" style="flex:none;min-width:34px;height:26px;padding:0 8px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:${u.score>=50?"#34c759":u.score>=30?"#ff9500":"#ff3b30"};color:#fff">${u.score}</span>`}</div>
     <div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" class="btn small sec" style="margin:0" onclick="adminApprove(${u.id},false,this)">Ablehnen</button><button type="button" class="btn small" style="margin:0" onclick="adminApprove(${u.id},true,this)">Annehmen</button></div></div>`).join("")}</div>`
   : `<div class="card muted" style="text-align:center"><i data-g="ok"></i> Keine offenen Anmeldungen.</div>`;
 const refreshAfterPending = () => { if (current === "today") loadToday(true); else if (current === "admin") renderAdmin(); else if (current === "more") renderMore(); };
@@ -4383,10 +4510,17 @@ window.adminPro = async (id, action, btn) => {
     const bg = btn.closest(".sheet-bg"); if (bg) bg.remove(); admCache = null; renderAdmin(); }
   catch(e){ toast(e.message); btn.disabled = false; }
 };
+window.adminAppOpen = async () => {
+  const on = !(window._adm||{}).app_open;
+  if (!confirm(on ? "App öffnen? Anmeldungen mit Kauf-Wert ab 30 werden sofort angenommen, alle anderen nach 3 Minuten." : "App wieder schließen? Dann nimmst du Anmeldungen wieder selbst an.")) return;
+  try { const r = await post("/app/api/admin/app_open", {on}); toast(on ? (r.approved ? `App offen ✓ · ${r.approved} angenommen` : "App offen ✓") : "App geschlossen"); }
+  catch(e){ toast(e.message); return; }
+  admCache = null; renderAdmin();
+};
 window.pendingList = async () => {
   let r; try { r = await api("/app/api/admin/pending"); } catch(e){ toast(e.message); return; }
   sheet("Neue Anmeldungen", `<div id="pend-list">${pendRows(r.pending||[])}</div>
-    <p class="foot">Angenommen: Die Person kann die App sofort nutzen.<br>Abgelehnt: Die Person kommt nicht in die App. Sie ist aber nicht gesperrt und kann sich jederzeit neu anmelden.</p>`,
+    ${r.app_open ? `<p class="foot" style="color:var(--accent)">🚀 App offen: Kauf-Wert ab 30 sofort, darunter nach 3 Minuten.</p>` : ""}<p class="foot">Zahl = Kauf-Wert aus der Umfrage (grün ab 50, orange ab 30, rot = will eher nur kostenlos).<br>Angenommen: Die Person kann die App sofort nutzen.<br>Abgelehnt: Die Person kommt nicht in die App. Sie ist aber nicht gesperrt und kann sich jederzeit neu anmelden.</p>`,
     async () => { refreshAfterPending(); }, "Fertig");
 };
 window.adminApprove = async (id, ok, btn) => {
@@ -4956,6 +5090,7 @@ async function start(){
   show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
   refreshListsMode().then(() => { if (current === "today") loadToday(); });
   if (localStorage.getItem("ypa-listcode")) setTimeout(listInviteOnStart, 700);
+  if (isGuest && localStorage.getItem("ypa-want")) setTimeout(openWant, 900);
 }
 /* Updates ohne neu Öffnen: jede API-Antwort sagt, welche Version läuft (X-YPA-Version) und ob gerade ein Update
    installiert wird (X-YPA-Update). Dann dreht sich das Logo und leuchtet blau – bei allen Konten. Ist die neue

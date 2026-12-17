@@ -291,6 +291,11 @@ Datenschutz genügt eine E-Mail an die oben genannte Adresse.</p>
 <ul><li>Jedes Konto hat einen eigenen, getrennten Datentresor. Kein anderer Nutzer kann deine Daten sehen.</li>
 <li>Der Betreiber liest keine Chats, To-dos oder Notizen; in der Verwaltung sieht er nur Name, E-Mail,
 Registrierungs- und Nutzungsdatum, gewählte Nutzungsart und den Premium-Status.</li>
+<li>Vor der Registrierung stellen wir ein paar freiwillige Kennenlern-Fragen (z. B. Ansprache, wofür du YPA nutzen
+möchtest, wer bezahlen würde, wie du von uns erfahren hast). Daraus berechnen wir eine Tarif-Empfehlung und eine
+interne Einschätzung, die nur der Betreiber sieht und die bestimmt, ob ein Konto sofort oder nach wenigen Minuten
+freigeschaltet wird. Die gewählte Ansprache merkt sich dein Assistent, damit er dich richtig anspricht – du kannst
+sie unter „Gemerktes“ jederzeit löschen. Die Antworten werden mit deinem Konto gelöscht.</li>
 <li>Keine Werbung, kein Tracking, keine Analyse-Tools, kein Verkauf von Daten.</li>
 <li>Deine Nachrichten werden zur Beantwortung an eine KI ({ai_name()}) geschickt.</li></ul>
 

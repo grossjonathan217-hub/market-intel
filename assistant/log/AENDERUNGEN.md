@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.70** (`app/web/sw.js`). Tests: 308 grün (`python -m pytest -q`).
+- App-Version: **v1.71** (`app/web/sw.js`). Tests: 311 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.71 Kennenlern-Umfrage, Tarif-Empfehlung, App offen
+- 9 Fragen vor der Registrierung (blaues Sterndesign), dann Konto erstellen
+- Nach der Anmeldung immer Tarif-Empfehlung inkl. Pro
+- Admin: Schalter App offen (ab Kauf-Wert 30 sofort, sonst nach 3 Min.), Kauf-Wert bei Anfragen, Woher kommen die Leute
+- Leerer Glas-Balken oben auf der Anmeldeseite entfernt
 
 ### 17.12.2026 – v1.70 Chat-Blasen nicht durchsichtig
 - Antwort-Blasen im dunklen Modus (Premium/Pro) haben festes Dunkelblau statt Transparenz
