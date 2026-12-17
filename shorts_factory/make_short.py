@@ -48,6 +48,7 @@ def build_timeline(story):
         narr = dict(voice.NARRATORS.get(nv, voice.NARRATOR))
     else:
         narr = {**voice.NARRATOR, **nv} if story.get("narrator_override") else dict(voice.NARRATOR)
+    voice.STORY_LEX.clear(); voice.STORY_LEX.update(story.get("lexicon", {}))
     single = story.get("voice_mode", "single") == "single"  # one narrator reads every line
     cast = story["cast"]
     pace = story.get("pace", PACE)
@@ -67,7 +68,7 @@ def build_timeline(story):
             if who == "crowd":
                 audio = voice.crowd_chant(ln["text"], ln.get("voices", CROWD))
             elif who == "narrator" or single:
-                audio = voice.synth_best(ln["text"], narr["voice"], narr.get("speed", 1.04))
+                audio = voice.synth_best(ln.get("say", ln["text"]), narr["voice"], narr.get("speed", 1.04))
                 if single and who != "narrator":
                     t += 0.05  # tiny breath before a quoted line
             else:

@@ -26,17 +26,35 @@ _g2p = None
 G2P = os.environ.get("SHORTS_G2P", "misaki")  # "misaki" (Kokoro's own pronunciation dictionary) or "espeak"
 
 
-def phonemes(text, british=False):
-    """Kokoro was trained on misaki phonemes (gold+silver dictionary, stress, numbers, A.M.) - much better
-    pronunciation than the espeak fallback inside kokoro-onnx. Returns None if misaki isn't installed."""
+def _load_g2p():
+    from misaki import en
+    fb = None
+    try:
+        import espeakng_loader
+        from phonemizer.backend.espeak.wrapper import EspeakWrapper
+        EspeakWrapper.set_library(espeakng_loader.get_library_path())
+        EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+        from misaki import espeak
+        fb = {b: espeak.EspeakFallback(british=b) for b in (False, True)}
+    except Exception:
+        pass
+    return {b: en.G2P(trf=False, british=b, fallback=fb[b] if fb else None) for b in (False, True)}
+
+
+def phonemes(text, british=False, tokens=False):
+    """Kokoro was trained on misaki phonemes (gold+silver dictionary, stress, numbers) - much better
+    pronunciation than the espeak path inside kokoro-onnx. Lexicon words get exact phonemes; unknown
+    words fall back to espeak one word at a time. Returns None if misaki isn't installed."""
     global _g2p
     if G2P != "misaki":
         return None
     try:
+        from factory import lexicon
         if _g2p is None:
-            from misaki import en
-            _g2p = {False: en.G2P(trf=False, british=False, fallback=None), True: en.G2P(trf=False, british=True, fallback=None)}
-        ph = _g2p[british](text)[0]
+            _g2p = _load_g2p()
+        ph, toks = _g2p[british](lexicon.to_misaki(text, STORY_LEX))
+        if tokens:
+            return ph, toks
         return ph if ph and "❓" not in ph else None
     except Exception:
         return None
@@ -112,20 +130,12 @@ def _tighten(x, max_gap=0.30, rel=0.015, xf=0.03):
     return out
 
 
-SUBS = [  # things Kokoro tends to mispronounce -> spoken form (captions keep the original text)
-    # (A.M. / P.M. are left as written: Kokoro says them correctly - verified with tools/speech_check.py)
-    (r"\b(\d+):00\b", r"\1 o'clock"), (r"\b(\d+):(\d\d)\b", r"\1 \2"),
-    (r"(\d+)\s*km\b", r"\1 kilometers"), (r"(\d+)\s*×", r"\1 times"), (r"(\d+)K\b", r"\1 thousand"),
-    (r"\bMrs\.", "Missus"), (r"\bMr\.", "Mister"), (r"\bDr\.", "Doctor"),
-    (r"\.\.\.", ","), (r"…", ","), (r"\s+—\s+", ", "),
-]
+STORY_LEX = {}  # per-story lexicon, set by make_short from story["lexicon"]
 
 
 def speakable(text):
-    import re as _re
-    for a, b in SUBS:
-        text = _re.sub(a, b, text)
-    return text
+    from factory import lexicon
+    return lexicon.respell(text)
 
 
 def _polish(x):
@@ -163,7 +173,7 @@ def _polish(x):
 def synth(text, voice, speed=1.04, lang="en-us", raw=False):
     os.makedirs(CACHE, exist_ok=True)
     text = speakable(text)
-    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 6, raw, G2P]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 7, raw, G2P, sorted(STORY_LEX.items())]).encode()).hexdigest()[:16]
     path = os.path.join(CACHE, key + ".wav")
     if os.path.exists(path):
         x, _ = sf.read(path, dtype="float32")
@@ -199,7 +209,7 @@ def _variants(v, speed):
 
 def synth_best(text, v, speed):
     """Record 3 takes and keep the clearest one (offline recognizer + pitch-glitch + click check)."""
-    key = hashlib.sha1(json.dumps(["best", speakable(text), v, speed, 1]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps(["best", speakable(text), v, speed, 2, G2P, sorted(STORY_LEX.items())]).encode()).hexdigest()[:16]
     path = os.path.join(CACHE, key + ".json")
     if os.path.exists(path):
         cv, cs = json.load(open(path))
