@@ -57,6 +57,7 @@ badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` 
 - **Per-story tuning:** `"pace": {"line_gap": 0.07, "beat_gap": 0.12, "cut": 1.6, "swish_db": -30}`.
 
 ## Voice
+Narrator presets (`"narrator": "warm"` in a story): warm (default), classic, deep, smooth, british. `tools/narrator_pick.py` renders them all back to back into `output/audition/narrators.wav`, so you can pick by ear. On 20 story lines, warm was clearer than the old classic voice (word error 0.105 vs 0.128) with 38 % fewer pitch glitches. The chain now adds more warmth, a silky top end, a stronger de-esser, soft analog saturation and a faint short plate.
 One adult male narrator reads the whole story, including the characters' quoted lines. The characters still
 lip-sync their own lines. The default is a Kokoro blend, `am_michael*0.7+am_onyx*0.3`: deep (~106 Hz),
 calm but not monotone. It goes through a broadcast chain: pauses shortened to at most 0.24 s, added warmth,
@@ -68,6 +69,27 @@ clicks and cut-off onsets, and `--compare` compares voice settings. Measured: 0 
 `tools/voice_audition.py` renders every male voice and blend side by side, with pitch, liveliness and fluency
 numbers, into `output/audition/all.wav`. **Best take:** every narrator line is spoken 3 ways (small blend and speed variations), each take is scored by the offline recognizer plus pitch-glitch and click detectors (`factory/asr.py`), and the cleanest take is used. The choice is cached, so re-renders cost nothing.
 To give characters their own voices again, set `"voice_mode": "multi"` in a story.
+
+## Look: "blox" style (default)
+`scene3d/blox.js` gives everything the look of block-building online games, as an original take (no logos or game assets):
+- studs on every upward-facing surface, computed in the shader from world position. Any size works, and studs fade out at a distance instead of shimmering.
+- glossy toy-plastic materials with soft studio reflections. They switch off at night and in blackouts.
+- floating name tags. Cast members show their names; townspeople get funny game-style usernames (xX_BaconChef_Xx …). Tags hide when they would cover the title card.
+- white chat bubbles over the speaker for every character line. They stay below the title card and above the caption.
+- rounded game font (Fredoka, OFL licensed, `scene3d/fonts/`).
+
+For the older matte look, add `?style=plain` to the page URL.
+
+## Sound design (automatic)
+`factory/sfx.py` has 44 synthesized effects: coin, level_up, tada, boing, bass_drop, airhorn, ka_ching, error_buzz, notify, bubble, slide_up/down, pew, rimshot, drumroll, glitch, zap, rewind, click, suspense, magic, snore, gulp, footsteps, plus the older ones.
+`factory/autosfx.py` reads the script and places them under the voice:
+- trigger words: money → ka-ching, idea → magic, finally/won → level-up, boom → bass drop, sleep → snore, …
+- a bass drop on the hook
+- a slide whistle after "except me"
+- a chat pop on every character line
+- a fanfare on the happy ending and a level-up at the end
+
+It never stacks effects. To add a rule, add one line to `WORDS`. To turn it off for a story, set `"auto_sfx": false`.
 
 ## Script → picture (the video shows what is said)
 `factory/visualizer.py` reads the script before rendering and turns it into stage directions:
@@ -87,7 +109,8 @@ To give characters their own voices again, set `"voice_mode": "multi"` in a stor
 | `tools/validate_story.py` | instant check: keys, cast, backgrounds, SFX, ~10 s beats, >60 s, hook + happy ending |
 | `tools/qc.py` | checks the finished MP4: duration, 1080x1920, −14 LUFS, peaks, white/black/frozen frames, plus a 16-frame sheet |
 | `tools/voice_audition.py` | compares narrator voices |
-| `tools/storyboard.py` | script→picture plan + stills at each event (fast preview) |
+| `tools/storyboard.py` | script→picture plan + stills at each event (fast preview); `--lines` = one still per character line, `--at 3,40` = stills at given seconds |
+| `tools/narrator_pick.py` | all narrator presets back to back, to pick a voice by ear |
 | `tools/speech_check.py` | pronunciation/smoothness check per line (offline recognizer, clicks, cut-off starts) |
 
 ## Posting tip

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { World, ZONES, BG, rng, emojiTexture } from './world.js';
 import { Avatar, randomSpec } from './avatar.js';
 import { Director } from './director.js';
+import { applyBlox, plasticAvatar, nameTag, username } from './blox.js';
 
 const W = 720, H = 1280;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
@@ -19,14 +20,17 @@ const camera = new THREE.PerspectiveCamera(42, W / H, .1, 2000);
 const $ = id => document.getElementById(id);
 
 let solids = [], insertSprite;
+const bubbles = [], _v = new THREE.Vector3();
+const STYLE = new URLSearchParams(location.search).get('style') || 'blox';
 const ray = new THREE.Raycaster();
 let TL, world, director, cast = {}, npcs = [], curBeat = -1, stage = new THREE.Vector3(), layout = {};
 
 async function setup() {
   const q = new URLSearchParams(location.search);
   TL = await (await fetch(q.get('tl') || '/timeline.json')).json();
-  await document.fonts.load('900 40px Inter'); await document.fonts.load('40px "Noto Color Emoji"');
+  await document.fonts.load('900 40px Inter'); await document.fonts.load('600 40px Fredoka'); await document.fonts.load('500 40px Fredoka'); await document.fonts.load('40px "Noto Color Emoji"');
   world = new World(scene, TL.seed || 1);
+  if (STYLE === 'blox') applyBlox(scene, renderer, world, new Set());
   let i = 0;
   for (const id of TL.cast_ids) { const a = new Avatar(TL.cast[id], i++); scene.add(a.root); a.root.visible = false; cast[id] = a; }
   const r = rng(99 + (TL.seed || 0));
@@ -35,6 +39,17 @@ async function setup() {
     const a = new Avatar(randomSpec(r, snowy), 10 + k); a.root.scale.setScalar(.92 + r() * .1);
     a.home = { ang: r() * Math.PI * 2, rad: 9 + r() * 10, lane: -10 - r() * 14, speed: 2 + r() * 1.6, phase: r() * 40, x0: (r() - .5) * 30 };
     scene.add(a.root); npcs.push(a);
+  }
+  if (STYLE === 'blox') {
+    const ru = rng(7 + (TL.seed || 0));
+    for (const [id, a] of Object.entries(cast)) { plasticAvatar(a.root); a.tagY = a.kind === 'human' ? 6.15 : a.headHeight + 1.3; const tg = nameTag(TL.cast[id].name); tg.position.y = a.tagY; a.root.add(tg); }
+    for (const a of npcs) { plasticAvatar(a.root); a.tagY = 6.15; const tg = nameTag(username(ru), '#e8f1ff'); tg.position.y = a.tagY; tg.material.opacity = .7; tg.scale.multiplyScalar(.8); a.root.add(tg); }
+    // chat bubbles for every spoken character line
+    for (const ln of TL.lines) {
+      const a = cast[ln.who]; if (!a) continue;
+      const txt = ln.words.map(w => w[0]).join(' ').replace(/[“”"]/g, '');
+      bubbles.push({ ln, a, txt });
+    }
   }
   director = new Director(TL, cast);
   insertSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🍜') }));
@@ -68,6 +83,7 @@ function moodOf(b, id) {
 function enterBeat(b) {
   stage = world.applyEnv(b.bg, b).clone();
   renderer.toneMappingExposure = world.exposure || 1;
+  if (STYLE === 'blox') { const e = world.env || ''; scene.environmentIntensity = e === 'blackout' ? 0 : /night|party|gaming|firework|snow_night/.test(e) ? .04 : .12; }
   const on = b.on_screen || [];
   layout = {};
   const n = on.length, sp = n >= 5 ? 3.0 : 3.4;
@@ -154,6 +170,26 @@ function applyLights(t, b) {
   world.pools.visible = on; world.lampHeadMat.color.set(on ? '#fff0c0' : '#555a66');
   world.transMat.emissiveIntensity = on ? .8 : 0;
   renderer.toneMappingExposure = (world.exposure || 1) * (on ? 1.05 : .85);
+  if (STYLE === 'blox') scene.environmentIntensity = on ? .04 : 0;
+}
+
+// ---- game-style chat bubble over the speaker (screen space, always readable, never under the title card)
+function chat(t) {
+  const el = $('bub');
+  const x = bubbles.find(x => t >= x.ln.start - .1 && t < x.ln.end + .5);
+  const sh = director.curShot;
+  if (!x || (sh && sh.type === 'insert')) { el.style.opacity = 0; return; }
+  const a = t - x.ln.start + .1;
+  _v.copy(x.a.root.position); _v.y += (x.a.tagY || 6) + .2; _v.project(camera);
+  let px = (_v.x * .5 + .5) * W, py = (-_v.y * .5 + .5) * H;
+  const onScreen = x.a.root.visible && _v.z < 1 && px > 0 && px < W && py < H;
+  if (!onScreen) { px = W / 2; py = 520; }
+  if (el.dataset.t !== x.txt) { el.textContent = x.txt; el.dataset.t = x.txt; }
+  py = Math.max(275 + el.offsetHeight, Math.min(700, py)); px = Math.max(190, Math.min(W - 190, px));
+  if (el.dataset.t !== x.txt) { el.textContent = x.txt; el.dataset.t = x.txt; }
+  const k = a < .16 ? .5 + .5 * Math.sin(Math.min(1, a / .16) * Math.PI / 2) * 1.06 : 1;
+  el.style.left = px + 'px'; el.style.top = py + 'px';
+  el.style.transform = `translate(-50%, -100%) scale(${k})`; el.style.opacity = 1;
 }
 
 // ---- word-synced stickers
@@ -264,15 +300,19 @@ window.renderFrame = (f) => {
   camera.position.copy(cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix();
   camera.lookAt(cam.look);
   if (cam.roll) camera.rotateZ(cam.roll);
-  world.update(t, stage, camera.position, cam.look);
-  renderer.render(scene, camera);
-  overlay(t, b);
-  stickers(t);
   // insert shot prop
   const sh = director.curShot;
   if (sh && sh.type === 'insert') {
     if (insertSprite.userData.e !== sh.emoji) { insertSprite.material.map = emojiTexture(sh.emoji); insertSprite.material.needsUpdate = true; insertSprite.userData.e = sh.emoji; }
   }
+  // name tags: hide when the camera is right in someone's face or the tag would touch the title card
+  scene.updateMatrixWorld();
+  for (const a of [...Object.values(cast), ...npcs]) { const tg = a.root.children.find(c => c.isSprite && c.renderOrder === 10); if (!tg) continue; _v.setFromMatrixPosition(tg.matrixWorld); _v.project(camera); tg.visible = camera.position.distanceTo(a.root.position) > 9 && (-_v.y * .5 + .5) * H > 290; }
+  world.update(t, stage, camera.position, cam.look);
+  renderer.render(scene, camera);
+  overlay(t, b);
+  stickers(t);
+  chat(t);
   return true;
 };
 

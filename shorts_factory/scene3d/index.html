@@ -3,23 +3,29 @@
 <head>
 <meta charset="utf-8">
 <style>
+  @font-face { font-family: 'Fredoka'; src: url('/fonts/Fredoka.ttf'); font-weight: 300 700; }
   html, body { margin: 0; padding: 0; width: 720px; height: 1280px; overflow: hidden; background: #000; }
   canvas#c { position: absolute; left: 0; top: 0; width: 720px; height: 1280px; }
-  #ov { position: absolute; inset: 0; font-family: 'Inter', sans-serif; pointer-events: none; }
+  #ov { position: absolute; inset: 0; font-family: 'Fredoka', 'Inter', sans-serif; pointer-events: none; }
   #bar { position: absolute; left: 0; top: 0; height: 7px; background: #f2ff26; width: 0; }
   #barbg { position: absolute; left: 0; top: 0; height: 7px; width: 720px; background: rgba(255,255,255,.25); }
   #card { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); text-align: center; white-space: nowrap; }
-  #card .l { display: inline-block; font-weight: 900; font-size: 40px; color: #fff; padding: 12px 28px; border-radius: 20px;
+  #card .l { display: inline-block; font-weight: 700; font-size: 40px; color: #fff; padding: 12px 28px; border-radius: 20px;
              letter-spacing: .5px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
   #card .s { margin-top: 12px; font-weight: 700; font-size: 27px; color: #fff; background: rgba(0,0,0,.55);
              padding: 8px 20px; border-radius: 16px; display: inline-block; }
   #icons { position: absolute; left: 0; right: 0; top: 250px; text-align: center; font-size: 62px; font-family: 'Noto Color Emoji'; }
   #icons span { display: inline-block; margin: 0 14px; filter: drop-shadow(0 6px 4px rgba(0,0,0,.35)); }
-  #who { position: absolute; left: 50%; top: 742px; transform: translateX(-50%); font-weight: 900; font-size: 26px;
+  #who { position: absolute; left: 50%; top: 742px; transform: translateX(-50%); font-weight: 700; font-size: 26px;
          padding: 6px 18px; border-radius: 14px; color: #000; white-space: nowrap; }
-  #word { position: absolute; left: 0; right: 0; top: 790px; text-align: center; font-weight: 900; font-size: 92px;
+  #word { position: absolute; left: 0; right: 0; top: 790px; text-align: center; font-weight: 700; font-size: 92px;
           color: #f2ff26; paint-order: stroke fill; -webkit-text-stroke: 16px #000; white-space: nowrap;
           text-shadow: 0 7px 0 rgba(0,0,0,.55); letter-spacing: -1px; }
+  #bub { position: absolute; max-width: 400px; width: max-content; background: #fff; color: #1b1d22; font-weight: 500; font-size: 32px;
+         line-height: 1.18; text-align: center; padding: 14px 22px; border-radius: 22px; opacity: 0; transform-origin: 50% 100%;
+         box-shadow: 0 6px 0 rgba(0,0,0,.18); }
+  #bub::after { content: ''; position: absolute; left: 50%; bottom: -14px; margin-left: -14px; border: 14px solid transparent;
+         border-top-color: #fff; border-bottom: 0; }
   #stk { position: absolute; left: 0; right: 0; top: 0; height: 0; font-family: 'Noto Color Emoji'; }
   #stk span { position: absolute; top: 640px; font-size: 128px; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
   #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
@@ -37,7 +43,7 @@
   <div id="barbg"></div><div id="bar"></div>
   <div id="card"></div>
   <div id="icons"></div>
-  <div id="stk"></div>
+  <div id="bub"></div><div id="stk"></div>
   <div id="who"></div>
   <div id="word"></div>
   <div id="flash"></div>

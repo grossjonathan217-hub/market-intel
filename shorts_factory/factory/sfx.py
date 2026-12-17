@@ -226,8 +226,196 @@ def swish():
     return _norm(x)
 
 
+
+# ---------------- game-style effects (all original, synthesized) ----------------
+def _tone(f, dur, wave="sine", dec=6.0):
+    t = _t(dur)
+    ph = 2 * np.pi * f * t
+    x = np.sin(ph) if wave == "sine" else (np.sign(np.sin(ph)) * .6 if wave == "square" else 2 * ((f * t) % 1) - 1)
+    return x * np.exp(-t * dec)
+
+
+def _seq(notes, step, wave="square", dec=7.0, tail=0.3):
+    out = np.zeros(int(SR * (step * len(notes) + tail)))
+    for k, f in enumerate(notes):
+        x = _tone(f, step + tail, wave, dec)
+        i = int(SR * step * k)
+        out[i:i + len(x)] += x
+    return _lp(out, 7000)
+
+
+def coin():
+    a, b = _tone(988, .07, "square", 2), _tone(1319, .45, "square", 7)
+    return _norm(_lp(np.concatenate([a, b]), 8000) * _env(len(a) + len(b), .002, 1.5))
+
+
+def level_up():
+    return _norm(_seq([523, 659, 784, 1047, 1319, 1568], .07, "square", 5, .5))
+
+
+def tada():
+    t = _t(1.6)
+    chord = sum(np.sin(2 * np.pi * f * t) + .3 * np.sin(4 * np.pi * f * t) for f in (523, 659, 784, 1047))
+    hit = _seq([392, 523], .09, "saw", 8, .05)
+    out = np.zeros(len(t) + len(hit))
+    out[:len(hit)] += hit
+    out[len(hit):] += chord * _env(len(t), .01, 1.3)
+    return _norm(_lp(out, 6000))
+
+
+def boing():
+    t = _t(.6)
+    f = 180 + 260 * np.exp(-t * 5) * (1 + .35 * np.sin(2 * np.pi * 14 * t))
+    return _norm(np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(len(t), .003, 1.5))
+
+
+def bass_drop():
+    t = _t(1.6)
+    f = 55 + 90 * np.exp(-t * 9)
+    sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(len(t), .002, 1.1)
+    hit = _lp(_rng.standard_normal(len(t)), 900) * np.exp(-t * 30) * .6
+    x = np.tanh((sub + hit) * 2.5)
+    rev = np.zeros_like(x)
+    for d, g in ((.05, .3), (.11, .2), (.19, .12)):
+        k = int(SR * d); rev[k:] += x[:-k] * g
+    return _norm(x + _lp(rev, 500))
+
+
+def airhorn():
+    t = _t(.9)
+    x = sum((2 * ((f * t) % 1) - 1) for f in (466, 470, 698))
+    x = _lp(x, 3000) * _env(len(t), .02, .6)
+    x[:int(SR * .25)] *= np.r_[np.ones(int(SR * .2)), np.linspace(1, .4, int(SR * .05))]
+    return _norm(np.tanh(x * 1.5))
+
+
+def ka_ching():
+    bell = _tone(2637, .9, "sine", 4) + .5 * _tone(3951, .9, "sine", 6) + .4 * _tone(5274, .9, "sine", 9)
+    clack = _band(_rng.standard_normal(int(SR * .08)), 1500, 6000) * _env(int(SR * .08), .001, 3)
+    out = np.zeros(int(SR * 1.05))
+    out[:len(clack)] += clack * .8
+    i = int(SR * .12); out[i:i + len(bell)] += bell
+    return _norm(out)
+
+
+def error_buzz():
+    t = _t(.45)
+    x = np.sign(np.sin(2 * np.pi * 110 * t)) * .5 + np.sign(np.sin(2 * np.pi * 116 * t)) * .5
+    gate = (np.sin(2 * np.pi * 9 * t) > -.3).astype(float)
+    return _norm(_lp(x * gate, 2500) * _env(len(t), .005, .5))
+
+
+def notify():
+    return _norm(_seq([880, 1320], .08, "sine", 9, .35))
+
+
+def bubble():
+    t = _t(.12)
+    f = 400 + 1400 * (t / .12) ** .7
+    return _norm(np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(len(t), .002, 2))
+
+
+def slide_up():
+    return _norm(_sweep(300, 1600, .5) * _env(int(SR * .5), .02, .4))
+
+
+def slide_down():
+    return _norm(_sweep(1500, 220, .6) * _env(int(SR * .6), .02, .5))
+
+
+def pew():
+    return _norm(_sweep(2200, 300, .22, "saw") * _env(int(SR * .22), .002, 1.5) * .6)
+
+
+def rimshot():
+    out = np.zeros(int(SR * 1.0))
+    for k, at in enumerate((0, .16)):
+        sn = _band(_rng.standard_normal(int(SR * .18)), 1200, 7000) * _env(int(SR * .18), .001, 5)
+        sn += _tone(200, .18, "sine", 25)
+        i = int(SR * at); out[i:i + len(sn)] += sn * (.7 if k == 0 else 1)
+    cy = _hp(_rng.standard_normal(int(SR * .7)), 5000) * _env(int(SR * .7), .002, 2) * .5
+    i = int(SR * .3); out[i:i + len(cy)] += cy
+    return _norm(out)
+
+
+def drumroll(dur=1.4):
+    out = np.zeros(int(SR * (dur + .4)))
+    n = int(dur / .045)
+    for k in range(n):
+        sn = _band(_rng.standard_normal(int(SR * .08)), 1500, 6000) * _env(int(SR * .08), .001, 6)
+        i = int(SR * .045 * k); out[i:i + len(sn)] += sn * (.3 + .7 * k / n)
+    cr = _hp(_rng.standard_normal(int(SR * .4)), 4000) * _env(int(SR * .4), .001, 2)
+    i = int(SR * dur); out[i:i + len(cr)] += cr
+    return _norm(out)
+
+
+def glitch():
+    out = []
+    for k in range(9):
+        d = .02 + .03 * _rng.random()
+        f = 200 + 2500 * _rng.random()
+        out.append(np.sign(np.sin(2 * np.pi * f * _t(d))) * (.3 + .7 * _rng.random()))
+    return _norm(_lp(np.concatenate(out), 6000))
+
+
+def zap():
+    t = _t(.35)
+    f = 1200 * np.exp(-t * 9) + 80
+    x = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) + .4 * _hp(_rng.standard_normal(len(t)), 3000)
+    return _norm(_lp(x, 5000) * _env(len(t), .001, 2))
+
+
+def rewind():
+    t = _t(.8)
+    f = 300 + 2500 * (t / .8) ** 2
+    x = np.sin(2 * np.pi * np.cumsum(f * (1 + .2 * np.sin(2 * np.pi * 30 * t))) / SR)
+    return _norm(x * np.linspace(.3, 1, len(t)) * _env(len(t), .01, .3) + .2 * _band(_rng.standard_normal(len(t)), 2000, 6000))
+
+
+def click():
+    return _norm(_band(_rng.standard_normal(int(SR * .02)), 2000, 8000) * _env(int(SR * .02), .0005, 6))
+
+
+def suspense():
+    t = _t(2.0)
+    x = sum(np.sin(2 * np.pi * f * t) for f in (55, 58.3, 110)) * np.minimum(1, t / .3)
+    hit = _tone(73, 2.0, "sine", 1.8) * 1.5
+    return _norm(np.tanh((x * .5 + hit) * _env(len(t), .001, 1.2)))
+
+
+def magic():
+    out = np.zeros(int(SR * 1.3))
+    for k in range(14):
+        f = 1200 * 2 ** (k / 7)
+        x = _tone(f, .5, "sine", 9)
+        i = int(SR * .05 * k); out[i:i + len(x)] += x * (1 - k / 18)
+    return _norm(out + .15 * _hp(_rng.standard_normal(len(out)), 6000) * np.linspace(1, 0, len(out)) ** 2)
+
+
+def snore():
+    t = _t(1.4)
+    x = _band(_rng.standard_normal(len(t)), 80, 600) * (np.sin(np.pi * t / 1.4) ** 2) * (1 + .5 * np.sin(2 * np.pi * 28 * t))
+    return _norm(x)
+
+
+def gulp():
+    return _norm(_sweep(500, 140, .16) * _env(int(SR * .16), .005, 2))
+
+
+def footsteps(n=6, gap=.17):
+    out = np.zeros(int(SR * (n * gap + .2)))
+    for k in range(n):
+        x = _lp(_rng.standard_normal(int(SR * .06)), 700) * _env(int(SR * .06), .001, 4) + .6 * _tone(90, .06, "sine", 40)
+        i = int(SR * gap * k); out[i:i + len(x)] += x * (.8 + .2 * (k % 2))
+    return _norm(out)
+
 LIBRARY = {
     "swish": swish,
+    "coin": coin, "level_up": level_up, "tada": tada, "boing": boing, "bass_drop": bass_drop,
+    "airhorn": airhorn, "ka_ching": ka_ching, "error_buzz": error_buzz, "notify": notify, "bubble": bubble,
+    "slide_up": slide_up, "slide_down": slide_down, "pew": pew, "rimshot": rimshot, "drumroll": drumroll,
+    "glitch": glitch, "zap": zap, "rewind": rewind, "click": click, "suspense": suspense, "magic": magic,
+    "snore": snore, "gulp": gulp, "footsteps": footsteps,
     "whoosh": whoosh, "pop": pop, "ding": ding, "sparkle": sparkle, "boom": boom,
     "thud": thud, "bounce": bounce, "riser": riser, "scratch": scratch,
     "sad_trombone": sad_trombone, "cheer": cheer, "clap": clap,

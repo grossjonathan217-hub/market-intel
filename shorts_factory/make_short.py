@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from factory import music, scenes, sfx, visualizer, voice  # noqa: E402
+from factory import autosfx, music, scenes, sfx, visualizer, voice  # noqa: E402
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "output")
@@ -43,7 +43,11 @@ def db(x):
 
 # =============================================================== timeline ===
 def build_timeline(story):
-    narr = {**voice.NARRATOR, **story.get("narrator", {})} if story.get("narrator_override") else dict(voice.NARRATOR)
+    nv = story.get("narrator", "warm")  # preset name; a dict only counts with "narrator_override": true
+    if isinstance(nv, str):
+        narr = dict(voice.NARRATORS.get(nv, voice.NARRATOR))
+    else:
+        narr = {**voice.NARRATOR, **nv} if story.get("narrator_override") else dict(voice.NARRATOR)
     single = story.get("voice_mode", "single") == "single"  # one narrator reads every line
     cast = story["cast"]
     pace = story.get("pace", PACE)
@@ -89,8 +93,11 @@ def build_timeline(story):
               voice=voice_track[:n], owner=owner[:n], cast_ids=cast_ids)
     tl["cuts"] = plan_cuts(tl, pace["cut"])
     tl["vis"] = visualizer.analyze(lines, beats)
+    auto = autosfx.place(lines, beats, tl["events"], cast_ids) if story.get("auto_sfx", True) else []
+    tl["events"] += auto
     for st in tl["vis"]["stickers"]:
-        tl["events"].append(("pop", st["t"], -27))
+        if not any(abs(st["t"] - w) < .35 for _, w, _ in auto):
+            tl["events"].append(("pop", st["t"], -27))
     for c in tl["cuts"]:
         if c["start"] > beats[c["beat"]]["start"] + 0.01:  # intra-beat cut: soft swish
             tl["events"].append(("swish", max(0, c["start"] - 0.06), pace["swish_db"]))

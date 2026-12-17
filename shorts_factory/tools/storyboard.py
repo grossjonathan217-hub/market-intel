@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """What will the viewer SEE when each line is spoken?  (cheap check before a full render)
 
-    python tools/storyboard.py stories/03_the_blackout.json [--no-render]
+    python tools/storyboard.py stories/03_the_blackout.json [--no-render] [--lines | --at 12.5,40]
+
+--lines: one still per spoken character line (checks chat bubbles); --at: stills at given seconds.
 
 Prints the script-to-picture plan (crowd actions, insert shots, lights, stickers) and renders one
 still per event into output/<id>_storyboard.png.
@@ -32,6 +34,10 @@ for path in [a for a in args if a.endswith(".json")]:
     ev = [(a["start"] + .6, f"{a['scope']}: {a['action']}") for a in v["actions"]]
     ev += [(i["start"] + .5, f"insert {i['emoji']}") for i in v["inserts"]]
     ev += [(l["t"] + .9, f"lights {l['state']}") for l in v["lights"]]
+    if "--at" in args:  # explicit times: --at 12.5,40,61
+        ev = [(float(x), "t") for x in args[args.index("--at") + 1].split(",")]
+    if "--lines" in args:  # one still in the middle of every spoken character line
+        ev = [((l["start"] + l["end"]) / 2, l["who"]) for l in tl["lines"] if l["who"] not in ("narrator", "crowd")]
     ev.sort()
     frames = [int(t * m.FPS) for t, _ in ev][:24]
     tj = os.path.join(m.OUT, sid + ".sb.json")

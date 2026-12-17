@@ -56,7 +56,14 @@ def _trim(x, rel=0.012, pre=0.09, post=0.16):
     return _fade(x[a:b], 15)
 
 
-NARRATOR = {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.04}  # deep, calm, adult
+NARRATORS = {  # pick per story with "narrator": "<name>"; audition with tools/narrator_pick.py
+    "warm": {"voice": "am_michael*0.6+am_onyx*0.25+bm_george*0.15", "speed": 1.0},
+    "classic": {"voice": "am_michael*0.7+am_onyx*0.3", "speed": 1.04},
+    "deep": {"voice": "am_michael*0.55+am_onyx*0.45", "speed": 0.98},
+    "smooth": {"voice": "am_michael*0.5+am_eric*0.3+am_onyx*0.2", "speed": 1.0},
+    "british": {"voice": "bm_george*0.7+bm_fable*0.3", "speed": 1.0},
+}
+NARRATOR = NARRATORS["warm"]  # deep, calm, adult
 
 
 def _band(x, lo, hi):
@@ -104,31 +111,39 @@ def speakable(text):
 def _polish(x):
     """Broadcast-style chain: rumble cut, warmth, presence, de-ess, soft compression, tiny room."""
     x = sosfilt(butter(2, 70, btype="high", fs=SR, output="sos"), x)
-    x = x + 0.22 * _band(x, 110, 320)          # chest / warmth
-    x = x + 0.12 * _band(x, 2500, 5000)        # presence, intelligibility
+    x = x + 0.28 * _band(x, 120, 350)          # chest / warmth
+    x = x + 0.06 * _band(x, 2500, 5000)        # a little presence (more = edgy)
+    x = sosfilt(butter(2, 11500, btype="low", fs=SR, output="sos"), x)  # silky top, no fizz
     # de-esser: duck the 5-9 kHz band when it gets hot
     ess = _band(x, 5000, 9000)
     e = np.convolve(np.abs(ess), np.ones(220) / 220, "same")
-    red = np.clip((e - 0.04) / 0.06, 0, 1) * 0.35
+    red = np.clip((e - 0.035) / 0.06, 0, 1) * 0.5
     x = x - ess * red
     # soft-knee compression
     env = np.convolve(np.abs(x), np.ones(441) / 441, mode="same")
     thr = 0.16
     gain = np.where(env > thr, (thr + (env - thr) * 0.4) / np.maximum(env, 1e-6), 1.0)
     x = x * gain
+    x = np.tanh(1.3 * x / (np.max(np.abs(x)) or 1)) / np.tanh(1.3)  # soft analog saturation = warmth
     # very small room (early reflections) so it doesn't sound "dry robotic"
     room = np.zeros_like(x)
     for d, g in ((0.011, .10), (0.019, .07), (0.031, .05), (0.047, .03)):
         k = int(d * SR)
         room[k:] += x[:-k] * g
     x = x + sosfilt(butter(2, 3500, btype="low", fs=SR, output="sos"), room)
+    # faint short plate (0.4 s) so the voice sits "in a nice studio", not in a box
+    n = int(0.4 * SR)
+    ir = np.random.default_rng(3).standard_normal(n) * np.exp(-np.arange(n) / SR * 11)
+    wet = np.convolve(x, ir, "full")[:len(x)]
+    wet = sosfilt(butter(2, [300, 5000], btype="band", fs=SR, output="sos"), wet)
+    x = x + wet / (np.max(np.abs(wet)) or 1) * np.max(np.abs(x)) * 0.05
     return x / (np.max(np.abs(x)) or 1) * 0.89
 
 
 def synth(text, voice, speed=1.04, lang="en-us", raw=False):
     os.makedirs(CACHE, exist_ok=True)
     text = speakable(text)
-    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 5, raw]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 6, raw]).encode()).hexdigest()[:16]
     path = os.path.join(CACHE, key + ".wav")
     if os.path.exists(path):
         x, _ = sf.read(path, dtype="float32")
@@ -149,11 +164,12 @@ def synth(text, voice, speed=1.04, lang="en-us", raw=False):
 
 def _variants(v, speed):
     """Three 'takes' of the same voice: base, slightly slower+deeper, slightly faster+brighter."""
-    m = re.match(r"^(\w+)\*([\d.]+)\+(\w+)\*([\d.]+)$", v)
-    if m:
-        a, wa, b, wb = m.group(1), float(m.group(2)), m.group(3), float(m.group(4))
-        return [(v, speed), (f"{a}*{wa - .05:.2f}+{b}*{wb + .05:.2f}", speed * .97),
-                (f"{a}*{wa + .05:.2f}+{b}*{wb - .05:.2f}", speed * 1.03)]
+    parts = [(p.split("*")[0], float(p.split("*")[1])) for p in v.split("+")] if "*" in v else []
+    if len(parts) >= 2:
+        def shift(d):
+            q = [list(x) for x in parts]; q[0][1] += d; q[1][1] -= d
+            return "+".join(f"{n}*{w:.2f}" for n, w in q)
+        return [(v, speed), (shift(-.05), speed * .97), (shift(.05), speed * 1.03)]
     return [(v, speed), (v, speed * .97), (v, speed * 1.03)]
 
 
