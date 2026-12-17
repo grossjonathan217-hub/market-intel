@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.55** (`app/web/sw.js`). Tests: 301 grün (`python -m pytest -q`).
+- App-Version: **v1.56** (`app/web/sw.js`). Tests: 301 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.56 Einladungs-Abfrage: Hintergrund zeigt Anmelde-Seite
+- Hinter der Abfrage beim Einladungslink steht jetzt die Anmelde-Seite statt einer leeren Fläche
 
 ### 17.12.2026 – v1.55 Einladungslink trotz Anmeldung nutzbar
 - Wer schon angemeldet ist und einen Einladungslink öffnet, wird gefragt: „Abmelden & neues Konto“ oder „Angemeldet bleiben“ (Link unverändert)

@@ -4676,6 +4676,7 @@ async function start(){
     // Einladungslink geöffnet, obwohl schon jemand angemeldet ist: fragen, statt einfach das alte Konto zu öffnen
     const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];
     if (join){
+      showLogin();  // Hintergrund: Anmelde-Seite statt leerer Fläche
       const neu = await glassAsk(`Du bist schon als ${me.name || "jemand"} angemeldet. Mit diesem Einladungslink ein neues Konto erstellen?`, "Abmelden & neues Konto", "Angemeldet bleiben", false);
       if (neu){ await fetch("/app/api/logout", {method:"POST", credentials:"same-origin"}); showLogin(); return; }
       history.replaceState(null, "", location.pathname + location.search);
