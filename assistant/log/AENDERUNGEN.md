@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.44** (`app/web/sw.js`). Tests: 295 grün (`python -m pytest -q`).
+- App-Version: **v1.45** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.45 Heute mit Balken
+- „Auf einen Blick“: je Thema ein Balken (Termine, Stundenplan, Hausaufgaben, To-dos, E-Mails, Premium: Dein Tag, Abos & Fristen, Ziele), Antippen öffnet die Detailseite (`todayPage`).
+- Stundenplan ab 20 Uhr schon vom nächsten Schultag (`webapp.school_day`), Termine heute + 3 Tage (`upcoming`).
+- Rot = dringend (überfällig, Frist ≤ 3 Tage, Ausfall).
 
 ### 17.12.2026 – Entwickler-Werkzeuge zum Token-Sparen
 - `dev/wo.py` (Code/Funktion/Endpunkte finden), `dev/test.py` (nur passende Tests, kurze Ausgabe).

@@ -1512,9 +1512,8 @@ window.todayPage = (kind) => {
     b += `<p class="foot">Heute und die nächsten 3 Tage. Neue Termine trägst du im Chat ein („Zahnarzt Freitag 16 Uhr“).</p>`; }
   else if (kind === "schule"){ const S = d.school; title = "Stundenplan";
     if (!S || S.error) b = `<div class="card" style="text-align:center">${S ? "Untis ist gerade nicht erreichbar." : "Keine Schule in den nächsten Tagen 🎉"}</div>`;
-    else { const act = S.lessons.filter(l=>!l.cancelled), ev = up.filter(e => e.date === S.date);
-      b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`;
-      if (ev.length) b += `<div class="sec">Termine an diesem Tag</div><div class="group">${ev.map(eventRow).join("")}</div>`; }
+    else { const act = S.lessons.filter(l=>!l.cancelled);
+      b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`; }
     b += `<p class="foot">Ab 20 Uhr siehst du hier schon den nächsten Schultag.</p>`; }
   else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
     b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
