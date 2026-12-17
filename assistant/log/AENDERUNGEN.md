@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.67** (`app/web/sw.js`). Tests: 308 grün (`python -m pytest -q`).
+- App-Version: **v1.68** (`app/web/sw.js`). Tests: 308 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.68 Suchleisten im Glas-Look, Fehler-Hinweis im Chat
+- Alle Suchleisten sehen aus wie das Chat-Eingabefeld (Glas, Transparenz-Regler gilt mit)
+- Überall steht nur noch Suchen
+- Unter manchen längeren Antworten klein: Dein Assistent kann Fehler machen
 
 ### 17.12.2026 – v1.67 Assistent, Glas-Blasen, Glas-Transparenz, Kontosuche
 - Chat heißt jetzt Assistent (Leiste, Titel, Eingabefeld)

@@ -148,6 +148,7 @@ html:root:not(.q1):not(.q2):not(.q3) body #composer#composer{background:transpar
 :root[data-theme=dark] #composer .gl{border-color:rgba(255,255,255,.16)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)!important}
 #composer .round.gl{width:42px;height:42px;color:var(--text)}
 #composer .field.gl{border-radius:22px;min-height:42px;padding:4px 4px 4px 15px;align-items:center}
+.aiwarn{font-size:11px;line-height:1.2;color:var(--muted);margin:1px 0 6px 13px;width:fit-content;white-space:nowrap}
 #composer .talkbtn.gl{color:var(--accent)!important}
 #composer .round.mic.rec{color:#e5484d}
 .glprev{position:relative;height:178px;border-radius:14px;overflow:hidden;margin:2px 0;padding:10px 12px;box-sizing:border-box;background:var(--bg);border:.5px solid var(--line)}
@@ -1217,6 +1218,16 @@ html:root:not(.x):not(.y) body .pro-opt ul.prem-list{list-style:none!important}h
 html:root:not(.x):not(.y) body .pro-opt .prem-trial{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
 html:root:not(.x):not(.y) body .pro-opt .badge{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important}
 html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
+
+/* Alle Suchleisten im Glas-Look wie das Chat-Eingabefeld */
+html:root body #sbar{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-top:0!important;height:56px;padding:6px 12px}
+html:root body #sbar .in,html:root body .hsearch input{height:42px;border-radius:22px;box-sizing:border-box;
+  background-color:color-mix(in srgb,var(--card) var(--glass,24%),transparent)!important;backdrop-filter:blur(var(--glass-blur,16px)) saturate(170%);-webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(170%);
+  border:.5px solid color-mix(in srgb,#fff 55%,transparent)!important;box-shadow:0 6px 18px -8px rgba(10,30,90,.4)!important}
+html:root body #sbar .in{padding:0 8px 0 15px}
+html:root body .hsearch input{padding:0 15px 0 40px;background-position:14px 50%}
+:root[data-theme=dark] body #sbar .in,:root[data-theme=dark] body .hsearch input{border-color:rgba(255,255,255,.16)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body #sbar .in,:root:not([data-theme=light]) body .hsearch input{border-color:rgba(255,255,255,.16)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)!important}}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -2117,6 +2128,10 @@ function addMsg(m){
   if (m.role !== "user" && !m.pending && premF && premF.has && String(m.text||"").trim().length > 1)
     div.insertAdjacentHTML("beforeend", `<button class="say" onclick="sayMsg(this)">🔊 Vorlesen</button>`);
   box.appendChild(div);
+  // Unter manchen längeren Antworten klein: „Dein Assistent kann Fehler machen.“ – nie breiter als die Blase
+  if (m.role !== "user" && !m.pending && String(m.text||"").length >= 120 && Math.floor((Date.parse(m.ts) || 0) / 1000) % 3 === 0){
+    const w = document.createElement("div"); w.className = "aiwarn"; w.textContent = "Dein Assistent kann Fehler machen.";
+    box.appendChild(w); if (div.offsetWidth && w.offsetWidth > div.offsetWidth - 13) w.remove(); }
 }
 async function loadMessages(initial){
   try {
@@ -3872,7 +3887,7 @@ async function loadHistory(){
   for (const [k, cs] of Object.entries(groups))
     h += `<div class="sec">${esc(k)}</div><div class="group">${cs.map(c => swipe(chatRow(c, r), `delChatId(${c.id},this)`)).join("")}</div>`;
   setUnread(r.chats.reduce((a, c) => a + (c.id === r.current ? 0 : (c.unread || 0)), 0));
-  h += `</div><div class="hsearch"><input type="search" placeholder="In allen Chats suchen" enterkeyhint="search" oninput="chatSearch(this.value)" aria-label="In allen Chats suchen"></div>`;
+  h += `</div><div class="hsearch"><input type="search" placeholder="Suchen" enterkeyhint="search" oninput="chatSearch(this.value)" aria-label="In allen Chats suchen"></div>`;
   el.innerHTML = h;
   window.scrollTo(0,0);
 }
@@ -4038,7 +4053,7 @@ window.admList = (kind) => { const a = window._adm; if (!a) return;
     free: ["Kostenlose Konten", a.users.filter(u => admTier(u) === "free")], pro: ["Pro-Konten", a.users.filter(u => admTier(u) === "pro")],
     premium: ["Premium-Konten", a.users.filter(u => admTier(u) === "premium")]}[kind] || ["Konten", []];
   sheet(`${title} (${list.length})`, `<div class="group" data-ulist>${list.length ? list.map(u => admUserRow(u).replace('<button class="cell ic"', `<button class="cell ic" data-q="${esc(((u.name||"")+" "+(u.email||"")).toLowerCase())}"`).replace('onclick="adminUser(', 'onclick="this.closest(\'.sheet-bg\').remove();adminUser(')).join("")
-    : `<div class="cell muted">Keine Konten.</div>`}<div class="cell muted" data-none hidden>Keine Treffer.</div></div>${list.length ? `<div class="hsearch in-sheet"><input type="search" placeholder="Name oder E-Mail suchen" enterkeyhint="search" autocomplete="off" aria-label="Konten durchsuchen" oninput="admFind(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></div>` : ""}`, async () => {}, "Fertig");
+    : `<div class="cell muted">Keine Konten.</div>`}<div class="cell muted" data-none hidden>Keine Treffer.</div></div>${list.length ? `<div class="hsearch in-sheet"><input type="search" placeholder="Suchen" enterkeyhint="search" autocomplete="off" aria-label="Konten durchsuchen" oninput="admFind(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></div>` : ""}`, async () => {}, "Fertig");
 };
 window.admFind = (inp) => { const q = inp.value.trim().toLowerCase(), box = inp.closest(".sheet").querySelector("[data-ulist]"); let n = 0;
   box.querySelectorAll("[data-q]").forEach(r => { const on = !q || r.dataset.q.includes(q); r.hidden = !on; if (on) n++; });
@@ -4814,7 +4829,7 @@ window.docsSheet = async () => {
   let d; try { d = await api("/app/api/docs"); } catch(e){ toast(e.message); return; }
   window._docs = d.docs;
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
-  sheet("Meine Dokumente", `<input class="field2" id="doc-q" placeholder="🔍 Suchen" oninput="docFilter(this.value)" style="margin-bottom:10px">
+  sheet("Meine Dokumente", `<input class="field2" id="doc-q" placeholder="Suchen" oninput="docFilter(this.value)" style="margin-bottom:10px">
     <button type="button" class="btn small" onclick="docUploadPick()">＋ Dokument ablegen</button>
     <div id="doc-list" style="margin-top:12px"></div>
     <p class="foot">Alles, was du im Chat schickst oder hier ablegst, liest YPA und merkt es sich. Frag später einfach: „Was stand im Elternbrief zum Ausflug?“</p>`, async () => {}, "Fertig");
