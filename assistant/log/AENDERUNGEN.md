@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.63** (`app/web/sw.js`). Tests: 306 grün (`python -m pytest -q`).
+- App-Version: **v1.64** (`app/web/sw.js`). Tests: 306 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.64 Heute: Spendenblock klappt beim zweiten Antippen wieder zu
+- Heute: YPA unterstützen klappt den Block beim erneuten Antippen wieder zu
 
 ### 17.12.2026 – v1.63 Heute: Spendenknopf bleibt dezent
 - Heute: YPA unterstützen bleibt als kleiner Knopf, beim Antippen klappt der Block darunter auf

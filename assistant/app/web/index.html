@@ -3524,6 +3524,7 @@ window.aboutPage = async () => {
 window.donOpen = async (ask) => {
   const D = await donData(); if (!D || !D.enabled) return toast("Unterstützen ist gerade nicht möglich.");
   let box = $("#xdon");
+  if (box && !ask){ box.remove(); return; }  // zweites Antippen: Block wieder zu
   if (!box){ const b = document.querySelector(".don2"); if (!b) return;
     b.insertAdjacentHTML("afterend", `<div class="xdon" id="xdon"><div id="xdon-in">${donMain(D)}</div></div>`); }
   box = $("#xdon"); box.scrollIntoView({behavior: "smooth", block: "center"});
