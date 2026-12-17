@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.53** (`app/web/sw.js`). Tests: 301 grün (`python -m pytest -q`).
+- App-Version: **v1.54** (`app/web/sw.js`). Tests: 301 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.54 Admin: Knopf für App-Mails (Absender)
+- Im Administrator-Bereich neuer Abschnitt „App-Mails“ mit Status und direktem Knopf zum Absender-Formular
 
 ### 17.12.2026 – v1.53 E-Mail-Codes + Eltern bezahlen für Minderjährige
 - 6-stelliger Code per E-Mail bei Anmeldung, Passwort ändern und Konto löschen (nur wenn Mail-Versand eingerichtet)

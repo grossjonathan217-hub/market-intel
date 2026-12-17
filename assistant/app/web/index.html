@@ -1825,10 +1825,10 @@ window.adminSvc = (k) => {
       <p class="foot">Für Wetter, Bahnverbindungen und den Bus-Alarm.</p>${off}`;
     send = (f) => ({city: f.city.value, stop: f.stop.value, school_stop: f.school_stop.value}); }
   sheet(title, body, async (bg) => { const f = bg.querySelector("form"); bg.querySelector("[data-msg]").textContent = "Prüfe …";
-    await post("/app/api/admin/services", {key: k, ...send(f)}); toast(`${title} verbunden ✓`); setupCache = null; loadSetup(); }, "Verbinden");
+    await post("/app/api/admin/services", {key: k, ...send(f)}); toast(`${title} verbunden ✓`); setupCache = null; if (current === "admin") renderAdmin(); else loadSetup(); }, "Verbinden");
 };
 window.adminSvcOff = async (k) => { if (!confirm("Diesen Dienst in der App trennen? Danach gilt wieder die Einstellung vom Server (falls vorhanden).")) return;
-  try { await post("/app/api/admin/services", {key: k, off: true}); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); toast("Getrennt"); setupCache = null; loadSetup(); } catch(e){ toast(e.message); } };
+  try { await post("/app/api/admin/services", {key: k, off: true}); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); toast("Getrennt"); setupCache = null; if (current === "admin") renderAdmin(); else loadSetup(); } catch(e){ toast(e.message); } };
 /* Postfach: alle Mails (nur Kopfzeilen), Stern = wichtig -> erscheint auf „Heute“ */
 const mailWhen = (iso) => { if (!iso) return ""; const d = new Date(iso), t = new Date();
   return d.toDateString() === t.toDateString() ? d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString("de-DE",{day:"numeric",month:"short"}); };
@@ -3888,6 +3888,7 @@ async function renderAdmin(){
   let pay = null; try { pay = await api("/app/api/admin/pay"); } catch(_){}
   let upd = null; try { upd = await api("/app/api/admin/update"); } catch(_){}
   window._upd = upd;
+  try { window._adminSvc = await api("/app/api/admin/services"); } catch(_){}
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">‹ Profil</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
@@ -3904,6 +3905,8 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminProvider()"><span class="badge b-gray">📄</span><div class="grow">Anbieter-Angaben<div class="small muted">${pay.legal_ok ? `Impressum, AGB, Widerruf · ${esc(pay.provider.name)}` : "Fehlen noch – ohne sie ist keine Bezahlung möglich"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminOpenAI()"><span class="badge b-green">🔐</span><div class="grow">KI-Anbieter: OpenAI (GPT-5 mini)<div class="small muted">${pay.openai && pay.openai.on ? `Aktiv · Schlüssel …${esc(pay.openai.last4)} · Google bekommt nichts mehr` : pay.openai && pay.openai.has_key ? "Schlüssel hinterlegt – noch aus (Gemini aktiv)" : "Noch nicht eingerichtet – Gemini aktiv"}</div></div><span class="val">${pay.openai && pay.openai.on ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminGemini()"><span class="badge b-indigo spark">✨</span><div class="grow">Gemini-Tarif<div class="small muted">${pay.gemini.mode === "kostenpflichtig" ? "Kostenpflichtig – höhere Limits, Abrechnung über Google" : "Kostenlos – Umschalten nach Hinterlegen der Karte bei Google"}</div></div><span class="val">${pay.gemini.mode === "kostenpflichtig" ? "Bezahlt" : "Gratis"}</span><span class="chev">›</span></button></div>`;
+  const snd = (window._adminSvc || {}).absender || {};
+  h += `<div class="sec">App-Mails</div><div class="group"><button class="cell ic" onclick="adminSvc('absender')"><span class="badge b-indigo">📤</span><div class="grow">App-Mails (Absender)<div class="small muted">${snd.from ? `Verbunden · ${esc(snd.from)} · Codes und Bestätigungen gehen von hier raus` : "Noch nicht verbunden – ohne Absender kommen keine Codes per E-Mail an"}</div></div>${snd.from ? `<span class="pill ok">an</span>` : ""}<span class="chev">›</span></button></div>`;
   h += `<div class="sec">Posteingang</div><div class="group"><button class="cell ic" onclick="adminFeedback()"><span class="badge b-green">📬</span><div class="grow">Nachrichten von Nutzern<div class="small muted">Vorschläge, Fehler und Fragen – mit Screenshots</div></div>${a.feedback_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.feedback_new} neu</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLinks()"><span class="badge b-indigo">🔗</span><div class="grow">Neue Verknüpfungen<div class="small muted">Wünsche von Nutzern – pro Modul freigeben</div></div>${a.links_new?`<span class="pill" style="background:var(--bad);color:#fff">${a.links_new} neu</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="adminDonate()"><span class="badge b-blue">💙</span><div class="grow">Unterstützung<div class="small muted">Kasten auf „Heute“, Ziel und Unterstützer</div></div>${a.donate_open?`<span class="pill" style="background:var(--bad);color:#fff">${a.donate_open} offen</span>`:""}<span class="chev">›</span></button>
