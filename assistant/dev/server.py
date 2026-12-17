@@ -109,4 +109,6 @@ svc.calendar.events.append({"uid": "e3", "summary": "Geburtstag Lena", "start": 
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)
+import app.main as _M
+for _k in _M.LIMITS: _M.LIMITS[_k] = (10**6,) + tuple(_M.LIMITS[_k][1:])  # Test: keine Anfrage-Bremse
 uvicorn.run(owner.app, host="127.0.0.1", port=8765, log_level="warning")

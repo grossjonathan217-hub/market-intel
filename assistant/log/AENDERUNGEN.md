@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.49** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.50** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.50 Feinheiten: Pfeil, Anstehend, Einkaufswagen, Modul-Rand
+- Zurück-Text überall weg, nur Pfeil; Fenstertitel neben dem Pfeil (kleinere Leiste)
+- Heute/Admin-Titel größer; ‚Anstehend‘ statt ‚Termine, To-dos & Listen‘
+- Einkauf: voller Einkaufswagen statt ‚Alles löschen‘, Glas-Frage ‚Hab alles / Abbrechen‘
+- Rand der Glas-Leiste in der Zweitfarbe des Moduls; größere Tippfläche ‚Teilen & Personen‘, lesbares + im Dunkelmodus
 
 ### 17.12.2026 – v1.49 Fix: Streifen oben + Prüf-Werkzeug
 - Dunkler, verblassender Streifen über der Glas-Leiste behoben (Seite wurde durch den Abstand nach unten geschoben)
