@@ -106,6 +106,18 @@ def _fake_lessons(sv):
 for sv in (svc, svc.tenants.get(uid)[0]):
     sv.untis = _U(); sv.lessons = _fake_lessons(sv); sv.calendar = svc.calendar
 svc.calendar.events.append({"uid": "e3", "summary": "Geburtstag Lena", "start": cal_now + timedelta(days=2), "end": cal_now + timedelta(days=2), "all_day": True})
+# Monats-Kalender: Kalender mit Farben + ein paar Termine davor/danach
+for e, c in zip(svc.calendar.events, ("Privat", "Sport", "Familie")):
+    e["calendar"] = c
+for d, h, t, c in ((-9, 9, "Mathe-Klausur", "Schule"), (-4, 15, "Friseur", "Privat"), (-4, 19, "Kino", "Privat"),
+                   (5, 0, "Projektwoche", "Schule"), (5, 18, "Training", "Sport"), (5, 20, "Party", "Privat"), (9, 11, "Bewerbung", "Arbeit")):
+    st = (cal_now + timedelta(days=d)).replace(hour=h, minute=0)
+    svc.calendar.events.append({"uid": f"m{d}{h}", "summary": t, "start": st, "end": st + timedelta(hours=1), "all_day": not h, "calendar": c})
+
+
+async def _cal_colors():
+    return {"Privat": "#34c759", "Sport": "#ff9f0a", "Familie": "#ff2d55", "Schule": "#0a84ff", "Arbeit": "#af52de"}
+svc.calendar.calendar_colors = _cal_colors
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)

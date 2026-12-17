@@ -328,22 +328,32 @@ html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .s
 /* Monats-Kalender unter „Anstehend → Termine“ */
 .calm{margin-top:14px;border-radius:22px;background:var(--card);overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 [data-cf]:empty{display:none}
-.calm-h{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:10px 6px 4px}
-.calm-h b{text-align:center;font-size:17px;letter-spacing:-.2px}
-.calm-h button{border:0;background:none;color:var(--accent);font-size:22px;line-height:1;padding:6px;cursor:pointer}
-.calm-wd{display:grid;grid-template-columns:repeat(7,1fr);padding:0 6px;font-size:11px;font-weight:600;color:var(--muted);text-align:center;letter-spacing:.3px}
+.calm-h{display:flex;align-items:center;gap:8px;padding:14px 12px 8px 18px}
+.calm-h b{flex:1;font-size:21px;font-weight:700;letter-spacing:-.4px;transition:opacity .2s}
+.calm-h b span{color:var(--accent);font-weight:600}
+.calm-h button{flex:none;border:0;cursor:pointer;height:34px;min-width:34px;border-radius:17px;padding:0 10px;
+  background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);font:600 15px/34px inherit}
+.calm-h button[data-p],.calm-h button[data-n]{font-size:20px;padding:0}
+.calm-h button[data-h][hidden]{display:none}
+.calm-wd{display:grid;grid-template-columns:repeat(7,1fr);padding:0 8px 4px;font-size:11px;font-weight:600;color:var(--muted);text-align:center;letter-spacing:.3px}
+.calm-wd span:nth-child(n+6){opacity:.6}
 .calm-vp{overflow:hidden;position:relative}
-.calm-g{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:50px;padding:4px 6px 8px;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
+.calm-g{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:60px;padding:0 8px 10px;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
 .calm-g.out-l{transform:translateX(-35%);opacity:0}.calm-g.out-r{transform:translateX(35%);opacity:0}
 .calm-g.in-l{transform:translateX(35%);opacity:0;transition:none}.calm-g.in-r{transform:translateX(-35%);opacity:0;transition:none}
-.calm-d{border-top:.5px solid color-mix(in srgb,var(--text) 8%,transparent);padding:3px 2px 0;min-width:0;overflow:hidden;cursor:pointer}
-.calm-d .n{display:block;width:22px;height:22px;margin:0 auto 2px;border-radius:50%;font-size:13px;line-height:22px;text-align:center}
-.calm-d.oth .n{color:var(--muted);opacity:.45}
-.calm-d.tod .n{background:var(--accent);color:#fff;font-weight:700}
-.calm-d .c{display:block;font-size:9.5px;line-height:13px;padding:0 3px;margin:0 0 1px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  color:#fff;background:var(--cc)}
-.calm-d .c.past{background:color-mix(in srgb,var(--muted) 30%,transparent);color:var(--muted);text-decoration:line-through}
-.calm-d .more{display:block;font-size:9px;color:var(--muted);text-align:center;line-height:11px}
+.calm-d{border-top:.5px solid color-mix(in srgb,var(--text) 9%,transparent);padding:4px 2px 0;min-width:0;overflow:hidden;cursor:pointer;border-radius:0}
+.calm-d .n{display:block;width:25px;height:25px;margin:0 auto 3px;border-radius:50%;font-size:14px;font-weight:500;line-height:25px;text-align:center;font-variant-numeric:tabular-nums}
+.calm-d.oth .n{color:var(--muted);opacity:.4}
+.calm-d.pst .n{color:var(--muted)}
+.calm-d.tod .n{background:var(--accent);color:var(--card);font-weight:700}
+.calm-d.sel:not(.tod) .n{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:700}
+.calm-d .c{display:block;font-size:9.5px;font-weight:600;line-height:13px;padding:0 3px;margin:0 1px 1px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:color-mix(in srgb,var(--cc) 72%,var(--text));background:color-mix(in srgb,var(--cc) 20%,transparent)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .calm-d .c:not(.past){color:color-mix(in srgb,var(--cc) 45%,#fff);background:color-mix(in srgb,var(--cc) 30%,transparent)}}
+:root[data-theme=dark] .calm-d .c:not(.past){color:color-mix(in srgb,var(--cc) 45%,#fff);background:color-mix(in srgb,var(--cc) 30%,transparent)}
+.calrow.past .evdot{background:rgba(255,255,255,.35)!important}
+.calm-d .c.past{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted);text-decoration:line-through;font-weight:500}
+.calm-d .more{display:block;font-size:9.5px;font-weight:700;color:var(--muted);text-align:center;line-height:13px}
 .calrow{position:relative;display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px;border-top:.5px solid rgba(255,255,255,.16);color:#fff;font-size:16px;text-align:left}
 .calrow .tm{width:74px;flex:none;color:rgba(255,255,255,.6);font-size:14px;font-variant-numeric:tabular-nums}
 .calrow .ti{min-width:0;flex:1}.calrow .ti small{display:block;font-size:12px;color:rgba(255,255,255,.55)}
@@ -1286,7 +1296,7 @@ html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135de
 <nav class="tabs hidden" id="tabs">
   <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Heute</button>
   <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>Chat</button>
-  <button data-v="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
+  <button data-v="light" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
   <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Profil</button>
@@ -1335,9 +1345,9 @@ if (STANDALONE) document.documentElement.classList.add("pwa");
 let helpCtx = null, tab3 = "light", premF = null;
 function applyTab3(t){
   tab3 = t;
-  document.querySelector('#tabs [data-v="light"]').classList.toggle("hidden", t==="todos");
-  document.querySelector('#tabs [data-v="todos"]').classList.toggle("hidden", t!=="todos");
-  if ((t==="todos" && current==="light") || (t!=="todos" && current==="todos")) current = "";
+  // Unten nur noch Heute · Chat · Einrichtung · Profil – Licht und Listen stehen auf „Heute“
+  document.querySelector('#tabs [data-v="light"]').classList.add("hidden");
+  document.querySelector('#tabs [data-v="todos"]').classList.add("hidden");
 }
 let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false, myFeatures = [], mySeen = [];
 
@@ -1721,26 +1731,29 @@ async function calEvents(y, m, host){
 }
 function calMonth(host){
   const now = new Date(); let y = now.getFullYear(), m = now.getMonth(), busy = false;
-  host.innerHTML = `<div class="calm"><div class="calm-h"><button type="button" data-p aria-label="Voriger Monat">‹</button><b data-t></b><button type="button" data-n aria-label="Nächster Monat">›</button></div>
+  host.innerHTML = `<div class="calm"><div class="calm-h"><b data-t></b><button type="button" data-h hidden>Heute</button><button type="button" data-p aria-label="Voriger Monat">‹</button><button type="button" data-n aria-label="Nächster Monat">›</button></div>
     <div class="calm-wd">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<span>${w}</span>`).join("")}</div><div class="calm-vp"><div class="calm-g"></div></div></div><p class="foot" data-cf></p>`;
   const g = host.querySelector(".calm-g"), t = host.querySelector("[data-t]"), today = isoD(now);
-  const draw = async () => { t.textContent = `${MONTHS[m]} ${y}`;
+  const draw = async () => { t.innerHTML = `${MONTHS[m]} <span>${y}</span>`; host.querySelector("[data-h]").hidden = y === now.getFullYear() && m === now.getMonth();
     const ev = await calEvents(y, m, host), by = {}; ev.forEach(e => (by[e.date] = by[e.date] || []).push(e));
     const first = new Date(y, m, 1), start = new Date(y, m, 1 - ((first.getDay() + 6) % 7));
-    let h = ""; for (let i = 0; i < 42; i++){ const d = new Date(start); d.setDate(start.getDate() + i); const k = isoD(d), L = by[k] || [];
-      h += `<div class="calm-d${d.getMonth() !== m ? " oth" : ""}${k === today ? " tod" : ""}" data-d="${k}"><span class="n">${d.getDate()}</span>${L.slice(0, 2).map(e => `<span class="c${k < today ? " past" : ""}" style="--cc:${esc(e.color || "var(--accent)")}">${esc(e.title)}</span>`).join("")}${L.length > 2 ? `<span class="more">+${L.length - 2}</span>` : ""}</div>`; }
+    const weeks = Math.ceil(((first.getDay() + 6) % 7 + new Date(y, m + 1, 0).getDate()) / 7);
+    let h = ""; for (let i = 0; i < weeks * 7; i++){ const d = new Date(start); d.setDate(start.getDate() + i); const k = isoD(d), L = by[k] || [];
+      h += `<div class="calm-d${d.getMonth() !== m ? " oth" : ""}${k === today ? " tod" : ""}${k < today ? " pst" : ""}${i % 7 > 4 ? " we" : ""}${k === host._sel ? " sel" : ""}" data-d="${k}"><span class="n">${d.getDate()}</span>${L.slice(0, L.length > 2 ? 1 : 2).map(e => `<span class="c${k < today ? " past" : ""}" style="--cc:${esc(e.color || "var(--accent)")}">${esc(e.title)}</span>`).join("")}${L.length > 2 ? `<span class="more">+${L.length - 1}</span>` : ""}</div>`; }
     g.innerHTML = h; host._by = by; };
   const go = async (dir) => { if (busy) return; busy = true;
     g.classList.add(dir > 0 ? "out-l" : "out-r"); await new Promise(r => setTimeout(r, 200));
     m += dir; if (m < 0){ m = 11; y--; } if (m > 11){ m = 0; y++; }
     await draw(); g.classList.remove("out-l", "out-r"); g.classList.add(dir > 0 ? "in-l" : "in-r"); void g.offsetWidth;
     g.classList.remove("in-l", "in-r"); setTimeout(() => busy = false, 320); };
+  host.querySelector("[data-h]").onclick = () => { const dir = (now.getFullYear() - y) * 12 + now.getMonth() - m; y = now.getFullYear(); m = now.getMonth() - Math.sign(dir); if (m < 0){ m = 11; y--; } if (m > 11){ m = 0; y++; } go(Math.sign(dir)); };
   host.querySelector("[data-p]").onclick = () => go(-1); host.querySelector("[data-n]").onclick = () => go(1);
   let sx = null, sy = 0; const cal = host.querySelector(".calm");
   cal.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
   cal.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1); });
   g.addEventListener("click", e => { const c = e.target.closest("[data-d]"); if (!c) return; const L = (host._by || {})[c.dataset.d] || [];
+    g.querySelectorAll(".sel").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); host._sel = c.dataset.d;
     const past = c.dataset.d < today;
     const dd = new Date(c.dataset.d + "T12:00"), dl = `${["So","Mo","Di","Mi","Do","Fr","Sa"][dd.getDay()]}, ${dd.getDate()}. ${MONTHS[dd.getMonth()]}`;
     glassBlock(`<div class="t">${esc(dl)}</div>${L.length ? L.map(e => `<div class="calrow${past ? " past" : ""}"><span class="tm">${e.all_day ? "ganztägig" : esc(e.time)}</span><span class="evdot" style="--cc:${esc(e.color || "var(--accent)")}"></span><span class="ti">${esc(e.title)}<small>${esc(e.calendar || "")}</small></span></div>`).join("") : `<p class="calrow" style="justify-content:center;color:rgba(255,255,255,.6)">Keine Termine</p>`}`); });
@@ -1826,14 +1839,12 @@ async function renderTodayInner(d, td){
   let tail = "";
   if (D2){
     h += hero2(d, td);
-    if (PR) tail += await safePart("gespart", () => premSaved(PR.gespart));
     tail += await safePart("monatsbericht", monthBar);
     const D = await donData().catch(() => null);
     if (D && D.enabled) tail += `<button type="button" class="don2" onclick="donAsk()">🤍 YPA unterstützen</button>`;
   } else {
   h += await safePart("spenden", donCard);
   h += await safePart("pro", () => proBar()) + await safePart("premium", () => premCard(d, td));
-  if (PR) h += await safePart("gespart", () => premSaved(PR.gespart));
   h += await safePart("monatsbericht", monthBar);
   }
   // Auf einen Blick: je Thema ein Balken mit dem Wichtigsten, Antippen zeigt alles
@@ -1843,6 +1854,7 @@ async function renderTodayInner(d, td){
   const bar = (badge, color, title, sub, val, onclick, warn) => `<button class="cell ic tbar" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${title}${sub ? `<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div>` : ""}</div>${val !== "" && val != null ? `<span class="val${warn ? " tb-warn" : ""}">${val}</span>` : ""}<span class="chev">›</span></button>`;
   h += `<div class="sec">Auf einen Blick</div><div class="group">`;
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
+  if (!isGuest) h += bar("💡","yellow","Licht", d.lights ? "Szenen, Farbe und Helligkeit" : "Nicht verbunden – tippe zum Einrichten", "", "show('light','today')");
   // Stundenplan (ab 20 Uhr der nächste Schultag)
   const S = d.school;
   if (S !== undefined){
@@ -1862,7 +1874,6 @@ async function renderTodayInner(d, td){
   const parts = [e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "keine Termine",
                  over ? `${over} To-do überfällig` : openT.length ? `${openT.length} To-dos offen` : "To-dos erledigt ✓"];
   h += bar("🗂️","blue","Anstehend", parts.join(" · "), "", "todayPage('planung')", over > 0);
-  if (!isGuest && tab3 === "todos") h += bar("💡","yellow","Licht", d.lights ? "steuern" : "nicht verbunden", "", "show('light','today')");
   // E-Mails
   if (d.mails){ const M = d.mails;
     if (M.setup) h += bar("✉️","indigo","E-Mails", "Verbinden – dann stehen hier deine wichtigen Mails", "", isGuest ? "show('setup','today')" : "adminMail()");
@@ -1870,9 +1881,6 @@ async function renderTodayInner(d, td){
   }
   // Premium
   if (PR){
-    const P = PR.plan, nowHM = new Date().toTimeString().slice(0, 5);
-    const nb = P && !P.vorbei ? (P.bloecke || []).find(b => b.bis > nowHM) : null;
-    h += bar("🗓️","indigo","Dein Tag", nb ? `${esc(nb.von)} · ${esc(nb.titel)}` : "Plan für heute und morgen", "", "todayPage('plan')");
     const F = PR.fristen;
     if (F){ const f0 = F.bald[0] || F.liste[0];
       h += bar("📌","orange","Abos & Fristen", f0 ? `${esc(f0.name)}${f0.tage != null ? " · " + tageTxt(f0.tage) : ""}` : "Abo, Vertrag oder Frist hinzufügen", F.liste.length || "", "todayPage('fristen')", !!(f0 && f0.tage != null && f0.tage <= 3)); }
@@ -2408,8 +2416,7 @@ async function renderLight(){
   try { [st, d] = await Promise.all([api("/app/api/lights"), api("/app/api/today")]); } catch(_){ return; }
   if (!st.configured){ el.innerHTML = backBtn() + `<div class="hero" style="padding-top:30px"><div><i data-g="💡" class="hero-ig"></i></div><h2>Kein Licht verbunden</h2>
     <div class="muted">Du hast noch keine Lampen verknüpft oder keine smarten Lampen.</div></div>
-    <div class="group"><button class="cell ic" onclick="goTab3()"><span class="badge b-blue">✓</span><span class="grow">Stattdessen To-dos anzeigen</span><span class="chev">›</span></button>
-    <button class="cell ic" onclick="helpSetup('govee')"><span class="badge b-blue">💬</span><span class="grow">Lampen verbinden – im Chat helfen lassen</span><span class="chev">›</span></button></div>
+    <div class="group"><button class="cell ic" onclick="helpSetup('govee')"><span class="badge b-blue">💬</span><span class="grow">Lampen verbinden – im Chat helfen lassen</span><span class="chev">›</span></button></div>
     <p class="foot">Govee-Lampen werden auf dem Server mit <code>./deploy/einrichten.sh govee</code> verknüpft.</p>`; return; }
   lightDevs = st.devices || [];
   const pomo = d.pomodoro;
@@ -2422,7 +2429,6 @@ async function renderLight(){
   ${pomo?`<button class="btn sec small" onclick="act('pomodoro','stop').then(renderLight)">Stopp</button>`:`<button class="btn small" onclick="act('pomodoro','start').then(renderLight)">Start</button>`}</div></div>
   <p class="foot">Alles auch per Chat: „Licht blau“, „Licht auf 30%“, „Gute Nacht“.</p>`;
 }
-window.goTab3 = () => { show("more"); setTimeout(()=>{ const el=$("#tab3-sec"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }, 250); };
 
 /* --- To-dos --- */
 async function renderTodos(){
@@ -4567,10 +4573,6 @@ async function renderMoreInner(){
     ${pushOn ? `<div class="cell ic"><span class="badge b-blue">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An <i data-g="✓"></i></span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-blue">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>
     <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
-  if (!isGuest) h += `<div class="sec" id="tab3-sec">Dritter Tab</div><div class="card">
-    <div class="tip" style="margin-top:0"><i data-g="💡"></i> Dein Licht kannst du trotzdem jederzeit über den Chat steuern, z. B. „Licht an“ oder „Gute Nacht“.</div>
-    <div class="seg" id="seg-tab3">${[["light",'<i data-g="💡"></i> Licht'],["todos",'<i data-g="ok"></i> To-dos']].map(([k,n])=>`<button data-t="${k}" class="${(st.tab3||"light")===k?"on":""}" onclick="setTab3('${k}')">${n}</button>`).join("")}</div></div>
-    <p class="foot">Was in der Leiste unten zwischen Chat und Einrichtung stehen soll.</p>`;
   if (isGuest) h += `<div class="sec">Feedback & Hilfe</div><div class="group">
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">${isPrem()?"Direkt zum Entwickler":"Nachricht ans Entwickler-Team"}<div class="small muted">${isPrem()?"Wünsche & individuelle Einrichtung · Antwort meist in 30 Min.":"Ideen, Fehler oder Fragen – mit Screenshot"}</div></div>${isPrem()?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">Vorrang</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button></div>

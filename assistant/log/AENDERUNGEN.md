@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.59** (`app/web/sw.js`). Tests: 305 grün (`python -m pytest -q`).
+- App-Version: **v1.60** (`app/web/sw.js`). Tests: 305 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.60 Kalender-Feinschliff und Heute aufgeräumt
+- Kalender: Kopf mit Monat, Heute-Knopf, kürzere Wochen, farbige Termine, +N bei vollen Tagen
+- Heute: Licht unter Wecker, Dein Tag und Zeit gespart entfernt, unten nur noch 4 Knöpfe
 
 ### 17.12.2026 – v1.59 Monats-Kalender unter Anstehend
 - Kalender mit echten Terminen und Kalenderfarben, Wischen = Monat wechseln
