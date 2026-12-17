@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.60** (`app/web/sw.js`). Tests: 305 grün (`python -m pytest -q`).
+- App-Version: **v1.61** (`app/web/sw.js`). Tests: 306 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.61 Hauptchat, Suche, Profil aufgeräumt
+- Hauptchat: beim Öffnen dort, beim Schließen sortieren sich eindeutige Themen in ihre Chats
+- Verlauf: Suche über alle Chats (fest unten), Erklärtexte weg
+- Stundenplan: einstellbar, ab wann der nächste Schultag kommt
+- Einrichtung: Wünsche ans Team als Balken mit Erklärung
+- Profil: Dein Konto, Modul erweitern, Persönlich & Darstellung, YPA meldet sich unter Mitteilungen
 
 ### 17.12.2026 – v1.60 Kalender-Feinschliff und Heute aufgeräumt
 - Kalender: Kopf mit Monat, Heute-Knopf, kürzere Wochen, farbige Termine, +N bei vollen Tagen

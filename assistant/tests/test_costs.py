@@ -115,3 +115,15 @@ async def test_school_day_switches_at_20_and_skips_weekend(svc):
     assert d["label"] == "Montag" and d["date"] == "2026-12-21"
     d = await webapp.school_day(svc, datetime(2026, 12, 17, 21, 0, tzinfo=tz), [])
     assert d["label"] == "Morgen"
+    # Einstellung: ab 14 Uhr bzw. gleich nach der letzten Stunde
+    svc.store.set("app_settings", {"school_switch": 14})
+    d = await webapp.school_day(svc, datetime(2026, 12, 17, 14, 0, tzinfo=tz), [])
+    assert d["label"] == "Morgen"
+    svc.store.set("app_settings", {"school_switch": 0})
+    today = [{"label": "Heute", "lessons": [{"start": "08:00", "end": "13:15", "cancelled": False}]}]
+    d = await webapp.school_day(svc, datetime(2026, 12, 17, 13, 0, tzinfo=tz), today)
+    assert d["label"] == "Heute"
+    d = await webapp.school_day(svc, datetime(2026, 12, 17, 13, 15, tzinfo=tz), today)
+    assert d["label"] == "Morgen"
+    svc.store.set("app_settings", {"school_switch": 99})  # ungültig → Standard 20 Uhr
+    assert webapp.school_switch(svc) == 20

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -186,6 +187,27 @@ def sort_key_for(text: str) -> str:
 
 
 TOPICS_EXTRA = {"routinen": "🔁 Routinen"}
+MAIN_KEY, MAIN_TITLE = "haupt", "💬 Hauptchat"  # hier landet man beim Öffnen der App
+
+# Hauptchat aufräumen (beim Schließen der App): eine Frage samt Antworten wandert in einen Themen-Chat,
+# wenn die eigene Nachricht eindeutig zu GENAU einem Thema passt. Alles andere bleibt im Hauptchat.
+_MAIN_SORT: list[tuple[str, tuple[str, ...]]] = [
+    ("lernen", ("vokabel", "karteikart", "abfragen", "abfrage", "lernplan", "klausur", "lernen")),
+    ("boerse", ("aktie", "börse", "dax", "depot", "etf", "bitcoin", "kursalarm")),
+    ("unterwegs", ("bus ", "bahn", "zug ", "verbindung", "abfahrt", "haltestelle")),
+    ("licht", ("licht", "lampe")),
+    ("termine", ("termin", "kalender")),
+    ("todos", ("erinner", "to-do", "todo")),
+    ("bildschirm", ("bildschirmzeit",)),
+]
+
+
+def main_sort_key(text: str) -> str | None:
+    t = (text or "").lower()
+    # Stichwort am Wortanfang; endet es mit Leerzeichen, muss es ein ganzes Wort sein („zug“, nicht „Zugang“)
+    hits = {key for key, words in _MAIN_SORT
+            if any(re.search(r"\b" + re.escape(w.strip()) + (r"\b" if w.endswith(" ") else ""), t) for w in words)}
+    return hits.pop() if len(hits) == 1 else None
 
 
 def topic_for(key: str, title: str | None = None):
@@ -403,6 +425,40 @@ class Store:
             meta[str(cid)] = {"title": title, "topic": key}
             self.set("chat_meta", meta)
         return int(cid)
+
+    def main_chat(self) -> int:
+        return self.topic_chat(MAIN_KEY, MAIN_TITLE)
+
+    def open_main(self) -> int:
+        """Beim Öffnen der App: zurück in den Hauptchat."""
+        cid = self.main_chat()
+        self.set("chat_cur", cid)
+        return cid
+
+    def sort_main(self) -> int:
+        """Hauptchat aufräumen: eindeutige Themen wandern samt Antworten in ihren Themen-Chat (ohne roten Punkt)."""
+        main = self.main_chat()
+        since = int(self.get("main_sorted", 0) or 0)
+        rows = self._exec("SELECT id, role, text FROM messages WHERE chat = ? AND id > ? ORDER BY id", (main, since))
+        if not rows:
+            return 0
+        groups: list[list] = []
+        for r in rows:
+            if r["role"] == "user" and not (r["text"] or "").startswith(("📎", "🖼️")):
+                groups.append([r["text"] or "", []])
+            if groups:
+                groups[-1][1].append(r["id"])
+        n, before = 0, self.unread()
+        for text, ids in groups:
+            key = main_sort_key(text)
+            if not key:
+                continue
+            cid = self.topic_chat(key, TOPICS.get(key) or TOPICS_EXTRA.get(key, key))
+            n += self._exec_count(f"UPDATE messages SET chat = ? WHERE id IN ({','.join('?' * len(ids))})", (cid, *ids))
+            if not before.get(cid):  # eigenes Gespräch -> kein roter Punkt
+                self.mark_read(cid)
+        self.set("main_sorted", rows[-1]["id"])
+        return n
 
     # --- Gelesen / ungelesen ------------------------------------------------
     def _read_map_init(self) -> dict:

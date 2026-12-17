@@ -161,3 +161,36 @@ def test_resort_fixes_old_misfiles():
     chats = {c["title"]: c for c in s.chats()}
     assert chats["💳 Konto & Abo"]["n"] == 1 and chats["💡 Licht"]["n"] == 2
     assert s.sort_old_into_topics() == 0
+
+
+def test_main_chat_sorting_and_search(svc, settings):
+    from app.db import main_sort_key
+    assert main_sort_key("Erinnere mich morgen an Mathe") == "todos"
+    assert main_sort_key("Wann fährt der nächste Bus?") == "unterwegs"
+    assert main_sort_key("Ich habe keinen Zugang") is None           # „zug“ nur als ganzes Wort
+    assert main_sort_key("Termin morgen und erinnere mich") is None   # zwei Themen -> bleibt im Hauptchat
+    owner, _ = _owner(svc, settings)
+    main = owner.post("/app/api/chats/main").json()["id"]
+    lst = owner.get("/app/api/chats").json()
+    assert lst["main"] == main and lst["current"] == main
+    s = svc.store
+    s.add_message("user", "Wie geht es dir?")
+    s.add_message("model", "Gut, danke!")
+    s.add_message("user", "Erinnere mich um 17 Uhr an den Einkauf")
+    s.add_message("model", "⏰ Erinnerung gesetzt: 17:00 Einkauf")
+    s.add_message("user", "Mach das Licht an")
+    s.add_message("model", "Licht ist an 💡")
+    assert owner.post("/app/api/chats/sort").json()["moved"] == 4
+    left = [m["text"] for m in owner.get("/app/api/messages").json()["messages"]]
+    assert left == ["Wie geht es dir?", "Gut, danke!"]
+    chats = {c["title"]: c for c in owner.get("/app/api/chats").json()["chats"]}
+    assert chats["✅ To-dos & Erinnerungen"]["unread"] == 0 and chats["💡 Licht"]["count"] == 2
+    assert owner.post("/app/api/chats/sort").json()["moved"] == 0    # schon aufgeräumt
+    # Suche über alle Chats
+    hits = owner.get("/app/api/search", params={"q": "einkauf"}).json()["hits"]
+    assert [h["chat_title"] for h in hits] == ["✅ To-dos & Erinnerungen"] * 2
+    assert owner.get("/app/api/search", params={"q": "100%"}).json()["hits"] == []
+    assert owner.get("/app/api/search", params={"q": "x"}).json()["hits"] == []
+    # nach einem anderen Chat: beim Öffnen wieder im Hauptchat
+    owner.post("/app/api/chats/switch", json={"id": chats["💡 Licht"]["id"]})
+    assert owner.post("/app/api/chats/main").json()["id"] == main

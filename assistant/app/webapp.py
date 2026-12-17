@@ -248,12 +248,24 @@ def calendar_changed(svc: Services) -> None:
 
 WEEKDAYS_DE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 UPCOMING_DAYS = 7     # Termine: heute + bis zu 6 Tage (wie viele oben stehen, stellt jeder in der App ein)
-SCHOOL_SWITCH_HOUR = 20  # ab 20 Uhr zeigt „Heute“ schon den Stundenplan des nächsten Schultags
+SCHOOL_SWITCH_HOUR = 20  # Standard: ab 20 Uhr zeigt „Heute“ schon den Stundenplan des nächsten Schultags
+SCHOOL_SWITCH_CHOICES = (0, 14, 16, 18, 20)  # 0 = gleich nach der letzten Stunde (einstellbar in der App)
+
+
+def school_switch(svc: Services) -> int:
+    v = (svc.store.get("app_settings") or {}).get("school_switch", SCHOOL_SWITCH_HOUR)
+    return v if v in SCHOOL_SWITCH_CHOICES else SCHOOL_SWITCH_HOUR
 
 
 async def school_day(svc: Services, now: datetime, days: list[dict]) -> dict | None:
-    """Der Schultag, den „Heute“ zeigt: heute (bis 20 Uhr), sonst der nächste Tag mit Unterricht (bis 7 Tage)."""
-    first = 1 if now.hour >= SCHOOL_SWITCH_HOUR else 0
+    """Der Schultag, den „Heute“ zeigt: heute (bis zur eingestellten Uhrzeit bzw. bis zur letzten Stunde),
+    sonst der nächste Tag mit Unterricht (bis 7 Tage)."""
+    sw = school_switch(svc)
+    if sw:
+        first = 1 if now.hour >= sw else 0
+    else:  # gleich nach der letzten Stunde
+        act = [x for x in ((days[0].get("lessons") or []) if days else []) if not x["cancelled"]]
+        first = 1 if not act or now.strftime("%H:%M") >= max(x["end"] for x in act) else 0
     for i in range(first, 8):
         d = now.date() + timedelta(days=i)
         if i < len(days):
@@ -321,6 +333,7 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
             out["events_error"] = True
     if svc.untis.configured:
         out["school"] = await school_day(svc, now, out["days"])
+        out["school_switch"] = school_switch(svc)
     todos = svc.store.open_todos()
     out["homework"] = [{"id": t["id"], "text": t["text"].removeprefix("📝 "), "due": t.get("due")}
                        for t in todos if t.get("kind") == "hausaufgabe"]
@@ -2753,7 +2766,45 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             out.append({"id": c["chat"], "title": title[:70] or "Chat", "last": re.sub(r"\s+", " ", c["last"] or "")[:90],
                         "ts": c["last_ts"], "count": c["n"], "unread": c.get("unread", 0),
                         "auto": bool(c.get("topic"))})
-        return {"current": svc.store.current_chat(), "chats": out}
+        return {"current": svc.store.current_chat(), "main": svc.store.main_chat(), "chats": out}
+
+    @app.post("/app/api/chats/main")
+    async def chats_main(request: Request):
+        """Beim Öffnen der App: in den Hauptchat."""
+        _, svc, _ = ctx(request)
+        return {"id": svc.store.open_main()}
+
+    @app.post("/app/api/chats/sort")
+    async def chats_sort(request: Request):
+        """Beim Schließen der App: Hauptchat in die Themen-Chats aufräumen (ohne KI, nur eindeutige Stichworte)."""
+        _, svc, assistant = ctx(request)
+        if assistant.lock.locked():  # Antwort läuft noch – nächstes Mal
+            return {"moved": 0}
+        return {"moved": svc.store.sort_main()}
+
+    @app.get("/app/api/search")
+    async def chats_search(request: Request, q: str = ""):
+        """Nachrichten in allen Chats durchsuchen (ohne KI, nur Text). Ausgeblendetes bleibt verborgen."""
+        _, svc, _ = ctx(request)
+        q = re.sub(r"\s+", " ", q).strip()[:80]
+        if len(q) < 2:
+            return {"hits": []}
+        hw, hp = hidden_sql(svc)
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        rows = svc.store.query(f"SELECT id, ts, role, text, chat FROM messages WHERE text LIKE ? ESCAPE '\\' AND {hw} "
+                               "ORDER BY id DESC LIMIT 50", (like, *hp))
+        titles: dict[int, str] = {}
+        hits = []
+        for r in rows:
+            t = re.sub(r"[*_]", "", re.sub(r"\s+", " ", r["text"] or ""))
+            i = t.lower().find(q.lower())
+            start = max(0, i - 40) if i >= 0 else 0
+            snip = ("…" if start else "") + t[start:start + 160]
+            if r["chat"] not in titles:
+                titles[r["chat"]] = re.sub(r"\s+", " ", svc.store.chat_title(r["chat"]))[:60]
+            hits.append({"id": r["id"], "chat": r["chat"], "chat_title": titles[r["chat"]], "ts": r["ts"],
+                         "role": r["role"], "snippet": snip})
+        return {"hits": hits}
 
     @app.post("/app/api/chats/new")
     async def chats_new(request: Request):
@@ -5396,6 +5447,8 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
             cur["notify_via"] = data["notify_via"]
         if data.get("tab3") in ("light", "todos") and not svc.guest:
             cur["tab3"] = data["tab3"]
+        if data.get("school_switch") in SCHOOL_SWITCH_CHOICES:
+            cur["school_switch"] = data["school_switch"]
         svc.store.set("app_settings", cur)
         return cur
 
