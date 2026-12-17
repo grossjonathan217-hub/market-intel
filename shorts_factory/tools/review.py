@@ -56,7 +56,11 @@ def review(path):
     if still > .05: flag(6, "video", f"{still:.0%} of half-seconds look frozen")
 
     # ---------- audio: voice vs music/sfx balance, clarity ----------
-    x, sr = sf.read(os.path.join(m.OUT, sid + ".wav"))
+    wav = os.path.join(m.OUT, sid + ".wav")
+    if not os.path.exists(wav):  # the renderer cleans it up: take the audio from the mp4
+        wav = os.path.join(m.OUT, sid + "_review.wav")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp4, "-ac", "1", "-ar", str(m.SR), wav], check=True)
+    x, sr = sf.read(wav)
     x = x.mean(1) if x.ndim > 1 else x
     if sr != m.SR: x = resample_poly(x, m.SR, sr)
     v = tl["voice"][:len(x)]; x = x[:len(v)]

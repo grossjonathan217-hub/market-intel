@@ -177,9 +177,9 @@ def mix(tl, story, path):
     low = _sf(_bt(2, 250, btype="low", fs=SR, output="sos"), bed)
     air = _sf(_bt(2, 5000, btype="high", fs=SR, output="sos"), bed)
     mid = bed - low - air
-    lvl, dk = db(m.get("level_db", -13)), db(m.get("duck_db", -24))
-    music_track = (low * (lvl * (1 - duck) + db(m.get("duck_db", -24) + 5) * duck)
-                   + air * (lvl * (1 - duck) + db(m.get("duck_db", -24) + 2) * duck)
+    lvl, dk = db(m.get("level_db", -13)), db(m.get("duck_db", -26))
+    music_track = (low * (lvl * (1 - duck) + db(m.get("duck_db", -26) + 5) * duck)
+                   + air * (lvl * (1 - duck) + db(m.get("duck_db", -26) + 2) * duck)
                    + mid * (lvl * (1 - duck) + dk * duck))
 
     fx = np.zeros(n, np.float32)
@@ -190,8 +190,10 @@ def mix(tl, story, path):
             continue
         j = min(n, i + len(s))
         talking = duck[i:j].mean() > 0.3
-        g = db(gain) if gain is not None else (db(-19) if talking else db(-11))
-        fx[i:j] += s[: j - i] * g
+        g = db(gain) if gain is not None else (db(-21) if talking else db(-11))
+        if talking:
+            g = min(g, db(-22))  # effects never compete with words
+        fx[i:j] += s[: j - i] * g * (1 - 0.55 * duck[i:j])  # and duck further, sample by sample, under speech
 
     out = v * 1.0 + music_track + fx
     out = np.tanh(out * 1.05) / math.tanh(1.05)

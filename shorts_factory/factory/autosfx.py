@@ -55,7 +55,7 @@ def place(lines, beats, existing, cast_ids=()):
             last = t
         return True
 
-    add("bass_drop", 0.05, -19, force=True)
+    add("bass_drop", 0.05, -23, force=True)
     for ln in lines:
         ws = ln["words"]
         if ln["who"] in cast_ids:

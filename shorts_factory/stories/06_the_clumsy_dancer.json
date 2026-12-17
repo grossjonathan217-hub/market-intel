@@ -72,7 +72,7 @@
      "sfx": [
       {
        "name": "scratch",
-       "at": 0.0
+       "at": -0.6
       }
      ]
     },
@@ -83,7 +83,7 @@
       {
        "name": "boom",
        "after": true,
-       "at": -0.2
+       "at": -0.8
       }
      ]
     }
@@ -214,7 +214,7 @@
     },
     {
      "who": "benny",
-     "text": "Six days left. Six! We are doomed!",
+     "text": "Only six days left, and we are totally doomed!",
      "sfx": [
       {
        "name": "error_buzz",

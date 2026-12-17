@@ -11,3 +11,5 @@ You render videos with the local, token-free pipeline in `shorts_factory`.
    or start it in the background and poll `tail -2 shorts_factory/output/produce.log` every few minutes).
 3. If QC prints FAIL: report the exact line. Do not try to fix code. For "too short", say which story needs more lines.
 4. Reply with only: one line per video (PASS/FAIL, duration, path to .mp4 and _qc.png). Do not paste logs.
+
+After QC, run `python3 tools/review.py <story.json>` for each story and return its score line plus the top 3 IMPROVE items verbatim.

@@ -82,12 +82,39 @@ To give characters their own voices again, set `"voice_mode": "multi"` in a stor
 
 For the older matte look, add `?style=plain` to the page URL.
 
+## Pronunciation tools
+`factory/lexicon.py` turns written text into what a narrator would say, before the voice sees it:
+- 2:59 → "two fifty-nine", 3:00 → "three o'clock", 500K → "five hundred thousand", 50% → "fifty percent", Mrs. → Missus
+- A.M./P.M. (any spelling) are spoken as one fluent word, "ay-em" / "pee-em"
+- exact phonemes for words that must always sound the same (OK, DJ, TV …)
+
+Stories can add their own words with `"lexicon": {"Rosa": "ɹˈOzə"}`, or give a line `"say": "…"` (spoken text, while the captions keep `"text"`).
+
+`tools/pron_check.py story.json [--asr]` lists everything risky:
+- GUESS: the word is not in the dictionary
+- CAPS: an abbreviation that might be spelled out
+- DIGIT: digits left after rewriting
+- CHOPPY: too many stops in a row
+- HEARD: the line was misheard by the offline recognizer
+
+## Review (critic)
+`tools/review.py story.json` checks the finished video and prints a score out of 100, plus an IMPROVE list that says where and what to change. It checks:
+- size, length and loudness, and frozen frames
+- the music/voice balance
+- voice clarity, alone and in the mix (the latter shows which effect or music masks which line)
+- pitch wobbles and dead air
+- pronunciation risks
+- beat lengths and speaking speed, and the hook timing
+- whether the picture shows what is said
+
+The report is also saved as `output/<id>_review.json`. Loop: render → review → fix the top items → render again.
+
 ## Music
 `factory/music.py` builds a game-style track that follows each beat's energy:
 - chords with 7ths and a catchy 2-bar lead melody (rounded-square game tone; a bell when the energy is low)
 - a sidechain pump on the kick, reverb, and the beat
 
-Under the voice only the speech band (300 Hz–4 kHz) ducks, to −24 dB; bass and drums keep going. That way the music stays audible and the voice stays clear. Set it per story with `"music": {"level_db": -13, "duck_db": -24, "bpm": 100, "key": "A", "seed": 11}`.
+Under the voice only the speech band (300 Hz–4 kHz) ducks, to −26 dB; bass and drums keep going. That way the music stays audible and the voice stays clear. Set it per story with `"music": {"level_db": -13, "duck_db": -24, "bpm": 100, "key": "A", "seed": 11}`.
 
 ## Sound design (automatic)
 `factory/sfx.py` has 44 synthesized effects: coin, level_up, tada, boing, bass_drop, airhorn, ka_ching, error_buzz, notify, bubble, slide_up/down, pew, rimshot, drumroll, glitch, zap, rewind, click, suspense, magic, snore, gulp, footsteps, plus the older ones.
