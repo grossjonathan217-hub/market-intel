@@ -467,6 +467,12 @@ details.guide li{margin:7px 0;font-size:16px}
 .warnbox{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--card);color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.18);padding:11px 18px;border-radius:99px;font-size:15px;font-weight:500;z-index:80;max-width:90%;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 #toast.show{opacity:1}
+#autherr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-160%);z-index:200;width:min(calc(100% - 24px),520px);box-sizing:border-box;
+  display:flex;gap:10px;align-items:flex-start;padding:13px 16px;border-radius:18px;color:#fff;font-size:15px;line-height:1.35;cursor:pointer;
+  background:rgba(200,35,45,.88);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  box-shadow:0 10px 30px rgba(150,0,20,.35),inset 0 0 0 .5px rgba(255,255,255,.25);transition:transform .38s cubic-bezier(.2,.9,.25,1.15)}
+#autherr.show{transform:translate(-50%,0)}
+#autherr b{display:block;font-size:13px;opacity:.85;font-weight:600;margin-bottom:1px}
 .feature h3{margin:14px 0 4px}
 pre.status{white-space:pre-wrap;font:15px/1.5 inherit;margin:0}
 /* Anmeldung */
@@ -1308,7 +1314,7 @@ html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135de
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Profil</button>
 </nav>
-<div id="toast"></div>
+<div id="toast"></div><div id="autherr" role="alert" onclick="this.classList.remove('show')"></div>
 
 <script>
 "use strict";
@@ -1358,6 +1364,16 @@ function applyTab3(t){
 }
 let lastId = 0, polling = null, current = "today", setupCache = null, isGuest = false, myFeatures = [], mySeen = [];
 
+/* Fehler bei Anmeldung/Registrierung: rote Meldung kommt von oben (und steht zusätzlich unter dem Formular) */
+const AUTH_SILENT = ["login", "pending", "locked", "birth", "parent"];
+function authErr(msg, title){
+  const el = $("#login-msg"); if (el) el.textContent = msg || "";
+  if (!msg || AUTH_SILENT.includes(msg)) return;
+  if (msg === "offline") msg = "Keine Verbindung zum Server – prüfe dein Internet und versuch es nochmal.";
+  const b = $("#autherr"); b.innerHTML = `<span style="font-size:20px;line-height:1">⚠️</span><div><b>${esc(title || "Das hat nicht geklappt")}</b>${esc(msg)}</div>`;
+  b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
+  clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("show"), 6000);
+}
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -1542,12 +1558,12 @@ function showLogin(){
 $("#btn-code").onclick = async () => {
   $("#btn-code").disabled = true;
   try { await post("/app/api/login/code"); $("#code-area").classList.remove("hidden"); $("#login-msg").textContent = "Code wurde an den Entwickler geschickt."; $("#code").focus(); }
-  catch(e){ $("#login-msg").textContent = e.message; }
+  catch(e){ authErr(e.message, "Anmeldung nicht möglich"); }
   setTimeout(()=>$("#btn-code").disabled=false, 45000);
 };
 $("#btn-login").onclick = async () => {
   try { await post("/app/api/login", {code: $("#code").value}); await freshLogin(); start(); }
-  catch(e){ $("#login-msg").textContent = e.message; }
+  catch(e){ authErr(e.message, "Anmeldung nicht möglich"); }
 };
 $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"").length===6) $("#btn-login").click(); });
 
@@ -1562,10 +1578,10 @@ function showPending(){
       const d = await r.json();
       if (d.status === "aktiv"){ clearInterval(pendingTimer); donPending = false; donCache = null; await freshLogin(); start(); }
       else if (d.status === "abgelehnt"){ clearInterval(pendingTimer); authStep("start");
-        $("#login-msg").textContent = "Deine Anmeldung wurde leider nicht bestätigt. Du kannst dich jederzeit neu anmelden."; fetch("/app/api/logout", {method:"POST"}); }
+        authErr("Dein Konto wurde nicht bestätigt und gelöscht. Du kannst jederzeit ein neues Konto erstellen.", "Anmeldung abgelehnt"); fetch("/app/api/logout", {method:"POST"}); }
     } catch(_){}
   };
-  pendingTimer = setInterval(check, 15000);
+  pendingTimer = setInterval(check, 15000); check();
 }
 async function renderPendDon(){  // Warte-Seite: Unterstützung immer sichtbar (ohne ✕), dazu Unterstützer und Über YPA
   const el = $("#pend-don"); if (!el) return;
@@ -1587,7 +1603,7 @@ window.authStep = (step) => {
 window.pwLogin = async (e) => { e.preventDefault();
   try { const r = await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
-  catch(err){ $("#login-msg").textContent = err.message; } };
+  catch(err){ authErr(err.message, "Anmeldung nicht möglich"); } };
 /* Passwort vergessen: Code per E-Mail, dann neues Passwort */
 window.pwForgot = () => {
   sheet("Passwort vergessen", `<div class="group"><div class="cell"><input class="field2" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse deines Kontos" value="${esc($("#li-email").value||"")}"></div></div>
@@ -1639,14 +1655,14 @@ window.register = async (e) => { e.preventDefault();
   const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
     invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value,
     parent_email: $("#rg-parent-cell").classList.contains("hidden") ? "" : $("#rg-parent").value};
-  if (body.password !== $("#rg-pw2").value){ $("#login-msg").textContent = "Die Passwörter stimmen nicht überein."; $("#rg-pw2").focus(); return; }
-  if (!body.birth){ $("#login-msg").textContent = "Bitte gib dein Geburtsdatum ein."; return; }
-  if (!body.accept){ $("#login-msg").textContent = "Bitte bestätige die Datenschutzerklärung."; return; }
-  if (body.parent_email === "" && !$("#rg-parent-cell").classList.contains("hidden")){ $("#login-msg").textContent = "Bitte gib die E-Mail eines Elternteils ein."; $("#rg-parent").focus(); return; }
+  if (body.password !== $("#rg-pw2").value){ authErr("Die Passwörter stimmen nicht überein.", "Registrierung nicht möglich"); $("#rg-pw2").focus(); return; }
+  if (!body.birth){ authErr("Bitte gib dein Geburtsdatum ein.", "Registrierung nicht möglich"); return; }
+  if (!body.accept){ authErr("Bitte bestätige die Datenschutzerklärung.", "Registrierung nicht möglich"); return; }
+  if (body.parent_email === "" && !$("#rg-parent-cell").classList.contains("hidden")){ authErr("Bitte gib die E-Mail eines Elternteils ein.", "Registrierung nicht möglich"); $("#rg-parent").focus(); return; }
   $("#login-msg").textContent = "";
   try { const r = await withCode((code) => post("/app/api/register", {...body, code})); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
-  catch(err){ $("#login-msg").textContent = err.message; } };
+  catch(err){ if (!err.needCode) authErr(err.message, "Registrierung nicht möglich"); } };
 
 /* --- Heute --- */
 function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); const t=new Date(); t.setHours(12,0,0,0);
@@ -4481,7 +4497,8 @@ function sheet(title, body, onsave, saveLabel="Speichern"){
   const close = () => bg.remove();
   bg.querySelector("[data-x]").onclick = info ? async () => { close(); try { await onsave(bg); } catch(_){} } : close;
   bg.querySelector("form").onsubmit = async (e) => { e.preventDefault();
-    try { await onsave(bg); close(); } catch(err){ bg.querySelector("[data-msg]").textContent = err.message; } };
+    try { await onsave(bg); close(); } catch(err){ bg.querySelector("[data-msg]").textContent = err.message;
+      if ($("#view-login") && $("#view-login").classList.contains("active")) authErr(err.message); } };
   const first = bg.querySelector("input:not([type=hidden]):not(.hidden)"); if (first && !info) setTimeout(()=>first.focus(), 300);
 }
 window.editEmail = () => { const a = window._acc;

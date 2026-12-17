@@ -1397,3 +1397,23 @@ def test_app_sender_noreply_via_smtp_service(svc, settings, monkeypatch):
     # falscher Port wird abgewiesen
     assert owner.post("/app/api/admin/services", json={"key": "absender", "host": "smtp.x.de", "port": "22", "user": "u",
                                                        "password": "p", "from": "noreply@x.de"}).status_code == 400
+
+
+def test_rejected_signup_is_deleted_and_can_register_again(svc, settings):
+    import os
+    owner, _ = _owner(svc, settings)
+    g = TestClient(owner.app, base_url="https://testserver")
+    body = {"name": "Rio", "email": "rio@example.org", "password": PW, "accept": True, "birth": "1990-05-01"}
+    assert g.post("/app/api/register", json=body).json()["pending"]
+    uid = owner.get("/app/api/admin/pending").json()["pending"][0]["id"]
+    folder = svc.tenants.folder_of(uid)
+    svc.tenants.open(folder)
+    assert owner.post("/app/api/admin/approve", json={"id": uid, "ok": False}).json()["approved"] is False
+    assert not os.path.isdir(svc.tenants.path(folder))                              # Tresor gelöscht
+    assert g.get("/app/api/register/status").json()["status"] == "abgelehnt"
+    other = TestClient(owner.app, base_url="https://testserver")
+    r = other.post("/app/api/login/password", json={"email": "rio@example.org", "password": PW})
+    assert r.status_code == 400 and "nicht bestätigt" in r.json()["detail"]          # klare Meldung
+    r = other.post("/app/api/login/password", json={"email": "rio@example.org", "password": "falsch123"})
+    assert r.json()["detail"] == "E-Mail oder Passwort falsch."                     # ohne Passwort nichts verraten
+    assert other.post("/app/api/register", json=body).json()["pending"]           # neues Konto geht

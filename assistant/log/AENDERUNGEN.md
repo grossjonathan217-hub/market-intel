@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.64** (`app/web/sw.js`). Tests: 307 grün (`python -m pytest -q`).
+- App-Version: **v1.65** (`app/web/sw.js`). Tests: 308 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.65 Abgelehnte Konten werden gelöscht, Fehler von oben
+- Ablehnen löscht Konto und Daten, gleiche E-Mail kann neu registrieren
+- Anmeldung mit altem Passwort erklärt die Ablehnung
+- Roter Fehler-Banner oben bei Anmeldung/Registrierung
 
 ### 17.12.2026 – Kauf-Bestätigung per E-Mail mit Abo-Nummer
 - Erwachsene bekommen nach dem PayPal-Kauf eine E-Mail mit Abo-Nummer zum Kündigen

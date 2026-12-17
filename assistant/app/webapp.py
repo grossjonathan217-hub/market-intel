@@ -790,6 +790,7 @@ def admin_overview(root: Services) -> dict:
 PENDING_MAX = 30          # so viele offene Anfragen gleichzeitig (Schutz vor Spam)
 PENDING = "wartet"
 REJECTED_KEY = "app_rejected"
+REJECTED_MAILS_KEY = "app_rejected_mails"  # {Hash der E-Mail: {"at", "pw"}} – 7 Tage: abgelehnt -> klare Meldung beim Anmelden
 # Gesperrte Premium-Konten (nicht bezahlt) dürfen nur noch das hier: Status sehen, abmelden, Zahlung anfragen,
 # eigene Daten herunterladen und das Konto löschen.
 LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/premium/request", "/app/api/account/delete",
@@ -1247,6 +1248,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             root.store.set(key, fails)
             if row and fails["n"] >= 3:
                 notify(row["id"], "⚠️ Mehrere falsche Passwort-Versuche für dein YPA-Konto.")
+            rj = (root.store.get(REJECTED_MAILS_KEY) or {}).get(_h(email)) if not row else None
+            if rj and rj.get("pw") and check_pw(str(data.get("password") or ""), rj["pw"]):
+                raise HTTPException(400, "Dein Konto wurde nicht bestätigt und deshalb gelöscht. Du kannst jederzeit "
+                                         "ein neues Konto erstellen – tippe dazu auf „Konto erstellen“.")
             raise HTTPException(400, "E-Mail oder Passwort falsch.")
         root.store.set(key, None)
         if row["id"] == owner_id(root):  # Admin-Konto: nur mit Telegram-Code (geht nur an den Besitzer)
@@ -1526,7 +1531,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         owner_only(svc)
         data = await request.json()
         uid = int(data.get("id") or 0)
-        rows = root.store.query("SELECT id, name FROM app_users WHERE id = ? AND status = ?", (uid, PENDING))
+        rows = root.store.query("SELECT id, name, email, pw_hash FROM app_users WHERE id = ? AND status = ?", (uid, PENDING))
         if not rows:
             raise HTTPException(404, "Diese Anfrage gibt es nicht mehr.")
         if data.get("ok"):
@@ -1539,7 +1544,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         for r in root.store.query("SELECT token_hash FROM app_sessions WHERE user_id = ?", (uid,)):
             rej[r["token_hash"]] = root.now().isoformat()
         root.store.set(REJECTED_KEY, rej)
+        if rows[0]["email"]:  # Konto wird gelöscht – die E-Mail ist sofort wieder frei für ein neues Konto
+            rm = {k: v for k, v in (root.store.get(REJECTED_MAILS_KEY) or {}).items()
+                  if datetime.fromisoformat(v["at"]) > root.now() - timedelta(days=7)}
+            rm[_h(rows[0]["email"].lower())] = {"at": root.now().isoformat(), "pw": rows[0]["pw_hash"] or ""}
+            root.store.set(REJECTED_MAILS_KEY, rm)
+        folder = tenants_folder(uid)
         forget_user(root, uid)
+        if folder and tenants is not None:  # auch der (leere) Datentresor wird gelöscht
+            try:
+                tenants.delete(folder)
+            except Exception:  # noqa: BLE001
+                log.exception("Tresor des abgelehnten Kontos konnte nicht gelöscht werden")
         return {"ok": True, "approved": False}
 
     def links(code: str = "") -> dict:
