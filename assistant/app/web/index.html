@@ -104,7 +104,7 @@ div.sec{margin:22px 0 6px;padding:0 16px;font-size:13px;color:var(--muted);text-
 button.cell:active{background:var(--card2)}
 .hint-x{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bad);color:#fff;font-weight:800;font-size:15px;flex:none;margin-left:6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 25%,transparent)}nav.tabs button{position:relative}nav.tabs .hint-x{position:absolute;top:2px;left:calc(50% + 6px);width:17px;height:17px;font-size:11px;margin:0;box-shadow:none}
 .bday{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:14px 16px;border-radius:16px;color:#fff;background:linear-gradient(120deg,#ff6a88,#ff9a5a 45%,#ffcf5a);box-shadow:0 8px 24px rgba(255,120,120,.3)}.bday-e{font-size:34px}.bday-c{font-size:26px;animation:twinkle 2.2s ease-in-out infinite}.bday .small{opacity:.92}
-.chat-empty{text-align:center;padding:60px 30px 20px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.chat-empty{text-align:center;padding:calc(env(safe-area-inset-top) + 26vh) 30px 20px;display:flex;flex-direction:column;gap:6px;align-items:center}
 .pro-promo{position:relative;overflow:hidden;margin:14px 0 4px;padding:16px;border-radius:18px;cursor:pointer;background:linear-gradient(150deg,color-mix(in srgb,#14b8a6 26%,var(--card)),var(--card) 70%);border:1px solid color-mix(in srgb,#14b8a6 45%,transparent);box-shadow:0 8px 24px color-mix(in srgb,#14b8a6 18%,transparent)}
 .pro-promo .pp-title{font-size:19px;font-weight:700}.pro-promo .pp-sub{font-size:13px;color:var(--muted)}
 .pro-promo .ribbon,.pro-opt .ribbon{position:absolute;top:14px;right:-34px;transform:rotate(35deg);color:#fff;font-size:11px;font-weight:700;padding:3px 36px}.ribbon.pro-rib{background:linear-gradient(90deg,#14b8a6,#0ea5e9)}.pro-opt{position:relative;overflow:hidden}
@@ -1855,7 +1855,7 @@ async function renderTodayInner(d, td){
     h += hero2(d, td);
     tail += await safePart("monatsbericht", monthBar);
     const D = await donData().catch(() => null);
-    if (D && D.enabled) tail += `<button type="button" class="don2" onclick="donAsk()">🤍 YPA unterstützen</button>`;
+    if (D && D.enabled) tail += `<button type="button" class="don2" onclick="donOpen()">🤍 YPA unterstützen</button>`;
   } else {
   h += await safePart("spenden", donCard);
   h += await safePart("pro", () => proBar()) + await safePart("premium", () => premCard(d, td));
@@ -2920,7 +2920,7 @@ const FEAT = [
 ];
 function renderGuestSetup(s){
   const app = GUIDES.find(x=>x.key==="app");
-  let h = `<p class="foot" style="padding-top:10px;padding-bottom:12px">Schalte hier frei, was dein Assistent für dich tun soll. Alles bleibt in deinem privaten Konto.</p>`;
+  let h = `<div style="height:12px"></div>`;
   const isDone = app.done();
   h += `<details class="guide"><summary><span>${app.title}</span><span class="r">${isDone?`<span class="pill ok"><i data-g="✓"></i> an</span>`:`<span class="pill">offen</span>`}</span></summary><div class="body">${isDone ? app.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol>${app.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`}${app.extra(s)}</div></details>`;
   h += `<div class="sec">Funktionen freischalten</div>`;
@@ -2964,7 +2964,6 @@ function renderGuestSetup(s){
     h += `</div></details>`;
   }
   h += `<div id="mylinks"></div>`;
-  h += `<p class="foot">Hängst du irgendwo? Frag einfach im Chat, z. B. „Wie richte ich den Wecker ein?“. Passwörter aber nie in den Chat schreiben.</p>`;
   return h;
 }
 window.setFeature = async (key, on, btn) => {
@@ -3020,9 +3019,7 @@ async function loadSetup(){
   window._adminSvc = sv;
   let h = `<div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
     const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : k==="absender" ? (x.from ? `${x.name || "YPA"} <${x.from}>` : "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
-    return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>
-    <p class="foot">Zugangsdaten werden vor dem Speichern geprüft und verschlüsselt auf dem Server abgelegt – nie wieder angezeigt.</p>`;
-  h += `<p class="foot" style="padding-top:10px;padding-bottom:12px">Diese Dinge erlaubt Apple nur über Kurzbefehle. Deine persönlichen Links sind <b>geheim</b> – kopieren ja, weiterschicken oder fotografieren nein.</p>`;
+    return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>`;
   for (const g of GUIDES.filter(x => !isGuest || x.always)){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
@@ -3523,10 +3520,23 @@ window.aboutPage = async () => {
     ${D.enabled ? `<div class="dfoot"><button type="button" class="dcta" onclick="$('#donpage').remove();donPage()">💙 Unsere Unterstützer</button></div>` : ""}`;
   document.body.appendChild(pg);
 };
+/* Neues „Heute“: „YPA unterstützen“ antippen klappt an derselben Stelle die Spendenkarte auf (kein neues Fenster) */
+window.donOpen = async (ask) => {
+  const D = await donData(); if (!D || !D.enabled) return toast("Unterstützen ist gerade nicht möglich.");
+  let box = $("#xdon");
+  if (!box){ const b = document.querySelector(".don2"); if (!b) return;
+    b.insertAdjacentHTML("afterend", `<div class="xdon" id="xdon"><div id="xdon-in">${donMain(D)}</div></div>`); b.remove(); box = $("#xdon"); }
+  box.scrollIntoView({behavior: "smooth", block: "center"});
+  if (ask) donAsk();
+};
 window.donFromPage = async () => {
   const pg = $("#donpage"); if (pg) pg.remove();
   if (donPending){ const b = $("#xdon"); if (b) b.scrollIntoView({behavior:"smooth", block:"center"}); donAsk(); return; }
   localStorage.removeItem(DON_HIDE);
+  if (document.body.classList.contains("d2")){
+    if (current !== "today") show("today"); else await loadToday();
+    for (let i = 0; i < 30 && !document.querySelector(".don2, #xdon"); i++) await new Promise(r => setTimeout(r, 100));
+    return donOpen(true); }
   if (current !== "today") show("today"); else await loadToday();
   for (let i = 0; i < 30 && !$("#xdon-in"); i++) await new Promise(r => setTimeout(r, 100));
   scrollTo({top: 0, behavior: "smooth"}); donAsk();
@@ -3900,11 +3910,10 @@ async function accountHtml(a){
     ${a.guest?"":`<div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div>`}</div>${pay}`;
   window._acc = a;
   if (!a.guest) h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
-  h += `<div class="sec">Dein Assistent</div><div class="card" style="padding:0"><div class="stats">
+  h += `<div class="sec">Dein Assistent</div><div class="group"><div class="cell" style="display:block;padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>
-    <div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button></div>`;
-  if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>
-    <p class="foot">Dienste werden auf dem Server eingerichtet. Hilfe dazu gibt's unter Einrichtung.</p>`;
+    <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button></div>`;
+  if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>`;
   else h += ``;
   return h;
 }
@@ -4564,9 +4573,6 @@ async function renderMoreInner(){
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
   let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
   h += acc ? await accountHtml(acc) : "";
-  if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
-    h += `<div class="sec">YPA & du</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
-      <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
   if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
     const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
@@ -4589,22 +4595,22 @@ async function renderMoreInner(){
   if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
     const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
-      <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>
-      <p class="foot">Für den Chat mit deinem Assistenten gibt es ein Tageslimit. Um Mitternacht geht es wieder bei 0 los. To-dos, Erinnerungen und Notizen in der App zählen nicht dazu.</p>`; }
+      <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>`; }
   if (isGuest) api("/app/api/family").then(F => { window._fam = F; }).catch(() => {});
   h += `<div class="sec">Mitteilungen</div><div class="group">
     ${(isGuest?[]:["beide","app","telegram"]).map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
     ${pushOn ? `<div class="cell ic"><span class="badge b-blue">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An <i data-g="✓"></i></span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-blue">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button>
-    ${premRows().groups[1][1]}</div>
-    <p class="foot">Wo sollen Erinnerungen und Nachrichten klingeln?</p>`;
+    ${premRows().groups[1][1]}</div>`;
   if (isGuest) h += `<div class="sec">Feedback & Hilfe</div><div class="group">
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">${isPrem()?"Direkt zum Entwickler":"Nachricht ans Entwickler-Team"}<div class="small muted">${isPrem()?"Wünsche & individuelle Einrichtung · Antwort meist in 30 Min.":"Ideen, Fehler oder Fragen – mit Screenshot"}</div></div>${isPrem()?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">Vorrang</span>`:""}<span class="chev">›</span></button>
-    <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button></div>
-    <p class="foot">Antworten bekommst du auch direkt hier im Chat.</p>`;
+    <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button></div>`;
   if (acc) h += `<div class="sec">Datenschutz & Rechtliches</div><div class="group"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${acc.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button>`;
   if (acc) h += `<button class="cell ic" data-sb="Rechtliches Impressum AGB Widerruf Widerrufsbelehrung Kündigen Verträge" onclick="legalPage()"><span class="badge b-gray">⚖️</span><div class="grow"><b>Rechtliches</b><div class="small muted">Impressum, AGB, Widerruf und Kündigen</div></div><span class="chev">›</span></button></div>`;
+  if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
+    h += `<div class="sec">YPA & Unterstützer</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
+      <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
