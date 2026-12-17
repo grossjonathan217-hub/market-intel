@@ -8,6 +8,8 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
   python dev/design.py heute --klasse d2,d3         Klassen am <body> setzen
   python dev/design.py heute:400                    vorher 400 px scrollen
   python dev/design.py stil ".hero2 .hg" heute      berechnete Stile als Text (statt Bild)
+  python dev/design.py pruef [seiten] [--beide]     Darstellungsfehler finden (Streifen oben, zu breit, abgeschnitten,
+                                                    kleine Tippflächen, unter Leiste versteckt, Kontrast) – mit Lösung
   python dev/design.py "show('more')"               eigenes JS statt Seitenname
 
 Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, leeren, planung, admin
@@ -88,9 +90,11 @@ def main(argv):
             flags.add(a[2:])
         else:
             args.append(a)
-    stil = None
+    stil = None; pruef = False
     if args and args[0] == "stil":
         stil = args[1]; args = args[2:] or ["heute"]
+    elif args and args[0] == "pruef":
+        pruef = True; args = args[1:] or [k for k in PAGES if k != "admin" or opt["wer"] == "owner"]
     if not args:
         sys.exit(__doc__)
     css = open(opt["css"]).read() if opt["css"] else ""
@@ -103,8 +107,8 @@ def main(argv):
         for dark in themes:
             for vname, vcss, vcls in variants:
                 lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
-                out = None if stil else os.path.join(SHOTS, f"_t{len(shots)}.png")
-                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": opt["wer"], "out": out, "stil": stil})
+                out = None if (stil or pruef) else os.path.join(SHOTS, f"_t{len(shots)}.png")
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": opt["wer"], "out": out, "stil": stil, "pruef": pruef})
     pr = server()
     try:
         job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")
@@ -117,7 +121,13 @@ def main(argv):
         sys.exit(r.stderr[-800:])
     res = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
     errs = [f"{x['label']}: {' | '.join(x['errs'])}" for x in res if x["errs"]]
-    if stil:
+    if pruef:
+        n = 0
+        for x in res:
+            for pr_ in x.get("pruef") or []:
+                n += 1; print(f"✗ {x['label']}: {pr_['art']} – {pr_['info']}\n    Lösung: {pr_['loesung']}")
+        print(f"{n} Auffälligkeiten" if n else "✓ keine Auffälligkeiten")
+    elif stil:
         for x in res:
             print(f"== {x['label']}")
             for i, s in enumerate(x["stil"] or []):
