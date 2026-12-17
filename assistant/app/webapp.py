@@ -3738,7 +3738,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 f"Hallo {name},\n\ndein Upgrade auf YPA {pkg} ist aktiv (seit {when}).\n\n"
                 f"Deine Abo-ID: {fid}\n\n"
                 "Bitte bewahre diese E-Mail auf: Zum Kündigen brauchst du die Abo-ID.\n"
-                f"Kündigen: in der App im Profil → {pkg} → „Abo kündigen“"
+                "Kündigen: in der App unter Profil → Rechtliches → „Verträge hier kündigen“"
                 + (f" oder auf {base}/kuendigen" if base else "") + ".\n\n"
                 "Kosten: Vor dem offiziellen Start kostet das Abo nichts, es wird nichts abgebucht. Bevor Bezahlen "
                 "eingeführt wird, fragen wir dich vorher.\n\nViele Grüße\nYPAssistant"))
@@ -3905,7 +3905,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €)\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-                "Kündigen jederzeit zum Monatsende: Profil → Premium → Verträge hier kündigen.\n"
+                "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“.\n"
                 "AGB: /agb · Widerrufsbelehrung: /widerruf"))
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({sub_id})."))
@@ -4105,7 +4105,19 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         folder = adult_guest(uid, svc)
         return await do_buy(uid, svc, folder, await request.json())
 
-    async def do_buy(uid: int, svc: Services, folder: str, data: dict) -> dict:
+    def buy_mail(name: str, pkg: str, number: str, when: str, price: str) -> tuple[str, str]:
+        """Bestätigung mit der Abo-Nummer (= Kündigungs-ID) – geht an Volljährige selbst, bei Minderjährigen an die Eltern."""
+        base = (root.settings.base_url or "").rstrip("/")
+        return (f"Bestätigung: YPA {pkg} ist aktiv – Abo-Nummer {number}", (
+            f"Hallo {name},\n\ndanke! YPA {pkg} ist aktiv.\n\n"
+            f"Abo-Nummer (zum Kündigen): {number}\n{when}, danach monatlich {price} €.\n\n"
+            "Bitte bewahre diese E-Mail auf: Zum Kündigen brauchst du die Abo-Nummer und diese E-Mail-Adresse.\n"
+            "Kündigen jederzeit zum Monatsende: in der App unter Profil → Rechtliches → „Verträge hier kündigen“"
+            + (f" oder auf {base}/kuendigen" if base else "") + ".\n\n"
+            + (f"AGB: {base}/agb · Widerrufsbelehrung: {base}/widerruf\n\n" if base else "")
+            + "Viele Grüße\nYPAssistant"))
+
+    async def do_buy(uid: int, svc: Services, folder: str, data: dict, mail: bool = True) -> dict:
         from .tenants import PRO_PLANS, USAGE_KEY, premium_info, pro_info
         mid = str(data.get("method_id") or "")
         from .tenants import FAMILY_PLANS, family_head
@@ -4160,7 +4172,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 f"An diesem Tag werden {price} € (erster Monat) von {method_label(m)} abgebucht, danach monatlich {price} €.\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), Beginn nach dem Test "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-                "Kündigen jederzeit – auch vor der ersten Abbuchung: Profil → Premium → Verträge hier kündigen."))
+                "Kündigen jederzeit – auch vor der ersten Abbuchung: Profil → Rechtliches → „Verträge hier kündigen“."))
+            if mail:
+                await mail_user(uid, *buy_mail(user_name(uid), "Premium", number,
+                                               f"Erste Abbuchung am {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')} "
+                                               "(Ende des Gratis-Tests)", price.replace(".", ",")))
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Premium bestellt* nach dem Test ({number})."))
             return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": prem["until"]}
@@ -4211,8 +4227,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({price} €, danach monatlich)\n"
             f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
             "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-            "Kündigen jederzeit zum Monatsende: Profil → Verträge hier kündigen (oder /kuendigen).\n"
+            "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“ (oder /kuendigen).\n"
             "AGB: /agb · Widerrufsbelehrung: /widerruf"))
+        if mail:
+            await mail_user(uid, *buy_mail(user_name(uid), name.removeprefix("YPA "), number,
+                                           f"Bezahlt: {amount.replace('.', ',')} € für den ersten Monat, nächste Abbuchung am "
+                                           f"{date.fromisoformat(until).strftime('%d.%m.%Y')}", price.replace(".", ",")))
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send(f"💶 *Neues Abo: {name}* bezahlt ({number}, {amount} €)."))
         asyncio.create_task(push_all(root, f"Neues Abo: {name}.", "Neues Abo", "/app/#admin"))
@@ -5068,7 +5088,8 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
             raise HTTPException(400, "Bitte mit PayPal bezahlen.")
         payer["paypal"] = pm.get("email") or ""
         consent_save(uid, folder, r["plan"], request, payer)
-        res = await do_buy(uid, gsvc, folder, {"method_id": str(data.get("method_id") or ""), "plan": r["plan"]})
+        res = await do_buy(uid, gsvc, folder, {"method_id": str(data.get("method_id") or ""), "plan": r["plan"]},
+                           mail=False)  # Bestätigung geht an die Eltern (ppay_done), nicht ans Kind
         ppay_drop(t)
         pkg = plan_name(folder, r["plan"]).removeprefix("YPA ")
         price = plan_price(r["plan"]).replace(".", ",")

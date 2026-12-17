@@ -121,8 +121,10 @@ def test_parents_pay_with_paypal(svc, settings, monkeypatch, pp):
     sid = api(step="setup", type="paypal").json()["id"]
     mid = api(step="save", setup_token=sid).json()["id"]
     assert api(step="buy", method_id=mid, name="Mia").status_code == 400        # Zustimmungen fehlen
+    n0 = len(sent)
     r = api(step="buy", method_id=mid, name="Mia Mama", parent=True, agb=True, waiver=True)
     assert r.status_code == 200, r.text
+    assert [m["To"] for m in sent[n0:]] == ["mama@example.org"]                 # Bestätigung nur an die Eltern
     assert pp.charges[-1][1] == "10.00"                                          # Pro, von den Eltern bezahlt
     assert t.get("/app/api/me").json()["pro"]["active"]
     assert sent[-1]["To"] == "mama@example.org" and "Abo-Nummer" in sent[-1].get_content()
@@ -156,3 +158,20 @@ def test_parent_address_rules_and_change(svc, settings, monkeypatch):
     r = t.post("/app/api/parent/email", json={"email": "neu@example.org", "code": code})
     assert r.status_code == 200 and t.get("/app/api/pay/config").json()["parent_email"] == "neu@example.org"
     assert any(m["To"] == "neu@example.org" for m in sent)
+
+
+def test_adult_buy_activates_and_mails_cancel_number(svc, settings, monkeypatch, pp):
+    """Mit PayPal: Kauf schaltet sofort frei (kein Admin nötig), die E-Mail enthält die Abo-Nummer zum Kündigen."""
+    from tests.test_payments import _add_method
+    owner, _ = _owner(svc, settings)
+    _setup_shop(owner)
+    owner.post("/app/api/admin/settings", json={"free_upgrades": False})
+    sent = _mail_on(svc, monkeypatch)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "ada@example.org", "Ada", mails=sent)
+    mid = _add_method(g, "paypal").json()["method"]["id"]
+    g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True})
+    r = g.post("/app/api/pay/buy", json={"method_id": mid})
+    assert r.status_code == 200 and r.json()["premium"]["active"]                 # sofort aktiv
+    m = sent[-1]
+    assert m["To"] == "ada@example.org" and r.json()["number"] in m["Subject"]
+    assert r.json()["number"] in m.get_content() and "Verträge hier kündigen" in m.get_content()
