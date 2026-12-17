@@ -326,6 +326,8 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar h1{grid-column:2;grid-row:1;margin:0!important;font-size:19px!important;line-height:1.2!important;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr{grid-column:3;grid-row:1;margin:0;padding:6px;display:grid;place-items:center;color:var(--bad)}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr svg{width:23px;height:23px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr.cart{color:#22a35a}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr.cart svg{width:26px;height:26px}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .h1edit{text-align:center}
 /* Glas-Rand in der Zweitfarbe des Moduls (dezent), innen unverändert */
 body.d2{--mod2:color-mix(in srgb,var(--accent) 60%,#fff)}
@@ -1831,6 +1833,7 @@ window.mailDone = async (uid, btn) => { btn.classList.add("on"); const row = btn
   try { await post("/app/api/mails/done", {uid}); setTimeout(() => { row.style.transition = "opacity .3s"; row.style.opacity = "0"; setTimeout(() => loadToday(), 300); }, 250); }
   catch(e){ btn.classList.remove("on"); toast(e.message); } };
 /* --- Wischen zum Löschen --- */
+const CART_FULL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h2.2l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2l1.6-6.8H6"/><circle cx="9.5" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><rect x="8.2" y="4.2" width="3.6" height="4" rx=".8" fill="currentColor" stroke="none" opacity=".9"/><circle cx="14.6" cy="6" r="2" fill="currentColor" stroke="none" opacity=".75"/><path d="M17.5 2.8l-.9 4.4" stroke-width="2.2"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 const swipe = (inner, delJs) => `<div class="sw"><button class="sw-del" onclick="${delJs}" aria-label="Löschen">${TRASH}</button><div class="sw-front">${inner}</div></div>`;
 let sEl = null, sx = 0, sy = 0, sDx = 0, sMoved = false;
@@ -2498,7 +2501,7 @@ window.openList = async (id) => {
   const close = () => { clearInterval(bg._t); bg.remove(); if (openListPage === bg) openListPage = null; if (current === "todos") renderTodos(); };
   bg.querySelector("[data-x]").onclick = close;
   openListPage = bg; bg._d = d; drawList(bg, d);
-  if (d.kind === "einkauf") bg.querySelector(".bar .bk").insertAdjacentHTML("afterend", `<button type="button" class="bclr" onclick="listClearAll()" aria-label="Ganze Liste löschen">${TRASH}</button>`);
+  if (d.kind === "einkauf") bg.querySelector(".bar .bk").insertAdjacentHTML("afterend", `<button type="button" class="bclr cart" onclick="listClearAll()" aria-label="Alles eingekauft – alle Einträge löschen">${CART_FULL}</button>`);
   bg._t = setInterval(async () => {  // Änderungen der anderen sehen
     if (!document.body.contains(bg)) { clearInterval(bg._t); return; }
     if (bg !== [...document.querySelectorAll(".sheet-bg")].pop()) return;
@@ -2556,8 +2559,8 @@ window.listSwipeDel = async (iid, btn) => { const bg = openListPage; if (!bg) re
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); removeRow(btn); setTimeout(() => reloadList(bg), 300); } catch(e){ toast(e.message); closeSw(btn); } };
 window.listClearAll = async () => { const bg = openListPage, d = curList(); if (!bg || !d) return;
   if (!d.items.length){ toast("Die Liste ist schon leer"); return; }
-  if (!(await glassAsk(`Wirklich die ganze Liste löschen? (${d.items.length} ${d.items.length === 1 ? "Eintrag" : "Einträge"})`, "Löschen"))) return;
-  try { await post(`/app/api/lists/${bg.dataset.list}/items`, {clear_all: true}); toast("Liste geleert ✓"); reloadList(bg); } catch(e){ toast(e.message); } };
+  if (!(await glassAsk(`Sicher, dass du alles hast? Dann werden alle ${d.items.length} ${d.items.length === 1 ? "Eintrag" : "Einträge"} gelöscht.`, "Hab alles", "Abbrechen", false))) return;
+  try { await post(`/app/api/lists/${bg.dataset.list}/items`, {clear_all: true}); toast("Alles eingekauft 🎉"); reloadList(bg); } catch(e){ toast(e.message); } };
 window.listItemDel = async (iid) => { const bg = openListPage; if (!bg) return;
   try { await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, delete: true}); [...document.querySelectorAll(".sheet-bg")].pop().remove(); reloadList(bg); } catch(e){ toast(e.message); } };
 /* Aktionsmenü: kleiner Block unten, Tippen daneben schließt */
@@ -2594,9 +2597,9 @@ window.peopleShare = async () => { const inv = window._peoplePg && window._peopl
   try { if (navigator.share){ await navigator.share({title: d.name, text}); return; } } catch(_){ return; }
   try { await navigator.clipboard.writeText(text); toast("Einladung kopiert ✓"); } catch(_){ prompt("Diesen Text verschicken:", text); } };
 /* Ja/Nein-Frage als Glas-Block */
-function glassAsk(title, yes, no = "Abbrechen"){
+function glassAsk(title, yes, no = "Abbrechen", bad = true){
   return new Promise(res => { let done = false; const fin = (v) => { if (!done){ done = true; res(v); } };
-    actionBlock(title, [{label: yes, bad: true, run: () => fin(true)}, {label: no, run: () => fin(false)}]);
+    actionBlock(title, [{label: yes, bad, run: () => fin(true)}, {label: no, run: () => fin(false)}]);
     const bg = [...document.querySelectorAll(".ablk-bg")].pop();
     bg.addEventListener("click", (e) => { if (!e.target.closest(".ablk")) fin(false); }); });
 }
