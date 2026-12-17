@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.47** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.48** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.48 Neues Design: ruhig, zentriert, Glas
+- Schwebende Glas-Leiste oben (rund, Abstand zum Rand, leicht durchsichtig), Titel zentriert ohne Premium-Schild
+- Heute: Begrüßung + Datum + 3 Kacheln in der Mitte, Spenden-Kasten als kleine Kapsel unten
+- Tab ‚Chat‘ statt ‚YPA‘, Status mit Punkt, graue Abschnitts-Überschriften, Einrichtung als zusammenhängende Gruppen
+- Feinschliff: Glas-Tab-Leiste mit Markierung, weiche Seitenwechsel, Druck-Effekte, einheitliche Schrift
 
 ### 17.12.2026 – Design-Werkzeug
 - dev/design.py: Seiten-Tafeln mit Test-CSS, Vorher/Nachher, hell/dunkel, kleine Vorschau zum Token-Sparen

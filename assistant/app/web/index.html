@@ -291,7 +291,7 @@ body.kb #ctx{bottom:56px}
 .ablk button .ok{color:#7fd0ff}
 @keyframes ablkin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
-/* ===== Design 2 (Entwurf): ruhig, zentriert, eindeutig ===== */
+/* ===== Design 2: ruhig, zentriert, eindeutig ===== */
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 header{padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:8px}
 body.d2 header .top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
 body.d2 header .left{display:contents}
@@ -318,7 +318,7 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u) body.d2 .sheet .bar{to
   background:color-mix(in srgb,var(--card) 24%,transparent)!important;backdrop-filter:blur(14px) saturate(170%)!important;-webkit-backdrop-filter:blur(14px) saturate(170%)!important;
   border:.5px solid color-mix(in srgb,#fff 55%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 30px -14px rgba(10,30,90,.35)}
 :root[data-theme=dark] body.d2 .sheet .bar{border-color:rgba(255,255,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px -12px rgba(0,0,0,.7)}
-/* ===== Design 3 (Entwurf): Feinheiten ===== */
+/* ===== Design 3: Feinheiten ===== */
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 header{border-bottom-color:transparent;transition:border-color .25s,box-shadow .25s}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3.scrolled header{border-bottom-color:color-mix(in srgb,var(--text) 10%,transparent);box-shadow:0 6px 24px -18px rgba(0,0,0,.45)}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 header::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);pointer-events:none}
@@ -1124,7 +1124,7 @@ html:root:not(.x):not(.y) body .pro-opt .badge{background:linear-gradient(135deg
 html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
 </style>
 </head>
-<body>
+<body class="d2 d3 on-today">
 <div id="offbanner" role="status" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/><path d="M3 3l18 18"/></svg><div>Kein Internet<small>Neue Sachen werden gesendet, sobald du wieder online bist.</small></div></div>
 <header><div class="top"><div class="left"><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="img" aria-label="YPA"><svg viewBox="40 40 620 620" class="logo"><defs><linearGradient id="lg-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="lg-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#4c8ef3"/></radialGradient><radialGradient id="lg-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#3f7cff" stop-opacity="0.6"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/></radialGradient><mask id="lg-cres"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs><circle class="halo" cx="500" cy="195" r="170" fill="url(#lg-halo)"/><rect width="700" height="700" fill="url(#lg-ring)" mask="url(#lg-cres)"/><circle cx="348" cy="350" r="76" fill="url(#lg-dot)"/><g class="star"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#8fb0f0"><path class="tw t1" d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path class="tw t2" d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path class="tw t3" d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g><g fill="#6f8fd6"><circle class="tw t4" cx="222" cy="77" r="7"/><circle class="tw t2" cx="88" cy="343" r="7"/><circle class="tw t3" cx="628" cy="343" r="7"/><circle class="tw t1" cx="527" cy="616" r="7"/></g></svg></span></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
@@ -1233,7 +1233,7 @@ html:root:not(.x):not(.y) body .pro-opt .ribbon{background:linear-gradient(135de
 <div id="sbar"><div class="in"><svg viewBox="0 0 24 24" width="17" height="17"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input type="search" id="sb-q" placeholder="Suchen" autocomplete="off" enterkeyhint="search" aria-label="Einstellungen durchsuchen"><button type="button" class="x" aria-label="Suche leeren">✕</button><button type="button" class="mic" aria-label="Per Sprache suchen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>
 <nav class="tabs hidden" id="tabs">
   <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Heute</button>
-  <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>YPA</button>
+  <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>Chat</button>
   <button data-v="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
   <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
@@ -1421,7 +1421,7 @@ function show(v, from){
   document.querySelectorAll(".sheet-bg,.ablk-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
   cameFrom = from || null;
-  current = v;
+  current = v; document.body.classList.toggle("on-today", v === "today");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
