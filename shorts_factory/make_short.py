@@ -74,6 +74,12 @@ def build_timeline(story):
                 c = cast[who]
                 audio = voice.synth(ln["text"], c["voice"], c.get("speed", 1.04))
             t += ln.get("pre", 0.0)
+            nwords = len(ln["text"].split())
+            if (who == "narrator" or single) and who != "crowd" and lines and nwords >= 8 and story.get("breaths", True):
+                t += 0.12  # room for a breath, like a real narrator
+                br = voice.breath(len(lines))
+                j = int((t - 0.03) * SR) - len(br)
+                voice_track[j:j + len(br)] += br
             i = int(t * SR)
             voice_track[i:i + len(audio)] += audio
             if who in cast:
@@ -84,7 +90,11 @@ def build_timeline(story):
                 at = e.get("at", 0.0)
                 when = t + len(audio) / SR + at if e.get("after") else t + at
                 events.append((e["name"], when, e.get("gain")))
-            t += len(audio) / SR + ln.get("pause", pace["line_gap"])
+            gap = ln.get("pause", pace["line_gap"])
+            if "pause" not in ln:  # natural rhythm: a beat longer after a full stop, shorter after a comma
+                tail = ln["text"].rstrip()[-1:]
+                gap *= 1.25 if tail in ".…" and nwords >= 6 else (0.7 if tail in ",;-—" else 1.0)
+            t += len(audio) / SR + gap
         t += min(b.get("tail", pace["beat_gap"]), 1.0) if bi == len(story["beats"]) - 1 else pace["beat_gap"]
         beats.append(dict(b, start=start, end=t, index=bi))
     total = t + 0.4
@@ -160,8 +170,16 @@ def mix(tl, story, path):
     secs = [(b["start"], b["end"], b.get("energy", "mid")) for b in tl["beats"]]
     bed = music.generate(tl["total"], secs, bpm=m.get("bpm", 98), key=m.get("key", "A"), seed=m.get("seed", 1))
     bed = np.pad(bed, (0, max(0, n - len(bed))))[:n]
-    music_gain = db(m.get("level_db", -15)) * (1 - duck) + db(m.get("duck_db", -27)) * duck
-    music_track = bed * music_gain
+    # music stays audible under the voice: only the speech band (300 Hz - 4 kHz) is pushed down hard,
+    # bass and drums keep driving (like a pro "dynamic EQ" duck)
+    from scipy.signal import butter as _bt, sosfilt as _sf
+    low = _sf(_bt(2, 250, btype="low", fs=SR, output="sos"), bed)
+    air = _sf(_bt(2, 5000, btype="high", fs=SR, output="sos"), bed)
+    mid = bed - low - air
+    lvl, dk = db(m.get("level_db", -13)), db(m.get("duck_db", -24))
+    music_track = (low * (lvl * (1 - duck) + db(m.get("duck_db", -24) + 5) * duck)
+                   + air * (lvl * (1 - duck) + db(m.get("duck_db", -24) + 2) * duck)
+                   + mid * (lvl * (1 - duck) + dk * duck))
 
     fx = np.zeros(n, np.float32)
     for name, when, gain in tl["events"]:

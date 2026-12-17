@@ -3,6 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 pip install -q kokoro-onnx soundfile scipy numpy pillow pocketsphinx
+pip install -q --only-binary=:all: spacy num2words && pip install -q --no-deps misaki && pip install -q addict regex || echo "misaki not installed: falling back to espeak pronunciation"
+python3 -c "import spacy; spacy.load(\"en_core_web_sm\")" 2>/dev/null || python3 -m spacy download en_core_web_sm || true
 mkdir -p models
 base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
 [ -f models/kokoro-v1.0.onnx ] || curl -L -o models/kokoro-v1.0.onnx $base/kokoro-v1.0.onnx

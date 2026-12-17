@@ -22,6 +22,26 @@ CACHE = os.path.join(ROOT, "cache", "tts")
 _kokoro = None
 
 
+_g2p = None
+G2P = os.environ.get("SHORTS_G2P", "misaki")  # "misaki" (Kokoro's own pronunciation dictionary) or "espeak"
+
+
+def phonemes(text, british=False):
+    """Kokoro was trained on misaki phonemes (gold+silver dictionary, stress, numbers, A.M.) - much better
+    pronunciation than the espeak fallback inside kokoro-onnx. Returns None if misaki isn't installed."""
+    global _g2p
+    if G2P != "misaki":
+        return None
+    try:
+        if _g2p is None:
+            from misaki import en
+            _g2p = {False: en.G2P(trf=False, british=False, fallback=None), True: en.G2P(trf=False, british=True, fallback=None)}
+        ph = _g2p[british](text)[0]
+        return ph if ph and "❓" not in ph else None
+    except Exception:
+        return None
+
+
 def _engine():
     global _kokoro
     if _kokoro is None:
@@ -143,19 +163,23 @@ def _polish(x):
 def synth(text, voice, speed=1.04, lang="en-us", raw=False):
     os.makedirs(CACHE, exist_ok=True)
     text = speakable(text)
-    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 6, raw]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([text, voice, speed, lang, 6, raw, G2P]).encode()).hexdigest()[:16]
     path = os.path.join(CACHE, key + ".wav")
     if os.path.exists(path):
         x, _ = sf.read(path, dtype="float32")
         return x
+    eng = _engine()
     if "+" in voice or "*" in voice:  # blend: "am_michael*0.6+am_fenrir*0.4"
-        eng = _engine()
         parts = [(p.split("*")[0], float(p.split("*")[1]) if "*" in p else 1.0) for p in voice.split("+")]
         tot = sum(w for _, w in parts)
         style = sum(eng.get_voice_style(n) * (w / tot) for n, w in parts)
-        y, sr = eng.create(text, voice=style, speed=speed, lang=lang)
     else:
-        y, sr = _engine().create(text, voice=voice, speed=speed, lang=lang)
+        style = voice
+    ph = phonemes(text, british=voice.startswith("b")) if lang.startswith("en") else None
+    if ph:
+        y, sr = eng.create(ph, voice=style, speed=speed, lang=lang, is_phonemes=True)
+    else:
+        y, sr = eng.create(text, voice=style, speed=speed, lang=lang)
     y = resample_poly(y.astype(np.float64), 147, 80) if sr == 24000 else y  # 24k -> 44.1k
     y = (y / (np.max(np.abs(y)) or 1) * .89 if raw else _polish(_tighten(_trim(y)))).astype(np.float32)
     sf.write(path, y, SR)
@@ -236,3 +260,19 @@ def word_timings(text, audio, offset):
         out.append((w, offset + t, offset + t + d))
         t += d
     return out
+
+
+def breath(seed=0, dur=0.26):
+    """A soft, natural in-breath (filtered noise with a slow swell), the tiny sound real narrators make
+    before a longer sentence. Very quiet: it should be felt, not heard."""
+    r = np.random.default_rng(100 + seed)
+    n = int(SR * dur * (0.85 + 0.3 * r.random()))
+    x = r.standard_normal(n)
+    x = sosfilt(butter(2, [350, 2600], btype="band", fs=SR, output="sos"), x)
+    f = 900 + 500 * r.random()
+    x = x + 0.6 * sosfilt(butter(2, [f * .8, f * 1.25], btype="band", fs=SR, output="sos"), x)
+    u = np.linspace(0, 1, n)
+    env = np.sin(np.pi * u ** 0.7) ** 1.6
+    x = x * env
+    return (x / (np.max(np.abs(x)) or 1) * 0.05).astype(np.float32)
+

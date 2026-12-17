@@ -58,6 +58,8 @@ badge, sweater), `prop` (emoji), `caption` (caption colour), or `kind: "emoji"` 
 
 ## Voice
 Narrator presets (`"narrator": "warm"` in a story): warm (default), classic, deep, smooth, british. `tools/narrator_pick.py` renders them all back to back into `output/audition/narrators.wav`, so you can pick by ear. On 20 story lines, warm was clearer than the old classic voice (word error 0.105 vs 0.128) with 38 % fewer pitch glitches. The chain now adds more warmth, a silky top end, a stronger de-esser, soft analog saturation and a faint short plate.
+**Pronunciation:** text is turned into phonemes with misaki, the pronunciation dictionary Kokoro was trained on, instead of espeak. On 30 story lines the recognizer misheard 16 % fewer words (0.204 vs 0.243). Set `SHORTS_G2P=espeak` to compare.
+**Human feel:** a soft synthesized in-breath before longer sentences (`voice.breath`, turn off with `"breaths": false`), plus natural rhythm: a slightly longer pause after a full stop and a shorter one after a comma.
 One adult male narrator reads the whole story, including the characters' quoted lines. The characters still
 lip-sync their own lines. The default is a Kokoro blend, `am_michael*0.7+am_onyx*0.3`: deep (~106 Hz),
 calm but not monotone. It goes through a broadcast chain: pauses shortened to at most 0.24 s, added warmth,
@@ -79,6 +81,13 @@ To give characters their own voices again, set `"voice_mode": "multi"` in a stor
 - rounded game font (Fredoka, OFL licensed, `scene3d/fonts/`).
 
 For the older matte look, add `?style=plain` to the page URL.
+
+## Music
+`factory/music.py` builds a game-style track that follows each beat's energy:
+- chords with 7ths and a catchy 2-bar lead melody (rounded-square game tone; a bell when the energy is low)
+- a sidechain pump on the kick, reverb, and the beat
+
+Under the voice only the speech band (300 Hz–4 kHz) ducks, to −24 dB; bass and drums keep going. That way the music stays audible and the voice stays clear. Set it per story with `"music": {"level_db": -13, "duck_db": -24, "bpm": 100, "key": "A", "seed": 11}`.
 
 ## Sound design (automatic)
 `factory/sfx.py` has 44 synthesized effects: coin, level_up, tada, boing, bass_drop, airhorn, ka_ching, error_buzz, notify, bubble, slide_up/down, pew, rimshot, drumroll, glitch, zap, rewind, click, suspense, magic, snore, gulp, footsteps, plus the older ones.
