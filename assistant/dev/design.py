@@ -10,7 +10,7 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
   python dev/design.py stil ".hero2 .hg" heute      berechnete Stile als Text (statt Bild)
   python dev/design.py "show('more')"               eigenes JS statt Seitenname
 
-Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, planung, admin
+Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, leeren, planung, admin
 Ausgabe: <name>.png (groß, für den Nutzer) und <name>_klein.png (halbe Größe, spart Token beim Ansehen).
 Weitere Schalter: --name NAME, --wer owner|guest, --lassen (Server läuft weiter), --nur-klein
 """
@@ -28,10 +28,11 @@ PAGES = {
     "liste": "show('todos'); await wait(600); openList(1); await wait(700);",
     "personen": "show('todos'); await wait(600); openList(1); await wait(700); listPeople(); await wait(700);",
     "bearbeiten": "show('todos'); await wait(600); openList(1); await wait(700); listSettings(); await wait(500);",
+    "leeren": "show('todos'); await wait(600); openList(1); await wait(700); listClearAll(); await wait(500);",
     "planung": RESET + "show('today'); await wait(900); todayPage('planung'); await wait(700);",
 }
 TITLES = {"heute": "Heute", "chat": "Chat", "listen": "Listen", "einrichtung": "Einrichtung", "profil": "Profil",
-          "admin": "Admin", "liste": "Liste", "personen": "Teilen & Personen", "bearbeiten": "Bearbeiten", "planung": "Termine & To-dos"}
+          "admin": "Admin", "liste": "Liste", "personen": "Teilen & Personen", "bearbeiten": "Bearbeiten", "planung": "Anstehend", "leeren": "Liste leeren"}
 
 
 def port_open():
