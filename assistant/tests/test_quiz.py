@@ -55,3 +55,32 @@ def test_app_open_payer_now_free_user_after_three_minutes(svc, settings):
         svc.now = real
     assert owner.get("/app/api/admin").json()["sources"][0]["n"] == 1
     assert mem == "" or "männlich" in mem
+
+
+def test_recent_signups_listed_with_score(svc, settings):
+    owner, _ = _owner(svc, settings)
+    owner.post("/app/api/admin/app_open", json={"on": True})
+    _reg(owner, "d@example.org", PAYER)
+    r = owner.get("/app/api/admin/pending").json()
+    assert [u["email"] for u in r["recent"]] == ["d@example.org"] and r["recent"][0]["score"] >= 50
+
+
+def test_admin_can_pause_user_and_usage_is_listed(svc, settings):
+    from app import aicost
+    from tests.test_tenants import _guest
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], email="p@example.org")
+    u = next(x for x in owner.get("/app/api/admin").json()["users"] if x["email"] == "p@example.org")
+    assert u["use"] == {"calls": 0, "eur": 0.0} and u["paused"] is False
+    folder = svc.tenants.folder_of(u["id"])
+    aicost.record(svc.store, svc.now().strftime("%Y-%m"), "free", f"/data/tenants/{folder}", "gemini-flash",
+                  {"promptTokenCount": 1000, "candidatesTokenCount": 500})
+    assert g.post("/app/api/admin/pause", json={"id": u["id"], "on": True}).status_code == 403
+    assert owner.post("/app/api/admin/pause", json={"id": u["id"], "on": True}).json()["paused"]
+    r = g.get("/app/api/todos")
+    assert r.status_code == 403 and "pausiert" in r.json()["detail"]
+    assert g.get("/app/api/me").json()["paused"] is True
+    u = next(x for x in owner.get("/app/api/admin").json()["users"] if x["email"] == "p@example.org")
+    assert u["paused"] and u["use"]["calls"] == 1
+    owner.post("/app/api/admin/pause", json={"id": u["id"], "on": False})
+    assert g.get("/app/api/me").json()["paused"] is False

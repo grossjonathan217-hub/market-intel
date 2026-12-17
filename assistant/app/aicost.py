@@ -6,6 +6,7 @@ kostenlosen Gemini-Schlüssel zahlst du tatsächlich nichts – dann zeigt die A
 from __future__ import annotations
 
 import hashlib
+import os
 
 # (Eingabe, Ausgabe) in USD pro 1 Mio. Tokens – die erste passende Teilzeichenkette gewinnt
 PRICES = [("gpt-5-mini", 0.25, 2.00), ("tts", 0.50, 10.0), ("image", 0.30, 30.0), ("flash-lite", 0.10, 0.40), ("pro", 2.00, 12.00),
@@ -43,7 +44,16 @@ def record(store, month: str, tier: str, user: str, model: str, usage: dict | No
     uid = hashlib.sha256(user.encode()).hexdigest()[:10]
     if uid not in row["users"]:
         row["users"].append(uid)
+    per = data.setdefault("_per", {}).setdefault(os.path.basename(user.rstrip("/")) or user, {"calls": 0, "usd": 0.0})
+    per["calls"] += 1
+    per["usd"] = round(per["usd"] + usd, 6)
     store.set(KEY + month, data)
+
+
+def per_user(store, month: str) -> dict:
+    """Verbrauch je Konto-Ordner in diesem Monat: {Ordner: {"calls", "eur"}} (nur Zahlen, keine Inhalte)."""
+    return {k: {"calls": v["calls"], "eur": round(v["usd"] * USD_EUR, 2)}
+            for k, v in ((store.get(KEY + month) or {}).get("_per") or {}).items()}
 
 
 def report(store, month: str) -> list[dict]:

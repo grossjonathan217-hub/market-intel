@@ -744,6 +744,9 @@ def forget_user(root: Services, uid: int) -> None:
     try:
         from . import quiz
         quiz.forget(root.store, uid)
+        paused = root.store.get(PAUSED_KEY) or {}
+        if paused.pop(str(uid), None):
+            root.store.set(PAUSED_KEY, paused)
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -781,12 +784,18 @@ BROADCAST_PREFIX = "📢 *Mitteilung vom Admin*\n\n"
 
 def admin_overview(root: Services) -> dict:
     """Nur Verwaltungsdaten (Name, E-Mail, Datum, wie erstellt, zuletzt aktiv) – nie Inhalte aus den Tresoren."""
-    rows = root.store.query("SELECT id, name, email, created, via FROM app_users WHERE folder IS NOT NULL "
+    from . import aicost
+    rows = root.store.query("SELECT id, name, email, created, via, folder FROM app_users WHERE folder IS NOT NULL "
                             "AND status IS NULL AND test IS NULL ORDER BY created DESC")
+    use = aicost.per_user(root.store, root.now().strftime("%Y-%m"))
+    paused = root.store.get(PAUSED_KEY) or {}
     seen = {r["user_id"]: r for r in root.store.query(
         "SELECT user_id, MAX(last_seen) AS last_seen, COUNT(*) AS devices FROM app_sessions GROUP BY user_id")}
     users = [{**r, "via": r["via"] or "Einladungscode", "last_seen": (seen.get(r["id"]) or {}).get("last_seen"),
-              "devices": (seen.get(r["id"]) or {}).get("devices", 0)} for r in rows]
+              "devices": (seen.get(r["id"]) or {}).get("devices", 0),
+              "use": use.get(r["folder"], {"calls": 0, "eur": 0.0}), "paused": str(r["id"]) in paused} for r in rows]
+    for u in users:
+        u.pop("folder", None)
     week = (root.now() - timedelta(days=7)).isoformat()
     return {"count": len(users), "active_week": sum(1 for u in users if (u["last_seen"] or "") >= week),
             "users": users, "invites": open_invites(root), "pending": pending_users(root)}
@@ -794,6 +803,10 @@ def admin_overview(root: Services) -> dict:
 
 PENDING_MAX = 30          # so viele offene Anfragen gleichzeitig (Schutz vor Spam)
 PENDING = "wartet"
+PAUSED_KEY = "paused_users"  # {uid: Zeitpunkt} – vom Admin pausierte Konten (kommen nicht in die App)
+PAUSED_MSG = "⏸️ Dein Konto ist gerade pausiert. Bei Fragen melde dich beim Admin."
+PAUSE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/account/delete", "/app/api/account/export",
+                 "/app/api/account/export.zip"}
 REJECTED_KEY = "app_rejected"
 REJECTED_MAILS_KEY = "app_rejected_mails"  # {Hash der E-Mail: {"at", "pw"}} – 7 Tage: abgelehnt -> klare Meldung beim Anmelden
 # Gesperrte Premium-Konten (nicht bezahlt) dürfen nur noch das hier: Status sehen, abmelden, Zahlung anfragen,
@@ -940,7 +953,19 @@ def pending_users(root: Services) -> list[dict]:
     from . import quiz
     rows = root.store.query("SELECT id, name, email, created FROM app_users WHERE status = ? ORDER BY created",
                             (PENDING,))
-    is_open = quiz.is_open(root.store)
+    return quiz_info(root, rows, quiz.is_open(root.store))
+
+
+def recent_users(root: Services, days: int = 14) -> list[dict]:
+    """Neu angemeldete, schon freigeschaltete Konten (neueste zuerst) – mit Umfrage-Infos."""
+    since = (root.now() - timedelta(days=days)).isoformat()
+    rows = root.store.query("SELECT id, name, email, created FROM app_users WHERE status IS NULL AND created >= ? AND COALESCE(email, '') != '' "
+                            "ORDER BY created DESC LIMIT 50", (since,))
+    return quiz_info(root, rows, False)
+
+
+def quiz_info(root: Services, rows: list[dict], is_open: bool) -> list[dict]:
+    from . import quiz
     for r in rows:  # Kauf-Wert + Empfehlung aus der Kennenlern-Umfrage
         q = quiz.get(root.store, r["id"])
         r["score"] = q["score"] if q else None
@@ -1092,6 +1117,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 raise HTTPException(423, "YPA ist jetzt ab 16 – dein Konto ruht bis zu deinem 16. Geburtstag.")
             if st["needs_parent"]:
                 raise HTTPException(423, "Dein Konto wartet auf die Zustimmung deiner Eltern.")
+        if svc.guest and request.url.path not in PAUSE_ALLOWED and str(uid) in (root.store.get(PAUSED_KEY) or {}):
+            raise HTTPException(403, PAUSED_MSG)
         from .tenants import LOCK_MSG, premium_locked
         if request.url.path not in LOCK_ALLOWED and premium_locked(root, svc):
             raise HTTPException(402, LOCK_MSG)
@@ -1580,7 +1607,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         owner_only(svc)
         auto_approve()
         from . import quiz
-        return {"pending": pending_users(root), "app_open": quiz.is_open(root.store)}
+        return {"pending": pending_users(root), "recent": recent_users(root), "app_open": quiz.is_open(root.store)}
 
     @app.post("/app/api/admin/app_open")
     async def admin_app_open(request: Request):
@@ -2050,6 +2077,23 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                     tpl[k] = v
             root.store.set("shortcut_templates", tpl)
         return {"ok": True}
+
+    @app.post("/app/api/admin/pause")
+    async def admin_pause(request: Request):
+        """Konto pausieren (kommt nicht mehr in die App, Daten bleiben) oder wieder freigeben."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        data = await request.json()
+        uid = int(data.get("id") or 0)
+        if not root.store.query("SELECT id FROM app_users WHERE id = ? AND folder IS NOT NULL", (uid,)):
+            raise HTTPException(404, "Konto nicht gefunden.")
+        paused = root.store.get(PAUSED_KEY) or {}
+        if data.get("on"):
+            paused[str(uid)] = root.now().isoformat()
+        else:
+            paused.pop(str(uid), None)
+        root.store.set(PAUSED_KEY, paused)
+        return {"ok": True, "paused": str(uid) in paused}
 
     @app.post("/app/api/admin/remove")
     async def admin_remove(request: Request):
@@ -2784,6 +2828,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "age": age_status(root, uid) if svc.guest else None,
                 "pay_hint": svc.guest and pay_hint(folder_of_svc(svc)),
                 "locked": svc.guest and premium_locked(root, svc),
+                "paused": bool(svc.guest and str(uid) in (root.store.get(PAUSED_KEY) or {})),
                 "family_ended": bool(svc.guest and svc.store.get("family_was") and premium_locked(root, svc)),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": msg_usage(svc),

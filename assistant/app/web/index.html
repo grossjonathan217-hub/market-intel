@@ -1261,6 +1261,8 @@ html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4) body.tier-premium
 #onb .x button{background:none;border:0;color:rgba(255,255,255,.75);font:inherit;padding:6px 0}#onb .x span{opacity:.7}
 #onb .big{text-align:center;font-size:72px;margin-top:5vh;filter:drop-shadow(0 10px 30px rgba(90,166,255,.5))}
 body:has(#view-login.active) header{visibility:hidden}
+.ufilt{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none;justify-content:flex-start}.ufilt::-webkit-scrollbar{display:none}.ufilt button{flex:none;border:0;border-radius:16px;padding:7px 13px;font:inherit;font-size:14px;font-weight:600;background:var(--card,rgba(127,127,127,.12));color:inherit;box-shadow:0 0 0 1px var(--line,rgba(127,127,127,.2)) inset}.ufilt button.on{background:#1f6fff;color:#fff;box-shadow:none}
+.tgl{flex:none;width:51px;height:31px;border-radius:16px;background:rgba(120,120,128,.32);position:relative;transition:background .2s}.tgl::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}.tgl.on{background:#34c759}.tgl.on::after{transform:translateX(20px)}
 #onb h1{font-size:27px;line-height:1.2;text-align:center;margin:14px 0 0}#onb .sub{color:rgba(255,255,255,.78)!important;text-align:center;margin-top:8px;font-size:15px}
 #onb .pills{margin-top:auto;padding-top:26px;display:flex;flex-direction:column;gap:10px}
 #onb .pills button,#onb .ghost{display:block;width:100%;text-align:center;padding:15px;border-radius:30px;font:inherit;font-size:17px;font-weight:600;color:#fff;
@@ -1484,6 +1486,7 @@ async function api(path, opts={}){
   let data = null; try { data = await r.json(); } catch(_) {}
   if (r.status === 403 && data && /Freigabe/.test(data.detail || "")){ showPending(); throw new Error("pending"); }
   if (r.status === 402){ showLocked(); throw new Error("locked"); }
+  if (r.status === 403 && data && /pausiert/.test(data.detail || "")){ showPaused(); throw new Error("paused"); }
   if (r.status === 428){ showBirth(); throw new Error("birth"); }
   if (r.status === 412){ const e = new Error((data && data.detail) || "Code nötig"); e.needCode = true; throw e; }
   if (r.status === 423){ showParentWait(); throw new Error("parent"); }
@@ -3415,6 +3418,11 @@ const FEATURES = [
  ["🤖","gray","Automatisierung & Gedächtnis",["Tägliche Berichte zu festen Uhrzeiten","Merkt sich, was du ihm über dich erzählst","Längere Recherchen im Hintergrund","Siri: „Hey Siri, Assistent“"]],
 ];
 /* Alter: einmal Geburtsdatum (ältere Konten), unter 16 Zustimmung der Eltern */
+window.showPaused = () => { const bg = ageScreen(`<div style="margin-top:30px;font-size:64px">⏸️</div>
+    <h2 style="margin:14px 0 6px">Dein Konto ist pausiert</h2><p class="muted" style="margin:0 0 16px">Der Admin hat dein Konto gerade pausiert. Deine Daten bleiben sicher gespeichert. Sobald es wieder freigegeben ist, geht es hier automatisch weiter.</p>`); if (!bg) return;
+  const t = setInterval(async () => { try { const m = await (await fetch("/app/api/me", {credentials:"same-origin"})).json();
+    if (!document.body.contains(bg)){ clearInterval(t); return; }
+    if (m && !m.paused){ clearInterval(t); bg.remove(); start(); } } catch(_){} }, 20000); };
 function ageScreen(html){ if (document.querySelector(".age-bg")) return null; $("#tabs").classList.add("hidden");
   const bg = document.createElement("div"); bg.className = "usage-bg age-bg"; bg.innerHTML = `<div class="usage" style="text-align:center">${html}
     <div style="margin-top:14px"><button type="button" class="linkbtn" data-out>Abmelden</button></div></div>`;
@@ -4261,10 +4269,11 @@ async function renderAdmin(){
     <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
       <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('pro')"><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></button><button onclick="admList('premium')"><b>${(a.tiers||{}).premium||0}</b><span>Premium</span></button></div></div>`;
   admCache = {t: Date.now(), a};
-  h += viewBar();
   const pend = a.pending || [];
-  if (pend.length) h += pendBar(pend.length);
+  h += viewBar();
   h += updateSection(upd);
+  h += `<div class="sec">Nutzer</div>` + pendBar(pend.length, a.app_open).replace('style="margin-top:12px"', 'style="margin-bottom:10px"')
+    + `<div class="group"><button class="cell ic" onclick="usersPage()"><span class="badge b-green">👥</span><div class="grow"><b>Aktive Nutzer</b><div class="small muted">${a.active_week} aktiv in 7 Tagen · Verbrauch, Abo, Pausieren</div></div><span class="pill" style="background:var(--accent);color:#fff">${a.count}</span><span class="chev">›</span></button></div>`;
   const preq = a.premium_requests || [];
   if (preq.length) h += `<div class="group" style="margin-top:12px">${preq.map(u=>`<button class="cell ic" onclick="adminUser(${u.id})"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium-Anfrage</b><div class="small muted">${esc(u.name)} · nach der Zahlung freischalten (${PREMIUM_PRICE})</div></div><span class="chev">›</span></button>`).join("")}</div>`;
   if (pay) h += `<div class="sec">Bezahlung & KI</div><div class="group">
@@ -4287,7 +4296,6 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 2 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   const src = a.sources || [];
-  h += `<div class="sec">Start</div><div class="group"><button class="cell ic" onclick="adminAppOpen()"><span class="badge b-green">🚀</span><div class="grow">App offen<div class="small muted">${a.app_open ? "An – Kauf-Wert ab 30 sofort, alle anderen nach 3 Minuten freigeschaltet" : "Aus – du nimmst Anmeldungen selbst an (mit Kauf-Wert)"}</div></div><span class="val">${a.app_open ? "An" : "Aus"}</span><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Woher kommen die Leute?</div>` + (src.length ? `<div class="group">${src.map(x=>`<div class="cell ic"><div class="grow">${esc(x.label)}<div style="height:6px;border-radius:3px;background:var(--line,rgba(127,127,127,.2));margin-top:6px;overflow:hidden"><div style="height:100%;width:${x.pct}%;background:var(--accent)"></div></div></div><span class="val">${x.n} · ${x.pct} %</span></div>`).join("")}</div>` : `<div class="card muted" style="text-align:center">Noch keine Antworten aus der Kennenlern-Umfrage.</div>`);
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Einladen & Links</div><div class="group">
@@ -4304,14 +4312,15 @@ async function renderAdmin(){
   el.innerHTML = h;
 }
 /* Neue Anmeldungen: ein Balken, darin die Liste – jede einzeln annehmen oder ablehnen (nur Admin) */
-const pendBar = (n) => `<div class="group" style="margin-top:12px"><button class="cell ic pend-bar" onclick="pendingList()"><span class="badge b-blue spark">🙋</span><div class="grow"><b>Neue Anmeldungen</b><div class="small muted">Tippen, um sie anzunehmen oder abzulehnen</div></div><span class="pill" style="background:var(--accent);color:#fff">${n}</span><span class="chev">›</span></button></div>`;
+const pendBar = (n, open) => `<div class="group" style="margin-top:12px"><button class="cell ic pend-bar" onclick="pendingList()"><span class="badge b-blue spark">🙋</span><div class="grow"><b>Neue Anmeldungen</b><div class="small muted">${n ? "Tippen, um sie anzunehmen oder abzulehnen" : "Neue Nutzer und Kauf-Wert ansehen"}${open === undefined ? "" : ` · App ${open ? "offen 🟢" : "zu"}`}</div></div>${n ? `<span class="pill" style="background:var(--accent);color:#fff">${n}</span>` : ""}<span class="chev">›</span></button></div>`;
+const scorePill = (u) => u.score == null ? "" : `<span title="Kauf-Wert" style="flex:none;min-width:34px;height:26px;padding:0 8px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:${u.score>=50?"#34c759":u.score>=30?"#ff9500":"#ff3b30"};color:#fff">${u.score}</span>`;
 const pendQuiz = (u) => {
   const bits = [u.plan, u.payer, u.source].filter(Boolean).map(esc);
   let auto = "";
   if (u.auto_at) { const m = Math.ceil((new Date(u.auto_at) - Date.now()) / 60000); auto = `<div class="small" style="color:var(--accent)">Automatisch: ${m <= 0 ? "gleich" : `in ${m} Min.`}</div>`; }
   return (bits.length ? `<div class="small muted">${bits.join(" · ")}</div>` : "") + auto;
 };
-const pendRows = (list) => list.length ? `<div class="group">${list.map(u=>`<div class="cell" style="display:block" data-pend="${u.id}"><div class="row" style="gap:12px;align-items:center"><span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(u.name))}</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email||"")} · ${esc(dateDE(u.created))}</div>${pendQuiz(u)}</div>${u.score==null?"":`<span title="Kauf-Wert" style="flex:none;min-width:34px;height:26px;padding:0 8px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:${u.score>=50?"#34c759":u.score>=30?"#ff9500":"#ff3b30"};color:#fff">${u.score}</span>`}</div>
+const pendRows = (list) => list.length ? `<div class="group">${list.map(u=>`<div class="cell" style="display:block" data-pend="${u.id}"><div class="row" style="gap:12px;align-items:center"><span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(u.name))}</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email||"")} · ${esc(dateDE(u.created))}</div>${pendQuiz(u)}</div>${scorePill(u)}</div>
     <div class="row" style="gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" class="btn small sec" style="margin:0" onclick="adminApprove(${u.id},false,this)">Ablehnen</button><button type="button" class="btn small" style="margin:0" onclick="adminApprove(${u.id},true,this)">Annehmen</button></div></div>`).join("")}</div>`
   : `<div class="card muted" style="text-align:center"><i data-g="ok"></i> Keine offenen Anmeldungen.</div>`;
 const refreshAfterPending = () => { if (current === "today") loadToday(true); else if (current === "admin") renderAdmin(); else if (current === "more") renderMore(); };
@@ -4510,17 +4519,59 @@ window.adminPro = async (id, action, btn) => {
     const bg = btn.closest(".sheet-bg"); if (bg) bg.remove(); admCache = null; renderAdmin(); }
   catch(e){ toast(e.message); btn.disabled = false; }
 };
+const TIER_N = {free: "Kostenlos", pro: "Pro", premium: "Premium"};
+const UF = [["use","🔥 Verbrauch"],["all","Alle"],["premium","Premium"],["pro","Pro"],["free","Kostenlos"],["idle","💤 Inaktiv"],["paused","⏸️ Pausiert"]];
+let uFilter = "use";
+function usersList(){
+  const a = window._adm || {users: []}; let list = [...a.users];
+  const seen = (u) => u.last_seen || "";
+  if (uFilter === "use") list.sort((x, y) => (y.use||{}).calls - (x.use||{}).calls || seen(y).localeCompare(seen(x)));
+  else if (uFilter === "idle"){ const wk = new Date(Date.now() - 7 * 864e5).toISOString(); list = list.filter(u => seen(u) < wk).sort((x, y) => seen(x).localeCompare(seen(y))); }
+  else if (uFilter === "paused") list = list.filter(u => u.paused);
+  else if (uFilter !== "all") list = list.filter(u => admTier(u) === uFilter);
+  return list;
+}
+function usersRows(){
+  const list = usersList();
+  return list.length ? list.map(u => `<button type="button" class="cell ic" data-q="${esc(((u.name||"")+" "+(u.email||"")).toLowerCase())}" onclick="adminUser(${u.id})"><span class="avatar" style="width:36px;height:36px;font-size:13px${u.paused ? ";opacity:.45" : ""}">${esc(initials(u.name))}</span><div class="grow" style="min-width:0">${esc(u.name)} <span class="pill tier-${admTier(u)}"${admTier(u) === "premium" ? ' style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff"' : ""}>${TIER_N[admTier(u)]}</span>${u.paused ? ` <span class="pill" style="background:#ff9500;color:#fff">Pausiert</span>` : ""}<div class="small muted">${(u.use||{}).calls||0} KI-Anfragen · ${euro((u.use||{}).eur||0)} im Monat</div></div><span class="val small">${u.last_seen ? esc(ago2(u.last_seen).replace(" aktiv","")) : "nie"}</span><span class="chev">›</span></button>`).join("")
+    : `<div class="cell muted">Keine Nutzer in diesem Filter.</div>`;
+}
+window.usersFilter = (k, btn) => { uFilter = k; btn.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+  const g = $("#ulist"); if (g) g.innerHTML = usersRows() + `<div class="cell muted" data-none hidden>Keine Treffer.</div>`; };
+window.usersPage = () => {
+  sheet("Aktive Nutzer", `<div class="ufilt">${UF.map(([k, n]) => `<button type="button" class="${k === uFilter ? "on" : ""}" onclick="usersFilter('${k}',this)">${n}</button>`).join("")}</div>
+    <div class="group" id="ulist" data-ulist>${usersRows()}<div class="cell muted" data-none hidden>Keine Treffer.</div></div>
+    <p class="foot">Verbrauch = KI-Anfragen und geschätzte KI-Kosten in diesem Monat. Inaktiv = länger als 7 Tage nicht in der App. Antippen zum Pausieren.</p>
+    <div class="hsearch in-sheet"><input type="search" placeholder="Suchen" enterkeyhint="search" autocomplete="off" aria-label="Nutzer durchsuchen" oninput="admFind(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></div>`, async () => {}, "Fertig");
+};
+window.adminPause = async (id, btn) => {
+  const u = ((window._adm||{}).users||[]).find(x => x.id === id); if (!u) return;
+  const on = !u.paused;
+  if (on && !confirm(`${u.name} pausieren? Die Person kommt nicht mehr in die App, bis du sie wieder freigibst. Daten bleiben erhalten.`)) return;
+  try { const r = await post("/app/api/admin/pause", {id, on}); u.paused = r.paused; toast(r.paused ? "Pausiert ⏸️" : "Wieder freigegeben ✓"); }
+  catch(e){ toast(e.message); return; }
+  btn.querySelector(".tgl").classList.toggle("on", u.paused);
+  btn.querySelector(".small").textContent = u.paused ? "Kommt gerade nicht in die App" : "Kann die App normal nutzen";
+  const g = $("#ulist"); if (g) g.innerHTML = usersRows() + `<div class="cell muted" data-none hidden>Keine Treffer.</div>`;
+};
 window.adminAppOpen = async () => {
-  const on = !(window._adm||{}).app_open;
+  const on = !(window._pendOpen ?? (window._adm||{}).app_open);
   if (!confirm(on ? "App öffnen? Anmeldungen mit Kauf-Wert ab 30 werden sofort angenommen, alle anderen nach 3 Minuten." : "App wieder schließen? Dann nimmst du Anmeldungen wieder selbst an.")) return;
   try { const r = await post("/app/api/admin/app_open", {on}); toast(on ? (r.approved ? `App offen ✓ · ${r.approved} angenommen` : "App offen ✓") : "App geschlossen"); }
   catch(e){ toast(e.message); return; }
-  admCache = null; renderAdmin();
+  if (window._adm) window._adm.app_open = on;
+  admCache = null; const bg = $("#pend-list") && $("#pend-list").closest(".sheet-bg");
+  if (bg){ bg.remove(); pendingList(); }
+  refreshAfterPending();
 };
 window.pendingList = async () => {
   let r; try { r = await api("/app/api/admin/pending"); } catch(e){ toast(e.message); return; }
-  sheet("Neue Anmeldungen", `<div id="pend-list">${pendRows(r.pending||[])}</div>
-    ${r.app_open ? `<p class="foot" style="color:var(--accent)">🚀 App offen: Kauf-Wert ab 30 sofort, darunter nach 3 Minuten.</p>` : ""}<p class="foot">Zahl = Kauf-Wert aus der Umfrage (grün ab 50, orange ab 30, rot = will eher nur kostenlos).<br>Angenommen: Die Person kann die App sofort nutzen.<br>Abgelehnt: Die Person kommt nicht in die App. Sie ist aber nicht gesperrt und kann sich jederzeit neu anmelden.</p>`,
+  window._pendOpen = !!r.app_open;
+  const rec = r.recent || [];
+  sheet("Neue Anmeldungen", `<div class="group"><button type="button" class="cell ic" onclick="adminAppOpen()"><span class="badge b-green">🚀</span><div class="grow"><b>App offen</b><div class="small muted">${r.app_open ? "Kauf-Wert ab 30 sofort, darunter nach 3 Minuten" : "Aus – du nimmst Anmeldungen selbst an"}</div></div><span class="tgl${r.app_open ? " on" : ""}"></span></button></div>
+    <div class="sec">Warten auf Freigabe (${(r.pending||[]).length})</div><div id="pend-list">${pendRows(r.pending||[])}</div>
+    <div class="sec">Neu dabei · letzte 14 Tage (${rec.length})</div>${rec.length ? `<div class="group">${rec.map(u=>`<button type="button" class="cell" style="display:block;text-align:left" onclick="adminUser(${u.id})"><div class="row" style="gap:12px;align-items:center"><span class="avatar" style="width:38px;height:38px;font-size:14px">${esc(initials(u.name))}</span><div class="grow" style="min-width:0">${esc(u.name)}<div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email||"")} · ${esc(dateDE(u.created))}</div>${pendQuiz(u)}</div>${scorePill(u)}</div></button>`).join("")}</div>` : `<div class="card muted" style="text-align:center">Noch niemand in den letzten 14 Tagen.</div>`}
+    <p class="foot">Zahl = Kauf-Wert aus der Umfrage (grün ab 50, orange ab 30, rot = will eher nur kostenlos).<br>Angenommen: Die Person kann die App sofort nutzen.<br>Abgelehnt: Die Person kommt nicht in die App. Sie ist aber nicht gesperrt und kann sich jederzeit neu anmelden.</p>`,
     async () => { refreshAfterPending(); }, "Fertig");
 };
 window.adminApprove = async (id, ok, btn) => {
@@ -4545,8 +4596,11 @@ window.adminRefund = async (id) => { let r; try { r = await api(`/app/api/admin/
       if (!confirm(`${amt} € an den Kunden zurückzahlen und Premium sofort beenden?`)) throw new Error("Abgebrochen.");
       await post("/app/api/admin/refund", {id, amount: amt}); toast("Erstattet ✓"); renderAdmin(); }, "Erstatten");
 };
-window.adminUser = (id) => { const u = (window._adm.users||[]).find(x=>x.id===id); if (!u) return;
-  sheet(esc(u.name), `<div class="group">
+window.adminUser = (id) => { const u = ((window._adm||{}).users||[]).find(x=>x.id===id); if (!u) return;
+  sheet(esc(u.name), `<div class="group"><button type="button" class="cell ic" onclick="adminPause(${u.id},this)"><span class="badge b-orange">⏸️</span><div class="grow"><b>Pausieren</b><div class="small muted">${u.paused ? "Kommt gerade nicht in die App" : "Kann die App normal nutzen"}</div></div><span class="tgl${u.paused ? " on" : ""}"></span></button></div>
+    <div class="group">
+    <div class="cell"><span class="grow">Abo</span><span class="val small">${TIER_N[admTier(u)]}</span></div>
+    <div class="cell"><span class="grow">Verbrauch (Monat)</span><span class="val small">${(u.use||{}).calls||0} KI-Anfragen · ${euro((u.use||{}).eur||0)}</span></div>
     <div class="cell"><span class="grow">E-Mail</span><span class="val small">${esc(u.email||"–")}</span></div>
     <div class="cell"><span class="grow">Erstellt am</span><span class="val small">${esc(dateDE(u.created,{day:"numeric",month:"long",year:"numeric"}))}</span></div>
     <div class="cell"><span class="grow">Erstellt über</span><span class="val small">${esc(u.via)}</span></div>
@@ -5080,6 +5134,7 @@ async function start(){
     if (isGuest && A.needs_parent){ showParentWait(); return; }
     if (isGuest && !myUsage){ showUsage(); return; }
     if (me.locked){ showLocked(me); return; }
+    if (me.paused){ showPaused(); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread(); loadPremF();

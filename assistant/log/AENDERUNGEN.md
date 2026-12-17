@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.71** (`app/web/sw.js`). Tests: 311 grün (`python -m pytest -q`).
+- App-Version: **v1.72** (`app/web/sw.js`). Tests: 313 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.72 Nutzer-Bereich, App offen oben, Pausieren
+- Bereich Nutzer unter Updates: Neue Anmeldungen (immer antippbar, App-offen-Schalter oben, neue Nutzer mit Kauf-Wert) und Aktive Nutzer
+- Aktive Nutzer: Filter Verbrauch, Abo, Inaktiv, Pausiert; KI-Verbrauch pro Nutzer und Monat
+- Nutzer pausieren: kommt nicht in die App, Daten bleiben
 
 ### 17.12.2026 – v1.71 Kennenlern-Umfrage, Tarif-Empfehlung, App offen
 - 9 Fragen vor der Registrierung (blaues Sterndesign), dann Konto erstellen
