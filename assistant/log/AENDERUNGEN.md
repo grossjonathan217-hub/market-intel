@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.45** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
+- App-Version: **v1.46** (`app/web/sw.js`). Tests: 296 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 17.12.2026 – v1.46 Heute: Termine, To-dos & Listen in einem Balken
+- Ein Balken statt zwei, zeigt nächsten Termin und offene/überfällige To-dos
+- Seite mit Umschalter Termine | To-dos | Listen
+- Listen-Tab zeigt die ganze Listen-Übersicht (neue Liste, Code beitreten), Zahlen aktualisieren sich
+- Beispiel-Listen im Test-Server
 
 ### 17.12.2026 – v1.45 Heute mit Balken
 - „Auf einen Blick“: je Thema ein Balken (Termine, Stundenplan, Hausaufgaben, To-dos, E-Mails, Premium: Dein Tag, Abos & Fristen, Ziele), Antippen öffnet die Detailseite (`todayPage`).

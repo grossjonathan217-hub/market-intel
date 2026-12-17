@@ -1329,7 +1329,7 @@ function show(v, from){
   if (v==="today") loadToday();
   if (v==="chat") { loadMessages(true); startPolling(); } else stopPolling();
   if (v==="light") renderLight();
-  if (v==="todos") { if (prevView !== "todos") window._listsTodos = false; renderTodos(); }
+  if (v==="todos") { if (prevView !== "todos") window._listsTodos = !!window._goMyTodos; window._goMyTodos = false; renderTodos(); }
   if (v==="setup") loadSetup();
   sbOn(v);
   if (v==="more") renderMore();
@@ -1504,10 +1504,14 @@ window.planTab = (btn, i) => { const pg = btn.closest("[data-body]");
   pg.querySelectorAll("[data-tab]").forEach(t => t.hidden = +t.dataset.tab !== i); };
 async function planLists(){
   const el = [...document.querySelectorAll("[data-lists]")].pop(); if (!el) return;
-  let d; try { d = await api("/app/api/lists"); } catch(e){ el.innerHTML = `<div class="cell muted">${esc(e.message)}</div>`; return; }
-  const back = "[...document.querySelectorAll('.sheet-bg')].pop().remove();";
-  el.innerHTML = (d.lists || []).map(L => `<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${L.open} offen${L.shared ? "" : " · nur du"}</div></div><span class="chev">›</span></button>`).join("")
-    + `<button class="cell ic" onclick="${back}show('todos','today')"><span class="badge b-blue">☰</span><span class="grow" style="color:var(--accent)">Alle To-dos und Listen</span><span class="chev">›</span></button>`;
+  let d; try { d = await refreshListsMode(); } catch(_){} if (!d){ el.innerHTML = `<div class="group"><div class="cell muted">Listen gerade nicht erreichbar</div></div>`; return; }
+  el.innerHTML = listsHtml(d).replace('onclick="openMyTodos()"', `onclick="window._goMyTodos=true;show('todos','today')"`);
+  // Kommt man aus einer Liste zurück, Zahlen neu laden
+  const pg = el.closest(".sheet-bg");
+  if (pg && !pg._obs){ pg._obs = new MutationObserver(() => {
+      if (!pg.isConnected) return pg._obs.disconnect();
+      if ([...document.querySelectorAll(".sheet-bg")].pop() === pg) planLists(); });
+    pg._obs.observe(document.body, {childList: true}); }
 }
 /* Detailseite zu einem Balken auf „Heute“ */
 window.todayPage = (kind) => {
@@ -1530,15 +1534,9 @@ window.todayPage = (kind) => {
     const termine = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
       : `<div class="group"><div class="cell muted">Keine Termine in den nächsten Tagen 🎉</div></div>`;
     const todos = `<div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
-    const listen = `<div class="group" data-lists><div class="cell muted">Lade …</div></div>`;
-    if (window._planVar === "B"){
-      b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos","Listen"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
-        <div data-tab="0">${termine}</div><div data-tab="1" hidden>${todos}</div><div data-tab="2" hidden>${listen}</div>`;
-    } else {
-      b = `<div class="sec" style="font-size:15px">📅 Termine</div>${termine.replace(/<div class="sec">/g, '<div class="sec" style="margin-top:6px">')}
-        <div class="sec" style="font-size:15px;margin-top:22px">✓ To-dos heute</div>${todos}
-        <div class="sec" style="font-size:15px;margin-top:22px">☰ Listen</div>${listen}`;
-    }
+    const listen = `<div data-lists><div class="group"><div class="cell muted">Lade …</div></div></div>`;
+    b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos","Listen"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
+      <div data-tab="0">${termine}</div><div data-tab="1" hidden>${todos}</div><div data-tab="2" hidden>${listen}</div>`;
     setTimeout(() => planLists(), 0); }
   else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
     b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
@@ -2309,8 +2307,12 @@ const pendingListCode = (() => { const c = (location.hash.match(/^#liste=([A-Z0-
 async function renderLists(){
   const el = $("#todos"); const d = await refreshListsMode(); if (!d) return;
   $("#title").textContent = "Listen";
+  el.innerHTML = backBtn() + listsHtml(d);
+}
+/* Übersicht aller Listen – genutzt im Listen-Tab und auf „Heute“ */
+function listsHtml(d){
   const T = d.todos || {open:0, overdue:0};
-  let h = backBtn() + `<div class="sec">Meine Listen</div><div class="group">
+  let h = `<div class="sec">Meine Listen</div><div class="group">
     <button class="cell ic" onclick="openMyTodos()"><span class="badge b-blue">✅</span><div class="grow">Meine To-dos<div class="small muted">${T.open} offen${T.overdue ? ` · ${T.overdue} überfällig` : ""}</div></div><span class="chev">›</span></button>`;
   for (const L of d.lists){
     const tot = L.open + L.done, pct = tot ? Math.round(L.done / tot * 100) : 0;
@@ -2322,7 +2324,7 @@ async function renderLists(){
                     : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">Neue Liste</span><span class="pill">Premium</span></button>`;
   h += `<button class="cell ic" onclick="joinList()"><span class="badge b-teal">🔑</span><span class="grow" style="color:var(--accent)">Mit Code beitreten</span></button></div>
     <p class="foot">Antippen öffnet die ganze Liste. Die bunten Kreise zeigen, mit wem eine Liste geteilt ist. Mitmachen kann jeder YPA-Nutzer – auch kostenlos.</p>`;
-  el.innerHTML = h;
+  return h;
 }
 window.openMyTodos = () => { window._listsTodos = true; renderTodos(); };
 window.backToLists = () => { window._listsTodos = false; renderTodos(); };
