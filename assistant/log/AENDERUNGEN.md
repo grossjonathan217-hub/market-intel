@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.75** (`app/web/sw.js`). Tests: 315 grün (`python -m pytest -q`).
+- App-Version: **v1.76** (`app/web/sw.js`). Tests: 315 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.76 Schneller Start, flüssiger Kalender
+- App startet sofort aus dem letzten Stand (Profil-Daten, Heute, App-Hülle aus dem Speicher), Neues lädt im Hintergrund
+- Einrichtung und Profil werden nach dem Start vorgeladen, Abfragen laufen gleichzeitig statt nacheinander
+- Kalender: Monat folgt beim Wischen dem Finger, weiches Einrasten, Nachbarmonate vorbereitet
 
 ### 18.12.2026 – v1.75 App-Design anpassen, Modul erweitern mit ganzen Ansichten
 - Persönlich & Darstellung: App-Design anpassen mit 12 Farben (YPA-Design empfohlen), wirkt auf Knöpfe, Symbole, Überschriften, Hintergrund und Chat-Blasen

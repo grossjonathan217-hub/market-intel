@@ -1,5 +1,5 @@
 // Service Worker: App-Hülle offline bereithalten + Push-Benachrichtigungen anzeigen
-const CACHE = "ypa-v1.75";
+const CACHE = "ypa-v1.76";
 const SHELL = ["/app/", "/app/manifest.webmanifest", "/app/ypa-192.png", "/app/ypa-180.png"];
 
 self.addEventListener("install", (e) => {
@@ -45,8 +45,17 @@ self.addEventListener("fetch", (e) => {
     if (r.ok && cacheIt) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
     return r;
   });
-  // Die App selbst: zuerst das Netz (dank ETag meist nur ein kurzes „unverändert“), damit Updates sofort
-  // ankommen – nach 3 Sekunden ohne Antwort oder offline die gespeicherte Version
+  // App öffnen: sofort die gespeicherte Hülle (kein Warten aufs Netz), im Hintergrund die neueste holen.
+  // Neue Versionen kommen trotzdem gleich an: jede Version hat einen neuen Service Worker, der die Hülle frisch
+  // speichert und die App neu lädt (controllerchange).
+  if (url.pathname === "/app/" && e.request.mode === "navigate") {
+    e.respondWith(caches.match(key).then((hit) => {
+      if (hit) { e.waitUntil(network.catch(() => {})); return hit; }
+      return network.catch(() => new Response("Offline", { status: 503 }));
+    }));
+    return;
+  }
+  // Sonst (z. B. Update-Prüfung): zuerst das Netz, nach 3 Sekunden ohne Antwort die gespeicherte Version
   if (url.pathname === "/app/") {
     e.respondWith(new Promise((resolve) => {
       let done = false;

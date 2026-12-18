@@ -384,7 +384,9 @@ html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .s
 .calm-h button[data-h][hidden]{display:none}
 .calm-wd{display:grid;grid-template-columns:repeat(7,1fr);padding:0 8px 4px;font-size:11px;font-weight:600;color:var(--muted);text-align:center;letter-spacing:.3px}
 .calm-wd span:nth-child(n+6){opacity:.6}
-.calm-vp{overflow:hidden;position:relative}
+.calm-vp{overflow:hidden;position:relative;transition:height .3s cubic-bezier(.22,.9,.3,1)}
+.calm-tr{display:flex;width:300%;transform:translateX(-33.3333%);will-change:transform;align-items:flex-start}
+.calm-tr>.calm-g{width:33.3333%;flex:none;box-sizing:border-box;transition:none}
 .calm-g{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:60px;padding:0 8px 10px;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
 .calm-g.out-l{transform:translateX(-35%);opacity:0}.calm-g.out-r{transform:translateX(35%);opacity:0}
 .calm-g.in-l{transform:translateX(35%);opacity:0;transition:none}.calm-g.in-r{transform:translateX(-35%);opacity:0;transition:none}
@@ -1672,7 +1674,7 @@ window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e
   toast("Neuer Chat ✓"); const i = $("#input"); if (i) i.focus(); };
 
 function showLogin(){
-  stopPolling();
+  stopPolling(); try { localStorage.removeItem("ypa-me"); Object.keys(localStorage).filter(k => k.startsWith("ypa-q:")).forEach(k => localStorage.removeItem(k)); } catch(_){} for (const k in QC) delete QC[k]; earlyView = null;
   document.body.classList.remove("tier-pro", "tier-premium", "tier-admin");
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
@@ -1886,15 +1888,27 @@ function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); cons
 const cell = (badge, color, main, val="", sub="") => `<div class="cell ic"><span class="badge b-${color}">${badge}</span><div class="grow">${main}${sub?`<div class="small muted">${sub}</div>`:""}</div>${val?`<span class="val">${val}</span>`:""}</div>`;
 /* „Heute“: sofort den letzten Stand zeigen, dann (parallel) frisch laden – schnell und ohne Mehrlast */
 const TODAY_KEY = "ypa-today";
+// Kleine Abfragen für „Heute“: beim schnellen Zeichnen den letzten Stand nehmen, sonst frisch (gleichzeitige Anfragen werden geteilt)
+const QC = {}; let quickMode = false;
+function qget(url){
+  let c = QC[url]; if (!c){ try { c = JSON.parse(localStorage.getItem("ypa-q:" + url) || "null"); } catch(_){} if (c) QC[url] = c; }
+  if (quickMode && c && "v" in c) return Promise.resolve(c.v);
+  if (c && c.p && Date.now() - c.pt < 3000) return c.p;
+  const p = api(url).then(v => { QC[url] = {v, t: Date.now()}; try { localStorage.setItem("ypa-q:" + url, JSON.stringify(QC[url])); } catch(_){} return v; },
+    e => { if (c && "v" in c) return c.v; throw e; });
+  QC[url] = Object.assign({}, c || {}, {p, pt: Date.now()}); return p;
+}
+const TODAY_Q = () => isGuest ? ["/app/api/monthly?bar=1"] : ["/app/api/admin/pending", "/app/api/monthly?bar=1"];
 async function loadToday(fresh){
   const el = $("#today");
   let cached = null; try { cached = JSON.parse(localStorage.getItem(TODAY_KEY) || "null"); } catch(_){}
   if (!el.innerHTML){
-    if (cached && cached.d) await renderToday(cached.d, cached.td);
+    if (cached && cached.d){ quickMode = true; try { await renderToday(cached.d, cached.td); } finally { quickMode = false; } }
     else el.innerHTML = '<div class="group"><div class="cell muted">Lade …</div></div>';
   }
   let d, td;
   try {
+    TODAY_Q().forEach(u => qget(u).catch(() => {}));  // gleichzeitig mitladen
     [d, td] = await Promise.all([api("/app/api/today" + (fresh ? "?fresh=1" : "")), api("/app/api/todos").catch(() => ({today:[]}))]);
   } catch(e){
     if (e.message !== "login" && !cached) el.innerHTML = `<div class="group"><div class="cell"><i data-g="⚠️"></i> ${esc(e.message)}</div></div>`;
@@ -1907,7 +1921,7 @@ async function loadToday(fresh){
 /* Admin-Überblick auf „Heute“: Konten nach kostenlos / Pro / Premium, Fehler und Server-Stand (höchstens jede Minute neu geladen) */
 let admCache = null;
 async function adminCard(){
-  if (!admCache || Date.now() - admCache.t > 60000){ try { admCache = {t: Date.now(), a: await api("/app/api/admin")}; } catch(_){ if (!admCache) return ""; } }
+  if (!admCache || Date.now() - admCache.t > 60000){ try { admCache = {t: Date.now(), a: await qget("/app/api/admin")}; } catch(_){ if (!admCache) return ""; } }
   const a = admCache.a, T = a.tiers || {free: 0, pro: 0, premium: 0}, E = a.errors_week || 0;
   const v = (appVersion || "").replace(/^ypa-/, "");
   return `<button class="xadm" onclick="show('admin','today')"><div class="xh"><span class="xt">Admin-Überblick</span><span class="xok${E ? " warn" : ""}"><i></i>${E ? `${E} Fehler (7 Tage)` : "Server läuft"}${v ? ` · ${esc(v)}` : ""}</span></div>
@@ -1967,35 +1981,53 @@ async function calEvents(y, m, host){
     return r.events || []; }
   catch(e){ if (host) host.querySelector("[data-cf]").textContent = e.message || "Kalender gerade nicht erreichbar."; return []; }
 }
+const calCache = {};  // Monat -> Promise mit Terminen (schnelles Wischen: Nachbarmonate sind schon geladen)
 function calMonth(host){
   const now = new Date(); let y = now.getFullYear(), m = now.getMonth(), busy = false;
   host.innerHTML = `<div class="calm"><div class="calm-h"><b data-t></b><button type="button" data-h hidden>Heute</button><button type="button" data-p aria-label="Voriger Monat">‹</button><button type="button" data-n aria-label="Nächster Monat">›</button></div>
-    <div class="calm-wd">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<span>${w}</span>`).join("")}</div><div class="calm-vp"><div class="calm-g"></div></div></div><p class="foot" data-cf></p>`;
-  const g = host.querySelector(".calm-g"), t = host.querySelector("[data-t]"), today = isoD(now);
-  const draw = async () => { t.innerHTML = `${MONTHS[m]} <span>${y}</span>`; host.querySelector("[data-h]").hidden = y === now.getFullYear() && m === now.getMonth();
-    const ev = await calEvents(y, m, host), by = {}; ev.forEach(e => (by[e.date] = by[e.date] || []).push(e));
-    const first = new Date(y, m, 1), start = new Date(y, m, 1 - ((first.getDay() + 6) % 7));
-    const weeks = Math.ceil(((first.getDay() + 6) % 7 + new Date(y, m + 1, 0).getDate()) / 7);
+    <div class="calm-wd">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<span>${w}</span>`).join("")}</div><div class="calm-vp"><div class="calm-tr"><div class="calm-g"></div><div class="calm-g"></div><div class="calm-g"></div></div></div></div><p class="foot" data-cf></p>`;
+  const vp = host.querySelector(".calm-vp"), tr = host.querySelector(".calm-tr"), P = [...tr.children], t = host.querySelector("[data-t]"), today = isoD(now), got = {};
+  const ym = (yy, mm) => { const d = new Date(yy, mm, 1); return [d.getFullYear(), d.getMonth()]; };
+  const load = (yy, mm, cur) => { const k = `${yy}-${mm}`;
+    const c = calCache[k];
+    if (!c || Date.now() - c.t > 120000) calCache[k] = {t: Date.now(), p: calEvents(yy, mm, cur ? host : null).then(ev => { const by = {}; ev.forEach(e => (by[e.date] = by[e.date] || []).push(e)); return by; })};
+    return calCache[k].p.then(by => (got[k] = by)); };
+  const grid = (yy, mm, by) => { const first = new Date(yy, mm, 1), start = new Date(yy, mm, 1 - ((first.getDay() + 6) % 7));
+    const weeks = Math.ceil(((first.getDay() + 6) % 7 + new Date(yy, mm + 1, 0).getDate()) / 7);
     let h = ""; for (let i = 0; i < weeks * 7; i++){ const d = new Date(start); d.setDate(start.getDate() + i); const k = isoD(d), L = by[k] || [];
-      h += `<div class="calm-d${d.getMonth() !== m ? " oth" : ""}${k === today ? " tod" : ""}${k < today ? " pst" : ""}${i % 7 > 4 ? " we" : ""}${k === host._sel ? " sel" : ""}" data-d="${k}"><span class="n">${d.getDate()}</span>${L.slice(0, L.length > 2 ? 1 : 2).map(e => `<span class="c${k < today ? " past" : ""}" style="--cc:${esc(e.color || "var(--accent)")}">${esc(e.title)}</span>`).join("")}${L.length > 2 ? `<span class="more">+${L.length - 1}</span>` : ""}</div>`; }
-    g.innerHTML = h; host._by = by; };
-  const go = async (dir) => { if (busy) return; busy = true;
-    g.classList.add(dir > 0 ? "out-l" : "out-r"); await new Promise(r => setTimeout(r, 200));
-    m += dir; if (m < 0){ m = 11; y--; } if (m > 11){ m = 0; y++; }
-    await draw(); g.classList.remove("out-l", "out-r"); g.classList.add(dir > 0 ? "in-l" : "in-r"); void g.offsetWidth;
-    g.classList.remove("in-l", "in-r"); setTimeout(() => busy = false, 320); };
-  host.querySelector("[data-h]").onclick = () => { const dir = (now.getFullYear() - y) * 12 + now.getMonth() - m; y = now.getFullYear(); m = now.getMonth() - Math.sign(dir); if (m < 0){ m = 11; y--; } if (m > 11){ m = 0; y++; } go(Math.sign(dir)); };
-  host.querySelector("[data-p]").onclick = () => go(-1); host.querySelector("[data-n]").onclick = () => go(1);
-  let sx = null, sy = 0; const cal = host.querySelector(".calm");
-  cal.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
-  cal.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1); });
-  g.addEventListener("click", e => { const c = e.target.closest("[data-d]"); if (!c) return; const L = (host._by || {})[c.dataset.d] || [];
-    g.querySelectorAll(".sel").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); host._sel = c.dataset.d;
+      h += `<div class="calm-d${d.getMonth() !== mm ? " oth" : ""}${k === today ? " tod" : ""}${k < today ? " pst" : ""}${i % 7 > 4 ? " we" : ""}${k === host._sel ? " sel" : ""}" data-d="${k}"><span class="n">${d.getDate()}</span>${L.slice(0, L.length > 2 ? 1 : 2).map(e => `<span class="c${k < today ? " past" : ""}" style="--cc:${esc(e.color || "var(--accent)")}">${esc(e.title)}</span>`).join("")}${L.length > 2 ? `<span class="more">+${L.length - 1}</span>` : ""}</div>`; }
+    return h; };
+  const fit = () => { vp.style.height = P[1].offsetHeight + "px"; };
+  const paint = () => { t.innerHTML = `${MONTHS[m]} <span>${y}</span>`; host.querySelector("[data-h]").hidden = y === now.getFullYear() && m === now.getMonth();
+    [-1, 0, 1].forEach(o => { const [yy, mm] = ym(y, m + o), k = `${yy}-${mm}`, pane = P[o + 1];
+      pane.dataset.k = k; pane.innerHTML = grid(yy, mm, got[k] || {}); if (!o) host._by = got[k] || {};
+      if (!got[k]) load(yy, mm, !o).then(by => { if (pane.dataset.k === k){ pane.innerHTML = grid(yy, mm, by); if (pane === P[1]){ host._by = by; fit(); } } }).catch(() => {}); });
+    tr.style.transition = "none"; tr.style.transform = "translateX(-33.3333%)"; fit(); };
+  const slide = (dir) => { if (busy) return; busy = true;
+    tr.style.transition = "transform .34s cubic-bezier(.22,.9,.3,1)"; tr.style.transform = `translateX(${dir > 0 ? "-66.6667%" : "0%"})`;
+    const nh = P[dir > 0 ? 2 : 0].offsetHeight; vp.style.height = nh + "px";
+    setTimeout(() => { [y, m] = ym(y, m + dir); paint(); busy = false; }, 340); };
+  host.querySelector("[data-h]").onclick = () => { if (busy) return; const dir = Math.sign((now.getFullYear() - y) * 12 + now.getMonth() - m);
+    if (Math.abs((now.getFullYear() - y) * 12 + now.getMonth() - m) === 1) return slide(dir);
+    y = now.getFullYear(); m = now.getMonth() - dir; paint(); requestAnimationFrame(() => slide(dir)); };
+  host.querySelector("[data-p]").onclick = () => slide(-1); host.querySelector("[data-n]").onclick = () => slide(1);
+  // Wischen: der Kalender folgt dem Finger, loslassen schiebt weiter (oder federt zurück)
+  let sx = null, sy = 0, st = 0, dx = 0, drag = null; const cal = host.querySelector(".calm");
+  cal.addEventListener("touchstart", e => { if (busy) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); dx = 0; drag = null; }, {passive: true});
+  cal.addEventListener("touchmove", e => { if (sx === null) return; dx = e.touches[0].clientX - sx; const dy = e.touches[0].clientY - sy;
+    if (drag === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) drag = Math.abs(dx) > Math.abs(dy);
+    if (drag){ tr.style.transition = "none"; tr.style.transform = `translateX(calc(-33.3333% + ${dx}px))`; } }, {passive: true});
+  const end = () => { if (sx === null) return; sx = null; if (!drag) return; drag = null;
+    const w = vp.offsetWidth || 1, v = dx / Math.max(1, Date.now() - st);
+    if (Math.abs(dx) > w * 0.22 || Math.abs(v) > 0.35) slide(dx < 0 ? 1 : -1);
+    else { tr.style.transition = "transform .28s cubic-bezier(.22,.9,.3,1)"; tr.style.transform = "translateX(-33.3333%)"; } };
+  cal.addEventListener("touchend", end, {passive: true}); cal.addEventListener("touchcancel", end, {passive: true});
+  tr.addEventListener("click", e => { const c = e.target.closest("[data-d]"); if (!c) return; const L = (host._by || {})[c.dataset.d] || [];
+    tr.querySelectorAll(".sel").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); host._sel = c.dataset.d;
     const past = c.dataset.d < today;
     const dd = new Date(c.dataset.d + "T12:00"), dl = `${["So","Mo","Di","Mi","Do","Fr","Sa"][dd.getDay()]}, ${dd.getDate()}. ${MONTHS[dd.getMonth()]}`;
     glassBlock(`<div class="t">${esc(dl)}</div>${L.length ? L.map(e => `<div class="calrow${past ? " past" : ""}"><span class="tm">${e.all_day ? "ganztägig" : esc(e.time)}</span><span class="evdot" style="--cc:${esc(e.color || "var(--accent)")}"></span><span class="ti">${esc(e.title)}<small>${esc(e.calendar || "")}</small></span></div>`).join("") : `<p class="calrow" style="justify-content:center;color:rgba(255,255,255,.6)">Keine Termine</p>`}`); });
-  draw();
+  load(y, m, true).catch(() => {}); paint();
 }
 window.calSettings = () => { const n = calDays();
   actionBlock("Kalender", [{label: "Termin hinzufügen", run: () => calAdd()},
@@ -2009,6 +2041,7 @@ window.calAdd = () => { sheet("Neuer Termin", `<div class="group"><div class="ce
     if (!title) throw new Error("Bitte gib einen Titel ein.");
     await post("/app/api/calendar/add", {title, date: f.querySelector("[name=d]").value, time: f.querySelector("[name=h]").value, calendar: f.querySelector("[name=c]").value});
     toast("Termin gespeichert ✓"); localStorage.removeItem(TODAY_KEY);
+    for (const k in calCache) delete calCache[k];
     const h = document.querySelector("[data-calm]"); if (h) calMonth(h); loadToday(true); }, "Hinzufügen");
   api("/app/api/calendar/names").then(r => { const sel = [...document.querySelectorAll(".sheet select[name=c]")].pop(); if (!sel) return;
     sel.innerHTML = `<option value="">Standard</option>` + (r.calendars || []).map(c => `<option>${esc(c.name)}</option>`).join(""); }).catch(() => {}); };
@@ -2066,7 +2099,7 @@ async function renderTodayInner(d, td){
   const el = $("#today");
   let h = "";
   if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
-    let pend = []; try { pend = (await api("/app/api/admin/pending")).pending || []; } catch(_){}
+    let pend = []; try { pend = (await qget("/app/api/admin/pending")).pending || []; } catch(_){}
     window._pendN = pend.length;
     h += await safePart("admin", adminCard);
     if (pend.length) h += pendBar(pend.length);
@@ -2773,7 +2806,7 @@ Object.values(SB_VIEWS).forEach(sel => { const el = $(sel); if (el) sbObs.observ
 
 /* --- Monatsbericht: kleiner Balken auf „Heute“ → ganze Seite (ohne KI) --- */
 async function monthBar(){
-  let b; try { b = await api("/app/api/monthly?bar=1"); } catch(_){ return ""; }
+  let b; try { b = await qget("/app/api/monthly?bar=1"); } catch(_){ return ""; }
   if (!b || !b.name) return "";
   if (!b.premium && (b.laeuft || new Date().getDate() > 7)) return "";  // Kostenlos: nur Anfang des Monats als Vorschau
   return `<button class="mbar" onclick="monthReport()"><span style="font-size:20px">📊</span><div class="grow"><b>Monatsbericht</b> <small>· ${esc(b.name)}${b.laeuft ? " bis jetzt" : ""}</small></div>${b.neu && b.premium ? '<span class="nw">Neu</span>' : ""}${b.premium ? "" : '<span class="pill">Premium</span>'}<span class="chev">›</span></button>`;
@@ -3680,7 +3713,7 @@ let donCache = null, donPending = false;
 async function donData(fresh){
   if (fresh || !donCache || Date.now() - donCache.t > 300000){ try {
       let d; if (donPending){ const r = await fetch("/app/api/donate/pending", {credentials:"same-origin"}); if (!r.ok) throw new Error(); d = await r.json(); }
-      else d = await api("/app/api/donate");
+      else d = await qget("/app/api/donate");
       donCache = {t: Date.now(), d}; } catch(_){ if (!donCache) return null; } }
   return donCache.d;
 }
@@ -4314,10 +4347,9 @@ async function renderAdmin(){
   const el = $("#admin");
   let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">‹ Profil</button><div class="card muted">${esc(e.message)}</div>`; return; }
   window._adm = a;
-  let pay = null; try { pay = await api("/app/api/admin/pay"); } catch(_){}
-  let upd = null; try { upd = await api("/app/api/admin/update"); } catch(_){}
+  const [pay, upd, svc] = await Promise.all(["/app/api/admin/pay", "/app/api/admin/update", "/app/api/admin/services"].map(u => api(u).catch(() => null)));
   window._upd = upd;
-  try { window._adminSvc = await api("/app/api/admin/services"); } catch(_){}
+  if (svc) window._adminSvc = svc;
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">‹ Profil</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
@@ -4919,12 +4951,14 @@ function moreFallback(msg){
 }
 async function renderMoreInner(){
   const el = $("#more");
-  await withTimeout(checkPush(), 4000);
-  let me = {settings:{}}; try { me = await api("/app/api/me"); } catch(_){ moreFallback("Keine Verbindung zum Server. Bitte gleich nochmal versuchen."); return; }
-  setHint(me); const st = me.settings || {}; await loadPremF();
+  // alles gleichzeitig laden statt nacheinander
+  const [, meR, , accR] = await Promise.all([withTimeout(checkPush(), 4000).catch(() => {}), api("/app/api/me").then(x => ({x}), e => ({e})), loadPremF(), api("/app/api/account").catch(() => null)]);
+  if (meR.e){ moreFallback("Keine Verbindung zum Server. Bitte gleich nochmal versuchen."); return; }
+  let me = meR.x || {settings:{}};
+  setHint(me); const st = me.settings || {};
   window._tier = {premium: !isGuest || !!(me.premium||{}).active, pro: !isGuest || !!(me.pro||{}).active, admin: !isGuest};
   const theme = localStorage.getItem("ypa-theme") || "auto";
-  let acc = null; try { acc = await api("/app/api/account"); } catch(_){}
+  let acc = accR;
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
   let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
   h += acc ? await accountHtml(acc) : "";
@@ -5176,7 +5210,27 @@ window.logout = async () => { const lr = await post("/app/api/logout"); if (lr &
 
 /* --- Start --- */
 async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
+// Andere Tabs im Hintergrund vorbereiten, damit sie beim ersten Antippen sofort da sind
+function prefetchViews(){
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 50));
+  idle(() => { if (current !== "setup" && !$("#setup").innerHTML) loadSetup().catch(() => {}); });
+  setTimeout(() => idle(() => { if (current !== "more" && !$("#more").innerHTML) renderMore().catch(() => {}); }), 700);
+}
+// Sofort-Start: letzte /me-Antwort aus dem Speicher nutzen, frische Daten kommen im Hintergrund
+let earlyView = null;
+function bootEarly(){
+  if (/^#join=/i.test(location.hash)) return;
+  let me; try { me = JSON.parse(localStorage.getItem("ypa-me") || "null"); } catch(_){ return; }
+  if (!me || !me.name && me.guest === undefined) return;
+  try { isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null;
+    myName = ((me.name || "").split(" ")[0]) || ""; setTabAvatar(me); applyTier(); myFeatures = me.features || []; mySeen = me.seen || [];
+    document.body.classList.toggle("guest", isGuest); applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));
+    $("#tabs").classList.remove("hidden");
+    const v = (location.hash||"").slice(1); earlyView = VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today"; show(earlyView);
+  } catch(_){ earlyView = null; }
+}
 async function start(){
+  if (!start.ran){ start.ran = true; bootEarly(); }
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier(); if (me.data_ack === false) dataAckSheet();
     // Einladungslink geöffnet, obwohl schon jemand angemeldet ist: fragen, statt einfach das alte Konto zu öffnen
     const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];
@@ -5196,11 +5250,15 @@ async function start(){
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread(); loadPremF();
-    applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light")); } catch(_){ return; }
+    applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));
+    const ok = !(me.locked || me.paused || (isGuest && (!myUsage || (me.age||{}).birth_missing || (me.age||{}).too_young || (me.age||{}).needs_parent)));
+    try { if (ok) localStorage.setItem("ypa-me", JSON.stringify(me)); else localStorage.removeItem("ypa-me"); } catch(_){} } catch(_){ return; }
   $("#tabs").classList.remove("hidden");
   flushOutbox(); toMain();
   const v = (location.hash||"").slice(1);
-  show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
+  if (!earlyView || current !== earlyView) show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
+  earlyView = null;
+  setTimeout(prefetchViews, 1200);
   refreshListsMode().then(() => { if (current === "today") loadToday(); });
   if (localStorage.getItem("ypa-listcode")) setTimeout(listInviteOnStart, 700);
   if (isGuest && localStorage.getItem("ypa-want")) setTimeout(openWant, 900);
