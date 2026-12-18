@@ -1268,7 +1268,7 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .lbar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;background:var(--accent)}
 .lmem{display:flex;align-items:center;gap:8px;margin:-2px 0 6px;color:var(--muted);font-size:14px}
 .lmem button{background:none;border:0;color:var(--accent);font-size:14px;padding:10px 4px;margin:-10px 0}
-.wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
+.ag-t{width:46px;flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}.wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
 .fin-btns{display:flex;justify-content:center;gap:22px;margin:6px 0 18px}.fin-btns button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -2904,7 +2904,6 @@ function todayAgenda(d, td){
   allHomework(d, td).filter(t => !t.done && t.due && t.due <= iso).forEach(t => A.push({t: "", icon: "📝", text: t.text.replace(/^📝\s*/, ""), sub: "Hausaufgabe · heute fällig", id: t.id}));
   (td.today || []).filter(t => t.kind !== "hausaufgabe" && (!t.due || t.due <= iso)).forEach(t => A.push({t: t.time || "", icon: "", text: t.text, sub: t.due && t.due < iso ? "überfällig" : t.time ? `${t.time} Uhr` : "To-do", id: t.id, done: t.done}));
   const LN = d.lernen; if (LN && LN.next) A.push({t: LN.next.time || "", icon: "📚", text: `Lernen: ${LN.next.fach}`, sub: `${LN.next.time ? LN.next.time + " · " : ""}${LN.next.min} Min`, go: "lernPage()"});
-  const F = (d.prem || {}).fristen; if (F) (F.bald || []).filter(x => x.tage != null && x.tage <= 0).forEach(x => A.push({t: "", icon: "📌", text: x.name, sub: `${x.art_name} · heute letzter Tag`, go: "todayPage('fristen')"}));
   return A.sort((a, b) => (a.done - b.done) || ((a.t || "99") < (b.t || "99") ? -1 : (a.t || "99") > (b.t || "99") ? 1 : 0));
 }
 window.todayPage = (kind, tab) => {
@@ -2927,14 +2926,14 @@ window.todayPage = (kind, tab) => {
   else if (kind === "listen"){ title = "Listen";
     b = `<div data-lists>${LDC}</div>`;
     setTimeout(() => planLists(), 0); }
-  else if (kind === "planung"){ title = "Termine & To-dos";
+  else if (kind === "planung"){ title = tab === 1 ? "To-dos" : "Termine";
     const by = {}; calUp(up).forEach(e => (by[e.date] = by[e.date] || []).push(e));
     const termine = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
       : `<div class="group"><div class="cell muted">Keine Termine in den nächsten Tagen 🎉</div></div>`;
     const todos = `${todoAddForm()}<div data-todos style="margin-top:12px">${todoListHtml(td)}</div>`;
-    b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
-      <div data-tab="0">${termine}<div data-calm></div><div class="group" style="margin-top:12px"><button type="button" class="cell ic" onclick="calSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div></div><div data-tab="1" hidden>${todos}</div>`;
-    setTimeout(() => { const h = document.querySelector("[data-calm]"); if (h) calMonth(h); }, 0); }
+    b = tab === 1 ? todos
+      : `${termine}<div data-calm></div><div class="group" style="margin-top:12px"><button type="button" class="cell ic" onclick="calSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div>`;
+    if (tab !== 1) setTimeout(() => { const h = document.querySelector("[data-calm]"); if (h) calMonth(h); }, 0); }
   else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
     b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
   else if (kind === "todos"){ title = "To-dos heute";
@@ -2946,15 +2945,13 @@ window.todayPage = (kind, tab) => {
       : `<div class="cell muted">Keine wichtigen ungelesenen E-Mails <i data-g="ok"></i></div>`}</div>
       <div class="group" style="margin-top:12px"><button class="cell ic" onclick="inboxSheet()"><span class="badge b-indigo">📬</span><div class="grow">Postfach<div class="small muted">Alle Mails ansehen und als wichtig markieren</div></div><span class="chev">›</span></button></div>
       <p class="foot">Abhaken blendet sie hier aus – im Postfach ändert sich nichts.${!isGuest ? ` <a href="#" onclick="adminMail();return false">Postfach ändern</a>` : ""}</p>`; }
-  else if (kind === "heute"){ title = "Heute steht an"; const A = todayAgenda(d, td);
-    b = A.length ? `<div class="group">${A.map(x => x.id != null ? `<div class="cell"><button class="check ${x.done ? "on" : ""}" onclick="toggleTodo(${x.id},this)" aria-label="erledigt"></button><div class="grow"><div class="tt ${x.done ? "done-t" : ""}">${x.icon ? x.icon + " " : ""}${esc(x.text)}</div><div class="small ${x.sub === "überfällig" ? "tb-warn" : "muted"}">${esc(x.sub)}</div></div></div>`
-        : `<${x.go ? `button type="button" onclick="${x.go}"` : "div"} class="cell ic"><span class="badge b-gray">${x.icon}</span><div class="grow">${esc(x.text)}<div class="small muted">${esc(x.sub)}</div></div>${x.go ? `<span class="chev">›</span></button>` : "</div>"}`).join("")}</div>`
+  else if (kind === "heute"){ title = "Heute steht an"; const A = todayAgenda(d, td).slice().sort((x, y) => (x.t || "99") < (y.t || "99") ? -1 : (x.t || "99") > (y.t || "99") ? 1 : 0);
+    const row = (x) => `<div class="cell ic ag-row"><span class="ag-t">${esc(x.t || "")}</span><div class="grow"><div class="${x.done ? "done-t" : ""}">${x.icon ? x.icon + " " : ""}${esc(x.text)}</div><div class="small ${x.sub === "überfällig" ? "tb-warn" : "muted"}">${esc(x.sub)}</div></div></div>`;
+    const timed = A.filter(x => x.t), loose = A.filter(x => !x.t);
+    b = A.length ? `${timed.length ? `<div class="group">${timed.map(row).join("")}</div>` : ""}${loose.length ? `<div class="sec">Ohne Uhrzeit</div><div class="group">${loose.map(row).join("")}</div>` : ""}`
       : `<div class="card" style="text-align:center">Heute steht nichts an <i data-g="🎉"></i></div>`;
-    b += `<div class="sec">Schnell ein To-do</div>${todoAddForm()}<p class="foot">Termine, Schule, Hausaufgaben und To-dos von heute – sortiert nach Uhrzeit.</p>`; }
+    b += `<p class="foot">Nur zum Ansehen: dein Tag nach Uhrzeit. Neue Termine und To-dos trägst du in den Balken „Termine“ und „To-dos“ ein.</p>`; }
   else if (kind === "plan"){ title = "Dein Tag"; b = premPlan(PR.plan) + premTomorrow(PR.morgen) || `<div class="card" style="text-align:center">Heute ist nichts mehr geplant <i data-g="🎉"></i></div>`; }
-  else if (kind === "fristen"){ title = "Abos & Fristen"; const F = PR.fristen || {liste: [], bald: []};
-    b = `<div id="ws-body">${watchSheetBody(F)}</div><div class="sec">Neu eintragen</div>${watchForm(true)}<p class="foot">Tipp: Im Chat „+“ → „Brief → Fristen“ – YPA liest Rechnungen und Briefe und trägt die Fristen selbst ein.</p>`;
-    api("/app/api/premium/watch").then(F2 => { const w = $("#ws-body"); if (w) w.innerHTML = watchSheetBody(F2); }).catch(() => {}); }
   else if (kind === "ziele"){ title = "Deine Ziele"; b = `<div data-goals>${premPlans(PR.plaene || [], true)}</div><div class="sec">Neues Ziel</div>${goalForm()}`; }
   const bg = listPage(title); bg.querySelector("[data-body]").innerHTML = b;
   bg.querySelector("[data-x]").onclick = () => { bg.remove(); loadToday(); };
@@ -3021,9 +3018,8 @@ async function renderTodayInner(d, td){
   const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
   const todayIso = new Date().toISOString().slice(0, 10);
   const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length, e0 = up[0];
-  const parts = [e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "keine Termine",
-                 over ? `${over} To-do überfällig` : openT.length ? `${openT.length} To-dos offen` : "To-dos erledigt ✓"];
-  h += bar("📅","blue","Termine & To-dos", parts.join(" · "), "", "todayPage('planung')", over > 0);
+  h += bar("📅","blue","Termine", e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "Keine Termine", up.length || "", "todayPage('planung')");
+  h += bar("📋","indigo","To-dos", over ? `${over} überfällig` : openT.length ? `${esc(openT[0].text)}` : "Alles erledigt ✓", openT.length || "", "todayPage('planung',1)", over > 0);
   // Listen als eigener Balken
   const LI = (listsInfo && listsInfo.lists) || [];
   if (LI.length || (listsInfo && listsInfo.can_create)){ const l0 = LI.find(x => x.open) || LI[0];
@@ -3046,9 +3042,6 @@ async function renderTodayInner(d, td){
   }
   // Premium
   if (PR){
-    const F = PR.fristen;
-    if (F){ const f0 = F.bald[0] || F.liste[0];
-      h += bar("📌","orange","Abos & Fristen", f0 ? `${esc(f0.name)}${f0.tage != null ? " · " + tageTxt(f0.tage) : ""}` : "Abo, Vertrag oder Frist hinzufügen", F.liste.length || "", "todayPage('fristen')", !!(f0 && f0.tage != null && f0.tage <= 3)); }
     const L = PR.plaene;
     if (L) h += bar("🎯","purple","Deine Ziele", L.length ? `${esc(L[0].titel)}${L[0].naechster ? " · " + esc(L[0].naechster.text) : ""}` : "Ziel rückwärts planen", L.length || "", "todayPage('ziele')");
   }
@@ -3767,7 +3760,7 @@ window.finPlan = () => sheet("Monatsplan", `<div class="sec">Einnahmen pro Monat
 const finAbos = () => { const d = finD;
   finSub("Abos", `<div class="card" style="text-align:center"><div class="fin-big" style="margin:0">${eurS(d.abos.pro_monat)}</div><div class="small muted">pro Monat · ${eurS(d.abos.pro_jahr)} im Jahr</div></div>
     <div class="group" style="margin-top:12px">${d.abos.liste.map(a => `<div class="cell ic"><span class="badge b-purple">🔁</span><div class="grow">${esc(a.name)}<div class="small muted">${a.handeln_bis ? `${esc(a.was)} ${esc(dateDE(a.handeln_bis, {day:"2-digit", month:"2-digit"}))}` : "läuft"}</div></div><span class="val">${eurS(Math.round(a.pro_monat * 100))}</span></div>`).join("") || `<div class="cell muted">Noch keine Abos mit Preis</div>`}</div>
-    <div class="group" style="margin-top:12px"><button class="cell ic" onclick="todayPage('fristen')"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Abo hinzufügen</span></button></div>`); };
+    <div class="group" style="margin-top:12px"><button class="cell ic" onclick="watchAdd()"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Abo hinzufügen</span></button></div>`); };
 window.finAbos = finAbos;
 window.finBeleg = () => { const d = finD;
   const bg = finSub("Beleg", `<div class="card" style="text-align:center;padding:22px 16px"><div style="font-size:40px">🧾</div><b>Beleg oder Überweisung</b>
@@ -3837,8 +3830,7 @@ async function renderLists(){
 /* Übersicht aller Listen – genutzt im Listen-Tab und auf „Heute“ */
 function listsHtml(d){
   const T = d.todos || {open:0, overdue:0};
-  let h = `<div class="sec">Meine Listen</div><div class="group">
-    <button class="cell ic" onclick="openMyTodos()"><span class="badge b-blue">✅</span><div class="grow">Meine To-dos<div class="small muted">${T.open} offen${T.overdue ? ` · ${T.overdue} überfällig` : ""}</div></div><span class="chev">›</span></button>`;
+  let h = `<div class="sec">Meine Listen</div><div class="group">`;
   const row = (L) => {
     const tot = L.open + L.done, pct = tot ? Math.round(L.done / tot * 100) : 0;
     const sub = WISH(L.kind) ? `${L.open} offen${L.summe ? " · zusammen " + eurS(L.summe) : ""}${L.for_name ? " · für " + esc(L.for_name) : ""}`
