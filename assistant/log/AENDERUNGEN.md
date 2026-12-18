@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.95** (`app/web/sw.js`). Tests: 0 grün (`python -m pytest -q`).
+- App-Version: **v1.96** (`app/web/sw.js`). Tests: 0 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.96 Musik-Leiste und Musik-Balken
+- Mini-Player aus Glas: zu nur Cover unten links, Tippen rollt aus, Tippen daneben schließt nur die Leiste; überall außer im Assistenten-Chat
+- Einrichtung: Balken Musik mit eigenem Fenster für Spotify/Apple Music und aufklappender Anleitung (Verbinden folgt)
 
 ### 18.12.2026 – v1.95 A nach B neu
 - Neues Layout: Von/Wohin-Karten, Verbindung als Linie mit Stationen, Nehmen/Teilen
