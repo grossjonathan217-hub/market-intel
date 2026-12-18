@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import (ab, agent, alarm, planner, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
+from . import (ab, agent, alarm, geschenke, planner, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
                voice)
 from .integrations import news
 from .integrations.icloud_calendar import format_event
@@ -448,7 +448,8 @@ async def minute_tick(svc: Services) -> None:
                           ("Bildschirmzeit", screentime.tick, "bildschirm"),
                           ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "unterwegs"),
                           ("Schulwecker-Kontrolle", alarm.late_check, "mitteilungen"),
-                          ("Schulweg", lambda s_, n_: ab.watch_tick(s_, n_, morning=False), "unterwegs")):
+                          ("Schulweg", lambda s_, n_: ab.watch_tick(s_, n_, morning=False), "unterwegs"),
+                          ("Geschenke", geschenke.tick, "mitteilungen")):
         try:
             with topic_for(key):
                 await fn(svc, now)
@@ -483,6 +484,9 @@ async def minute_tick(svc: Services) -> None:
                     await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
                     if premium.has(svc, gsvc):
                         await ab.watch_tick(gsvc, now)  # Schulweg-Wächter
+                if premium.has(svc, gsvc):
+                    with topic_for("mitteilungen"):
+                        await geschenke.tick(gsvc, now)  # 14 Tage vor einem Geburtstag: Geschenk-Ideen
                 if "wecker" in enabled(gsvc):
                     with topic_for("mitteilungen"):
                         await alarm.late_check(gsvc, now)  # kurz vor dem Schulwecker: fällt die 1. Stunde aus?

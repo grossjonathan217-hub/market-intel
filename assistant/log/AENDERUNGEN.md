@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.07** (`app/web/sw.js`). Tests: 350 grün (`python -m pytest -q`).
+- App-Version: **v2.08** (`app/web/sw.js`). Tests: 352 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.08 v2.08: Geschenke-Helfer mit Wischen (Premium)
+- Bald Geburtstag aus dem Kalender, Budget pro Person
+- Ideen vom Assistenten, → wischen = auf die Geschenkliste, ← wischen = weg
+- 14 Tage vorher Mitteilung mit Ideen, Heute-Balken
 
 ### 18.12.2026 – v2.07 Schulweg-Wächter
 - A nach B: „Meine Wege“ mit Schulweg (Premium) – Status, Tage, Prüfen ab, Melden ab, Rückweg

@@ -1286,6 +1286,12 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
+.gf-sw{position:relative;overflow:hidden;touch-action:pan-y}
+.gf-sw .gf-u{position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;font-weight:700;color:#fff;font-size:14px;opacity:0}
+.gf-sw .gf-u.add{background:#22a35a}.gf-sw .gf-u.del{background:#e5484d;justify-content:flex-end}
+.gf-top{position:relative;background:var(--card);display:flex;gap:10px;align-items:center;padding:12px 16px;transition:transform .2s;user-select:none;-webkit-user-select:none}
+.gf-top.drag{transition:none}.gf-e{font-size:24px;flex:none}.gf-p{font-weight:700;white-space:nowrap}
+.gf-hint{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);padding:6px 6px 0}
 .abw{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:var(--card);border-radius:18px;padding:14px;color:var(--text);font:inherit}
 .abw-big{font-size:20px;font-weight:700;color:var(--good,#1b8a4a);margin-top:4px}.abw-big.bad{color:var(--bad,#d9480f)}
 .abw-pl{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:color-mix(in srgb,var(--good,#22a35a) 16%,transparent);color:var(--good,#1b8a4a);white-space:nowrap;align-self:flex-start}.abw-pl.off{background:var(--card2);color:var(--muted)}
@@ -2759,6 +2765,56 @@ window.abWatchPage = () => {
       bg.remove(); if (h && sc){ AB.from = {stop: h.stop, name: "Zuhause"}; AB.to = {stop: sc.stop, name: "Schule"}; abSearch(); } }; };
   draw();
 };
+const GF = {name: null};
+const gfEur = (c) => c ? `ca. ${Math.round(c / 100)} €` : "";
+const gfIn = (n) => n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
+window.giftsPage = async (name) => {
+  const bg = listPage("Geschenke"), body = bg.querySelector("[data-body]");
+  let d, poll;
+  const close = () => { clearTimeout(poll); bg.remove(); };
+  bg.querySelector("[data-x]").onclick = close;
+  const send = async (ch) => { try { d = await post("/app/api/gifts", {name: GF.name, ...ch}); draw(); } catch(e){ toast(e.message); load(); } };
+  const load = async () => { try { d = await api("/app/api/gifts"); } catch(e){ body.innerHTML = `<div class="card muted" style="margin-top:12px">${esc(e.message)}</div>`; return; }
+    if (d.locked){ close(); premiumSheet && premiumSheet(); return; } draw(); };
+  const draw = () => { clearTimeout(poll); if (!bg.isConnected) return;
+    const P = d.people || [];
+    if (!P.length){ body.innerHTML = `<div class="card muted" style="margin-top:12px">In den nächsten 2 Monaten hat niemand Geburtstag.<br><br>Trag Geburtstage in deinen Kalender ein (z. B. „Geburtstag Mia“) – dann helfe ich dir hier mit Ideen.</div>`; return; }
+    if (!P.some(p => p.name === GF.name)) GF.name = (P.find(p => p.days <= 30) || P[0]).name;
+    const p = P.find(x => x.name === GF.name), first = esc(p.name.split(" ")[0]), gen = first + (/[sxzß]$/i.test(first) ? "’" : "s");
+    body.innerHTML = `<div class="sec" style="margin-top:12px">Bald Geburtstag</div><div class="group">${P.map(x => `<button type="button" class="cell ic" data-p="${esc(x.name)}"${x.name === GF.name ? ' style="background:var(--card2)"' : ""}><span class="badge b-pink">🎂</span><div class="grow">${esc(x.name)}<div class="small muted">${gfIn(x.days)} · Budget ${x.budget ? Math.round(x.budget / 100) + " €" : "offen"}</div></div>${x.on_list.length ? `<span class="val">${x.on_list.length} auf Liste</span>` : ""}<span class="chev">›</span></button>`).join("")}</div>
+      <div class="sec">Ideen für ${first}${p.budget ? ` · bis ${Math.round(p.budget / 100)} €` : ""}</div>
+      ${p.ideas.length ? `<div class="group">${p.ideas.map(i => `<div class="gf-sw" data-i="${esc(i.id)}"><div class="gf-u add">＋ Auf die Liste</div><div class="gf-u del">Entfernen 🗑</div><div class="gf-top"><span class="gf-e">${esc(i.e)}</span><div class="grow">${esc(i.t)}${i.why ? `<div class="small muted">${esc(i.why)}</div>` : ""}</div><span class="gf-p">${gfEur(i.price)}</span></div></div>`).join("")}</div>
+        <div class="gf-hint"><span>→ wischen: auf ${gen} Liste</span><span>← wischen: weg</span></div>`
+        : `<div class="card muted">${p.running ? "Ich überlege mir gerade Ideen …" : "Noch keine Ideen – tippe unten auf „Ideen holen“."}</div>`}
+      ${p.on_list.length ? `<div class="sec" style="margin-top:16px">Schon auf ${gen} Liste</div><div class="group">${p.on_list.map(t => `<div class="cell ic"><span class="badge b-green">✓</span><div class="grow">${esc(t)}</div></div>`).join("")}${p.list != null ? `<button type="button" class="cell" data-list><div class="grow" style="color:var(--accent)">Liste öffnen</div><span class="chev">›</span></button>` : ""}</div>` : ""}
+      <button type="button" class="btn ${p.ideas.length ? "ghost" : ""} full" style="margin-top:12px" data-more ${p.running ? "disabled" : ""}>${p.running ? "Ich überlege …" : p.ideas.length ? "Andere Ideen" : "💡 Ideen holen"}</button>
+      <p class="foot">Ideen aus dem, was du dem Assistenten über die Person erzählt hast. Preise sind geschätzt. Geburtstage kommen aus deinem Kalender.</p>`;
+    iconize(body);
+    body.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { if (GF.name === b.dataset.p) return gfBudget(); GF.name = b.dataset.p; draw(); });
+    const gfBudget = () => sheet(`Budget für ${esc(p.name)}`, `<div class="group"><div class="cell"><input class="field2" name="b" inputmode="decimal" placeholder="z. B. 25 €" value="${p.budget ? Math.round(p.budget / 100) : ""}"></div></div><p class="foot">Leer lassen = kein festes Budget.</p>`, async (sb) => { d = await post("/app/api/gifts", {name: GF.name, budget: sb.querySelector("form").b.value}); draw(); }, "Speichern");
+    const lb = body.querySelector("[data-list]"); if (lb) lb.onclick = () => { close(); openList(p.list); };
+    body.querySelector("[data-more]").onclick = () => send({ideas: true});
+    body.querySelectorAll(".gf-sw").forEach(gfSwipe(send));
+    if (p.running) poll = setTimeout(load, 3000); };
+  body.innerHTML = `<div class="card muted" style="margin-top:12px">Lade …</div>`;
+  if (name) GF.name = name;
+  load();
+};
+const gfSwipe = (send) => (row) => {
+  const top = row.querySelector(".gf-top"), add = row.querySelector(".add"), del = row.querySelector(".del");
+  let x0 = null, y0 = 0, dx = 0, lock = null;
+  const set = (v) => { top.style.transform = v ? `translateX(${v}px)` : ""; add.style.opacity = v > 0 ? 1 : 0; del.style.opacity = v < 0 ? 1 : 0; };
+  top.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; dx = 0; lock = null; top.classList.add("drag"); });
+  top.addEventListener("pointermove", (e) => { if (x0 == null) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (lock == null && (Math.abs(mx) > 8 || Math.abs(my) > 8)){ lock = Math.abs(mx) > Math.abs(my) ? "x" : "y"; if (lock === "x") top.setPointerCapture(e.pointerId); }
+    if (lock === "x"){ dx = mx; set(dx); } });
+  const end = () => { if (x0 == null) return; x0 = null; top.classList.remove("drag");
+    if (Math.abs(dx) > 90){ const right = dx > 0; set(right ? row.offsetWidth : -row.offsetWidth);
+      setTimeout(() => send(right ? {take: row.dataset.i} : {drop: row.dataset.i}).then(() => right && toast("Auf der Liste ✓")), 180); }
+    else set(0); };
+  top.addEventListener("pointerup", end); top.addEventListener("pointercancel", end);
+};
 const abMin = (x) => Math.max(1, Math.round((new Date(x.arr_iso) - new Date(x.dep_iso)) / 60000));
 function abTripCard(j, i){
   const inMin = Math.round((new Date(j.dep_iso) - Date.now()) / 60000);
@@ -3198,6 +3254,7 @@ async function renderTodayInner(d, td){
     h += bar("🛒","green","Listen", l0 ? `${esc(l0.name)}: ${l0.open ? l0.open + " offen" : "alles erledigt ✓"}${LI.length > 1 ? ` · ${LI.length} Listen` : ""}` : "Einkaufsliste anlegen", LI.reduce((n, x) => n + (x.open || 0), 0) || "", "todayPage('listen')"); }
   // Finanzen (Premium): Zahlen kommen nachgeladen
   h += bar("💶","teal","Finanzen", `<span id="fin-sub">${d.prem && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, d.prem ? "" : '<span class="pill">Premium</span>', "finPage()");
+  if (d.prem && d.geschenke){ const G = d.geschenke; h += bar("🎁","pink","Geschenke", `${esc(G.name)} hat ${gfIn(G.days)} Geburtstag`, "", `giftsPage(${esc(JSON.stringify(G.name))})`, G.days <= 3); }
   if (d.prem) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); const e = document.getElementById("fin-sub"); if (e) e.textContent = window._finBar; } } catch(_){} }, 50);
   // Lernen
   const LN = d.lernen;

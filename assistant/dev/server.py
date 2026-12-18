@@ -71,6 +71,12 @@ import math, struct
 import app.main as M
 SEEN = []
 class FakeLLM:
+    async def chat(self, hist, prompt, now):
+        if "Geschenkideen" in prompt:
+            return '[{"emoji":"🎧","titel":"Kleiner Lautsprecher","warum":"Hört viel Musik","preis":22},' \
+                   '{"emoji":"📚","titel":"Buch aus der Lieblingsreihe","warum":"Liest gern","preis":15},' \
+                   '{"emoji":"🎨","titel":"Acrylstifte-Set","warum":"Hobby: Zeichnen","preis":18}]'
+        return "OK"
     async def transcribe(self, data, mime): return "Was steht morgen an?"
     async def speak(self, text, v):
         sr = 24000; out = bytearray()

@@ -359,6 +359,12 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
     except Exception:  # noqa: BLE001
         out["schulweg"] = None
     try:
+        from . import geschenke as _g
+        nxt = next((b for b in (_g.svc_cached(svc, now)) if b["days"] <= 30), None)
+        out["geschenke"] = nxt
+    except Exception:  # noqa: BLE001
+        out["geschenke"] = None
+    try:
         from . import lernen
         out["lernen"] = lernen.summary(svc)
     except Exception:  # noqa: BLE001
@@ -3773,6 +3779,60 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except (TypeError, ValueError) as e:
             raise HTTPException(400, "Ungültige Einstellung.") from e
         return await ab.watch_view(svc, svc.now())
+
+    async def gifts_view(svc, me):
+        from . import geschenke as G
+        now = svc.now()
+        out = []
+        for b in await G.upcoming(svc, now):
+            p = G.person(svc, b["name"])
+            lid = G.list_for(root, me, b["name"])
+            items = []
+            if lid is not None:
+                try:
+                    items = [i["text"] for i in L_detail(lid, me)["items"]][:8]
+                except LookupError:
+                    lid = None
+            out.append({**b, "budget": p["budget"], "ideas": p["ideas"], "running": G.running(p, now),
+                        "list": lid, "on_list": items})
+        return {"people": out}
+
+    def L_detail(lid, me):
+        from . import lists as L
+        return L.detail(root, lid, me)
+
+    @app.get("/app/api/gifts")
+    async def gifts_get(request: Request):
+        from . import premium
+        svc, me, _ = lists_me(request)
+        if not premium.has(root, svc):
+            return {"locked": True}
+        return await gifts_view(svc, me)
+
+    @app.post("/app/api/gifts")
+    async def gifts_post(request: Request):
+        """{name, budget} · {name, ideas: true} (neue Ideen) · {name, take: id} · {name, drop: id}"""
+        from . import geschenke as G
+        svc, me, _ = lists_me(request)
+        premium_only(svc)
+        data = await request.json()
+        name = str(data.get("name") or "").strip()[:30]
+        if not name:
+            raise HTTPException(400, "Für wen?")
+        try:
+            if "budget" in data:
+                G.set_budget(svc, name, data["budget"])
+            if data.get("take"):
+                G.take(svc, root, me, name, str(data["take"]))
+            if data.get("drop"):
+                G.dismiss(svc, name, str(data["drop"]))
+        except (LookupError, ValueError) as e:
+            lists_err(e)
+        if data.get("ideas") and not G.running(G.person(svc, name), svc.now()):
+            if svc.llm is None:
+                raise HTTPException(400, "Der Assistent ist gerade nicht verfügbar.")
+            asyncio.create_task(G.run(svc, name))
+        return await gifts_view(svc, me)
 
     @app.get("/app/api/ab/stops")
     async def ab_stops(request: Request, q: str = ""):
