@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.72** (`app/web/sw.js`). Tests: 313 grün (`python -m pytest -q`).
+- App-Version: **v1.73** (`app/web/sw.js`). Tests: 315 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.73 Privatperson Licht, Profil aufgeräumt, kein blauer Rand
+- Blauer Rand beim Tippen überall entfernt
+- Privatperson kostenlos: Licht über Apple Home; Privat-Pro: Apple Home komplett mit Zeitplan und geteilte Listen
+- Profil: Aktuelles Abo entfernt (Infos zum Abo im Premium/Pro-Fenster), Was dein Assistent kann im Kasten, YPA & Unterstützer über Rechtliches
+- App & Benachrichtigungen von Einrichtung ins Profil unter Mitteilungen
 
 ### 17.12.2026 – v1.72 Nutzer-Bereich, App offen oben, Pausieren
 - Bereich Nutzer unter Updates: Neue Anmeldungen (immer antippbar, App-offen-Schalter oben, neue Nutzer mit Kauf-Wert) und Aktive Nutzer

@@ -201,7 +201,8 @@ input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;paddi
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{flex:1;padding:7px 0 4px;font-size:10px;font-weight:500;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs svg{width:26px;height:26px}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+button:focus-visible,a:focus-visible,[tabindex]:not(input):not(textarea):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+input:focus,input:focus-visible,select:focus,select:focus-visible,textarea:focus,textarea:focus-visible,[contenteditable]:focus{outline:none!important}
 .foot a{text-decoration:underline}
 .legal-links{text-align:center;font-size:13px;color:var(--muted);margin:10px 0 4px}.legal-links a{color:var(--muted);text-decoration:underline}
 .utag{display:inline-block;font-family:-apple-system,system-ui,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:1.8px;padding:3px 9px;border-radius:6px;margin-right:8px;vertical-align:1px;-webkit-text-fill-color:currentColor}
@@ -2823,6 +2824,7 @@ function listsHtml(d){
   }
   h += `</div><div class="group">`;
   h += d.can_create ? `<button class="cell ic" onclick="newList()"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Neue Liste</span></button>`
+                    : myUsage === "privat" ? `<button class="cell ic" onclick="proSheet()"><span class="badge b-blue">＋</span><span class="grow">Neue Liste</span><span class="pill">Pro</span></button>`
                     : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">Neue Liste</span><span class="pill">Premium</span></button>`;
   h += `<button class="cell ic" onclick="joinList()"><span class="badge b-teal">🔑</span><span class="grow" style="color:var(--accent)">Mit Code beitreten</span></button></div>
     <p class="foot">Antippen öffnet die ganze Liste. Die bunten Kreise zeigen, mit wem eine Liste geteilt ist. Mitmachen kann jeder YPA-Nutzer – auch kostenlos.</p>`;
@@ -3137,10 +3139,7 @@ const FEAT = [
   fields:[["server","Server (z. B. nessa.webuntis.com)","text"],["school","Schule (z. B. gym-musterstadt)","text"],["user","Untis-Benutzername","text"],["password","Untis-Passwort","password"]]},
 ];
 function renderGuestSetup(s){
-  const app = GUIDES.find(x=>x.key==="app");
   let h = `<div style="height:12px"></div>`;
-  const isDone = app.done();
-  h += `<details class="guide"><summary><span>${app.title}</span><span class="r">${isDone?`<span class="pill ok"><i data-g="✓"></i> an</span>`:`<span class="pill">offen</span>`}</span></summary><div class="body">${isDone ? app.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol>${app.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`}${app.extra(s)}</div></details>`;
   h += `<div class="sec">Funktionen freischalten</div>`;
   for (const f of FEAT){
     if (hiddenNow().includes(f.key)) continue;  // gibt es in dieser Variante nicht
@@ -3238,7 +3237,7 @@ async function loadSetup(){
   let h = `<div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
     const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : k==="absender" ? (x.from ? `${x.name || "YPA"} <${x.from}>` : "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
     return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>`;
-  for (const g of GUIDES.filter(x => !isGuest || x.always)){
+  for (const g of GUIDES.filter(x => x.key !== "app" && (!isGuest || x.always))){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
     const isDone = g.done && g.done();
@@ -3257,6 +3256,9 @@ async function loadSetup(){
   el.innerHTML = h;
   loadMyLinks();
 }
+window.appGuide = () => { const g = GUIDES.find(x => x.key === "app"), isDone = g.done();
+  sheet("App & Benachrichtigungen", `<div class="card">${isDone ? g.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol style="margin:0;padding-left:20px">${g.steps.map(x=>`<li style="margin:6px 0">${x}</li>`).join("")}</ol>`}
+    ${g.extra()}<button class="btn sec small" style="margin-top:10px" onclick="this.closest('.sheet-bg').remove();helpSetup('app')"><i data-g="💬"></i> Probleme? Im Chat helfen lassen</button></div>`, async () => {}, "Fertig"); };
 /* --- Meine Verknüpfungen: Apple Home (Kurzbefehle) + Wünsche für neue Verknüpfungen --- */
 const WISH_PILL = {bereit:'<span class="pill ok"><i data-g="✓"></i> bereit</span>', fertig:'<span class="pill">bald</span>',
   neu:'<span class="pill todo">⏳ in Prüfung · meist 1–3 Wochen</span>', in_arbeit:'<span class="pill todo">🔧 wird gebaut · bald fertig</span>', abgelehnt:'<span class="pill">✕ nicht möglich</span>'};
@@ -3265,12 +3267,13 @@ async function loadMyLinks(){
   let d; try { d = await api("/app/api/links"); } catch(_){ return; }
   window._links = d;
   let h = `<div class="sec">Meine Verknüpfungen</div>`;
-  h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">einrichten</span>`) : `<span class="pill">Mit Premium</span>`}</span></summary><div class="body">
+  h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">${d.home_level === "licht" ? "Licht einrichten" : "einrichten"}</span>`) : `<span class="pill">Mit Premium</span>`}</span></summary><div class="body">
     <p style="margin:2px 0 10px">Steuere Licht und Geräte aus der Home-App (z. B. Philips Hue, IKEA, Nanoleaf) – per Chat: „Starte Lernmodus“.</p>
     <div class="tip">⚡ Der schnellste Weg für Licht und Geräte: geht <b>sofort</b>, Einrichtung 2–5 Minuten.</div>`;
   if (!d.home_allowed) h += `<div class="tip">Gibt es mit Premium.</div>`;
+  else if (d.home_level === "licht") h += `<div class="tip">💡 <b>Kostenlos: Licht</b> – z. B. „Licht aus“, „Lampe an“, „Gute Nacht“. Alle anderen Geräte und Zeitpläne gibt es mit <a href="#" onclick="proSheet();return false">Privat-Pro</a>.</div>`;
   else {
-    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“${a.plan ? ` · ⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days]||"")} ${esc(a.plan.at)}` : ""}</div></div><button class="btn sec small" onclick="homePlan(${i})" title="Zeitplan">⏰</button> <button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
+    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“${a.plan ? ` · ⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days]||"")} ${esc(a.plan.at)}` : ""}</div></div>${d.home_level === "licht" ? "" : `<button class="btn sec small" onclick="homePlan(${i})" title="Zeitplan">⏰</button>`} <button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
       : `<div class="small muted" style="margin-bottom:8px">Noch keine Aktion.</div>`;
     h += `<button class="btn small" style="margin-top:8px" onclick="homeAdd()">＋ Aktion hinzufügen</button>
       <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">So geht's</summary><ol>
@@ -3646,7 +3649,8 @@ const PRO_TEXT = {
   beruf: {morgenbrief:"<b>Morgenbrief</b> mit Terminen, wichtigen Mails und To-dos", hintergrund:"<b>Recherchen & Ausarbeitungen</b> gründlich im Hintergrund", beobachten:"<b>Webseiten beobachten</b> – z. B. Jobangebote, Preise, News"},
   privat: {routinen:"<b>Eigene Routinen</b> – z. B. sonntags Essensplan und Einkaufsliste", beobachten:"<b>Preise & Webseiten beobachten</b> – z. B. Tickets, Angebote", morgenbrief:"<b>Morgenbrief</b> mit Wetter, Terminen und To-dos"},
 };
-const proItems = (pro) => [...PRO_BASE, ...((pro && pro.extras) || []).map(x => (PRO_TEXT[myUsage] || {})[x.key] || `<b>${esc(x.name)}</b>`)];
+const PRO_ADD = {privat: ["<b>Apple Home komplett</b> – Licht, Steckdosen, Heizung und alles aus der Home-App, auch mit Zeitplan", "<b>Geteilte Listen</b> – z. B. die Einkaufsliste mit Familie oder Mitbewohnern, alle sehen Änderungen sofort"]};
+const proItems = (pro) => [...PRO_BASE, ...(PRO_ADD[myUsage] || []), ...((pro && pro.extras) || []).map(x => (PRO_TEXT[myUsage] || {})[x.key] || `<b>${esc(x.name)}</b>`)];
 let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
@@ -3973,7 +3977,7 @@ const USAGES = {
   beruf: {name:"Berufstätig", g:"💻", hide:["stundenplan"], about:"Für Arbeit, Termine und E-Mails.",
     items:["Termine lesen und eintragen (Kalender)","E-Mails zusammenfassen und Antworten vorschreiben","Bus und Bahn für den Arbeitsweg","Texte, Präsentationen und PDFs erstellen","Recherche im Web und Erinnerungen"]},
   privat: {name:"Privatperson", g:"🏠", hide:["stundenplan"], about:"Für Alltag, Haushalt und Freizeit.",
-    items:["To-dos, Einkaufsliste und Erinnerungen","Termine und Wetter","Bus und Bahn","Bilder erzeugen und kreative Ideen","Merkt sich, was dir wichtig ist"]},
+    items:["To-dos, Einkaufsliste und Erinnerungen","💡 Licht steuern über Apple Home","Termine und Wetter","Bus und Bahn","Bilder erzeugen und kreative Ideen","Merkt sich, was dir wichtig ist"]},
   premium: {name:"Premium", g:"💎", hide:[], premium:true, about:"Alles drin – ohne Tageslimit.", items:PREMIUM_ITEMS},
 };
 const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt premium-opt${sel?" on":""}" ${onclick?`onclick="${onclick}"`:""}>
@@ -3985,7 +3989,7 @@ const proCard = (k, sel, onclick) => { const u = USAGES[k];
   return `<button type="button" class="usage-opt pro-opt pro-pick${sel?" on":""}" onclick="${onclick}"><span class="ribbon pro-rib">Pro</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-teal${sel?" spark":""}">🚀</span><div class="grow" style="text-align:left"><b class="pro-name">${u.name}-Pro</b><div class="small muted">${u.name} – nur stärker.</div></div><span class="radio${sel?" on":""}"></span></div>
   <div class="pro-price">${PRO_PRICE}</div>
-  <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${[...PRO_BASE, ...Object.values(PRO_TEXT[k] || {})].map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
+  <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${[...PRO_BASE, ...(PRO_ADD[k] || []), ...Object.values(PRO_TEXT[k] || {})].map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
 function showUsage(expired){
   let sel = null;
   const bg = document.createElement("div"); bg.className = "usage-bg" + (expired ? " lock-bg" : "");
@@ -4144,7 +4148,8 @@ async function accountHtml(a){
   if (!a.guest) h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Dein Assistent</div><div class="group"><div class="cell" style="display:block;padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>
-    <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button></div>`;
+    <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button>
+    <button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button></div>`;
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>`;
   else h += ``;
   return h;
@@ -4331,7 +4336,8 @@ window.premiumEnded = () => { const U = USAGES[myUsage] || {name: "deinem Modul"
     <button type="button" class="btn full pp-btn" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Premium wieder abonnieren</button>`,
     async () => { await post("/app/api/premium/ended"); toast(`Weiter mit ${U.name} ✓`); if (current === "more") renderMore(); }, `Weiter mit ${U.name}`);
 };
-const freeInfo = (nm) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.</div><p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p>`;
+const freeInfo = (nm) => `<div class="tip"><i data-g="ok"></i> <b>${esc(nm)}</b> ist aktiv.</div>`;
+const aboLink = () => window._abo && window._abo.id ? `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="aboInfo()"><span class="badge b-gray">ℹ️</span><div class="grow">Infos zum Abo<div class="small muted">Abo-ID, Abbuchungen und Kündigen</div></div><span class="chev">›</span></button>` : "";
 window.aboInfo = () => { const A = window._abo; if (!A) return;
   const dl = (d) => d ? esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"})) : "–";
   const row = (ic, t, v) => `<div class="cell ic"><span class="badge b-gray">${ic}</span><span class="grow">${t}</span><span class="val">${v}</span></div>`;
@@ -4361,11 +4367,12 @@ window.premiumSheet = async () => {
   let info;
   if (P.free) info = freeInfo("Premium");
   else if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p>`;
+  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
   else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (20 €), danach 20 € im Monat.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
   else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
   else info = (proOn ? `<div class="tip"><i data-g="🚀"></i> Du hast <b>${esc(myPro.name)}</b>. Wechselst du zu Premium, bekommst du alles – dein restliches Pro-Guthaben wird angerechnet.</div>` : "") + (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Bestellst du jetzt, geht es ohne Unterbrechung weiter – abgebucht wird erst am <b>${dl(P.until)}</b>:</div>` : "") + `<div data-checkout></div>`;
+  if (P.active && !P.trial) info += aboLink();
   const label = canTrial ? "Gratis testen" : "Fertig";
   const famLink = P.family_member || P.family ? "" : `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">Für die ganze Familie?<div class="small muted">Gemeinsame Einkaufsliste, Aufgaben verteilen – für 4 oder 6 Konten</div></div><span class="chev">›</span></button>`;
   sheet("Premium", `${premiumCard(false, "")}${info}${famLink}${LEGAL_LINKS}`, async () => {
@@ -4401,7 +4408,7 @@ window.familySheet = async () => {
       ${F.free > 0 ? `<button type="button" class="btn small" style="margin-top:10px" onclick="familyInvite()">＋ Neuen Einladungslink erstellen</button>`
         : `<p class="foot">Alle Plätze sind vergeben.${F.plan === "familie" ? " Mehr Platz gibt es mit Familie Plus (bis zu 6 Konten)." : ""}</p>`}
       ${used.length ? `<div class="sec">Benutzte Links</div><div class="group">${used.map(i => `<div class="cell" style="opacity:.75"><div class="grow">${esc(i.note || "Einladung")} <span class="small muted">· ${esc(i.code)}</span><div class="small muted">✓ Benutzt von ${esc(i.used_name || "?")} am ${dl(i.used_at)}${i.left ? " · ausgetreten" : ""} – nicht mehr gültig</div></div><span class="pill">verbraucht</span></div>`).join("")}</div>` : ""}
-      <p class="foot">Kündigen und Abo-Infos findest du wie gewohnt im Profil → Aktuelles Abonnement. Endet das Familien-Abo, endet Premium auch für alle Mitglieder – ihre Daten bleiben erhalten.</p>`, async () => {}, "Fertig");
+      <p class="foot">Kündigen und Abo-Infos: Premium → Infos zum Abo. Endet das Familien-Abo, endet Premium auch für alle Mitglieder – ihre Daten bleiben erhalten.</p>`, async () => {}, "Fertig");
     return; }
   let sel = "familie";
   const card = (k) => { const p = F.plans[k];
@@ -4442,9 +4449,10 @@ window.proSheet = async () => {
   let info;
   if (R.active && R.free) info = freeInfo(R.name);
   else if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<p class="foot">Abo-ID, Abbuchungen und Kündigen: Profil → Aktuelles Abonnement → Infos zum Abo.</p><button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
+  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;
   else info = `<div data-checkout></div>`;
+  if (R.active) info += aboLink();
   sheet(esc(R.name), `${card}${info}${LEGAL_LINKS}`, async () => {}, "Fertig");
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   checkout(sb && sb.querySelector("[data-checkout]"), () => { sb.remove(); toast(`Danke! ${R.name} ist aktiv ✓`); refreshHint(); start(); }, "pro");
@@ -4887,15 +4895,14 @@ async function renderMoreInner(){
     window._abo = (onPrem || onPro) ? {id: aid, name: onPrem ? (famN || "Premium") : (R.name || "Pro"), free: onPrem ? !!P.free : !!R.free,
       since: onPrem ? P.since : R.since, price: onPrem ? (famP || PREMIUM_PRICE) : PRO_PRICE, paidSub: !!S.number && !(onPrem ? P.free : R.free),
       next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
-    if (onPrem || onPro) h += `<div class="sec">Aktuelles Abonnement</div><div class="group">
-      <div class="cell ic"><span class="badge ${onPrem ? "b-orange" : "b-teal"}">${onPrem ? "💎" : "🚀"}</span><span class="grow">${esc(onPrem ? (famN || "Premium") : (R.name || "Pro"))}</span><span class="val" style="color:#30d158;font-weight:600">Aktiv</span></div>
-      ${aid ? `<button class="cell ic" onclick="aboInfo()"><span class="badge b-gray">ℹ️</span><span class="grow">Infos zum Abo</span><span class="chev">›</span></button>` : ""}</div>`; }
+  }
   if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
     const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>`; }
   if (isGuest) api("/app/api/family").then(F => { window._fam = F; }).catch(() => {});
   h += `<div class="sec">Mitteilungen</div><div class="group">
+    <button class="cell ic" onclick="appGuide()"><span class="badge b-blue">📲</span><div class="grow">App & Benachrichtigungen<div class="small muted">Installieren und Mitteilungen einrichten</div></div>${pushOn ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">offen</span>`}<span class="chev">›</span></button>
     ${(isGuest?[]:["beide","app","telegram"]).map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
     ${pushOn ? `<div class="cell ic"><span class="badge b-blue">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An <i data-g="✓"></i></span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-blue">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
     <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button>
@@ -4903,12 +4910,11 @@ async function renderMoreInner(){
   if (isGuest) h += `<div class="sec">Feedback & Hilfe</div><div class="group">
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">${isPrem()?"Direkt zum Entwickler":"Nachricht ans Entwickler-Team"}<div class="small muted">${isPrem()?"Wünsche & individuelle Einrichtung · Antwort meist in 30 Min.":"Ideen, Fehler oder Fragen – mit Screenshot"}</div></div>${isPrem()?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">Vorrang</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button></div>`;
-  h += `<div class="group" style="margin-top:22px"><button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button></div>`;
-  if (acc) h += `<div class="sec">Datenschutz & Rechtliches</div><div class="group"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${acc.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button>`;
-  if (acc) h += `<button class="cell ic" data-sb="Rechtliches Impressum AGB Widerruf Widerrufsbelehrung Kündigen Verträge" onclick="legalPage()"><span class="badge b-gray">⚖️</span><div class="grow"><b>Rechtliches</b><div class="small muted">Impressum, AGB, Widerruf und Kündigen</div></div><span class="chev">›</span></button></div>`;
   if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
     h += `<div class="sec">YPA & Unterstützer</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
       <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
+  if (acc) h += `<div class="sec">Datenschutz & Rechtliches</div><div class="group"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${acc.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button>`;
+  if (acc) h += `<button class="cell ic" data-sb="Rechtliches Impressum AGB Widerruf Widerrufsbelehrung Kündigen Verträge" onclick="legalPage()"><span class="badge b-gray">⚖️</span><div class="grow"><b>Rechtliches</b><div class="small muted">Impressum, AGB, Widerruf und Kündigen</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;

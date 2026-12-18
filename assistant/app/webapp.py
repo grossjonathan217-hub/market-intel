@@ -1669,7 +1669,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def links_me(request: Request):
         _, svc, _ = ctx(request)
         from . import links
-        return {"home_allowed": links.allowed(root, svc, "apple_home"), "can_wish": links.can_wish(root, svc),
+        level = links.home_level(root, svc)
+        return {"home_allowed": bool(level), "home_level": level, "can_wish": links.can_wish(root, svc),
                 "actions": links.home_actions(svc), "wishes": links.my_wishes(root, svc),
                 "status": links.STATUS}
 
@@ -1677,9 +1678,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def links_home(request: Request):
         _, svc, _ = ctx(request)
         from . import links
-        if not links.allowed(root, svc, "apple_home"):
+        level = links.home_level(root, svc)
+        if not level:
             raise HTTPException(403, "Apple Home ist in deinem Konto noch nicht freigeschaltet.")
         data = await request.json()
+        if level == "licht" and (data.get("schedule") or not (data.get("unschedule") or data.get("remove")
+                                                              or links.is_light(data.get("name", ""), data.get("shortcut")))):
+            raise HTTPException(403, links.LIGHT_ONLY)
         if data.get("unschedule"):
             res = links.unschedule_home_action(svc, data.get("name", ""))
         elif data.get("schedule"):
@@ -2473,7 +2478,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def lists_overview(request: Request):
         svc, me, L = lists_me(request)
         from . import premium
-        can = premium.has(root, svc)
+        can = premium.can_share_lists(root, svc)
         todos = svc.store.open_todos() if hasattr(svc.store, "open_todos") else []
         today = svc.now().date().isoformat()
         over = sum(1 for t in todos if (t.get("due") or "9") < today)
@@ -2487,8 +2492,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         try:
             if "create" in data:
                 from . import premium
-                if not premium.has(root, svc):
-                    raise HTTPException(403, "Eigene Listen erstellen geht mit Premium. Mitmachen kann jeder.")
+                if not premium.can_share_lists(root, svc):
+                    raise HTTPException(403, "Eigene Listen erstellen geht mit Premium oder Privat-Pro. Mitmachen kann jeder.")
                 c = data["create"] or {}
                 return {"ok": True, "list": L.create(root, me, c.get("name", ""), c.get("kind", "frei"))}
             if "join" in data:

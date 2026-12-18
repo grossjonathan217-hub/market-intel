@@ -31,6 +31,14 @@ def has(root, svc) -> bool:
     return root is not None and is_premium(root, svc)
 
 
+def can_share_lists(root, svc) -> bool:
+    """Eigene (teilbare) Listen erstellen: Premium, Admin und Privatperson mit Pro."""
+    if has(root, svc):
+        return True
+    from .tenants import tier, usage
+    return root is not None and usage(svc) == "privat" and tier(root, svc) == "pro"
+
+
 # --- YPA meldet sich von selbst ------------------------------------------------------------------------------
 PROACTIVE_KEY = "proactive"
 PROACTIVE_DEFAULT = {"abend": True, "woche": True, "abend_zeit": "19:30"}

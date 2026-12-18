@@ -85,6 +85,24 @@ def allowed(root, svc, key: str) -> bool:
     return bool(item) and item.get("status") == "fertig" and mod in (item.get("modules") or [])
 
 
+LIGHT_RE = re.compile(r"licht|lampe|leucht|light|hell|dimm|dunkel|gute nacht|nachtlicht|\bled|hue|nanoleaf|stimmung",
+                      re.I)
+LIGHT_ONLY = ("Kostenlos geht Apple Home nur für Licht (z. B. „Licht aus“, „Lampe an“, „Gute Nacht“). Alle anderen "
+              "Geräte aus der Home-App und Zeitpläne gibt es mit Privat-Pro.")
+
+
+def home_level(root, svc) -> str | None:
+    """Apple Home: "voll", "licht" (Privatperson kostenlos: nur Licht-Aktionen, kein Zeitplan) oder None."""
+    from .tenants import is_premium, tier, usage
+    if getattr(svc, "guest", False) and root is not None and not is_premium(root, svc) and usage(svc) == "privat":
+        return "voll" if tier(root, svc) == "pro" else "licht"
+    return "voll" if allowed(root, svc, "apple_home") else None
+
+
+def is_light(name: str, shortcut: str | None = None) -> bool:
+    return bool(LIGHT_RE.search(f"{name or ''} {shortcut or ''}"))
+
+
 def can_wish(root, svc) -> bool:
     return module_of(root, svc) in ("admin", "premium")
 
