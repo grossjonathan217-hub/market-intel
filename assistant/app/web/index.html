@@ -1580,7 +1580,6 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
         <div class="cell" id="rg-invite-cell"><input class="field2" id="rg-invite" autocapitalize="characters" autocomplete="off" placeholder="Einladungscode (optional)"></div>
       </div>
       <p class="foot" id="rg-invite-hint" style="padding-top:0;margin-top:-4px"><b>Optional</b> – du kannst das Feld leer lassen. Einladungscodes bekommst du nur vom Admin.</p>
-      <p class="foot" id="rg-approval" style="padding-top:0">Ohne Einladungscode bestätigt der Admin dein Konto – meist geht das schnell.</p>
       <label class="consent"><input type="checkbox" id="rg-accept"> <span>Ich habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen. Mir ist bewusst, dass meine Nachrichten von einer KI (Google Gemini) beantwortet werden, die Fehler machen kann.</span></label>
       <button class="btn full" style="margin-top:6px">Konto erstellen</button>
       <p class="foot" style="text-align:center">YPA ist ab 16 Jahren.</p>
@@ -1961,6 +1960,7 @@ window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e
   toast("Neuer Chat ✓"); const i = $("#input"); if (i) i.focus(); };
 
 function showLogin(){
+  if (document.querySelector("[data-cinfo]") && $("#view-login").classList.contains("active")) return;  // Code-Feld bleibt oben
   stopPolling(); try { localStorage.removeItem("ypa-me"); Object.keys(localStorage).filter(k => k.startsWith("ypa-q:")).forEach(k => localStorage.removeItem(k)); } catch(_){} for (const k in QC) delete QC[k]; earlyView = null;
   document.body.classList.remove("tier-pro", "tier-premium", "tier-admin");
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
@@ -1972,7 +1972,7 @@ function showLogin(){
   authStep(join ? "register" : (seen ? "login" : "start"));
   if (join) $("#rg-invite").value = join.toUpperCase();
   else if (!seen && !localStorage.getItem("ypa-quiz-done")) quizOpen();
-  fetch("/app/api/signup").then(r=>r.json()).then(d=>{ signupApproval = !!d.approval; $("#rg-approval").classList.toggle("hidden", !signupApproval); }).catch(()=>{});
+  fetch("/app/api/signup").then(r=>r.json()).then(d=>{ signupApproval = !!d.approval; }).catch(()=>{});
   if (!join) codeResume();
 }
 
@@ -2099,7 +2099,6 @@ window.authStep = (step) => {
   $("#auth-back").classList.toggle("hidden", step==="start" || step==="pending");
   $("#admin-banner").classList.toggle("hidden", step==="admin" || step==="pending");
   $("#auth-sub").textContent = {start:"Dein persönlicher, privater Assistent.", login:"Willkommen zurück!", register:"Erstelle dein eigenes, privates Konto.", pending:"Konto erstellt ✓", admin:"Bereich für den Administrator."}[step];
-  $("#rg-approval").classList.toggle("hidden", !signupApproval);
   $("#login-msg").textContent = "";
   localStorage.setItem("ypa-seen", "1");
 };
@@ -2135,10 +2134,11 @@ window.pwForgot = () => {
   sheet("Passwort vergessen", `<div class="group"><div class="cell"><input class="field2" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse deines Kontos" value="${esc($("#li-email").value||"")}"></div></div>
     <p class="foot">Wir schicken dir einen 6-stelligen Code an diese Adresse. Schau auch im Spam-Ordner nach.</p>`,
     async (bg) => { const email = bg.querySelector("form").email.value.trim();
-      await post("/app/api/password/forgot", {email}); setTimeout(() => pwResetStep(email), 300); }, "Code senden");
+      await post("/app/api/password/forgot", {email}); localStorage.setItem(CODE_KEY, JSON.stringify({k: "reset", e: email, at: Date.now()}));
+      setTimeout(() => pwResetStep(email), 300); }, "Code senden");
 };
-window.pwResetStep = (email) => {
-  sheet("Neues Passwort", `<input type="email" name="user" autocomplete="username" value="${esc(email)}" class="hidden"><div class="group">
+window.pwResetStep = (email, at0) => {
+  sheet("Neues Passwort", `<input type="email" name="user" autocomplete="username" value="${esc(email)}" class="hidden" data-cinfo><div class="group">
     <div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code aus der E-Mail"></div>
     <div class="cell"><input class="field2" name="n1" type="password" autocomplete="new-password" placeholder="Neues Passwort"></div>
     <div class="cell"><input class="field2" name="n2" type="password" autocomplete="new-password" placeholder="Wiederholen"></div></div>
@@ -2146,8 +2146,14 @@ window.pwResetStep = (email) => {
     async (bg) => { const f = bg.querySelector("form");
       if (f.n1.value !== f.n2.value) throw new Error("Die Passwörter stimmen nicht überein.");
       const r = await post("/app/api/password/reset", {email, code: f.code.value, new: f.n1.value});
-      toast("Passwort geändert ✓");
+      done(); toast("Passwort geändert ✓");
       if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }, "Speichern");
+  const at = at0 || Date.now(), bg = [...document.querySelectorAll(".sheet-bg")].pop();
+  const done = () => { clearInterval(tm); document.removeEventListener("visibilitychange", vis); codeClear(); };
+  const check = () => { if (!bg.isConnected){ done(); return; } if (Date.now() - at < CODE_MS) return; done(); bg.remove(); toast("Der Code ist abgelaufen – bitte nochmal anfordern."); };
+  const tm = setInterval(check, 10000), vis = () => { if (!document.hidden) check(); };
+  document.addEventListener("visibilitychange", vis);
+  bg.querySelector("[data-x]").addEventListener("click", done);
 };
 /* Eltern-Adresse ändern: geht nur mit Code, den die bisherige Eltern-Adresse bekommt */
 window.parentMailChange = (after) => {
@@ -2182,7 +2188,7 @@ function codeSheet(msg, run, kind, at0){
     // nach 5 Minuten (auch wenn man so lange nicht in der App war) schließt sich das Feld
     const check = () => { if (Date.now() - at < CODE_MS || !bg.isConnected) return; stop(); codeClear(); bg.remove();
       toast("Der Code ist abgelaufen – bitte nochmal anfordern."); bad(new Error("Abgebrochen.")); };
-    const tm = setInterval(check, 10000), vis = () => { if (!document.hidden) check(); };
+    const tm = setInterval(check, 10000), vis = () => { if (document.hidden) return; check(); const i = bg.isConnected && bg.querySelector("[name=code]"); if (i) i.focus(); };
     document.addEventListener("visibilitychange", vis);
     const stop = () => { clearInterval(tm); document.removeEventListener("visibilitychange", vis); };
     bg.querySelector("[data-x]").onclick = () => { stop(); codeClear(); bg.remove(); bad(new Error("Abgebrochen.")); };
@@ -2195,6 +2201,7 @@ function codeSheet(msg, run, kind, at0){
 async function codeResume(){
   if (document.querySelector("[data-cinfo]")) return;  // Feld ist schon offen
   const c = codeGet(); if (!c){ codeClear(); return; }
+  if (c.k === "reset"){ authStep("login"); pwResetStep(c.e, c.at); return; }
   authStep(c.k === "register" ? "register" : "login");
   const run = (code) => post("/app/api/code/resume", {ticket: (codeGet() || c).t, code});
   try { const r = await codeSheet(c.m, run, c.k, c.at); await afterAuth(c.k, r); }
