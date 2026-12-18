@@ -140,7 +140,7 @@ def setup_checks(svc: Services) -> list[dict]:
          f"{cmd} autoupdate" if age is None else f"letzter Lauf vor {age:.0f} Tagen – {cmd} autoupdate")
 
     for key, label, where in (("wecker", "iPhone: Wecker-Sync", "README 10c"),
-                              ("fokus", "iPhone: Fokus-Sync (Nicht stören)", "README 10"),
+                              ("fokus", "iPhone: Fokus-An / Fokus-Aus (Nicht stören)", "README 10"),
                               ("zuhause", "iPhone: Zuhause angekommen", "README 10b"),
                               ("verlassen", "iPhone: Zuhause verlassen", "App → Einrichtung"),
                               ("siri", "iPhone: Siri „Assistent“", "App → Einrichtung"),

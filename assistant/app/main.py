@@ -453,7 +453,7 @@ def shortcut_links(svc: Services) -> str:
         return "⚠️ Dafür fehlen DOMAIN oder FOCUS_TOKEN in der .env (einrichten.sh server)."
     return ("📲 *Adressen für deine iPhone-Kurzbefehle* (lange drücken → Kopieren). Nicht weitergeben!\n\n"
             f"⏰ Wecker-Sync:\n`{base}/api/alarm?token={tok}`\n\n"
-            f"🔕 Fokus-Sync:\n`{base}/api/focus/state?token={tok}`\n\n"
+            f"🔕 Fokus-An / Fokus-Aus (gleicher Link):\n`{base}/api/focus/state?token={tok}`\n\n"
             f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`\n\n"
             f"🚪 Zuhause verlassen (Licht aus):\n`{base}/api/left?token={tok}`\n\n"
             f"🗣️ Siri-Assistent:\n`{base}/api/ask?token={tok}`\n\n"

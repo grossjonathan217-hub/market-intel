@@ -3599,14 +3599,15 @@ const GUIDES = [
   extra: () => `<div class="row" style="gap:8px;flex-wrap:wrap">${pushOn?"":`<button class="btn small" onclick="enablePush()">Benachrichtigungen einschalten</button>`}<button class="btn sec small" onclick="testPush()">Test</button></div>
    ${STANDALONE?"":`<div class="warnbox">Du bist gerade im Browser. Benachrichtigungen gehen auf dem iPhone nur in der App vom Home-Bildschirm.</div>`}`},
  {key:"fokus", title:"🔕 Nicht stören in der Schule", steps:[
-   "App <b>Kurzbefehle</b> → <b>+</b> → Name: <b>Fokus-Sync</b> (falls „Was soll dein Kurzbefehl tun?“ kommt: <b>X</b>).",
-   "Aktion <b>„Inhalte von URL abrufen“</b> → bei <b>URL</b> deinen Link (unten kopieren) einfügen.",
-   "Aktion <b>„Wenn“</b>: Bedingung auf <b>Inhalt der URL</b> stellen → <b>ist</b> → <code>an</code>.",
-   "Steht dort „Dateigröße“: antippen → oben <b>Typ: Text</b> wählen.",
-   "Zwischen „Wenn“ und „Sonst“: Aktion <b>„Fokus festlegen“</b> → <b>Nicht stören = Ein</b>.",
-   "Zwischen „Sonst“ und „Ende“: nochmal <b>„Fokus festlegen“</b> → <b>Nicht stören = Aus</b>.",
-   "Mit ▶️ testen.",
-   "<b>Automation</b> → <b>+</b> → <b>Tageszeit</b> für <b>jede</b> Uhrzeit unten · Wiederholen: <b>Mo–Fr</b> · Automation an, Benachrichtigen aus · Aktion <b>Kurzbefehl ausführen → Fokus-Sync</b>."],
+   "Zwei Kurzbefehle – so klappt es <b>auch ohne Internet</b>: Erst wird der Fokus geschaltet, danach fragt das iPhone YPA (falls eine Stunde ausfällt). Ohne Netz bleibt einfach das Erste.",
+   "<b>Kurzbefehl 1</b>: Kurzbefehle → <b>+</b> → Name: <b>Fokus-An</b> (falls „Was soll dein Kurzbefehl tun?“ kommt: <b>X</b>).",
+   "Als <b>erste</b> Aktion <b>„Fokus festlegen“</b> → <b>Nicht stören = Ein</b>.",
+   "Dann <b>„Inhalte von URL abrufen“</b> → deinen Link (unten kopieren) einfügen.",
+   "Dann <b>„Wenn“</b>: <b>Inhalt der URL</b> → <b>ist</b> → <code>aus</code> (steht dort „Dateigröße“: antippen → <b>Typ: Text</b>). Darin <b>„Fokus festlegen“</b> → <b>Nicht stören = Aus</b>. „Sonst“ bleibt leer.",
+   "<b>Kurzbefehl 2</b>: Fokus-An <b>duplizieren</b> (lange drücken → Duplizieren), umbenennen in <b>Fokus-Aus</b>.",
+   "In Fokus-Aus die erste Aktion auf <b>Nicht stören = Aus</b> stellen, bei „Wenn … ist“ <code>an</code> eintragen und darin <b>Nicht stören = Ein</b>.",
+   "<b>Automation</b> → <b>+</b> → <b>Tageszeit</b> für jede <b>(an)</b>-Uhrzeit unten → Kurzbefehl <b>Fokus-An</b>; für jede <b>(aus)</b>-Uhrzeit → <b>Fokus-Aus</b>. Wiederholen: <b>Mo–Fr</b> · Sofort ausführen · Benachrichtigen aus.",
+   "Hattest du schon „Fokus-Sync“? Dessen Automationen löschen bzw. auf Fokus-An / Fokus-Aus umstellen."],
   extra: (s) => { const t = s.focus_times||{}; if (t.error) return `<div class="warnbox">${esc(t.error)}</div>`;
     const all = [...(t.an_um||[]).map(x=>x+" (an)"), ...(t.aus_um||[]).map(x=>x+" (aus)")];
     return all.length ? `<div class="tip"><b>Deine Uhrzeiten:</b> ${all.map(esc).join(" · ")}<br><span class="small">Ändert sich dein Stundenplan, schau hier nochmal nach.</span></div>` : ""; }},

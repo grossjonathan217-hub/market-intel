@@ -223,19 +223,18 @@ Apple erlaubt keinem Server, den Fokus direkt zu schalten. Das erledigt ein Kurz
 der beim Server nachfragt, ob gerade Schulzeit ist.
 
 1. In `.env` ein langes Zufallspasswort für `FOCUS_TOKEN` setzen (z. B. Ausgabe von `openssl rand -hex 16`).
-2. App **Kurzbefehle → +** → Name **„Fokus-Sync“**:
-   1. Aktion **„Inhalte von URL abrufen“**:
-      `https://meinassistent.duckdns.org/api/focus/state?token=DEIN_FOCUS_TOKEN`
-   2. Aktion **„Wenn“**: *Inhalte der URL* **ist** `an`
-      → darin **„Fokus festlegen“**: *Nicht stören* **einschalten**
-   3. **„Sonst“** → **„Fokus festlegen“**: *Nicht stören* **ausschalten**
+2. Zwei Kurzbefehle (funktionieren auch ohne Internet: erst schalten, dann beim Server nachfragen;
+   ohne Netz bricht „Inhalte von URL abrufen“ ab und das Geschaltete bleibt):
+   - **„Fokus-An“**: „Fokus festlegen“ *Nicht stören* **ein** → „Inhalte von URL abrufen“
+     `https://meinassistent.duckdns.org/api/focus/state?token=DEIN_FOCUS_TOKEN` → „Wenn“ *Inhalte der URL*
+     **ist** `aus` → „Fokus festlegen“ *Nicht stören* **aus**.
+   - **„Fokus-Aus“**: genauso, nur umgekehrt (erst **aus**, bei `an` wieder **ein**).
 3. Welche Uhrzeiten du brauchst, zeigt dir:
    `https://meinassistent.duckdns.org/api/focus/times?token=DEIN_FOCUS_TOKEN`
    (z. B. `an_um: ["07:50"]`, `aus_um: ["11:15","13:00","15:20"]`)
-4. Kurzbefehle → **Automation → + → Tageszeit** → für **jede** dieser Uhrzeiten eine Automation:
-   Wochentage Mo–Fr, **„Sofort ausführen“**, Aktion: Kurzbefehl **Fokus-Sync** ausführen.
-   Es schadet nicht, wenn sie zu einer Zeit läuft, in der nichts umgeschaltet werden muss. Fällt eine
-   Stunde aus, schaltet sie den Fokus richtig.
+4. Kurzbefehle → **Automation → + → Tageszeit**, Wochentage Mo–Fr, **„Sofort ausführen“**:
+   für jede `an_um`-Zeit **Fokus-An**, für jede `aus_um`-Zeit **Fokus-Aus**.
+   Fällt eine Stunde aus oder endet die Schule an dem Tag später, korrigiert die Nachfrage beim Server den Fokus.
 
 ### 10b. „Zuhause angekommen“ auf dem iPhone
 

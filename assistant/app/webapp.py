@@ -639,7 +639,7 @@ def todos_data(svc: Services) -> dict:
     }
 
 
-SHORTCUTS = [("fokus", "Fokus-Sync", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),
+SHORTCUTS = [("fokus", "Fokus-An / Fokus-Aus", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),
              ("zuhause", "Zuhause angekommen", "/api/arrived"), ("verlassen", "Zuhause verlassen", "/api/left"),
              ("siri", "Siri „Assistent“", "/api/ask"), ("ha", "HA-Sync", "/api/notes"),
              ("screen", "Bildschirmzeit (App geöffnet)", "/api/screen"),
