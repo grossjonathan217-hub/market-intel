@@ -1472,6 +1472,22 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
 .wx-hi{width:30px;height:30px;font-size:0}.wx-di{width:28px;height:28px;font-size:0;flex:none}
 .wx-hero{padding-top:22px}
 .badge.wxbadge{display:grid;place-items:center;padding:0}.badge.wxbadge .wxa{width:25px;height:25px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+
+/* Wetter: Orte zum Wischen */
+.wx-pager{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:flex-start}
+.wx-pager::-webkit-scrollbar{display:none}
+.wx-pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;padding:0 16px;box-sizing:border-box;min-width:0}
+.wx-pg.off{height:60vh;overflow:hidden}
+.wx-o{display:flex;align-items:center;justify-content:center;gap:6px;font-size:22px;font-weight:600;letter-spacing:-.2px}
+.wx-ha{display:inline-grid;width:15px;height:15px}.wx-ha svg{width:100%;height:100%}
+.wx-dots{display:flex;justify-content:center;align-items:center;gap:7px;height:12px;margin:-2px 0 2px;position:relative;z-index:1}
+.wx-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45);transition:background .2s,transform .2s}
+.wx-dots i.on{background:#fff;transform:scale(1.15)}
+.wx-dots i.h{width:10px;height:10px;border-radius:0;background:none;color:rgba(255,255,255,.5)}.wx-dots i.h.on{color:#fff}.wx-dots i.h svg{width:100%;height:100%;display:block}
+.wx-load{display:grid;place-items:center;height:200px}.wx-load i{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;animation:ldspin .8s linear infinite}
+.wxs .sheet .bar .bclr.wxq{color:var(--accent)!important;display:grid;place-items:center}
+.wxs .sheet .bar .bclr.wxq svg{width:21px!important;height:21px!important}
+.wxq-i{display:grid;width:20px;height:20px;color:var(--muted)}.wxq-i svg{width:100%;height:100%}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -2435,18 +2451,114 @@ function wxFx(sky){
   if (sky === "gewitter") x += `<i class="wx-fl"></i>`;
   return `<div class="wx-fx" aria-hidden="true">${x}</div>`;
 }
-window.wxPage = () => {
-  const W = (window._todayD || {}).wetter; if (!W) return;
+const WX_Q = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>`;
+const WX_HERE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.4 3.6 3.7 10.4c-.8.3-.7 1.5.1 1.7l6.6 1.5 1.5 6.6c.2.8 1.4.9 1.7.1l6.8-16.7z"/></svg>`;
+function wxBody(W, label, here){
   const WD = (iso, i) => i === 0 ? "Heute" : new Date(iso + "T12:00").toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "");
   const lo = Math.min(...W.days.map(x => x.lo)), hi = Math.max(...W.days.map(x => x.hi)), span = Math.max(1, hi - lo);
-  const pg = listPage("Wetter"), sky = wxSky(W);
-  pg.classList.add("wxs", "wx-" + sky); pg.insertAdjacentHTML("afterbegin", wxFx(sky));
-  pg.querySelector("[data-body]").innerHTML = `<div class="wx-hero"><div class="wx-t">${W.now}°</div><div class="wx-s">${esc(W.txt.charAt(0).toUpperCase() + W.txt.slice(1))}${W.feel != null ? ` · gefühlt ${W.feel}°` : ""}</div><div class="wx-r">Höchst ${W.hi}° · Tiefst ${W.lo}°</div></div>
+  return `<div class="wx-hero"><div class="wx-o">${here ? `<span class="wx-ha">${WX_HERE}</span>` : ""}${esc(label || W.ort)}</div><div class="wx-t">${W.now}°</div><div class="wx-s">${esc(W.txt.charAt(0).toUpperCase() + W.txt.slice(1))}${W.feel != null ? ` · gefühlt ${W.feel}°` : ""}</div><div class="wx-r">Höchst ${W.hi}° · Tiefst ${W.lo}°</div></div>
     ${(W.tips || []).length ? `<div class="tip">${W.tips.map(esc).join(" · ")}</div>` : ""}
     <div class="sec">Stündlich</div><div class="group wx-h">${W.hours.map((x, i) => `<div><span class="small muted">${i ? x.t : "Jetzt"}</span><span class="wx-hi">${wxArt(x.icon)}</span><b>${x.temp}°</b>${x.p >= 30 ? `<span class="wx-p">${x.p} %</span>` : ""}</div>`).join("")}</div>
-    <div class="sec">Nächste Tage</div><div class="group">${W.days.map((x, i) => `<div class="cell wx-d"><span class="wx-dn">${WD(x.date, i)}</span><span class="wx-di">${wxArt(x.icon)}</span><span class="small wx-rp">${x.p >= 20 ? "💧" + x.p + " %" : ""}</span><span class="muted">${x.lo}°</span><span class="wx-bar"><i style="left:${(x.lo - lo) / span * 100}%;right:${100 - (x.hi - lo) / span * 100}%"></i></span><b>${x.hi}°</b></div>`).join("")}</div>
-    <p class="foot">Für ${esc(W.ort)} · ändern unter Einrichtung → Wohnort</p>`;
+    <div class="sec">Nächste Tage</div><div class="group">${W.days.map((x, i) => `<div class="cell wx-d"><span class="wx-dn">${WD(x.date, i)}</span><span class="wx-di">${wxArt(x.icon)}</span><span class="small wx-rp">${x.p >= 20 ? "💧" + x.p + " %" : ""}</span><span class="muted">${x.lo}°</span><span class="wx-bar"><i style="left:${(x.lo - lo) / span * 100}%;right:${100 - (x.hi - lo) / span * 100}%"></i></span><b>${x.hi}°</b></div>`).join("")}</div>`;
+}
+const wxLoc = () => localStorage.getItem("ypa-wx-loc");  // "yes" | "no" | null (noch nicht gefragt)
+const wxSaved = () => { try { return JSON.parse(localStorage.getItem("ypa-wxp") || "[]"); } catch(_){ return []; } };
+/* Seiten: [Standort] · Wohnort · eigene Orte – wischen wie beim Kalender, man startet immer beim Standort */
+function wxDraw(pg){
+  const P = pg._pages, box = pg.querySelector(".wx-pager");
+  box.innerHTML = P.map((x, i) => `<section class="wx-pg" data-i="${i}">${x.W ? wxBody(x.W, x.label, x.here) + (x.foot ? `<p class="foot">${x.foot}</p>` : "") : x.err ? `<div class="wx-hero"><div class="wx-o">${esc(x.label)}</div></div><div class="tip">${esc(x.err)}</div>` : `<div class="wx-hero"><div class="wx-o">${x.here ? `<span class="wx-ha">${WX_HERE}</span>` : ""}${esc(x.label)}</div></div><div class="wx-load"><i></i></div>`}</section>`).join("");
+  pg.querySelector(".wx-dots").innerHTML = P.length > 1 ? P.map((x, i) => `<i class="${x.here ? "h" : ""}">${x.here ? WX_HERE : ""}</i>`).join("") : "";
+  wxSet(pg, pg._i || 0, true);
+}
+function wxSet(pg, i, jump){
+  const P = pg._pages; i = Math.max(0, Math.min(P.length - 1, i)); pg._i = i;
+  const box = pg.querySelector(".wx-pager");
+  if (jump) box.scrollLeft = i * box.clientWidth;
+  pg.querySelectorAll(".wx-dots i").forEach((d, j) => d.classList.toggle("on", j === i));
+  const W = P[i] && P[i].W, sky = W ? wxSky(W) : "teils";
+  if (pg._sky !== sky){ pg._sky = sky; pg.className = pg.className.replace(/\bwx-\w+/g, "").trim() + " wx-" + sky;
+    const fx = pg.querySelector(".wx-fx"); if (fx) fx.remove(); pg.insertAdjacentHTML("afterbegin", wxFx(sky)); }
+  // Höhe an die sichtbare Seite anpassen (sonst bestimmt die längste Seite die Länge)
+  box.querySelectorAll(".wx-pg").forEach((s, j) => s.classList.toggle("off", Math.abs(j - i) > 1));
+}
+async function wxFill(pg, x){
+  try { const q = new URLSearchParams({lat: x.lat, lon: x.lon, name: x.here ? "" : x.label, here: x.here ? 1 : 0});
+    x.W = await api("/app/api/weather/at?" + q); if (x.here && x.W.ort) x.label = x.W.ort; }
+  catch(e){ x.err = e.message || "Wetter gerade nicht erreichbar"; }
+  if (document.body.contains(pg)){ const i = pg._i; const sec = pg.querySelector(`.wx-pg[data-i="${pg._pages.indexOf(x)}"]`);
+    if (sec) sec.innerHTML = x.W ? wxBody(x.W, x.label, x.here) + (x.foot ? `<p class="foot">${x.foot}</p>` : "") : `<div class="wx-hero"><div class="wx-o">${esc(x.label)}</div></div><div class="tip">${esc(x.err)}</div>`;
+    wxSet(pg, i); }
+}
+function wxHere(pg){
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    if (!document.body.contains(pg)) return;
+    const x = {here: true, label: "Dein Standort", lat: pos.coords.latitude.toFixed(3), lon: pos.coords.longitude.toFixed(3), foot: "Dein aktueller Standort · wird nicht gespeichert"};
+    const moved = pg._i > 0 || pg.querySelector(".wx-pager").scrollLeft > 4;
+    pg._pages.unshift(x); pg._i = moved ? pg._i + 1 : 0; wxDraw(pg); wxFill(pg, x);
+  }, err => { if (err && err.code === 1){ localStorage.setItem("ypa-wx-loc", "no"); toast("Standort nicht freigegeben – unter Orte (Lupe) wieder einschaltbar"); } },
+  {enableHighAccuracy: false, maximumAge: 10 * 60000, timeout: 12000});
+}
+function wxPagesBase(){
+  const W = (window._todayD || {}).wetter, P = [];
+  if (W && W.now != null) P.push({label: W.ort, W, foot: `Dein Wohnort · ändern unter Einrichtung → Wohnort`});
+  wxSaved().forEach(o => P.push({label: o.name, lat: o.lat, lon: o.lon, foot: esc(o.region || "")}));
+  return P;
+}
+window.wxPage = async () => {
+  const pg = listPage("Wetter"); pg.classList.add("wxs");
+  pg.querySelector(".bar").insertAdjacentHTML("beforeend", `<button type="button" class="bclr wxq" aria-label="Orte suchen" onclick="wxPlaces()">${WX_Q}</button>`);
+  pg.querySelector("[data-body]").innerHTML = `<div class="wx-dots"></div><div class="wx-pager"></div>`;
+  pg._pages = wxPagesBase(); pg._i = 0; wxDraw(pg);
+  pg._pages.filter(x => !x.W).forEach(x => wxFill(pg, x));
+  const box = pg.querySelector(".wx-pager"); let t;
+  box.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(box.scrollLeft / Math.max(1, box.clientWidth)); if (i !== pg._i) wxSet(pg, i); }, 90); }, {passive: true});
+  api("/app/api/weather/places").then(r => { const a = JSON.stringify(r.places || []); if (a !== JSON.stringify(wxSaved())){ localStorage.setItem("ypa-wxp", a); wxRebuild(pg); } }).catch(() => {});
+  // Standort: beim ersten Mal fragen, danach merken
+  let ok = wxLoc();
+  if (ok === null){ ok = (await glassAsk("Darf die App deinen Standort fürs Wetter verwenden? Er wird nur zum Abrufen genutzt und nicht gespeichert.", "Erlauben", "Nicht erlauben", false)) ? "yes" : "no";
+    localStorage.setItem("ypa-wx-loc", ok); }
+  if (ok === "yes") wxHere(pg);
 };
+function wxRebuild(pg){
+  if (!pg || !document.body.contains(pg)) return;
+  const here = pg._pages.find(x => x.here), old = pg._pages, P = wxPagesBase();
+  P.forEach(x => { const o = old.find(y => !y.here && y.label === x.label && y.W); if (o) x.W = o.W; });
+  if (here && wxLoc() === "yes") P.unshift(here);
+  pg._pages = P; pg._i = Math.min(pg._i, P.length - 1); wxDraw(pg); P.filter(x => !x.W && !x.here).forEach(x => wxFill(pg, x));
+}
+/* Lupe: Orte suchen, hinzufügen, entfernen; Standort an/aus */
+window.wxPlaces = () => {
+  sheet("Orte", `<div class="group"><div class="cell ic"><span class="wxq-i">${WX_Q}</span><input class="field2" id="wxq-in" placeholder="Stadt oder Ort suchen" autocomplete="off" enterkeyhint="search"></div></div><div id="wxq-res"></div>
+    <div class="sec">Deine Orte</div><div class="group" id="wxq-my"></div>
+    <div class="group" style="margin-top:14px"><button type="button" class="cell ic" onclick="wxLocToggle(this)"><span class="badge b-blue">📍</span><div class="grow">Aktueller Standort<div class="small muted">Erste Seite im Wetter · wird nicht gespeichert</div></div><span class="tgl ${wxLoc() === "yes" ? "on" : ""}"></span></button></div>`,
+    async () => { wxRebuild([...document.querySelectorAll(".sheet-bg.wxs")].pop()); }, "Fertig");
+  const inp = $("#wxq-in"); let t;
+  inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); inp.blur(); } });
+  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(wxSearch, 350); });
+  wxMy(); setTimeout(() => inp.focus(), 300);
+};
+function wxMy(){
+  const L = wxSaved(), el = $("#wxq-my"); if (!el) return;
+  el.innerHTML = L.length ? L.map((o, i) => `<div class="cell ic"><span class="badge b-teal">📍</span><div class="grow">${esc(o.name)}<div class="small muted">${esc(o.region || "")}</div></div><button type="button" class="linkbtn" style="color:var(--bad)" onclick="wxDel(${i})">Entfernen</button></div>`).join("")
+    : `<div class="cell muted">Noch keine – such oben einen Ort.</div>`;
+}
+async function wxSearch(){
+  const q = ($("#wxq-in") || {}).value || "", res = $("#wxq-res"); if (!res) return;
+  if (q.trim().length < 2){ res.innerHTML = ""; return; }
+  try { const r = await api("/app/api/weather/search?q=" + encodeURIComponent(q.trim())); window._wxRes = r.results || [];
+    res.innerHTML = window._wxRes.length ? `<div class="group" style="margin-top:10px">${window._wxRes.map((o, i) => `<button type="button" class="cell ic" onclick="wxAdd(${i})"><span class="badge b-blue">＋</span><div class="grow">${esc(o.name)}<div class="small muted">${esc(o.region)}</div></div></button>`).join("")}</div>`
+      : `<p class="foot">Nichts gefunden.</p>`; }
+  catch(e){ res.innerHTML = `<p class="foot">${esc(e.message)}</p>`; }
+}
+window.wxAdd = async (i) => { const o = (window._wxRes || [])[i]; if (!o) return;
+  try { const r = await post("/app/api/weather/places", o); localStorage.setItem("ypa-wxp", JSON.stringify(r.places || [])); toast(`${o.name} hinzugefügt ✓`);
+    $("#wxq-in").value = ""; $("#wxq-res").innerHTML = ""; wxMy(); } catch(e){ toast(e.message); } };
+window.wxDel = async (i) => {
+  try { const r = await post("/app/api/weather/places", {remove: i}); localStorage.setItem("ypa-wxp", JSON.stringify(r.places || [])); wxMy(); } catch(e){ toast(e.message); } };
+window.wxLocToggle = (b) => { const on = wxLoc() !== "yes"; localStorage.setItem("ypa-wx-loc", on ? "yes" : "no"); b.querySelector(".tgl").classList.toggle("on", on);
+  const pg = [...document.querySelectorAll(".sheet-bg.wxs")].pop();
+  if (pg){ if (on && !pg._pages.some(x => x.here)) wxHere(pg); else if (!on){ pg._pages = pg._pages.filter(x => !x.here); pg._i = 0; wxDraw(pg); } } };
 /* ---- Lernplan ---- */
 let lernData = null;
 window.lernPage = async (pg) => {

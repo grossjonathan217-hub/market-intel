@@ -3361,6 +3361,60 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return FileResponse(path, filename=name)
 
     # Übersicht & Aktionen
+    # --- Wetter: weitere Orte (Lupe) und aktueller Standort ---
+    @app.get("/app/api/weather/places")
+    async def wx_places_get(request: Request):
+        from . import wxplaces
+        _, svc, _ = ctx(request)
+        return {"places": wxplaces.places(svc.store)}
+
+    @app.post("/app/api/weather/places")
+    async def wx_places_set(request: Request):
+        from . import wxplaces
+        _, svc, _ = ctx(request)
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise HTTPException(400, "Ungültige Anfrage")
+        try:
+            if data.get("remove") is not None:
+                return {"places": wxplaces.remove(svc.store, int(data["remove"]))}
+            return {"places": wxplaces.add(svc.store, data.get("name"), data.get("region"), data.get("lat"), data.get("lon"))}
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, str(e) or "Ungültige Angaben")
+
+    @app.get("/app/api/weather/search")
+    async def wx_search(request: Request, q: str = ""):
+        _, svc, _ = ctx(request)
+        q = q.strip()[:60]
+        if len(q) < 2:
+            return {"results": []}
+        try:
+            return {"results": await asyncio.wait_for(svc.weather.search(q), 8)}
+        except Exception:  # noqa: BLE001
+            raise HTTPException(502, "Ortssuche gerade nicht erreichbar")
+
+    @app.get("/app/api/weather/at")
+    async def wx_at(request: Request, lat: float, lon: float, name: str = "", here: int = 0):
+        from . import onboarding, wxplaces
+        _, svc, _ = ctx(request)
+        try:
+            label = name.strip()[:60]
+            if here and not label:
+                k = (round(lat, 2), round(lon, 2))
+                label = wxplaces.names.get(k, "")
+                if not label:
+                    try:
+                        label = await asyncio.wait_for(onboarding.reverse_city(*k), 5)
+                        if label and len(wxplaces.names) < 500:
+                            wxplaces.names[k] = label
+                    except Exception:  # noqa: BLE001
+                        label = ""
+            return await asyncio.wait_for(wxplaces.at(svc.weather, lat, lon, label or "Dein Standort"), 8)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except Exception:  # noqa: BLE001
+            raise HTTPException(502, "Wetter gerade nicht erreichbar")
+
     @app.get("/app/api/today")
     async def today(request: Request, fresh: int = 0):
         uid, svc, _ = ctx(request)

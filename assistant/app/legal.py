@@ -346,7 +346,10 @@ Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit durch Ausschalten wi
 <p>Für Wetter, Orte, Bus und Bahn, Wechselkurse, Nachrichten und Aktienkurse fragt der Server öffentliche
 Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, db.transport.rest, Frankfurter, Wikipedia,
 Google News, tagesschau.de, Yahoo Finance). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
-Name, deine E-Mail oder deine IP-Adresse.</p>
+Name, deine E-Mail oder deine IP-Adresse.
+Wenn du es in der App erlaubst, schickt dein Gerät beim Öffnen des Wetters deinen Standort (auf etwa 1 km gerundet)
+an den Server, damit er das Wetter und den Ortsnamen abruft. Der Standort wird nicht gespeichert; du kannst ihn im
+Wetter unter „Orte“ (Lupe) jederzeit ausschalten. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
 
 <h2>9. Bezahlung (Premium)</h2>
 <p>Zahlungen wickelt PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, ab – als eigener Verantwortlicher.

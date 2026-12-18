@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.90** (`app/web/sw.js`). Tests: 333 grün (`python -m pytest -q`).
+- App-Version: **v1.91** (`app/web/sw.js`). Tests: 335 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.91 Wetter: Orte suchen, wischen, Standort
+- Lupe oben im Wetter: Orte suchen, hinzufügen, entfernen (bis 10)
+- Wischen zwischen Orten wie beim Kalender, Punkte zeigen die Seite
+- Erste Seite ist der aktuelle Standort – die App fragt vorher, Standort wird nicht gespeichert
+- Datenschutz um Standort ergänzt
 
 ### 18.12.2026 – v1.90 Heute steht an, Wetter-Himmel, direkt hinzufügen, neue Symbole
 - Balken Heute steht an ganz oben in Auf einen Blick

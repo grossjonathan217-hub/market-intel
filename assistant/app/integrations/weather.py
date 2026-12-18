@@ -133,15 +133,25 @@ class Weather:
     async def overview(self) -> dict:
         """Für die Seite „Wetter“: jetzt, die nächsten 12 Stunden und 5 Tage – ein einziger Abruf."""
         loc = await self.locate()
+        return await self.overview_at(loc["lat"], loc["lon"], loc["name"])
+
+    async def search(self, q: str, n: int = 6) -> list[dict]:
+        """Orte für die Wetter-Suche (Lupe)."""
+        r = await self.client.get(GEO, params={"name": q, "count": n, "language": "de"})
+        r.raise_for_status()
+        return [{"name": x.get("name", ""), "region": ", ".join(v for v in (x.get("admin1"), x.get("country")) if v),
+                 "lat": round(x["latitude"], 3), "lon": round(x["longitude"], 3)} for x in (r.json().get("results") or [])]
+
+    async def overview_at(self, lat: float, lon: float, name: str) -> dict:
         r = await self.client.get(FORECAST, params={
-            "latitude": loc["lat"], "longitude": loc["lon"], "timezone": self.tz_name, "forecast_days": 5,
+            "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 5,
             "current": "temperature_2m,apparent_temperature,weather_code,is_day",
             "hourly": "temperature_2m,weather_code,precipitation_probability",
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
                      "precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
         })
         r.raise_for_status()
-        return build_overview(loc["name"], r.json())
+        return build_overview(name, r.json())
 
 
 def build_overview(name: str, data: dict) -> dict:
