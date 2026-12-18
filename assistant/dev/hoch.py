@@ -2,6 +2,7 @@
 
 python dev/hoch.py "Commit-Nachricht"          -> alles im Repo-Ordner
 python dev/hoch.py "Nachricht" --ohne-tests    -> Tests überspringen (nur wenn nichts am Code geändert wurde)
+python dev/hoch.py "Nachricht" --einbauen      -> zusätzlich in den Arbeits-Branch des Besitzers (läuft auf dem Server)
 Ablauf: Prüfung auf persönliche Daten → Tests → Commit → neuesten Stand von origin/<Arbeits-Branch> und vom
 eigenen Branch einmischen → Push (bis zu 4 Versuche). Bricht ab bei Konflikt, auf main oder bei Funden.
 Die Commit-Nachricht bekommt automatisch die Zusatzzeilen aus der Umgebungsvariable YPA_COMMIT_ZUSATZ (falls gesetzt).
@@ -71,11 +72,12 @@ def main(a: list[str]) -> None:
         git("reset", "-q")
         sys.exit("Abbruch – mögliche persönliche Daten:\n  " + "\n  ".join(hits[:10]))
     if "--ohne-tests" not in a:
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:warnings"], cwd=ROOT,
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-rf", "-p", "no:warnings"], cwd=ROOT,
                            capture_output=True, text=True)
         last = ([ln for ln in r.stdout.splitlines() if ln.strip()] or ["?"])[-1]
         if r.returncode:
-            sys.exit("Abbruch – Tests rot: " + last)
+            failed = [ln[7:].split(" - ")[0] for ln in r.stdout.splitlines() if ln.startswith("FAILED ")]
+            sys.exit("Abbruch – Tests rot: " + last + "".join("\n  " + f for f in failed[:5]))
         print("Tests: " + last.strip("= "))
     if git("diff", "--cached", "--quiet").returncode:
         extra = os.environ.get("YPA_COMMIT_ZUSATZ", "").strip()
@@ -83,13 +85,22 @@ def main(a: list[str]) -> None:
     for ref in (BRANCH, cur):
         git("fetch", "-q", "origin", ref)
         merge(f"origin/{ref}")
+    targets = [cur] + ([BRANCH] if "--einbauen" in a and cur != BRANCH else [])
+    for t in targets:
+        push(t if t == cur else f"HEAD:{t}", t)
+
+
+def push(spec: str, name: str) -> None:
+    """Push ohne force; mehrere Versuche bei Netzfehlern."""
     for i in range(4):
-        r = git("push", "-q", "-u", "origin", cur)
+        r = git("push", "-q", *(["-u"] if ":" not in spec else []), "origin", spec)
         if not r.returncode:
-            print(f"Hochgeladen: {cur} @ {git('rev-parse', '--short', 'HEAD').stdout.strip()}")
+            print(f"Hochgeladen: {name} @ {git('rev-parse', '--short', 'HEAD').stdout.strip()}")
             return
+        if "rejected" in r.stderr:
+            break
         time.sleep(2 ** (i + 1))
-    sys.exit("Push fehlgeschlagen: " + r.stderr.strip()[-300:])
+    sys.exit(f"Push nach {name} fehlgeschlagen: " + r.stderr.strip()[-300:])
 
 
 if __name__ == "__main__":

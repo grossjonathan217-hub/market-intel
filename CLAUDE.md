@@ -11,7 +11,7 @@
 - Werkzeuge zum Token-Sparen (in `assistant/dev/`, immer zuerst nutzen):
   - `python dev/start.py [--tests]` Sitzungsbeginn: holen, Branch voraus/hinter, Version, Tests, letzte Änderungen, „In Arbeit“, fehlende Test-Pakete installieren.
   - `python dev/lies.py <datei> ["Abschnitt" | 120-160 | 120 +40]` ohne Zusatz nur Überschriften/Funktionen, sonst nur der Abschnitt bzw. die Zeilen.
-  - `python dev/hoch.py "Nachricht"` hochladen: Datenschutz-Prüfung, Tests, Commit, neuesten Stand einmischen, Push ohne force.
+  - `python dev/hoch.py "Nachricht"` hochladen: Datenschutz-Prüfung, Tests, Commit, neuesten Stand einmischen, Push ohne force; `--einbauen` lädt zusätzlich in den Arbeits-Branch `claude/busy-feynman-xxgifi`.
   - `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion zeigen · `python dev/wo.py -e [muster]` API-Endpunkte – statt große Dateien (`index.html`, `webapp.py`) zu lesen.
   - `python dev/test.py` nur passende Tests, kurze Ausgabe (`alle` = alle, `lists ai` = bestimmte).
   - `python dev/server.py &` Test-App mit Beispieldaten, dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht im Repo).

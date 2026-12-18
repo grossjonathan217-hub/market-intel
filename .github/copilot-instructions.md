@@ -47,7 +47,8 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/lies.py <datei>` nur Überschriften/Funktionen mit Zeilennummern · `<datei> "<Abschnitt>"` nur dieser Abschnitt ·
   `<datei> 120-160` bzw. `120 +40` nur diese Zeilen – statt ganze Dateien zu lesen.
 - `python dev/hoch.py "Commit-Nachricht"` sicher hochladen: prüft auf persönliche Daten (IP, E-Mail, Zugangsdaten),
-  Tests, Commit, mischt den neuesten Stand ein, Push ohne `--force` (nie auf `main`).
+  Tests, Commit, mischt den neuesten Stand ein, Push ohne `--force` (nie auf `main`);
+  `--einbauen` lädt zusätzlich in den Arbeits-Branch `claude/busy-feynman-xxgifi` (dann hat ihn auch der Besitzer).
 - `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte.
 - `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
