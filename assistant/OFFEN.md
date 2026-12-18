@@ -144,5 +144,13 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Apple verlangt für digitale Abos meist In-App-Kauf über Apple (statt PayPal) – dann auch Knopf „Käufe wiederherstellen“. Vorher entscheiden.
 - [ ] In App Store Connect: Datenschutz-Angaben („Nutrition Label“: Kontakt, Nutzerinhalte, Kennungen), Altersfreigabe, Demo-Zugang für Apple-Prüfer.
 
+## Live testen (v2.04–v2.09)
+- [ ] Schulwecker: Plan um 20:00 am Vorabend + Kontrolle kurz vorher mit echtem Untis prüfen
+- [ ] Alte Wecker-Automation (21:05) auf 20:00 ändern und die Kontroll-Automation anlegen (Anleitung in der App)
+- [ ] Schulweg-Wächter mit echter Bahn-Verbindung prüfen
+- [ ] Geschenke: Geburtstag im Kalender eintragen, Ideen + Wischen auf dem iPhone testen
+- [ ] Mitschrift auf dem iPhone testen (lange Aufnahme > 5 Min., App bleibt offen)
+- [ ] A nach B: „Weitere Wege“ (Training, Weg hinzufügen) aus dem Entwurf – noch nicht gebaut
+
 ## Siri (später)
 - [ ] Siri „Hey Siri, Assistent“ für Nutzer später neu bauen (v1.99 entfernt). Idee: fertigen iCloud-Kurzbefehl als Vorlage anbieten, damit Nutzer nur einmal tippen müssen (Diktieren → URL abrufen → POST → Ergebnis anzeigen). Vorher klären, wie die Antwort vorgelesen wird und wie das Nachrichten-Limit zählt.
