@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.08** (`app/web/sw.js`). Tests: 352 grün (`python -m pytest -q`).
+- App-Version: **v2.09** (`app/web/sw.js`). Tests: 354 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.09 v2.09: Mitschrift (Premium)
+- In der App aufnehmen, Stücke werden sofort abgeschrieben (Ton nicht gespeichert)
+- Zusammenfassung + To-dos zum Übernehmen, Abfragen im Chat, ganzer Text
+- Heute-Balken Mitschrift
 
 ### 18.12.2026 – v2.08 v2.08: Geschenke-Helfer mit Wischen (Premium)
 - Bald Geburtstag aus dem Kalender, Budget pro Person

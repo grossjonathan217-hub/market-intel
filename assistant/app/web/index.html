@@ -1286,6 +1286,13 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
+.mt-rec{width:84px;height:84px;border-radius:50%;border:5px solid color-mix(in srgb,#e5484d 30%,transparent);background:#e5484d;margin:18px auto 10px;display:block;position:relative;cursor:pointer}
+.mt-rec.on::after{content:"";position:absolute;inset:22px;border-radius:6px;background:#fff}
+.mt-time{font-size:30px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.mt-wave{display:flex;gap:3px;align-items:center;justify-content:center;height:44px;margin:8px 0}
+.mt-wave i{width:4px;border-radius:2px;background:#e5484d;height:6px;transition:height .12s}
+.mt-sum{line-height:1.45}.mt-sum li{margin:0 0 6px}.mt-sum ul{margin:0;padding-left:18px}
+.mt-full{white-space:pre-wrap;line-height:1.45;font-size:15px}
 .gf-sw{position:relative;overflow:hidden;touch-action:pan-y}
 .gf-sw .gf-u{position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;font-weight:700;color:#fff;font-size:14px;opacity:0}
 .gf-sw .gf-u.add{background:#22a35a}.gf-sw .gf-u.del{background:#e5484d;justify-content:flex-end}
@@ -2765,6 +2772,102 @@ window.abWatchPage = () => {
       bg.remove(); if (h && sc){ AB.from = {stop: h.stop, name: "Zuhause"}; AB.to = {stop: sc.stop, name: "Schule"}; abSearch(); } }; };
   draw();
 };
+/* --- Mitschrift (Premium): Aufnahme in 5-Min.-Stücken, jedes Stück wird sofort abgeschrieben (Ton wird nicht gespeichert) --- */
+const MT = {rec: null};
+const MT_PART = 5 * 60 * 1000;
+const mtClock = (ms) => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(x).padStart(2, "0"); };
+const mtMd = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const mtWhen = (iso) => { const d = new Date(iso), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1);
+  const hm = d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+  return d.toDateString() === t.toDateString() ? "Heute, " + hm : d.toDateString() === y.toDateString() ? "Gestern, " + hm : d.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "numeric"}) + ", " + hm; };
+async function mtStart(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast("Dein Gerät kann hier leider nicht aufnehmen."); return false; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); } catch(e){ toast("Mikrofon nicht erlaubt – erlaube es in den Einstellungen."); return false; }
+  let note; try { note = await post("/app/api/notes", {}); } catch(e){ stream.getTracks().forEach(t => t.stop()); toast(e.message); return false; }
+  const R = MT.rec = {id: note.id, stream, t0: Date.now(), q: Promise.resolve(), fails: 0, cur: null, timer: null, lock: null};
+  const type = MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+  const upload = (blob) => { R.q = R.q.then(async () => {
+    const fd = new FormData(); fd.append("file", new File([blob], "teil." + (blob.type.includes("webm") ? "webm" : "m4a"), {type: blob.type}));
+    for (let k = 0; k < 2; k++){ try { await api(`/app/api/notes/${R.id}/part`, {method: "POST", body: fd}); return; } catch(e){ if (k) { R.fails++; toast("Ein Stück der Aufnahme ging verloren."); } } } }); };
+  const part = () => { const chunks = []; const r = new MediaRecorder(stream, type ? {mimeType: type} : undefined);
+    r.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+    r.onstop = () => { const b = new Blob(chunks, {type: r.mimeType || type || "audio/mp4"}); if (b.size > 1000) upload(b); };
+    r.start(); R.cur = r; };
+  part();
+  R.timer = setInterval(() => { if (R.cur && R.cur.state === "recording"){ R.cur.stop(); part(); } }, MT_PART);
+  try { R.lock = await navigator.wakeLock.request("screen"); } catch(_){}
+  try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const an = ac.createAnalyser(); an.fftSize = 256;
+    ac.createMediaStreamSource(stream).connect(an); R.ac = ac; R.an = an; } catch(_){}
+  return true;
+}
+async function mtStop(){
+  const R = MT.rec; if (!R) return; MT.rec = null; clearInterval(R.timer);
+  const done = new Promise(res => { if (R.cur && R.cur.state === "recording"){ const o = R.cur.onstop; R.cur.onstop = () => { o(); res(); }; R.cur.stop(); } else res(); });
+  await done; R.stream.getTracks().forEach(t => t.stop()); try { R.ac && R.ac.close(); } catch(_){} try { R.lock && R.lock.release(); } catch(_){}
+  toast("Wird abgeschrieben …");
+  await R.q;
+  try { await post(`/app/api/notes/${R.id}`, {finish: Math.round((Date.now() - R.t0) / 60000)}); } catch(e){ toast(e.message); }
+  return R.id;
+}
+window.notesPage = async () => {
+  let d; try { d = await api("/app/api/notes"); } catch(e){ toast(e.message); return; }
+  if (d.locked){ premiumSheet(); return; }
+  const bg = listPage("Mitschrift"), body = bg.querySelector("[data-body]");
+  let raf = 0, poll = 0;
+  const close = () => { cancelAnimationFrame(raf); clearTimeout(poll); bg.remove(); if (current === "today") loadToday(); };
+  bg.querySelector("[data-x]").onclick = close;
+  const draw = () => { cancelAnimationFrame(raf); clearTimeout(poll); if (!bg.isConnected) return;
+    const R = MT.rec, N = (d.notes || []).filter(n => !R || n.id !== R.id);
+    body.innerHTML = `<div style="text-align:center"><button type="button" class="mt-rec ${R ? "on" : ""}" data-rec aria-label="${R ? "Aufnahme beenden" : "Aufnahme starten"}"></button>
+      <div class="mt-time" data-t>${R ? mtClock(Date.now() - R.t0) : "Aufnehmen"}</div>
+      ${R ? `<div class="mt-wave">${"<i></i>".repeat(30)}</div><div class="small muted">Nimmt auf … Lass die App offen, solange du aufnimmst. Tippe zum Beenden.</div>`
+          : `<div class="small muted" style="margin-top:6px">Unterricht, Besprechung, Elternabend – danach bekommst du eine Zusammenfassung und die To-dos.</div>`}</div>
+      ${N.length ? `<div class="sec" style="margin-top:18px">Letzte Mitschriften</div><div class="group">${N.map(n => `<button type="button" class="cell ic" data-n="${esc(n.id)}"><span class="badge b-indigo">📝</span><div class="grow">${esc(n.title || "Mitschrift")}<div class="small muted">${esc(mtWhen(n.at))}${n.min ? ` · ${n.min} Min.` : ""}${n.state === "done" ? (n.todos ? ` · ${n.todos} To-do${n.todos > 1 ? "s" : ""}` : "") : n.state === "work" ? " · wird zusammengefasst …" : n.state === "err" ? " · nicht geklappt" : " · unterbrochen"}</div></div><span class="chev">›</span></button>`).join("")}</div>` : ""}
+      <p class="foot">Nimm nur auf, wenn alle, die sprechen, einverstanden sind. Die Aufnahme wird sofort abgeschrieben und nicht gespeichert – nur der Text bleibt.</p>`;
+    iconize(body);
+    body.querySelector("[data-rec]").onclick = async (e) => { e.currentTarget.disabled = true;
+      if (MT.rec){ const id = await mtStop(); try { d = await api("/app/api/notes"); } catch(_){} draw(); if (id) noteView(id); }
+      else { await mtStart(); draw(); } };
+    body.querySelectorAll("[data-n]").forEach(b => b.onclick = () => noteView(b.dataset.n));
+    if (R){ const t = body.querySelector("[data-t]"), bars = [...body.querySelectorAll(".mt-wave i")], buf = R.an ? new Float32Array(R.an.fftSize) : null;
+      const tick = () => { if (!bg.isConnected || MT.rec !== R) return; t.textContent = mtClock(Date.now() - R.t0);
+        if (buf){ R.lv = (R.lv || []).concat(Math.min(1, tkRms(R.an, buf) * 6)).slice(-bars.length); bars.forEach((x, i) => { x.style.height = (6 + (R.lv[i - bars.length + R.lv.length] || 0) * 38) + "px"; }); }
+        raf = requestAnimationFrame(tick); };
+      tick(); }
+    if (N.some(n => n.state === "work")) poll = setTimeout(async () => { try { d = await api("/app/api/notes"); } catch(_){} draw(); }, 4000); };
+  draw();
+};
+window.noteView = async (id) => {
+  const bg = listPage("Mitschrift"), body = bg.querySelector("[data-body]");
+  let n, poll = 0;
+  bg.querySelector("[data-x]").onclick = () => { clearTimeout(poll); bg.remove(); };
+  const load = async () => { try { n = await api("/app/api/notes/" + id); } catch(e){ toast(e.message); bg.remove(); return; } draw(); };
+  const act = async (ch) => { try { const r = await post("/app/api/notes/" + id, ch); if (r && r.id) n = r; else return load(); draw(); } catch(e){ toast(e.message); } };
+  const draw = () => { clearTimeout(poll); if (!bg.isConnected) return;
+    bg.querySelector(".bar h1").textContent = n.title || "Mitschrift";
+    const head = `<div class="small muted" style="text-align:center;margin:10px 0">${esc(mtWhen(n.at))}${n.min ? ` · ${n.min} Min.` : ""}</div>`;
+    if (n.state === "work"){ body.innerHTML = head + `<div class="card muted" style="text-align:center">📝 Ich fasse gerade zusammen … Du bekommst eine Mitteilung, wenn es fertig ist.</div>`; poll = setTimeout(load, 3000); return; }
+    if (n.state === "rec" || n.state === "err"){ body.innerHTML = head + `<div class="card muted">${n.state === "err" ? "Die Zusammenfassung hat nicht geklappt." : "Diese Aufnahme wurde unterbrochen (App geschlossen)."} ${n.parts ? `${n.parts} Stück${n.parts > 1 ? "e" : ""} sind schon abgeschrieben.` : ""}</div>
+      ${n.parts ? `<button type="button" class="btn full" style="margin-top:12px" data-fin>📝 Jetzt zusammenfassen</button>` : ""}<button type="button" class="btn ghost full" style="margin-top:8px;color:var(--bad,#e5484d)" data-del>Löschen</button>`;
+      const f = body.querySelector("[data-fin]"); if (f) f.onclick = async () => { await post("/app/api/notes/" + id, {finish: n.min || 0}); load(); };
+      body.querySelector("[data-del]").onclick = del; return; }
+    body.innerHTML = head + `<div class="sec">Zusammenfassung</div><div class="card mt-sum"><ul>${(n.sum || []).map(x => `<li>${mtMd(x)}</li>`).join("") || "<li>–</li>"}</ul></div>
+      ${n.todos.length ? `<div class="sec">Daraus To-dos</div><div class="group">${n.todos.map((t, i) => `<div class="cell ic"><span class="badge b-green">${n.added.includes(i) ? "✓" : "☐"}</span><div class="grow">${esc(t)}</div>${n.added.includes(i) ? `<span class="small muted">eingetragen</span>` : `<button type="button" class="btn small" data-td="${i}" aria-label="Als To-do eintragen">＋</button>`}</div>`).join("")}</div>` : ""}
+      <button type="button" class="btn full" style="margin-top:14px" data-quiz>📚 Mich dazu abfragen</button>
+      <button type="button" class="btn ghost full" style="margin-top:8px" data-full>Ganzen Text ansehen</button>
+      <div class="group" style="margin-top:14px"><button type="button" class="cell" data-ren><div class="grow">Umbenennen</div><span class="chev">›</span></button><button type="button" class="cell" data-del><div class="grow" style="color:var(--bad,#e5484d)">Löschen</div></button></div>`;
+    iconize(body);
+    body.querySelectorAll("[data-td]").forEach(b => b.onclick = () => { act({todo: +b.dataset.td}); toast("To-do eingetragen ✓"); });
+    body.querySelector("[data-quiz]").onclick = () => { document.querySelectorAll(".sheet-bg").forEach(e => e.remove()); show("chat");
+      sendChat(`Frag mich ab zu meiner Mitschrift „${n.title}“. Stell mir nacheinander kurze Fragen und sag mir, ob meine Antwort stimmt:\n` + (n.sum || []).map(x => "- " + x.replace(/\*\*/g, "")).join("\n")); };
+    body.querySelector("[data-full]").onclick = () => { const p = listPage(n.title || "Mitschrift"); p.querySelector("[data-body]").innerHTML = `<div class="card mt-full" style="margin-top:12px">${esc(n.text || "–")}</div>`; };
+    body.querySelector("[data-ren]").onclick = () => sheet("Umbenennen", `<div class="group"><div class="cell"><input class="field2" name="t" value="${esc(n.title)}" maxlength="60"></div></div>`, async (sb) => { await act({title: sb.querySelector("form").t.value}); });
+    body.querySelector("[data-del]").onclick = del; };
+  const del = () => glassAsk("Mitschrift löschen?", "Löschen").then(ok => ok && doDel());
+  const doDel = async () => { try { await post("/app/api/notes/" + id, {delete: true}); bg.remove(); document.querySelectorAll(".sheet-bg").forEach(e => e.remove()); notesPage(); } catch(e){ toast(e.message); } };
+  load();
+};
 const GF = {name: null};
 const gfEur = (c) => c ? `ca. ${Math.round(c / 100)} €` : "";
 const gfIn = (n) => n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
@@ -3254,6 +3357,7 @@ async function renderTodayInner(d, td){
     h += bar("🛒","green","Listen", l0 ? `${esc(l0.name)}: ${l0.open ? l0.open + " offen" : "alles erledigt ✓"}${LI.length > 1 ? ` · ${LI.length} Listen` : ""}` : "Einkaufsliste anlegen", LI.reduce((n, x) => n + (x.open || 0), 0) || "", "todayPage('listen')"); }
   // Finanzen (Premium): Zahlen kommen nachgeladen
   h += bar("💶","teal","Finanzen", `<span id="fin-sub">${d.prem && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, d.prem ? "" : '<span class="pill">Premium</span>', "finPage()");
+  h += bar("🎙️","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", d.prem ? "" : '<span class="pill">Premium</span>', "notesPage()", !!MT.rec);
   if (d.prem && d.geschenke){ const G = d.geschenke; h += bar("🎁","pink","Geschenke", `${esc(G.name)} hat ${gfIn(G.days)} Geburtstag`, "", `giftsPage(${esc(JSON.stringify(G.name))})`, G.days <= 3); }
   if (d.prem) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); const e = document.getElementById("fin-sub"); if (e) e.textContent = window._finBar; } } catch(_){} }, 50);
   // Lernen

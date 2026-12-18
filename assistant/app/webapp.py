@@ -3834,6 +3834,82 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             asyncio.create_task(G.run(svc, name))
         return await gifts_view(svc, me)
 
+    def notes_err(e: Exception):
+        if isinstance(e, LookupError):
+            raise HTTPException(404, str(e).strip("'\"")) from e
+        raise HTTPException(400, str(e)) from e
+
+    @app.get("/app/api/notes")
+    async def notes_list(request: Request):
+        from . import mitschrift as M
+        from . import premium
+        _, svc, _ = ctx(request)
+        if not premium.has(root, svc):
+            return {"locked": True}
+        return {"notes": M.overview(svc)}
+
+    @app.get("/app/api/notes/{nid}")
+    async def notes_get(nid: str, request: Request):
+        from . import mitschrift as M
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        try:
+            return M.get(svc, nid)
+        except LookupError as e:
+            notes_err(e)
+
+    @app.post("/app/api/notes")
+    async def notes_start(request: Request):
+        from . import mitschrift as M
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        if svc.llm is None:
+            raise HTTPException(400, "Der Assistent ist gerade nicht verfügbar.")
+        return M.start(svc)
+
+    @app.post("/app/api/notes/{nid}/part")
+    async def notes_part(nid: str, request: Request):
+        """Ein Stück Aufnahme (ca. 5 Min.) – wird sofort abgeschrieben, der Ton nicht gespeichert."""
+        from . import mitschrift as M
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not hasattr(up, "read"):
+            raise HTTPException(400, "Keine Aufnahme.")
+        data = await up.read()
+        try:
+            n = await M.add_part(svc, nid, data, up.content_type or "audio/mp4")
+        except (LookupError, ValueError) as e:
+            notes_err(e)
+        except Exception as e:  # noqa: BLE001
+            log.exception("Mitschrift-Stück nicht abgeschrieben")
+            raise HTTPException(502, "Dieses Stück konnte ich nicht abschreiben.") from e
+        return {"parts": n["parts"], "chars": len(n["text"])}
+
+    @app.post("/app/api/notes/{nid}")
+    async def notes_do(nid: str, request: Request):
+        """{finish: Minuten} · {todo: i} · {title} · {delete: true}"""
+        from . import mitschrift as M
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        data = await request.json()
+        try:
+            if data.get("delete"):
+                M.delete(svc, nid)
+                return {"ok": True}
+            if "finish" in data:
+                if M.get(svc, nid)["state"] in ("rec", "err"):
+                    asyncio.create_task(M.finish(svc, nid, int(data.get("finish") or 0)))
+                return {"ok": True}
+            if "todo" in data:
+                M.add_todo(svc, nid, int(data["todo"]))
+            if "title" in data:
+                M.rename(svc, nid, str(data["title"]))
+            return M.get(svc, nid)
+        except (LookupError, ValueError, TypeError) as e:
+            notes_err(e)
+
     @app.get("/app/api/ab/stops")
     async def ab_stops(request: Request, q: str = ""):
         from . import ab
