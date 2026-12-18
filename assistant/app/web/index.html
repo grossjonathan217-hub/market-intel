@@ -1268,7 +1268,22 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .lbar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;background:var(--accent)}
 .lmem{display:flex;align-items:center;gap:8px;margin:-2px 0 6px;color:var(--muted);font-size:14px}
 .lmem button{background:none;border:0;color:var(--accent);font-size:14px;padding:10px 4px;margin:-10px 0}
-.ag-t{width:46px;flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}.wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
+.ag-t{width:46px;flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}.abd{padding-bottom:30px}.abd-ro{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px;margin:5px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.abd-dot{width:10px;height:10px;border-radius:50%;background:#2fb67c;flex:none}.abd-dot.r{background:#e5484d;border-radius:2px}
+.abd-lab{font-size:12px;color:var(--muted)}.abd-in{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px;font-weight:600;padding:2px 0}
+.abd-in::placeholder{font-weight:400;color:var(--muted)}.abd-loc{font-size:12px;color:var(--accent);white-space:nowrap}
+.abd-sw{display:flex;width:30px;height:30px;margin:-2px 0 -2px 14px;border:0;border-radius:50%;background:var(--accent);color:#fff;align-items:center;justify-content:center;font-size:15px;position:relative;z-index:1}
+.abd-tm{justify-content:space-between}.abd-clock{border:0;background:none;color:var(--text);font:inherit;font-size:26px;font-weight:300;letter-spacing:-1px}
+.abd-seg{display:flex;background:var(--card2);border-radius:10px;padding:2px}.abd-seg button{border:0;background:none;color:var(--text);font:inherit;padding:6px 10px;border-radius:8px;font-size:13px}.abd-seg .on{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.abd-dep{display:block;width:100%;text-align:left;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;padding:6px 4px}
+.abd-trip{background:var(--card);border-radius:20px;padding:16px 16px 12px;margin-top:10px}.abd-head{display:flex;justify-content:space-between;align-items:baseline}.abd-head b{font-size:24px}
+.abd-stop{position:relative;padding:0 0 14px 26px;font-size:15px}.abd-stop:before{content:"";position:absolute;left:6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.abd-stop:after{content:"";position:absolute;left:10.5px;top:18px;bottom:-4px;width:2px;background:var(--line)}.abd-stop.end:after{display:none}.abd-stop.x:before{background:#e5484d}
+.abd-stop small{display:block;color:var(--muted);font-size:13px}.abd-ride{position:relative;padding:4px 0 14px 26px;font-size:13px;color:var(--accent)}.abd-ride:before{content:"";position:absolute;left:10.5px;top:0;bottom:0;width:2px;background:var(--accent);opacity:.5}
+.abkb{position:fixed;left:0;right:0;bottom:0;z-index:10000;display:none;background:var(--card2);border-top:.5px solid var(--line);padding:6px 8px}.abkb.on{display:block}
+.abkb-s{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x;scrollbar-width:none;overscroll-behavior-x:contain}.abkb-s::-webkit-scrollbar{display:none}
+.abkb-c{flex:none;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--card);color:var(--text);font:inherit;font-size:13.5px;white-space:nowrap}
+.wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
 .fin-btns{display:flex;justify-content:center;gap:22px;margin:6px 0 18px}.fin-btns button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -2625,7 +2640,7 @@ window.lernExam = () => {
       const p = lernPg(); if (p) lernPage(p); toast(`${r.units} Lerneinheit${r.units === 1 ? "" : "en"} eingeplant ✓`); }, "Planen");
 };
 /* ---- A nach B: Verbindungen suchen (DB) und unterwegs begleiten ---- */
-const AB = {to: null, from: null, when: {arr: false, day: "jetzt", time: ""}, res: null, places: [], home: false, err: ""};
+const AB = {loc: null, to: null, from: null, when: {arr: false, day: "jetzt", time: ""}, res: null, places: [], home: false, err: ""};
 const abL = (legs) => legs.filter(x => !x.walk).map(x => `<span class="abl abl-${x.kind}">${esc(x.line)}</span>`).join("");
 const abPgTop = () => [...document.querySelectorAll(".sheet-bg")].reverse().find(x => x._ab);
 const abNow = () => { const d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(Math.floor(d.getMinutes() / 5) * 5).padStart(2,"0"); };
@@ -2639,36 +2654,83 @@ window.abPage = async () => {
   let d; try { d = await api("/app/api/ab"); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   AB.places = d.places || []; AB.home = !!d.home;
   if (d.trip) return abRun(pg, d.trip);
-  abDraw(pg);
+  abDraw(pg); abLocate(pg);
 };
+const abMin = (x) => Math.max(1, Math.round((new Date(x.arr_iso) - new Date(x.dep_iso)) / 60000));
+function abTripCard(j, i){
+  const inMin = Math.round((new Date(j.dep_iso) - Date.now()) / 60000);
+  const stop = (name, sub, cls) => `<div class="abd-stop ${cls || ""}"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  let h = "", n = 0; const L = j.legs;
+  L.forEach((x, k) => {
+    const prev = L[k - 1], next = L[k + 1];
+    if (x.walk){
+      if (!prev) h += stop(x.from || "Start", "");
+      h += `<div class="abd-ride">🚶 ${x.min} Min zu Fuß</div>`;
+      if (!next) h += stop(x.to, "Ziel", "end");
+      return; }
+    if (!prev || prev.walk) h += stop(x.from, `${x.dep_pl ? "Gleis " + esc(x.dep_pl) + " · " : ""}${esc(x.dep)}${x.dep_late ? ` <span class="ab-late">+${x.dep_late}</span>` : ""}`);
+    h += `<div class="abd-ride"><span class="abl abl-${x.kind}" style="margin:0 6px 0 0">${esc(x.line)}</span>${esc(x.dir ? "→ " + x.dir + " · " : "")}${abMin(x)} Min</div>`;
+    const t = !next || next.walk ? null : j.transfers[n];
+    if (next && !next.walk) h += stop("Umstieg " + x.to, t ? `${t.to_pl ? "Gleis " + (t.from_pl ? esc(t.from_pl) + " → " : "") + esc(t.to_pl) + " · " : ""}${t.min != null ? `${t.min} Min` : ""}${t.min != null && t.min < 4 ? " · <b class=\"ab4-warn\">knapp</b>" : ""}` : "", "x");
+    else if (!next) h += stop(x.to, `Ankunft ${esc(x.arr)}${x.arr_pl ? " · Gleis " + esc(x.arr_pl) : ""}${x.arr_late ? ` <span class="ab-late">+${x.arr_late}</span>` : ""}`, "end");
+    n++; });
+  return `<div class="abd-trip"><div class="abd-head"><b>${esc(j.dep)} → ${esc(j.arr)}</b><span class="small muted">${j.min} Min${inMin >= 0 && inMin < 120 ? ` · ${inMin ? `in ${inMin} Min` : "jetzt"}` : ""}${j.late ? ` · +${j.late}` : ""}</span></div>
+    ${j.cancelled ? `<div class="ab4-umb" style="background:rgba(229,72,77,.2);margin-top:8px">⚠️ Fällt (teilweise) aus</div>` : ""}<div style="height:12px"></div>${h}
+    <div class="ab-row" style="margin-top:6px"><button type="button" class="btn ab-sm" style="flex:1" onclick="abGo(${i})">🚆 Nehmen</button><button type="button" class="btn ghost ab-sm" style="flex:1" onclick="abShare(${i})">Teilen</button></div></div>`;
+}
+window.abShare = async (i) => { const j = AB.res[i]; if (!j) return;
+  const txt = `${AB.from ? AB.from.name : "Start"} → ${AB.to ? AB.to.name : "Ziel"}: ${j.dep} → ${j.arr} (${j.min} Min, ${j.changes ? j.changes + " Umstieg" + (j.changes > 1 ? "e" : "") : "direkt"})`;
+  try { if (navigator.share) await navigator.share({text: txt}); else { await navigator.clipboard.writeText(txt); toast("Kopiert ✓"); } } catch(_){} };
+const abClock = () => { const W = AB.when; return W.day === "jetzt" || !W.time ? new Date().toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : W.time; };
 function abDraw(pg){
   pg = pg || abPgTop(); if (!pg) return; clearInterval(pg._poll);
-  const R = AB.res;
-  const chips = AB.places.map((p, i) => `<button type="button" class="ab-chip${AB.to && AB.to.stop === p.stop ? " on" : ""}" onclick="abPick(${i})">${esc(p.e)} ${esc(p.name)}</button>`).join("");
+  const R = AB.res, W = AB.when, now = W.day === "jetzt";
   let res = "";
   if (AB.err) res = `<div class="card muted" style="margin-top:14px">${esc(AB.err)}</div>`;
   else if (R === "lade") res = `<div class="card muted" style="margin-top:14px">Suche Verbindungen …</div>`;
   else if (R && !R.length) res = `<div class="card muted" style="margin-top:14px">Keine Verbindung gefunden.</div>`;
-  else if (R){ const b = R[0], t0 = b.transfers[0];
-    const inMin = Math.round((new Date(b.dep_iso) - Date.now()) / 60000);
-    res = `<div class="ab2-best"><div class="small" style="opacity:.85">Beste Verbindung</div><div class="ab2-t">${esc(b.dep)} → ${esc(b.arr)}</div>
-      <div class="small" style="opacity:.85">${b.min} Min${inMin >= 0 && inMin < 120 ? ` · ${inMin ? `in ${inMin} Min los` : "jetzt los"}` : ""}${b.late ? ` · <b>+${b.late} Min</b>` : ""}</div><div class="ab-l2">${abL(b.legs)}</div>
-      ${t0 ? `<div class="ab4-umb">⇄ ${b.changes} Umstieg${b.changes > 1 ? "e" : ""} · ${esc(t0.at)} · <b>${t0.min} Min</b>${t0.from_pl && t0.to_pl ? ` (Gleis ${esc(t0.from_pl)} → ${esc(t0.to_pl)})` : ""}</div>` : `<div class="ab4-umb">Direkt, ohne Umstieg</div>`}
-      ${b.cancelled ? `<div class="ab4-umb" style="background:rgba(229,72,77,.35)">⚠️ Fällt (teilweise) aus</div>` : ""}
-      <div class="ab-row"><button type="button" class="btn ab-sm ab-w" onclick="abGo(0)">🧭 Begleiten</button><button type="button" class="btn ab-sm ab-w2" onclick="abDetail(0)">Details</button></div></div>
-      ${R.length > 1 ? `<div class="sec">Weitere</div><div class="group">${R.slice(1).map((v, i) => `<button type="button" class="cell ab4-r" onclick="abDetail(${i + 1})"><div class="grow"><b>${esc(v.dep)} – ${esc(v.arr)}</b>${v.late ? ` <span class="ab-late">+${v.late}</span>` : ""}${v.cancelled ? ` <span class="ab-late">fällt aus</span>` : ""}
-        <div class="small muted">${v.min} Min · ${v.changes ? `${v.changes} Umstieg${v.changes > 1 ? "e" : ""}${v.tight ? ` · <span class="ab4-warn">nur ${Math.min(...v.transfers.map(t => t.min ?? 99))} Min</span>` : ""}` : "direkt"}</div></div>${abL(v.legs)}</button>`).join("")}</div>` : ""}
-      <p class="foot">Fahrplan der Deutschen Bahn, mit Verspätungen und Gleisen.</p>`; }
-  pg.querySelector("[data-body]").innerHTML = `
-    <button type="button" class="ab4-from" onclick="abFromEdit()">Von <b>${abFromTxt()}</b> <span class="ab-link">ändern</span></button>
-    <div class="ab2-q"><input class="field2" id="ab-to" placeholder="Wohin?" autocomplete="off" value="${AB.to ? esc(AB.to.name) : ""}" oninput="abSuggest(this,'to')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'to')}"><button type="button" class="ab-mini" onclick="abSwap()" aria-label="Start und Ziel tauschen">⇅</button></div>
-    <div class="ab-sug" data-sug></div>
-    <div class="ab-chips2">${chips}<button type="button" class="ab-chip" onclick="abFav()" aria-label="Ziel merken">＋</button></div>
-    <button type="button" class="ab2-when" onclick="abTime()"><span>🕐</span><span class="grow">${abWhenTxt()}</span><span class="ab-link">Ändern</span></button>
-    ${res}`;
+  else if (R){ res = abTripCard(R[0], 0) + (R.length > 1 ? `<div class="sec">Weitere</div><div class="group">${R.slice(1).map((v, i) => `<button type="button" class="cell ab4-r" onclick="abDetail(${i + 1})"><div class="grow"><b>${esc(v.dep)} → ${esc(v.arr)}</b>${v.late ? ` <span class="ab-late">+${v.late}</span>` : ""}<div class="small muted">${v.min} Min · ${v.changes ? `${v.changes} Umstieg${v.changes > 1 ? "e" : ""}${v.tight ? ` · <span class="ab4-warn">knapp</span>` : ""}` : "direkt"}</div></div><span class="chev">›</span></button>`).join("")}</div>` : "");
+    res += `<p class="foot">Fahrplan der Deutschen Bahn, mit Verspätungen und Gleisen.</p>`; }
+  const keep = (id) => { const e = pg.querySelector("#" + id); return e && document.activeElement === e ? e.value : null; };
+  const kf = keep("ab-from"), kt = keep("ab-to");
+  pg.querySelector("[data-body]").innerHTML = `<div class="abd">
+    <label class="abd-ro"><span class="abd-dot"></span><div class="grow"><div class="abd-lab">Von</div><input class="abd-in" id="ab-from" placeholder="Haltestelle" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(kf != null ? kf : AB.from ? AB.from.name : "")}" onfocus="abFocus('from',this)" oninput="abSuggest(this,'from')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'from')}"></div>${AB.from && AB.from.loc ? '<span class="abd-loc">📍 Standort</span>' : ""}</label>
+    <div class="ab-sug" data-sug="from"></div>
+    <button type="button" class="abd-sw" onclick="abSwap()" aria-label="Start und Ziel tauschen">⇅</button>
+    <label class="abd-ro"><span class="abd-dot r"></span><div class="grow"><div class="abd-lab">Wohin</div><input class="abd-in" id="ab-to" placeholder="Wohin fährst du?" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(kt != null ? kt : AB.to ? AB.to.name : "")}" onfocus="abFocus('to',this)" oninput="abSuggest(this,'to')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'to')}"></div></label>
+    <div class="ab-sug" data-sug="to"></div>
+    <div class="abd-ro abd-tm"><button type="button" class="abd-clock" onclick="abTime()">${esc(abClock())}</button><div class="abd-seg"><button type="button" class="${!now && !W.arr ? "on" : ""}" onclick="abTime(0)">Abfahrt</button><button type="button" class="${!now && W.arr ? "on" : ""}" onclick="abTime(1)">Ankunft</button><button type="button" class="${now ? "on" : ""}" onclick="abNowTime()">Jetzt</button></div></div>
+    ${AB.from ? `<button type="button" class="abd-dep" onclick="abBoard()">🕘 Abfahrten ab ${esc(AB.from.name)}</button>` : ""}
+    ${res}</div>`;
+  if (kf != null) { const e = pg.querySelector("#ab-from"); e.focus(); e.setSelectionRange(kf.length, kf.length); }
+  if (kt != null) { const e = pg.querySelector("#ab-to"); e.focus(); e.setSelectionRange(kt.length, kt.length); }
 }
+window.abNowTime = () => { AB.when = {arr: false, day: "jetzt", time: ""}; if (AB.to) abSearch(); else abDraw(); };
+/* Schnellwahl-Leiste: erscheint nur, solange die Tastatur offen ist, direkt über der Tastatur */
+let abKbEl = null, abKbWhich = "";
+function abKbBar(){
+  if (abKbEl) return abKbEl;
+  abKbEl = document.createElement("div"); abKbEl.className = "abkb"; document.body.appendChild(abKbEl);
+  const vv = window.visualViewport, pos = () => { abKbEl.style.bottom = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px" : "0px"; };
+  if (vv){ vv.addEventListener("resize", pos); vv.addEventListener("scroll", pos); } pos(); abKbEl._pos = pos;
+  return abKbEl;
+}
+window.abFocus = (which, inp) => { abKbWhich = which; setTimeout(() => inp.select(), 0);
+  const bar = abKbBar(), P = AB.places || [];
+  const chips = P.map((p, i) => `<button type="button" class="abkb-c" data-i="${i}">${esc(p.e)} ${esc(p.name)}</button>`);
+  if (which === "from" && AB.loc) chips.unshift(`<button type="button" class="abkb-c" data-loc="1">📍 Standort</button>`);
+  if (which === "to") chips.push(`<button type="button" class="abkb-c" data-fav="1">＋ Merken</button>`);
+  bar.innerHTML = `<div class="abkb-s">${chips.join("")}</div>`; bar.classList.add("on"); bar._pos();
+  bar.onpointerdown = (e) => e.preventDefault();  // Tastatur und Fokus bleiben beim Tippen offen
+  bar.onclick = (e) => { const c = e.target.closest(".abkb-c"); if (!c) return;
+    if (c.dataset.fav){ abFav(); return; }
+    let v; if (c.dataset.loc) v = AB.loc; else { const p = P[+c.dataset.i]; if (p.fav && abKbWhich === "to" && AB.to && AB.to.stop === p.stop) return abUnfav(+c.dataset.i); v = {stop: p.stop, name: p.name}; }
+    if (abKbWhich === "from") AB.from = v; else AB.to = v;
+    document.activeElement && document.activeElement.blur(); abKbHide(); if (AB.to && AB.from) abSearch(); else abDraw(); }; };
+function abKbHide(){ if (abKbEl) abKbEl.classList.remove("on"); }
+document.addEventListener("focusout", (e) => { if (e.target.classList && e.target.classList.contains("abd-in")) setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains("abd-in")) abKbHide(); }, 120); });
 let abSugT = null;
-window.abSuggest = (inp, which) => { clearTimeout(abSugT); const q = inp.value.trim(); const box = inp.closest("[data-body], .gpop").querySelector("[data-sug]");
+window.abSuggest = (inp, which) => { clearTimeout(abSugT); const q = inp.value.trim(); const box = inp.closest("[data-body]").querySelector(`[data-sug="${which}"]`);
   if (q.length < 2){ box.innerHTML = ""; return; }
   abSugT = setTimeout(async () => { let r; try { r = await api("/app/api/ab/stops?q=" + encodeURIComponent(q)); } catch(_){ return; }
     if (inp.value.trim() !== q) return;
@@ -2676,22 +2738,25 @@ window.abSuggest = (inp, which) => { clearTimeout(abSugT); const q = inp.value.t
     box.innerHTML = box._list.map((s, i) => `<button type="button" class="cell" onclick="abSugPick('${which}',${i},this)">📍 ${esc(s.name)}</button>`).join(""); }, 250); };
 window.abSugPick = (which, i, btn) => { const box = btn.closest("[data-sug]"), s = box._list[i];
   const v = {stop: s.id, name: s.name};
-  if (which === "from"){ AB.from = v; btn.closest(".gpop-bg").remove(); } else AB.to = v;
-  abSearch(); };
-window.abTyped = (inp, which) => { const n = inp.value.trim(); if (!n) return; const v = {stop: n, name: n}; if (which === "from"){ AB.from = v; inp.closest(".gpop-bg").remove(); } else AB.to = v; abSearch(); };
-window.abPick = (i) => { const p = AB.places[i]; if (p.fav && AB.to && AB.to.stop === p.stop && AB.res && AB.res !== "lade") return abUnfav(i); AB.to = {stop: p.stop, name: p.name}; abSearch(); };
-window.abSwap = () => { const home = AB.places.find(p => p.k === "home");
-  const from = AB.from || (home ? {stop: home.stop, name: "Zuhause"} : null); AB.from = AB.to; AB.to = from; abSearch(); };
-window.abFromEdit = () => {
-  const bg = document.createElement("div"); bg.className = "gpop-bg";
-  bg.innerHTML = `<div class="gpop"><b style="display:block;text-align:center;margin-bottom:8px">Von wo?</b>
-    <div class="ab2-q" style="margin:0"><input class="field2" placeholder="Haltestelle" autocomplete="off" oninput="abSuggest(this,'from')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'from')}"></div>
-    <div class="ab-sug" data-sug></div>
-    ${AB.home ? `<button type="button" class="ab-chip" style="margin-top:10px" data-home>🏠 Zuhause</button>` : ""}
-    <div class="ab-row"><button type="button" class="btn ghost ab-sm" data-no>Abbrechen</button></div></div>`;
-  bg.onclick = (e) => { if (e.target === bg || e.target.closest("[data-no]")) bg.remove(); if (e.target.closest("[data-home]")){ AB.from = null; bg.remove(); abSearch(); } };
-  document.body.appendChild(bg); setTimeout(() => bg.querySelector("input").focus(), 50);
-};
+  if (which === "from") AB.from = v; else AB.to = v;
+  document.activeElement && document.activeElement.blur(); abKbHide(); if (AB.to && AB.from) abSearch(); else abDraw(); };
+window.abTyped = (inp, which) => { const n = inp.value.trim(); if (!n) return; const v = {stop: n, name: n}; if (which === "from") AB.from = v; else AB.to = v;
+  inp.blur(); abKbHide(); if (AB.to && AB.from) abSearch(); else abDraw(); };
+window.abSwap = () => { if (!AB.from && !AB.to) return; const t = AB.from; AB.from = AB.to; AB.to = t; if (AB.from && AB.to) abSearch(); else abDraw(); };
+/* Start automatisch: aktueller Standort → nächste Haltestelle (nur wenn erlaubt; sonst Zuhause) */
+async function abLocate(pg){
+  if (AB.from) return;
+  const home = () => { const h = (AB.places || []).find(p => p.k === "home"); if (h && !AB.from){ AB.from = {stop: h.stop, name: "Zuhause"}; abDraw(pg); } };
+  if (!navigator.geolocation){ home(); return; }
+  const pos = await new Promise(res => navigator.geolocation.getCurrentPosition(p => res(p), () => res(null), {timeout: 8000, maximumAge: 120000}));
+  if (!pos || AB.from){ home(); return; }
+  try { const r = await api(`/app/api/ab/nearby?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+    if (r.stop){ AB.loc = {stop: r.stop.id, name: r.stop.name, loc: true}; if (!AB.from){ AB.from = AB.loc; if (AB.to) abSearch(); else abDraw(pg); } } else home(); } catch(_){ home(); } }
+window.abBoard = async () => { if (!AB.from) return; const pg = listPage("Abfahrten"); pg.querySelector("[data-body]").innerHTML = LDC;
+  let r; try { r = await api("/app/api/ab/departures?stop=" + encodeURIComponent(AB.from.stop)); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
+  const hm = (iso) => iso ? new Date(iso).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : "";
+  pg.querySelector("[data-body]").innerHTML = `<div class="small muted" style="text-align:center;margin:6px 0">${esc(AB.from.name)}</div><div class="group">${r.departures.map(d => `<div class="cell ab1-s"><b>${hm(d.when)}${d.late > 0 ? `<span class="ab-late">+${d.late}</span>` : ""}</b><div class="grow">${d.cancelled ? "<s>" : ""}<span class="abl abl-${PRODUCT_KIND(d.product)}" style="margin:0 6px 0 0">${esc(d.line)}</span>${esc(d.dir)}${d.cancelled ? "</s> · fällt aus" : ""}<div class="small muted">${d.platform ? "Gleis " + esc(d.platform) : ""}</div></div></div>`).join("") || `<div class="cell muted">Keine Abfahrten in den nächsten 90 Minuten.</div>`}</div><p class="foot">Aktuelle Abfahrten mit Verspätung und Gleis.</p>`; };
+const PRODUCT_KIND = (p) => ({bus: "bus", tram: "tram", subway: "u", suburban: "s", regional: "re", regionalExpress: "re", national: "ice", nationalExpress: "ice"})[p] || "bus";
 window.abFav = async () => { if (!AB.to) return toast("Wähle zuerst ein Ziel.");
   const name = prompt("Name für dieses Ziel (z. B. Training):", AB.to.name.slice(0, 24)); if (!name) return;
   try { const r = await post("/app/api/ab/trip", {action: "fav", name, stop: AB.to.stop}); AB.places = r.places; abDraw(); toast("Gemerkt ✓"); } catch(e){ toast(e.message); } };
@@ -2699,6 +2764,7 @@ window.abUnfav = async (i) => { const p = AB.places[i]; if (!(await glassAsk(`�
   try { const r = await post("/app/api/ab/trip", {action: "unfav", name: p.name}); AB.places = r.places; abDraw(); } catch(e){ toast(e.message); } };
 async function abSearch(){
   if (!AB.to){ abDraw(); return; }
+  if (!AB.from && AB.places.find(p => p.k === "home")){ const h = AB.places.find(p => p.k === "home"); AB.from = {stop: h.stop, name: "Zuhause"}; }
   AB.err = ""; AB.res = "lade"; abDraw();
   const W = AB.when, home = AB.places.find(p => p.k === "home");
   const from = AB.from || (home ? {stop: home.stop, name: home.stop} : {stop: "", name: ""});
@@ -2791,9 +2857,9 @@ window.fkTime = (key) => { const t = FK.prefs[key];
   bg.onclick = (e) => { if (e.target === bg || e.target.closest("[data-no]")) bg.remove(); };
   bg.querySelector("[data-ok]").onclick = () => { bg.remove(); fkSet({[key]: hW.value() + ":" + mW.value()}); };
   document.body.appendChild(bg); };
-window.abTime = () => {
+window.abTime = (mode) => {
   const W = AB.when, t = W.time || abNow(), tmr = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-  let day = W.day === "jetzt" ? "heute" : W.day, arr = W.arr;
+  let day = W.day === "jetzt" ? "heute" : W.day, arr = mode === undefined ? W.arr : !!mode;
   const bg = document.createElement("div"); bg.className = "gpop-bg";
   bg.innerHTML = `<div class="gpop"><div class="seg ab-seg" data-mode><button type="button" class="${arr ? "" : "on"}">Abfahrt</button><button type="button" class="${arr ? "on" : ""}">Ankunft</button></div>
     <div class="ab-chips2" style="justify-content:center" data-day><button type="button" class="ab-chip" data-v="jetzt">Jetzt</button><button type="button" class="ab-chip" data-v="heute">Heute</button><button type="button" class="ab-chip" data-v="morgen">Morgen</button><label class="ab-chip ab-cal">📅<input type="date" min="${tmr}"></label></div>
@@ -2829,8 +2895,8 @@ function abTripRows(j, run){
 }
 window.abDetail = (i) => { const j = AB.res[i]; const pg = listPage(`${j.dep} – ${j.arr}`);
   pg.querySelector("[data-body]").innerHTML = `<div class="small muted" style="text-align:center;margin:8px 0">${j.min} Min · ${j.changes ? j.changes + " Umstieg" + (j.changes > 1 ? "e" : "") : "direkt"}</div>${abTripRows(j, false)}
-    <div class="ab-row"><button type="button" class="btn ab-sm" onclick="abGo(${i})">🧭 Begleiten</button></div>
-    <p class="foot">Beim Begleiten sagt YPA dir per Mitteilung, wann du los musst, an welchem Gleis es weitergeht und ob etwas zu spät ist.</p>`; };
+    <div class="ab-row"><button type="button" class="btn ab-sm" onclick="abGo(${i})">🚆 Nehmen</button></div>
+    <p class="foot">Mit „Nehmen“ sagt YPA dir per Mitteilung, wann du los musst, an welchem Gleis es weitergeht und ob etwas zu spät ist.</p>`; };
 window.abGo = async (i) => { const j = AB.res[i];
   let r; try { r = await post("/app/api/ab/trip", {action: "start", journey: j, to_name: AB.to ? AB.to.name : ""}); } catch(e){ return toast(e.message); }
   document.querySelectorAll(".sheet-bg").forEach(b => { if (!b._ab) b.remove(); });

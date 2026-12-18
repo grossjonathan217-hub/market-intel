@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.94** (`app/web/sw.js`). Tests: 0 grün (`python -m pytest -q`).
+- App-Version: **v1.95** (`app/web/sw.js`). Tests: 0 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.95 A nach B neu
+- Neues Layout: Von/Wohin-Karten, Verbindung als Linie mit Stationen, Nehmen/Teilen
+- Schnellwahl (Zuhause, Schule, Favoriten) nur als Leiste über der Tastatur, wischbar
+- Uhrzeit-Zeile mit aktueller Zeit, Abfahrt/Ankunft/Jetzt, Glas-Fenster zum Einstellen
+- Start automatisch = nächste Haltestelle am Standort (sonst Zuhause); Abfahrtstafel einer Haltestelle
 
 ### 18.12.2026 – v1.94 Heute aufgeräumt
 - Heute steht an: nur noch Anzeige (Tag nach Uhrzeit, nichts hinzufügen)

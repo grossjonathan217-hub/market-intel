@@ -3697,6 +3697,29 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except Exception:  # noqa: BLE001
             return {"stops": []}
 
+    @app.get("/app/api/ab/nearby")
+    async def ab_nearby(request: Request, lat: float = 0, lon: float = 0):
+        _, svc, _ = ctx(request)
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180) or not (lat or lon) or not hasattr(svc.transit, "nearby"):
+            return {"stop": None}
+        try:
+            return {"stop": await svc.transit.nearby(lat, lon)}
+        except Exception:  # noqa: BLE001
+            return {"stop": None}
+
+    @app.get("/app/api/ab/departures")
+    async def ab_departures(request: Request, stop: str = ""):
+        _, svc, _ = ctx(request)
+        if not stop.strip() or not hasattr(svc.transit, "departures"):
+            raise HTTPException(400, "Haltestelle fehlt.")
+        try:
+            sid = stop.strip()
+            if not sid.isdigit():
+                sid = (await svc.transit.find_stop(sid)).get("id") or sid
+            return {"departures": await svc.transit.departures(sid)}
+        except Exception:  # noqa: BLE001
+            raise HTTPException(502, "Die Abfahrtstafel ist gerade nicht erreichbar.") from None
+
     @app.post("/app/api/ab/search")
     async def ab_search(request: Request):
         from . import ab

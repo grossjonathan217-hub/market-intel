@@ -158,6 +158,33 @@ class Transit:
             x = await self.fallback.find_stop(query)
             return [{"id": x.get("name"), "name": x.get("name")}]
 
+    async def nearby(self, lat: float, lon: float) -> dict | None:
+        """Nächste Haltestelle zum Standort (Koordinaten werden nicht gespeichert)."""
+        r = await self.client.get(f"{self.base}/locations/nearby", params={
+            "latitude": round(lat, 4), "longitude": round(lon, 4), "results": 1, "stops": "true", "poi": "false"})
+        r.raise_for_status()
+        for x in r.json():
+            if x.get("id"):
+                return {"id": x["id"], "name": x.get("name", ""), "meter": x.get("distance")}
+        return None
+
+    async def departures(self, stop_id: str, n: int = 12) -> list[dict]:
+        """Abfahrtstafel einer Haltestelle: nächste Abfahrten mit Gleis und Verspätung."""
+        from urllib.parse import quote
+        r = await self.client.get(f"{self.base}/stops/{quote(str(stop_id), safe='')}/departures",
+                                  params={"duration": 90, "results": n, "language": "de"})
+        r.raise_for_status()
+        raw = r.json()
+        out = []
+        for d in (raw.get("departures") if isinstance(raw, dict) else raw) or []:
+            ln = d.get("line") or {}
+            late = d.get("delay")
+            out.append({"line": ln.get("name") or "", "dir": d.get("direction") or "",
+                        "when": d.get("when") or d.get("plannedWhen"), "late": round(late / 60) if late else 0,
+                        "platform": d.get("platform") or d.get("plannedPlatform") or "",
+                        "cancelled": bool(d.get("cancelled")), "product": ln.get("product") or ""})
+        return out
+
     async def refresh(self, token: str) -> dict | None:
         """Eine Verbindung mit aktuellen Verspätungen/Gleisen neu holen (nur DB-Schnittstelle)."""
         from urllib.parse import quote
