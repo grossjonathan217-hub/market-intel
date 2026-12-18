@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.73** (`app/web/sw.js`). Tests: 315 grün (`python -m pytest -q`).
+- App-Version: **v1.74** (`app/web/sw.js`). Tests: 315 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.74 Name ändern repariert
+- Profil: Name ändern ging nicht mehr (suchte alte Konto-Seite) – behoben
 
 ### 18.12.2026 – v1.73 Privatperson Licht, Profil aufgeräumt, kein blauer Rand
 - Blauer Rand beim Tippen überall entfernt

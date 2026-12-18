@@ -4807,8 +4807,8 @@ window.editPassword = () => { const a = window._acc;
       const cur = f.cur ? f.cur.value : "", nw = f.n1.value;
       await withCode((code) => post("/app/api/account/password", {current: cur, new: nw, code})); toast("Passwort gespeichert ✓"); renderAccount(); });
 };
-window.renameAccount = async () => { const cur = $("#account h2").textContent; const n = prompt("Dein Name", cur); if (!n || n.trim()===cur) return;
-  try { await post("/app/api/account",{name:n}); toast("Gespeichert ✓"); renderAccount(); } catch(e){ toast(e.message); } };
+window.renameAccount = async () => { const cur = (window._acc && window._acc.name) || ""; const n = prompt("Dein Name", cur); if (!n || n.trim()===cur) return;
+  try { await post("/app/api/account",{name:n.trim()}); toast("Gespeichert ✓"); renderMore(); } catch(e){ toast(e.message); } };
 window.setAvatar = async (inp) => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);
   try { await api("/app/api/account/avatar",{method:"POST", body:fd}); avatarV = Date.now(); toast("Bild gespeichert ✓"); renderAccount(); refreshTabAvatar(); } catch(e){ toast(e.message); } };
 /* Datenschutz: eigene Seite mit allen Datenschutz-Punkten und den angemeldeten Geräten */
