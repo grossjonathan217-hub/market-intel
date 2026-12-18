@@ -1,7 +1,11 @@
 """Wecker: Der Bot plant die Weckzeit, ein iPhone-Kurzbefehl („Wecker-Sync“) holt sie ab und stellt
 den Wecker in der Uhr-App (Apple lässt keinen Server direkt an den Wecker).
 
-Pro Tag gilt: von dir gestellter Wecker > „Wecker aus“ > automatischer Schulwecker (falls eingeschaltet).
+Pro Tag gilt: von dir gestellter Wecker > „Wecker aus“ > automatischer Schulwecker (für alle Konten an).
+
+Schulwecker: rückwärts geplant (1. Stunde laut Untis -> Schulweg -> Fertigmachzeit). Ab 20:00 am Vorabend steht die
+Zeit fest (der Kurzbefehl holt sie dann ab). Jede spätere Abfrage (z. B. die Automation kurz vor dem Wecker) schaut
+frisch in Untis: fällt die 1. Stunde aus (Schule beginnt später oder gar nicht), wird neu geplant – sonst bleibt alles.
 """
 from __future__ import annotations
 
@@ -11,13 +15,34 @@ from .services import Services
 
 KEY = "alarms"
 PREF_KEY = "alarm_prefs"
+FROZEN = "alarm_frozen"      # {Tag: {time, first, reason}} – ab 20:00 am Vorabend festgelegter Schulwecker
+MIG = "_alarm_v2"            # einmalig: Schulwecker für alle Konten an
+FREEZE_AT = time(20, 0)
 LABEL = "Assistent"
 WD = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
 
 def prefs(svc: Services) -> dict:
-    return {"prep_min": 60, "school_auto": False, "school_time": None, "school_ref": None, "school_shift": True,
-            **(svc.store.get(PREF_KEY) or {})}
+    stored = svc.store.get(PREF_KEY) or {}
+    if not svc.store.get(MIG):  # Schulwecker ist jetzt überall automatisch an (einmal umstellen)
+        stored = {**stored, "school_auto": True}
+        svc.store.set(PREF_KEY, stored)
+        svc.store.set(MIG, True)
+    return {"prep_min": 60, "prep_asked": False, "school_auto": True, "school_time": None, "school_ref": None,
+            "school_shift": True, **stored}
+
+
+def ask_prep(svc: Services) -> bool:
+    """Einmalig fragen, wie lange man zum Fertigmachen braucht (nur wenn es einen Stundenplan gibt)."""
+    p = prefs(svc)
+    return bool(p["school_auto"] and not p.get("prep_asked") and svc.untis.configured)
+
+
+def set_prep(svc: Services, minutes: int) -> dict:
+    p = {**(svc.store.get(PREF_KEY) or {}), "prep_min": max(5, min(240, int(minutes))), "prep_asked": True}
+    svc.store.set(PREF_KEY, p)
+    svc.store.set(FROZEN, {})  # neue Fertigmachzeit -> nächsten Wecker neu planen
+    return prefs(svc)
 
 
 def _all(svc: Services) -> dict:
@@ -39,12 +64,12 @@ def alarm_off(svc: Services, day: date) -> None:
     svc.store.set(KEY, data)
 
 
-async def school_alarm(svc: Services, day: date) -> dict | None:
+async def school_alarm(svc: Services, day: date, fresh: bool = False) -> dict | None:
     """Automatischer Schulwecker: Abfahrt des Schulbusses (oder 1. Stunde − 30 Min) minus Fertigmachzeit."""
     from . import routines
     from .integrations.untis import school_span
     p = prefs(svc)
-    lessons = await svc.lessons(day)
+    lessons = await svc.lessons(day, use_cache=not fresh)
     span = school_span(lessons) if lessons else None
     if not span:
         return None
@@ -57,7 +82,8 @@ async def school_alarm(svc: Services, day: date) -> dict | None:
             later = datetime.combine(day, span[0].time(), svc.settings.tz) - ref
             if later > timedelta(0):
                 wake += later
-        return {"time": f"{wake:%H:%M}", "reason": f"Schule ab {span[0]:%H:%M}", "source": "schule"}
+        return {"time": f"{wake:%H:%M}", "reason": f"Schule ab {span[0]:%H:%M}", "source": "schule",
+                "first": f"{span[0]:%H:%M}"}
     leave = None
     try:
         plan = await routines.plan_bus(svc, day)
@@ -67,26 +93,60 @@ async def school_alarm(svc: Services, day: date) -> dict | None:
         leave = None
     leave = leave or span[0] - timedelta(minutes=30)
     wake = leave - timedelta(minutes=p["prep_min"])
-    return {"time": f"{wake:%H:%M}", "reason": f"Schule ab {span[0]:%H:%M}", "source": "schule"}
+    return {"time": f"{wake:%H:%M}", "reason": f"Schule ab {span[0]:%H:%M}", "source": "schule",
+            "first": f"{span[0]:%H:%M}"}
 
 
-async def alarm_for(svc: Services, day: date) -> dict | None:
+async def school_planned(svc: Services, day: date, fresh: bool = False) -> dict | None:
+    """Schulwecker mit „Festhalten“ ab 20:00 am Vorabend. fresh=True (Abruf durch den Kurzbefehl): frisch in Untis
+    nachsehen – nur wenn die 1. Stunde ausfällt (Schule später/gar nicht), wird neu geplant."""
+    now = svc.now()
+    frozen_all = {d: v for d, v in (svc.store.get(FROZEN) or {}).items() if d >= (now.date() - timedelta(days=1)).isoformat()}
+    k = day.isoformat()
+    fz = frozen_all.get(k)
+    if fz is None:
+        a = await school_alarm(svc, day)
+        if now >= datetime.combine(day - timedelta(days=1), FREEZE_AT, svc.settings.tz):
+            frozen_all[k] = {"time": a["time"], "first": a["first"], "reason": a["reason"]} if a else {"none": True}
+            svc.store.set(FROZEN, frozen_all)
+        return a
+    if fz.get("none"):
+        return None
+    if fresh:
+        try:
+            new = await school_alarm(svc, day, fresh=True)
+        except Exception:  # noqa: BLE001 – Untis nicht erreichbar: alter Plan bleibt
+            new = fz
+        if new is None or (new.get("first") or "") > fz["first"]:  # 1. Stunde fällt aus -> neu planen
+            frozen_all[k] = ({"time": new["time"], "first": new["first"], "reason": new["reason"], "moved": fz["time"]}
+                             if new else {"none": True, "moved": fz["time"]})
+            svc.store.set(FROZEN, frozen_all)
+            try:
+                await svc.wa.send(f"⏰ Die 1. Stunde fällt aus – dein Wecker ist jetzt um *{new['time']}* "
+                                  f"({new['reason']})." if new else "⏰ Heute fällt die Schule aus – der Wecker ist aus.")
+            except Exception:  # noqa: BLE001
+                pass
+            return {**new, "source": "schule"} if new else None
+    return {**fz, "source": "schule"}
+
+
+async def alarm_for(svc: Services, day: date, fresh: bool = False) -> dict | None:
     entry = _all(svc).get(day.isoformat())
     if entry and entry.get("off"):
         return None
     if entry and entry.get("time"):
         return {**entry, "source": "gestellt"}
     if prefs(svc)["school_auto"]:
-        return await school_alarm(svc, day)
+        return await school_planned(svc, day, fresh)
     return None
 
 
-async def next_alarm(svc: Services, now: datetime | None = None) -> tuple[datetime, dict] | None:
-    """Der nächste Wecker in den kommenden 24 Stunden (für den iPhone-Kurzbefehl)."""
+async def next_alarm(svc: Services, now: datetime | None = None, fresh: bool = False) -> tuple[datetime, dict] | None:
+    """Der nächste Wecker in den kommenden 24 Stunden (fresh=True: Abruf durch den iPhone-Kurzbefehl)."""
     now = now or svc.now()
     for i in range(2):
         d = now.date() + timedelta(days=i)
-        a = await alarm_for(svc, d)
+        a = await alarm_for(svc, d, fresh)
         if not a:
             continue
         h, m = a["time"].split(":")
@@ -97,7 +157,7 @@ async def next_alarm(svc: Services, now: datetime | None = None) -> tuple[dateti
 
 
 def sync_hint(svc: Services) -> dict:
-    out = {"aufs_iphone": "Der Wecker kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst (und abends um 21:05)."}
+    out = {"aufs_iphone": "Der Wecker kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst (und abends um 20:00)."}
     if svc.settings.base_url:
         out["sofort_uebertragen_link"] = f"{svc.settings.base_url}/wecker"
     return out
@@ -198,7 +258,7 @@ def quick_answer(svc: Services, text: str, now: datetime | None = None) -> str |
             return f"⏰ {h:02d}:{mi:02d} ist heute schon vorbei – sag z. B. „Weck mich morgen um {h:02d}:{mi:02d}“."
         set_alarm(svc, day, f"{h:02d}:{mi:02d}", "von dir gestellt")
         return (f"⏰ Wecker gestellt: *{WD[day.weekday()]}, {day:%d.%m.} um {h:02d}:{mi:02d}*.\n"
-                f"🔌 Er kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst (und abends um 21:05)." + link)
+                f"🔌 Er kommt automatisch aufs iPhone, sobald du dein Handy ans Laden hängst (und abends um 20:00)." + link)
     m = _OFF.match(t)
     if m:
         word = m["d1"] or m["d2"] or m["d3"] or m["d4"] or m["d5"]

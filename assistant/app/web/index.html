@@ -2227,6 +2227,20 @@ window.register = async (e) => { e.preventDefault();
     await afterAuth("register", r); }
   catch(err){ if (!err.needCode && err.message !== "Abgebrochen.") authErr(err.message, "Registrierung nicht möglich"); } };
 
+/* Wecker: einmal fragen, wie lange man morgens zum Fertigmachen braucht (dann plant er rückwärts) */
+window.prepAsk = () => {
+  if (document.querySelector(".sheet-bg")) return;
+  sheet("Dein Schulwecker", `<p class="foot" style="padding-top:0">Dein Wecker wird jeden Abend um 20:00 automatisch gestellt: 1. Stunde laut Stundenplan → Schulweg → Fertigmachen. <b>Wie lange brauchst du morgens zum Fertigmachen?</b></p>
+    <div class="mr-months" style="flex-wrap:wrap;justify-content:center">${[15,20,30,45,60,90].map(m => `<button type="button" class="chip" data-pm="${m}">${m} Min.</button>`).join("")}</div>
+    <div class="group"><div class="cell"><input class="field2" name="pm" inputmode="numeric" maxlength="3" placeholder="Andere Zeit in Minuten" style="text-align:center"></div></div>
+    <p class="foot">Fällt die 1. Stunde aus, plant der Assistent kurz vorher neu. Ändern geht jederzeit im Chat („Ich brauche 40 Minuten zum Fertigmachen“).</p>`,
+    async (bg) => { const v = parseInt(bg.querySelector("[name=pm]").value, 10);
+      if (!(v >= 5 && v <= 240)) throw new Error("Bitte tippe eine Zeit an oder gib Minuten ein.");
+      const r = await post("/app/api/alarm/prep", {min: v});
+      toast(r.morgen ? `Gespeichert ✓ – Wecker morgen ${r.morgen}` : "Gespeichert ✓"); }, "Speichern");
+  const bg = [...document.querySelectorAll(".sheet-bg")].pop();
+  bg.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { bg.querySelectorAll("[data-pm]").forEach(x => x.classList.toggle("on", x === b)); bg.querySelector("[name=pm]").value = b.dataset.pm; });
+};
 /* --- Heute --- */
 function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); const t=new Date(); t.setHours(12,0,0,0);
   const diff=Math.round((d-t)/864e5); return diff===0?"heute":diff===1?"morgen":diff<0?"überfällig":`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`; }
@@ -3067,6 +3081,7 @@ window.todayPage = (kind, tab) => {
   if (tab){ const sb = bg.querySelectorAll(".seg button")[tab]; if (sb) sb.click(); }
 };
 async function renderTodayInner(d, td){
+  if (d && d.ask_prep && !window._prepAsked){ window._prepAsked = true; setTimeout(prepAsk, 900); }
   d = d || {};
   const el = $("#today");
   let h = "";
@@ -4242,7 +4257,8 @@ const GUIDES = [
    "<b>„Wenn“</b>: <b>Wecker hat einen beliebigen Wert</b> → darin <b>„Wecker löschen“</b>.",
    "Zweites <b>„Wenn“</b>: <b>Inhalt der URL</b> (Typ Text) <b>ist nicht</b> <code>aus</code> → darin <b>„Wecker erstellen“</b>: Name <code>Assistent</code>, Zeit = <b>Inhalt der URL</b>.",
    "Mit ▶️ testen. Fragt iOS „Darf Wecker-Sync Wecker löschen?“ → <b>Immer löschen</b>.",
-   "Automation <b>Tageszeit 21:05</b>, täglich → Kurzbefehl ausführen → Wecker-Sync.",
+   "Automation <b>Tageszeit 20:00</b>, täglich → Kurzbefehl ausführen → Wecker-Sync. Dann steht dein Wecker für morgen fest.",
+   "Zweite Automation <b>Tageszeit</b> = <b>10 Min. vor deinem üblichen Wecker</b> (z. B. 6:20), täglich → Wecker-Sync. So prüft der Assistent kurz vorher, ob die 1. Stunde ausfällt, und stellt den Wecker dann neu.",
    "Automation <b>Ladegerät → ist verbunden</b> → Kurzbefehl ausführen → Wecker-Sync."],
   extra: (s) => { const p = s.school_alarm||{}; return `<div class="tip">Schulwecker: ${p.school_auto?(p.school_time?`an, <b>${esc(p.school_time)}</b> zur 1. Stunde`:"an (berechnet)"):"aus"} · Im Chat ändern: „Schulwecker 5:30“, „Morgen kein Wecker“, „Weck mich morgen um 7“.</div>`; }},
  {key:"zuhause", title:"🏠 Zuhause angekommen", steps:[
@@ -4308,7 +4324,7 @@ function renderGuestSetup(s){
         const g = GUIDES.find(x=>x.key===f.key), link = s.links[f.key], tpl = (s.templates||{})[f.key];
         if (link && link.seen) h += `<div class="tip"><i data-g="ok"></i> Läuft – zuletzt benutzt: ${esc(ago(link.seen))}</div>`;
         if (tpl && link){
-          const rest = f.key==="wecker" ? g.steps.slice(-2) : [];
+          const rest = f.key==="wecker" ? g.steps.slice(-3) : [];
           h += `<div class="card" style="margin:0 0 10px"><b><i data-g="⚡"></i> Automatisch einrichten</b><ol style="margin:6px 0 8px;padding-left:18px"><li>Tippe auf <b>Kurzbefehl hinzufügen</b> – dein Link wird dabei kopiert.</li><li>In der Kurzbefehle-App: <b>Kurzbefehl hinzufügen</b> → bei der Frage lange tippen → <b>Einsetzen</b>.</li>${rest.map(x=>`<li>${x}</li>`).join("")}</ol>
             <button class="btn small" onclick="autoShortcut('${f.key}')">Kurzbefehl hinzufügen</button></div>
             <details><summary class="small muted" style="cursor:pointer;margin-bottom:6px">Lieber von Hand einrichten</summary><ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol></details>`;

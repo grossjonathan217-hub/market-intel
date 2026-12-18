@@ -105,3 +105,46 @@ async def test_school_time_shift():
     assert (await alarm.alarm_for(svc, date(2026, 12, 9)))["time"] == "05:30"
     assert "aus" in await alarm.school_quick(svc, "Schulwecker aus")
     assert await alarm.alarm_for(svc, date(2026, 12, 10)) is None
+
+
+class _Wa:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, t):
+        self.sent.append(t)
+
+
+class _Untis:
+    configured = True
+
+
+async def test_school_alarm_freeze_and_replan(monkeypatch):
+    """Ab 20:00 am Vorabend steht der Wecker fest; nur wenn die 1. Stunde ausfällt, wird neu geplant."""
+    from datetime import date
+    from app import routines
+
+    async def no_bus(svc, day):
+        return None
+    monkeypatch.setattr(routines, "plan_bus", no_bus)
+    svc = _SchoolSvc(datetime(2026, 12, 8, 19, 0, tzinfo=TZ), {2: (8, 0)})  # Mi 8:00
+    svc.wa, svc.untis = _Wa(), _Untis()
+    wed = date(2026, 12, 9)
+    assert alarm.prefs(svc)["school_auto"] and alarm.ask_prep(svc)          # für alle an, Frage offen
+    alarm.set_prep(svc, 30)
+    assert not alarm.ask_prep(svc)
+    assert (await alarm.alarm_for(svc, wed))["time"] == "07:00"            # 8:00 − 30 Weg − 30 fertig
+    assert not svc.store.get(alarm.FROZEN)                                  # vor 20:00 noch nichts festgelegt
+    svc._now = datetime(2026, 12, 8, 20, 0, tzinfo=TZ)
+    assert (await alarm.alarm_for(svc, wed))["time"] == "07:00"
+    assert svc.store.get(alarm.FROZEN)["2026-12-09"]["first"] == "08:00"   # festgehalten
+    svc.store.set(alarm.PREF_KEY, {**svc.store.get(alarm.PREF_KEY), "prep_min": 50})
+    assert (await alarm.alarm_for(svc, wed, fresh=True))["time"] == "07:00"  # nichts ausgefallen -> bleibt
+    assert not svc.wa.sent
+    svc.starts = {2: (9, 45)}                                                # 1. Stunde fällt aus
+    svc._now = datetime(2026, 12, 9, 6, 50, tzinfo=TZ)
+    assert (await alarm.alarm_for(svc, wed))["time"] == "07:00"            # ohne frische Abfrage: alter Plan
+    a = await alarm.alarm_for(svc, wed, fresh=True)
+    assert a["time"] == "08:25" and "fällt aus" in svc.wa.sent[-1]          # neu geplant + Nachricht
+    svc.starts = {}
+    assert await alarm.alarm_for(svc, wed, fresh=True) is None               # gar keine Schule -> aus

@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.03** (`app/web/sw.js`). Tests: 346 grün (`python -m pytest -q`).
+- App-Version: **v2.04** (`app/web/sw.js`). Tests: 347 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.04 Schulwecker automatisch
+- Schulwecker für alle Konten an: rückwärts geplant (1. Stunde → Schulweg → Fertigmachen)
+- Ab 20:00 am Vorabend steht der Wecker fest; spätere Abfrage prüft Untis frisch und plant nur bei Ausfall der 1. Stunde neu (mit Nachricht)
+- Einmalige Frage nach der Fertigmachzeit auf Heute
+- Kurzbefehl-Anleitung: Automation 20:00 + zweite Automation 10 Min. vor dem Wecker
 
 ### 18.12.2026 – v2.03 Code-Feld robuster
 - Hinweis „Ohne Einladungscode …“ entfernt

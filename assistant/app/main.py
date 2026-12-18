@@ -710,7 +710,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     async def alarm_time(token: str = ""):
         """Für den Kurzbefehl „Wecker-Sync“: nächste Weckzeit als 'HH:MM' oder 'aus'."""
         asvc, _ = _auth(token, "wecker")
-        nxt = await alarm.next_alarm(asvc)
+        nxt = await alarm.next_alarm(asvc, fresh=True)
         return f"{nxt[0]:%H:%M}" if nxt else "aus"
 
     @app.api_route("/api/screen", methods=["GET", "POST"], response_class=PlainTextResponse)

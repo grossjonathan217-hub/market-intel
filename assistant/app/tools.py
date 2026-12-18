@@ -1212,9 +1212,12 @@ class ToolRunner:
                 h, m = (st.split(":") + ["0"])[:2]
                 st = f"{int(h):02d}:{int(m):02d}"
             await alarm.set_school_time(self.svc, st, True if school_shift is None else bool(school_shift))
+            self.svc.store.set(alarm.FROZEN, {})
         p = alarm.prefs(self.svc)
         if prep_minutes:
             p["prep_min"] = max(5, min(240, int(prep_minutes)))
+            p["prep_asked"] = True
+            self.svc.store.set(alarm.FROZEN, {})  # nächsten Schulwecker mit der neuen Zeit planen
         if school_auto is not None:
             p["school_auto"] = bool(school_auto)
         self.svc.store.set(alarm.PREF_KEY, p)

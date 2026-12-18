@@ -346,6 +346,8 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
                         "reason": nxt[1].get("reason", "")} if nxt else None
     except Exception:  # noqa: BLE001
         out["alarm"] = None
+    from .tenants import enabled
+    out["ask_prep"] = alarm.ask_prep(svc) and (not svc.guest or "wecker" in enabled(svc))
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
     out["wetter"] = await weather_cached(svc, fresh)
@@ -3720,6 +3722,25 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def todos(request: Request):
         _, svc, _ = ctx(request)
         return todos_data(svc)
+
+    @app.post("/app/api/alarm/prep")
+    async def alarm_prep(request: Request):
+        """Einmalige Frage: Wie lange brauchst du morgens zum Fertigmachen?"""
+        _, svc, _ = ctx(request)
+        d = await request.json()
+        try:
+            m = int(d.get("min") or 0)
+        except (TypeError, ValueError):
+            m = 0
+        if not 5 <= m <= 240:
+            raise HTTPException(400, "Bitte eine Zeit zwischen 5 und 240 Minuten.")
+        p = alarm.set_prep(svc, m)
+        nxt = None
+        try:
+            nxt = await alarm.alarm_for(svc, svc.now().date() + timedelta(days=1))
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": True, "prep_min": p["prep_min"], "morgen": nxt["time"] if nxt else None}
 
     # --- A nach B ---
     @app.get("/app/api/ab")
