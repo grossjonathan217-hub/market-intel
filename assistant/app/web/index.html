@@ -1285,6 +1285,28 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .abkb-c{flex:none;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--card);color:var(--text);font:inherit;font-size:13.5px;white-space:nowrap}
 .wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
+/* Heute v4: schlicht, ruhige Farben */
+#today{--c1:#3d6ea8;--c2:#3f8a5a;--c3:#c28a3a;--c4:#c25b45;--c0:#8b93a3}
+html body #today .hero2 .hs{display:flex!important;gap:10px!important;justify-content:center!important;margin-top:16px!important;width:100%}
+html body #today .hero2 .hs button{flex:1 1 0!important;max-width:120px!important;min-width:0!important;height:auto!important;padding:14px 8px!important;border-radius:20px!important;display:flex!important;flex-direction:column!important;gap:4px!important;align-items:center!important;background:var(--card)!important;box-shadow:none!important;border:0!important}
+html body #today .hero2 .hs b{font-size:28px!important;font-weight:700!important;line-height:1.05!important;color:var(--k,var(--text))!important}
+html body #today .hero2 .hs span{font-size:13px!important;color:var(--muted)!important;margin:0!important;font-weight:500!important}
+html body #today .hero2 .hs .hs-t{--k:var(--c4)}html body #today .hero2 .hs .hs-o{--k:var(--c1)}html body #today .hero2 .hs .hs-w{--k:var(--c2)}html body #today .hero2 .hs .hs-w.off{--k:var(--c0)}
+#today .v4w{display:block;margin:6px auto 0;border:0;background:none;font:inherit;font-size:14px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#today .v4q{display:flex;justify-content:space-around;margin:18px 4px 6px}
+#today .v4q button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:12px;color:var(--text);width:72px;padding:0}
+#today .v4q span{width:52px;height:52px;border-radius:17px;display:grid;place-items:center;background:color-mix(in srgb,var(--k) 22%,var(--card))}
+html body #today .v4q span svg{width:22px;height:22px;stroke-width:2!important;color:var(--k)!important;stroke:var(--k)!important;filter:none!important}
+html body #today .v4x .badge.badge.badge{background:color-mix(in srgb,var(--k) 24%,var(--card))!important;background-image:none!important;color:var(--k)!important;box-shadow:none!important;border:0!important}
+html body #today .v4x .badge.badge svg{color:var(--k)!important;stroke:var(--k)!important;filter:none!important}
+#today .v4x .tbar .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#today .v4x .tbar .grow{min-width:0}
+#today .v4x .tbar .val:not(.tb-warn){color:var(--muted);font-weight:600}
+#today .v4next .tbar .grow{font-weight:600}
+#today .v4g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#today .v4t{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px;border:0;font:inherit;color:var(--text);text-align:left;min-width:0}
+#today .v4t .grow{min-width:0;font-size:15px}#today .v4t small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#today .v4t small.tb-warn{color:var(--bad,#e5484d)}#today .v4t .badge{margin:0;flex:none}
+#today .v4g + *{margin-top:16px}
 /* Finanzen minimal (v2.10) */
 .sheet-bg.fxm,body.tier-premium:not(.nostars) .sheet-bg.fxm{background:var(--m-bg)!important;background-image:none!important}
 .fxm .sheet{background:transparent!important}
@@ -2378,6 +2400,49 @@ function tbApply(){
   L.map((e, i) => [e.dataset.k === "Heute steht an" ? -1 : pos(e, i), e]).sort((a, b) => a[0] - b[0]).forEach(([, e]) => g.appendChild(e));
   L.forEach(e => e.classList.toggle("tb-off", TBL.hidden.includes(e.dataset.k)));
   const sec = g.previousElementSibling; if (sec) sec.hidden = !tbEdit && L.every(e => e.classList.contains("tb-off"));
+  tdLayout();
+}
+/* Heute (v2.11): schlichte Ansicht aus den Balken – Reihenfolge und Ausblenden aus „Anpassen“ bleiben erhalten */
+const TD_COL = {"Heute steht an":"--c1","Termine":"--c4","To-dos":"--c1","Hausaufgaben":"--c3","Stundenplan":"--c2","Lernen":"--c3","Listen":"--c1","Finanzen":"--c2","E-Mails":"--c4","Deine Ziele":"--c3","Mitschrift":"--c3","A nach B":"--c2","Geschenke":"--c4","Licht":"--c3","Wetter":"--c1"};
+const TD_QUICK = [["To-dos","To-do"],["Termine","Termin"],["Mitschrift","Aufnehmen"],["A nach B","A nach B"]];
+const TD_DAY = ["Stundenplan","Hausaufgaben","Termine","To-dos","Lernen"];
+function tdLayout(){
+  const T = $("#today"), g = $("#tb-grp"); if (!T || !g) return;
+  T.querySelectorAll(".v4x").forEach(e => e.remove());
+  const sec = g.previousElementSibling;
+  if (tbEdit){ g.hidden = false; return; }
+  const on = [...g.children].filter(e => !e.classList.contains("tb-off")), by = {}; on.forEach(e => by[e.dataset.k] = e);
+  const col = (k) => `var(${TD_COL[k] || "--c1"})`;
+  const clone = (e) => { const c = e.cloneNode(true); c.style.setProperty("--k", col(e.dataset.k)); return c; };
+  const mk = (cls, html) => { const d = document.createElement("div"); d.className = "v4x " + cls; if (html != null) d.innerHTML = html; return d; };
+  const head = (t) => { const d = mk("sec"); d.textContent = t; return d; };
+  const out = [], used = new Set(["Wetter", ...TD_QUICK.map(x => x[0])]);
+  // Wetter als Zeile unter dem Datum
+  const W = by["Wetter"], hd = T.querySelector(".hero2 .hd");
+  if (W && hd){ const b = document.createElement("button"); b.type = "button"; b.className = "v4w v4x"; b.setAttribute("onclick", W.getAttribute("onclick"));
+    b.textContent = "☁︎ " + ((W.querySelector(".small") || {}).textContent || "Wetter") + " ›"; hd.after(b); } else used.delete("Wetter");
+  // Schnellzugriff
+  const Q = TD_QUICK.filter(([k]) => by[k]);
+  if (Q.length){ const q = mk("v4q"); Q.forEach(([k, l]) => { const e = by[k], b = document.createElement("button"); b.type = "button"; b.setAttribute("onclick", e.getAttribute("onclick"));
+      const bd = e.querySelector(".badge"), gl = bd && !bd.querySelector("svg") && _GL[_gk(bd.textContent.trim())];
+      b.innerHTML = `<span style="--k:${col(k)}">${gl ? glyphSvg(gl[1]) : bd ? bd.innerHTML : ""}</span>${l}`; q.appendChild(b); }); out.push(q); }
+  // Als Nächstes
+  if (by["Heute steht an"]){ used.add("Heute steht an"); const gr = mk("group v4next"); gr.appendChild(clone(by["Heute steht an"])); out.push(head("Als Nächstes"), gr); }
+  // Dein Tag (Reihenfolge wie unter „Anpassen“)
+  const day = on.filter(e => TD_DAY.includes(e.dataset.k));
+  if (day.length){ const gr = mk("group"); day.forEach(e => { used.add(e.dataset.k); gr.appendChild(clone(e)); }); out.push(head("Dein Tag"), gr); }
+  // Mehr: kleine Kacheln
+  const more = on.filter(e => !used.has(e.dataset.k) && !TD_DAY.includes(e.dataset.k));
+  if (more.length){ const gr = mk("v4g");
+    more.forEach(e => { const k = e.dataset.k, sm = e.querySelector(".small"), v = e.querySelector(".val"), t = document.createElement("button");
+      t.type = "button"; t.className = "v4t"; t.style.setProperty("--k", col(k)); t.setAttribute("onclick", e.getAttribute("onclick"));
+      const vt = v ? v.innerHTML : "", warn = sm && sm.classList.contains("tb-warn");
+      t.innerHTML = `${(e.querySelector(".badge") || {outerHTML: ""}).outerHTML}<div class="grow">${esc(k === "Deine Ziele" ? "Ziele" : k)}<small class="${warn ? "tb-warn" : ""}">${vt && !/pill/.test(vt) ? vt + " · " : ""}${sm ? sm.innerHTML : ""}</small></div>`;
+      gr.appendChild(t); });
+    out.push(head("Mehr"), gr); }
+  g.hidden = true; if (sec && sec.classList.contains("sec")) sec.hidden = true;
+  let at = g; out.forEach(e => { at.after(e); at = e; });
+  try { iconize(T); } catch(_){}
 }
 function tbSave(){
   const g = $("#tb-grp"); if (g) TBL.order = [...new Set([...[...g.children].map(e => e.dataset.k), ...TBL.order])].slice(0, 40);
@@ -2394,6 +2459,7 @@ window.tbShow = (k) => { TBL.hidden = TBL.hidden.filter(x => x !== k); const e =
   tbHiddenList(); tbSave(); };
 window.tbEditOn = () => {
   const g = $("#tb-grp"); if (!g) return; tbEdit = true; document.body.classList.add("tb-edit");
+  tdLayout(); g.hidden = false; if (g.previousElementSibling && g.previousElementSibling.classList.contains("sec")) g.previousElementSibling.hidden = false;
   [...g.children].forEach((e, i) => { e.style.animationDelay = (-(i % 4) * .09) + "s"; if (!e.querySelector(".tb-h")) e.insertAdjacentHTML("beforeend", `<span class="tb-h" aria-hidden="true">≡</span>`); });
   g.insertAdjacentHTML("beforebegin", `<p class="tb-hint">Nach links wischen = ausblenden · gedrückt halten und ziehen = verschieben</p>`);
   g.insertAdjacentHTML("afterend", `<div id="tb-hidden"></div>`);
@@ -3401,10 +3467,10 @@ async function renderTodayInner(d, td){
   if (LI.length || (listsInfo && listsInfo.can_create)){ const l0 = LI.find(x => x.open) || LI[0];
     h += bar("🛒","green","Listen", l0 ? `${esc(l0.name)}: ${l0.open ? l0.open + " offen" : "alles erledigt ✓"}${LI.length > 1 ? ` · ${LI.length} Listen` : ""}` : "Einkaufsliste anlegen", LI.reduce((n, x) => n + (x.open || 0), 0) || "", "todayPage('listen')"); }
   // Finanzen (Premium): Zahlen kommen nachgeladen
-  h += bar("💶","teal","Finanzen", `<span id="fin-sub">${d.prem && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, d.prem ? "" : '<span class="pill">Premium</span>', "finPage()");
-  h += bar("🎙️","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", d.prem ? "" : '<span class="pill">Premium</span>', "notesPage()", !!MT.rec);
+  h += bar("💶","teal","Finanzen", `<span class="fin-sub">${d.prem && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, d.prem ? "" : '<span class="pill">Premium</span>', "finPage()");
+  h += bar("🎤","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", d.prem ? "" : '<span class="pill">Premium</span>', "notesPage()", !!MT.rec);
   if (d.prem && d.geschenke){ const G = d.geschenke; h += bar("🎁","pink","Geschenke", `${esc(G.name)} hat ${gfIn(G.days)} Geburtstag`, "", `giftsPage(${esc(JSON.stringify(G.name))})`, G.days <= 3); }
-  if (d.prem) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); const e = document.getElementById("fin-sub"); if (e) e.textContent = window._finBar; } } catch(_){} }, 50);
+  if (d.prem) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); document.querySelectorAll(".fin-sub").forEach(e => e.textContent = window._finBar); } } catch(_){} }, 50);
   // Lernen
   const LN = d.lernen;
   if (LN){ const n = LN.next, ex = LN.exam;
@@ -5508,9 +5574,9 @@ function hero2(d, td){
   const nT = day ? (day.events || []).length : 0, nO = ((td && td.today) || []).filter(t => !t.done).length;
   const datum = new Date().toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"});
   return `<div class="hero2"><div class="hg">${gruss}${myName ? `, ${esc(myName)}` : ""}</div><div class="hd">${esc(datum)}</div>
-    <div class="hs"><button onclick="todayPage('planung')"><b class="${nT ? "" : "zero"}">${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
-    <button onclick="todayPage('planung',1)"><b class="${nO ? "" : "zero"}">${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
-    <button onclick="weckerChat()"><b class="${d.alarm ? "" : "zero"}">${d.alarm ? esc(d.alarm.time) : "aus"}</b><span>${d.alarm ? `Wecker ${esc(d.alarm.day)}` : "Kein Wecker"}</span></button></div></div>`;
+    <div class="hs"><button class="hs-t" onclick="todayPage('planung')"><b class="${nT ? "" : "zero"}">${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
+    <button class="hs-o" onclick="todayPage('planung',1)"><b class="${nO ? "" : "zero"}">${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
+    <button class="hs-w ${d.alarm ? "" : "off"}" onclick="weckerChat()"><b class="${d.alarm ? "" : "zero"}">${d.alarm ? esc(d.alarm.time) : "aus"}</b><span>${d.alarm ? `Wecker ${esc(d.alarm.day)}` : "Wecker"}</span></button></div></div>`;
 }
 // Wecker: in den Chat, Eingabe vorbereitet
 window.weckerChat = () => { show("chat"); setTimeout(() => { if (!input) return; const a = (window._todayD || {}).alarm;

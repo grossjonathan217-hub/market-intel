@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.10** (`app/web/sw.js`). Tests: 354 grün (`python -m pytest -q`).
+- App-Version: **v2.11** (`app/web/sw.js`). Tests: 354 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.11 v2.11: Heute schlicht und übersichtlich
+- Große Zahlen-Kacheln, Schnellzugriff (To-do, Termin, Aufnehmen, A nach B)
+- Als Nächstes, Dein Tag, Mehr als Kacheln; ruhige natürliche Farben; Wecker aus = grau
+- Anpassen (Ausblenden/Sortieren) bleibt erhalten; Mitschrift-Symbol behoben
 
 ### 18.12.2026 – v2.10 v2.10: Finanzen im minimalen Design (Blau)
 - Große Zahl, runde Knöpfe, schlichte Listen im App-Blau
