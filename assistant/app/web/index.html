@@ -2647,12 +2647,13 @@ const abNow = () => { const d = new Date(); return String(d.getHours()).padStart
 const abWhenTxt = () => { const W = AB.when; if (W.day === "jetzt") return `Abfahrt <b>jetzt</b>`;
   const day = W.day === "heute" ? "heute" : W.day === "morgen" ? "morgen" : dateDE(W.day, {weekday:"short", day:"numeric", month:"numeric"});
   return `${W.arr ? "Ankunft" : "Abfahrt"} <b>${day} ${esc(W.time)}</b>`; };
-const abFromTxt = () => AB.from ? esc(AB.from.name) : AB.home ? "Zuhause" : "Start wählen";
+const abFromTxt = () => AB.from ? esc(AB.from.name) : AB.locating ? "Standort wird gesucht …" : AB.home ? "Zuhause" : "Start wählen";
 window.abPage = async () => {
   const pg = listPage("A nach B"); pg._ab = true;
   pg.querySelector("[data-body]").innerHTML = LDC;
   let d; try { d = await api("/app/api/ab"); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   AB.places = d.places || []; AB.home = !!d.home;
+  if (!AB.from || AB.from.auto) AB.from = null;  // automatischer Start wird bei jedem Öffnen neu bestimmt
   if (d.trip) return abRun(pg, d.trip);
   abDraw(pg); abLocate(pg);
 };
@@ -2746,12 +2747,14 @@ window.abSwap = () => { if (!AB.from && !AB.to) return; const t = AB.from; AB.fr
 /* Start automatisch: aktueller Standort → nächste Haltestelle (nur wenn erlaubt; sonst Zuhause) */
 async function abLocate(pg){
   if (AB.from) return;
-  const home = () => { const h = (AB.places || []).find(p => p.k === "home"); if (h && !AB.from){ AB.from = {stop: h.stop, name: "Zuhause"}; abDraw(pg); } };
+  const home = () => { const h = (AB.places || []).find(p => p.k === "home"); if (h && !AB.from){ AB.from = {stop: h.stop, name: "Zuhause", auto: true}; } AB.locating = false; abDraw(pg); };
   if (!navigator.geolocation){ home(); return; }
-  const pos = await new Promise(res => navigator.geolocation.getCurrentPosition(p => res(p), () => res(null), {timeout: 8000, maximumAge: 120000}));
-  if (!pos || AB.from){ home(); return; }
+  AB.locating = true; abDraw(pg);
+  const pos = await new Promise(res => navigator.geolocation.getCurrentPosition(p => res(p), () => res(null), {timeout: 20000, maximumAge: 60000, enableHighAccuracy: false}));
+  if (AB.from){ AB.locating = false; return; }  // du hast inzwischen selbst etwas gewählt
+  if (!pos){ home(); return; }
   try { const r = await api(`/app/api/ab/nearby?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
-    if (r.stop){ AB.loc = {stop: r.stop.id, name: r.stop.name, loc: true}; if (!AB.from){ AB.from = AB.loc; if (AB.to) abSearch(); else abDraw(pg); } } else home(); } catch(_){ home(); } }
+    if (r.stop){ AB.loc = {stop: r.stop.id, name: r.stop.name, loc: true, auto: true}; AB.locating = false; if (!AB.from){ AB.from = AB.loc; if (AB.to) abSearch(); else abDraw(pg); } } else home(); } catch(_){ home(); } }
 window.abBoard = async () => { if (!AB.from) return; const pg = listPage("Abfahrten"); pg.querySelector("[data-body]").innerHTML = LDC;
   let r; try { r = await api("/app/api/ab/departures?stop=" + encodeURIComponent(AB.from.stop)); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   const hm = (iso) => iso ? new Date(iso).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : "";
@@ -2764,7 +2767,7 @@ window.abUnfav = async (i) => { const p = AB.places[i]; if (!(await glassAsk(`�
   try { const r = await post("/app/api/ab/trip", {action: "unfav", name: p.name}); AB.places = r.places; abDraw(); } catch(e){ toast(e.message); } };
 async function abSearch(){
   if (!AB.to){ abDraw(); return; }
-  if (!AB.from && AB.places.find(p => p.k === "home")){ const h = AB.places.find(p => p.k === "home"); AB.from = {stop: h.stop, name: "Zuhause"}; }
+  if (!AB.from && AB.places.find(p => p.k === "home")){ const h = AB.places.find(p => p.k === "home"); AB.from = {stop: h.stop, name: "Zuhause", auto: true}; }
   AB.err = ""; AB.res = "lade"; abDraw();
   const W = AB.when, home = AB.places.find(p => p.k === "home");
   const from = AB.from || (home ? {stop: home.stop, name: home.stop} : {stop: "", name: ""});
