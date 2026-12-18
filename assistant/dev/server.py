@@ -159,7 +159,17 @@ class _FakeTransit:
         return J
 for _sv in (svc, svc.tenants.get(uid)[0]):
     _sv.transit = _FakeTransit(); _sv.settings.home_stop = "Lindenplatz"; _sv.settings.school_stop = "Schulzentrum"
-cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
+# Zum Vergleichen der Designs: ein kostenloses und ein Pro-Konto (gleiches Modul)
+extra = {}
+for key, mail in (("free", "frei@example.org"), ("pro", "pro@example.org")):
+    c = T._guest(owner.app, owner.post("/app/api/invite").json()["code"], mail, key.capitalize())
+    c.post("/app/api/usage", json={"usage": "schueler"})
+    if key == "pro":
+        xid = [u["id"] for u in owner.get("/app/api/admin").json()["users"] if u.get("email") == mail]
+        if xid:
+            owner.post("/app/api/admin/pro", json={"id": xid[0], "action": "month"})
+    extra[key] = dict(c.cookies)
+cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies), **extra}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)
 import app.main as _M

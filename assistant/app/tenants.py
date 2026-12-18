@@ -548,7 +548,9 @@ class Tenants:
                                        govee_api_key="", untis_user=un.get("user", ""), untis_password=sec("stundenplan"),
                                        github_token="", home_city=city, icloud_calendar=cal.get("calendar", ""),
                                        untis_server=un.get("server", ""), untis_school=un.get("school", ""),
-                                       home_stop=(f.get("wetter") or {}).get("stop", ""), school_stop="",
+                                       home_stop=((store.get("about") or {}).get("home1") or {}).get("stop")
+                                       or (f.get("wetter") or {}).get("stop", ""),
+                                       school_stop=((store.get("about") or {}).get("school") or {}).get("stop", ""),
                                        telegram_owner_id="", telegram_pair_code="", telegram_webhook_secret="",
                                        wa_token="", wa_phone_number_id="", wa_verify_token="", wa_app_secret="",
                                        wa_owner_number="", anthropic_api_key="")

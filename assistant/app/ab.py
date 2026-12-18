@@ -90,10 +90,12 @@ def simplify(journeys: list[dict], tz) -> list[dict]:
 
 def places(svc) -> list[dict]:
     """Schnellwahl: Zuhause und Schule/Arbeit aus der Einrichtung + selbst gemerkte Ziele."""
-    s, out = svc.settings, []
-    if getattr(s, "home_stop", ""):
+    from . import about
+    s, out = svc.settings, about.places(svc)
+    have = {x["stop"] for x in out} | {x["k"] for x in out}
+    if getattr(s, "home_stop", "") and "home" not in have and s.home_stop not in have:
         out.append({"k": "home", "e": "🏠", "name": "Zuhause", "stop": s.home_stop})
-    if getattr(s, "school_stop", ""):
+    if getattr(s, "school_stop", "") and "school" not in have and s.school_stop not in have:
         out.append({"k": "school", "e": "🏫", "name": "Schule", "stop": s.school_stop})
     for f in svc.store.get(FAVS) or []:
         out.append({"k": f["stop"], "e": f.get("e") or "📍", "name": f["name"], "stop": f["stop"], "fav": True})
@@ -124,7 +126,8 @@ async def search(svc, frm: str, to: str, when: datetime | None = None, arrive: b
                  frm_name: str = "", to_name: str = "") -> dict:
     frm, to = (frm or "").strip(), (to or "").strip()
     if not frm:
-        frm = getattr(svc.settings, "home_stop", "") or ""
+        from . import about
+        frm = about.get(svc)["home1"]["stop"] or getattr(svc.settings, "home_stop", "") or ""
     if not frm or not to:
         raise ValueError("Start und Ziel angeben." if frm else "Von wo fährst du los? Trag unter Einrichtung → Wohnort deine Haltestelle ein.")
     T = svc.transit

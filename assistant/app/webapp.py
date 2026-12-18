@@ -6025,6 +6025,44 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
         svc.store.set("app_settings", cur)
         return {"ok": True}
 
+    @app.get("/app/api/about")
+    async def about_get(request: Request):
+        """„Über dich“: Wohnorte, Schule, Klasse, Arbeit, Hobby."""
+        from . import about
+        _, svc, _ = ctx(request)
+        d = about.get(svc)
+        return {"about": d, "filled": about.filled(d), "total": len(about.PLACES) + len(about.TEXTS)}
+
+    @app.post("/app/api/about")
+    async def about_save(request: Request):
+        from . import about
+        _, svc, _ = ctx(request)
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise HTTPException(400, "Ungültige Daten.")
+        d = about.save(svc, body)
+        from .tenants import folder_of_svc
+        folder = folder_of_svc(svc)
+        if tenants is not None and folder:
+            try:
+                tenants.reload(folder)  # Haltestellen für Bus-Wecker & Co. übernehmen
+            except Exception:  # noqa: BLE001
+                pass
+        return {"ok": True, "about": d, "filled": about.filled(d)}
+
+    @app.post("/app/api/push/unsubscribe")
+    async def push_unsubscribe(request: Request):
+        """Benachrichtigungen auf DIESEM Gerät ausschalten."""
+        _, svc, _ = ctx(request)
+        ep = str((await request.json()).get("endpoint") or "")
+        if ep:
+            svc.store.execute("DELETE FROM push_subs WHERE endpoint = ?", (ep,))
+        if not svc.store.query("SELECT 1 FROM push_subs LIMIT 1"):
+            cur = svc.store.get("app_settings") or {"notify_via": "beide"}
+            cur["push"] = False
+            svc.store.set("app_settings", cur)
+        return {"ok": True}
+
     @app.post("/app/api/push/test")
     async def push_test(request: Request):
         _, svc, _ = ctx(request)

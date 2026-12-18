@@ -794,7 +794,8 @@ class Gemini:
             return openai_ai.HELP_TEXT
         from . import agent, coach, toolsel
         from .improve import active_rules
-        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc)) if x)
+        from . import about as _about
+        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc)) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
         # alle Konten (auch Admin): nur passende Werkzeuge mitschicken

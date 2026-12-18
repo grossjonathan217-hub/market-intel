@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.86** (`app/web/sw.js`). Tests: 327 grün (`python -m pytest -q`).
+- App-Version: **v1.87** (`app/web/sw.js`). Tests: 329 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.87 Über dich, Benachrichtigungen, Einrichtung offen/eingerichtet, Sternenhimmel überall
+- Benachrichtigungen: Schritte weg, Ein/Aus, Test nur vom Home-Bildschirm
+- Einrichtung: Noch offen oben, Eingerichtet eingeklappt
+- Sternenhimmel für Premium auf allen Seiten
+- Über dich: Wohnorte (2), Schule, Arbeit, Klasse, Hobby mit Haltestellen
+- Kostenlos bekommt das Premium-Layout (Farben bleiben)
 
 ### 18.12.2026 – v1.86 Name auf dem Home-Bildschirm: Assistent
 - Seitentitel und Manifest-Name heißen jetzt Assistent (Lesezeichen und Home-Bildschirm)

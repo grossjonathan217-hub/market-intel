@@ -447,6 +447,11 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .fk-btns{display:flex;gap:8px;margin-top:10px}.fk-btns .btn{flex:1;padding:11px 6px;font-size:15px}
 .fk-chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}.fk-chk.on{background:#34c759;border-color:#34c759}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;padding:0}.pw-eye:active{background:rgba(120,120,128,.18)}
+.about-bar{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:0;border-radius:16px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 35%,transparent)}
+.about-sec{display:flex;align-items:center;gap:8px}.about-sec .badge{width:24px;height:24px;font-size:13px;border-radius:7px}
+.about-f{gap:10px}.about-l{flex:0 0 96px;color:var(--muted);font-size:15px}.about-f .field2{font-size:16px}.about-f textarea.field2{resize:vertical;min-height:64px}
+.done-grp{margin:18px 0 6px}.done-grp>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--card);cursor:pointer;font-weight:600}
+.done-grp>summary::-webkit-details-marker{display:none}.done-grp>summary .chev{transition:transform .2s}.done-grp[open]>summary .chev{transform:rotate(90deg)}.done-grp[open]>summary{margin-bottom:8px}
 .gpop-bg{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;animation:gpIn .18s ease-out}
 .gpop{width:min(330px,88vw);padding:14px;border-radius:24px;background:color-mix(in srgb,var(--card) 62%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);border:1px solid rgba(255,255,255,.35);box-shadow:0 18px 50px rgba(0,0,0,.25);animation:gpPop .26s cubic-bezier(.2,1.25,.4,1)}
 .gpop .ab-chips2{margin:10px 0 4px}
@@ -1356,8 +1361,11 @@ html:root body .hsearch input{padding:0 15px 0 40px;background-position:14px 50%
 
 /* Premium: Sternenhimmel – hellblaue Sterne, die weiß aufleuchten, ab und zu eine Sternschnuppe (nur 4 Hauptseiten) */
 #sparks{position:absolute;left:0;top:0;width:100%;height:100vh;pointer-events:none;z-index:0;display:none;overflow:hidden;--sb:#9ccfff;--sg:rgba(156,207,255,.9);--sp:#fff;--sh:#cfe6ff}
-body.tier-premium.main-v:not(.nostars) #sparks{display:block}
-body.tier-premium.main-v:not(.nostars) main{position:relative;z-index:1}
+body.tier-premium:not(.nostars) #sparks{display:block}
+body.tier-premium:not(.nostars) main{position:relative;z-index:1}
+/* Sternenhimmel auch in Fenstern und Unterseiten (Premium, abschaltbar) */
+body.tier-premium:not(.nostars) .sheet{--skc:rgba(156,207,255,.75);background-image:radial-gradient(1.5px 1.5px at 8% 12%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 27% 31%,#fff 50%,transparent 52%),radial-gradient(1.2px 1.2px at 46% 8%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 63% 44%,var(--skc) 50%,transparent 52%),radial-gradient(1.6px 1.6px at 81% 22%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 92% 61%,var(--skc) 50%,transparent 52%),radial-gradient(1.3px 1.3px at 17% 72%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 38% 88%,#fff 50%,transparent 52%),radial-gradient(1.4px 1.4px at 71% 83%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 54% 66%,var(--skc) 50%,transparent 52%);background-size:340px 460px;background-repeat:repeat;background-attachment:local}
+:root[data-theme=light] body.tier-premium:not(.nostars) .sheet{--skc:rgba(47,111,237,.7)}
 #sparks i{position:absolute;width:var(--s,2px);height:var(--s,2px);color:var(--sb);opacity:var(--b,.35);animation:tw var(--d,6s) ease-in-out var(--w,0s) infinite}
 #sparks i.dot{border-radius:50%;background:currentColor;box-shadow:0 0 3px 0 currentColor}
 #sparks i.st{filter:drop-shadow(0 0 2px currentColor)}
@@ -1410,6 +1418,15 @@ body:has(#view-login.active) header{visibility:hidden}
   background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}#onb .alt .g{flex:1}#onb .alt b{display:block;font-size:16px}#onb .alt small{opacity:.7;font-size:13px}
 #onb .alt .p{font-weight:700;font-size:16px;white-space:nowrap}#onb .alt .p small{font-weight:400;font-size:12px}
 body.onb-on #autherr{z-index:200}
+/* Kostenlos: gleicher Aufbau wie Pro/Premium (Glas-Kästen mit feinem Rand, Symbole ohne Rand mit Glanz,
+   Ring ums Profilbild) – die eigenen Farben von „Kostenlos“ bleiben. */
+html:root body.look-free .group,html:root body.look-free .card{border:1px solid rgba(0,98,204,.14)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+html:root body.look-free .badge:not(.logo){border:0!important;box-shadow:inset 0 0 0 1.5px rgba(0,98,204,.32),0 3px 8px -3px rgba(0,98,204,.55)!important}
+html:root body.look-free .avatar{box-shadow:0 0 0 2px var(--accent)}
+html:root[data-theme=dark] body.look-free .group,html:root[data-theme=dark] body.look-free .card{border-color:rgba(111,182,255,.22)!important}
+html:root[data-theme=dark] body.look-free .badge:not(.logo){box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 6px -2px rgba(10,132,255,.6)!important}
+@media (prefers-color-scheme:dark){html:root:not([data-theme=light]) body.look-free .group,html:root:not([data-theme=light]) body.look-free .card{border-color:rgba(111,182,255,.22)!important}
+html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 6px -2px rgba(10,132,255,.6)!important}}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -1739,7 +1756,7 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
   window.shootStar = () => { sh.classList.remove("go"); sh.style.left = (Math.random()*45 - 5) + "%"; sh.style.top = (scrollY + innerHeight * (Math.random()*.2 + .02)) + "px";
     void sh.offsetWidth; sh.classList.add("go"); setTimeout(() => sh.classList.remove("go"), 2700); };
   const next = () => setTimeout(() => { const b = document.body.classList;
-    if (b.contains("tier-premium") && b.contains("main-v") && !b.contains("nostars") && document.visibilityState === "visible" && !matchMedia("(prefers-reduced-motion:reduce)").matches) shootStar();
+    if (b.contains("tier-premium") && !b.contains("nostars") && document.visibilityState === "visible" && !matchMedia("(prefers-reduced-motion:reduce)").matches) shootStar();
     next(); }, 25000 + Math.random() * 35000);
   next(); })();
 function show(v, from){
@@ -3666,7 +3683,7 @@ window.recipeSteps = async (slug) => { let r; try { r = await api("/app/api/reci
 
 /* --- Einrichtung --- */
 const GUIDES = [
- {key:"app", title:"📲 App & Benachrichtigungen", always:true, done:()=>pushOn, doneSteps:[
+ {key:"app", title:"🔔 Benachrichtigungen", always:true, done:()=>pushOn, doneSteps:[
    '<i data-g="ok"></i> Die App ist installiert und <b>Benachrichtigungen sind an</b>. Hier musst du nichts mehr tun.',
    "Kommt nichts an? Auf <b>Test</b> tippen. Fehlt die Test-Mitteilung, iPhone-<b>Einstellungen → Mitteilungen → Assistant</b> prüfen."], steps:[
    "Diese Seite in <b>Safari</b> öffnen (nicht in Telegram).",
@@ -3755,14 +3772,15 @@ const FEAT = [
 ];
 function renderGuestSetup(s){
   let h = `<div style="height:12px"></div>`;
-  h += `<div class="sec">Funktionen freischalten</div>`;
+  h += `<div data-profil></div>`;
+  const openL = [], doneL = [];
   for (const f of FEAT){
     if (hiddenNow().includes(f.key)) continue;  // gibt es in dieser Variante nicht
     const st = s.features[f.key] || {}, on = !!st.on;
     // Kurzbefehle sind erst „an“, wenn sie wirklich einmal benutzt wurden – vorher „einrichten“
     const ready = on && (!f.short || !!((s.links || {})[f.key] || {}).seen);
     const pill = ready ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : on ? `<span class="pill todo">einrichten</span>` : `<span class="pill">aus</span>`;
-    h += `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${pill}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
+    let h = `<details class="guide" id="feat-${f.key}"><summary><span>${f.title}</span><span class="r">${pill}</span></summary><div class="body"><p style="margin:2px 0 10px">${f.about}</p>`;
     if (f.short){
       if (!on) h += `<button class="btn small" onclick="setFeature('${f.key}', true)">Einschalten</button>`;
       else {
@@ -3794,7 +3812,10 @@ function renderGuestSetup(s){
       h += `<button class="btn small" style="margin-top:8px" onclick="setFeature('${f.key}', true, this)">Prüfen & freischalten</button>`;
     }
     h += `</div></details>`;
+    (ready ? doneL : openL).push(h);
   }
+  h += openL.length ? `<div class="sec">Noch offen · ${openL.length}</div>${openL.join("")}` : `<div class="tip" style="margin:14px 0"><i data-g="ok"></i> Alles eingerichtet.</div>`;
+  if (doneL.length) h += `<details class="done-grp"${openL.length ? "" : " open"}><summary><span class="badge b-teal">✓</span><span class="grow">Eingerichtet</span><span class="pill ok">${doneL.length}</span><span class="chev">›</span></summary>${doneL.join("")}</details>`;
   h += `<div id="mylinks"></div>`;
   return h;
 }
@@ -3846,34 +3867,100 @@ async function loadSetup(){
   try { setupCache = await api("/app/api/setup"); } catch(_){ return; }
   const s = setupCache;
   await checkPush();
-  if (s.guest){ el.innerHTML = renderGuestSetup(s); loadMyLinks(); return; }
+  if (s.guest){ el.innerHTML = renderGuestSetup(s); loadMyLinks(); aboutBar(); return; }
   let sv = {}; try { sv = await api("/app/api/admin/services"); } catch(_){}
   window._adminSvc = sv;
-  let h = `<div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
+  let h = `<div data-profil style="margin-top:12px"></div><div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
     const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : k==="absender" ? (x.from ? `${x.name || "YPA"} <${x.from}>` : "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
     return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>`;
+  const gOpen = [], gDone = [];
   for (const g of GUIDES.filter(x => x.key !== "app" && (!isGuest || x.always))){
     const link = s.links[g.key];
     const seen = link && link.seen ? ago(link.seen) : null;
     const isDone = g.done && g.done();
     const badge = g.always ? (isDone ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">offen</span>`) : seen ? `<span class="pill ok"><i data-g="✓"></i> ${esc(seen)}</span>` : `<span class="pill">offen</span>`;
-    h += `<details class="guide"><summary><span>${g.title}</span><span class="r">${badge}</span></summary><div class="body">`;
-    h += isDone ? `<div>${g.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("")}</div>` : `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
-    if (link && link.url) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
-    else if (link) h += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
-    if (g.extra) h += g.extra(s);
-    h += `<button class="btn sec small" style="margin-top:6px" onclick="helpSetup('${g.key}')"><i data-g="💬"></i> Probleme? Im Chat helfen lassen</button>`;
-    h += `</div></details>`;
+    let x = `<details class="guide"><summary><span>${g.title}</span><span class="r">${badge}</span></summary><div class="body">`;
+    x += isDone ? `<div>${g.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("")}</div>` : `<ol>${g.steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+    if (link && link.url) x += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${g.key}')">Link kopieren</button></div>`;
+    else if (link) x += `<div class="warnbox">Link fehlt: DOMAIN oder FOCUS_TOKEN nicht gesetzt.</div>`;
+    if (g.extra) x += g.extra(s);
+    x += `<button class="btn sec small" style="margin-top:6px" onclick="helpSetup('${g.key}')"><i data-g="💬"></i> Probleme? Im Chat helfen lassen</button>`;
+    x += `</div></details>`;
+    (isDone || seen ? gDone : gOpen).push(x);
   }
+  h += gOpen.length ? `<div class="sec">Kurzbefehle · noch offen · ${gOpen.length}</div>${gOpen.join("")}` : "";
+  if (gDone.length) h += `<details class="done-grp"><summary><span class="badge b-teal">✓</span><span class="grow">Eingerichtet</span><span class="pill ok">${gDone.length}</span><span class="chev">›</span></summary>${gDone.join("")}</details>`;
   h += `<div id="mylinks"></div>`;
   const checks = s.checks || [];
   h += `<div class="sec">Server-Einrichtung</div><div class="group">${checks.map(c=>`<div class="cell"><div>${c.ok?'<i data-g="ok"></i>':'<i data-g="⬜"></i>'}</div><div class="grow">${esc(c.name)}${c.ok?"":`<div class="small muted">${esc(c.hint)}</div>`}</div></div>`).join("")}</div>`;
   el.innerHTML = h;
-  loadMyLinks();
+  loadMyLinks(); aboutBar();
 }
-window.appGuide = () => { const g = GUIDES.find(x => x.key === "app"), isDone = g.done();
-  sheet("App & Benachrichtigungen", `<div class="card">${isDone ? g.doneSteps.map(x=>`<p style="margin:4px 0 10px">${x}</p>`).join("") : `<ol style="margin:0;padding-left:20px">${g.steps.map(x=>`<li style="margin:6px 0">${x}</li>`).join("")}</ol>`}
-    ${g.extra()}<button class="btn sec small" style="margin-top:10px" onclick="this.closest('.sheet-bg').remove();helpSetup('app')"><i data-g="💬"></i> Probleme? Im Chat helfen lassen</button></div>`, async () => {}, "Fertig"); };
+/* „Über dich“: was die App über dich wissen sollte (2 Wohnorte, Schule, Klasse, Arbeit, Hobby) */
+const ABOUT_PL = [["home1","🏠","b-blue","Zuhause","Ort oder Adresse"],["home2","🏡","b-teal","Zweites Zuhause · optional","Ort oder Adresse"],
+  ["school","🏫","b-orange","Schule","Name und Ort der Schule"],["work","💼","b-purple","Arbeit / Nebenjob · optional","Ort oder Adresse"]];
+let ABOUT = null;
+async function aboutBar(){
+  const els = document.querySelectorAll("[data-profil]"); if (!els.length) return;
+  let r; try { r = await api("/app/api/about"); } catch(_){ return; }
+  const n = r.filled, t = r.total, ok = (r.about.home1.ort || r.about.home1.stop) && (r.about.school.ort || r.about.school.stop || r.about.work.ort);
+  const pill = ok ? `<span class="pill ok">${n} von ${t}</span>` : `<span class="pill todo">${n ? n + " von " + t : "ausfüllen"}</span>`;
+  els.forEach(el => el.innerHTML = `<button class="about-bar" onclick="mePage()"><span class="badge b-indigo">👤</span><div class="grow"><b>Über dich</b><div class="small muted">Wohnorte, Schule, Klasse, Hobbys – damit die App dich kennt</div></div>${pill}<span class="chev">›</span></button>`);
+}
+window.mePage = async () => {
+  const p = listPage("Über dich"), b = p.querySelector("[data-body]");
+  b.innerHTML = `<div class="small muted" style="padding:20px;text-align:center">Lädt …</div>`;
+  try { ABOUT = (await api("/app/api/about")).about; } catch(e){ b.innerHTML = `<div class="warnbox" style="margin:16px">${esc(e.message)}</div>`; return; }
+  const A = ABOUT, v = (x) => esc(x || "");
+  const row = (lbl, attrs) => `<label class="cell about-f"><span class="about-l">${lbl}</span><input class="field2" ${attrs}></label>`;
+  let h = `<p class="small muted" style="margin:14px 4px 4px">Je mehr du einträgst, desto besser passt die App zu dir: Bus-Verbindungen von zu Hause und zur Schule, Wetter, Erinnerungen und Antworten im Chat. Alles ist freiwillig und nur in deinem Konto gespeichert.</p>`;
+  for (const [k, e, c, name, ph] of ABOUT_PL){
+    const x = A[k];
+    h += `<div class="sec about-sec"><span class="badge ${c}">${e}</span>${name}</div><div class="group" data-k="${k}">
+      ${k === "home2" || k === "work" ? row("Name", `data-f="label" placeholder="${k === "home2" ? "z. B. Bei Papa" : "z. B. Bäckerei"}" value="${v(x.label)}" maxlength="30"`) : ""}
+      ${row(k === "school" ? "Schule" : "Ort", `data-f="ort" placeholder="${ph}" value="${v(x.ort)}" maxlength="80" autocomplete="off"`)}
+      ${row("Haltestelle", `data-f="stop" placeholder="Bus oder Bahn in der Nähe" value="${v(x.stop)}" maxlength="80" autocomplete="off" oninput="aboutSug(this)"`)}
+      <div class="ab-sug" data-asug></div></div>`;
+  }
+  h += `<div class="sec about-sec"><span class="badge b-green">🎓</span>Schule & Freizeit</div><div class="group" data-k="txt">
+    ${row("Klasse", `data-t="klasse" placeholder="z. B. 10b oder Q1" value="${v(A.klasse)}" maxlength="80"`)}
+    ${row("Hobby / Verein", `data-t="hobby" placeholder="z. B. Fußball im TSV" value="${v(A.hobby)}" maxlength="80"`)}
+    ${row("Wann", `data-t="hobby_when" placeholder="z. B. Di + Do 17 Uhr" value="${v(A.hobby_when)}" maxlength="80"`)}</div>
+    <div class="sec about-sec"><span class="badge b-gray">📝</span>Sonst noch wichtig</div><div class="group"><label class="cell about-f" style="display:block"><textarea class="field2" data-t="notes" rows="3" maxlength="200" placeholder="z. B. Allergien, Lieblingsfächer, wie du angesprochen werden willst">${v(A.notes)}</textarea></label></div>
+    <button class="btn" style="width:100%;margin:18px 0 8px" onclick="aboutSave(this)">Speichern</button>`;
+  b.innerHTML = h;
+};
+let aboutSugT = null;
+window.aboutSug = (inp) => { clearTimeout(aboutSugT); const q = inp.value.trim(), box = inp.closest(".group").querySelector("[data-asug]");
+  if (q.length < 2){ box.innerHTML = ""; return; }
+  aboutSugT = setTimeout(async () => { let r; try { r = await api("/app/api/ab/stops?q=" + encodeURIComponent(q)); } catch(_){ return; }
+    if (inp.value.trim() !== q) return;
+    box.innerHTML = (r.stops || []).slice(0, 5).map(s => `<button type="button" class="cell" onclick="this.closest('.group').querySelector('[data-f=stop]').value=this.dataset.n;this.parentNode.innerHTML=''" data-n="${esc(s.name)}">📍 ${esc(s.name)}</button>`).join(""); }, 250); };
+window.aboutSave = async (btn) => {
+  const p = btn.closest(".sheet"), d = {};
+  for (const [k] of ABOUT_PL){ const g = p.querySelector(`[data-k="${k}"]`), o = {label: "", ort: "", stop: ""};
+    g.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f] = i.value.trim()); d[k] = o; }
+  p.querySelectorAll("[data-t]").forEach(i => d[i.dataset.t] = i.value.trim());
+  btn.disabled = true;
+  try { await post("/app/api/about", d); } catch(e){ toast(e.message); btn.disabled = false; return; }
+  p.closest(".sheet-bg").remove(); toast("Gespeichert ✓"); aboutBar();
+};
+/* Benachrichtigungen: Schalter + Test, ohne Schritte. Geht nur in der App vom Home-Bildschirm. */
+function notifRows(){
+  const sub = !STANDALONE ? "Nur vom Home-Bildschirm aus möglich" : pushOn ? "An auf diesem Gerät" : "Aus – zum Einschalten tippen";
+  return `<button class="cell ic" data-sb="Benachrichtigungen Mitteilungen Push" onclick="pushToggle()"><span class="badge b-red">🔔</span><div class="grow"><b>Benachrichtigungen</b><div class="small muted">${sub}</div></div><span class="tgl ${pushOn ? "on" : ""}" style="${STANDALONE ? "" : "opacity:.45"}"></span></button>
+    ${pushOn ? `<div class="cell ic"><span class="badge b-gray">✉️</span><div class="grow">Test-Mitteilung<div class="small muted">So sieht eine Mitteilung aus</div></div><button class="btn small" onclick="testPush()">Senden</button></div>` : ""}`;
+}
+window.pushToggle = async () => {
+  if (!STANDALONE){ toast("Nur vom Home-Bildschirm aus möglich – öffne YPA über das Symbol auf deinem Home-Bildschirm."); return; }
+  if (pushOn) await disablePush(); else await enablePush();
+  document.querySelectorAll("[data-notif]").forEach(el => el.innerHTML = notifRows());
+};
+window.appGuide = () => { const bg = listPage("Benachrichtigungen");
+  bg.querySelector("[data-body]").innerHTML = `<div class="group" style="margin-top:12px" data-notif>${notifRows()}</div>
+    <p class="foot">${STANDALONE ? "Kommt nichts an? Test senden. Fehlt die Mitteilung, iPhone-<b>Einstellungen → Mitteilungen → Assistent</b> prüfen." : "Benachrichtigungen gehen nur, wenn du YPA <b>vom Home-Bildschirm</b> aus öffnest."}</p>`; };
+window.installGuide = () => { const g = GUIDES.find(x => x.key === "app");
+  sheet("Zum Home-Bildschirm", `<div class="card"><ol style="margin:0;padding-left:20px">${g.steps.slice(0, 3).map(x=>`<li style="margin:6px 0">${x}</li>`).join("")}</ol></div>`, async () => {}, "Fertig"); };
 /* --- Meine Verknüpfungen: Apple Home (Kurzbefehle) + Wünsche für neue Verknüpfungen --- */
 const WISH_PILL = {bereit:'<span class="pill ok"><i data-g="✓"></i> bereit</span>', fertig:'<span class="pill">bald</span>',
   neu:'<span class="pill todo">⏳ in Prüfung · meist 1–3 Wochen</span>', in_arbeit:'<span class="pill todo">🔧 wird gebaut · bald fertig</span>', abgelehnt:'<span class="pill">✕ nicht möglich</span>'};
@@ -4020,6 +4107,12 @@ window.enablePush = async () => {
     if (current==="setup") loadSetup(); else if (current==="more") renderMore();
   } catch(e){ toast("Ging nicht: " + e.message); }
 };
+window.disablePush = async () => {
+  try { const reg = await withTimeout(navigator.serviceWorker.ready, 3000); const sub = reg && await reg.pushManager.getSubscription();
+    if (sub){ await post("/app/api/push/unsubscribe", {endpoint: sub.endpoint}).catch(() => {}); await sub.unsubscribe(); }
+    pushOn = false; localStorage.removeItem("ypa-push-synced"); toast("Benachrichtigungen aus");
+    if (current==="more") renderMore(); }
+  catch(e){ toast("Ging nicht: " + e.message); } };
 window.testPush = async () => { try { const r = await post("/app/api/push/test"); toast(r.ok?"Test geschickt 🔔":"Noch kein Gerät angemeldet"); } catch(e){ toast(e.message); } };
 
 /* --- Mehr --- */
@@ -4270,7 +4363,7 @@ let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
 const premOn = () => isGuest && myPremium && myPremium.active;
-function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
+function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("look-free", !!isGuest && !proOnly() && !premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
 /* Premium-Design „Smaragd & Gold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
 /* Unterstützung für den Entwickler: Kasten auf „Heute“ (✕ blendet 30 Tage aus) mit Bestätigung im Kasten */
@@ -5575,10 +5668,10 @@ function quickTiles(){
 }
 window.quickTap = async (k) => {
   if (k === "dark"){ const t = localStorage.getItem("ypa-theme") || "auto", nx = {auto: "dark", dark: "light", light: "auto"}[t] || "auto"; setTheme(nx); toast({auto: "Hell/Dunkel: automatisch", dark: "Dunkel an", light: "Hell an"}[nx]); }
-  else if (k === "push"){ if (pushOn) return appGuide(); await enablePush(); }
+  else if (k === "push"){ await pushToggle(); }
   else if (k === "design") return designPage();
   else if (k === "stars"){ setStars(!starsOn()); toast(starsOn() ? "Sterne an ✨" : "Sterne aus"); }
-  else if (k === "app") return appGuide();
+  else if (k === "app") return installGuide();
   const q = $("#more .p2-q"); if (q) q.outerHTML = quickTiles();
 };
 window.statusPage = () => { const p = listPage("Läuft alles?"); p.querySelector("[data-body]").innerHTML = `<div class="card"><pre class="status small" id="status"></pre></div>`; loadStatus(); };
@@ -5614,12 +5707,9 @@ async function renderMoreInner(){
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${L.left<=5?"var(--bad)":"var(--accent)"}"></div></div></div>`; }
   if (isGuest) api("/app/api/family").then(F => { window._fam = F; }).catch(() => {});
-  h += `<div class="sec">Mitteilungen</div><div class="group">
-    <button class="cell ic" onclick="appGuide()"><span class="badge b-blue">📲</span><div class="grow">App & Benachrichtigungen<div class="small muted">Installieren und Mitteilungen einrichten</div></div>${pushOn ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">offen</span>`}<span class="chev">›</span></button>
-    <button class="cell ic" data-sb="Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe" onclick="fokusPage()"><span class="badge b-indigo">🌙</span><div class="grow">Nicht stören<div class="small muted">In der Schule und beim Schlafen automatisch</div></div><span class="chev">›</span></button>
-    ${(isGuest?[]:["beide","app","telegram"]).map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
-    ${pushOn ? `<div class="cell ic"><span class="badge b-blue">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An <i data-g="✓"></i></span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-blue">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
-    <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>`;
+  h += `<div class="sec">Mitteilungen</div><div class="group">${notifRows()}
+    <button class="cell ic" data-sb="Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe" onclick="fokusPage()"><span class="badge b-indigo">🌙</span><div class="grow">Nicht stören<div class="small muted">In der Schule und beim Schlafen automatisch</div></div><span class="chev">›</span></button></div>
+    ${isGuest ? "" : `<div class="sec">Mitteilungen kommen über</div><div class="group">${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}</div>`}`;
   h += `<div class="sec">Dein Assistent</div><div class="group">
     <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button>
     <button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button>
