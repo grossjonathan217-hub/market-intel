@@ -4495,6 +4495,7 @@ window.musicToggle = (e) => { e.stopPropagation(); musicOpen = !musicOpen; docum
 document.addEventListener("click", (e) => { if (!musicOpen || e.target.closest("#mdock")) return;
   e.stopPropagation(); e.preventDefault(); musicOpen = false; const d = document.getElementById("mdock"); if (d) d.classList.remove("open"); }, true);
 window.musicCtl = async (action) => { try { const r = await post("/app/api/music/control", {action}); MUSIC.now = r.now || MUSIC.now; musicDock(); } catch(e){ toast(e.message); } };
+async function musicLoad2(){ await musicLoad(); return !!MUSIC.premium; }
 async function musicLoad(){
   try { MUSIC = await api("/app/api/music"); } catch(_){ return; }
   musicDock();
@@ -4502,7 +4503,8 @@ async function musicLoad(){
 }
 const MUSIC_HOW = {spotify: ["Du brauchst ein Spotify-Konto (zum Steuern der Wiedergabe meist Premium).", "Tippe unten auf „Verbinden“.", "Melde dich bei Spotify an und erlaube YPA den Zugriff.", "Fertig – sag z. B. „Spiel etwas zum Lernen“."],
   apple: ["Du brauchst ein Apple-Music-Abo.", "Tippe unten auf „Verbinden“.", "Erlaube YPA den Zugriff auf Apple Music.", "Fertig – sag z. B. „Spiel meine Lieblingslieder“."]};
-window.musicPage = async () => { const pg = listPage("Musik");
+window.musicPage = async () => { if (!MUSIC.premium && !(await musicLoad2())) return premiumSheet();
+  const pg = listPage("Musik");
   const draw = () => { pg.querySelector("[data-body]").innerHTML = `<div class="group">${MUSIC.services.map(x => `<button type="button" class="cell ic" onclick="musicHow('${x.id}',this)"><span class="mu-cv ${x.id}">${x.id === "spotify" ? "🎧" : "🎵"}</span><div class="grow">${esc(x.name)}<div class="small muted">${x.connected ? "Verbunden" : "Nicht verbunden"}</div></div><span class="chev">›</span></button><div class="mu-how hidden" data-how="${x.id}"></div>`).join("")}</div>
     <p class="foot">Verbindest du einen Dienst, kannst du dem Assistenten sagen, was er spielen soll. Jeder verbindet sein eigenes Konto – deine Anmeldung bleibt nur bei dir.</p>`; };
   draw(); await musicLoad(); draw(); };
@@ -4518,7 +4520,7 @@ async function loadMyLinks(){
   const el = document.getElementById("mylinks"); if (!el) return;
   let d; try { d = await api("/app/api/links"); } catch(_){ return; }
   window._links = d;
-  let h = `<div class="sec">Musik</div><div class="group"><button type="button" class="cell ic" onclick="musicPage()"><span class="badge b-green">🎵</span><div class="grow">Musik<div class="small muted">Spotify oder Apple Music verbinden</div></div><span class="chev">›</span></button></div>`;
+  let h = `<div class="sec">Musik</div><div class="group"><button type="button" class="cell ic" onclick="musicPage()"><span class="badge b-green">🎵</span><div class="grow">Musik<div class="small muted">Spotify oder Apple Music verbinden</div></div>${myPremium && myPremium.active ? '<span class="chev">›</span>' : '<span class="pill">Premium</span>'}</button></div>`;
   h += `<div class="sec">Meine Verknüpfungen</div>`;
   h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">${d.home_level === "licht" ? "Licht einrichten" : "einrichten"}</span>`) : `<span class="pill">Mit Premium</span>`}</span></summary><div class="body">
     <p style="margin:2px 0 10px">Steuere Licht und Geräte aus der Home-App (z. B. Philips Hue, IKEA, Nanoleaf) – per Chat: „Starte Lernmodus“.</p>
