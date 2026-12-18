@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.04** (`app/web/sw.js`). Tests: 347 grün (`python -m pytest -q`).
+- App-Version: **v2.05** (`app/web/sw.js`). Tests: 348 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.05 Wecker-Kontrolle
+- Neu geplanter Schulwecker klingelt frühestens 5 Min. nach der Kontrolle
+- Fällt die 1. Stunde erst nach der Kontrolle aus: Mitteilung 5 Min. vor dem Wecker
 
 ### 18.12.2026 – v2.04 Schulwecker automatisch
 - Schulwecker für alle Konten an: rückwärts geplant (1. Stunde → Schulweg → Fertigmachen)

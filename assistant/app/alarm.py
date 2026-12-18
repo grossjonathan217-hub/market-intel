@@ -118,6 +118,12 @@ async def school_planned(svc: Services, day: date, fresh: bool = False) -> dict 
         except Exception:  # noqa: BLE001 – Untis nicht erreichbar: alter Plan bleibt
             new = fz
         if new is None or (new.get("first") or "") > fz["first"]:  # 1. Stunde fällt aus -> neu planen
+            if new:  # der neue Wecker klingelt frühestens 5 Min. nach der Kontrolle (Zeit fürs Umstellen)
+                h, m = map(int, new["time"].split(":"))
+                w = datetime.combine(day, time(h, m), svc.settings.tz)
+                if w < now + timedelta(minutes=5):
+                    w = (now + timedelta(minutes=6)).replace(second=0, microsecond=0)
+                    new = {**new, "time": f"{w:%H:%M}"}
             frozen_all[k] = ({"time": new["time"], "first": new["first"], "reason": new["reason"], "moved": fz["time"]}
                              if new else {"none": True, "moved": fz["time"]})
             svc.store.set(FROZEN, frozen_all)
@@ -128,6 +134,41 @@ async def school_planned(svc: Services, day: date, fresh: bool = False) -> dict 
                 pass
             return {**new, "source": "schule"} if new else None
     return {**fz, "source": "schule"}
+
+
+def late_due(svc: Services, now: datetime) -> datetime | None:
+    """Wann die letzte Kontrolle (5 Min. vor dem festgelegten Schulwecker) fällig ist – für den Minutentakt."""
+    fz = (svc.store.get(FROZEN) or {}).get(now.date().isoformat())
+    if not fz or fz.get("none") or fz.get("late"):
+        return None
+    h, m = map(int, fz["time"].split(":"))
+    due = datetime.combine(now.date(), time(h, m), svc.settings.tz) - timedelta(minutes=5)
+    return due if now < due + timedelta(minutes=5) else None
+
+
+async def late_check(svc: Services, now: datetime) -> None:
+    """Kurz vor dem Wecker noch einmal in Untis schauen. Den iPhone-Wecker kann der Server nicht mehr ändern –
+    fällt die 1. Stunde jetzt doch aus, kommt nur eine Mitteilung."""
+    due = late_due(svc, now)
+    if due is None or not due <= now < due + timedelta(minutes=5):
+        return
+    k = now.date().isoformat()
+    all_ = svc.store.get(FROZEN) or {}
+    fz = {**all_[k], "late": True}
+    all_[k] = fz
+    svc.store.set(FROZEN, all_)
+    entry = _all(svc).get(k)
+    if entry or not prefs(svc)["school_auto"]:
+        return  # eigener Wecker oder Schulwecker aus
+    try:
+        new = await school_alarm(svc, now.date(), fresh=True)
+    except Exception:  # noqa: BLE001
+        return
+    if new is None:
+        await svc.wa.send("ℹ️ Heute fällt die Schule aus – du kannst nach dem Wecker weiterschlafen.")
+    elif (new.get("first") or "") > fz["first"]:
+        await svc.wa.send(f"ℹ️ Die 1. Stunde fällt doch aus – Schule erst ab {new['first']}. Dein Wecker klingelt "
+                          f"trotzdem gleich, danach kannst du bis {new['time']} liegen bleiben.")
 
 
 async def alarm_for(svc: Services, day: date, fresh: bool = False) -> dict | None:

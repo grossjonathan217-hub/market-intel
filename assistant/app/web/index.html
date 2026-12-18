@@ -4258,7 +4258,7 @@ const GUIDES = [
    "Zweites <b>„Wenn“</b>: <b>Inhalt der URL</b> (Typ Text) <b>ist nicht</b> <code>aus</code> → darin <b>„Wecker erstellen“</b>: Name <code>Assistent</code>, Zeit = <b>Inhalt der URL</b>.",
    "Mit ▶️ testen. Fragt iOS „Darf Wecker-Sync Wecker löschen?“ → <b>Immer löschen</b>.",
    "Automation <b>Tageszeit 20:00</b>, täglich → Kurzbefehl ausführen → Wecker-Sync. Dann steht dein Wecker für morgen fest.",
-   "Zweite Automation <b>Tageszeit</b> = <b>10 Min. vor deinem üblichen Wecker</b> (z. B. 6:20), täglich → Wecker-Sync. So prüft der Assistent kurz vorher, ob die 1. Stunde ausfällt, und stellt den Wecker dann neu.",
+   "Zweite Automation <b>Tageszeit</b> = <b>10 Min. vor deinem üblichen Wecker</b> (z. B. 6:20), täglich → Wecker-Sync. So prüft der Assistent kurz vorher, ob die 1. Stunde ausfällt, und stellt den Wecker dann neu (frühestens 5 Min. nach der Kontrolle). Fällt sie erst danach aus, bekommst du eine Mitteilung.",
    "Automation <b>Ladegerät → ist verbunden</b> → Kurzbefehl ausführen → Wecker-Sync."],
   extra: (s) => { const p = s.school_alarm||{}; return `<div class="tip">Schulwecker: ${p.school_auto?(p.school_time?`an, <b>${esc(p.school_time)}</b> zur 1. Stunde`:"an (berechnet)"):"aus"} · Im Chat ändern: „Schulwecker 5:30“, „Morgen kein Wecker“, „Weck mich morgen um 7“.</div>`; }},
  {key:"zuhause", title:"🏠 Zuhause angekommen", steps:[

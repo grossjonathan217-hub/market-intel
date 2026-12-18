@@ -446,7 +446,8 @@ async def minute_tick(svc: Services) -> None:
                           ("Rückfragen", smart.followup_tick, "mitteilungen"),
                           ("KI-Routinen", agent.routines_tick, "mitteilungen"),
                           ("Bildschirmzeit", screentime.tick, "bildschirm"),
-                          ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "unterwegs")):
+                          ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "unterwegs"),
+                          ("Schulwecker-Kontrolle", alarm.late_check, "mitteilungen")):
         try:
             with topic_for(key):
                 await fn(svc, now)
@@ -479,6 +480,9 @@ async def minute_tick(svc: Services) -> None:
                 await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
                 with topic_for("unterwegs"):
                     await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
+                if "wecker" in enabled(gsvc):
+                    with topic_for("mitteilungen"):
+                        await alarm.late_check(gsvc, now)  # kurz vor dem Schulwecker: fällt die 1. Stunde aus?
                 if "screen" in enabled(gsvc):
                     with topic_for("bildschirm"):
                         await screentime.tick(gsvc, now)
@@ -530,6 +534,7 @@ def guest_next_due(root: Services, svc: Services, uid: int, now: datetime) -> da
             if h["remind_time"] and not h["done_today"] and h["id"] not in reminded:
                 hh, mm = h["remind_time"].split(":")[:2]
                 add(now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0))
+        add(alarm.late_due(svc, now))  # letzte Kontrolle vor dem Schulwecker
         if svc.store.get(ab.TRIP):
             return soon  # Begleitung läuft -> jede Minute prüfen
         if any(e.get("open_since") for e in (svc.store.get(screentime.STATE) or {}).values()):

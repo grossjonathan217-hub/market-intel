@@ -148,3 +148,28 @@ async def test_school_alarm_freeze_and_replan(monkeypatch):
     assert a["time"] == "08:25" and "fällt aus" in svc.wa.sent[-1]          # neu geplant + Nachricht
     svc.starts = {}
     assert await alarm.alarm_for(svc, wed, fresh=True) is None               # gar keine Schule -> aus
+
+
+async def test_school_alarm_min_5_after_check_and_late_notice(monkeypatch):
+    from datetime import date
+    from app import routines
+
+    async def no_bus(svc, day):
+        return None
+    monkeypatch.setattr(routines, "plan_bus", no_bus)
+    svc = _SchoolSvc(datetime(2026, 12, 8, 20, 0, tzinfo=TZ), {2: (8, 0)})
+    svc.wa, svc.untis = _Wa(), _Untis()
+    wed = date(2026, 12, 9)
+    alarm.set_prep(svc, 30)
+    assert (await alarm.alarm_for(svc, wed))["time"] == "07:00"
+    svc.starts = {2: (8, 30)}                                   # Ausfall, neue Zeit wäre 7:30
+    svc._now = datetime(2026, 12, 9, 7, 28, tzinfo=TZ)          # Kontrolle erst um 7:28
+    assert (await alarm.alarm_for(svc, wed, fresh=True))["time"] == "07:34"  # mind. 5 Min. nach der Kontrolle
+    # späterer Ausfall nach der Kontrolle: nur Mitteilung
+    svc.starts = {2: (9, 45)}
+    svc._now = datetime(2026, 12, 9, 7, 29, tzinfo=TZ)
+    assert alarm.late_due(svc, svc._now).strftime("%H:%M") == "07:29"
+    n = len(svc.wa.sent)
+    await alarm.late_check(svc, svc._now)
+    assert len(svc.wa.sent) == n + 1 and "doch aus" in svc.wa.sent[-1]
+    assert alarm.late_due(svc, svc._now) is None                # nur einmal
