@@ -1286,6 +1286,12 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
+.rg-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}.rg-kinds button{border:0;background:var(--card);border-radius:14px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:600;color:var(--text)}.rg-kinds button.on{outline:2px solid var(--accent)}.rg-kinds span{font-size:22px}
+.rg-amt{font-size:30px;font-weight:700;text-align:center;border:0;background:none;width:100%;color:var(--text);font-family:inherit}
+.rg-seg{display:flex;background:var(--card2);border-radius:11px;padding:3px;gap:2px;width:100%}.rg-seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:9px;font:inherit;font-size:14px;font-weight:600;color:var(--text)}.rg-seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.rg-sel{border:0;background:transparent;color:var(--muted);font:inherit;font-size:16px;text-align:right}
+.fin-auto{font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:color-mix(in srgb,var(--good,#22a35a) 16%,transparent);color:var(--good,#1b8a4a);margin-left:6px;vertical-align:1px}
+.fin-plus{color:var(--good,#1b8a4a);font-weight:700}
 .fin-btns{display:flex;justify-content:center;gap:22px;margin:6px 0 18px}.fin-btns button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .fin-btns i{width:54px;height:54px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:24px}.fin-btns .pri i{background:var(--accent);color:#fff}
 .fin-seg{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:10px 0 8px}.fin-seg i{display:block;height:100%}
@@ -3861,7 +3867,7 @@ window.finPage = async () => {
   const draw = async () => { const d = await finLoad(); if (!d || d.locked){ bg.remove(); return; }
     const sum = FIN_SEG.reduce((n, [k]) => n + d.plan[k], 0), base = Math.max(d.einnahmen, sum, 1);
     bg.querySelector("[data-body]").innerHTML = `<div class="fin-big" onclick="finKonto()">${eur(d.konto)}</div>
-      <div class="fin-pill" onclick="finPlan()">${d.frei != null ? `${eurS(d.frei)} frei diesen Monat` : "Einnahmen eintragen →"}</div>
+      <div class="fin-pill" onclick="${d.einnahmen ? "finPlan()" : "finRegel()"}">${d.frei != null ? `${eurS(d.frei)} frei diesen Monat` : "Taschengeld oder Gehalt eintragen →"}</div>
       <div class="fin-btns"><button class="pri" onclick="finBeleg()"><i>🧾</i>Beleg</button><button onclick="finSpar()"><i>🐖</i>Sparen</button><button onclick="finSonst()"><i>✏️</i>Sonstiges</button></div>
       <div class="card"><b>Diesen Monat zurücklegen</b><div class="small muted">${d.einnahmen ? `${eurS(sum)} von ${eurS(d.einnahmen)} Einnahmen` : "Trag deine Einnahmen ein, dann siehst du den Plan"}</div>
         <div class="fin-seg">${FIN_SEG.map(([k,,c]) => d.plan[k] ? `<i style="width:${d.plan[k] / base * 100}%;background:${c}"></i>` : "").join("")}</div>
@@ -3870,17 +3876,49 @@ window.finPage = async () => {
         <button class="cell ic" onclick="finAbos()"><span class="badge b-purple">🔁</span><div class="grow">Abos<div class="small muted">${d.abos.liste.length} laufend</div></div><span class="val">${eurS(d.abos.pro_monat)}</span><span class="chev">›</span></button>
         <button class="cell ic" onclick="finBeleg()"><span class="badge b-green">🛒</span><div class="grow">Einkauf<div class="small muted">ausgegeben diesen Monat</div></div><span class="val">${eurS(d.einkauf_monat)}</span><span class="chev">›</span></button>
         <button class="cell ic" onclick="todayPage('listen')"><span class="badge b-pink">🎁</span><div class="grow">Wünsche<div class="small muted">${d.wunsch.listen} Wunschlisten</div></div><span class="val">${eurS(d.wunsch.summe)}</span><span class="chev">›</span></button></div>
+      <div class="sec">Regelmäßiges Geld</div><div class="group">${(d.regel || []).map(r => `<button class="cell ic" onclick="finRegel('${r.id}')"><span class="badge b-yellow">${r.e}</span><div class="grow">${esc(r.name)}<span class="fin-auto">automatisch</span><div class="small muted">${esc(r.wann)} · nächstes ${esc(finWhen(r.next))}</div></div><span class="val fin-plus">+${eurS(r.betrag)}</span><span class="chev">›</span></button>`).join("")}
+        <button class="cell ic" onclick="finRegel()"><span class="badge b-gray">＋</span><div class="grow">Gehalt oder Taschengeld eintragen</div></button></div>
       <p class="foot">Der Kontostand ist von dir eingetragen – YPA ist nicht mit deiner Bank verbunden. Beträge von Belegen und Überweisungen werden automatisch abgezogen.</p>`; };
   bg._redraw = draw; await draw();
   const x = bg.querySelector("[data-x]"); x.onclick = () => { bg.remove(); if (current === "today") loadToday(); };
 };
 const finRedraw = () => { const b = document.querySelector(".sheet-bg[data-fin]"); if (b && b._redraw) b._redraw(); };
 const finSub = (title, html, after) => { const bg = listPage(title); bg.querySelector("[data-body]").innerHTML = html; bg.querySelector("[data-x]").onclick = () => { bg.remove(); finRedraw(); }; return bg; };
+const finWhen = (iso) => { const t = new Date(); t.setHours(12,0,0,0); const n = Math.round((new Date(iso + "T12:00") - t) / 864e5);
+  return n <= 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`; };
+const RG_KINDS = [["taschengeld","🪙","Taschengeld"],["gehalt","💼","Gehalt"],["nebenjob","🧹","Nebenjob"],["sonstiges","➕","Sonstiges"]];
+const RG_WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
+window.finRegel = (id) => {
+  const r = (finD.regel || []).find(x => x.id === id) || {art: "taschengeld", betrag: 0, rhythmus: "monat", tag: 1};
+  const st = {art: r.art, rh: r.rhythmus, tag: r.tag};
+  const bg = listPage("Regelmäßiges Geld"), body = bg.querySelector("[data-body]");
+  const daySel = () => st.rh === "woche" ? RG_WT.map((n, i) => `<option value="${i}" ${i === st.tag ? "selected" : ""}>${n}</option>`).join("")
+    : Array.from({length: 31}, (_, i) => `<option value="${i + 1}" ${i + 1 === st.tag ? "selected" : ""}>${i + 1}. des Monats</option>`).join("");
+  const draw = () => { const amt = body.querySelector(".rg-amt"); const keep = amt ? amt.value : (r.betrag ? (r.betrag / 100).toString().replace(".", ",") : "");
+    body.innerHTML = `<div class="sec" style="margin-top:12px">Was bekommst du?</div>
+    <div class="rg-kinds">${RG_KINDS.map(([k, e, n]) => `<button type="button" class="${st.art === k ? "on" : ""}" data-k="${k}"><span>${e}</span>${n}</button>`).join("")}</div>
+    <div class="sec">Betrag in Euro</div><div class="group"><div class="cell"><input class="rg-amt" inputmode="decimal" placeholder="0,00" value="${esc(keep)}"></div></div>
+    <div class="sec">Wie oft?</div><div class="group"><div class="cell"><div class="rg-seg"><button type="button" data-rh="woche" class="${st.rh === "woche" ? "on" : ""}">Jede Woche</button><button type="button" data-rh="monat" class="${st.rh === "monat" ? "on" : ""}">Jeden Monat</button></div></div>
+      <label class="cell ic"><span class="badge b-blue">📅</span><div class="grow">Am</div><select class="rg-sel">${daySel()}</select></label></div>
+    <button type="button" class="btn full" style="margin-top:14px" data-save>Speichern</button>
+    ${id ? `<button type="button" class="linkbtn" style="display:block;margin:12px auto 0;color:var(--bad)" data-del>Löschen</button>` : ""}
+    <p class="foot">YPA bucht das Geld an diesem Tag automatisch auf deinen Kontostand und plant damit deinen Monat. Kommt es mal nicht, lösch die Buchung unter Finanzen → Beleg.</p>`;
+    iconize(body);
+    body.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { st.art = b.dataset.k; draw(); });
+    body.querySelectorAll("[data-rh]").forEach(b => b.onclick = () => { if (st.rh === b.dataset.rh) return; st.rh = b.dataset.rh; st.tag = st.rh === "woche" ? 4 : 1; draw(); });
+    body.querySelector(".rg-sel").onchange = (e) => { st.tag = +e.target.value; };
+    body.querySelector("[data-save]").onclick = async () => {
+      try { await finSend({regel: {id, art: st.art, betrag: body.querySelector(".rg-amt").value, rhythmus: st.rh, tag: st.tag}}); toast("Gespeichert ✓"); bg.remove(); finRedraw(); } catch(_){} };
+    const del = body.querySelector("[data-del]"); if (del) del.onclick = async () => {
+      if (!(await glassAsk("Diese regelmäßige Einnahme löschen? Schon gebuchtes Geld bleibt.", "Löschen", "Abbrechen", true))) return;
+      try { await finSend({regel: {id, delete: true}}); bg.remove(); finRedraw(); } catch(_){} }; };
+  draw();
+};
 window.finKonto = () => finPrompt("Kontostand", "z. B. 250,00", ((finD.konto / 100) || "").toString().replace(".", ","), async (v) => { await finSend({konto: v}); toast("Gespeichert ✓"); finRedraw(); });
-window.finPlan = () => sheet("Monatsplan", `<div class="sec">Einnahmen pro Monat</div><div class="group"><div class="cell"><input class="field2" name="e" inputmode="decimal" placeholder="z. B. 120" value="${esc(((finD.einnahmen / 100) || "").toString().replace(".", ","))}"></div></div>
+window.finPlan = () => sheet("Monatsplan", `<div class="sec">Einnahmen pro Monat</div>${finD.einnahmen_auto ? `<div class="group"><div class="cell"><div class="grow">Aus deinem regelmäßigen Geld</div><span class="val fin-plus">${eurS(finD.einnahmen)}</span></div></div><input type="hidden" name="e" value="">` : `<div class="group"><div class="cell"><input class="field2" name="e" inputmode="decimal" placeholder="z. B. 120" value="${esc(((finD.einnahmen / 100) || "").toString().replace(".", ","))}"></div></div>`}
   <div class="sec">Sonstiges zurücklegen pro Monat</div><div class="group"><div class="cell"><input class="field2" name="r" inputmode="decimal" placeholder="z. B. 20" value="${esc(((finD.reserve / 100) || "").toString().replace(".", ","))}"></div></div>
   <p class="foot">Daraus rechnet YPA, wie viel pro Monat für Abos, Einkauf, Wünsche, Sonstiges und Sparen vorgesehen ist.</p>`,
-  async (bg) => { const f = bg.querySelector("form"); await finSend({plan: {einnahmen: f.e.value || "0", reserve: f.r.value || "0"}}); toast("Gespeichert ✓"); finRedraw(); });
+  async (bg) => { const f = bg.querySelector("form"); await finSend({plan: {einnahmen: finD.einnahmen_auto ? undefined : (f.e.value || "0"), reserve: f.r.value || "0"}}); toast("Gespeichert ✓"); finRedraw(); });
 const finAbos = () => { const d = finD;
   finSub("Abos", `<div class="card" style="text-align:center"><div class="fin-big" style="margin:0">${eurS(d.abos.pro_monat)}</div><div class="small muted">pro Monat · ${eurS(d.abos.pro_jahr)} im Jahr</div></div>
     <div class="group" style="margin-top:12px">${d.abos.liste.map(a => `<div class="cell ic"><span class="badge b-purple">🔁</span><div class="grow">${esc(a.name)}<div class="small muted">${a.handeln_bis ? `${esc(a.was)} ${esc(dateDE(a.handeln_bis, {day:"2-digit", month:"2-digit"}))}` : "läuft"}</div></div><span class="val">${eurS(Math.round(a.pro_monat * 100))}</span></div>`).join("") || `<div class="cell muted">Noch keine Abos mit Preis</div>`}</div>

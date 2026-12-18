@@ -5548,6 +5548,10 @@ werden.</label></p>
                 F.buchen(svc, str(b.get("art") or "sonstiges"), b.get("betrag"), b.get("text", ""), b.get("konto"))
             elif "undo" in data:
                 F.undo(svc, str(data["undo"]))
+            elif "regel" in data:
+                a = data["regel"] or {}
+                F.set_regel(svc, str(a.get("art") or "taschengeld"), a.get("betrag"), str(a.get("rhythmus") or "monat"),
+                            a.get("tag", 1), a.get("id") or None, a.get("name", ""), bool(a.get("delete")))
             elif "spar_add" in data:
                 a = data["spar_add"] or {}
                 F.add_spar(svc, a.get("name", ""), a.get("ziel"), bool(a.get("invest")), a.get("saldo") or 0)

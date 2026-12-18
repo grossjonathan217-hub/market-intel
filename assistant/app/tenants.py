@@ -313,7 +313,7 @@ def hidden_features(root, svc) -> set:
 
 ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen brauchen keine Zugangsdaten
 # Nur mit Premium (Admin hat sie immer): Abo- und Fristen-Wächter, Tagesplan, Rückwärts planen
-PREMIUM_TOOLS = {"add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards", "fin_buchen"}
+PREMIUM_TOOLS = {"add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards", "fin_buchen", "fin_regel"}
 SECRET_FIELDS = {"password"}
 SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "fokus": "fokus"}  # Kurzbefehl-Schlüssel -> Funktion
 

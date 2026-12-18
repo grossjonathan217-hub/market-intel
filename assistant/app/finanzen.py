@@ -44,6 +44,7 @@ def load(svc) -> dict:
     d.setdefault("spar", [])
     d.setdefault("invest", None)
     d.setdefault("tx", [])
+    d.setdefault("regel", [])
     return d
 
 
@@ -189,9 +190,103 @@ def undo(svc, tid: str) -> bool:
     return True
 
 
+# --- Regelmäßiges Geld (Taschengeld, Gehalt, Nebenjob): bucht YPA am Zahltag selbst ----------------------------
+REGEL_ARTEN = {"taschengeld": ("🪙", "Taschengeld"), "gehalt": ("💼", "Gehalt"), "nebenjob": ("🧹", "Nebenjob"),
+               "sonstiges": ("➕", "Einnahme")}
+MAX_REGEL = 8
+WT = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+
+
+def _zahltage(r: dict, von: date, bis: date) -> list[date]:
+    """Alle Zahltage einer Regel im Zeitraum (von, bis] – höchstens 3 (lange nicht geöffnet: nicht alles nachbuchen)."""
+    out, t = [], von + timedelta(days=1)
+    while t <= bis and len(out) < 3:
+        if r["rhythmus"] == "woche":
+            if t.weekday() == r["tag"]:
+                out.append(t)
+        else:
+            last = (date(t.year + (t.month == 12), t.month % 12 + 1, 1) - timedelta(days=1)).day
+            if t.day == min(r["tag"], last):
+                out.append(t)
+        t += timedelta(days=1)
+    return out
+
+
+def naechster(r: dict, heute: date) -> date:
+    t = heute + timedelta(days=1)
+    for _ in range(62):
+        if _zahltage(r, t - timedelta(days=1), t):
+            return t
+        t += timedelta(days=1)
+    return heute
+
+
+def nachbuchen(svc, d: dict | None = None) -> int:
+    """Fällige Zahltage seit der letzten Buchung automatisch als Einnahme buchen (beim Öffnen – kein Hintergrund-Takt)."""
+    own = d is None
+    d = d or load(svc)
+    heute, n = _today(svc), 0
+    for r in d["regel"]:
+        try:
+            last = date.fromisoformat(r["last"])
+        except (KeyError, ValueError):
+            last = heute
+        for tag in _zahltage(r, last, heute):
+            d["konto"] += r["betrag"]
+            d["tx"].append({"id": secrets.token_hex(4), "datum": tag.isoformat(), "art": "einnahme", "betrag": r["betrag"],
+                            "text": r["name"], "auto": True, "quelle": "regel", "regel": r["id"]})
+            n += 1
+        r["last"] = heute.isoformat()
+    if n or own:
+        save(svc, d)
+    return n
+
+
+def set_regel(svc, art: str = "taschengeld", betrag=None, rhythmus: str = "monat", tag=1, rid: str | None = None,
+              name: str = "", delete: bool = False) -> dict:
+    d = load(svc)
+    nachbuchen(svc, d)
+    if rid:
+        r = next((x for x in d["regel"] if x["id"] == rid), None)
+        if not r:
+            raise LookupError("Diesen Eintrag gibt es nicht mehr.")
+        if delete:
+            d["regel"] = [x for x in d["regel"] if x["id"] != rid]
+            save(svc, d)
+            return {}
+    else:
+        if len(d["regel"]) >= MAX_REGEL:
+            raise ValueError("Es gehen höchstens 8 regelmäßige Einnahmen.")
+        r = {"id": secrets.token_hex(4), "last": _today(svc).isoformat()}
+        d["regel"].append(r)
+    art = art if art in REGEL_ARTEN else "sonstiges"
+    c = abs(cents(betrag))
+    if not c:
+        raise ValueError("Bitte gib einen Betrag ein.")
+    rh = "woche" if rhythmus == "woche" else "monat"
+    try:
+        t = int(tag)
+    except (TypeError, ValueError):
+        t = 1
+    t = max(0, min(6, t)) if rh == "woche" else max(1, min(31, t))
+    r.update({"art": art, "name": _name(name, REGEL_ARTEN[art][1]), "betrag": c, "rhythmus": rh, "tag": t})
+    save(svc, d)
+    return r
+
+
+def regel_monat(d: dict) -> int:
+    """Einnahmen pro Monat aus den Regeln (Woche × 52 / 12)."""
+    return sum(r["betrag"] if r["rhythmus"] == "monat" else round(r["betrag"] * 52 / 12) for r in d["regel"])
+
+
+def regel_text(r: dict) -> str:
+    return f"jeden {WT[r['tag']]}" if r["rhythmus"] == "woche" else f"jeden Monat am {r['tag']}."
+
+
 # --- Übersicht ------------------------------------------------------------------------------------------------
 def view(svc, premium: bool = False) -> dict:
     d = load(svc)
+    nachbuchen(svc, d)
     monat = _month(svc)
     tx_m = [t for t in d["tx"] if t["datum"][:7] == monat]
     summe = lambda arten: sum(t["betrag"] for t in tx_m if t["art"] in arten)  # noqa: E731
@@ -221,8 +316,12 @@ def view(svc, premium: bool = False) -> dict:
     spar_sum = sum(k["saldo"] for k in d["spar"]) + (d["invest"]["saldo"] if d.get("invest") else 0)
     plan = {"abos": abos["pro_monat"], "einkauf": summe({"einkauf"}), "wuensche": wunsch, "sonstiges": d["reserve"] +
             summe({"sonstiges", "beleg"}), "sparen": summe({"sparen", "invest"})}
-    frei = d["einnahmen"] - sum(plan.values()) if d["einnahmen"] else None
-    return {"konto": d["konto"], "einnahmen": d["einnahmen"], "reserve": d["reserve"], "monat": monat,
+    ein = regel_monat(d) or d["einnahmen"]  # mit regelmäßigem Geld rechnet YPA die Einnahmen selbst aus
+    frei = ein - sum(plan.values()) if ein else None
+    heute = _today(svc)
+    regel = [{**r, "e": REGEL_ARTEN[r["art"]][0], "wann": regel_text(r), "next": naechster(r, heute).isoformat()}
+             for r in d["regel"]]
+    return {"konto": d["konto"], "einnahmen": ein, "einnahmen_auto": bool(d["regel"]), "regel": regel, "reserve": d["reserve"], "monat": monat,
             "frei": frei, "plan": plan, "abos": abos, "wunsch": {"summe": wunsch, "listen": wl},
             "einkauf_monat": plan["einkauf"], "spar": d["spar"], "invest": d.get("invest"), "spar_summe": spar_sum,
             "zuletzt": [t for t in reversed(d["tx"])][:25], "premium": premium}
@@ -386,6 +485,7 @@ async def wish_run(svc, root, lid: int, me: str) -> None:
 def block(svc) -> str:
     """Hinweis für den Chat „Finanzen“."""
     d = load(svc)
+    nachbuchen(svc, d)
     namen = ", ".join(k["name"] for k in d["spar"] + ([d["invest"]] if d.get("invest") else [])) or "noch keine"
     return ("Du bist gerade im Chat „Beleg oder Überweisung“. Schickt der Nutzer ein Foto eines Kassenbons/Belegs oder "
             "einen Screenshot einer Banküberweisung, lies Betrag, Datum und Zweck genau ab und rufe fin_buchen auf. "

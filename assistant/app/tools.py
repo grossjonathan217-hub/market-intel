@@ -98,6 +98,14 @@ DECLARATIONS = [
                          "markt": {**S, "description": "Geschäft laut Beleg, z. B. Lidl"},
                          "positionen": {"type": "array", "description": "Einzelne Artikel des Belegs (für Preis-Lernen)",
                                         "items": _obj({"name": S, "preis": N}, ["name", "preis"])}}, ["art", "betrag"])},
+    {"name": "fin_regel",
+     "description": "Finanzen: regelmäßiges Geld eintragen, das YPA am Zahltag automatisch bucht (z. B. „50 € "
+                    "Taschengeld am 1.“, „40 € Nebenjob jeden Freitag“, „Gehalt 900 € am 28.“).",
+     "parameters": _obj({"art": {**S, "enum": ["taschengeld", "gehalt", "nebenjob", "sonstiges"]},
+                         "betrag": {**N, "description": "Betrag in Euro"},
+                         "rhythmus": {**S, "enum": ["monat", "woche"]},
+                         "tag": {**I, "description": "monat: Tag im Monat 1–31; woche: 0=Montag … 6=Sonntag"}},
+                        ["art", "betrag", "rhythmus", "tag"])},
     {"name": "calendar_import",
      "description": "Die gesammelten Screenshot-Termine jetzt in den Kalender eintragen (nach Zustimmung) – "
                     "oder mit discard=true verwerfen.",
@@ -836,6 +844,15 @@ class ToolRunner:
         except (ValueError, LookupError) as e:
             raise AskUser(str(e).strip("'\"")) from None
         return {"ok": True, "gebucht": tx, "preise_gelernt": gelernt, "kontostand_euro": finanzen.load(self.svc)["konto"] / 100}
+
+    async def t_fin_regel(self, art: str, betrag: float, rhythmus: str = "monat", tag: int = 1) -> dict:
+        from . import finanzen
+        try:
+            r = finanzen.set_regel(self.svc, art, betrag, rhythmus, tag)
+        except (ValueError, LookupError) as e:
+            raise AskUser(str(e).strip("'\"")) from None
+        return {"ok": True, "eingetragen": f"{r['name']} {r['betrag'] / 100:.2f} € {finanzen.regel_text(r)}",
+                "hinweis": "Wird am Zahltag automatisch auf den Kontostand gebucht."}
 
     async def t_calendar_import(self, skip: list[int] | None = None, discard: bool = False) -> dict:
         from .integrations.local_calendar import IMPORT_KEY, LocalCalendar, detect_series, to_start

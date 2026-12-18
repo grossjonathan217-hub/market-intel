@@ -114,8 +114,8 @@ GROUPS: dict[str, dict] = {
     },
     "finanzen": {
         "label": "Finanzen: Beleg/Überweisung aus Foto oder Screenshot buchen",
-        "tools": ["fin_buchen"],
-        "kw": r"beleg|kassenzettel|kassenbon|überweisung|sparkonto|gebucht",
+        "tools": ["fin_buchen", "fin_regel"],
+        "kw": r"beleg|kassenzettel|kassenbon|überweisung|sparkonto|gebucht|taschengeld|gehalt|lohn|nebenjob",
     },
     "fristen": {
         "label": "Premium: Abos, Verträge, Fristen (Kündigung, Rechnung), Tag planen, Rückwärts planen",

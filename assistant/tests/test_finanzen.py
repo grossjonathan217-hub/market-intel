@@ -76,3 +76,26 @@ def test_preise_lernen_und_angebot(svc):
 def test_wish_parse():
     r = F.wish_parse('Hier: [{"name":"Luftmatratze","preis":24.9,"wo":"Amazon"}] fertig')
     assert r[0]["preis"] == 24.9 and F.wish_parse("kein json") == []
+
+
+def test_regelmaessiges_geld_bucht_selbst(svc, monkeypatch):
+    from datetime import datetime, timedelta
+    t0 = datetime(2026, 12, 18, 10, 0, tzinfo=svc.settings.tz)
+    monkeypatch.setattr(svc, "now", lambda: t0)
+    F.set_konto(svc, "100")
+    F.set_regel(svc, "taschengeld", "50", "monat", 1)
+    F.set_regel(svc, "nebenjob", "40", "woche", 4)            # freitags
+    v = F.view(svc)
+    assert v["konto"] == 10000 and v["einnahmen"] == 5000 + round(4000 * 52 / 12) and v["einnahmen_auto"]
+    assert {r["next"] for r in v["regel"]} == {"2027-01-01", "2026-12-25"}
+    monkeypatch.setattr(svc, "now", lambda: t0 + timedelta(days=15))  # 2.1.: Fr 25.12., Fr 1.1., Taschengeld 1.1.
+    v = F.view(svc)
+    assert v["konto"] == 10000 + 5000 + 2 * 4000
+    assert F.view(svc)["konto"] == v["konto"]                  # nicht doppelt
+    auto = [t for t in F.load(svc)["tx"] if t.get("quelle") == "regel"]
+    assert len(auto) == 3 and auto[0]["auto"]
+    rid = v["regel"][0]["id"]
+    F.set_regel(svc, rid=rid, delete=True)
+    assert len(F.load(svc)["regel"]) == 1
+    with pytest.raises(ValueError):
+        F.set_regel(svc, "gehalt", "0")

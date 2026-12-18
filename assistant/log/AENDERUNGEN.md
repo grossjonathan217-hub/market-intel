@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.05** (`app/web/sw.js`). Tests: 348 grün (`python -m pytest -q`).
+- App-Version: **v2.06** (`app/web/sw.js`). Tests: 349 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.06 Taschengeld & Gehalt
+- Finanzen: regelmäßiges Geld (Taschengeld, Gehalt, Nebenjob) wöchentlich oder monatlich eintragen
+- YPA bucht es am Zahltag automatisch auf den Kontostand und rechnet die Monats-Einnahmen selbst aus
+- Auch im Chat: „50 € Taschengeld am 1.“
 
 ### 18.12.2026 – v2.05 Wecker-Kontrolle
 - Neu geplanter Schulwecker klingelt frühestens 5 Min. nach der Kontrolle
