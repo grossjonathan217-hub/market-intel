@@ -15,7 +15,7 @@
 <script>(function(){var q=new URLSearchParams(location.search).get("icon"),v=null;
 try{if(q==="std")localStorage.removeItem("ypa-icon");else if(q==="gold"||q==="silber")localStorage.setItem("ypa-icon",q);v=localStorage.getItem("ypa-icon");}catch(e){}
 if(v==="gold"||v==="silber"){document.querySelector('link[rel=apple-touch-icon]').href="/app/ypa-180.png?v="+v;var m=document.getElementById("app-manifest");if(m)m.href="/app/manifest.webmanifest?icon="+v;}})();</script>
-<title>Your Personal Assistant</title>
+<title>Assistent</title>
 <script>
 // Eine App für alle: Nutzer und Admin melden sich in derselben App an (Admin oben links)
 try { localStorage.removeItem("ypa-admin"); } catch(_){}

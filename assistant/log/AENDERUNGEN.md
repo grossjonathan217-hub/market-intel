@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.85** (`app/web/sw.js`). Tests: 327 grün (`python -m pytest -q`).
+- App-Version: **v1.86** (`app/web/sw.js`). Tests: 327 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.86 Name auf dem Home-Bildschirm: Assistent
+- Seitentitel und Manifest-Name heißen jetzt Assistent (Lesezeichen und Home-Bildschirm)
 
 ### 18.12.2026 – v1.85 Nicht stören für alle + Passwort-Auge
 - Profil → Mitteilungen → Nicht stören: Schalter, Schule aus Untis, Schlafenszeit mit Uhrzeit-Rad, Kurzbefehle Fokus-An/-Aus mit einem Tipp, Uhrzeiten zum Abhaken
