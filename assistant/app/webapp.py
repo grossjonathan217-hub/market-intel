@@ -768,6 +768,7 @@ FEEDBACK_KINDS = {"idee": "💡 Verbesserungsvorschlag", "fehler": "🐞 Fehler"
                   "sonstiges": "💬 Sonstiges", "einrichtung": "🛠️ Individuelle Einrichtung"}
 PREMIUM_ONLY_KINDS = {"einrichtung"}   # Wünsche, die die App noch nicht selbst verknüpfen kann – nur Premium
 PRIORITY_REPLY_MIN = 30                # Ziel-Antwortzeit für Premium-Anfragen
+CODE_MIN = 5                           # E-Mail-Codes gelten so viele Minuten
 PRIORITY_REMIND_MIN = 20               # nach so vielen Minuten ohne Antwort: Erinnerung an den Admin
 FEEDBACK_MAX_FILES = 5
 FEEDBACK_MAX_BYTES = 8_000_000
@@ -1345,10 +1346,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.post("/app/api/login/password")
     async def login_password(request: Request):
+        return await do_login_password(request, await request.json())
+
+    async def do_login_password(request: Request, data: dict):
         if ip_limited("pwfail", request, 50, 900):  # viele falsche Passwörter von einer Adresse (verschiedene Konten)
             raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
         auto_approve()  # „App offen“: fällige Anmeldungen vorher freischalten
-        data = await request.json()
         email = str(data.get("email") or "").strip().lower()
         key = fails_key(email)
         fails = root.store.get(key) or {"n": 0, "since": root.now().isoformat()}
@@ -1382,7 +1385,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if row["status"] == PENDING:  # noch nicht freigegeben: nur die Warte-Seite
             return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
         if twofa_on(row["id"]) and not dev_known(request, row["id"]):  # neues Gerät: zusätzlich E-Mail-Code
-            await need_code("login", str(row["id"]), data.get("code"), row["email"] or email,
+            await need_code_parked("login", data, "login", str(row["id"]), data.get("code"), row["email"] or email,
                             "Neues Gerät – wir haben dir einen 6-stelligen Code an {mail} geschickt. "
                             "Schau auch im Spam-Ordner nach.")
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
@@ -1584,9 +1587,45 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                  "login": ("dass du dich auf einem neuen Gerät bei YPA anmeldest", "Neue Anmeldung"),
                  "delete": ("dein YPA-Konto endgültig zu löschen", "Konto löschen")}
 
+    code_park: dict[str, tuple[float, str, dict]] = {}  # Ticket -> (Ablauf, Art, Formular) – nur im Speicher
+
+    def park(kind: str, data: dict) -> str:
+        """Eingaben merken, bis der Code eingegeben ist (falls die App zwischendurch neu lädt). Nur 5 Minuten."""
+        now_ts = root.now().timestamp()
+        for t in [t for t, v in code_park.items() if v[0] < now_ts]:
+            code_park.pop(t, None)
+        if len(code_park) > 2000:
+            code_park.clear()
+        t = secrets.token_urlsafe(18)
+        code_park[t] = (now_ts + CODE_MIN * 60, kind, {k: v for k, v in data.items() if k != "code"})
+        return t
+
+    async def need_code_parked(kind: str, data: dict, *args, **kw) -> None:
+        try:
+            await need_code(*args, **kw)
+        except HTTPException as e:
+            if e.status_code == 412:
+                raise HTTPException(412, e.detail, headers={"X-Code-Ticket": park(kind, data)}) from None
+            raise
+
+    @app.post("/app/api/code/resume")
+    async def code_resume(request: Request):
+        """Code nach dem Neuladen der App eingeben – ohne das Formular nochmal auszufüllen."""
+        d = await request.json()
+        t = str(d.get("ticket") or "")
+        v = code_park.get(t)
+        if not v or v[0] < root.now().timestamp():
+            code_park.pop(t, None)
+            raise HTTPException(410, "Der Code ist abgelaufen – bitte fülle das Formular nochmal aus.")
+        _, kind, data = v
+        run = do_register if kind == "register" else do_login_password
+        r = await run(request, {**data, "code": str(d.get("code") or "")})
+        code_park.pop(t, None)
+        return r
+
     async def need_code(purpose: str, ident: str, given, to: str, hint: str = "") -> None:
         """Ohne Code: einen 6-stelligen Code an `to` schicken und mit 412 antworten (die App fragt ihn dann ab).
-        Mit Code: prüfen (15 Minuten gültig, höchstens 5 Versuche). Ohne eingerichteten Mail-Versand: kein Code."""
+        Mit Code: prüfen (5 Minuten gültig, höchstens 5 Versuche). Ohne eingerichteten Mail-Versand: kein Code."""
         if not mail_ready():
             return
         key = f"mcode:{purpose}:{_h(ident.lower())[:16]}"
@@ -1608,11 +1647,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(429, "Du hast schon mehrere Codes angefordert – warte bitte eine Stunde.")
         code = f"{secrets.randbelow(10**6):06d}"
         root.store.set(key, {"code": _h(code), "tries": 0, "sent": sent + [root.now().isoformat()],
-                             "expires": (root.now() + timedelta(minutes=15)).isoformat()})
+                             "expires": (root.now() + timedelta(minutes=CODE_MIN)).isoformat()})
         what, subj = CODE_WHAT[purpose]
         if not await mail_to(to, f"{code} ist dein YPA-Code ({subj})", (
                 f"Hallo,\n\nmit diesem Code bestätigst du, {what}:\n\n    {code}\n\n"
-                "Er gilt 15 Minuten. Gib ihn in der App ein.\n\n"
+                "Er gilt 5 Minuten. Gib ihn in der App ein.\n\n"
                 "Du warst das nicht? Dann ignoriere diese E-Mail – es passiert nichts.\n\nDein YPA-Team")):
             raise HTTPException(400, "Die E-Mail mit dem Code konnte gerade nicht gesendet werden – bitte versuch es "
                                      "gleich nochmal.")
@@ -1642,10 +1681,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if uid is not None and uid != owner_id(root):  # Admin setzt nichts per E-Mail zurück (Telegram-Code)
             code = f"{secrets.randbelow(10**6):06d}"
             root.store.set(key, {"uid": uid, "code": _h(code), "tries": 0, "sent": sent + [root.now().isoformat()],
-                                 "expires": (root.now() + timedelta(minutes=15)).isoformat()})
+                                 "expires": (root.now() + timedelta(minutes=CODE_MIN)).isoformat()})
             await mail_user(uid, "Dein YPA-Code zum Zurücksetzen des Passworts", (
                 f"Hallo,\n\ndein Code zum Zurücksetzen deines YPA-Passworts lautet:\n\n    {code}\n\n"
-                "Er gilt 15 Minuten. Gib ihn in der App ein und lege ein neues Passwort fest.\n\n"
+                "Er gilt 5 Minuten. Gib ihn in der App ein und lege ein neues Passwort fest.\n\n"
                 "Du hast das nicht angefordert? Dann ignoriere diese E-Mail – dein Passwort bleibt unverändert.\n\n"
                 "Dein YPA-Team"))
         # Immer dieselbe Antwort: man soll nicht herausfinden können, welche Adressen ein Konto haben
@@ -1687,11 +1726,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.post("/app/api/register")
     async def register(request: Request):
         """Neues Konto mit eigenem, abgeschottetem Datentresor."""
+        return await do_register(request, await request.json())
+
+    async def do_register(request: Request, data: dict):
         if tenants is None:
             raise HTTPException(503, "Neue Konten sind gerade nicht möglich.")
         if ip_limited("register", request, 20, 3600, add=True):
             raise HTTPException(429, "Von hier wurden gerade sehr viele Konten angelegt – bitte in einer Stunde nochmal.")
-        data = await request.json()
         name = str(data.get("name") or "").strip()[:60]
         email = str(data.get("email") or "").strip().lower()[:200]
         pw = str(data.get("password") or "")
@@ -1712,7 +1753,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             pmail = parent_mail_ok(data.get("parent_email"), email)
         if root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,)):
             raise HTTPException(400, "Für diese E-Mail gibt es schon ein Konto – melde dich an.")
-        await need_code("register", email, data.get("code"), email)  # E-Mail-Adresse bestätigen
+        await need_code_parked("register", data, "register", email, data.get("code"), email)  # E-Mail bestätigen
         from .tenants import FAMILY_INV_KEY, family_invite_valid, family_norm
         code_in = str(data.get("invite") or "").strip()
         fam = family_invite_valid(root, code_in) if code_in else None

@@ -180,3 +180,20 @@ def test_adult_buy_activates_and_mails_cancel_number(svc, settings, monkeypatch,
     m = sent[-1]
     assert m["To"] == "ada@example.org" and r.json()["number"] in m["Subject"]
     assert r.json()["number"] in m.get_content() and "Verträge hier kündigen" in m.get_content()
+
+
+def test_code_resume_after_reload(svc, settings, monkeypatch):
+    """App lädt nach dem Wechsel in die Mail-App neu: Code mit Ticket eingeben, ohne das Formular neu auszufüllen."""
+    owner, _ = _owner(svc, settings)
+    sent = _mail_on(svc, monkeypatch)
+    g = TestClient(owner.app, base_url="https://testserver")
+    body = {"name": "Udo", "email": "udo@example.org", "password": PW, "accept": True, "birth": "1990-05-01",
+            "invite": owner.post("/app/api/invite").json()["code"]}
+    r = g.post("/app/api/register", json=body)
+    t = r.headers["X-Code-Ticket"]
+    assert r.status_code == 412 and t and "5 Minuten" in sent[-1].get_content()
+    assert g.post("/app/api/code/resume", json={"ticket": "falsch", "code": "123456"}).status_code == 410
+    assert g.post("/app/api/code/resume", json={"ticket": t, "code": "000000"}).status_code == 400   # falscher Code
+    assert g.post("/app/api/code/resume", json={"ticket": t, "code": _code(sent[-1])}).status_code == 200
+    assert svc.store.query("SELECT id FROM app_users WHERE email = ?", ("udo@example.org",))
+    assert g.post("/app/api/code/resume", json={"ticket": t, "code": _code(sent[-1])}).status_code == 410  # verbraucht

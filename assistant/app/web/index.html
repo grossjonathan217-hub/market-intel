@@ -1579,6 +1579,7 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
       <div class="group">
         <div class="cell" id="rg-invite-cell"><input class="field2" id="rg-invite" autocapitalize="characters" autocomplete="off" placeholder="Einladungscode (optional)"></div>
       </div>
+      <p class="foot" id="rg-invite-hint" style="padding-top:0;margin-top:-4px"><b>Optional</b> – du kannst das Feld leer lassen. Einladungscodes bekommst du nur vom Admin.</p>
       <p class="foot" id="rg-approval" style="padding-top:0">Ohne Einladungscode bestätigt der Admin dein Konto – meist geht das schnell.</p>
       <label class="consent"><input type="checkbox" id="rg-accept"> <span>Ich habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen. Mir ist bewusst, dass meine Nachrichten von einer KI (Google Gemini) beantwortet werden, die Fehler machen kann.</span></label>
       <button class="btn full" style="margin-top:6px">Konto erstellen</button>
@@ -1787,7 +1788,7 @@ async function api(path, opts={}){
   if (r.status === 402){ showLocked(); throw new Error("locked"); }
   if (r.status === 403 && data && /pausiert/.test(data.detail || "")){ showPaused(); throw new Error("paused"); }
   if (r.status === 428){ showBirth(); throw new Error("birth"); }
-  if (r.status === 412){ const e = new Error((data && data.detail) || "Code nötig"); e.needCode = true; throw e; }
+  if (r.status === 412){ const e = new Error((data && data.detail) || "Code nötig"); e.needCode = true; e.ticket = r.headers.get("X-Code-Ticket") || ""; throw e; }
   if (r.status === 423){ showParentWait(); throw new Error("parent"); }
   if (r.status >= 500 && r.headers.get("X-Offline") !== "1") throw new Error("Es gab einen Fehler – einen Moment, wir arbeiten schon daran. Der Fehler wird automatisch behoben – in etwa 1–1,5 Stunden geht es wieder.");
   if (!r.ok) throw new Error((data && data.detail) || ("Fehler " + r.status));
@@ -1972,6 +1973,7 @@ function showLogin(){
   if (join) $("#rg-invite").value = join.toUpperCase();
   else if (!seen && !localStorage.getItem("ypa-quiz-done")) quizOpen();
   fetch("/app/api/signup").then(r=>r.json()).then(d=>{ signupApproval = !!d.approval; $("#rg-approval").classList.toggle("hidden", !signupApproval); }).catch(()=>{});
+  if (!join) codeResume();
 }
 
 /* --- Login --- */
@@ -2103,8 +2105,8 @@ window.authStep = (step) => {
 };
 window.pwLogin = async (e) => { e.preventDefault();
   const email = $("#li-email").value, password = $("#li-pw").value;
-  try { const r = await withCode((code) => post("/app/api/login/password", {email, password, code})); $("#li-pw").value = "";
-    if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
+  try { const r = await withCode((code) => post("/app/api/login/password", {email, password, code}), "login"); $("#li-pw").value = "";
+    await afterAuth("login", r); }
   catch(err){ if (err.message !== "Abgebrochen.") authErr(err.message, "Anmeldung nicht möglich"); } };
 /* Passkeys (Face ID / Touch ID): Base64url <-> Bytes */
 const pkB = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -2140,7 +2142,7 @@ window.pwResetStep = (email) => {
     <div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code aus der E-Mail"></div>
     <div class="cell"><input class="field2" name="n1" type="password" autocomplete="new-password" placeholder="Neues Passwort"></div>
     <div class="cell"><input class="field2" name="n2" type="password" autocomplete="new-password" placeholder="Wiederholen"></div></div>
-    <p class="foot">Falls ein Konto mit <b>${esc(email)}</b> existiert, ist der Code unterwegs (gilt 15 Minuten). Mindestens 8 Zeichen, mit Buchstaben und Zahlen.</p>`,
+    <p class="foot">Falls ein Konto mit <b>${esc(email)}</b> existiert, ist der Code unterwegs (gilt 5 Minuten). Mindestens 8 Zeichen, mit Buchstaben und Zahlen.</p>`,
     async (bg) => { const f = bg.querySelector("form");
       if (f.n1.value !== f.n2.value) throw new Error("Die Passwörter stimmen nicht überein.");
       const r = await post("/app/api/password/reset", {email, code: f.code.value, new: f.n1.value});
@@ -2156,21 +2158,51 @@ window.parentMailChange = (after) => {
       toast(`Eltern-Adresse: ${r.email} ✓`); if (after) after(); }, "Weiter");
 };
 /* E-Mail-Code: run(code) aufrufen; fehlt der Code (412), schickt der Server ihn und wir fragen ihn im Glas-Fenster ab */
-async function withCode(run){
+/* E-Mail-Code: Feld zum Eingeben. Bei Anmelden/Registrieren merkt sich die App nur ein Ticket (die Eingaben liegen
+   5 Minuten auf dem Server) – so kommt man nach dem Wechsel in die Mail-App genau hierher zurück. */
+const CODE_KEY = "ypa-code", CODE_MS = 5 * 60 * 1000;
+const codeGet = () => { try { const c = JSON.parse(localStorage.getItem(CODE_KEY) || "null"); return c && Date.now() - c.at < CODE_MS ? c : null; } catch(_){ return null; } };
+const codeSave = (kind, e) => { if (kind && e.ticket) localStorage.setItem(CODE_KEY, JSON.stringify({t: e.ticket, k: kind, at: Date.now(), m: e.message})); };
+const codeClear = () => localStorage.removeItem(CODE_KEY);
+async function withCode(run, kind){
   try { return await run(""); }
-  catch(e){ if (!e.needCode) throw e;
-    return await new Promise((ok, bad) => {
-      sheet("Code eingeben", `<p class="foot" style="padding-top:0" data-cinfo>${esc(e.message)}</p>
-        <div class="group"><div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-stelliger Code" style="text-align:center;font-size:22px;letter-spacing:6px"></div></div>
-        <button type="button" class="linkbtn" data-again style="display:block;margin:6px auto 0">Neuen Code senden</button>`,
-        async (bg) => { const c = bg.querySelector("[name=code]").value.replace(/\D/g, "");
-          if (c.length !== 6) throw new Error("Bitte den 6-stelligen Code eingeben.");
-          ok(await run(c)); }, "Bestätigen");
-      const bg = [...document.querySelectorAll(".sheet-bg")].pop();
-      bg.querySelector("[data-x]").onclick = () => { bg.remove(); bad(new Error("Abgebrochen.")); };
-      bg.querySelector("[data-again]").onclick = async () => {
-        try { await run(""); } catch(e2){ bg.querySelector("[data-cinfo]").textContent = e2.message; if (e2.needCode) toast("Neuer Code gesendet ✓"); } };
-    }); }
+  catch(e){ if (!e.needCode) throw e; codeSave(kind, e); return codeSheet(e.message, run, kind); }
+}
+function codeSheet(msg, run, kind, at0){
+  let at = at0 || Date.now();  // Zeitpunkt der Code-Anforderung
+  return new Promise((ok, bad) => {
+    sheet("Code eingeben", `<p class="foot" style="padding-top:0" data-cinfo>${esc(msg)}</p>
+      <div class="group"><div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-stelliger Code" style="text-align:center;font-size:22px;letter-spacing:6px"></div></div>
+      <p class="foot">Der Code gilt 5 Minuten.</p>
+      <button type="button" class="linkbtn" data-again style="display:block;margin:6px auto 0">Neuen Code senden</button>`,
+      async (bg) => { const c = bg.querySelector("[name=code]").value.replace(/\D/g, "");
+        if (c.length !== 6) throw new Error("Bitte den 6-stelligen Code eingeben.");
+        const r = await run(c); stop(); codeClear(); ok(r); }, "Bestätigen");
+    const bg = [...document.querySelectorAll(".sheet-bg")].pop();
+    // nach 5 Minuten (auch wenn man so lange nicht in der App war) schließt sich das Feld
+    const check = () => { if (Date.now() - at < CODE_MS || !bg.isConnected) return; stop(); codeClear(); bg.remove();
+      toast("Der Code ist abgelaufen – bitte nochmal anfordern."); bad(new Error("Abgebrochen.")); };
+    const tm = setInterval(check, 10000), vis = () => { if (!document.hidden) check(); };
+    document.addEventListener("visibilitychange", vis);
+    const stop = () => { clearInterval(tm); document.removeEventListener("visibilitychange", vis); };
+    bg.querySelector("[data-x]").onclick = () => { stop(); codeClear(); bg.remove(); bad(new Error("Abgebrochen.")); };
+    bg.querySelector("[data-again]").onclick = async () => {
+      try { await run(""); } catch(e2){ bg.querySelector("[data-cinfo]").textContent = e2.message;
+        if (e2.needCode){ at = Date.now(); codeSave(kind, e2); toast("Neuer Code gesendet ✓"); } } };
+  });
+}
+/* Nach dem Neuladen: offenes Code-Feld wieder zeigen (Anmelden oder Registrieren) */
+async function codeResume(){
+  if (document.querySelector("[data-cinfo]")) return;  // Feld ist schon offen
+  const c = codeGet(); if (!c){ codeClear(); return; }
+  authStep(c.k === "register" ? "register" : "login");
+  const run = (code) => post("/app/api/code/resume", {ticket: (codeGet() || c).t, code});
+  try { const r = await codeSheet(c.m, run, c.k, c.at); await afterAuth(c.k, r); }
+  catch(err){ if (err.message !== "Abgebrochen.") { codeClear(); authErr(err.message, c.k === "register" ? "Registrierung nicht möglich" : "Anmeldung nicht möglich"); } }
+}
+async function afterAuth(kind, r){
+  if (kind === "register"){ quizDone(); if (r && r.pending){ showPending(); showRec(r.rec, true); return; } await freshLogin(); start(); showRec(r && r.rec, false); return; }
+  if (r && r.pending){ showPending(); return; } await freshLogin(); start();
 }
 window.rgAge = () => { const v = $("#rg-birth").value; let u = false;
   if (v){ const b = new Date(v+"T12:00"), t = new Date(); let a = t.getFullYear()-b.getFullYear(); if (t < new Date(t.getFullYear(), b.getMonth(), b.getDate())) a--; u = a < 18; }
@@ -2184,11 +2216,9 @@ window.register = async (e) => { e.preventDefault();
   if (!body.accept){ authErr("Bitte bestätige die Datenschutzerklärung.", "Registrierung nicht möglich"); return; }
   if (body.parent_email === "" && !$("#rg-parent-cell").classList.contains("hidden")){ authErr("Bitte gib die E-Mail eines Elternteils ein.", "Registrierung nicht möglich"); $("#rg-parent").focus(); return; }
   $("#login-msg").textContent = "";
-  try { const r = await withCode((code) => post("/app/api/register", {...body, code})); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
-    quizDone();
-    if (r && r.pending){ showPending(); showRec(r.rec, true); return; }
-    await freshLogin(); start(); showRec(r && r.rec, false); }
-  catch(err){ if (!err.needCode) authErr(err.message, "Registrierung nicht möglich"); } };
+  try { const r = await withCode((code) => post("/app/api/register", {...body, code}), "register"); $("#rg-pw").value = ""; $("#rg-pw2").value = "";
+    await afterAuth("register", r); }
+  catch(err){ if (!err.needCode && err.message !== "Abgebrochen.") authErr(err.message, "Registrierung nicht möglich"); } };
 
 /* --- Heute --- */
 function dueLabel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); const t=new Date(); t.setHours(12,0,0,0);

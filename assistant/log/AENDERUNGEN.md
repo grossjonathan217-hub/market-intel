@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.01** (`app/web/sw.js`). Tests: 345 grün (`python -m pytest -q`).
+- App-Version: **v2.02** (`app/web/sw.js`). Tests: 346 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.02 Code-Eingabe bleibt offen
+- Nach Wechsel in die Mail-App: zurück direkt ins Code-Feld (Anmelden und Registrieren), ohne neu auszufüllen
+- E-Mail-Codes gelten 5 Minuten; nach 5 Minuten schließt sich das Code-Feld
+- Registrieren: klarer Hinweis, dass der Einladungscode optional ist und nur vom Admin kommt
 
 ### 18.12.2026 – v2.01 Kurzwege zur Einrichtung
 - Hinweise auf Heute springen direkt zur passenden Stelle (Wohnort, Wecker, E-Mails, Untis, Mitteilungen)
