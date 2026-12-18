@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.89** (`app/web/sw.js`). Tests: 333 grün (`python -m pytest -q`).
+- App-Version: **v1.90** (`app/web/sw.js`). Tests: 333 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.90 Heute steht an, Wetter-Himmel, direkt hinzufügen, neue Symbole
+- Balken Heute steht an ganz oben in Auf einen Blick
+- Wetter-Seite: Hintergrund je Wetterlage, eigene Wetter-Bilder, Mond nachts
+- To-dos, Abos & Fristen und Ziele direkt auf der Seite eintragen
+- Kopfleiste: Profilbild links, Logo größer; Lade-Kreis mittig
+- 29 neue Symbole, alle Symbole mit leichter Füllung
 
 ### 18.12.2026 – v1.89 Sternenhimmel: ein großes festes Bild
 - Sterne bleiben beim Scrollen stehen, auf allen Seiten und in Fenstern

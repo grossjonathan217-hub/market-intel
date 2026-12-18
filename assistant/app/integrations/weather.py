@@ -21,6 +21,24 @@ WMO = {
     95: ("Gewitter", "⛈️"), 96: ("Gewitter mit Hagel", "⛈️"), 99: ("Gewitter mit Hagel", "⛈️"),
 }
 SNOW = {71, 73, 75, 77, 85, 86}
+NIGHT = {0: "🌙", 1: "🌙", 2: "☁️"}  # nachts kein Sonnen-Symbol
+
+
+def sky(code, day: bool = True) -> str:
+    """Wetterlage für den Hintergrund der Wetter-Seite."""
+    if code in (95, 96, 99, 82):
+        return "gewitter"
+    if code in SNOW or code in ICE:
+        return "schnee"
+    if code in (45, 48):
+        return "nebel"
+    if code is not None and code >= 51:
+        return "regen"
+    if code == 3:
+        return "wolken"
+    if not day:
+        return "nacht"
+    return "sonne" if code in (0, 1) else "teils"
 ICE = {56, 57, 66, 67}
 
 
@@ -117,7 +135,7 @@ class Weather:
         loc = await self.locate()
         r = await self.client.get(FORECAST, params={
             "latitude": loc["lat"], "longitude": loc["lon"], "timezone": self.tz_name, "forecast_days": 5,
-            "current": "temperature_2m,apparent_temperature,weather_code",
+            "current": "temperature_2m,apparent_temperature,weather_code,is_day",
             "hourly": "temperature_2m,weather_code,precipitation_probability",
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
                      "precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
@@ -131,6 +149,9 @@ def build_overview(name: str, data: dict) -> dict:
     days = parse_forecast(data)
     code = cur.get("weather_code")
     txt, icon = WMO.get(code, ("", "🌡️"))
+    day = cur.get("is_day", 1) != 0
+    if not day and code in NIGHT:
+        icon = NIGHT[code]
     now_iso = (cur.get("time") or "")[:13]
     H = data.get("hourly") or {}
     hours, rain_at = [], None
@@ -150,7 +171,7 @@ def build_overview(name: str, data: dict) -> dict:
         "gerade Regen" if rain_at else f"Regen {d0.get('rain_prob') or 0} %")
     return {"ort": name, "now": round(cur["temperature_2m"]) if cur.get("temperature_2m") is not None else None,
             "feel": round(cur["apparent_temperature"]) if cur.get("apparent_temperature") is not None else None,
-            "txt": txt, "icon": icon, "rain": rain, "tips": tips(d0) if d0 else [],
+            "txt": txt, "icon": icon, "sky": sky(code, day), "rain": rain, "tips": tips(d0) if d0 else [],
             "hi": round(d0["tmax"]) if d0.get("tmax") is not None else None,
             "lo": round(d0["tmin"]) if d0.get("tmin") is not None else None,
             "hours": hours,

@@ -663,7 +663,7 @@ async def setup_data(svc: Services) -> dict:
             "school_alarm": alarm.prefs(svc), "app_url": f"{base}/app/" if base else None}
 
 
-async def run_action(svc: Services, action: str, arg: str | None) -> str:
+async def run_action(svc: Services, action: str, arg: str | None, due: str | None = None) -> str:
     if action == "light":
         if arg in ("an", "aus"):
             names = await svc.govee.control(None, arg == "an")
@@ -688,7 +688,12 @@ async def run_action(svc: Services, action: str, arg: str | None) -> str:
         text = (arg or "").strip()[:300]
         if not text:
             raise HTTPException(400, "Bitte einen Text eingeben")
-        svc.store.add_todo(text)
+        d = str(due or "")[:10]
+        try:
+            d = date.fromisoformat(d).isoformat() if d else None
+        except ValueError:
+            d = None
+        svc.store.add_todo(text, d)
         return "✅ Hinzugefügt"
     if action == "todo_undo":
         svc.store.execute("UPDATE todos SET done = 0, done_at = NULL WHERE id = ?", (int(arg or 0),))
@@ -2662,6 +2667,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         data = await request.json()
         if data.get("delete"):
             planner.delete_plan(svc, int(data.get("id") or 0), bool(data.get("with_todos", True)))
+        elif isinstance(data.get("add"), dict):  # Ziel direkt auf der Seite: eigene Schritte, ohne KI
+            a = data["add"]
+            try:
+                planner.plan_backwards(svc, str(a.get("title") or ""), a.get("deadline"), a.get("steps") or [])
+            except ValueError as e:
+                raise HTTPException(400, str(e))
         return {"plaene": planner.plans(svc)}
 
     @app.get("/app/api/premium/saved")
@@ -3700,7 +3711,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if svc.guest and act not in GUEST_ACTIONS:
             raise HTTPException(403, "Gibt es in deinem Konto nicht")
         try:
-            msg = await run_action(svc, act, data.get("arg"))
+            msg = await run_action(svc, act, data.get("arg"), data.get("due"))
         except HTTPException:
             raise
         except Exception:  # noqa: BLE001

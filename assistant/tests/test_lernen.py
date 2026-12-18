@@ -52,4 +52,7 @@ def test_wetter_uebersicht():
     o = wx.build_overview("Ort", {"current": {"time": "2026-12-18T11:00", "temperature_2m": 4.4,
                                                "apparent_temperature": 1.2, "weather_code": 3}, "hourly": hrs, "daily": dly})
     assert o["now"] == 4 and o["rain"] == "Regen ab 15 Uhr" and len(o["hours"]) == 12 and o["hours"][0]["t"] == "11"
-    assert o["days"][1]["lo"] == -2 and o["tips"]
+    assert o["days"][1]["lo"] == -2 and o["tips"] and o["sky"] == "wolken"
+    n = wx.build_overview("Ort", {"current": {"time": "2026-12-18T22:00", "temperature_2m": 1, "weather_code": 0,
+                                               "is_day": 0}, "hourly": hrs, "daily": dly})
+    assert n["icon"] == "🌙" and n["sky"] == "nacht" and wx.sky(63) == "regen" and wx.sky(0) == "sonne"
