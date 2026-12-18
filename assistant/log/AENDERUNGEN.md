@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.77** (`app/web/sw.js`). Tests: 318 grün (`python -m pytest -q`).
+- App-Version: **v1.78** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.78 A nach B mit Begleiter
+- Suche mit Haltestellen-Vorschlägen, Schnellwahl (Zuhause, Schule, eigene Ziele), Fahrplan der Deutschen Bahn
+- Zeit im Glas-Fenster mit Drehrädern (24 Std.), Abfahrt/Ankunft, Heute/Morgen/Datum
+- Umstiege mit Gleiswechsel, Fußweg und Umstiegszeit; knappe Umstiege markiert
+- Begleiten: Mitteilungen zum Losgehen, Bist-du-drin-Frage, Umstieg mit Gleis, Verspätungen/Ausfälle (alle 2 Min abgeglichen), andere Verbindung
 
 ### 18.12.2026 – v1.77 Wetter, Listen, Lernplan auf Heute
 - Wetter-Balken + Wetter-Seite (stündlich, 5 Tage, Tipps), 30 Min zwischengespeichert

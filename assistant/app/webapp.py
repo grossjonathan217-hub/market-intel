@@ -349,6 +349,8 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
     out["wetter"] = await weather_cached(svc, fresh)
+    trip = svc.store.get("ab_trip")
+    out["ab_trip"] = (trip.get("to_name") or "Ziel") if trip else None
     try:
         from . import lernen
         out["lernen"] = lernen.summary(svc)
@@ -3382,6 +3384,71 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def todos(request: Request):
         _, svc, _ = ctx(request)
         return todos_data(svc)
+
+    # --- A nach B ---
+    @app.get("/app/api/ab")
+    async def ab_get(request: Request):
+        from . import ab
+        _, svc, _ = ctx(request)
+        return {"places": ab.places(svc), "trip": ab.status(svc), "last": svc.store.get(ab.LAST),
+                "home": bool(getattr(svc.settings, "home_stop", ""))}
+
+    @app.get("/app/api/ab/stops")
+    async def ab_stops(request: Request, q: str = ""):
+        from . import ab
+        _, svc, _ = ctx(request)
+        try:
+            return {"stops": await ab.stops(svc, q)}
+        except Exception:  # noqa: BLE001
+            return {"stops": []}
+
+    @app.post("/app/api/ab/search")
+    async def ab_search(request: Request):
+        from . import ab
+        _, svc, _ = ctx(request)
+        data = await request.json()
+        when, now = None, svc.now()
+        t, day = str(data.get("time") or ""), str(data.get("day") or "heute")
+        if t:
+            try:
+                hh, mm = (int(x) for x in t.split(":")[:2])
+                d = now.date() + timedelta(days=1) if day == "morgen" else (
+                    date.fromisoformat(day) if len(day) == 10 else now.date())
+                when = datetime.combine(d, datetime.min.time(), svc.settings.tz).replace(hour=hh, minute=mm)
+            except (ValueError, TypeError):
+                raise HTTPException(400, "Uhrzeit nicht verstanden.") from None
+        try:
+            return await ab.search(svc, str(data.get("from") or ""), str(data.get("to") or ""), when,
+                                   bool(data.get("arrive")), str(data.get("from_name") or ""), str(data.get("to_name") or ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        except Exception:  # noqa: BLE001
+            log.warning("A nach B: Suche fehlgeschlagen", exc_info=True)
+            raise HTTPException(502, "Die Fahrplanauskunft ist gerade nicht erreichbar. Versuch es gleich nochmal.") from None
+
+    @app.post("/app/api/ab/trip")
+    async def ab_trip(request: Request):
+        from . import ab
+        _, svc, _ = ctx(request)
+        data = await request.json()
+        act = str(data.get("action") or "")
+        try:
+            if act == "start":
+                ab.start(svc, data.get("journey") or {}, str(data.get("to_name") or ""))
+                await ab.tick(svc, svc.now())
+            elif act == "stop":
+                ab.stop(svc)
+            elif act == "in":
+                ab.confirm(svc, int(data.get("leg") or 0), True)
+            elif act == "fav":
+                ab.add_fav(svc, str(data.get("name") or ""), str(data.get("stop") or ""), str(data.get("e") or "📍"))
+            elif act == "unfav":
+                ab.del_fav(svc, str(data.get("name") or ""))
+            else:
+                raise HTTPException(400, "Unbekannte Aktion")
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        return {"ok": True, "trip": ab.status(svc), "places": ab.places(svc)}
 
     # --- Lernplan ---
     @app.get("/app/api/lernen")

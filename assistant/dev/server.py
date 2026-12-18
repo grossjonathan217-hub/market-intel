@@ -137,6 +137,28 @@ for sv in (svc, svc.tenants.get(uid)[0]):
     _ln.set_done(sv, _ln._load(sv)["units"][-1]["id"])
     _ln.add_unit(sv, _t0.isoformat(), "17:15", "Englisch", "Vokabeln Unit 4", 15)
     _ln.plan_for_exam(sv, (_t0 + timedelta(days=5)).isoformat(), "Mathe", "Ableitungen üben", "16:30", 30, 5)
+# A nach B: Beispiel-Fahrplan (relativ zu jetzt)
+class _FakeTransit:
+    async def find_stops(self, q, n=6):
+        return [{"id": str(8000100 + i), "name": f"{q.title()} {x}"} for i, x in enumerate(["Hbf", "Mitte", "Nord"])]
+    async def _db_journeys(self, a, b, when=None, arrive=False, results=3):
+        base = (when or _dt.now(s.tz)).replace(second=0, microsecond=0)
+        def iso(m): return (base + timedelta(minutes=m)).isoformat()
+        def leg(m0, m1, line, prod, fr, to, dp, ap, late=0, direction=""):
+            return {"departure": iso(m0 + late), "plannedDeparture": iso(m0), "arrival": iso(m1 + late), "plannedArrival": iso(m1),
+                    "origin": {"name": fr}, "destination": {"name": to}, "departurePlatform": dp, "arrivalPlatform": ap,
+                    "line": {"name": line, "product": prod}, "direction": direction}
+        J = []
+        for k, off in enumerate((9, 17, 29)):
+            if k == 1:
+                J.append({"legs": [leg(off, off + 32, "RE 7", "regional", "Lindenplatz", "Schulzentrum", "2", "1", 4, "Endstadt")], "refreshToken": ""})
+            else:
+                J.append({"legs": [leg(off, off + 11, "Bus 133", "bus", "Lindenplatz", "Hauptbahnhof", "B", "3", 0, "Hauptbahnhof"),
+                                   {"walking": True, "departure": iso(off + 11), "arrival": iso(off + 13), "origin": {"name": "Hauptbahnhof"}, "destination": {"name": "Hauptbahnhof"}},
+                                   leg(off + (17 if k == 0 else 14), off + 29, "S 11", "suburban", "Hauptbahnhof", "Schulzentrum", "7", "1", 0, "Flughafen")], "refreshToken": ""})
+        return J
+for _sv in (svc, svc.tenants.get(uid)[0]):
+    _sv.transit = _FakeTransit(); _sv.settings.home_stop = "Lindenplatz"; _sv.settings.school_stop = "Schulzentrum"
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)

@@ -52,6 +52,11 @@ def _local(iso: str | None, tz) -> str | None:
     return (t.astimezone(tz) if tz else t).isoformat()
 
 
+MOTIS_PRODUCT = {"BUS": "bus", "COACH": "bus", "TRAM": "tram", "SUBWAY": "subway", "SUBURBAN": "suburban",
+                 "REGIONAL_RAIL": "regional", "REGIONAL_FAST_RAIL": "regional", "HIGHSPEED_RAIL": "nationalExpress",
+                 "LONG_DISTANCE": "national", "NIGHT_RAIL": "national", "FERRY": "ferry"}
+
+
 def motis_to_journeys(data: dict, tz=None) -> list[dict]:
     """Wandelt eine Transitous/MOTIS-Antwort ins gleiche Format wie die DB-Schnittstelle um."""
     out = []
@@ -73,8 +78,10 @@ def motis_to_journeys(data: dict, tz=None) -> list[dict]:
                 "plannedArrival": _local(lg.get("scheduledEndTime") or lg.get("endTime"), tz),
                 "departureDelay": delay, "cancelled": bool(lg.get("cancelled")),
                 "departurePlatform": frm.get("track") or frm.get("scheduledTrack"),
+                "arrivalPlatform": to.get("track") or to.get("scheduledTrack"),
+                "direction": lg.get("headsign"),
                 "line": None if walking else {"name": lg.get("displayName") or lg.get("routeShortName")
-                                              or lg.get("mode", "").title()},
+                                              or lg.get("mode", "").title(), "product": MOTIS_PRODUCT.get(lg.get("mode"), "")},
             })
         if legs:
             out.append({"legs": legs})
@@ -138,7 +145,29 @@ class Transit:
                 raise
             return await self.fallback.journeys(origin, destination, when, arrive_by, results)
 
+    async def find_stops(self, query: str, n: int = 6) -> list[dict]:
+        """Vorschläge beim Tippen: Haltestellen mit ID und Name."""
+        try:
+            r = await self.client.get(f"{self.base}/locations", params={
+                "query": query, "results": n, "stops": "true", "addresses": "false", "poi": "false"})
+            r.raise_for_status()
+            return [{"id": x["id"], "name": x.get("name", "")} for x in r.json() if x.get("id")][:n]
+        except Exception:
+            if self.fallback is None:
+                raise
+            x = await self.fallback.find_stop(query)
+            return [{"id": x.get("name"), "name": x.get("name")}]
+
+    async def refresh(self, token: str) -> dict | None:
+        """Eine Verbindung mit aktuellen Verspätungen/Gleisen neu holen (nur DB-Schnittstelle)."""
+        from urllib.parse import quote
+        r = await self.client.get(f"{self.base}/journeys/{quote(token, safe='')}", params={"stopovers": "false", "language": "de"})
+        r.raise_for_status()
+        return r.json().get("journey")
+
     async def _db_find_stop(self, query: str) -> dict:
+        if query.strip().isdigit():  # schon eine Haltestellen-ID (aus den Vorschlägen)
+            return {"id": query.strip()}
         r = await self.client.get(f"{self.base}/locations", params={
             "query": query, "results": 1, "stops": "true", "addresses": "false", "poi": "false"})
         r.raise_for_status()

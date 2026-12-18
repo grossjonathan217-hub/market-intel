@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import (agent, alarm, planner, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
+from . import (ab, agent, alarm, planner, errors, brain, coach, improve, smart, kitchen, lights, market, reminders, routines, screentime,
                voice)
 from .integrations import news
 from .integrations.icloud_calendar import format_event
@@ -409,7 +409,7 @@ async def minute_tick(svc: Services) -> None:
                           ("Rückfragen", smart.followup_tick, "mitteilungen"),
                           ("KI-Routinen", agent.routines_tick, "mitteilungen"),
                           ("Bildschirmzeit", screentime.tick, "bildschirm"),
-                          ("Fristen & Abos", planner.tick, "fristen")):
+                          ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "mitteilungen")):
         try:
             with topic_for(key):
                 await fn(svc, now)
@@ -440,6 +440,8 @@ async def minute_tick(svc: Services) -> None:
                 with topic_for("mitteilungen"):
                     await pro.tick(svc, gsvc, now)
                 await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
+                with topic_for("mitteilungen"):
+                    await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
                 if "screen" in enabled(gsvc):
                     with topic_for("bildschirm"):
                         await screentime.tick(gsvc, now)
@@ -491,6 +493,8 @@ def guest_next_due(root: Services, svc: Services, uid: int, now: datetime) -> da
             if h["remind_time"] and not h["done_today"] and h["id"] not in reminded:
                 hh, mm = h["remind_time"].split(":")[:2]
                 add(now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0))
+        if svc.store.get(ab.TRIP):
+            return soon  # Begleitung läuft -> jede Minute prüfen
         if any(e.get("open_since") for e in (svc.store.get(screentime.STATE) or {}).values()):
             return soon  # eine App läuft gerade -> jede Minute zählen
         from .tenants import pro_extras
