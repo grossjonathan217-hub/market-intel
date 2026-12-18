@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.79** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
+- App-Version: **v1.80** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.80 Heute anpassen
+- Knopf Anpassen ganz unten: Balken wackeln, nach links wischen = ausblenden, gedrückt halten und ziehen = verschieben (folgt dem Finger)
+- Ausgeblendete Balken mit + wieder einblenden, Fertig speichert (auch geräteübergreifend)
 
 ### 18.12.2026 – v1.79 Hinweis-Blase, Kacheln, Wecker
 - Hinweis-Blasen: langer Text bleibt in der Blase (überall), Chat-Knöpfe ebenso

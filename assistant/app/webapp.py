@@ -5744,6 +5744,10 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
             cur["notify_via"] = data["notify_via"]
         if data.get("tab3") in ("light", "todos") and not svc.guest:
             cur["tab3"] = data["tab3"]
+        if isinstance(data.get("today_layout"), dict):  # Heute anpassen: Reihenfolge + ausgeblendete Balken
+            tl = data["today_layout"]
+            clean = lambda v: [str(x)[:40] for x in (v if isinstance(v, list) else []) if isinstance(x, str)][:40]
+            cur["today_layout"] = {"order": clean(tl.get("order")), "hidden": clean(tl.get("hidden"))}
         if data.get("school_switch") in SCHOOL_SWITCH_CHOICES:
             cur["school_switch"] = data["school_switch"]
         svc.store.set("app_settings", cur)
