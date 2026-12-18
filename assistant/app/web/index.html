@@ -372,6 +372,22 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u) body.d2 .sheet .bar{to
    damit ihr oberer Rand nicht mit verblasst (im Browser unverändert) */
 html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header{top:calc(env(safe-area-inset-top) + 18px);margin-top:calc(env(safe-area-inset-top) + 18px)}
 html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{top:18px;margin-top:18px}
+/* Profil */
+.p2-me{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border-radius:18px;padding:12px 14px;margin-top:12px}
+.p2-me .avatar{width:54px;height:54px;font-size:20px;flex:none;margin:0}.p2-me b{font-size:19px}
+.p2-abo{display:flex;align-items:center;gap:10px;margin-top:10px;border-radius:16px;padding:12px 14px;background:linear-gradient(135deg,#0e2250,#1d4ed8);color:#fff}
+.p2-abo.pro{background:linear-gradient(135deg,#2b3340,#6b7280)}.p2-abo.prem{background:linear-gradient(135deg,#0e2250,#1d4ed8)}
+.p2-tier{font-weight:700}.p2-abo .small{opacity:.85}.p2-sm{flex:none;background:rgba(255,255,255,.2);color:#fff;border-radius:14px;padding:6px 12px;font-size:13px;font-weight:600}
+.p2-q{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.p2-qi{background:var(--card);border-radius:16px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;transition:transform .12s}
+.p2-qi:active{transform:scale(.95)}
+.p2-qi .badge{width:36px;height:36px;border-radius:11px;font-size:19px}
+.p2-qi b{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.1}
+.p2-st{font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.p2-st.on{background:color-mix(in srgb,#22c55e 16%,transparent);color:#15803d}
+.p2-st.off{background:color-mix(in srgb,#9ca3af 20%,transparent);color:var(--muted)}
+.p2-st.auto{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+html[data-theme=dark] .p2-st.on{color:#4ade80}
 /* Heute anpassen */
 .tb-foot{text-align:center;margin:22px 0 8px}.tb-adj{font-size:14px;font-weight:600;color:var(--accent);background:var(--card);border-radius:18px;padding:7px 18px}
 body.tb-edit .tb-foot{display:none}
@@ -4677,11 +4693,8 @@ async function accountHtml(a){
     ${a.guest?`<button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>`:""}
     ${a.guest?"":`<div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div>`}</div>${pay}`;
   window._acc = a;
-  if (!a.guest) h += `<div class="sec">Weitere Nutzer</div><div class="group"><button class="cell ic" onclick="show('admin')"><span class="badge b-green">🎟️</span><div class="grow" style="color:var(--accent)">Administrator öffnen<div class="small muted">Konten ansehen, Leute einladen, Mitteilungen an alle senden.</div></div><span class="chev">›</span></button></div>`;
-  h += `<div class="sec">Dein Assistent</div><div class="group"><div class="cell" style="display:block;padding:0"><div class="stats">
-    <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div>
-    <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button>
-    <button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button></div>`;
+  h += `<div class="sec">Deine Zahlen</div><div class="group"><div class="cell" style="display:block;padding:0"><div class="stats">
+    <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div></div>`;
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>`;
   else h += ``;
   return h;
@@ -5399,6 +5412,42 @@ function moreFallback(msg){
   $("#more").innerHTML = `<div class="group" style="margin-top:10px"><div class="cell"><i data-g="⚠️"></i> ${msg}</div>
     <button class="cell" onclick="renderMore()"><span class="grow" style="color:var(--accent)">Neu laden</span></button></div>`;
 }
+/* ---- Profil: Konto-Karte, Abo-Karte, Schnellschalter ---- */
+function meCard(a){
+  return `<button type="button" class="p2-me" data-sb="Konto Name E-Mail Passwort Bild Zahlungsmittel" onclick="kontoPage()">${avatarHtml(a)}<div class="grow"><b>${esc(a.name)}</b><div class="small muted">Konto, E-Mail, Passwort</div></div><span class="chev">›</span></button>`;
+}
+window.kontoPage = () => { const p = listPage("Konto"); p.querySelector("[data-body]").innerHTML = `<div id="konto-pg">${window._accBody || ""}</div>`; };
+function aboCard(me){
+  const P = me.premium || {}, R = me.pro || {}, mod = (USAGES[myUsage] || {}).name || "";
+  const fam = {familie: "Familie", familie_plus: "Familie Plus"}[P.family];
+  const tier = P.active ? (P.trial ? "Premium-Test" : fam ? `Premium · ${fam}` : "Premium") : R.active ? (R.name || "Pro") : "Kostenlos";
+  const sub = P.active && P.trial && P.until ? `Test bis ${esc(dateDE(P.until, {day: "numeric", month: "long"}))}` : P.active || R.active ? `Modul: ${esc(mod)}${!P.active || P.trial ? "" : ` · ${esc(extendHint())} möglich`}` : `${esc(mod)} · Pro ab ${PRO_PRICE.split(" /")[0]}, Premium 7 Tage gratis`;
+  const cls = P.active ? "prem" : R.active ? "pro" : "free";
+  return `<div class="p2-abo ${cls}"><div class="grow"><div class="p2-tier">${P.active ? "⭐ " : R.active ? "🚀 " : ""}${esc(tier)}${mod && (P.active || R.active) ? ` · ${esc(mod)}` : ""}</div><div class="small">${sub}</div></div>
+    <button type="button" class="p2-sm" data-sb="Modul erweitern Pro Premium Familien-Abo Upgrade" onclick="extendPage()">${P.active || R.active ? "Erweitern" : "Upgrade"}</button></div>`;
+}
+function quickTiles(){
+  const t = localStorage.getItem("ypa-theme") || "auto", dark = document.documentElement.dataset.theme === "dark";
+  const th = (THEMES.find(x => x[0] === appTheme()) || THEMES[0])[1].replace("YPA-Design", "YPA");
+  const prem = document.body.classList.contains("tier-premium") || !isGuest;
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  // [Schlüssel, Symbol, Farbe, Name, Status, Zustand: on/off/auto]
+  const tiles = [["dark", dark ? "🌙" : "☀️", "indigo", "Hell/Dunkel", {auto: "Auto", dark: "Dunkel", light: "Hell"}[t] || "Auto", t === "auto" ? "auto" : "on"],
+    ["push", "🔔", "red", "Mitteilungen", pushOn ? "An" : "Aus", pushOn ? "on" : "off"],
+    ["design", "🎨", "purple", "App-Design", th, "auto"],
+    prem ? ["stars", "✨", "blue", "Sterne", starsOn() ? "An" : "Aus", starsOn() ? "on" : "off"]
+         : ["app", "📲", "teal", "Installieren", app ? "Fertig" : "Offen", app ? "on" : "off"]];
+  return `<div class="p2-q">${tiles.map(([k, e, c, n, v, z]) => `<button type="button" class="p2-qi" onclick="quickTap('${k}')"><span class="badge b-${c}">${e}</span><b>${n}</b><small class="p2-st ${z}">${esc(v)}</small></button>`).join("")}</div>`;
+}
+window.quickTap = async (k) => {
+  if (k === "dark"){ const t = localStorage.getItem("ypa-theme") || "auto", nx = {auto: "dark", dark: "light", light: "auto"}[t] || "auto"; setTheme(nx); toast({auto: "Hell/Dunkel: automatisch", dark: "Dunkel an", light: "Hell an"}[nx]); }
+  else if (k === "push"){ if (pushOn) return appGuide(); await enablePush(); }
+  else if (k === "design") return designPage();
+  else if (k === "stars"){ setStars(!starsOn()); toast(starsOn() ? "Sterne an ✨" : "Sterne aus"); }
+  else if (k === "app") return appGuide();
+  const q = $("#more .p2-q"); if (q) q.outerHTML = quickTiles();
+};
+window.statusPage = () => { const p = listPage("Läuft alles?"); p.querySelector("[data-body]").innerHTML = `<div class="card"><pre class="status small" id="status"></pre></div>`; loadStatus(); };
 async function renderMoreInner(){
   const el = $("#more");
   // alles gleichzeitig laden statt nacheinander
@@ -5411,14 +5460,8 @@ async function renderMoreInner(){
   let acc = accR;
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
   let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
-  h += acc ? await accountHtml(acc) : "";
-  if (!isGuest) h += `<div class="group" style="margin-top:22px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
-  if (isGuest){ const P = me.premium || {}; myPremium = me.premium || myPremium; mySub = me.sub || null;
-    const dl = (d) => esc(dateDE(d,{day:"numeric",month:"long"}));
-    if (!P.active) h += `<div class="group promo-group" style="margin-top:22px">${(() => { const R = me.pro || {};
-        // Kompakte Banner statt großer Karten: erst Pro (falls es für das Modul eins gibt), dann Premium
-        const pro = !R.active && R.available ? `<button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button>` : "";
-        return pro + `<button class="cell ic promo-b prem-b" onclick="premiumSheet()"><span class="badge b-indigo spark">💎</span><div class="grow"><b>Premium</b><div class="small muted">${P.requested&&P.trial_used?"Angefragt – Zahlungsinfos folgen":P.trial_used?"Alles drin, kein Tageslimit":"Alles drin · 7 Tage gratis testen"}</div></div><span class="promo-price">${PREMIUM_PRICE}</span><span class="chev">›</span></button>`; })()}</div>`; }
+  if (acc){ window._accBody = await accountHtml(acc); h += meCard(acc); const kp = $("#konto-pg"); if (kp) kp.innerHTML = window._accBody; }
+  if (isGuest){ myPremium = me.premium || myPremium; mySub = me.sub || null; }
   if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {}; applyTier();
     if (!R.active && R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
   if (isGuest){ const R = me.pro || {}, P = me.premium || {}, S = me.sub || {};  // Aktuelles Abonnement (nur Pro/Premium)
@@ -5429,6 +5472,9 @@ async function renderMoreInner(){
       since: onPrem ? P.since : R.since, price: onPrem ? (famP || PREMIUM_PRICE) : PRO_PRICE, paidSub: !!S.number && !(onPrem ? P.free : R.free),
       next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
   }
+  h += isGuest ? aboCard(me) : "";
+  h += quickTiles();
+  if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
     const L = me.limit, pct = Math.min(100, Math.round(L.used / L.limit * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${L.used} von ${L.limit} Nachrichten heute</b><span class="small muted">noch ${L.left}</span></div>
@@ -5438,17 +5484,20 @@ async function renderMoreInner(){
     <button class="cell ic" onclick="appGuide()"><span class="badge b-blue">📲</span><div class="grow">App & Benachrichtigungen<div class="small muted">Installieren und Mitteilungen einrichten</div></div>${pushOn ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">offen</span>`}<span class="chev">›</span></button>
     ${(isGuest?[]:["beide","app","telegram"]).map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}
     ${pushOn ? `<div class="cell ic"><span class="badge b-blue">🔔</span><span class="grow">Push-Mitteilungen</span><span class="val">An <i data-g="✓"></i></span></div>` : `<button class="cell ic" onclick="enablePush()"><span class="badge b-blue">🔔</span><span class="grow" style="color:var(--accent)">Push-Mitteilungen einschalten</span></button>`}
-    <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button>
+    <button class="cell ic" onclick="testPush()"><span class="badge b-gray">✉️</span><span class="grow" style="color:var(--accent)">Test-Mitteilung senden</span></button></div>`;
+  h += `<div class="sec">Dein Assistent</div><div class="group">
+    <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button>
+    <button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button>
     ${premRows().groups[1][1]}</div>`;
-  if (isGuest) h += `<div class="sec">Feedback & Hilfe</div><div class="group">
+  h += `<div class="sec">Hilfe</div><div class="group">${isGuest ? `
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">${isPrem()?"Direkt zum Entwickler":"Nachricht ans Entwickler-Team"}<div class="small muted">${isPrem()?"Wünsche & individuelle Einrichtung · Antwort meist in 30 Min.":"Ideen, Fehler oder Fragen – mit Screenshot"}</div></div>${isPrem()?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">Vorrang</span>`:""}<span class="chev">›</span></button>
-    <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button></div>`;
+    <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button>` : ""}
+    <button class="cell ic" data-sb="Status Läuft alles Verbindungen prüfen" onclick="statusPage()"><span class="badge b-green">✓</span><div class="grow">Läuft alles?<div class="small muted">Verbindungen prüfen</div></div><span class="chev">›</span></button></div>`;
   if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
-    h += `<div class="sec">YPA & Unterstützer</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
+    h += `<div class="sec">Über YPA</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
       <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
   if (acc) h += `<div class="sec">Datenschutz & Rechtliches</div><div class="group"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${acc.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button>`;
   if (acc) h += `<button class="cell ic" data-sb="Rechtliches Impressum AGB Widerruf Widerrufsbelehrung Kündigen Verträge" onclick="legalPage()"><span class="badge b-gray">⚖️</span><div class="grow"><b>Rechtliches</b><div class="small muted">Impressum, AGB, Widerruf und Kündigen</div></div><span class="chev">›</span></button></div>`;
-  h += `<div class="sec">Status</div><div class="card"><div class="row between"><span class="muted small">Läuft alles?</span><button class="btn sec small" onclick="loadStatus()">Prüfen</button></div><pre class="status small" id="status"></pre></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
   el.innerHTML = h;

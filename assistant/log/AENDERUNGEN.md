@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.80** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
+- App-Version: **v1.81** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.81 Profil neu
+- Konto-Karte oben (eigene Konto-Seite mit Bild, Name, E-Mail, Passwort, Zahlungsmittel, Zahlen), Abo-Karte mit Erweitern/Upgrade
+- Vier Schnellschalter: Hell/Dunkel, Mitteilungen, App-Design, Sterne bzw. Installieren – mit Symbolen und Status
+- Reihenfolge: Mitteilungen, Dein Assistent, Hilfe (mit Läuft alles?), Über YPA, Datenschutz & Rechtliches
 
 ### 18.12.2026 – v1.80 Heute anpassen
 - Knopf Anpassen ganz unten: Balken wackeln, nach links wischen = ausblenden, gedrückt halten und ziehen = verschieben (folgt dem Finger)
