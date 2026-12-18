@@ -352,8 +352,9 @@ an den Server, damit er das Wetter und den Ortsnamen abruft. Der Standort wird n
 Wetter unter „Orte“ (Lupe) jederzeit ausschalten. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
 <p>Die Finanz-Übersicht (Premium) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
 zu einer Bank. Schickst du ein Foto eines Belegs oder einen Screenshot einer Überweisung, wird das Bild wie jede
-Chat-Nachricht von der KI (Google Gemini) ausgelesen. Preislinks bei Wunschlisten öffnen Preisportale (z. B. Idealo,
-Geizhals) in deinem Browser; dorthin geht nur dein Suchbegriff, und erst wenn du darauf tippst.</p>
+Chat-Nachricht von der KI (Google Gemini) ausgelesen. Artikelpreise aus deinen Belegen merkt sich die App
+in deinem Tresor, um Preise zu schätzen. Tippst du bei einer Wunschliste auf „Assistent fragen“, sucht die KI im
+Hintergrund im Internet nach Preisen; dafür werden nur die Namen der Wünsche verwendet.</p>
 
 <h2>9. Bezahlung (Premium)</h2>
 <p>Zahlungen wickelt PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, ab – als eigener Verantwortlicher.

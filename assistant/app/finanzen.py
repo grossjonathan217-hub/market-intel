@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from datetime import date
+from datetime import date, datetime, timedelta
 
 KEY = "fin"
 MAX_TX = 300
@@ -228,6 +228,161 @@ def view(svc, premium: bool = False) -> dict:
             "zuletzt": [t for t in reversed(d["tx"])][:25], "premium": premium}
 
 
+# --- Preise aus Belegen lernen (Einkaufsliste) ----------------------------------------------------------------
+PREISE_KEY = "fin_preise"
+# grobe Startwerte (Cent) für typische Haushaltsprodukte, bis Belege echte Preise liefern
+BASIS = {"milch": 115, "butter": 245, "brot": 250, "eier": 280, "käse": 220, "nudeln": 125, "reis": 190, "mehl": 100,
+         "zucker": 120, "kaffee": 520, "tee": 220, "joghurt": 60, "banane": 25, "bananen": 160, "äpfel": 270,
+         "kartoffeln": 250, "zwiebeln": 150, "tomaten": 250, "gurke": 100, "nutella": 300, "müsli": 280, "wasser": 60,
+         "saft": 150, "cola": 130, "toilettenpapier": 380, "spülmittel": 130, "shampoo": 200, "zahnpasta": 150,
+         "duschgel": 150, "waschmittel": 500, "hähnchen": 500, "hackfleisch": 450, "schokolade": 100, "chips": 180}
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[^a-zäöüß ]", "", str(name or "").lower()).strip()
+
+
+def _match(preise: dict, n: str) -> dict | None:
+    if n in preise:
+        return preise[n]
+    for k, v in preise.items():
+        if k and n and (k in n or n in k):
+            return v
+    return None
+
+
+def lerne(svc, markt: str, positionen, datum: str | None = None) -> int:
+    """Artikelpreise eines Belegs merken – daraus werden Schätzungen und Angebote."""
+    preise = svc.store.get(PREISE_KEY) or {}
+    tag = (datum or _today(svc).isoformat())[:10]
+    n_ok = 0
+    for p in (positionen or [])[:80]:
+        try:
+            name, c = norm(p.get("name")), abs(cents(p.get("preis")))
+        except (AttributeError, ValueError):
+            continue
+        if not name or not c or c > 100_000:
+            continue
+        e = preise.setdefault(name, {"name": str(p.get("name"))[:40], "n": 0, "sum": 0})
+        prior = e["sum"] / e["n"] if e["n"] else None
+        e["n"] += 1
+        e["sum"] += c
+        e.update(last=c, markt=_name(markt), datum=tag)
+        e["angebot"] = bool(prior and c <= prior * 0.85 and e["n"] >= 2)
+        n_ok += 1
+    if len(preise) > 400:  # Älteste raus
+        for k in sorted(preise, key=lambda k: preise[k].get("datum", ""))[:len(preise) - 400]:
+            del preise[k]
+    svc.store.set(PREISE_KEY, preise)
+    return n_ok
+
+
+def schaetze(svc, text: str) -> dict | None:
+    """Geschätzter Preis für einen Artikel: {cents, quelle, markt, angebot, normal}."""
+    n = norm(text)
+    if not n:
+        return None
+    e = _match(svc.store.get(PREISE_KEY) or {}, n)
+    if e:
+        avg = round(e["sum"] / e["n"])
+        recent = bool(e.get("angebot")) and (e.get("datum") or "") >= (_today(svc) - timedelta(days=14)).isoformat()
+        return {"cents": e["last"] if recent else avg, "quelle": "belege", "n": e["n"], "markt": e.get("markt"),
+                "angebot": bool(recent), "normal": avg}
+    for k, v in BASIS.items():
+        if k in n.split() or k == n:
+            return {"cents": v, "quelle": "grob"}
+    return None
+
+
+def liste_schaetzen(svc, items: list[dict]) -> tuple[int, list[dict]]:
+    """Schätzungen an Einträge hängen; Summe + Angebote zurück."""
+    summe, angebote = 0, []
+    for it in items:
+        if it.get("done"):
+            continue
+        est = schaetze(svc, it["text"])
+        it["est"] = est
+        if est:
+            summe += est["cents"]
+            if est.get("angebot"):
+                angebote.append({"text": it["text"], "markt": est["markt"], "cents": est["cents"], "normal": est["normal"]})
+    return summe, angebote
+
+
+# --- Wünsche: Assistent schätzt Preise im Hintergrund ---------------------------------------------------------------
+WISH_KEY, RUN_KEY = "wish_est", "wish_run"
+
+
+def wish_state(svc) -> tuple[dict, dict]:
+    return svc.store.get(WISH_KEY) or {}, svc.store.get(RUN_KEY) or {}
+
+
+def wish_running(svc, lid: int) -> bool:
+    t = (svc.store.get(RUN_KEY) or {}).get(str(lid))
+    if not t:
+        return False
+    try:
+        return (svc.now() - datetime.fromisoformat(t)).total_seconds() < 600
+    except ValueError:
+        return False
+
+
+def wish_prompt(names: list[str]) -> str:
+    return ("Recherchiere im Internet (web_search) aktuelle Preise für diese Wünsche in Deutschland. Antworte NUR mit "
+            "einem JSON-Array, ohne weiteren Text: [{\"name\": \"…\", \"preis\": 29.9, \"wo\": \"Shop, wo es "
+            "gerade am günstigsten ist\", \"hinweis\": \"z. B. gerade im Angebot, sonst ca. …\"}]. preis = "
+            "günstigster aktueller Preis in Euro (Zahl), bei Unsicherheit eine Schätzung. Wünsche: " + "; ".join(names))
+
+
+def wish_parse(text: str) -> list[dict]:
+    import json
+    m = re.search(r"\[.*\]", text or "", re.S)
+    if not m:
+        return []
+    try:
+        arr = json.loads(m.group(0))
+    except ValueError:
+        return []
+    return [a for a in arr if isinstance(a, dict)]
+
+
+async def wish_run(svc, root, lid: int, me: str) -> None:
+    import logging
+
+    from . import lists as L
+    from . import load
+    log = logging.getLogger(__name__)
+    run = svc.store.get(RUN_KEY) or {}
+    run[str(lid)] = svc.now().isoformat()
+    svc.store.set(RUN_KEY, run)
+    try:
+        d = L.detail(root, lid, me)
+        todo = [i for i in d["items"] if not i["done"]][:15]
+        if todo:
+            async with load.guest_slot(svc):
+                reply = await svc.llm.chat([], wish_prompt([i["text"] for i in todo]), svc.now())
+            est = svc.store.get(WISH_KEY) or {}
+            byname = {norm(a.get("name")): a for a in wish_parse(reply)}
+            for i in todo:
+                a = byname.get(norm(i["text"])) or next((v for k, v in byname.items() if k and (k in norm(i["text"]) or norm(i["text"]) in k)), None)
+                if not a:
+                    continue
+                try:
+                    c = abs(cents(a.get("preis")))
+                except ValueError:
+                    continue
+                if c:
+                    est[str(i["id"])] = {"cents": c, "wo": str(a.get("wo") or "")[:60], "hinweis": str(a.get("hinweis") or "")[:120],
+                                         "datum": _today(svc).isoformat()}
+            svc.store.set(WISH_KEY, est)
+    except Exception:  # noqa: BLE001
+        log.exception("Wunsch-Preise fehlgeschlagen")
+    finally:
+        run = svc.store.get(RUN_KEY) or {}
+        run.pop(str(lid), None)
+        svc.store.set(RUN_KEY, run)
+
+
 def block(svc) -> str:
     """Hinweis für den Chat „Finanzen“."""
     d = load(svc)
@@ -236,5 +391,6 @@ def block(svc) -> str:
             "einen Screenshot einer Banküberweisung, lies Betrag, Datum und Zweck genau ab und rufe fin_buchen auf. "
             "Beleg/Kassenzettel: art=einkauf (Lebensmittel/Drogerie) sonst art=beleg. Überweisung AUF ein Sparkonto des "
             f"Nutzers (seine Sparkonten: {namen}): art=sparen und konto=Name; ist das Konto unklar, frag nach. "
-            "Eingegangenes Geld: art=einnahme. Bestätige danach kurz, was gebucht wurde. Ist ein Betrag nicht sicher "
+            "Hat der Beleg einzelne Artikel, gib sie als positionen (name, preis) und den Markt mit – daraus lernt YPA "
+            "Preise für die Einkaufsliste. Eingegangenes Geld: art=einnahme. Bestätige danach kurz, was gebucht wurde. Ist ein Betrag nicht sicher "
             "lesbar, frag nach statt zu raten. Gebuchtes kann der Nutzer in der App unter Finanzen → Beleg wieder löschen.")

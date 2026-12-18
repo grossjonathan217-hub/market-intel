@@ -58,3 +58,21 @@ def test_wunsch_lists(svc):
     assert L.detail(svc, g["id"], "")["gekauft"] == 1200
     ov = {x["name"]: x for x in L.overview(svc, "")}
     assert ov["Weihnachten"]["summe"] == 2990
+
+
+def test_preise_lernen_und_angebot(svc):
+    F.lerne(svc, "Lidl", [{"name": "Milch", "preis": "1,15"}, {"name": "Butter", "preis": 2.5}])
+    assert F.schaetze(svc, "Milch")["cents"] == 115
+    F.lerne(svc, "Aldi", [{"name": "Milch", "preis": "0,85"}])
+    e = F.schaetze(svc, "milch")
+    assert e["angebot"] and e["markt"] == "Aldi" and e["cents"] == 85 and e["normal"] == 100
+    assert F.schaetze(svc, "Nudeln")["quelle"] == "grob"
+    assert F.schaetze(svc, "Raumschiff") is None
+    items = [{"text": "Milch", "done": 0}, {"text": "Butter", "done": 0}, {"text": "Xyz", "done": 0}]
+    summe, ang = F.liste_schaetzen(svc, items)
+    assert summe == 85 + 250 and len(ang) == 1
+
+
+def test_wish_parse():
+    r = F.wish_parse('Hier: [{"name":"Luftmatratze","preis":24.9,"wo":"Amazon"}] fertig')
+    assert r[0]["preis"] == 24.9 and F.wish_parse("kein json") == []

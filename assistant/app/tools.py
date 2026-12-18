@@ -94,7 +94,10 @@ DECLARATIONS = [
      "parameters": _obj({"art": {**S, "enum": ["einkauf", "beleg", "sonstiges", "sparen", "einnahme"]},
                          "betrag": {**N, "description": "Betrag in Euro, positiv"}, "text": {**S, "description": "Geschäft/Zweck"},
                          "konto": {**S, "description": "Nur bei sparen: Name des Sparkontos"},
-                         "datum": {**S, "description": "YYYY-MM-DD laut Beleg, optional"}}, ["art", "betrag"])},
+                         "datum": {**S, "description": "YYYY-MM-DD laut Beleg, optional"},
+                         "markt": {**S, "description": "Geschäft laut Beleg, z. B. Lidl"},
+                         "positionen": {"type": "array", "description": "Einzelne Artikel des Belegs (für Preis-Lernen)",
+                                        "items": _obj({"name": S, "preis": N}, ["name", "preis"])}}, ["art", "betrag"])},
     {"name": "calendar_import",
      "description": "Die gesammelten Screenshot-Termine jetzt in den Kalender eintragen (nach Zustimmung) – "
                     "oder mit discard=true verwerfen.",
@@ -824,13 +827,15 @@ class ToolRunner:
         return res
 
     async def t_fin_buchen(self, art: str, betrag: float, text: str = "", konto: str | None = None,
-                           datum: str | None = None) -> dict:
+                           datum: str | None = None, markt: str | None = None,
+                           positionen: list[dict] | None = None) -> dict:
         from . import finanzen
         try:
-            tx = finanzen.buchen(self.svc, art, betrag, text, konto, datum, auto=True, quelle="chat")
+            tx = finanzen.buchen(self.svc, art, betrag, text or markt or "", konto, datum, auto=True, quelle="chat")
+            gelernt = finanzen.lerne(self.svc, markt or text or "", positionen, datum) if positionen else 0
         except (ValueError, LookupError) as e:
             raise AskUser(str(e).strip("'\"")) from None
-        return {"ok": True, "gebucht": tx, "kontostand_euro": finanzen.load(self.svc)["konto"] / 100}
+        return {"ok": True, "gebucht": tx, "preise_gelernt": gelernt, "kontostand_euro": finanzen.load(self.svc)["konto"] / 100}
 
     async def t_calendar_import(self, skip: list[int] | None = None, discard: bool = False) -> dict:
         from .integrations.local_calendar import IMPORT_KEY, LocalCalendar, detect_series, to_start

@@ -2791,7 +2791,35 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except LookupError as e:
             lists_err(e)
         d["favs"] = L.favs(svc) if d["kind"] == "einkauf" else []
+        from . import finanzen as F
+        if d["kind"] == "einkauf":
+            d["est_summe"], d["angebote"] = F.liste_schaetzen(svc, d["items"])
+        elif d["kind"] in ("wunsch", "geschenk"):
+            est, _run = F.wish_state(svc)
+            tot = 0
+            for it in d["items"]:
+                e = est.get(str(it["id"]))
+                it["est"] = e
+                if not it["done"]:
+                    tot += it.get("price") or (e or {}).get("cents") or 0
+            d["est_summe"], d["est_laeuft"] = tot, F.wish_running(svc, lid)
         return d
+
+    @app.post("/app/api/lists/{lid}/ask")
+    async def lists_ask(lid: int, request: Request):
+        """Assistent schätzt im Hintergrund die Preise der Wünsche (Internet-Recherche)."""
+        svc, me, L = lists_me(request)
+        premium_only(svc)
+        from . import finanzen as F
+        try:
+            d = L.detail(root, lid, me)
+        except LookupError as e:
+            lists_err(e)
+        if d["kind"] not in ("wunsch", "geschenk"):
+            raise HTTPException(400, "Das geht nur bei Wunsch- und Geschenklisten.")
+        if not F.wish_running(svc, lid):
+            asyncio.create_task(F.wish_run(svc, root, lid, me))
+        return {"ok": True}
 
     @app.post("/app/api/lists/{lid}/items")
     async def lists_items(lid: int, request: Request):

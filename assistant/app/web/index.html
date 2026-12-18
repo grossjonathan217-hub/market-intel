@@ -3880,17 +3880,10 @@ window.newWish = () => {
       const r = await post("/app/api/lists", {create: {name: f.name.value || LKIND[kind][1], kind, for_name: f.fuer.value, budget: f.budget.value}});
       toast("Liste erstellt ✓"); renderTodos(); setTimeout(() => openList(r.list.id), 50); }, "Liste anlegen");
 };
+window.wishAsk = async () => { const bg = openListPage; if (!bg) return;
+  try { await post(`/app/api/lists/${bg.dataset.list}/ask`, {}); toast("Der Assistent sucht im Hintergrund …"); reloadList(bg); } catch(e){ toast(e.message); } };
 window.wishKind = (b) => { const bg = b.closest(".sheet-bg"); bg.querySelectorAll("[data-kind]").forEach(x => x.classList.toggle("on", x === b));
   bg.querySelector("[data-gift]").classList.toggle("hidden", b.dataset.kind !== "geschenk"); };
-/* „Günstigste Angebote“: öffnet Preisportale mit dem Suchbegriff – es werden keine Preise abgerufen */
-window.offersSheet = (text) => { const q = encodeURIComponent(text || "");
-  const L = [["Idealo", "Preisvergleich", "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q=" + q],
-             ["Geizhals", "Preisvergleich", "https://geizhals.de/?fs=" + q],
-             ["Google Shopping", "viele Shops auf einmal", "https://www.google.com/search?tbm=shop&q=" + q]];
-  sheet("Günstigste Angebote", `<div class="card" style="text-align:center"><div class="small muted">Du suchst</div><b style="font-size:18px">${esc(text)}</b></div>
-    <div class="sec">Preise vergleichen bei</div><div class="group">${L.map(([n, t, u]) => `<a class="cell ic" href="${u}" target="_blank" rel="noopener"><span class="badge b-blue">🔎</span><div class="grow">${n}<div class="small muted">${t}</div></div><span class="chev">›</span></a>`).join("")}</div>
-    <p class="foot">Die Preise siehst du direkt beim jeweiligen Portal – YPA ruft sie nicht selbst ab. Beim Antippen wird nur dein Suchbegriff an das Portal geschickt.</p>`, () => {}, "Fertig");
-};
 window.joinList = (code) => {
   sheet("Liste beitreten", `<div class="group"><div class="cell"><input class="field2" name="code" maxlength="8" autocapitalize="characters" placeholder="Code, z. B. K7M-4QX" value="${esc(code||"")}"></div></div>
     <p class="foot">Den Code bekommst du von der Person, die die Liste erstellt hat.</p>`,
@@ -3932,9 +3925,13 @@ function listItemRow(d, it){
   const sub = [];
   if (it.dish) sub.push("für " + esc(it.dish));
   if (it.due) sub.push("bis " + esc(dueLabel(it.due)));
+  if (it.est && !it.done){
+    if (WISH(d.kind)){ if (it.est.wo) sub.push("am günstigsten: " + esc(it.est.wo)); if (it.est.hinweis) sub.push(esc(it.est.hinweis)); }
+    else if (it.est.angebot) sub.push("🏷️ Angebot" + (it.est.markt ? " bei " + esc(it.est.markt) : "") + " (sonst ca. " + eurS(it.est.normal) + ")");
+    else if (it.est.quelle === "belege" && it.est.markt) sub.push("zuletzt bei " + esc(it.est.markt)); }
   if (it.von && d.kind !== "einkauf" && d.members.length > 1 && !it.done) sub.push(esc(it.von));
   const tag = it.zustaendig ? `<span class="tag ${it.mir?"me":""}">${it.mir ? "für dich" : esc(it.zustaendig)}</span>` : "";
-  return swipe(`<div class="cell lrow"><button class="check ${it.done?"on":""}" onclick="listToggle(this,${it.id},${it.done?0:1})" aria-label="erledigt"></button><div class="grow" onclick="listItem(${it.id})"><div class="tt ${it.done?"done-t":""}">${esc(it.text)}${tag}</div>${sub.length ? `<div class="small muted">${sub.join(" · ")}</div>` : ""}</div>${WISH(d.kind) ? `${it.price ? `<span class="val small">${eurS(it.price)}</span>` : ""}${it.done ? "" : `<button type="button" class="wcart" aria-label="Günstigste Angebote" onclick='offersSheet(${JSON.stringify(it.text).replace(/'/g, "&#39;")})'>${CART_FULL}</button>`}` : ""}</div>`, `listSwipeDel(${it.id},this)`);
+  return swipe(`<div class="cell lrow"><button class="check ${it.done?"on":""}" onclick="listToggle(this,${it.id},${it.done?0:1})" aria-label="erledigt"></button><div class="grow" onclick="listItem(${it.id})"><div class="tt ${it.done?"done-t":""}">${esc(it.text)}${tag}</div>${sub.length ? `<div class="small muted">${sub.join(" · ")}</div>` : ""}</div>${it.price ? `<span class="val small">${eurS(it.price)}</span>` : it.est ? `<span class="val small">${d.kind === "einkauf" ? "" : "ca. "}${eurS(it.est.cents)}</span>` : ""}</div>`, `listSwipeDel(${it.id},this)`);
 }
 function drawList(bg, d){
   bg.querySelector(".bar h1").textContent = d.name;
@@ -3942,17 +3939,20 @@ function drawList(bg, d){
   const others = d.members.filter(m => !m.me);
   let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span><button onclick="listPeople()">Teilen & Personen ›</button></div>`;
   if (WISH(d.kind)){
-    const left = d.budget != null ? d.budget - d.summe - d.gekauft : null;
-    h += `<div class="card wsum"><div class="small muted">${d.kind === "geschenk" ? `Geschenke${d.for_name ? " für " + esc(d.for_name) : ""} zusammen` : "Wünsche zusammen ab"}</div><div class="wbig">${eur(d.summe + d.gekauft)}</div>
-      ${d.budget != null ? `<div class="small ${left < 0 ? "tb-warn" : "muted"}">Budget ${eur(d.budget)} · ${left < 0 ? "zu viel: " + eur(-left) : "noch " + eur(left)}</div><div class="lbar"><i style="width:${Math.min(100, Math.round((d.summe + d.gekauft) / d.budget * 100))}%"></i></div>` : ""}</div>`;
+    const tot = d.est_summe || 0, left = d.budget != null ? d.budget - tot - d.gekauft : null;
+    h += `<div class="card wsum"><div class="small muted">${d.kind === "geschenk" ? `Geschenke${d.for_name ? " für " + esc(d.for_name) : ""} zusammen ca.` : "Wünsche zusammen ca."}</div><div class="wbig">${eur(tot + d.gekauft)}</div>
+      ${d.budget != null ? `<div class="small ${left < 0 ? "tb-warn" : "muted"}">Budget ${eur(d.budget)} · ${left < 0 ? "zu viel: " + eur(-left) : "noch " + eur(left)}</div><div class="lbar"><i style="width:${Math.min(100, Math.round((tot + d.gekauft) / d.budget * 100))}%"></i></div>` : ""}
+      ${d.est_laeuft ? `<div class="small muted" style="margin-top:8px">⏳ Der Assistent sucht gerade Preise … das dauert kurz. Du kannst die Seite verlassen, er arbeitet im Hintergrund weiter.</div>`
+        : `<button type="button" class="btn full" style="margin-top:10px" onclick="wishAsk()">Assistent fragen</button><div class="small muted" style="margin-top:6px">Er schätzt die Preise und sagt, wo es gerade günstig ist.</div>`}</div>`;
   }
   if (d.kind === "einkauf"){
-    h += `<div class="card wsum"><b>Am besten einkaufen</b><div class="small muted">YPA kennt keine Marktpreise – so findest du die besten Angebote:</div>
-      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><a class="chip" href="https://maps.apple.com/?q=Supermarkt" target="_blank" rel="noopener">📍 Märkte in der Nähe</a><a class="chip" href="https://www.google.com/search?q=Supermarkt+Angebote+diese+Woche" target="_blank" rel="noopener">🏷️ Angebote der Woche</a></div></div>`;
+    h += `<div class="card wsum"><b>Geschätzt ca. ${eur(d.est_summe || 0)}</b><div class="small muted">Aus deinen gescannten Belegen – je mehr Belege, desto genauer. Artikel ohne Schätzung fehlen in der Summe.</div>
+      ${(d.angebote || []).length ? `<div class="sec" style="margin:10px 0 4px">Gerade günstig</div>${d.angebote.map(a => `<div class="small">🏷️ ${esc(a.text)}: ${eurS(a.cents)}${a.markt ? " bei " + esc(a.markt) : ""} <span class="muted">(sonst ca. ${eurS(a.normal)})</span></div>`).join("")}` : ""}
+      <div class="row" style="gap:8px;margin-top:8px"><a class="chip" href="https://maps.apple.com/?q=Supermarkt" target="_blank" rel="noopener">📍 Märkte in der Nähe</a></div></div>`;
     h += `<div class="sec">Lieblingsgerichte</div><div class="lchips">${(d.favs||[]).map(f => `<button class="chip" onclick='dishPage(${JSON.stringify(f)})'>${esc(f)}</button>`).join("")}<button class="chip add" onclick="addDish()">＋ Gericht</button></div>`;
   }
   h += `<div class="sec">${d.kind === "einkauf" ? "Noch kaufen" : "Offen"} · ${open.length}</div><div class="group">
-    <form class="cell ladd" onsubmit="listAdd(event)"><span class="check" style="border-style:dashed"></span><input name="t" placeholder="${d.kind === "einkauf" ? "Artikel hinzufügen" : WISH(d.kind) ? "Neuer Wunsch" : "Neuer Eintrag"}" autocomplete="off" enterkeyhint="done">${WISH(d.kind) ? `<input name="p" class="lprice" inputmode="decimal" placeholder="€" autocomplete="off">` : ""}<button type="submit">＋</button></form>
+    <form class="cell ladd" onsubmit="listAdd(event)"><span class="check" style="border-style:dashed"></span><input name="t" placeholder="${d.kind === "einkauf" ? "Artikel hinzufügen" : WISH(d.kind) ? "Neuer Wunsch" : "Neuer Eintrag"}" autocomplete="off" enterkeyhint="done">${WISH(d.kind) ? `<input name="p" class="lprice" inputmode="decimal" placeholder="€ (ca.)" autocomplete="off">` : ""}<button type="submit">＋</button></form>
     ${open.map(it => listItemRow(d, it)).join("") || `<div class="cell muted">Alles erledigt 🎉</div>`}</div>`;
   if (d.kind === "einkauf") h += `<p class="foot">Mehrere Sachen auf einmal: mit Komma trennen. Abhaken gilt für alle.</p>`;
   if (done.length) h += `<div class="sec">Erledigt · ${done.length}</div><div class="group">${done.slice(0, 30).map(it => listItemRow(d, it)).join("")}</div>
