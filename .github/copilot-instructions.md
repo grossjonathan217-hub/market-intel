@@ -10,11 +10,11 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Tests: 335 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 18.12.2026 – Zusammenarbeit mit Kollegen
   - 18.12.2026 – Copilot-Anleitung: gemeinsam mit Claude arbeiten
   - 18.12.2026 – v1.91 Wetter: Orte suchen, wischen, Standort
   - 18.12.2026 – v1.90 Heute steht an, Wetter-Himmel, direkt hinzufügen, neue Symbole
   - 18.12.2026 – v1.89 Sternenhimmel: ein großes festes Bild
-  - 18.12.2026 – v1.88 Kalender ohne Apple: Termine per Screenshot übertragen
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -94,3 +94,12 @@ ssh -i ssh.key ubuntu@<SERVER> "cd ~/market-intel/assistant && sudo docker compo
   `stand.yml` bei jedem Push, ob er stimmt, und korrigiert ihn sonst selbst.
 - Wenn du an einer großen Sache arbeitest, kurz in `assistant/OFFEN.md` unter „In Arbeit“ eintragen, damit der andere Helfer
   nicht dieselbe Stelle ändert; danach wieder austragen.
+
+## 10. Zwei Personen, zwei Konten
+- Am Projekt arbeiten der **Besitzer** und ein **Kollege**, jeder mit eigenem Claude- bzw. Copilot-Konto (manchmal am selben Gerät).
+  Beide haben Schreibrechte im Repo. Sie sind gleichberechtigt beim Bauen von Funktionen und Fehlerbehebungen.
+- Nur der **Besitzer** entscheidet über: Server aktualisieren, Zugangsdaten und Schlüssel, Zahlungen und Abos, E-Mails senden,
+  Rechtstexte und Löschen von Konten oder Daten. Der Kollege bekommt dafür nie Zugangsdaten; Helfer fragen im Zweifel nach.
+- **Neue Sitzung = immer zuerst** `git pull`, dann diese Datei, `CLAUDE.md`, `assistant/log/AENDERUNGEN.md` lesen.
+  Chat-Verläufe wandern nicht zwischen Konten; alles Wichtige steht im Repo (Protokoll, `OFFEN.md`, dieser Stand).
+- Die Startnachricht für neue Sitzungen steht in `assistant/docs/KOLLEGE-START.md`.

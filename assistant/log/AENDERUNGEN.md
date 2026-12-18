@@ -12,6 +12,10 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 18.12.2026 – Zusammenarbeit mit Kollegen
+- Startnachricht für neue Sitzungen auf dem zweiten Konto (docs/KOLLEGE-START.md)
+- Gemeinsame Anleitung: Regeln für zwei Personen, Besitzer entscheidet über Server, Zugangsdaten, Zahlungen
+
 ### 18.12.2026 – Copilot-Anleitung: gemeinsam mit Claude arbeiten
 - Gemeinsame Regeln in .github/copilot-instructions.md
 - Stand (Version, Tests, letzte Änderungen) wird automatisch eingetragen (fertig.py + Aktion stand.yml)
