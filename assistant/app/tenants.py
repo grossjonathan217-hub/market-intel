@@ -9,7 +9,7 @@ Aufbau
   Tresore geht – Daten können also technisch nicht zwischen Nutzern „durchrutschen“.
 - Weitere Nutzer bekommen keinen Zugriff auf die Dienste des Besitzers (Telegram, Gmail, iCloud, Untis, Licht,
   Kurzbefehl-Links). Funktionen, die solche Dienste brauchen oder Code auf dem Server ausführen, sind für sie aus.
-- Eigene Funktionen kann jeder Nutzer selbst freischalten (Einrichtung in der App): Wecker, Bildschirmzeit, Siri
+- Eigene Funktionen kann jeder Nutzer selbst freischalten (Einrichtung in der App): Wecker, Bildschirmzeit
   (mit eigenem, geheimen Kurzbefehl-Link), Wetter, eigener Kalender, eigene E-Mails, eigener Stundenplan.
   Zugangsdaten dazu liegen verschlüsselt NUR im eigenen Tresor.
 - Konto löschen entfernt den ganzen Ordner (Recht auf Löschung), Export liefert alle eigenen Daten.
@@ -71,7 +71,6 @@ FEATURES: dict[str, dict] = {
     "wecker": {"name": "Wecker", "tools": {"set_alarm", "alarm_off", "list_alarms", "set_alarm_preferences",
                                            "plan_wakeup"}},
     "screen": {"name": "Bildschirmzeit", "tools": {"set_screen_limit", "remove_screen_limit", "get_screen_time"}},
-    "siri": {"name": "Siri", "tools": set()},
     "wetter": {"name": "Wohnort (Wetter & Bahn)", "tools": {"get_weather"}},
     "kalender": {"name": "Kalender", "tools": {"get_calendar_events", "delete_calendar_event", "update_calendar_event",
                                                "add_calendar_event", "find_free_time", "calendar_screenshot",
@@ -316,14 +315,14 @@ ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen 
 # Nur mit Premium (Admin hat sie immer): Abo- und Fristen-Wächter, Tagesplan, Rückwärts planen
 PREMIUM_TOOLS = {"add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards", "fin_buchen"}
 SECRET_FIELDS = {"password"}
-SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "siri": "siri", "fokus": "fokus"}  # Kurzbefehl-Schlüssel -> Funktion
+SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "fokus": "fokus"}  # Kurzbefehl-Schlüssel -> Funktion
 
 
 def features(svc: Services) -> dict:
     return svc.store.get("features") or {}
 
 
-DEFAULT_ON = {"wecker", "screen", "siri"}  # brauchen keine Zugangsdaten → von Anfang an bereit (abschaltbar)
+DEFAULT_ON = {"wecker", "screen"}  # brauchen keine Zugangsdaten → von Anfang an bereit (abschaltbar)
 
 
 def enabled(svc: Services) -> set[str]:

@@ -76,7 +76,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 
 | Funktion | Was man braucht | Wie |
 |---|---|---|
-| Wecker, Bildschirmzeit, Siri | iPhone-Kurzbefehl | Eigener, geheimer Link. Im Konto des Besitzers liegt nur sein Hash (`app_tokens`). Der Link funktioniert nur für diese drei Funktionen und nur, solange sie freigeschaltet sind. |
+| Wecker, Bildschirmzeit | iPhone-Kurzbefehl | Eigener, geheimer Link. Im Konto des Besitzers liegt nur sein Hash (`app_tokens`). Der Link funktioniert nur für diese zwei Funktionen und nur, solange sie freigeschaltet sind. |
 | Wohnort (Wetter & Bahn) | Ort, optional Haltestelle | Wird über die Wetter-Geocodierung geprüft. |
 | Kalender (iCloud) | Apple-ID und App-spezifisches Passwort | Die Verbindung wird vor dem Speichern getestet. |
 | E-Mails (Gmail) | Gmail-Adresse und App-Passwort | Die Verbindung wird vor dem Speichern getestet. |
@@ -145,7 +145,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
 
 ## Automatische Einrichtung
 
-- Wecker, Bildschirmzeit und Siri sind von Anfang an an. Der eigene Link
+- Wecker und Bildschirmzeit sind von Anfang an an. Der eigene Link
   existiert sofort.
 - **Kurzbefehl-Vorlagen:** Der Admin hinterlegt iCloud-Links. Nutzer tippen auf
   „Kurzbefehl hinzufügen“, der eigene Link ist dann schon kopiert und wird bei der
@@ -228,7 +228,7 @@ Funktion gibt es eine Anleitung und einen Knopf zum Freischalten.
   Werbekarte für Premium.
 - **Premium ohne Zahlung ist gesperrt:** Wer bei der Auswahl Premium genommen
   hat und nach dem Test (oder ohne Test) nicht bezahlt hat, sieht nur noch
-  „Warte auf Zahlungsbestätigung zum Freischalten“. Chat, Kurzbefehle/Siri und
+  „Warte auf Zahlungsbestätigung zum Freischalten“. Chat, Kurzbefehle und
   alle Einstellungen sind gesperrt (Server antwortet 402); erlaubt bleiben nur
   Status, Abmelden, Zahlungsinfos anfordern, Daten herunterladen und Konto
   löschen. Nach der Freischaltung durch den Admin geht es automatisch weiter.

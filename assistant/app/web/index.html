@@ -4213,12 +4213,6 @@ const GUIDES = [
    "Automation an, Benachrichtigen aus.",
    "Aktion <b>„Inhalte von URL abrufen“</b> mit deinem Link (unten)."],
   extra: () => `<div class="tip">Alle Lichter gehen aus, wenn du gehst.</div>`},
- {key:"siri", title:"🗣️ Siri „Assistent“", steps:[
-   "Kurzbefehle → <b>+</b> → Name genau <b>Assistent</b>.",
-   "Aktion <b>„Text diktieren“</b>.",
-   "Aktion <b>„Inhalte von URL abrufen“</b> mit deinem Link (unten) → Pfeil <b>(&gt;)</b> aufklappen → Methode <b>POST</b> → Anforderungstext <b>JSON</b> → <b>Neues Feld → Text</b>: Schlüssel <code>text</code>, Wert = Variable <b>Diktierter Text</b>.",
-   "Aktion <b>„Ergebnis anzeigen“</b> mit <b>Inhalt der URL</b>.",
-   "Testen: „Hey Siri, Assistent“ → „Was hab ich morgen?“"]},
  {key:"ha", title:"📝 HA-Notiz", steps:[
    "Kurzbefehle → <b>+</b> → Name <b>HA-Sync</b>.",
    "Aktion <b>„Notizen suchen“</b> → Filter <b>Name ist</b> <code>HA</code> → Beschränken an, <b>1</b>.",
@@ -4241,7 +4235,6 @@ const PRIV = `<div class="tip"><i data-g="🔒"></i> Deine Zugangsdaten werden g
 const FEAT = [
  {key:"wecker", title:"⏰ Wecker", short:true, about:"Dein Assistent stellt deinen iPhone-Wecker, z. B. „Weck mich morgen um 6:30“. Dazu legst du einmal einen Kurzbefehl an."},
  {key:"screen", title:"📱 Bildschirmzeit", short:true, about:"Dein Assistent merkt, wenn du zu lange auf TikTok & Co. bist, und erinnert dich an deine To-dos. Limits stellst du im Chat ein."},
- {key:"siri", title:"🗣️ Siri „Assistent“", short:true, about:"Frag deinen Assistenten per Siri: „Hey Siri, Assistent“."},
  {key:"wetter", title:"🌤️ Wohnort (Wetter & Bahn)", about:"Für Wetter-Infos und Bahnverbindungen ab deiner Haltestelle.",
   fields:[["city","Wohnort (z. B. Köln)","text"],["stop","Haltestelle in der Nähe (optional)","text"]]},
  {key:"kalender", title:"📅 Kalender", about:"Deine Termine direkt in der App – ohne Verbindung zu Apple oder Google. Du schickst nur Screenshots, der Assistent trägt alles ein.", local:true, fields:[]},
@@ -4616,7 +4609,7 @@ const FEATURES = [
  ["📈","teal","Finanzen & News",["Aktienkurse und Kurs-Alarme","Nachrichten-Überblick","Währungen umrechnen"]],
  ["📧","indigo","E-Mails & Web",["Neue Mails zusammenfassen und vorlesen","Mails schreiben – gesendet wird erst nach deinem „senden“","Im Web recherchieren und Seiten beobachten"]],
  ["🎨","purple","Dateien & Kreatives",["PDFs, PowerPoints, Mindmaps und Diagramme erstellen","Bilder erzeugen","Fotos, PDFs und Dokumente lesen und erklären","Rechnen"]],
- ["🤖","gray","Automatisierung & Gedächtnis",["Tägliche Berichte zu festen Uhrzeiten","Merkt sich, was du ihm über dich erzählst","Längere Recherchen im Hintergrund","Siri: „Hey Siri, Assistent“"]],
+ ["🤖","gray","Automatisierung & Gedächtnis",["Tägliche Berichte zu festen Uhrzeiten","Merkt sich, was du ihm über dich erzählst","Längere Recherchen im Hintergrund"]],
 ];
 /* Alter: einmal Geburtsdatum (ältere Konten), unter 16 Zustimmung der Eltern */
 window.showPaused = () => { const bg = ageScreen(`<div style="margin-top:30px;font-size:64px">⏸️</div>
@@ -5265,7 +5258,7 @@ const GUEST_FEATURES = [
  ["🏫","orange","Lernen",["Lernpläne, Karteikarten und Vokabel-Abfrage","Probeklausuren","Noten eintragen und Durchschnitt ausrechnen"]],
  ["🧠","purple","Gedächtnis",["Merkt sich, was du ihm über dich erzählst","Lernt mit jedem Gespräch dazu","Alles bleibt in deinem privaten Konto"]],
  ["🎨","indigo","Kreatives",["Bilder erzeugen","PDFs, Präsentationen, Mindmaps und Diagramme erstellen"]],
- ["🔓","teal","Zum Freischalten (Einrichtung)",["Wecker und Bildschirmzeit über iPhone-Kurzbefehle","Siri „Assistent“","Wetter und Bahnverbindungen ab deinem Wohnort","Dein eigener Kalender, deine E-Mails und dein Stundenplan"]],
+ ["🔓","teal","Zum Freischalten (Einrichtung)",["Wecker und Bildschirmzeit über iPhone-Kurzbefehle","Wetter und Bahnverbindungen ab deinem Wohnort","Dein eigener Kalender, deine E-Mails und dein Stundenplan"]],
 ];
 function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
 const glassT = () => { const v = parseInt(localStorage.getItem("ypa-glass"), 10); return isNaN(v) ? 76 : Math.max(0, Math.min(95, v)); };
@@ -6016,12 +6009,12 @@ window.adminTemplates = () => { const t = window._adm.templates || {};
     <div class="card small"><b>So erstellst du eine Vorlage</b><ol style="margin:6px 0 0;padding-left:18px">
       <li>Baue den Kurzbefehl wie in deiner Einrichtung (z. B. <b>Wecker-Sync</b>), aber als <b>Kopie</b>. Schreib bei der URL nur <code>LINK</code>, <b>nicht</b> deinen eigenen Link!</li>
       <li>Kurzbefehl öffnen → unten <b>ⓘ</b> → <b>Importfragen</b> (ältere iOS: <b>Einrichtung</b>) → <b>Frage hinzufügen</b> → auf das URL-Feld mit <code>LINK</code> tippen → Frage: „Füge deinen Link aus der App ein“ → Fertig.</li>
-      <li>Kurzbefehl genau <b>Wecker-Sync</b> bzw. <b>Assistent</b> nennen (ohne „1“/„2“). Heißt dein Original schon so: Original kurz umbenennen und nach dem Teilen zurück.</li>
+      <li>Kurzbefehl genau <b>Wecker-Sync</b> nennen (ohne „1“/„2“). Heißt dein Original schon so: Original kurz umbenennen und nach dem Teilen zurück.</li>
       <li>Lange drücken → Teilen → <b>iCloud-Link kopieren</b> und hier einfügen. Danach kannst du die Kopie löschen.</li></ol></div>
-    <div class="group">${row("wecker",'<i data-g="⏰"></i> Wecker-Sync')}${row("siri",'<i data-g="🗣️"></i> Assistent (Siri)')}${row("fokus_an",'🌙 Fokus-An')}${row("fokus_aus",'☀️ Fokus-Aus')}</div>
+    <div class="group">${row("wecker",'<i data-g="⏰"></i> Wecker-Sync')}${row("fokus_an",'🌙 Fokus-An')}${row("fokus_aus",'☀️ Fokus-Aus')}</div>
     <p class="foot">Fokus-An / Fokus-Aus: wie in Einrichtung → „Nicht stören“ beschrieben (erst Fokus schalten, dann URL <code>LINK</code> abrufen, dann „Wenn“).</p>`,
     async (bg) => { const f = bg.querySelector("form");
-      await post("/app/api/admin/settings", {templates: {wecker: f.wecker.value, siri: f.siri.value, fokus_an: f.fokus_an.value, fokus_aus: f.fokus_aus.value}}); toast("Gespeichert ✓"); renderAdmin(); });
+      await post("/app/api/admin/settings", {templates: {wecker: f.wecker.value, fokus_an: f.fokus_an.value, fokus_aus: f.fokus_aus.value}}); toast("Gespeichert ✓"); renderAdmin(); });
 };
 window.broadcast = () => {
   sheet("Mitteilung an alle", `<div class="group"><div class="cell"><textarea class="field2" name="text" rows="5" maxlength="2000" placeholder="z. B. Heute Abend gibt's ein Update – die App ist kurz nicht erreichbar." style="resize:vertical"></textarea></div></div>

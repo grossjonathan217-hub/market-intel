@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.98** (`app/web/sw.js`). Tests: 0 grün (`python -m pytest -q`).
+- App-Version: **v1.99** (`app/web/sw.js`). Tests: 345 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.99 Siri entfernt
+- Siri-Funktion, Anleitung und Admin-Vorlage aus der App genommen
+- Siri-Endpunkt entfernt, Punkt in OFFEN.md
 
 ### 18.12.2026 – v1.98 Musik wieder entfernt
 - Musik-Balken, Mini-Player und Musik-Endpunkte wieder aus der App gelöscht (Verbindung zu Spotify/Apple Music nicht umgesetzt)

@@ -143,7 +143,6 @@ def setup_checks(svc: Services) -> list[dict]:
                               ("fokus", "iPhone: Fokus-An / Fokus-Aus (Nicht stören)", "README 10"),
                               ("zuhause", "iPhone: Zuhause angekommen", "README 10b"),
                               ("verlassen", "iPhone: Zuhause verlassen", "App → Einrichtung"),
-                              ("siri", "iPhone: Siri „Assistent“", "App → Einrichtung"),
                               ("ha", "iPhone: HA-Notiz-Sync", "App → Einrichtung"),
                               ("screen", "iPhone: Bildschirmzeit", "App → Einrichtung")):
         seen = svc.store.get(f"shortcut_seen:{key}")

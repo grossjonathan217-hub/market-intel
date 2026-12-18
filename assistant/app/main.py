@@ -101,7 +101,7 @@ _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2300-\u23FF\u25A0-\u25FF\u2600-\u27
 
 
 def speakable(text: str) -> str:
-    """Markdown, Links und Emojis entfernen, damit Siri es sauber vorliest."""
+    """Markdown, Links und Emojis entfernen, damit es sauber vorgelesen werden kann."""
     t = re.sub(r"\[([^\]]+)\]\((?:https?://)[^)]+\)", r"\1", text)
     t = re.sub(r"https?://\S+", "", t)
     t = re.sub(r"[*_`]+", "", t)
@@ -381,23 +381,6 @@ class Assistant:
             asyncio.create_task(smart.archive_document(svc, attachments[0], text, url))
         return {"reply": reply, "buttons": buttons, "alarm_sync": alarm_changed, "heard": heard}
 
-    async def ask(self, text: str) -> str:
-        """Für Siri: Frage beantworten und als vorlesbaren Text zurückgeben (nicht an Telegram schicken)."""
-        svc = self.svc
-        text = (text or "").strip()
-        if not text:
-            return "Ich habe nichts verstanden. Sag es bitte nochmal."
-        async with self.lock:
-            reply = await self.handle(text)
-            svc.store.add_message("user", f"🗣️ (Siri) {text}")
-            if reply == BUSY:
-                return "Google ist gerade überlastet. Versuch es bitte gleich nochmal."
-            m = BUTTONS_RE.search(reply)
-            if m:
-                reply = reply[:m.start()].rstrip()
-            svc.store.add_message("model", reply)
-        return speakable(reply)
-
     async def _answer_later(self, text, data, mime, name, voice, context) -> None:
         try:
             res = await self.app_message(text, data, mime, name, voice, context, force=True)
@@ -456,7 +439,6 @@ def shortcut_links(svc: Services) -> str:
             f"🔕 Fokus-An / Fokus-Aus (gleicher Link):\n`{base}/api/focus/state?token={tok}`\n\n"
             f"🏠 Zuhause angekommen:\n`{base}/api/arrived?token={tok}`\n\n"
             f"🚪 Zuhause verlassen (Licht aus):\n`{base}/api/left?token={tok}`\n\n"
-            f"🗣️ Siri-Assistent:\n`{base}/api/ask?token={tok}`\n\n"
             f"📝 HA-Notiz-Sync:\n`{base}/api/notes?token={tok}`\n\n"
             f"📱 Bildschirmzeit – App geöffnet (App-Namen anhängen):\n`{base}/api/screen?token={tok}&e=auf&app=`\n\n"
             f"📱 Bildschirmzeit – App geschlossen:\n`{base}/api/screen?token={tok}&e=zu&app=`\n\n"
@@ -656,7 +638,7 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             svc.store.set(f"shortcut_seen:{shortcut}", svc.now().isoformat(timespec="minutes"))
 
     def _auth(token: str, shortcut: str):
-        """Kurzbefehl-Link: Besitzer-Token ODER der eigene Link eines App-Kontos (nur Wecker, Bildschirmzeit, Siri,
+        """Kurzbefehl-Link: Besitzer-Token ODER der eigene Link eines App-Kontos (nur Wecker, Bildschirmzeit,
         und nur, wenn das Konto die Funktion freigeschaltet hat). Gibt (Dienste, Assistent) DIESES Kontos zurück."""
         if svc.settings.focus_token and token and hmac.compare_digest(token, svc.settings.focus_token):
             _check_token(token, shortcut)
@@ -712,28 +694,6 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             form = await request.form()
             return str(form.get("text") or form.get("q") or "")
         return raw.decode("utf-8", "replace")
-
-    @app.api_route("/api/ask", methods=["GET", "POST"], response_class=PlainTextResponse)
-    async def siri_ask(request: Request, token: str = "", q: str = ""):
-        """Für den Siri-Kurzbefehl „Assistent“: Frage rein, vorlesbare Antwort raus."""
-        asvc, asst = _auth(token, "siri")
-        text = q or (await _body_text(request) if request.method == "POST" else "")
-        if not text.strip() and request.headers.get("text"):
-            # Häufiger Fehler im Kurzbefehl: Feld „text“ unter „Header“ statt im JSON-Hauptteil
-            raw = request.headers["text"]
-            try:
-                text = raw.encode("latin-1").decode("utf-8")
-            except (UnicodeEncodeError, UnicodeDecodeError):
-                text = raw
-        if asvc.guest and not svc.tenants.allow_message(asvc):
-            from .tenants import LOCK_MSG, premium_locked
-            if premium_locked(svc, asvc):
-                return LOCK_MSG
-            return "Für heute ist dein Nachrichten-Limit erreicht – morgen geht's weiter."
-        answer = await asst.ask(text)
-        if asvc.guest:
-            svc.tenants.refund(asvc, getattr(asvc.llm, "last_tools", []))
-        return answer
 
     @app.post("/api/notes", response_class=PlainTextResponse)
     async def notes_sync(request: Request, background: BackgroundTasks, token: str = ""):

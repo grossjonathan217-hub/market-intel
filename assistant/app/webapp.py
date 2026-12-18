@@ -641,7 +641,7 @@ def todos_data(svc: Services) -> dict:
 
 SHORTCUTS = [("fokus", "Fokus-An / Fokus-Aus", "/api/focus/state"), ("wecker", "Wecker-Sync", "/api/alarm"),
              ("zuhause", "Zuhause angekommen", "/api/arrived"), ("verlassen", "Zuhause verlassen", "/api/left"),
-             ("siri", "Siri „Assistent“", "/api/ask"), ("ha", "HA-Sync", "/api/notes"),
+             ("ha", "HA-Sync", "/api/notes"),
              ("screen", "Bildschirmzeit (App geöffnet)", "/api/screen"),
              ("screen_zu", "Bildschirmzeit (App geschlossen)", "/api/screen")]
 
@@ -2322,7 +2322,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             root.store.set(FREE_UPGRADE_KEY, bool(data["free_upgrades"]))
         if "templates" in data and isinstance(data["templates"], dict):
             tpl = {}
-            for k in ("wecker", "screen", "siri", "fokus_an", "fokus_aus"):
+            for k in ("wecker", "screen", "fokus_an", "fokus_aus"):
                 v = str(data["templates"].get(k) or "").strip()
                 if v and not re.match(r"^https://(www\.)?icloud\.com/shortcuts/[0-9a-f]{20,}$", v):
                     raise HTTPException(400, "Bitte einen iCloud-Kurzbefehl-Link einfügen (https://www.icloud.com/shortcuts/…).")
@@ -3123,7 +3123,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "family_ended": bool(svc.guest and svc.store.get("family_was") and premium_locked(root, svc)),
                 "features": sorted(enabled(svc)) if svc.guest else [],
                 "limit": msg_usage(svc),
-                "seen": [k for k in ("wecker", "screen", "siri") if svc.store.get(f"shortcut_seen:{k}")]}
+                "seen": [k for k in ("wecker", "screen") if svc.store.get(f"shortcut_seen:{k}")]}
 
     # Chat
     def msg_usage(svc: Services) -> dict:
@@ -3841,7 +3841,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         links = {}
         if base and active & DEFAULT_ON:
             tok = guest_token(root, uid, svc)
-            for key, path, extra in (("wecker", "/api/alarm", ""), ("siri", "/api/ask", ""),
+            for key, path, extra in (("wecker", "/api/alarm", ""),
                                      ("screen", "/api/screen", "&e=auf&app="), ("screen_zu", "/api/screen", "&e=zu&app=")):
                 links[key] = {"url": f"{base}{path}?token={tok}{extra}",
                               "seen": svc.store.get(f"shortcut_seen:{key.split('_')[0]}")}

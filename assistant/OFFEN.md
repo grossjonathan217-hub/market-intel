@@ -143,3 +143,6 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] YPA ist eine Web-App: für den App Store braucht es eine iOS-Hülle (z. B. Capacitor) und einen Apple-Entwickler-Account (99 €/Jahr, ab 18 bzw. über die Eltern).
 - [ ] Apple verlangt für digitale Abos meist In-App-Kauf über Apple (statt PayPal) – dann auch Knopf „Käufe wiederherstellen“. Vorher entscheiden.
 - [ ] In App Store Connect: Datenschutz-Angaben („Nutrition Label“: Kontakt, Nutzerinhalte, Kennungen), Altersfreigabe, Demo-Zugang für Apple-Prüfer.
+
+## Siri (später)
+- [ ] Siri „Hey Siri, Assistent“ für Nutzer später neu bauen (v1.99 entfernt). Idee: fertigen iCloud-Kurzbefehl als Vorlage anbieten, damit Nutzer nur einmal tippen müssen (Diktieren → URL abrufen → POST → Ergebnis anzeigen). Vorher klären, wie die Antwort vorgelesen wird und wie das Nachrichten-Limit zählt.

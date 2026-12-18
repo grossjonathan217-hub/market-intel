@@ -212,8 +212,7 @@ def test_guest_unlocks_own_features(svc, settings, monkeypatch):
     assert not tenants.get(a_uid)[0].gmail.configured
     assert a.post("/app/api/features", json={"key": "wecker", "on": False}).json()["ok"]
     assert a.get("/api/alarm", params={"token": tok}).status_code == 403
-    assert a.post("/app/api/features", json={"key": "siri", "on": False}).json()["ok"]
-    assert a.get("/api/ask", params={"token": tok, "q": "hi"}).status_code == 403
+    assert a.post("/app/api/features", json={"key": "screen", "on": False}).json()["ok"]
     assert a.get("/app/api/setup").json()["links"] == {}                   # alle aus → Link gelöscht
 
     # Besitzer kann hier nichts „freischalten“
@@ -343,20 +342,6 @@ def test_guest_gate():
         gate.release()
         assert gate.waiting == 0 and gate.active == 0
     asyncio.run(run())
-
-
-def test_siri_text_in_header(svc, settings, monkeypatch):
-    from app import main
-    owner, _ = _owner(svc, settings)
-    asked = []
-
-    async def ask(self, text):
-        asked.append(text)
-        return "ok"
-    monkeypatch.setattr(main.Assistant, "ask", ask)
-    r = owner.post("/api/ask", params={"token": settings.focus_token},
-                   headers={"text": "Was hab ich morgen? Grüße".encode()}, json={})
-    assert r.status_code == 200 and asked == ["Was hab ich morgen? Grüße"]
 
 
 def test_feedback_to_admin(svc, settings):
@@ -568,7 +553,7 @@ def test_premium_without_payment_is_locked_everywhere(svc, settings):
     r = g.post("/app/api/chat", data={"text": "Hallo"})
     assert r.status_code == 402
     gsvc, _ = svc.tenants.open(folder)
-    assert not svc.tenants.allow_message(gsvc)                             # auch Kurzbefehle/Siri
+    assert not svc.tenants.allow_message(gsvc)                             # auch Kurzbefehle
     assert g.post("/app/api/premium/request").json()["ok"]                # Zahlungsinfos anfordern geht
     uid = owner.get("/app/api/admin").json()["premium_requests"][0]["id"]
     owner.post("/app/api/admin/premium", json={"id": uid, "action": "month"})   # bezahlt
