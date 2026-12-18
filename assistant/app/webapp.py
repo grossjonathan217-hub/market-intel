@@ -3697,22 +3697,6 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except Exception:  # noqa: BLE001
             return {"stops": []}
 
-    # ---- Musik: Dienste pro Nutzer (Anbindung folgt) ----
-    @app.get("/app/api/music")
-    async def music_get(request: Request):
-        _, svc, _ = ctx(request)
-        from . import premium
-        if not premium.has(root, svc):
-            return {"premium": False, "services": [], "now": None}
-        return {"premium": True, "services": [{"id": "spotify", "name": "Spotify", "connected": False},
-                                              {"id": "apple", "name": "Apple Music", "connected": False}], "now": None}
-
-    @app.post("/app/api/music/control")
-    async def music_control(request: Request):
-        _, svc, _ = ctx(request)
-        premium_only(svc)
-        raise HTTPException(400, "Es ist noch kein Musikdienst verbunden.")
-
     @app.get("/app/api/ab/nearby")
     async def ab_nearby(request: Request, lat: float = 0, lon: float = 0):
         _, svc, _ = ctx(request)
