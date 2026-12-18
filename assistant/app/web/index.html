@@ -151,6 +151,22 @@ html:root:not(.q1):not(.q2):not(.q3) body #composer#composer{background:transpar
 .aiwarn{font-size:11px;line-height:1.2;color:var(--muted);margin:1px 0 6px 13px;width:fit-content;white-space:nowrap}
 #composer .talkbtn.gl{color:var(--accent)!important}
 #composer .round.mic.rec{color:#e5484d}
+.ext-on{color:var(--ok);font-weight:700;font-size:13px;margin:-2px 4px 6px}
+html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) .badge:not(.logo){color:var(--accent)!important;background:radial-gradient(130% 120% at 25% 0%,color-mix(in srgb,#fff 70%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 8%,var(--card)),color-mix(in srgb,var(--accent) 24%,var(--card)))!important;border-color:color-mix(in srgb,var(--accent) 25%,transparent)!important}
+html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) div.sec{color:var(--accent)!important}
+html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) #sparks{display:none!important}
+.thgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
+.thgrid button{border:0;background:var(--card2);border-radius:14px;padding:12px 6px 10px;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;font-weight:600;box-shadow:0 0 0 2px transparent inset}
+.thgrid button.rec{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;text-align:left;position:relative}.thgrid .rt{display:flex;flex-direction:column;gap:2px;flex:1}.thgrid .rt b{font-size:16px}.thgrid .rt small{font-weight:500;color:var(--muted);font-size:12.5px}.thgrid .rb{position:absolute;top:-8px;right:10px;background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#3b2600;font-size:11px;font-weight:800;padding:3px 8px;border-radius:10px}
+.thgrid button.on{box-shadow:0 0 0 2px var(--accent) inset}
+.thgrid .dot{width:42px;height:42px;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.18);position:relative}
+.thgrid button.on .dot::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:800}
+.thprev{border-radius:14px;padding:12px;background:var(--bg);border:.5px solid var(--line);margin:2px 0}
+.thprev .msg{font-size:15px;margin:4px 0}
+.thprev .row2{display:flex;gap:8px;align-items:center;margin-top:10px}
+.thprev .b{background:var(--accent);color:#fff;border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.thprev .l{color:var(--accent);font-weight:600;font-size:14px}
+.thprev .t{margin-left:auto;width:46px;height:28px;border-radius:14px;background:var(--accent);position:relative}.thprev .t::after{content:"";position:absolute;right:2px;top:2px;width:24px;height:24px;border-radius:50%;background:#fff}
 .glprev{position:relative;height:178px;border-radius:14px;overflow:hidden;margin:2px 0;padding:10px 12px;box-sizing:border-box;background:var(--bg);border:.5px solid var(--line)}
 .glprev .msg{font-size:15px;margin:4px 0}
 .glprev .gb{position:absolute;left:10px;right:10px;bottom:8px;display:flex;gap:8px;align-items:center}
@@ -4042,12 +4058,45 @@ function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.da
 const glassT = () => { const v = parseInt(localStorage.getItem("ypa-glass"), 10); return isNaN(v) ? 76 : Math.max(0, Math.min(95, v)); };
 const applyGlass = (t) => { const r = document.documentElement.style; r.setProperty("--glass", (100 - t) + "%"); r.setProperty("--glass-blur", Math.round(2 + (100 - t) * 0.18) + "px"); };
 applyGlass(glassT());
+/* App-Design: eigene Akzentfarbe (Knöpfe, Links, eigene Nachrichten) – „Standard“ = Farben der Stufe */
+const THEMES = [
+  ["std","YPA-Design",null],
+  ["ozean","Ozean",["#007aff","#0a84ff","linear-gradient(135deg,#0062d6,#2f8bff)"]],
+  ["lavendel","Lavendel",["#7c3aed","#a78bfa","linear-gradient(135deg,#6d28d9,#a78bfa)"]],
+  ["mint","Mint",["#059669","#34d399","linear-gradient(135deg,#047857,#10b981)"]],
+  ["sonne","Sonnenuntergang",["#ea580c","#fb923c","linear-gradient(135deg,#ea580c,#f43f5e)"]],
+  ["kirsch","Kirschblüte",["#db2777","#f472b6","linear-gradient(135deg,#be185d,#f472b6)"]],
+  ["tuerkis","Türkis",["#0891b2","#22d3ee","linear-gradient(135deg,#0e7490,#06b6d4)"]],
+  ["rot","Feuerrot",["#dc2626","#f87171","linear-gradient(135deg,#b91c1c,#ef4444)"]],
+  ["gold","Gold",["#a16207","#e3c27a","linear-gradient(135deg,#a16207,#eab308)"]],
+  ["graphit","Graphit",["#3a3a3c","#d1d1d6","linear-gradient(135deg,#1c1c1e,#48484a)"]],
+  ["polar","Polarlicht",["#0d9488","#5eead4","linear-gradient(135deg,#0d9488,#7c3aed)"]],
+  ["beere","Beere",["#9333ea","#e879f9","linear-gradient(135deg,#7e22ce,#db2777)"]],
+];
+const appTheme = () => localStorage.getItem("ypa-apptheme") || "std";
+function applyAppTheme(k){ const T = (THEMES.find(x => x[0] === k) || THEMES[0])[2], st = document.body.style;
+  const props = ["--accent","--me","--meText","--bg","background"];
+  if (!T){ props.forEach(v => st.removeProperty(v)); document.body.classList.remove("th-on"); return; }
+  const t = document.documentElement.dataset.theme, dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const a = dark ? T[1] : T[0], bg = dark ? `color-mix(in srgb, ${a} 9%, #000)` : `color-mix(in srgb, ${a} 7%, #f2f2f7)`;
+  st.setProperty("--accent", a, "important"); st.setProperty("--me", T[2], "important"); st.setProperty("--meText", "#fff", "important");
+  st.setProperty("--bg", bg, "important"); st.setProperty("background", bg, "important"); document.body.classList.add("th-on"); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyAppTheme(appTheme()));
+applyAppTheme(appTheme());
+window.setAppTheme = (k, btn) => { localStorage.setItem("ypa-apptheme", k); applyAppTheme(k);
+  btn.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn)); };
+window.designPage = () => { const p = listPage("App-Design anpassen"), cur = appTheme();
+  p.querySelector("[data-body]").innerHTML = `<div class="sec" style="margin-top:4px">Vorschau</div><div class="thprev"><div class="msg model">Hi! Welche Farbe gefällt dir?</div><div class="msg user">Zeig mal alle! 🎨</div>
+      <div class="row2"><span class="b">Knopf</span><span class="l">Link</span><span class="t"></span></div></div>
+    <div class="sec">Farbe wählen</div><div class="group"><div class="thgrid">${THEMES.map(([k, n, T]) => T ? `<button type="button" class="${k === cur ? "on" : ""}" onclick="setAppTheme('${k}',this)"><span class="dot" style="background:${T[2]}"></span>${n}</button>`
+      : `<button type="button" class="rec${k === cur ? " on" : ""}" onclick="setAppTheme('${k}',this)"><span class="dot" style="background:conic-gradient(from 200deg,#1d4fc4,#2f8bff,#7dd3fc,#1d4fc4)"></span><span class="rt"><b>${n}</b><small>Das typische YPA-Design – passt sich deiner Stufe an</small></span><span class="rb">⭐ Empfohlen</span></button>`).join("")}</div></div>
+    <p class="foot">Ändert Knöpfe, Links, Schalter und deine eigenen Chat-Blasen. Das YPA-Design nimmt die Farben deiner Stufe (Kostenlos, Pro oder Premium) – so sieht YPA aus, wie es gedacht ist. Gilt nur auf diesem Gerät.</p>`; };
 window.setGlass = (v) => { const t = Math.max(0, Math.min(95, +v)); localStorage.setItem("ypa-glass", t); applyGlass(t); const l = $("#glass-val"); if (l) l.textContent = t + " %"; };
 const starsOn = () => localStorage.getItem("ypa-stars") !== "0";
 document.body.classList.toggle("nostars", !starsOn());
 window.setStars = (on) => { localStorage.setItem("ypa-stars", on ? "1" : "0"); document.body.classList.toggle("nostars", !on);
   document.querySelectorAll("#seg-stars button").forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === on)); };
-window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
+window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); applyAppTheme(appTheme()); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
 
 /* --- Verlauf --- */
 function dayName(iso){ const d=new Date(iso+"T12:00"), t=new Date(); t.setHours(12,0,0,0); const diff=Math.round((t-d)/864e5);
@@ -4955,13 +5004,15 @@ window.extendPage = async () => {
   if (F === undefined){ try { F = window._fam = await api("/app/api/family"); } catch(_){ F = null; } }
   const row = (fn, c, e, t, sub, right) => `<button type="button" class="cell ic" onclick="${fn}"><span class="badge b-${c} spark">${e}</span><div class="grow"><b>${t}</b><div class="small muted">${sub}</div></div>${right}<span class="chev">›</span></button>`;
   const on = `<span class="val small" style="color:var(--ok)">aktiv</span>`;
-  let b = `<div class="group">`;
-  if (R.available || R.active) b += row("proSheet()", "teal", "🚀", esc(R.name || "Pro"), "Kein Limit, bessere KI, 3 Extras", R.active ? on : `<span class="promo-price">${PRO_PRICE}</span>`);
-  b += row("premiumSheet()", "indigo", "💎", "Premium", "Alles drin, kein Tageslimit", P.active ? on : `<span class="promo-price">${PREMIUM_PRICE}</span>`);
-  if (F) b += row("familySheet()", "orange", "👨‍👩‍👧", F.role === "head" ? esc(F.plan_name) : "Familien-Abo",
-    F.role === "head" ? `${F.members.length + 1} von ${F.slots} Konten · ${F.free > 0 ? F.free + " frei" : "alle Plätze vergeben"}` : F.role === "member" ? `Du bist in der Familie von ${esc(F.head_name)}` : "Premium für bis zu 4 oder 6 Konten",
-    F.role === "head" || F.role === "member" ? on : "");
-  b += `</div><p class="foot">Dein Modul (${esc((USAGES[myUsage] || {}).name || "")}) bleibt – es wird nur erweitert.</p>`;
+  const act = (x) => x ? `<div class="ext-on">✓ Aktiv</div>` : "";
+  let b = `<p class="foot" style="margin-top:4px">Dein Modul (${esc((USAGES[myUsage] || {}).name || "")}) bleibt – es wird nur erweitert. Tippe auf einen Tarif für alle Details.</p>`;
+  if ((R.available || R.active) && USAGES[myUsage]) b += `<div class="sec">${esc(R.name || "Pro")}</div>${act(R.active)}${proCard(myUsage, !!R.active, "proSheet()")}`;
+  b += `<div class="sec">Premium</div>${act(P.active && !P.family_member)}${premiumCard(!!P.active, "premiumSheet()")}`;
+  if (F){ const fam = F.role === "head" || F.role === "member";
+    b += `<div class="sec">Familien-Abo</div>${act(fam)}<button type="button" class="usage-opt premium-opt fam-opt${fam ? " on" : ""}" onclick="familySheet()">
+      <div class="row" style="gap:12px;align-items:center"><span class="badge b-orange spark">👨‍👩‍👧</span><div class="grow" style="text-align:left"><b class="prem-name">${F.role === "head" ? esc(F.plan_name) : "Familien-Abo"}</b><div class="small muted">${F.role === "head" ? `${F.members.length + 1} von ${F.slots} Konten · ${F.free > 0 ? F.free + " frei" : "alle Plätze vergeben"}` : F.role === "member" ? `Du bist in der Familie von ${esc(F.head_name)}` : "Premium für die ganze Familie"}</div></div><span class="radio${fam ? " on" : ""}"></span></div>
+      <div class="prem-price">40 € / Monat <span class="prem-trial">4 Konten · 50 € für 6</span></div>
+      <ul class="prem-list">${FAM_ITEMS.map(x => `<li>${x}</li>`).join("")}</ul></button>`; }
   const pg = listPage("Modul erweitern"); pg.querySelector("[data-body]").innerHTML = b; };
 window.switchUsage = () => {
   const p = listPage("Modul wechseln");
@@ -4992,6 +5043,7 @@ window.premiumPage = () => {
   const theme = localStorage.getItem("ypa-theme") || "auto";
   // Darstellung: Hell/Dunkel oben, darunter im selben Block die persönlichen Punkte (Mein Assistent, App-Symbol)
   p.querySelector("[data-body]").innerHTML = `<div class="sec" style="margin-top:4px">Darstellung</div><div class="group"><div class="cell"><div class="seg grow" id="seg-theme" style="margin:0">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>
+    <button type="button" class="cell ic" onclick="designPage()"><span class="badge b-orange">🎨</span><div class="grow">App-Design anpassen<div class="small muted">Farbe von Knöpfen, Links und deinen Chat-Blasen</div></div><span class="val small">${esc((THEMES.find(x => x[0] === appTheme()) || THEMES[0])[1])}</span><span class="chev">›</span></button>
     ${isPrem() ? `<div class="cell"><span class="grow">Sternenhimmel</span><div class="seg" id="seg-stars" style="margin:0;width:150px">${[["1","An"],["0","Aus"]].map(([v,n]) => `<button type="button" data-v="${v}" class="${(v === "1") === starsOn() ? "on" : ""}" onclick="setStars(${v === "1"})">${n}</button>`).join("")}</div></div>` : ""}<div class="cell glrow" style="display:block"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Glas-Transparenz</span><span class="muted" id="glass-val">${glassT()} %</span></div>
       <div class="glprev" style="background:${esc(getComputedStyle(document.body).background)}"><div class="msg model">Hi! Wie kann ich dir helfen?</div><div class="msg user">Was steht heute an?</div><div class="msg model">Um 15 Uhr Training.</div><div class="msg user">Danke, super! 👍</div>
         <div class="gb"><span>${($("#btn-attach svg")||{}).outerHTML||"+"}</span><span class="f">${esc(($("#input")||{}).placeholder||"Assistent fragen")}</span><span>${($("#btn-mic svg")||{}).outerHTML||""}</span></div></div>
