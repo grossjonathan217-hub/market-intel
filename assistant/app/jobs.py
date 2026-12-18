@@ -163,11 +163,39 @@ async def job_refresh_untis(svc: Services) -> None:
     await routines.job_untis_changes(svc)
 
 
+FOCUS_KEY = "focus_prefs"  # {"on", "school", "sleep", "sleep_from", "sleep_to"} – je Konto im eigenen Tresor
+
+
+def focus_prefs(svc: Services) -> dict:
+    """Einstellungen für „Nicht stören“. Admin: Schule wie bisher an; neue Konten: erst aus, bis man es anschaltet."""
+    st = svc.store.get(FOCUS_KEY) or {}
+    return {"on": bool(st.get("on", not svc.guest)), "school": bool(st.get("school", True)),
+            "sleep": bool(st.get("sleep", False)), "sleep_from": st.get("sleep_from") or "22:30",
+            "sleep_to": st.get("sleep_to") or "06:30"}
+
+
+def _hm(v: str) -> time:
+    h, m = (int(x) for x in v.split(":"))
+    return time(h, m)
+
+
+def in_sleep(p: dict, now: datetime) -> bool:
+    a, b, t = _hm(p["sleep_from"]), _hm(p["sleep_to"]), now.time()
+    return (a <= t < b) if a < b else (t >= a or t < b)
+
+
 async def focus_state(svc: Services, now: datetime | None = None) -> dict:
-    """Soll gerade 'Nicht stören' an sein? (Schulzeit laut Untis ± Puffer)"""
+    """Soll gerade 'Nicht stören' an sein? (Schulzeit laut Untis ± Puffer, Schlafenszeit, Fokus-Timer)"""
     now = now or svc.now()
+    p = focus_prefs(svc)
+    if not p["on"]:
+        return {"dnd": False, "reason": "Nicht stören ist in YPA ausgeschaltet", "school_today": None}
     if lights.pomodoro_focus_active(svc, now):
         return {"dnd": True, "reason": "Fokus-Timer läuft", "school_today": None}
+    if p["sleep"] and in_sleep(p, now):
+        return {"dnd": True, "reason": "Schlafenszeit", "school_today": None}
+    if not p["school"]:
+        return {"dnd": False, "reason": "Schule ist ausgeschaltet", "school_today": None}
     lessons = await svc.lessons(now.date())
     if lessons is None:
         return {"dnd": False, "reason": "Untis nicht eingerichtet", "school_today": None}
@@ -182,18 +210,27 @@ async def focus_state(svc: Services, now: datetime | None = None) -> dict:
 
 
 async def focus_switch_times(svc: Services, days: int = 14) -> dict:
-    """Alle Uhrzeiten, zu denen der Kurzbefehl laufen sollte (Schulbeginn - Puffer, Schulende)."""
+    """Alle Uhrzeiten, zu denen der Kurzbefehl laufen sollte (Schulbeginn - Puffer, Schulende, Schlafenszeit)."""
+    p = focus_prefs(svc)
     today = svc.now().date()
     buf = timedelta(minutes=svc.settings.focus_buffer_min)
     starts, ends = set(), set()
-    for i in range(days):
-        lessons = await svc.lessons(today + timedelta(days=i), use_cache=False)
-        if lessons is None:
-            return {"error": "Untis nicht eingerichtet oder nicht erreichbar"}
-        span = school_span(lessons)
-        if span:
-            starts.add(f"{span[0] - buf:%H:%M}")
-            ends.add(f"{span[1]:%H:%M}")
+    err = ""
+    if p["school"]:
+        for i in range(days):
+            lessons = await svc.lessons(today + timedelta(days=i), use_cache=False)
+            if lessons is None:
+                err = "Untis nicht eingerichtet oder nicht erreichbar"
+                break
+            span = school_span(lessons)
+            if span:
+                starts.add(f"{span[0] - buf:%H:%M}")
+                ends.add(f"{span[1]:%H:%M}")
+    if p["sleep"]:
+        starts.add(p["sleep_from"])
+        ends.add(p["sleep_to"])
+    if err and not starts:
+        return {"error": err}
     return {"an_um": sorted(starts), "aus_um": sorted(ends)}
 
 

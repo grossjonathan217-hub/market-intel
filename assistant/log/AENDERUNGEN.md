@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.84** (`app/web/sw.js`). Tests: 324 grün (`python -m pytest -q`).
+- App-Version: **v1.85** (`app/web/sw.js`). Tests: 327 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.85 Nicht stören für alle + Passwort-Auge
+- Profil → Mitteilungen → Nicht stören: Schalter, Schule aus Untis, Schlafenszeit mit Uhrzeit-Rad, Kurzbefehle Fokus-An/-Aus mit einem Tipp, Uhrzeiten zum Abhaken
+- Jedes Konto hat eigenen Fokus-Link (/api/focus/state mit eigenem Token)
+- Admin: Kurzbefehl-Vorlagen für Fokus-An und Fokus-Aus
+- Alle Passwortfelder verdeckt, Auge daneben zeigt/verbirgt
 
 ### 18.12.2026 – v1.84 Nicht stören auch offline
 - Anleitung neu: zwei Kurzbefehle Fokus-An / Fokus-Aus – erst schalten, dann beim Server nachfragen; ohne Internet bleibt das Geschaltete

@@ -313,7 +313,7 @@ ALWAYS_FOR_GUESTS = {"find_connections", "plan_departure"}  # Bahn-Verbindungen 
 # Nur mit Premium (Admin hat sie immer): Abo- und Fristen-Wächter, Tagesplan, Rückwärts planen
 PREMIUM_TOOLS = {"add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards"}
 SECRET_FIELDS = {"password"}
-SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "siri": "siri"}  # Kurzbefehl-Schlüssel -> Funktion
+SHORTCUT_FEATURES = {"wecker": "wecker", "screen": "screen", "siri": "siri", "fokus": "fokus"}  # Kurzbefehl-Schlüssel -> Funktion
 
 
 def features(svc: Services) -> dict:

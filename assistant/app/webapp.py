@@ -2317,7 +2317,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             root.store.set(FREE_UPGRADE_KEY, bool(data["free_upgrades"]))
         if "templates" in data and isinstance(data["templates"], dict):
             tpl = {}
-            for k in ("wecker", "screen", "siri"):
+            for k in ("wecker", "screen", "siri", "fokus_an", "fokus_aus"):
                 v = str(data["templates"].get(k) or "").strip()
                 if v and not re.match(r"^https://(www\.)?icloud\.com/shortcuts/[0-9a-f]{20,}$", v):
                     raise HTTPException(400, "Bitte einen iCloud-Kurzbefehl-Link einfügen (https://www.icloud.com/shortcuts/…).")
@@ -3734,6 +3734,49 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "school_alarm": alarm.prefs(svc) if "wecker" in active else {},
                 "templates": root.store.get("shortcut_templates") or {},
                 "limit": tenants.usage(svc), "app_url": f"{base}/app/" if base else None}
+
+    # --- Nicht stören (Schule laut Untis + Schlafenszeit) ---
+    @app.get("/app/api/fokus")
+    async def fokus_get(request: Request):
+        from .jobs import focus_prefs, focus_state, focus_switch_times
+        uid, svc, _ = ctx(request)
+        base = (root.settings.base_url or "").rstrip("/")
+        if svc.guest:
+            tok = guest_token(root, uid, svc) if base else ""
+        else:
+            tok = root.settings.focus_token
+        try:
+            times = await focus_switch_times(svc)
+        except Exception:  # noqa: BLE001
+            times = {"error": "Stundenplan gerade nicht erreichbar"}
+        try:
+            state = await focus_state(svc)
+        except Exception:  # noqa: BLE001
+            state = {"dnd": False, "reason": "gerade nicht prüfbar"}
+        untis = bool(svc.untis.configured)
+        return {"prefs": focus_prefs(svc), "state": state, "times": times, "untis": untis,
+                "url": f"{base}/api/focus/state?token={tok}" if base and tok else None,
+                "seen": svc.store.get("shortcut_seen:fokus"),
+                "templates": {k: v for k, v in (root.store.get("shortcut_templates") or {}).items()
+                              if k.startswith("fokus")}}
+
+    @app.post("/app/api/fokus")
+    async def fokus_set(request: Request):
+        from .jobs import FOCUS_KEY, focus_prefs
+        _, svc, _ = ctx(request)
+        data = await request.json()
+        p = focus_prefs(svc)
+        for k in ("on", "school", "sleep"):
+            if k in data:
+                p[k] = bool(data[k])
+        for k in ("sleep_from", "sleep_to"):
+            if k in data:
+                v = str(data[k] or "")
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+                    raise HTTPException(400, "Bitte eine Uhrzeit wie 22:30 wählen.")
+                p[k] = v
+        svc.store.set(FOCUS_KEY, p)
+        return {"ok": True, "prefs": p}
 
     @app.post("/app/api/usage")
     async def usage_set(request: Request):

@@ -665,7 +665,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
         uid = webapp.token_user(svc, token) if svc.tenants is not None else None
         if uid and shortcut in SHORTCUT_FEATURES:
             gsvc, gassistant = svc.tenants.get(uid)
-            if gsvc.guest and SHORTCUT_FEATURES[shortcut] in enabled(gsvc):
+            # Nicht stören braucht keine Freischaltung: ist es in YPA aus, antwortet der Link einfach „aus“
+            if gsvc.guest and (shortcut == "fokus" or SHORTCUT_FEATURES[shortcut] in enabled(gsvc)):
                 gsvc.store.set(f"shortcut_seen:{shortcut}", gsvc.now().isoformat(timespec="minutes"))
                 return gsvc, gassistant
         raise HTTPException(403, "Falscher Token")
@@ -678,8 +679,8 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
     @app.get("/api/focus/state", response_class=PlainTextResponse)
     async def focus_plain(token: str = ""):
         """Für den iPhone-Kurzbefehl: liefert nur 'an' oder 'aus'."""
-        _check_token(token, "fokus")
-        return "an" if (await focus_state(svc))["dnd"] else "aus"
+        fsvc, _ = _auth(token, "fokus")  # Admin-Token oder eigener Link eines App-Kontos
+        return "an" if (await focus_state(fsvc))["dnd"] else "aus"
 
     @app.get("/api/arrived", response_class=PlainTextResponse)
     async def arrived(background: BackgroundTasks, token: str = ""):
