@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.88** (`app/web/sw.js`). Tests: 333 grün (`python -m pytest -q`).
+- App-Version: **v1.89** (`app/web/sw.js`). Tests: 333 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.89 Sternenhimmel: ein großes festes Bild
+- Sterne bleiben beim Scrollen stehen, auf allen Seiten und in Fenstern
+- Ein Bild statt vieler Elemente – schont den Akku
 
 ### 18.12.2026 – v1.88 Kalender ohne Apple: Termine per Screenshot übertragen
 - Nutzerkonten: eigener App-Kalender im Tresor statt iCloud-Verbindung (Admin und alte Verbindungen bleiben)

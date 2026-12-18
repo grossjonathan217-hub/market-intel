@@ -1360,18 +1360,12 @@ html:root body .hsearch input{padding:0 15px 0 40px;background-position:14px 50%
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) body #sbar .in,:root:not([data-theme=light]) body .hsearch input{border-color:rgba(255,255,255,.16)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.8)!important}}
 
 /* Premium: Sternenhimmel – hellblaue Sterne, die weiß aufleuchten, ab und zu eine Sternschnuppe (nur 4 Hauptseiten) */
-#sparks{position:absolute;left:0;top:0;width:100%;height:100vh;pointer-events:none;z-index:0;display:none;overflow:hidden;--sb:#9ccfff;--sg:rgba(156,207,255,.9);--sp:#fff;--sh:#cfe6ff}
+#sparks{position:fixed;inset:0;pointer-events:none;z-index:0;display:none;overflow:hidden;background:var(--stars-d) center/cover no-repeat;--sb:#9ccfff;--sg:rgba(156,207,255,.9);--sp:#fff;--sh:#cfe6ff}
 body.tier-premium:not(.nostars) #sparks{display:block}
 body.tier-premium:not(.nostars) main{position:relative;z-index:1}
-/* Sternenhimmel auch in Fenstern und Unterseiten (Premium, abschaltbar) */
-body.tier-premium:not(.nostars) .sheet{--skc:rgba(156,207,255,.75);background-image:radial-gradient(1.5px 1.5px at 8% 12%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 27% 31%,#fff 50%,transparent 52%),radial-gradient(1.2px 1.2px at 46% 8%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 63% 44%,var(--skc) 50%,transparent 52%),radial-gradient(1.6px 1.6px at 81% 22%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 92% 61%,var(--skc) 50%,transparent 52%),radial-gradient(1.3px 1.3px at 17% 72%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 38% 88%,#fff 50%,transparent 52%),radial-gradient(1.4px 1.4px at 71% 83%,var(--skc) 50%,transparent 52%),radial-gradient(1px 1px at 54% 66%,var(--skc) 50%,transparent 52%);background-size:340px 460px;background-repeat:repeat;background-attachment:local}
-:root[data-theme=light] body.tier-premium:not(.nostars) .sheet{--skc:rgba(47,111,237,.7)}
-#sparks i{position:absolute;width:var(--s,2px);height:var(--s,2px);color:var(--sb);opacity:var(--b,.35);animation:tw var(--d,6s) ease-in-out var(--w,0s) infinite}
-#sparks i.dot{border-radius:50%;background:currentColor;box-shadow:0 0 3px 0 currentColor}
-#sparks i.st{filter:drop-shadow(0 0 2px currentColor)}
-#sparks i.st::before,#sparks i.st::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:currentColor;border-radius:50%}
-#sparks i.st::before{width:100%;height:16%}#sparks i.st::after{width:16%;height:100%}
-@keyframes tw{0%,100%{opacity:var(--b,.35);color:var(--sb);transform:scale(.8)}50%{opacity:1;color:var(--sp);transform:scale(1.2)}}
+/* Sternenhimmel: ein großes, festes Bild – bleibt beim Scrollen stehen, auch in Fenstern (Premium, abschaltbar) */
+body.tier-premium:not(.nostars) .sheet-bg{background-image:var(--stars-d);background-size:cover;background-position:center;background-repeat:no-repeat}body.tier-premium:not(.nostars) .sheet{background:transparent}
+:root[data-theme=light] #sparks,:root[data-theme=light] body.tier-premium:not(.nostars) .sheet-bg{background-image:var(--stars-l)}@media (prefers-color-scheme:light){:root:not([data-theme=dark]) #sparks,:root:not([data-theme=dark]) body.tier-premium:not(.nostars) .sheet-bg{background-image:var(--stars-l)}}
 #sparks .shoot{position:absolute;width:150px;height:2px;margin-top:-1px;opacity:0;transform-origin:0 50%;transform:rotate(32deg);display:none;border-radius:2px;
   background:linear-gradient(90deg,transparent 0%,rgba(156,207,255,.35) 55%,var(--sg) 85%,var(--sp) 100%);filter:drop-shadow(0 0 3px var(--sh))}
 #sparks .shoot.go{display:block;animation:shootmv 2.6s cubic-bezier(.33,.0,.55,1) forwards}
@@ -1740,20 +1734,22 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
 
 /* Premium-Sternenhimmel: liegt hinter allem und scrollt mit (langer Himmel), selten eine Sternschnuppe */
 (() => { const box = document.createElement("div"); box.id = "sparks"; box.setAttribute("aria-hidden", "true");
-  const BLOCK = 900; let blocks = 0;
-  const addBlock = (n) => { let seed = 11 + n * 7919; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    let h = ""; for (let k = 0; k < 52; k++){
-      const star = k % 6 === 0, size = star ? 4 + r() * 2.5 : 1.2 + r() * 2;
-      h += `<i class="${star ? "st" : "dot"}" style="left:${(r()*98+1).toFixed(1)}%;top:${(n*BLOCK + r()*BLOCK).toFixed(0)}px;--s:${size.toFixed(1)}px;--d:${(4+r()*7).toFixed(1)}s;--w:${(-r()*11).toFixed(1)}s;--b:${(.25+r()*.35).toFixed(2)}"></i>`; }
-    box.insertAdjacentHTML("beforeend", h); };
+  // Ein großes Sternenbild (SVG), fest im Fenster – wird einmal erzeugt, kein Element pro Stern
+  const mk = (dot, star, glow) => { let seed = 17; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const W = 1000, H = 1800; let g = "";
+    for (let k = 0; k < 190; k++){ const x = (r()*W).toFixed(0), y = (r()*H).toFixed(0), o = (.3 + r()*.55).toFixed(2), rad = (1 + r()*1.8).toFixed(1);
+      const tw = k % 9 === 0 ? `<animate attributeName="opacity" values="${o};1;${o}" dur="${(4+r()*6).toFixed(1)}s" begin="-${(r()*9).toFixed(1)}s" repeatCount="indefinite"/>` : "";
+      g += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${k % 4 ? dot : "#fff"}" opacity="${o}">${tw}</circle>`; }
+    for (let k = 0; k < 26; k++){ const x = (r()*W).toFixed(0), y = (r()*H).toFixed(0), z = (5 + r()*5).toFixed(1), o = (.55 + r()*.4).toFixed(2);
+      g += `<g transform="translate(${x} ${y})" fill="${star}" opacity="${o}"><circle r="${(z*.55).toFixed(1)}" fill="${glow}" opacity=".35"/><ellipse rx="${z}" ry="${(z*.15).toFixed(2)}"/><ellipse rx="${(z*.15).toFixed(2)}" ry="${z}"/>${k % 3 ? "" : `<animate attributeName="opacity" values="${o};.25;${o}" dur="${(5+r()*5).toFixed(1)}s" repeatCount="indefinite"/>`}</g>`; }
+    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${g}</svg>`)}")`; };
+  const rs = document.documentElement.style;
+  rs.setProperty("--stars-d", mk("#9ccfff", "#cfe6ff", "#6fb6ff"));
+  rs.setProperty("--stars-l", mk("#5b9dff", "#2f6fed", "#7db8ff"));
   box.innerHTML = `<b class="shoot"></b>`; document.body.appendChild(box);
-  const fit = () => { if (!document.body.classList.contains("tier-premium")) return;
-    const H = Math.max(document.body.offsetHeight, innerHeight);
-    box.style.height = H + "px"; while (blocks * BLOCK < H && blocks < 12) addBlock(blocks++); };
-  try { new ResizeObserver(fit).observe(document.body); } catch(_){ setInterval(fit, 2000); }
-  addEventListener("resize", fit); window.starFit = fit; fit();
+  window.starFit = () => {};
   const sh = box.querySelector(".shoot");
-  window.shootStar = () => { sh.classList.remove("go"); sh.style.left = (Math.random()*45 - 5) + "%"; sh.style.top = (scrollY + innerHeight * (Math.random()*.2 + .02)) + "px";
+  window.shootStar = () => { sh.classList.remove("go"); sh.style.left = (Math.random()*45 - 5) + "%"; sh.style.top = (innerHeight * (Math.random()*.2 + .02)) + "px";
     void sh.offsetWidth; sh.classList.add("go"); setTimeout(() => sh.classList.remove("go"), 2700); };
   const next = () => setTimeout(() => { const b = document.body.classList;
     if (b.contains("tier-premium") && !b.contains("nostars") && document.visibilityState === "visible" && !matchMedia("(prefers-reduced-motion:reduce)").matches) shootStar();
