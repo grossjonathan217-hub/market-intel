@@ -1,0 +1,33 @@
+# Richtet die Arbeitsumgebung des Copilot-Coding-Agents ein: Python-Pakete für Tests und Test-App,
+# Playwright mit Chromium für Screenshots (dev/shot.js, dev/design.py).
+name: "Copilot Setup Steps"
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/copilot-setup-steps.yml"]
+  pull_request:
+    paths: [".github/workflows/copilot-setup-steps.yml"]
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Python-Pakete
+        working-directory: assistant
+        run: pip install -r requirements.txt pytest pytest-asyncio pillow
+      - name: Playwright + Chromium (für Screenshots)
+        working-directory: assistant
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Schnelltest
+        working-directory: assistant
+        run: python -m pytest -q -x tests/test_wxplaces.py

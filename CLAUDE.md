@@ -1,5 +1,7 @@
 # Hinweise für Claude
 
+- **Parallel mit GitHub Copilot:** Gemeinsame Regeln stehen in `.github/copilot-instructions.md` (Copilot liest nur diese). Regeln dort und hier gleich halten. Vor jeder Aufgabe `git pull` – Copilot kann inzwischen etwas geändert haben (seine PRs gehen auf denselben Branch). Den Block „Aktueller Stand“ dort schreibt `dev/fertig.py` (bzw. `dev/stand.py`) automatisch; zusätzlich korrigiert ihn die Aktion `.github/workflows/stand.yml` nach jedem Push.
+
 - Zu Beginn jeder Sitzung zuerst `assistant/log/AENDERUNGEN.md` und `assistant/log/VERZEICHNIS.md` lesen statt Git-Verlauf und viele Dateien. Am Ende der Sitzung dort einen kurzen Eintrag ergänzen (keine persönlichen Daten).
 - Offene Punkte stehen in `assistant/OFFEN.md`. Fragt der Nutzer „Was ist noch zu tun?“, diese Datei lesen und die Punkte nennen; Erledigtes dort abhaken, Neues ergänzen.
 - Antworten auf Deutsch, einfach und Schritt für Schritt.

@@ -3,6 +3,7 @@
 python dev/fertig.py "Titel" "Punkt 1" "Punkt 2" [--ui] [--tests 295]
   --ui      App-Version in app/web/sw.js um 0.01 erhöhen (bei jeder Änderung an der Oberfläche)
   --tests N Zahl grüner Tests in „Aktueller Stand“ eintragen
+Schreibt auch den Stand in .github/copilot-instructions.md (dev/stand.py).
 Danach nur noch: git add -A && git commit && git push. Keine persönlichen Daten in Titel/Punkten!
 """
 import datetime
@@ -42,6 +43,8 @@ def main(a: list[str]) -> None:
     entry = head + "".join(f"- {p}\n" for p in points) + "\n"
     i = log.index("## Sitzungen") + len("## Sitzungen\n\n")
     open(LOG, "w", encoding="utf-8").write(log[:i] + entry + log[i:])
+    import stand  # gemeinsame Anleitung für Copilot/Claude auf den neuen Stand bringen
+    stand.main()
     print(("Version " + ver + " · " if ver else "") + "Protokoll: " + head.strip())
 
 

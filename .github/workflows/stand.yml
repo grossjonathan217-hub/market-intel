@@ -1,0 +1,30 @@
+# Hält den Block „Aktueller Stand“ in .github/copilot-instructions.md aktuell –
+# falls ein Helfer (Claude oder Copilot) vergessen hat, dev/fertig.py auszuführen.
+name: stand
+on:
+  push:
+    branches: [claude/busy-feynman-xxgifi]
+    paths: ["assistant/app/web/sw.js", "assistant/log/AENDERUNGEN.md", ".github/copilot-instructions.md"]
+permissions:
+  contents: write
+concurrency:
+  group: stand
+  cancel-in-progress: false
+jobs:
+  stand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Stand prüfen und schreiben
+        run: |
+          python assistant/dev/stand.py --check && exit 0
+          python assistant/dev/stand.py
+          git config user.name "stand-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/copilot-instructions.md
+          git commit -m "Stand in der Copilot-Anleitung aktualisiert [skip ci]"
+          git pull --rebase origin claude/busy-feynman-xxgifi
+          git push origin HEAD:claude/busy-feynman-xxgifi

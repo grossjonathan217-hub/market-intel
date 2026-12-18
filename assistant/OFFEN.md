@@ -3,6 +3,9 @@
 Kurze Liste der offenen Punkte. Wenn gefragt wird „Was ist noch zu tun?“: diese Liste nennen.
 Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwörter oder Server-Adressen hier eintragen.
 
+## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
+- (nichts)
+
 ## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)
 - [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.
 - [ ] Auftragsverarbeitungsverträge (AVV) abschließen bzw. prüfen: Oracle (Cloud-Bedingungen), Google (Gemini API / Workspace) – und beim neuen KI-Anbieter.

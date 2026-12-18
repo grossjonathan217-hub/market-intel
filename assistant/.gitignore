@@ -7,3 +7,4 @@ seen.txt
 dev/.cookies.json
 dev/shots/
 /dev/design.css
+node_modules/

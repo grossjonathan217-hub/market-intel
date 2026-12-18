@@ -1,0 +1,96 @@
+# Anleitung für KI-Helfer (GitHub Copilot und Claude)
+
+Diese Datei ist die **gemeinsame Arbeitsanleitung** für alle KI-Helfer an diesem Projekt.
+Claude liest zusätzlich `CLAUDE.md`, Copilot liest diese Datei. Beide arbeiten **parallel** am selben Code –
+deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `CLAUDE.md` anpassen.
+
+<!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
+## Aktueller Stand (automatisch)
+- App-Version: **v1.91** (`assistant/app/web/sw.js`)
+- Tests: 335 grün
+- Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
+- Letzte Änderungen (neueste zuerst):
+  - 18.12.2026 – Copilot-Anleitung: gemeinsam mit Claude arbeiten
+  - 18.12.2026 – v1.91 Wetter: Orte suchen, wischen, Standort
+  - 18.12.2026 – v1.90 Heute steht an, Wetter-Himmel, direkt hinzufügen, neue Symbole
+  - 18.12.2026 – v1.89 Sternenhimmel: ein großes festes Bild
+  - 18.12.2026 – v1.88 Kalender ohne Apple: Termine per Screenshot übertragen
+- Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
+<!-- STAND:END -->
+
+## 1. Mit wem du arbeitest
+- Der Nutzer ist **kein Programmierer** und arbeitet vom iPhone/iPad. **Immer auf Deutsch**, einfach, kurz, Schritt für Schritt.
+- Fachbegriffe vermeiden oder in einem halben Satz erklären. Am Ende kurz sagen: was ist neu, was muss der Nutzer tun.
+- Er beschreibt Wünsche oft in einem langen Satz mit mehreren Punkten: **jeden Punkt** umsetzen und in der Antwort nummeriert abhaken.
+
+## 2. Das Projekt
+- **YPA** („Your Personal Assistant“): eine Web-App (PWA) für iPhone, Server in Python (FastAPI) mit Docker.
+- Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
+- Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
+  - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v1.91"`).
+  - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
+  - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
+- Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
+
+## 3. Zu Beginn jeder Aufgabe
+1. Neuesten Stand holen: `git pull` auf `claude/busy-feynman-xxgifi` (der andere Helfer kann inzwischen etwas geändert haben).
+2. `assistant/log/AENDERUNGEN.md` (oben) und `assistant/log/VERZEICHNIS.md` lesen – statt Git-Verlauf und vieler Dateien.
+3. Fragt der Nutzer „Was ist noch zu tun?“: `assistant/OFFEN.md` lesen und die Punkte nennen.
+
+## 4. Werkzeuge (in `assistant/`, immer zuerst nutzen – spart Zeit)
+- `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte.
+- `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
+- `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
+  dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
+- `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel) – **nach jeder Design-Änderung**.
+- `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
+
+## 5. So wird gearbeitet
+- **Design/Aussehen:** erst ein Entwurf, den der Nutzer sieht, dann einbauen.
+  - Bei Copilot ist der **Pull Request der Entwurf**: Screenshots (hell und dunkel, Handy-Größe 390×844) in die PR-Beschreibung,
+    kurz auf Deutsch erklären. Der Nutzer führt den PR zusammen = „einbauen“.
+  - Bei Claude: Entwurf auf lokalem Zweig, Bilder im Chat, nach „Ja“ hochladen.
+- **Fehlerbehebungen und klare Aufträge** („bau ein“, „ändere“, „man soll jetzt …“) dürfen direkt umgesetzt werden.
+- Gewohnte Symbole beibehalten. Farben der Stufen (Kostenlos/Pro/Premium) nicht ändern, wenn nicht ausdrücklich gewünscht. Zoomen bleibt gesperrt.
+- Jede Änderung an `index.html` oder `sw.js` → Version um 0.01 erhöhen (`fertig.py --ui`): v1.91 → v1.92 → … → v1.99 → v2.00.
+- Neue Funktionen bekommen Tests in `assistant/tests/`. Vor dem Abschluss: `python -m pytest -q` muss grün sein.
+- Server schonen: Zwischenspeichern, keine unnötigen Abrufe. Die KI auf dem Server darf **nie** selbst neuen Code schreiben oder ausführen.
+
+## 6. Abschluss jeder Aufgabe
+1. `cd assistant && python dev/fertig.py "Kurzer Titel" "Punkt 1" "Punkt 2" [--ui] --tests <Zahl grüner Tests>`
+   (schreibt Version, `log/AENDERUNGEN.md` und den Block „Aktueller Stand“ oben in dieser Datei).
+2. Erledigtes in `assistant/OFFEN.md` abhaken, Neues ergänzen.
+3. Ein Commit mit verständlicher deutscher Nachricht. **Kein** KI-Modellname in Commits oder Code.
+4. **Ziel-Branch ist `claude/busy-feynman-xxgifi`** (nicht `main`!). Copilot: PR mit Basis `claude/busy-feynman-xxgifi`.
+   Vorher den neuesten Stand dieses Branches einmischen; bei Konflikten in `sw.js`/`AENDERUNGEN.md`: neueste Version nehmen und
+   `fertig.py` erneut ausführen, damit die Version nicht doppelt vergeben wird.
+5. Dem Nutzer am Ende sagen: Version, was neu ist, und dass er den Server aktualisieren soll (Befehl siehe unten).
+
+## 7. Server aktualisieren (Befehl für den Nutzer)
+Der Nutzer kennt die Server-Adresse – sie steht **nie** im Repo. Im Chat mit Platzhalter nennen, er setzt sie selbst ein:
+```
+ssh -i ssh.key ubuntu@<SERVER> "cd ~/market-intel/assistant && git pull && (nohup sh -c 'sudo docker compose up -d --build && sudo docker image prune -f && sudo docker builder prune -f --keep-storage 1GB' > build.log 2>&1 &)"
+```
+Version prüfen (soll die neue Version zeigen):
+```
+ssh -i ssh.key ubuntu@<SERVER> "cd ~/market-intel/assistant && sudo docker compose exec -T assistant grep -o 'ypa-v[0-9.]*' /srv/app/web/sw.js"
+```
+
+## 8. Datenschutz und Sicherheit (sehr wichtig – das Repo ist öffentlich)
+- **Keine persönlichen Daten** in Code, Commits, Logs, `OFFEN.md` oder dieser Datei: keine Namen, E-Mails, Wohnorte, Geburtsdaten,
+  Server-Adressen/Domains, Links mit Codes, Spenden-Links. In Beispielen neutrale Orte („Musterstadt“) verwenden.
+- Nie nach Passwörtern, Schlüsseln oder Tokens fragen und sie nie in Code oder Chat schreiben. Zugangsdaten trägt der Nutzer nur
+  in die Admin-Felder der App oder im Server-Skript ein. Inhalte von `vault.key`, `ssh.key` oder Sicherungen nie anzeigen.
+- Der Admin darf keine Dienste von Nutzern mit deren Passwörtern einrichten.
+- Nichts bezahlen, abschließen oder E-Mails verschicken lassen ohne ausdrückliches OK des Nutzers (Verträge nur mit Eltern).
+- Keine Nachbauten bekannter Spiele, kein Auslesen fremder Rezeptseiten, keine Stimmen-Kopien.
+- Neue Datenflüsse (z. B. Standort, neuer Dienst) → Datenschutztext in `assistant/app/legal.py` ergänzen.
+
+## 9. Parallel arbeiten (Claude + Copilot)
+- Beide arbeiten auf demselben Branch `claude/busy-feynman-xxgifi`. Immer zuerst `git pull`, nie fremde Commits überschreiben,
+  nie `push --force`.
+- Der Block „Aktueller Stand“ oben wird nach jeder Aufgabe von `fertig.py` aktualisiert; zusätzlich prüft die GitHub-Aktion
+  `stand.yml` bei jedem Push, ob er stimmt, und korrigiert ihn sonst selbst.
+- Wenn du an einer großen Sache arbeitest, kurz in `assistant/OFFEN.md` unter „In Arbeit“ eintragen, damit der andere Helfer
+  nicht dieselbe Stelle ändert; danach wieder austragen.

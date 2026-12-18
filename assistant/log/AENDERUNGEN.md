@@ -12,6 +12,11 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 18.12.2026 – Copilot-Anleitung: gemeinsam mit Claude arbeiten
+- Gemeinsame Regeln in .github/copilot-instructions.md
+- Stand (Version, Tests, letzte Änderungen) wird automatisch eingetragen (fertig.py + Aktion stand.yml)
+- Copilot-Umgebung mit Tests, Test-App und Screenshots (copilot-setup-steps.yml)
+
 ### 18.12.2026 – v1.91 Wetter: Orte suchen, wischen, Standort
 - Lupe oben im Wetter: Orte suchen, hinzufügen, entfernen (bis 10)
 - Wischen zwischen Orten wie beim Kalender, Punkte zeigen die Seite
