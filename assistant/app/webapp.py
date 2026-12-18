@@ -1426,7 +1426,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.get("/app/api/security")
     async def security_get(request: Request):
-        uid = pk_me(request)
+        uid, _, _ = ctx(request)
+        if viewing(request):  # Testkonto, das der Admin ansieht: Bereich zeigen, aber nichts ändern
+            return {"passkeys": [], "twofa": False, "mail": False, "view": True}
         keys = sorted(pk_of(uid).items(), key=lambda kv: kv[1].get("created", ""))
         return {"passkeys": [{"id": k[:16], "name": v.get("name") or "Passkey", "created": v.get("created", "")[:10],
                               "used": (v.get("used") or "")[:10]} for k, v in keys],

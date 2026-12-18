@@ -5445,7 +5445,9 @@ function meCard(a){
 window.kontoPage = () => { const p = listPage("Konto"); p.querySelector("[data-body]").innerHTML = `<div id="konto-pg">${window._accBody || ""}</div>`; secRefresh(); };
 /* Anmeldung & Sicherheit: Passkeys + Code bei neuen Geräten */
 async function secRefresh(){
-  let d; try { d = await api("/app/api/security"); } catch(_){ return; }
+  let d; try { d = await api("/app/api/security"); }
+  catch(e){ document.querySelectorAll("[data-secgrp]").forEach(el => el.innerHTML = `<div class="sec">Anmeldung & Sicherheit</div><div class="group"><div class="cell"><div class="grow small muted">Gerade nicht ladbar: ${esc(e.message || "Unbekannter Fehler")}</div></div></div>`); return; }
+  if (d.view){ document.querySelectorAll("[data-secgrp]").forEach(el => el.innerHTML = `<div class="sec">Anmeldung & Sicherheit</div><div class="group"><div class="cell"><div class="grow small muted">Im Testkonto gibt es hier nichts zu ändern.</div></div></div>`); return; }
   const guest = !!(window._acc && window._acc.guest), html = `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
     <button class="cell ic" onclick="pkAdd()"><span class="badge b-blue">🔑</span><div class="grow">Passkey erstellen<div class="small muted">${pkOk() ? "Anmelden mit Face ID oder Touch ID – ohne Passwort" : "Geht in diesem Browser nicht – öffne die App über Safari oder vom Home-Bildschirm"}</div></div><span class="chev">›</span></button>
     ${d.passkeys.map(k => `<div class="cell ic"><span class="badge b-indigo">🔐</span><div class="grow">${esc(k.name)}<div class="small muted">Erstellt ${esc(dateDE(k.created, {day: "numeric", month: "short", year: "numeric"}))}${k.used ? ` · zuletzt benutzt ${esc(dateDE(k.used, {day: "numeric", month: "short"}))}` : ""}</div></div><button class="linkbtn" style="color:var(--danger,#e5484d)" onclick="pkDel('${esc(k.id)}')">Löschen</button></div>`).join("")}

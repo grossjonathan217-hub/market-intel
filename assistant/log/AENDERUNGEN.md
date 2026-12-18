@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.82** (`app/web/sw.js`). Tests: 324 grün (`python -m pytest -q`).
+- App-Version: **v1.83** (`app/web/sw.js`). Tests: 324 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.83 Anmeldung & Sicherheit im Testkonto sichtbar
+- Bereich fehlte beim Ansehen eines Testkontos (Server lehnte ab, App zeigte still nichts) – jetzt Hinweis statt Leere, Fehler werden angezeigt
 
 ### 18.12.2026 – v1.82 Passkey & Code bei neuen Geräten
 - Passkeys (Face ID/Touch ID): erstellen unter Profil → Konto → Anmeldung & Sicherheit, Anmelden mit Passkey auf der Login-Seite (app/passkey.py, ohne Zusatz-Paket)
