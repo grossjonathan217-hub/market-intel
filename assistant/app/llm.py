@@ -434,6 +434,21 @@ def memory_block(memories: list[dict] | None) -> str:
     return "Was du dir über mich gemerkt hast (ID in Klammern):\n" + lines
 
 
+def cal_import_block(svc) -> str:
+    """Im Chat „Kalender übertragen“: Screenshots von Kalender-Monaten auslesen und übernehmen."""
+    try:
+        if (svc.store.get("chat_topics") or {}).get("kalender") != svc.store.current_chat():
+            return ""
+    except Exception:  # noqa: BLE001
+        return ""
+    return ("Du bist gerade im Chat „Kalender übertragen“. Schickt der Nutzer einen Screenshot eines Kalenders "
+            "(Monats-, Wochen- oder Listenansicht): lies JEDEN sichtbaren Termin mit Datum, Uhrzeit und Titel genau "
+            "ab (Jahr aus dem Bild, sonst das nächstliegende) und rufe calendar_screenshot EINMAL pro Monat auf. "
+            "Zeig danach die Vorschau als nummerierte Liste (Serien kennzeichnen) und frag, ob du alles eintragen "
+            "sollst oder ob er noch den nächsten Monat schicken will (dann erkennst du monatliche Wiederholungen). "
+            "Erst nach einem Ja calendar_import aufrufen. Trag nie etwas ohne Zustimmung ein. Kurz und freundlich.")
+
+
 def calendar_rules(calendars: list[str]) -> str:
     return (
         f"- Verfügbare Kalender: {', '.join(calendars)}. Wähle bei add_calendar_event IMMER den passendsten "
@@ -795,7 +810,7 @@ class Gemini:
         from . import agent, coach, toolsel
         from .improve import active_rules
         from . import about as _about
-        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc)) if x)
+        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc), cal_import_block(svc)) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
         # alle Konten (auch Admin): nur passende Werkzeuge mitschicken

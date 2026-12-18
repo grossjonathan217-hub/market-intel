@@ -21,9 +21,14 @@ ICLOUD_URL = "https://caldav.icloud.com"
 DEFAULT_ALARMS = (timedelta(days=7), timedelta(days=2))
 
 
+RRULES = {"weekly": {"freq": "weekly"}, "biweekly": {"freq": "weekly", "interval": 2},
+          "monthly": {"freq": "monthly"}, "monthly_nth": {"freq": "monthly"}, "yearly": {"freq": "yearly"}}
+
+
 def build_event_ical(summary: str, start: datetime | date, end: datetime | date | None = None,
                      location: str | None = None, description: str | None = None,
-                     alarms: tuple[timedelta, ...] = DEFAULT_ALARMS, uid: str | None = None) -> str:
+                     alarms: tuple[timedelta, ...] = DEFAULT_ALARMS, uid: str | None = None,
+                     repeat: str | None = None, until: date | None = None) -> str:
     cal = Calendar()
     cal.add("prodid", "-//WhatsApp-Assistent//DE")
     cal.add("version", "2.0")
@@ -40,6 +45,14 @@ def build_event_ical(summary: str, start: datetime | date, end: datetime | date 
         ev.add("location", location)
     if description:
         ev.add("description", description)
+    if repeat in RRULES:
+        rule = dict(RRULES[repeat])
+        if repeat == "monthly_nth":
+            d0 = start.date() if isinstance(start, datetime) else start
+            rule["byday"] = f"{(d0.day - 1) // 7 + 1}{['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'][d0.weekday()]}"
+        if until:
+            rule["until"] = until
+        ev.add("rrule", rule)
     for before in alarms:
         al = Alarm()
         al.add("action", "DISPLAY")
@@ -295,10 +308,11 @@ class ICloudCalendar:
 
     async def add_event(self, summary: str, start: datetime | date, end: datetime | date | None = None,
                         location: str | None = None, description: str | None = None,
-                        calendar: str | None = None, uid: str | None = None) -> str:
+                        calendar: str | None = None, uid: str | None = None,
+                        repeat: str | None = None, until: date | None = None) -> str:
         if not self.configured:
             raise RuntimeError("iCloud ist noch nicht eingerichtet (ICLOUD_USER / ICLOUD_APP_PASSWORD)")
-        ical = build_event_ical(summary, start, end, location, description, uid=uid)
+        ical = build_event_ical(summary, start, end, location, description, uid=uid, repeat=repeat, until=until)
         return await asyncio.to_thread(self._add_sync, ical, calendar)
 
     async def calendar_colors(self) -> dict[str, str]:

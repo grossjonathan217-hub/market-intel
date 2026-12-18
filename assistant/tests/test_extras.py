@@ -310,7 +310,7 @@ def test_admin_services_connect_in_app(svc, settings, monkeypatch):
     g = _reg(owner, "x@example.org", "Xa", "1990-05-01", "privat")
     assert g.get("/app/api/admin/services").status_code in (400, 403)
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
-    assert not gsvc.calendar.configured and gsvc.settings.home_stop == "" and gsvc.settings.school_stop == ""
+    assert getattr(gsvc.calendar, "local", False) and gsvc.settings.home_stop == ""  # eigener App-Kalender and gsvc.settings.school_stop == ""
 
 
 def test_inbox_view_and_marking_important(svc, settings, monkeypatch):

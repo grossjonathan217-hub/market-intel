@@ -107,6 +107,11 @@ GROUPS: dict[str, dict] = {
         "kw": r"routine|jeden (tag|morgen|abend|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|"
               r"regelmäßig|hintergrund|beobacht|überwach|melde dich|sag mir bescheid wenn|auftrag",
     },
+    "kalenderimport": {
+        "label": "Kalender aus Screenshots übertragen (Termine sammeln, Serien erkennen, eintragen)",
+        "tools": ["calendar_screenshot", "calendar_import"],
+        "kw": r"screenshot|bildschirmfoto|übertrag|importier|alle termine|kalender.{0,30}(bild|foto)",
+    },
     "fristen": {
         "label": "Premium: Abos, Verträge, Fristen (Kündigung, Rechnung), Tag planen, Rückwärts planen",
         "tools": ["add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards"],
@@ -152,7 +157,13 @@ def pick_groups(store, message: str, history: list[dict] | None, attachments: bo
     text = "\n".join(texts)
     picked = {name for name, rx in _KW.items() if rx.search(text)}
     if attachments:
-        picked |= {"recherche", "lernen", "schule", "fristen"}
+        picked |= {"recherche", "lernen", "schule", "fristen", "kalenderimport"}
+    try:  # im Chat „Kalender übertragen“ immer dabei
+        cur = store.current_chat()
+        if (store.get("chat_topics") or {}).get("kalender") == cur:
+            picked.add("kalenderimport")
+    except Exception:  # noqa: BLE001
+        pass
     now = time.time()
     recent = store.get("tool_groups_recent") or {}
     picked |= {g for g, ts in recent.items() if g in GROUPS and now - ts < RECENT_SECONDS}

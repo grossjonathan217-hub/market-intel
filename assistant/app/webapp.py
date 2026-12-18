@@ -5279,6 +5279,12 @@ werden.</label></p>
             gsvc.store.note("mitteilungen", "✅ Deine Eltern haben zugestimmt – du kannst YPA jetzt nutzen.")
         return legal._page("Danke!", "<p>Deine Zustimmung ist gespeichert. Dein Kind kann YPA jetzt nutzen.</p>")
 
+    CAL_IMPORT_HELLO = ("📅 **Kalender übertragen**\n\nSchick mir Screenshots aus deiner Kalender-App – am besten die "
+                        "**Monatsansicht**, ein Monat pro Bild. Ich lese alle Termine ab und zeig dir zuerst eine "
+                        "Vorschau. Erst wenn du Ja sagst, trage ich sie ein.\n\n🔁 Schick **zwei Monate** "
+                        "hintereinander, dann erkenne ich auch, was jede Woche oder jeden Monat wiederkommt.\n\n"
+                        "🔒 Deine Termine bleiben nur in der App – keine Verbindung zu Apple oder Google.")
+
     # ---- Monats-Kalender (Anstehend → Termine) ----
     cal_cache: dict[tuple, tuple[float, list]] = {}
 
@@ -5311,6 +5317,25 @@ werden.</label></p>
             cal_cache.clear()
         cal_cache[key] = (root.now().timestamp(), out)
         return {"connected": True, "events": out}
+
+    @app.post("/app/api/calendar/import/start")
+    async def calendar_import_start(request: Request):
+        """„Jetzt einrichten“: App-Kalender einschalten und den Chat „Kalender übertragen“ öffnen."""
+        uid, svc, _ = ctx(request)
+        from .db import TOPICS_EXTRA
+        if svc.guest and tenants is not None:
+            from .tenants import enabled, features
+            if "kalender" not in enabled(svc):
+                cur = features(svc)
+                cur["kalender"] = {"since": svc.now().isoformat(timespec="minutes"), "local": True}
+                svc.store.set("features", cur)
+                tenants.reload(tenants.folder_of(uid))
+                uid, svc, _ = ctx(request)
+        cid = svc.store.topic_chat("kalender", TOPICS_EXTRA["kalender"])
+        if not svc.store.query("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cid,)):
+            svc.store.add_message("model", CAL_IMPORT_HELLO, cid)
+        svc.store.set("chat_cur", cid)
+        return {"id": cid}
 
     @app.get("/app/api/calendar/names")
     async def calendar_list(request: Request):
@@ -5892,12 +5917,7 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
                 loc = await Weather(g("city"), root.settings.tz_name, svc.store).locate()
                 entry |= {"city": loc.get("name") or g("city"), "stop": g("stop")}
             elif key == "kalender":
-                if not (EMAIL_RE.match(g("user").lower()) and g("password")):
-                    raise ValueError("Bitte Apple-ID (E-Mail) und App-spezifisches Passwort eingeben.")
-                cal = ICloudCalendar(g("user"), g("password"), g("calendar"), root.settings.tz)
-                names = await asyncio.wait_for(cal.calendar_names(), 30)
-                entry |= {"user": g("user"), "calendar": g("calendar"), "calendars": ", ".join(names)[:300],
-                          "password": seal(root.settings.data_dir, g("password"), tenants.folder_of(uid))}
+                entry |= {"local": True}  # eigener App-Kalender – keine Verbindung zu Apple/Google mehr
             elif key == "email":
                 if not (EMAIL_RE.match(g("user").lower()) and g("password")):
                     raise ValueError("Bitte Gmail-Adresse und App-Passwort eingeben.")

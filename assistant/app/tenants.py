@@ -33,6 +33,7 @@ from .db import Store
 from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
+from .integrations.local_calendar import LocalCalendar
 from .integrations.untis import Untis
 from .integrations.weather import Weather
 from .services import Services
@@ -48,12 +49,13 @@ FREE_TOOLS = {"add_todo", "complete_todo", "snooze_todo", "list_todos", "add_rem
               "list_reminders", "set_alarm", "alarm_off", "list_alarms", "set_alarm_preferences", "add_list_item",
               "remove_list_item", "get_list", "lists_overview", "add_recipe_to_list", "add_note", "search_notes", "delete_note", "add_homework",
               "get_homework", "add_countdown", "list_countdowns", "delete_countdown", "add_habit", "log_habit",
-              "add_calendar_event", "update_calendar_event", "delete_calendar_event", "get_calendar_events"}
+              "add_calendar_event", "update_calendar_event", "delete_calendar_event", "get_calendar_events",
+              "calendar_screenshot", "calendar_import"}
 
 # Funktionen, die Dienste/Geheimnisse des Besitzers bräuchten oder auf dem Server Code ausführen
 GUEST_DENY = {
     "get_calendar_events", "delete_calendar_event", "update_calendar_event", "add_calendar_event", "find_free_time",
-    "get_emails", "read_email", "draft_email", "find_connections", "plan_departure", "plan_wakeup",
+    "calendar_screenshot", "calendar_import", "get_emails", "read_email", "draft_email", "find_connections", "plan_departure", "plan_wakeup",
     "list_lights", "control_lights", "light_scene", "set_wake_light", "start_focus_timer", "stop_focus_timer",
     "get_timetable", "add_homework", "get_homework", "kitchen_duty_answer", "kitchen_settings",
     "suggest_improvements", "decide_improvement", "list_improvements", "switch_off_improvement", "system_status",
@@ -72,7 +74,8 @@ FEATURES: dict[str, dict] = {
     "siri": {"name": "Siri", "tools": set()},
     "wetter": {"name": "Wohnort (Wetter & Bahn)", "tools": {"get_weather"}},
     "kalender": {"name": "Kalender", "tools": {"get_calendar_events", "delete_calendar_event", "update_calendar_event",
-                                               "add_calendar_event", "find_free_time"}},
+                                               "add_calendar_event", "find_free_time", "calendar_screenshot",
+                                               "calendar_import"}},
     "email": {"name": "E-Mails", "tools": {"get_emails", "read_email", "draft_email"}},
     "stundenplan": {"name": "Stundenplan", "tools": {"get_timetable", "add_homework", "get_homework"}},
 }
@@ -555,8 +558,9 @@ class Tenants:
                                        wa_token="", wa_phone_number_id="", wa_verify_token="", wa_app_secret="",
                                        wa_owner_number="", anthropic_api_key="")
         svc = Services(settings=settings, store=store, wa=GuestMessenger(store),
-                       calendar=ICloudCalendar(cal.get("user", ""), sec("kalender"), cal.get("calendar", ""),
-                                               r.settings.tz),
+                       calendar=(ICloudCalendar(cal.get("user", ""), sec("kalender"), cal.get("calendar", ""),
+                                                r.settings.tz) if cal.get("user") and cal.get("password")
+                                 else LocalCalendar(store, r.settings.tz)),  # eigener App-Kalender (ohne Apple)
                        gmail=Gmail(mail.get("user", ""), sec("email")), govee=Govee(""),
                        untis=Untis(un.get("server", ""), un.get("school", ""), un.get("user", ""), sec("stundenplan"),
                                    r.settings.tz),

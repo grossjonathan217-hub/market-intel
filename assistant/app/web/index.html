@@ -3757,10 +3757,7 @@ const FEAT = [
  {key:"siri", title:"🗣️ Siri „Assistent“", short:true, about:"Frag deinen Assistenten per Siri: „Hey Siri, Assistent“."},
  {key:"wetter", title:"🌤️ Wohnort (Wetter & Bahn)", about:"Für Wetter-Infos und Bahnverbindungen ab deiner Haltestelle.",
   fields:[["city","Wohnort (z. B. Köln)","text"],["stop","Haltestelle in der Nähe (optional)","text"]]},
- {key:"kalender", title:"📅 Eigener Kalender (iCloud)", about:"Dein Assistent sieht deine Termine und trägt neue in deinen iPhone-Kalender ein.",
-  open:["Apple-Seite öffnen","https://account.apple.com/account/manage/section/security"],
-  steps:["Tippe auf <b>Apple-Seite öffnen</b> (oder öffne <b>appleid.apple.com</b>) und melde dich an.","<b>Anmelden und Sicherheit</b> → <b>App-spezifische Passwörter</b> → <b>+</b>.","Name: <code>YPA</code> → das Passwort wird angezeigt (Form <code>abcd-efgh-ijkl-mnop</code>) → kopieren.","Hier unten deine Apple-ID und dieses Passwort einfügen. <b>Nicht</b> dein normales Apple-Passwort!"],
-  fields:[["user","Apple-ID (E-Mail)","email"],["password","App-spezifisches Passwort","password"],["calendar","Kalendername (optional, leer = erster)","text"]]},
+ {key:"kalender", title:"📅 Kalender", about:"Deine Termine direkt in der App – ohne Verbindung zu Apple oder Google. Du schickst nur Screenshots, der Assistent trägt alles ein.", local:true, fields:[]},
  {key:"email", title:"✉️ Eigene E-Mails (Gmail)", about:"Dein Assistent liest deine ungelesenen Mails, zeigt dir die wichtigen und schreibt Entwürfe. Er schickt nie selbst etwas ab.",
   open:["Google-Seite öffnen","https://myaccount.google.com/apppasswords"],
   steps:["Falls noch aus: bei Google <b>Sicherheit</b> → <b>Bestätigung in zwei Schritten</b> einschalten.","Tippe auf <b>Google-Seite öffnen</b> – du landest direkt bei den <b>App-Passwörtern</b>.","Name: <code>YPA</code> → <b>Erstellen</b> → das 16-stellige Passwort kopieren.","Hier unten deine Gmail-Adresse und dieses App-Passwort einfügen."],
@@ -3797,6 +3794,12 @@ function renderGuestSetup(s){
         h += `<div class="warnbox">Dein Link ist <b>geheim</b>: kopieren ja, weiterschicken oder fotografieren nein.</div>
           <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sec small" onclick="helpSetup('${f.key}')"><i data-g="💬"></i> Hilfe im Chat</button><button class="btn sec small" onclick="newLink()">Neuer Link</button><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
       }
+    } else if (f.local && !st.user){
+      if (on) h += `<div class="tip"><i data-g="ok"></i> Dein App-Kalender ist an. Termine liegen nur in deinem Konto.</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn small" onclick="calImport()">📸 Termine übertragen</button><button class="btn sec small" onclick="setFeature('kalender', false)">Ausschalten</button></div>`;
+      else h += `<ol class="cal-how"><li>Tippe auf <b>Jetzt einrichten</b> – du landest im Kalender-Chat.</li><li>Mach in deiner Kalender-App <b>Screenshots</b> von den Monaten, die du übertragen willst, und schick sie dem Assistenten.</li><li>Er zeigt dir alle Termine und trägt sie nach deinem OK ein. Schickst du <b>zwei Monate</b>, erkennt er auch, was jede Woche oder jeden Monat wiederkommt.</li></ol>
+        <button class="btn" style="width:100%;margin-top:4px" onclick="calImport()">Jetzt einrichten</button>
+        <p class="small muted" style="margin:8px 2px 0">Keine Apple-ID, kein Passwort – es wird nichts mit deinem Konto verknüpft.</p>`;
     } else if (on){
       const info = f.key==="wetter" ? `${esc(st.city||"")}${st.stop?` · Haltestelle ${esc(st.stop)}`:""}`
         : f.key==="kalender" ? `${esc(st.user||"")}${st.calendars?`<br><span class="small muted">Kalender: ${esc(st.calendars)}</span>`:""}`
@@ -4118,7 +4121,7 @@ window.testPush = async () => { try { const r = await post("/app/api/push/test")
 /* --- Mehr --- */
 const FEATURES = [
  ["🏫","blue","Schule & Lernen",["Stundenplan, Ausfälle und Vertretungen aus Untis","Hausaufgaben aus deiner Notiz „HA“ mit Erinnerungen","Noten eintragen und Durchschnitt ausrechnen","Lernpläne für Arbeiten, Probeklausuren, Karteikarten und Vokabel-Abfrage"]],
- ["📅","red","Termine & Alltag",["Termine lesen und eintragen (iCloud-Kalender)","Bus und Bahn: nächste Verbindungen und wann du losmusst","Countdown bis zu Ferien und Terminen","Ziele und Trainings festhalten"]],
+ ["📅","red","Termine & Alltag",["Termine lesen und eintragen (Kalender in der App, per Screenshot übertragen)","Bus und Bahn: nächste Verbindungen und wann du losmusst","Countdown bis zu Ferien und Terminen","Ziele und Trainings festhalten"]],
  ["⏰","orange","Wecker",["Wecker stellen und löschen (über Kurzbefehl)","Schulwecker automatisch zur ersten Stunde","Fokus „Nicht stören“ während der Schulzeit"]],
  ["📱","pink","Bildschirmzeit",["Meldet sich, wenn du zu lange z. B. auf TikTok bist, und erinnert an deine To-dos","Tageslimits pro App – sagt dir, wenn du es erreicht hast","Limits im Chat setzen, ändern und entfernen"]],
  ["✅","green","Organisation",["Erinnerungen, einmalig oder wiederkehrend","To-dos und Einkaufsliste","Sich Dinge merken, z. B. Geburtstage","Tagebuch und Stimmung"]],
@@ -4828,6 +4831,9 @@ window.chatSearch = (q) => { clearTimeout(srchT); srchT = setTimeout(async () =>
   const mark = (t) => { const i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(t) : esc(t.slice(0, i)) + `<mark>${esc(t.slice(i, i + q.length))}</mark>` + esc(t.slice(i + q.length)); };
   box.innerHTML = r.hits.length ? `<div class="sec">${r.hits.length}${r.hits.length >= 50 ? "+" : ""} Treffer</div><div class="group">${r.hits.map(x => `<button class="cell chat-row" onclick="openChat(${x.chat})"><div class="grow" style="min-width:0"><div class="small muted">${esc(x.chat_title)} · ${esc(dayName(x.ts.slice(0, 10)))}</div><div class="hs-t">${x.role === "user" ? "Du: " : ""}${mark(x.snippet)}</div></div><span class="chev">›</span></button>`).join("")}</div>`
     : `<div class="group" style="margin-top:14px"><div class="cell muted">Nichts gefunden für „${esc(q)}“</div></div>`; }, 250); };
+/* Kalender per Screenshots übertragen: Kalender einschalten (ohne Zugangsdaten) und in den Kalender-Chat */
+window.calImport = async () => { let r; try { r = await post("/app/api/calendar/import/start", {}); } catch(e){ toast(e.message); return; }
+  setupCache = null; lastId = 0; $("#msgs").innerHTML = ""; show("chat"); };
 window.openChat = async (id) => { try { await post("/app/api/chats/switch", {id}); } catch(e){ toast(e.message); loadHistory(); return; }
   lastId = 0; $("#msgs").innerHTML = ""; show("chat"); };
 window.delChatId = async (id, btn) => {

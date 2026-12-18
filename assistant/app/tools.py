@@ -70,7 +70,29 @@ DECLARATIONS = [
                          "end_time": {**S, "description": "HH:MM, optional"},
                          "location": S, "notes": S,
                          "calendar": {**S, "description": "Name des passenden Kalenders aus der Liste 'Verfügbare "
-                                                          "Kalender' im Systemprompt"}}, ["title", "date"])},
+                                                          "Kalender' im Systemprompt"},
+                         "repeat": {**S, "enum": ["weekly", "biweekly", "monthly", "monthly_nth", "yearly"],
+                                    "description": "Serie: jede Woche, alle 2 Wochen, jeden Monat am gleichen Tag, "
+                                                   "jeden Monat am gleichen Wochentag (z. B. 1. Montag), jährlich"},
+                         "repeat_until": {**S, "description": "YYYY-MM-DD, letzte Wiederholung (optional)"}},
+                        ["title", "date"])},
+    {"name": "calendar_screenshot",
+     "description": "Kalender-Screenshot auswerten: ALLE Termine, die auf dem Bild zu sehen sind, für EINEN Monat "
+                    "übergeben. Sie werden gesammelt (noch nicht eingetragen); Wiederholungen (wöchentlich/monatlich) "
+                    "erkennt das Werkzeug selbst über alle bisher geschickten Monate. Danach Ergebnis zeigen und "
+                    "fragen, ob eingetragen werden soll.",
+     "parameters": _obj({"month": {**S, "description": "YYYY-MM des Monats auf dem Screenshot"},
+                         "events": {"type": "array", "items": _obj({
+                             "title": S, "date": {**S, "description": "YYYY-MM-DD"},
+                             "time": {**S, "description": "HH:MM Beginn, leer = ganztägig"},
+                             "end_time": {**S, "description": "HH:MM, optional"}, "location": S},
+                             ["title", "date"])}}, ["month", "events"])},
+    {"name": "calendar_import",
+     "description": "Die gesammelten Screenshot-Termine jetzt in den Kalender eintragen (nach Zustimmung) – "
+                    "oder mit discard=true verwerfen.",
+     "parameters": _obj({"skip": {"type": "array", "items": I,
+                                  "description": "Nummern aus der Vorschau, die NICHT eingetragen werden sollen"},
+                         "discard": B})},
     {"name": "add_todo", "description": "Neues To-do speichern. Ohne Datum = heute. Fällige To-dos werden alle 30 Min "
                                         "erinnert, bis sie als erledigt gemeldet werden.",
      "parameters": _obj({"text": S, "due": {**S, "description": "YYYY-MM-DD; leer = heute"},
@@ -720,7 +742,8 @@ class ToolRunner:
 
     async def t_add_calendar_event(self, title: str, date: str, start_time: str | None = None,
                                    end_time: str | None = None, location: str | None = None,
-                                   notes: str | None = None, calendar: str | None = None) -> dict:
+                                   notes: str | None = None, calendar: str | None = None,
+                                   repeat: str | None = None, repeat_until: str | None = None) -> dict:
         d = _parse_date(date, self.svc.now().date())
         st, et = _parse_time(start_time), _parse_time(end_time)
         tz = self.svc.settings.tz
@@ -733,12 +756,108 @@ class ToolRunner:
             start, end = d, None
         conflicts = await self._conflicts(d, start, end) if st else []
         uid = f"{uuid.uuid4()}@assistent"
-        cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar, uid=uid)
+        extra = {}
+        if repeat:
+            from .integrations.local_calendar import FREQS
+            if repeat not in FREQS:
+                return {"error": "repeat muss weekly, biweekly, monthly, monthly_nth oder yearly sein"}
+            extra = {"repeat": repeat, "until": _parse_date(repeat_until, d) if repeat_until else None}
+        cal_name = await self.svc.calendar.add_event(title, start, end, location, notes, calendar=calendar, uid=uid,
+                                                     **extra)
         res = {"ok": True, "id": uid, "calendar": cal_name, "date": d.isoformat(), "weekday": WEEKDAYS_DE[d.weekday()],
                "time": start_time or "ganztägig", "reminders": "1 Woche und 2 Tage vorher"}
+        if repeat:
+            from .integrations.local_calendar import REPEAT_DE
+            res["repeat"] = REPEAT_DE[repeat]
         if conflicts:
             res["conflicts"] = conflicts
         return res
+
+    async def t_calendar_screenshot(self, month: str, events: list[dict]) -> dict:
+        """Termine eines Monats (aus einem Screenshot) sammeln und Serien über alle Monate erkennen."""
+        from .integrations.local_calendar import IMPORT_KEY, REPEAT_DE, detect_series
+        if not re.fullmatch(r"\d{4}-\d{2}", month or ""):
+            return {"error": "month bitte als YYYY-MM"}
+        today = self.svc.now().date()
+        clean = []
+        for e in (events or [])[:150]:
+            if not isinstance(e, dict) or not str(e.get("title") or "").strip():
+                continue
+            try:
+                d = _parse_date(str(e.get("date") or ""), today)
+            except Exception:  # noqa: BLE001
+                continue
+            try:
+                st, et = _parse_time(e.get("time")), _parse_time(e.get("end_time"))
+            except Exception:  # noqa: BLE001 – unlesbare Uhrzeit: ganztägig
+                st = et = None
+            clean.append({"title": str(e["title"]).strip()[:120], "date": d.isoformat(),
+                          "time": st.strftime("%H:%M") if st else "", "end_time": et.strftime("%H:%M") if et else "",
+                          "location": str(e.get("location") or "").strip()[:100]})
+        st = self.svc.store.get(IMPORT_KEY) or {"months": {}}
+        st["months"][month] = clean  # gleicher Monat nochmal = ersetzen
+        self.svc.store.set(IMPORT_KEY, st)
+        months = sorted(st["months"])
+        found = detect_series([i for m in months for i in st["months"][m]], months)
+        preview = []
+        for n, it in enumerate(found, 1):
+            dd = date.fromisoformat(it["date"])
+            when = f"{WEEKDAYS_DE[dd.weekday()][:2]} {dd:%d.%m.}" + (f" {it['time']}" if it["time"] else "")
+            if it.get("repeat"):
+                when = f"ab {when}, {REPEAT_DE[it['repeat']]}"
+            preview.append(f"{n}. {it['title']} – {when}")
+        res = {"ok": True, "months_seen": months, "count": len(found), "preview": preview,
+               "series": sum(1 for i in found if i.get("repeat")),
+               "hint": "Zeig die Vorschau als nummerierte Liste und frag: alles eintragen (calendar_import), einzelne "
+                       "Nummern weglassen oder erst noch einen Monat schicken? Serien gelten unbegrenzt."}
+        if len(months) < 2:
+            res["tip"] = ("Monatliche Wiederholungen sind erst mit einem zweiten Monat sicher – biete an, noch den "
+                          "nächsten Monat als Screenshot zu schicken.")
+        return res
+
+    async def t_calendar_import(self, skip: list[int] | None = None, discard: bool = False) -> dict:
+        from .integrations.local_calendar import IMPORT_KEY, LocalCalendar, detect_series, to_start
+        st = self.svc.store.get(IMPORT_KEY) or {}
+        if discard:
+            self.svc.store.set(IMPORT_KEY, None)
+            return {"ok": True, "discarded": True}
+        months = sorted((st.get("months") or {}))
+        if not months:
+            return {"error": "Es sind keine Screenshot-Termine gesammelt."}
+        found = detect_series([i for m in months for i in st["months"][m]], months)
+        skip_set = {int(x) for x in (skip or []) if str(x).lstrip("-").isdigit()}
+        tz, cal = self.svc.settings.tz, self.svc.calendar
+        have = set()
+        try:  # schon vorhandene Termine nicht doppelt eintragen
+            a = datetime.combine(date.fromisoformat(found[0]["date"]), time(0), tz)
+            for e in await cal.list_events(a, a + timedelta(days=70)):
+                have.add((e["summary"].strip().lower(), e["start"].date().isoformat(),
+                          "" if e["all_day"] else f"{e['start']:%H:%M}"))
+        except Exception:  # noqa: BLE001
+            pass
+        added, dup = 0, 0
+        new = []
+        for n, it in enumerate(found, 1):
+            if n in skip_set:
+                continue
+            if (it["title"].lower(), it["date"], it["time"]) in have:
+                dup += 1
+                continue
+            start, end = to_start(it, tz)
+            if isinstance(cal, LocalCalendar):
+                new.append(cal.make(it["title"], start, end, it.get("location"), None, None, it.get("repeat"),
+                                    None, it.get("exdates")))
+            else:
+                await cal.add_event(it["title"], start, end, it.get("location") or None, None,
+                                    repeat=it.get("repeat"))
+            added += 1
+        if new:
+            cal.add_many(new)
+        self.svc.store.set(IMPORT_KEY, None)
+        from .webapp import calendar_changed
+        calendar_changed(self.svc)
+        return {"ok": True, "added": added, "already_there": dup,
+                "series": sum(1 for n, i in enumerate(found, 1) if i.get("repeat") and n not in skip_set)}
 
     async def _conflicts(self, d, start: datetime, end: datetime) -> list[str]:
         """Überschneidungen mit anderen Terminen oder der Schulzeit."""
