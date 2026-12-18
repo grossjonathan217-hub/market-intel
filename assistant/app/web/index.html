@@ -1285,6 +1285,51 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .abkb-c{flex:none;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--card);color:var(--text);font:inherit;font-size:13.5px;white-space:nowrap}
 .wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
+/* Finanzen minimal (v2.10) */
+.sheet-bg.fxm,body.tier-premium:not(.nostars) .sheet-bg.fxm{background:var(--m-bg)!important;background-image:none!important}
+.fxm .sheet{background:transparent!important}
+.fxm{--m-bg:#f3f6fd;--m-card:#fff;--m-ink:#0b1f63;--m-text:#141a2e;--m-soft:#7c86a2;--m-line:rgba(11,31,99,.07);--m-track:#e6ebf7;--m-blue:linear-gradient(150deg,#1d4fc4,#0b1f63);--m-acc:#1d4fc4;--m-sh:0 1px 2px rgba(11,31,99,.05)}
+:root[data-theme=dark] .fxm{--m-bg:#060d2b;--m-card:#0e1a45;--m-ink:#fff;--m-text:#eef2ff;--m-soft:#8f9cc4;--m-line:rgba(255,255,255,.07);--m-track:#1a2a62;--m-blue:linear-gradient(150deg,#3b6cf0,#1a3aa8);--m-acc:#7ea3ff;--m-sh:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fxm{--m-bg:#060d2b;--m-card:#0e1a45;--m-ink:#fff;--m-text:#eef2ff;--m-soft:#8f9cc4;--m-line:rgba(255,255,255,.07);--m-track:#1a2a62;--m-blue:linear-gradient(150deg,#3b6cf0,#1a3aa8);--m-acc:#7ea3ff;--m-sh:none}}
+.fxm .group,.fxm .card{background:var(--m-card);border-radius:20px;box-shadow:var(--m-sh);color:var(--m-text)}
+.fxm .sec{color:var(--m-soft)}
+.fxm .xtop{text-align:center;padding:22px 0 4px}
+.fxm .xtop .xl{font-size:13px;color:var(--m-soft);letter-spacing:.3px}
+.fxm .xtop .xn{font-size:54px;font-weight:300;letter-spacing:-2px;color:var(--m-ink);line-height:1.1;margin:4px 0 8px;background:none;border:0;font-family:inherit;padding:0}
+.fxm .xtop .xn small{font-size:26px;color:var(--m-soft)}
+.fxm .xpill{display:inline-flex;gap:7px;align-items:center;padding:7px 14px;border-radius:30px;background:var(--m-card);font-size:13px;color:var(--m-text);box-shadow:var(--m-sh);border:0;font-family:inherit}
+.fxm .xpill i{width:8px;height:8px;border-radius:50%;background:var(--m-acc)}
+.fxm .xbtns{display:flex;justify-content:center;gap:28px;margin:26px 0 22px}
+.fxm .xrb{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:var(--m-text);background:none;border:0;padding:0;font-family:inherit}
+.fxm .xrb span{width:62px;height:62px;border-radius:50%;background:var(--m-card);color:var(--m-acc);display:grid;place-items:center;box-shadow:0 6px 18px -8px rgba(11,31,99,.35)}
+.fxm .xrb.xpr span{background:var(--m-blue);color:#fff;box-shadow:0 10px 22px -8px rgba(29,79,196,.7)}
+.fxm .xrb svg{width:24px;height:24px;stroke-width:1.8}
+.fxm .xcard{display:block;width:100%;text-align:left;border:0;font-family:inherit;background:var(--m-card);border-radius:20px;padding:16px 18px;box-shadow:var(--m-sh)}
+.fxm .xcard .xt{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--m-text);margin-bottom:10px}
+.fxm .xbar{height:6px;border-radius:3px;background:var(--m-track);overflow:hidden}.fxm .xbar i{display:block;height:100%;border-radius:3px;background:var(--m-blue)}
+.fxm .xlist{background:var(--m-card);border-radius:20px;padding:2px 18px;margin-top:14px;box-shadow:var(--m-sh)}
+.fxm .xln{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 0;border:0;border-bottom:1px solid var(--m-line);font-size:16px;color:var(--m-text);background:none;width:100%;text-align:left;font-family:inherit}
+.fxm .xln:last-child{border-bottom:0}.fxm .xln>span{color:var(--m-soft);white-space:nowrap}.fxm .xln b{font-weight:500}
+.fxm .xln .xsub{font-size:13px;color:var(--m-soft);margin-top:2px;font-weight:400}
+.fxm .xln .xplus{color:var(--m-acc);font-weight:600}
+.fxm .xln.xadd b{color:var(--m-acc)}
+.fxm h2.xs{font-size:12px;font-weight:600;color:var(--m-soft);margin:22px 4px 6px;letter-spacing:.6px;text-transform:uppercase}
+.fxm .xfoot{text-align:center;color:var(--m-soft);font-size:12px;margin:18px 20px 0;line-height:1.4}
+.fxm .xseg{display:flex;background:var(--m-track);border-radius:12px;padding:3px;margin-top:14px}
+.fxm .xseg button{flex:1;text-align:center;padding:9px;border-radius:10px;font-size:14px;font-weight:500;color:var(--m-soft);border:0;background:none;font-family:inherit}
+.fxm .xseg button.xon{background:var(--m-card);color:var(--m-ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.fxm .xkinds{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:18px 0 4px}
+.fxm .xkinds button{padding:9px 15px;border-radius:30px;background:var(--m-card);font-size:14px;font-weight:500;color:var(--m-text);box-shadow:var(--m-sh);border:0;font-family:inherit}
+.fxm .xkinds button.xon{background:var(--m-blue);color:#fff}
+.fxm .xamt{display:block;width:100%;border:0;background:none;text-align:center;font-size:54px;font-weight:300;letter-spacing:-2px;color:var(--m-ink);font-family:inherit;padding:0;outline:0}
+.fxm .xamt::placeholder{color:var(--m-track)}
+.fxm .xln select{border:0;background:none;color:var(--m-soft);font:inherit;font-size:16px;text-align:right;max-width:60%}
+.fxm .xgo{display:block;width:100%;margin-top:18px;padding:15px;border:0;border-radius:16px;background:var(--m-blue);color:#fff;font-weight:600;font-size:16px;font-family:inherit}
+.fxm .xdel{display:block;margin:14px auto 0;border:0;background:none;color:var(--bad,#e5484d);font:inherit;font-size:15px}
+.fxm .xring{flex:none;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--m-acc) calc(var(--p)*1%),var(--m-track) 0);display:grid;place-items:center}
+.fxm .xring::after{content:"";width:34px;height:34px;border-radius:50%;background:var(--m-card)}
+.fxm .xico{flex:none;width:44px;height:44px;border-radius:50%;background:var(--m-track);color:var(--m-acc);display:grid;place-items:center}.fxm .xico svg{width:20px;height:20px}
+.fxm .xedit{border:0;background:none;color:var(--m-soft);font-size:17px;padding:4px 2px 4px 8px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
 .mt-rec{width:84px;height:84px;border-radius:50%;border:5px solid color-mix(in srgb,#e5484d 30%,transparent);background:#e5484d;margin:18px auto 10px;display:block;position:relative;cursor:pointer}
 .mt-rec.on::after{content:"";position:absolute;inset:22px;border-radius:6px;background:#fff}
@@ -4066,29 +4111,28 @@ const finPrompt = (title, ph, val, fn) => sheet(title, `<div class="group"><div 
 async function finLoad(){ try { finD = await api("/app/api/fin"); } catch(e){ toast(e.message); return null; } return finD; }
 async function finSend(body){ try { finD = await post("/app/api/fin", body); } catch(e){ toast(e.message); throw e; } return finD; }
 const finBar = (d) => d && !d.locked ? `${d.frei != null ? eurS(d.frei) + " frei · " : ""}${eurS(d.abos.pro_monat)} Abos` : "Konto, Sparen, Belege";
+const finG = (k) => glyphSvg(GLYPH[k]);
+const finBig = (c) => esc(eur(c)).replace(/\s€$/, "<small> €</small>");
+const finTop = (l, c, extra) => `<div class="xtop"><div class="xl">${l}</div><div class="xn">${finBig(c)}</div>${extra || ""}</div>`;
+const finMonth = () => new Date().toLocaleDateString("de-DE", {month: "long"});
 window.finPage = async () => {
   if (!(window._todayD || {}).prem){ premiumSheet(); return; }
-  const bg = listPage("Finanzen"); bg.dataset.fin = "1";
+  const bg = listPage("Finanzen"); bg.dataset.fin = "1"; bg.classList.add("fxm");
   const draw = async () => { const d = await finLoad(); if (!d || d.locked){ bg.remove(); return; }
-    const sum = FIN_SEG.reduce((n, [k]) => n + d.plan[k], 0), base = Math.max(d.einnahmen, sum, 1);
-    bg.querySelector("[data-body]").innerHTML = `<div class="fin-big" onclick="finKonto()">${eur(d.konto)}</div>
-      <div class="fin-pill" onclick="${d.einnahmen ? "finPlan()" : "finRegel()"}">${d.frei != null ? `${eurS(d.frei)} frei diesen Monat` : "Taschengeld oder Gehalt eintragen →"}</div>
-      <div class="fin-btns"><button class="pri" onclick="finBeleg()"><i>🧾</i>Beleg</button><button onclick="finSpar()"><i>🐖</i>Sparen</button><button onclick="finSonst()"><i>✏️</i>Sonstiges</button></div>
-      <div class="card"><b>Diesen Monat zurücklegen</b><div class="small muted">${d.einnahmen ? `${eurS(sum)} von ${eurS(d.einnahmen)} Einnahmen` : "Trag deine Einnahmen ein, dann siehst du den Plan"}</div>
-        <div class="fin-seg">${FIN_SEG.map(([k,,c]) => d.plan[k] ? `<i style="width:${d.plan[k] / base * 100}%;background:${c}"></i>` : "").join("")}</div>
-        <div class="fin-leg">${FIN_SEG.map(([k, n, c]) => `<span style="--c:${c}">${n} ${eurS(d.plan[k])}</span>`).join("")}</div></div>
-      <div class="group" style="margin-top:12px">
-        <button class="cell ic" onclick="finAbos()"><span class="badge b-purple">🔁</span><div class="grow">Abos<div class="small muted">${d.abos.liste.length} laufend</div></div><span class="val">${eurS(d.abos.pro_monat)}</span><span class="chev">›</span></button>
-        <button class="cell ic" onclick="finBeleg()"><span class="badge b-green">🛒</span><div class="grow">Einkauf<div class="small muted">ausgegeben diesen Monat</div></div><span class="val">${eurS(d.einkauf_monat)}</span><span class="chev">›</span></button>
-        <button class="cell ic" onclick="todayPage('listen')"><span class="badge b-pink">🎁</span><div class="grow">Wünsche<div class="small muted">${d.wunsch.listen} Wunschlisten</div></div><span class="val">${eurS(d.wunsch.summe)}</span><span class="chev">›</span></button></div>
-      <div class="sec">Regelmäßiges Geld</div><div class="group">${(d.regel || []).map(r => `<button class="cell ic" onclick="finRegel('${r.id}')"><span class="badge b-yellow">${r.e}</span><div class="grow">${esc(r.name)}<span class="fin-auto">automatisch</span><div class="small muted">${esc(r.wann)} · nächstes ${esc(finWhen(r.next))}</div></div><span class="val fin-plus">+${eurS(r.betrag)}</span><span class="chev">›</span></button>`).join("")}
-        <button class="cell ic" onclick="finRegel()"><span class="badge b-gray">＋</span><div class="grow">Gehalt oder Taschengeld eintragen</div></button></div>
-      <p class="foot">Der Kontostand ist von dir eingetragen – YPA ist nicht mit deiner Bank verbunden. Beträge von Belegen und Überweisungen werden automatisch abgezogen.</p>`; };
+    const sum = FIN_SEG.reduce((n, [k]) => n + d.plan[k], 0);
+    bg.querySelector("[data-body]").innerHTML = `<div class="xtop"><div class="xl">Kontostand</div><button type="button" class="xn" onclick="finKonto()" aria-label="Kontostand ändern">${finBig(d.konto)}</button>
+        <div><button type="button" class="xpill" onclick="${d.einnahmen ? "finPlan()" : "finRegel()"}"><i></i>${d.frei != null ? `${eurS(d.frei)} frei diesen Monat` : "Taschengeld oder Gehalt eintragen →"}</button></div></div>
+      <div class="xbtns"><button type="button" class="xrb xpr" onclick="finBeleg()"><span>${finG("📷")}</span>Beleg</button><button type="button" class="xrb" onclick="finSpar()"><span>${finG("🔐")}</span>Sparen</button><button type="button" class="xrb" onclick="finSonst()"><span>${finG("✏️")}</span>Sonstiges</button></div>
+      <button type="button" class="xcard" onclick="finPlan()"><div class="xt"><span>Geplant im ${esc(finMonth())}</span><span style="color:var(--m-soft)">${d.einnahmen ? `${eurS(sum)} von ${eurS(d.einnahmen)}` : "Einnahmen fehlen"}</span></div><div class="xbar"><i style="width:${d.einnahmen ? Math.min(100, sum / d.einnahmen * 100) : 0}%"></i></div></button>
+      <div class="xlist"><button type="button" class="xln" onclick="finAbos()"><b>Abos</b><span>${eurS(d.abos.pro_monat)} ›</span></button><button type="button" class="xln" onclick="finBeleg()"><b>Einkauf</b><span>${eurS(d.einkauf_monat)} ›</span></button><button type="button" class="xln" onclick="todayPage('listen')"><b>Wünsche</b><span>${eurS(d.wunsch.summe)} ›</span></button></div>
+      <h2 class="xs">Regelmäßiges Geld</h2><div class="xlist" style="margin-top:0">${(d.regel || []).map(r => `<button type="button" class="xln" onclick="finRegel('${r.id}')"><div><b>${esc(r.name)}</b><div class="xsub">${esc(r.wann)} · automatisch</div></div><span class="xplus">+${eurS(r.betrag)}</span></button>`).join("")}
+        <button type="button" class="xln xadd" onclick="finRegel()"><b>＋ Geld eintragen</b><span></span></button></div>
+      <p class="xfoot">Den Kontostand trägst du selbst ein (antippen zum Ändern) – YPA ist nicht mit deiner Bank verbunden. Belege und Überweisungen werden automatisch abgezogen.</p>`; };
   bg._redraw = draw; await draw();
   const x = bg.querySelector("[data-x]"); x.onclick = () => { bg.remove(); if (current === "today") loadToday(); };
 };
 const finRedraw = () => { const b = document.querySelector(".sheet-bg[data-fin]"); if (b && b._redraw) b._redraw(); };
-const finSub = (title, html, after) => { const bg = listPage(title); bg.querySelector("[data-body]").innerHTML = html; bg.querySelector("[data-x]").onclick = () => { bg.remove(); finRedraw(); }; return bg; };
+const finSub = (title, html, after) => { const bg = listPage(title); bg.classList.add("fxm"); bg.dataset.finsub = "1"; bg.querySelector("[data-body]").innerHTML = html; bg.querySelector("[data-x]").onclick = () => { bg.remove(); finRedraw(); }; return bg; };
 const finWhen = (iso) => { const t = new Date(); t.setHours(12,0,0,0); const n = Math.round((new Date(iso + "T12:00") - t) / 864e5);
   return n <= 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`; };
 const RG_KINDS = [["taschengeld","🪙","Taschengeld"],["gehalt","💼","Gehalt"],["nebenjob","🧹","Nebenjob"],["sonstiges","➕","Sonstiges"]];
@@ -4096,19 +4140,17 @@ const RG_WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","
 window.finRegel = (id) => {
   const r = (finD.regel || []).find(x => x.id === id) || {art: "taschengeld", betrag: 0, rhythmus: "monat", tag: 1};
   const st = {art: r.art, rh: r.rhythmus, tag: r.tag};
-  const bg = listPage("Regelmäßiges Geld"), body = bg.querySelector("[data-body]");
+  const bg = listPage(id ? "Regelmäßiges Geld" : "Geld eintragen"), body = bg.querySelector("[data-body]"); bg.classList.add("fxm");
   const daySel = () => st.rh === "woche" ? RG_WT.map((n, i) => `<option value="${i}" ${i === st.tag ? "selected" : ""}>${n}</option>`).join("")
     : Array.from({length: 31}, (_, i) => `<option value="${i + 1}" ${i + 1 === st.tag ? "selected" : ""}>${i + 1}. des Monats</option>`).join("");
   const draw = () => { const amt = body.querySelector(".rg-amt"); const keep = amt ? amt.value : (r.betrag ? (r.betrag / 100).toString().replace(".", ",") : "");
-    body.innerHTML = `<div class="sec" style="margin-top:12px">Was bekommst du?</div>
-    <div class="rg-kinds">${RG_KINDS.map(([k, e, n]) => `<button type="button" class="${st.art === k ? "on" : ""}" data-k="${k}"><span>${e}</span>${n}</button>`).join("")}</div>
-    <div class="sec">Betrag in Euro</div><div class="group"><div class="cell"><input class="rg-amt" inputmode="decimal" placeholder="0,00" value="${esc(keep)}"></div></div>
-    <div class="sec">Wie oft?</div><div class="group"><div class="cell"><div class="rg-seg"><button type="button" data-rh="woche" class="${st.rh === "woche" ? "on" : ""}">Jede Woche</button><button type="button" data-rh="monat" class="${st.rh === "monat" ? "on" : ""}">Jeden Monat</button></div></div>
-      <label class="cell ic"><span class="badge b-blue">📅</span><div class="grow">Am</div><select class="rg-sel">${daySel()}</select></label></div>
-    <button type="button" class="btn full" style="margin-top:14px" data-save>Speichern</button>
-    ${id ? `<button type="button" class="linkbtn" style="display:block;margin:12px auto 0;color:var(--bad)" data-del>Löschen</button>` : ""}
-    <p class="foot">YPA bucht das Geld an diesem Tag automatisch auf deinen Kontostand und plant damit deinen Monat. Kommt es mal nicht, lösch die Buchung unter Finanzen → Beleg.</p>`;
-    iconize(body);
+    body.innerHTML = `<div class="xkinds">${RG_KINDS.map(([k, e, n]) => `<button type="button" class="${st.art === k ? "xon" : ""}" data-k="${k}">${n}</button>`).join("")}</div>
+    <div class="xtop" style="padding-top:14px"><div class="xl">Betrag in Euro</div><input class="xamt rg-amt" inputmode="decimal" placeholder="0,00" value="${esc(keep)}" aria-label="Betrag in Euro"></div>
+    <div class="xseg"><button type="button" data-rh="monat" class="${st.rh === "monat" ? "xon" : ""}">Jeden Monat</button><button type="button" data-rh="woche" class="${st.rh === "woche" ? "xon" : ""}">Jede Woche</button></div>
+    <div class="xlist"><label class="xln"><b>Am</b><select class="rg-sel">${daySel()}</select></label></div>
+    <button type="button" class="xgo" data-save>Speichern</button>
+    ${id ? `<button type="button" class="xdel" data-del>Löschen</button>` : ""}
+    <p class="xfoot">YPA bucht das Geld an diesem Tag automatisch auf deinen Kontostand und plant damit deinen Monat. Kommt es mal nicht, lösch die Buchung unter Finanzen → Beleg.</p>`;
     body.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { st.art = b.dataset.k; draw(); });
     body.querySelectorAll("[data-rh]").forEach(b => b.onclick = () => { if (st.rh === b.dataset.rh) return; st.rh = b.dataset.rh; st.tag = st.rh === "woche" ? 4 : 1; draw(); });
     body.querySelector(".rg-sel").onchange = (e) => { st.tag = +e.target.value; };
@@ -4125,7 +4167,7 @@ window.finPlan = () => sheet("Monatsplan", `<div class="sec">Einnahmen pro Monat
   <p class="foot">Daraus rechnet YPA, wie viel pro Monat für Abos, Einkauf, Wünsche, Sonstiges und Sparen vorgesehen ist.</p>`,
   async (bg) => { const f = bg.querySelector("form"); await finSend({plan: {einnahmen: finD.einnahmen_auto ? undefined : (f.e.value || "0"), reserve: f.r.value || "0"}}); toast("Gespeichert ✓"); finRedraw(); });
 const finAbos = () => { const d = finD;
-  finSub("Abos", `<div class="card" style="text-align:center"><div class="fin-big" style="margin:0">${eurS(d.abos.pro_monat)}</div><div class="small muted">pro Monat · ${eurS(d.abos.pro_jahr)} im Jahr</div></div>
+  finSub("Abos", `${finTop("Pro Monat", d.abos.pro_monat, `<div class="xl">${eurS(d.abos.pro_jahr)} im Jahr</div>`)}
     <div class="group" style="margin-top:12px">${d.abos.liste.map(a => `<div class="cell ic"><span class="badge b-purple">🔁</span><div class="grow">${esc(a.name)}<div class="small muted">${a.handeln_bis ? `${esc(a.was)} ${esc(dateDE(a.handeln_bis, {day:"2-digit", month:"2-digit"}))}` : "läuft"}</div></div><span class="val">${eurS(Math.round(a.pro_monat * 100))}</span></div>`).join("") || `<div class="cell muted">Noch keine Abos mit Preis</div>`}</div>
     <div class="group" style="margin-top:12px"><button class="cell ic" onclick="watchAdd()"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Abo hinzufügen</span></button></div>`); };
 window.finAbos = finAbos;
@@ -4141,17 +4183,18 @@ window.finUndo = async (id, btn) => { if (!(await glassAsk("Buchung löschen? De
   try { await finSend({undo: id}); } catch(_){ return; } const bg = btn.closest(".sheet-bg"); finTx(bg); toast("Gelöscht ✓"); };
 window.finChat = async () => { try { await post("/app/api/fin/chat", {}); } catch(e){ toast(e.message); return; }
   document.querySelectorAll(".sheet-bg").forEach(b => b.remove()); setupCache = null; lastId = 0; $("#msgs").innerHTML = ""; show("chat"); };
-window.finSpar = () => { const d = finD, K = (k, inv) => `<div class="cell ic"><button type="button" class="grow" style="text-align:left;border:0;background:none;color:inherit;font:inherit" onclick="finEinzahlen('${k.id}')"><span class="badge b-${inv ? "purple" : "teal"}" style="margin-right:10px">${inv ? "📈" : "🐖"}</span>${esc(k.name)}${k.ziel ? `<div class="small muted">Ziel ${eurS(k.ziel)}</div><div class="lbar"><i style="width:${Math.min(100, Math.round(k.saldo / k.ziel * 100))}%"></i></div>` : ""}</button><span class="val">${eurS(k.saldo)}</span><button type="button" class="wcart" aria-label="Bearbeiten" onclick="finEditSpar('${k.id}')">✎</button></div>`;
-  const bg = finSub("Sparen", `<div class="card" style="text-align:center"><div class="small muted">Alles zusammen</div><div class="fin-big" style="margin:0">${eurS(d.spar_summe)}</div></div>
-    <div class="sec">Sparkonten</div><div class="group">${d.spar.map(k => K(k)).join("")}<button class="cell ic" onclick="finAddSpar(false)"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Sparkonto hinzufügen</span></button></div>
-    <div class="sec">Investment-Konto</div><div class="group">${d.invest ? K(d.invest, true) : `<button class="cell ic" onclick="finAddSpar(true)"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Investment-Konto hinzufügen</span></button>`}</div>
-    <p class="foot">Antippen = Geld einzahlen (wird vom Girokonto abgezogen). ✎ = umbenennen. Du kannst ein Investment-Konto haben.</p>`);
+window.finSpar = () => { const d = finD, K = (k, inv) => { const p = k.ziel ? Math.min(100, Math.round(k.saldo / k.ziel * 100)) : null;
+    return `<div class="xln"><button type="button" style="display:flex;gap:14px;align-items:center;flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0" onclick="finEinzahlen('${k.id}')">${p != null ? `<span class="xring" style="--p:${p}"></span>` : `<span class="xico">${finG(inv ? "📈" : "🔐")}</span>`}<div style="min-width:0"><b>${esc(k.name)}</b><div class="xsub">${k.ziel ? `${eurS(k.saldo)} von ${eurS(k.ziel)} · ${p} %` : eurS(k.saldo)}</div></div></button><button type="button" class="xedit" aria-label="Bearbeiten" onclick="finEditSpar('${k.id}')">✎</button></div>`; };
+  const bg = finSub("Sparen", `${finTop("Alles gespart", d.spar_summe)}
+    <h2 class="xs">Sparziele</h2><div class="xlist" style="margin-top:0">${d.spar.map(k => K(k)).join("")}<button type="button" class="xln xadd" onclick="finAddSpar(false)"><b>＋ Sparkonto</b><span></span></button></div>
+    <h2 class="xs">Investment</h2><div class="xlist" style="margin-top:0">${d.invest ? K(d.invest, true) : `<button type="button" class="xln xadd" onclick="finAddSpar(true)"><b>＋ Investment-Konto</b><span></span></button>`}</div>
+    <p class="xfoot">Antippen = Geld einzahlen (wird vom Kontostand abgezogen). ✎ = bearbeiten.</p>`);
   bg._re = true; };
 const finReopen = () => { document.querySelectorAll(".sheet-bg[data-sub]").forEach(b => b.remove()); finSpar(); };
 window.finAddSpar = (inv) => sheet(inv ? "Investment-Konto" : "Neues Sparkonto", `<div class="group"><div class="cell"><input class="field2" name="n" maxlength="40" placeholder="${inv ? "z. B. Depot" : "z. B. Urlaub"}" autocomplete="off"></div>
   ${inv ? "" : `<div class="cell"><input class="field2" name="z" inputmode="decimal" placeholder="Sparziel in € (optional)"></div>`}<div class="cell"><input class="field2" name="s" inputmode="decimal" placeholder="Schon drauf in € (optional)"></div></div>`,
   async (bg) => { const f = bg.querySelector("form"); await finSend({spar_add: {name: f.n.value, ziel: f.z ? f.z.value : null, invest: !!inv, saldo: f.s.value || 0}}); toast("Angelegt ✓"); closeFinSub(); finSpar(); });
-const closeFinSub = () => { const all = [...document.querySelectorAll(".sheet-bg")]; const s = all.filter(b => b.querySelector(".fin-big") && !b.dataset.fin).pop(); if (s) s.remove(); };
+const closeFinSub = () => { const all = [...document.querySelectorAll(".sheet-bg")]; const s = all.filter(b => b.dataset.finsub).pop(); if (s) s.remove(); };
 window.finEditSpar = (id) => { const k = [...finD.spar, finD.invest].filter(Boolean).find(x => x.id === id); if (!k) return;
   sheet("Konto bearbeiten", `<div class="group"><div class="cell"><input class="field2" name="n" maxlength="40" value="${esc(k.name)}"></div>
     ${k.id === (finD.invest || {}).id ? "" : `<div class="cell"><input class="field2" name="z" inputmode="decimal" placeholder="Sparziel in € (leer = keins)" value="${k.ziel ? (k.ziel / 100).toString().replace(".", ",") : ""}"></div>`}
