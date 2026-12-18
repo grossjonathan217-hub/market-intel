@@ -25,6 +25,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Später: Bilder erzeugen, Code ausführen, Live-Gespräch mit OpenAI nachbauen (aktuell gesperrt, wenn OpenAI an ist).
 
 ## ⚠️ ZUERST
+- [ ] Kurzbefehl-Vorlagen Fokus-An / Fokus-Aus als iCloud-Link erstellen und unter Administrator → Kurzbefehl-Vorlagen eintragen (sonst können Nutzer „Nicht stören“ nicht mit einem Tipp holen).
 - [ ] ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
 
 ## Vor dem Start (Release)
