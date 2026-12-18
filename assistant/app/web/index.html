@@ -252,7 +252,7 @@ background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 40%,var(--accent) 
 @keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
 @keyframes dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
-.chip{background:var(--card);border:.5px solid var(--line);border-radius:99px;padding:7px 13px;font-size:15px;color:var(--accent)}
+.chip{background:var(--card);border:.5px solid var(--line);border-radius:18px;max-width:80vw;text-align:left;padding:7px 13px;font-size:15px;color:var(--accent)}
 .chip:active{background:var(--card2)}
 #composer{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 54px);z-index:9;padding:8px 12px;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);display:flex;gap:8px;align-items:flex-end}
 .field{flex:1;display:flex;align-items:flex-end;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:3px 3px 3px 14px;min-height:36px}
@@ -573,7 +573,7 @@ details.guide li{margin:7px 0;font-size:16px}
 .linkbox span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;filter:blur(3px)}
 .tip{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
 .warnbox{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:8px 0}
-#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--card);color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.18);padding:11px 18px;border-radius:99px;font-size:15px;font-weight:500;z-index:80;max-width:90%;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);background:var(--card);color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 18px;border-radius:20px;font-size:15px;font-weight:500;z-index:80;width:max-content;max-width:min(88vw,420px);box-sizing:border-box;text-align:center;line-height:1.35;overflow-wrap:anywhere;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 #toast.show{opacity:1}
 #autherr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,calc(-100% - env(safe-area-inset-top) - 40px));opacity:0;visibility:hidden;pointer-events:none;z-index:200;width:min(calc(100% - 24px),520px);box-sizing:border-box;
   display:flex;gap:10px;align-items:flex-start;padding:13px 16px;border-radius:18px;color:#fff;font-size:15px;line-height:1.35;cursor:pointer;
@@ -2364,7 +2364,7 @@ window.abOther = async () => { const pg = abPgTop(); const S = (pg && pg._step) 
   if (!AB.to && pg && pg._to) AB.to = {stop: pg._to, name: pg._to};
   AB.when = {arr: false, day: "jetzt", time: ""};
   if (pg) clearInterval(pg._poll); await abSearch(); };
-window.todayPage = (kind) => {
+window.todayPage = (kind, tab) => {
   const d = window._todayD || {}, td = window._todayTd || {today:[]}, PR = d.prem || {};
   const hw = allHomework(d, td), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
   const up = d.upcoming || [].concat(...(d.days || []).map(x => (x.events || []).map(e => ({...e, date: x.date}))));
@@ -2408,6 +2408,7 @@ window.todayPage = (kind) => {
   else if (kind === "ziele"){ title = "Deine Ziele"; b = premPlans(PR.plaene); }
   const bg = listPage(title); bg.querySelector("[data-body]").innerHTML = b;
   bg.querySelector("[data-x]").onclick = () => { bg.remove(); loadToday(); };
+  if (tab){ const sb = bg.querySelectorAll(".seg button")[tab]; if (sb) sb.click(); }
 };
 async function renderTodayInner(d, td){
   d = d || {};
@@ -2450,7 +2451,6 @@ async function renderTodayInner(d, td){
   const W = d.wetter;
   if (W && W.now != null) h += bar(esc(W.icon),"blue","Wetter", `${W.now}° ${esc(W.txt)} · ${W.lo}°/${W.hi}° · ${esc(W.rain)}`, "", "wxPage()");
   else if (W === null && (!isGuest || myFeatures.includes("wetter"))) h += bar("🌤️","blue","Wetter", "Wohnort eintragen – dann siehst du hier das Wetter", "", "show('setup','today')");
-  if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   if (!isGuest) h += bar("💡","yellow","Licht", d.lights ? "Szenen, Farbe und Helligkeit" : "Nicht verbunden – tippe zum Einrichten", "", "show('light','today')");
   // Stundenplan (ab 20 Uhr der nächste Schultag)
   const S = d.school;
@@ -4324,9 +4324,12 @@ function hero2(d, td){
   const datum = new Date().toLocaleDateString("de-DE", {weekday:"long", day:"numeric", month:"long"});
   return `<div class="hero2"><div class="hg">${gruss}${myName ? `, ${esc(myName)}` : ""}</div><div class="hd">${esc(datum)}</div>
     <div class="hs"><button onclick="todayPage('planung')"><b class="${nT ? "" : "zero"}">${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
-    <button onclick="todayPage('planung')"><b class="${nO ? "" : "zero"}">${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
-    <button onclick="show('setup','today')"><b class="${d.alarm ? "" : "zero"}">${d.alarm ? esc(d.alarm.time) : "–"}</b><span>Wecker</span></button></div></div>`;
+    <button onclick="todayPage('planung',1)"><b class="${nO ? "" : "zero"}">${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
+    <button onclick="weckerChat()"><b class="${d.alarm ? "" : "zero"}">${d.alarm ? esc(d.alarm.time) : "aus"}</b><span>${d.alarm ? `Wecker ${esc(d.alarm.day)}` : "Kein Wecker"}</span></button></div></div>`;
 }
+// Wecker: in den Chat, Eingabe vorbereitet
+window.weckerChat = () => { show("chat"); setTimeout(() => { if (!input) return; const a = (window._todayD || {}).alarm;
+  input.value = a ? "Wecker " : "Stell mir einen Wecker um "; input.dispatchEvent(new Event("input")); input.focus(); }, 300); };
 function premCard(d, td){
   if (!premOn()) return "";
   const P = myPremium, hr = new Date().getHours(), gruss = hr < 11 ? "Guten Morgen" : hr < 18 ? "Guten Tag" : "Guten Abend";

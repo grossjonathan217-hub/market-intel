@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.78** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
+- App-Version: **v1.79** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.79 Hinweis-Blase, Kacheln, Wecker
+- Hinweis-Blasen: langer Text bleibt in der Blase (überall), Chat-Knöpfe ebenso
+- Termine/To-dos/Wecker-Kacheln führen direkt in die Fenster, Wecker in den Chat mit vorbereiteter Eingabe; Wecker-Balken entfernt, Kachel zeigt Kein Wecker
+- Klick-Test aller Knöpfe: Wecker-Kachel-Fehler behoben; Begleiter-Nachrichten im Chat Unterwegs
 
 ### 18.12.2026 – v1.78 A nach B mit Begleiter
 - Suche mit Haltestellen-Vorschlägen, Schnellwahl (Zuhause, Schule, eigene Ziele), Fahrplan der Deutschen Bahn

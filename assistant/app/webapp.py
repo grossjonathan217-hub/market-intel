@@ -3435,7 +3435,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         try:
             if act == "start":
                 ab.start(svc, data.get("journey") or {}, str(data.get("to_name") or ""))
-                await ab.tick(svc, svc.now())
+                from .db import topic_for
+                with topic_for("unterwegs"):
+                    await ab.tick(svc, svc.now())
             elif act == "stop":
                 ab.stop(svc)
             elif act == "in":

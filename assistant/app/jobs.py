@@ -409,7 +409,7 @@ async def minute_tick(svc: Services) -> None:
                           ("Rückfragen", smart.followup_tick, "mitteilungen"),
                           ("KI-Routinen", agent.routines_tick, "mitteilungen"),
                           ("Bildschirmzeit", screentime.tick, "bildschirm"),
-                          ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "mitteilungen")):
+                          ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "unterwegs")):
         try:
             with topic_for(key):
                 await fn(svc, now)
@@ -440,7 +440,7 @@ async def minute_tick(svc: Services) -> None:
                 with topic_for("mitteilungen"):
                     await pro.tick(svc, gsvc, now)
                 await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
-                with topic_for("mitteilungen"):
+                with topic_for("unterwegs"):
                     await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
                 if "screen" in enabled(gsvc):
                     with topic_for("bildschirm"):
