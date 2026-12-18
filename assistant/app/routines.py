@@ -119,14 +119,58 @@ def bus_text(plan: dict) -> str:
     return f"🚌 Dein Bus: *{dep:%H:%M}* ({plan['line']}), an {arr:%H:%M}"
 
 
+async def bus_check(svc: Services, now: datetime, plan: dict, alert_min: int) -> None:
+    """Ist die geplante Schulverbindung pünktlich? Bei Ausfall/Verspätung: Nachricht mit Alternativen."""
+    dep = datetime.fromisoformat(plan["dep"])
+    target = datetime.fromisoformat(plan["target"])
+    s = svc.settings
+    journeys = await svc.transit.journeys(s.home_stop, s.school_stop, target, arrive_by=True, results=4)
+    mine = next((j for j in journeys if journey_info(j)["dep"] == plan["dep"]
+                 and journey_info(j)["line"] == plan["line"]), None)
+    if mine is None:
+        return
+    info = journey_info(mine)
+    state = "x" if info["cancelled"] else (f"d{info['delay']}" if info["delay"] >= alert_min else "")
+    if state == (plan.get("state") or ""):
+        return
+    plan["state"] = state
+    svc.store.set(f"bus:{now.date().isoformat()}", plan)
+    if not state:
+        return
+    what = "fällt aus ❌" if info["cancelled"] else f"hat *{info['delay']} Min Verspätung* ⚠️"
+    others = [j for j in journeys if j is not mine and not journey_info(j)["cancelled"]]
+    alt = f"\n\n*Nimm stattdessen:*\n{format_journeys(others[:2])}" if others else ""
+    await svc.wa.send(f"🚆 Schulweg: {plan['line']} um {dep:%H:%M} {what}{alt}")
+
+
+async def back_check(svc: Services, end: datetime, alert_min: int) -> None:
+    """Rückweg nach der letzten Stunde: fällt die nächste Verbindung aus oder ist sie verspätet?"""
+    s = svc.settings
+    journeys = await svc.transit.journeys(s.school_stop, s.home_stop, end + timedelta(minutes=5), results=3)
+    infos = [(j, journey_info(j)) for j in journeys if j.get("legs")]
+    if not infos:
+        return
+    j, info = infos[0]
+    if not (info["cancelled"] or info["delay"] >= alert_min):
+        return
+    dep = datetime.fromisoformat(info["dep"])
+    what = "fällt aus ❌" if info["cancelled"] else f"hat *{info['delay']} Min Verspätung* ⚠️"
+    others = [x for x, i in infos[1:] if not i["cancelled"]]
+    alt = f"\n\n*Nimm stattdessen:*\n{format_journeys(others[:2])}" if others else ""
+    await svc.wa.send(f"🚆 Rückweg: {info['line']} um {dep:%H:%M} {what}{alt}")
+
+
 async def job_bus_watch(svc: Services, now: datetime | None = None) -> None:
     """Prüft vor der Abfahrt, ob dein Schulbus pünktlich ist; bei Ausfall/Verspätung kommt eine Nachricht."""
     now = now or svc.now()
+    from .ab import watch_prefs
+    if not watch_prefs(svc)["on"] or now.weekday() not in watch_prefs(svc)["days"]:
+        return  # in A nach B → Schulweg ausgeschaltet
     plan = await plan_bus(svc, now.date())
     if not plan:
         return
     dep = datetime.fromisoformat(plan["dep"])
-    if not (dep - timedelta(minutes=45) <= now <= dep):
+    if not (dep - timedelta(minutes=watch_prefs(svc)["check"]) <= now <= dep):
         return
     target = datetime.fromisoformat(plan["target"])
     s = svc.settings

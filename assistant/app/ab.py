@@ -281,3 +281,113 @@ async def tick(svc, now: datetime) -> None:
         svc.store.set(TRIP, None)
         return
     svc.store.set(TRIP, trip)
+
+
+# --- Schulweg-Wächter (Premium): meldet sich nur, wenn der Schulweg ausfällt oder sich verspätet -----------------
+WATCH = "ab_watch"
+
+
+def watch_prefs(svc) -> dict:
+    return {"on": True, "days": [0, 1, 2, 3, 4], "check": 45, "alert": 5, "back": True, **(svc.store.get(WATCH) or {})}
+
+
+def watch_set(svc, data: dict) -> dict:
+    p = watch_prefs(svc)
+    if "on" in data:
+        p["on"] = bool(data["on"])
+    if "back" in data:
+        p["back"] = bool(data["back"])
+    if isinstance(data.get("days"), list):
+        p["days"] = sorted({int(x) for x in data["days"] if str(x).isdigit() and 0 <= int(x) <= 6})
+    if data.get("check") is not None:
+        p["check"] = max(10, min(120, int(data["check"])))
+    if data.get("alert") is not None:
+        p["alert"] = max(1, min(30, int(data["alert"])))
+    svc.store.set(WATCH, p)
+    return p
+
+
+def route(svc) -> tuple[str, str] | None:
+    s = svc.settings
+    return (s.home_stop, s.school_stop) if getattr(s, "home_stop", "") and getattr(s, "school_stop", "") else None
+
+
+def _cached_plan(svc, day) -> dict | None:
+    return svc.store.get(f"bus:{day.isoformat()}")
+
+
+def watch_line(svc, now: datetime) -> dict | None:
+    """Kurzer Stand für „Heute“ – nur aus dem Zwischenspeicher (keine Bahn-Abfrage beim Öffnen)."""
+    p = watch_prefs(svc)
+    if not p["on"] or not route(svc):
+        return None
+    for i in range(2):
+        d = now.date() + timedelta(days=i)
+        plan = _cached_plan(svc, d)
+        if not plan or not plan.get("dep"):
+            continue
+        dep = datetime.fromisoformat(plan["dep"])
+        if dep < now:
+            continue
+        state = plan.get("state") or ""
+        word = "fällt aus" if state.startswith("x") else (f"+{state[1:]} Min." if state.startswith("d") else "pünktlich")
+        return {"day": "heute" if i == 0 else "morgen", "dep": f"{dep:%H:%M}", "line": plan.get("line", ""),
+                "ok": not state, "text": word}
+    return None
+
+
+async def watch_view(svc, now: datetime) -> dict:
+    """Für die Seite „Schulweg“: nächster Schultag mit Verbindung (fragt die Bahn höchstens einmal pro Tag)."""
+    from . import routines
+    out = {"prefs": watch_prefs(svc), "route": bool(route(svc)), "next": None}
+    if not route(svc):
+        return out
+    for i in range(7):
+        d = now.date() + timedelta(days=i)
+        try:
+            plan = await routines.plan_bus(svc, d)
+        except Exception:  # noqa: BLE001
+            plan = None
+        if plan and datetime.fromisoformat(plan["dep"]) > now:
+            dep, arr = datetime.fromisoformat(plan["dep"]), datetime.fromisoformat(plan["arr"])
+            out["next"] = {"date": d.isoformat(), "dep": f"{dep:%H:%M}", "arr": f"{arr:%H:%M}", "line": plan.get("line", ""),
+                           "school": f"{datetime.fromisoformat(plan['target']):%H:%M}", "state": plan.get("state") or ""}
+            break
+    return out
+
+
+async def watch_tick(svc, now: datetime, morning: bool = True) -> None:
+    """Minutentakt (Premium-Konten): abends den Weg für morgen planen, morgens vor der Abfahrt prüfen,
+    nach der letzten Stunde den Rückweg prüfen."""
+    from . import routines
+    from .integrations.untis import school_span
+    p = watch_prefs(svc)
+    r = route(svc)
+    if not p["on"] or not r:
+        return
+    tomorrow = now.date() + timedelta(days=1)
+    if now.hour >= 19 and tomorrow.weekday() in p["days"] and not svc.store.get(f"bus:{tomorrow.isoformat()}"):
+        if not svc.store.get(f"bus_tried:{tomorrow.isoformat()}"):
+            svc.store.set(f"bus_tried:{tomorrow.isoformat()}", True)
+            try:
+                await routines.plan_bus(svc, tomorrow)
+            except Exception:  # noqa: BLE001
+                pass
+    if now.weekday() not in p["days"]:
+        return
+    plan = _cached_plan(svc, now.date()) if morning else None  # Admin: morgens prüft job_bus_watch
+    if plan and plan.get("dep"):
+        dep = datetime.fromisoformat(plan["dep"])
+        last = svc.store.get(f"bus_chk:{now.date().isoformat()}")
+        due = dep - timedelta(minutes=p["check"]) <= now <= dep and (
+            not last or now - datetime.fromisoformat(last) >= timedelta(minutes=5))
+        if due:
+            svc.store.set(f"bus_chk:{now.date().isoformat()}", now.isoformat())
+            await routines.bus_check(svc, now, plan, p["alert"])
+    if p["back"]:
+        lessons = await svc.lessons(now.date())
+        span = school_span(lessons) if lessons else None
+        k = f"bus_back:{now.date().isoformat()}"
+        if span and span[1] - timedelta(minutes=10) <= now <= span[1] + timedelta(minutes=20) and not svc.store.get(k):
+            svc.store.set(k, True)
+            await routines.back_check(svc, span[1], p["alert"])

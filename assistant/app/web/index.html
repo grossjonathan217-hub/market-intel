@@ -1286,6 +1286,10 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
 .wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
+.abw{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:var(--card);border-radius:18px;padding:14px;color:var(--text);font:inherit}
+.abw-big{font-size:20px;font-weight:700;color:var(--good,#1b8a4a);margin-top:4px}.abw-big.bad{color:var(--bad,#d9480f)}
+.abw-pl{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:color-mix(in srgb,var(--good,#22a35a) 16%,transparent);color:var(--good,#1b8a4a);white-space:nowrap;align-self:flex-start}.abw-pl.off{background:var(--card2);color:var(--muted)}
+.abw-days{display:flex;gap:6px;justify-content:center}.abw-days button{width:36px;height:36px;border-radius:50%;border:0;background:var(--card2);color:var(--text);font:inherit;font-size:13px;font-weight:600}.abw-days button.on{background:var(--accent);color:#fff}
 .rg-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 6px}.rg-kinds button{border:0;background:var(--card);border-radius:14px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:600;color:var(--text)}.rg-kinds button.on{outline:2px solid var(--accent)}.rg-kinds span{font-size:22px}
 .rg-amt{font-size:30px;font-weight:700;text-align:center;border:0;background:none;width:100%;color:var(--text);font-family:inherit}
 .rg-seg{display:flex;background:var(--card2);border-radius:11px;padding:3px;gap:2px;width:100%}.rg-seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:9px;font:inherit;font-size:14px;font-weight:600;color:var(--text)}.rg-seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -2713,9 +2717,47 @@ window.abPage = async () => {
   pg.querySelector("[data-body]").innerHTML = LDC;
   let d; try { d = await api("/app/api/ab"); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   AB.places = d.places || []; AB.home = !!d.home;
+  api("/app/api/ab/watch").then(w => { AB.watch = w; const p = abPgTop(); if (p && !AB.res && !document.activeElement.closest?.(".abd")) abDraw(p); }).catch(() => {});
   if (!AB.from || AB.from.auto) AB.from = null;  // automatischer Start wird bei jedem Öffnen neu bestimmt
   if (d.trip) return abRun(pg, d.trip);
   abDraw(pg); abLocate(pg);
+};
+/* Meine Wege: Schulweg-Wächter (Premium) */
+const WT2 = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+function abWays(){
+  const w = AB.watch; if (!w) return "";
+  let card;
+  if (w.locked) card = `<button type="button" class="abw" onclick="premiumSheet()"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg-Wächter</b><div class="small muted">Meldet sich, wenn dein Bus ausfällt – mit Alternative</div></div><span class="pill">Premium</span></button>`;
+  else if (!w.route) card = `<button type="button" class="abw" onclick="mePage()"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg</b><div class="small muted">Trag unter „Über dich“ deine Haltestelle zuhause und an der Schule ein</div></div><span class="chev">›</span></button>`;
+  else { const n = w.next, st = n && n.state, bad = st && st.length;
+    card = `<button type="button" class="abw" onclick="abWatchPage()"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg</b><div class="small muted">Zuhause → Schule · ${w.prefs.days.map(i => WT2[i]).join(", ") || "keine Tage"}</div>
+      ${n ? `<div class="abw-big ${bad ? "bad" : ""}">${esc(n.dep)} ${bad ? (st[0] === "x" ? "fällt aus" : `+${esc(st.slice(1))} Min.`) : "pünktlich"}</div><div class="small muted">${esc(n.line)} · an ${esc(n.arr)} · ${esc(dateDE(n.date, {weekday: "short"}))}</div>` : `<div class="small muted">Gerade keine Verbindung gefunden</div>`}</div>
+      <span class="abw-pl ${w.prefs.on ? "" : "off"}">${w.prefs.on ? "👁 Wächter an" : "Wächter aus"}</span></button>`; }
+  return `<div class="sec" style="margin-top:18px">Meine Wege</div>${card}<p class="foot">Der Wächter meldet sich nur, wenn etwas ausfällt oder sich verspätet – mit der besten anderen Verbindung.</p>`;
+}
+window.abWatchPage = () => {
+  const bg = listPage("Schulweg"), body = bg.querySelector("[data-body]");
+  const send = async (ch) => { try { AB.watch = await post("/app/api/ab/watch", ch); draw(); } catch(e){ toast(e.message); } };
+  const draw = () => { const w = AB.watch, p = w.prefs, n = w.next, st = n && n.state;
+    const sel = (k, opts, unit) => `<select class="rg-sel" data-s="${k}">${opts.map(o => `<option value="${o}" ${o === p[k] ? "selected" : ""}>${o} ${unit}</option>`).join("")}</select>`;
+    body.innerHTML = `<div class="card" style="text-align:center;margin-top:12px">${n ? `<div class="small muted">${esc(dateDE(n.date, {weekday: "long", day: "numeric", month: "long"}))}</div>
+      <div class="abw-big ${st ? "bad" : ""}" style="font-size:30px">${esc(n.dep)} ${st ? (st[0] === "x" ? "fällt aus" : `+${esc(st.slice(1))} Min.`) : "pünktlich"}</div>
+      <div style="font-weight:600;margin-top:4px">🏠 Zuhause → 🏫 Schule</div><div class="small muted" style="margin-top:4px">${esc(n.line)} · Ankunft ${esc(n.arr)} · Unterricht ${esc(n.school)}</div>` : `<div class="muted">Gerade keine Verbindung gefunden.</div>`}</div>
+      <div class="sec">Wächter</div><div class="group">
+        <div class="cell"><div class="grow">Wächter an<div class="small muted">Meldet Ausfälle und Verspätungen</div></div><span class="tgl ${p.on ? "on" : ""}" data-t="on"></span></div>
+        <div class="cell" style="display:block"><div class="abw-days">${WT2.map((d, i) => `<button type="button" class="${p.days.includes(i) ? "on" : ""}" data-d="${i}">${d}</button>`).join("")}</div></div>
+        <label class="cell ic"><span class="badge b-orange">⏰</span><div class="grow">Prüfen ab<div class="small muted">vor der Abfahrt</div></div>${sel("check", [15, 30, 45, 60], "Min.")}</label>
+        <label class="cell ic"><span class="badge b-yellow">⏳</span><div class="grow">Melden ab<div class="small muted">Verspätung oder Ausfall</div></div>${sel("alert", [3, 5, 10, 15], "Min.")}</label>
+        <div class="cell"><div class="grow">Rückweg nach der Schule<div class="small muted">Prüft nach der letzten Stunde</div></div><span class="tgl ${p.back ? "on" : ""}" data-t="back"></span></div></div>
+      <button type="button" class="btn full" style="margin-top:14px" data-go>🚆 Verbindung jetzt suchen</button>
+      <p class="foot">Zuhause und Schule kommen aus „Über dich“. Ändern: Profil → Über dich.</p>`;
+    iconize(body);
+    body.querySelectorAll("[data-t]").forEach(t => t.onclick = () => send({[t.dataset.t]: !p[t.dataset.t]}));
+    body.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const i = +b.dataset.d; send({days: p.days.includes(i) ? p.days.filter(x => x !== i) : [...p.days, i]}); });
+    body.querySelectorAll("[data-s]").forEach(x => x.onchange = () => send({[x.dataset.s]: +x.value}));
+    body.querySelector("[data-go]").onclick = () => { const h = (AB.places || []).find(x => x.k === "home"), sc = (AB.places || []).find(x => x.k === "school");
+      bg.remove(); if (h && sc){ AB.from = {stop: h.stop, name: "Zuhause"}; AB.to = {stop: sc.stop, name: "Schule"}; abSearch(); } }; };
+  draw();
 };
 const abMin = (x) => Math.max(1, Math.round((new Date(x.arr_iso) - new Date(x.dep_iso)) / 60000));
 function abTripCard(j, i){
@@ -2762,7 +2804,7 @@ function abDraw(pg){
     <div class="ab-sug" data-sug="to"></div>
     <div class="abd-ro abd-tm"><button type="button" class="abd-clock" onclick="abTime()">${esc(abClock())}</button><div class="abd-seg"><button type="button" class="${!now && !W.arr ? "on" : ""}" onclick="abTime(0)">Abfahrt</button><button type="button" class="${!now && W.arr ? "on" : ""}" onclick="abTime(1)">Ankunft</button><button type="button" class="${now ? "on" : ""}" onclick="abNowTime()">Jetzt</button></div></div>
     ${AB.from ? `<button type="button" class="abd-dep" onclick="abBoard()">🕘 Abfahrten ab ${esc(AB.from.name)}</button>` : ""}
-    ${res}</div>`;
+    ${res}${R ? "" : abWays()}</div>`;
   if (kf != null) { const e = pg.querySelector("#ab-from"); e.focus(); e.setSelectionRange(kf.length, kf.length); }
   if (kt != null) { const e = pg.querySelector("#ab-to"); e.focus(); e.setSelectionRange(kt.length, kt.length); }
 }
@@ -3164,7 +3206,9 @@ async function renderTodayInner(d, td){
       : LN.all ? "Heute alles gelernt 🎉" : ex ? `${esc(ex.fach)}-${esc(ex.titel)} in ${ex.tage} Tag${ex.tage === 1 ? "" : "en"}` : "Lernplan anlegen";
     h += bar("📚","purple","Lernen", sub, LN.open || "", "lernPage()", !!(ex && ex.tage <= 3)); }
   // A nach B
-  h += bar("🚆","teal","A nach B", d.ab_trip ? `Unterwegs nach ${esc(d.ab_trip)} – tippe für Gleis & Umstieg` : "Bus & Bahn · Verbindung suchen", "", "abPage()", false);
+  { const sw = !d.ab_trip && d.prem ? d.schulweg : null;
+    h += bar("🚆","teal","A nach B", d.ab_trip ? `Unterwegs nach ${esc(d.ab_trip)} – tippe für Gleis & Umstieg` : sw ? `Schulweg ${esc(sw.day)} ${esc(sw.dep)} · ${esc(sw.text)}` : "Bus & Bahn · Verbindung suchen",
+      sw ? (sw.ok ? `<span style="color:var(--good,#1b8a4a)">✓</span>` : "!") : "", "abPage()", !!(sw && !sw.ok)); }
   // E-Mails
   if (d.mails){ const M = d.mails;
     if (M.setup) h += bar("✉️","indigo","E-Mails", "Verbinden – dann stehen hier deine wichtigen Mails", "", isGuest ? "goSetup('email')" : "adminMail()");

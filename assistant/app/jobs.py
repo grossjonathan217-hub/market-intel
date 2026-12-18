@@ -447,7 +447,8 @@ async def minute_tick(svc: Services) -> None:
                           ("KI-Routinen", agent.routines_tick, "mitteilungen"),
                           ("Bildschirmzeit", screentime.tick, "bildschirm"),
                           ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "unterwegs"),
-                          ("Schulwecker-Kontrolle", alarm.late_check, "mitteilungen")):
+                          ("Schulwecker-Kontrolle", alarm.late_check, "mitteilungen"),
+                          ("Schulweg", lambda s_, n_: ab.watch_tick(s_, n_, morning=False), "unterwegs")):
         try:
             with topic_for(key):
                 await fn(svc, now)
@@ -480,6 +481,8 @@ async def minute_tick(svc: Services) -> None:
                 await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
                 with topic_for("unterwegs"):
                     await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
+                    if premium.has(svc, gsvc):
+                        await ab.watch_tick(gsvc, now)  # Schulweg-Wächter
                 if "wecker" in enabled(gsvc):
                     with topic_for("mitteilungen"):
                         await alarm.late_check(gsvc, now)  # kurz vor dem Schulwecker: fällt die 1. Stunde aus?

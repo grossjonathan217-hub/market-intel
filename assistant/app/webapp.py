@@ -354,6 +354,11 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
     trip = svc.store.get("ab_trip")
     out["ab_trip"] = (trip.get("to_name") or "Ziel") if trip else None
     try:
+        from . import ab as _ab
+        out["schulweg"] = _ab.watch_line(svc, now)
+    except Exception:  # noqa: BLE001
+        out["schulweg"] = None
+    try:
         from . import lernen
         out["lernen"] = lernen.summary(svc)
     except Exception:  # noqa: BLE001
@@ -3749,6 +3754,25 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         _, svc, _ = ctx(request)
         return {"places": ab.places(svc), "trip": ab.status(svc), "last": svc.store.get(ab.LAST),
                 "home": bool(getattr(svc.settings, "home_stop", ""))}
+
+    @app.get("/app/api/ab/watch")
+    async def ab_watch_get(request: Request):
+        from . import ab, premium
+        _, svc, _ = ctx(request)
+        if not premium.has(root, svc):
+            return {"locked": True}
+        return await ab.watch_view(svc, svc.now())
+
+    @app.post("/app/api/ab/watch")
+    async def ab_watch_set(request: Request):
+        from . import ab
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        try:
+            ab.watch_set(svc, await request.json())
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, "Ungültige Einstellung.") from e
+        return await ab.watch_view(svc, svc.now())
 
     @app.get("/app/api/ab/stops")
     async def ab_stops(request: Request, q: str = ""):

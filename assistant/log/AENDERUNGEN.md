@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.06** (`app/web/sw.js`). Tests: 349 grün (`python -m pytest -q`).
+- App-Version: **v2.07** (`app/web/sw.js`). Tests: 350 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.07 Schulweg-Wächter
+- A nach B: „Meine Wege“ mit Schulweg (Premium) – Status, Tage, Prüfen ab, Melden ab, Rückweg
+- Meldet sich nur bei Ausfall/Verspätung mit Alternative; plant abends den Weg für morgen
+- Heute: A-nach-B-Balken zeigt den Schulweg (kein eigener Balken)
 
 ### 18.12.2026 – v2.06 Taschengeld & Gehalt
 - Finanzen: regelmäßiges Geld (Taschengeld, Gehalt, Nebenjob) wöchentlich oder monatlich eintragen
