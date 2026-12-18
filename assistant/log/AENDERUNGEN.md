@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.00** (`app/web/sw.js`). Tests: 345 grün (`python -m pytest -q`).
+- App-Version: **v2.01** (`app/web/sw.js`). Tests: 345 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v2.01 Kurzwege zur Einrichtung
+- Hinweise auf Heute springen direkt zur passenden Stelle (Wohnort, Wecker, E-Mails, Untis, Mitteilungen)
+- „Neuer Link“ steht nur noch einmal in der Einrichtung
 
 ### 18.12.2026 – v2.00 A nach B: Standort
 - Start wird bei jedem Öffnen neu per Standort bestimmt (nicht mehr dauerhaft Zuhause)

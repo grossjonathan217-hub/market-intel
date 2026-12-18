@@ -1866,13 +1866,16 @@ function md(text){
   return h;
 }
 /* Link aus dem Chat: direkt zur E-Mail-Einrichtung (Nutzer: Abschnitt E-Mails, Admin: Postfach verbinden) */
-window.goMailSetup = () => {
-  show("setup");
+window.goMailSetup = () => goSetup("email");
+/* Direkt zur passenden Stelle in der Einrichtung (Nutzer: aufgeklappter Abschnitt, Admin: sein Dienst-Fenster) */
+const ADMIN_OF = {email: "email", wetter: "ort", stundenplan: "stundenplan", kalender: "kalender"};
+window.goSetup = (key) => {
+  show("setup", current === "today" ? "today" : null);
   let n = 0;
   const t = setInterval(() => {
-    const d = document.getElementById("feat-email");
+    const d = document.getElementById("feat-" + key);
     if (d){ clearInterval(t); d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"}); return; }
-    if (setupCache && !setupCache.guest){ clearInterval(t); adminSvc("email"); return; }
+    if (setupCache && !setupCache.guest){ clearInterval(t); if (window._adminSvc && ADMIN_OF[key]) adminSvc(ADMIN_OF[key]); return; }
     if (++n > 30) clearInterval(t);
   }, 100);
 };
@@ -3038,10 +3041,10 @@ async function renderTodayInner(d, td){
   }
   let onbLater = "";
   if (isGuest){ await checkPush();
-    const steps = [["🔔","Mitteilungen einschalten", pushOn], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter")], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker")]];
+    const steps = [["🔔","Mitteilungen einschalten", pushOn, "appGuide()"], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter"), "goSetup('wetter')"], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker"), "goSetup('wecker')"]];
     const done = steps.filter(x=>x[2]).length;
     if (done < steps.length && localStorage.getItem("ypa-onb-hide")) onbLater = `<p class="foot" style="text-align:center;margin-top:14px"><a href="#" onclick="localStorage.removeItem('ypa-onb-hide');loadToday();scrollTo({top:0,behavior:'smooth'});return false">Erste Schritte wieder einblenden (${done} von ${steps.length})</a></p>`;
-    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok])=>`<button class="cell ic" onclick="show('setup','today')"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
+    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok,go])=>`<button class="cell ic" onclick="${go}"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
@@ -3069,7 +3072,7 @@ async function renderTodayInner(d, td){
   // Wetter ganz oben (nur mit Wohnort)
   const W = d.wetter;
   if (W && W.now != null) h += bar(wxArt(W.icon, "wxb"),"blue wxbadge","Wetter", `${W.now}° ${esc(W.txt)} · ${W.lo}°/${W.hi}° · ${esc(W.rain)}`, "", "wxPage()");
-  else if (W === null && (!isGuest || myFeatures.includes("wetter"))) h += bar("🌤️","blue","Wetter", "Wohnort eintragen – dann siehst du hier das Wetter", "", "show('setup','today')");
+  else if (W === null && (!isGuest || myFeatures.includes("wetter"))) h += bar("🌤️","blue","Wetter", "Wohnort eintragen – dann siehst du hier das Wetter", "", "goSetup('wetter')");
   if (!isGuest) h += bar("💡","yellow","Licht", d.lights ? "Szenen, Farbe und Helligkeit" : "Nicht verbunden – tippe zum Einrichten", "", "show('light','today')");
   // Stundenplan (ab 20 Uhr der nächste Schultag)
   const S = d.school;
@@ -3079,7 +3082,7 @@ async function renderTodayInner(d, td){
     else if (S){ const act = S.lessons.filter(l=>!l.cancelled), canc = S.lessons.length - act.length;
       sub = `${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)} · ${act.length} Std.${canc ? ` · ${canc} fällt aus` : ""}`; warn = canc > 0; }
     h += bar("🏫","teal","Stundenplan", sub, "", "todayPage('schule')", warn);
-  } else if (!isGuest && d.days && d.days[0] && d.days[0].lessons === null) h += bar("🏫","teal","Stundenplan", "Untis ist nicht eingerichtet", "", "show('setup','today')");
+  } else if (!isGuest && d.days && d.days[0] && d.days[0].lessons === null) h += bar("🏫","teal","Stundenplan", "Untis ist nicht eingerichtet", "", "goSetup('stundenplan')");
   // Hausaufgaben
   if (hw.length){ const o = hw.filter(t=>!t.done);
     h += bar("📝","purple","Hausaufgaben", o.length ? `${esc(o[0].text.replace(/^📝\s*/, ""))}${o[0].due ? " · bis " + dueLabel(o[0].due) : ""}` : "Alles erledigt 🎉", o.length || "", "todayPage('hausaufgaben')"); }
@@ -3106,7 +3109,7 @@ async function renderTodayInner(d, td){
   h += bar("🚆","teal","A nach B", d.ab_trip ? `Unterwegs nach ${esc(d.ab_trip)} – tippe für Gleis & Umstieg` : "Bus & Bahn · Verbindung suchen", "", "abPage()", false);
   // E-Mails
   if (d.mails){ const M = d.mails;
-    if (M.setup) h += bar("✉️","indigo","E-Mails", "Verbinden – dann stehen hier deine wichtigen Mails", "", isGuest ? "show('setup','today')" : "adminMail()");
+    if (M.setup) h += bar("✉️","indigo","E-Mails", "Verbinden – dann stehen hier deine wichtigen Mails", "", isGuest ? "goSetup('email')" : "adminMail()");
     else h += bar("✉️","indigo","E-Mails", M.list.length ? `${esc(M.list[0].from)}: ${esc(M.list[0].subject || "(ohne Betreff)")}` : M.pending ? "Postfach wird gerade sortiert …" : M.error ? "Postfach gerade nicht erreichbar" : "Keine wichtigen ungelesenen ✓", M.list.length || "", "todayPage('mails')");
   }
   // Premium
@@ -4254,6 +4257,7 @@ function renderGuestSetup(s){
   let h = `<div style="height:12px"></div>`;
   h += `<div data-profil></div>`;
   const openL = [], doneL = [];
+  const linkAt = (FEAT.find(f => f.short && !hiddenNow().includes(f.key) && (s.features[f.key] || {}).on) || {}).key;  // „Neuer Link“ nur einmal
   for (const f of FEAT){
     if (hiddenNow().includes(f.key)) continue;  // gibt es in dieser Variante nicht
     const st = s.features[f.key] || {}, on = !!st.on;
@@ -4275,7 +4279,7 @@ function renderGuestSetup(s){
         if (link) h += `<div class="linkbox"><span>${esc(link.url)}</span><button class="btn small" onclick="copyLink('${f.key}')">Link kopieren</button></div>${link.seen?`<div class="small muted">✓ Zuletzt benutzt: ${esc(ago(link.seen))}</div>`:""}`;
         if (f.key === "screen" || f.key === "wecker") h += g.extra(s);
         h += `<div class="warnbox">Dein Link ist <b>geheim</b>: kopieren ja, weiterschicken oder fotografieren nein.</div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sec small" onclick="helpSetup('${f.key}')"><i data-g="💬"></i> Hilfe im Chat</button><button class="btn sec small" onclick="newLink()">Neuer Link</button><button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sec small" onclick="helpSetup('${f.key}')"><i data-g="💬"></i> Hilfe im Chat</button>${f.key === linkAt ? `<button class="btn sec small" onclick="newLink()">Neuer Link</button>` : ""}<button class="btn sec small" onclick="setFeature('${f.key}', false)">Ausschalten</button></div>`;
       }
     } else if (f.local && !st.user){
       if (on) h += `<div class="tip"><i data-g="ok"></i> Dein App-Kalender ist an. Termine liegen nur in deinem Konto.</div>
