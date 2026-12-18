@@ -25,5 +25,5 @@ Nur bei Bedarf die passende Datei öffnen.
 ## Sonstiges
 - `deploy/` – Server-Skripte (Einrichtung, Auto-Update, Umzug).
 - `tests/` – Tests (`python -m pytest -q`, schneller: `python dev/test.py`).
-- `dev/` – Entwickler-Werkzeuge: `wo.py` (Code finden), `test.py` (passende Tests), `server.py` + `shot.js` (Test-App + Screenshot), `fertig.py` (Version + Protokoll), `design.py` + `design.js` (Design-Tafeln, Vorher/Nachher, Stile als Text).
+- `dev/` – Entwickler-Werkzeuge: `start.py` (Sitzungsbeginn), `lies.py` (nur Abschnitte lesen), `hoch.py` (sicher hochladen), `wo.py` (Code finden), `test.py` (passende Tests), `server.py` + `shot.js` (Test-App + Screenshot), `fertig.py` (Version + Protokoll), `design.py` + `design.js` (Design-Tafeln, Vorher/Nachher, Stile als Text).
 - `OFFEN.md` – offene Punkte. `log/AENDERUNGEN.md` – Änderungsprotokoll.

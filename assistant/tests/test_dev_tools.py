@@ -1,0 +1,47 @@
+"""Tests für die Entwickler-Werkzeuge in dev/ (start.py, lies.py, hoch.py)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
+
+import hoch  # noqa: E402
+import lies  # noqa: E402
+import start  # noqa: E402
+
+def t(xs):  # Zeilennummer (7 Zeichen) entfernen
+    return [x[7:].rstrip() for x in xs]
+
+
+MD = ["# Titel", "Text", "## A", "eins", "### A1", "tief", "## B", "zwei"]
+
+
+def test_lies_toc_and_section():
+    assert t(lies.toc(MD)) == ["# Titel", "## A", "### A1", "## B"]
+    part = t(lies.part(MD, "a"))
+    assert part == ["## A", "eins", "### A1", "tief"]  # Unterabschnitt gehört dazu, B nicht
+    assert "nicht gefunden" in lies.part(MD, "zzz")[0]
+
+
+def test_lies_python_function_and_range():
+    src = ["import x", "def f():", "    return 1", "", "def g():", "    pass"]
+    assert t(lies.part(src, "def f")) == ["def f():", "    return 1", ""]
+    assert len(lies.rng(src, ["2-3"])) == 2 and len(lies.rng(src, ["1", "+2"])) == 2
+
+
+def test_start_section():
+    assert start.section("## 🔧 In Arbeit (x)\n- Wetter\n\n## Andere\n- y", "In Arbeit") == ["- Wetter"]
+    lines = start.summary()
+    assert lines[0].startswith("Version v") and lines[2].startswith("In Arbeit:")
+
+
+def test_hoch_scan_finds_private_data():
+    # Beispielwerte zur Laufzeit zusammensetzen, damit sie nicht wörtlich im Repo stehen (sonst schlägt hoch.py an)
+    ip, alt = ".".join(["203", "0", "113", "7"]), ".".join(["198", "51", "100", "1"])
+    mail, key = "jemand" + "@" + "gmx.de", "api_key = '" + "abcdefghijklmnop'"
+    diff = "\n".join(["+++ b/app/x.py", f"+host = '{ip}'", "+lokal = '127.0.0.1'", f"+mail = '{mail}'",
+                      "+muster = 'test" + "@" + "example.com'", f"+{key}", f"-alt = '{alt}'"])
+    hits = hoch.scan(diff)
+    assert any("IP-Adresse" in h and ip in h for h in hits)
+    assert any("E-Mail" in h for h in hits) and any("Zugangsdaten" in h for h in hits)
+    assert not any("127.0.0.1" in h or "example.com" in h or alt in h for h in hits)
+    assert hoch.scan("+++ b/a.md\n+Version 1.91.2 und 999.1.1.1") == []

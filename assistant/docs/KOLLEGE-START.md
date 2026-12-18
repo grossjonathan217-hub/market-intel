@@ -17,7 +17,8 @@ Wir sind zu zweit, jeder mit eigenem Claude-Konto. Mach bitte genau Folgendes, b
 3. Halte dich an diese Regeln in .github/copilot-instructions.md, ohne Ausnahme: Antworten auf Deutsch, einfach und
    Schritt für Schritt; bei Design erst Entwurf mit Bildern zeigen; Tests müssen grün sein; Abschluss mit
    python dev/fertig.py; keine persönlichen Daten, keine Server-Adresse, keine Passwörter im Repo.
-4. Nutze die Werkzeuge in assistant/dev/ (wo.py, test.py, server.py, shot.js, design.py, fertig.py).
+4. Nutze immer die Werkzeuge in assistant/dev/ (start.py, lies.py, wo.py, test.py, server.py, shot.js, design.py,
+   fertig.py, hoch.py) statt normaler Befehle. Fehlt ein Werkzeug, bau ein sparsames neues.
 5. Vor jedem Hochladen erneut git pull. Nie push --force. Nie fremde Änderungen überschreiben.
 6. Server aktualisieren, Zahlungen, E-Mails senden und Zugangsdaten bleiben beim Besitzer – nicht selbst tun.
 

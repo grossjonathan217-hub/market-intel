@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.91** (`app/web/sw.js`). Tests: 335 grün (`python -m pytest -q`).
+- App-Version: **v1.91** (`app/web/sw.js`). Tests: 339 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – Sparsame Werkzeuge: start.py, lies.py, hoch.py
+- start.py: Sitzungsbeginn in einem Schritt (Branch, Version, Tests, In Arbeit)
+- lies.py: nur Überschriften, einen Abschnitt oder Zeilen einer Datei zeigen
+- hoch.py: sicher hochladen mit Datenschutz-Prüfung, Tests, Einmischen, ohne force
+- Regel: Werkzeuge statt normaler Befehle, fehlende Werkzeuge selbst bauen
 
 ### 18.12.2026 – Zusammenarbeit mit Kollegen
 - Startnachricht für neue Sitzungen auf dem zweiten Konto (docs/KOLLEGE-START.md)

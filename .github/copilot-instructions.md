@@ -7,14 +7,14 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
 - App-Version: **v1.91** (`assistant/app/web/sw.js`)
-- Tests: 335 grün
+- Tests: 339 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 18.12.2026 – Sparsame Werkzeuge: start.py, lies.py, hoch.py
   - 18.12.2026 – Zusammenarbeit mit Kollegen
   - 18.12.2026 – Copilot-Anleitung: gemeinsam mit Claude arbeiten
   - 18.12.2026 – v1.91 Wetter: Orte suchen, wischen, Standort
   - 18.12.2026 – v1.90 Heute steht an, Wetter-Himmel, direkt hinzufügen, neue Symbole
-  - 18.12.2026 – v1.89 Sternenhimmel: ein großes festes Bild
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -34,11 +34,20 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
 
 ## 3. Zu Beginn jeder Aufgabe
-1. Neuesten Stand holen: `git pull` auf `claude/busy-feynman-xxgifi` (der andere Helfer kann inzwischen etwas geändert haben).
-2. `assistant/log/AENDERUNGEN.md` (oben) und `assistant/log/VERZEICHNIS.md` lesen – statt Git-Verlauf und vieler Dateien.
+1. `cd assistant && python dev/start.py` – holt den neuesten Stand, zeigt Branch (voraus/hinter), Version, Tests,
+   letzte Änderungen und „In Arbeit“ in wenigen Zeilen und installiert fehlende Test-Pakete.
+2. Nur bei Bedarf mehr lesen, und dann abschnittsweise: `python dev/lies.py log/VERZEICHNIS.md`.
 3. Fragt der Nutzer „Was ist noch zu tun?“: `assistant/OFFEN.md` lesen und die Punkte nennen.
 
 ## 4. Werkzeuge (in `assistant/`, immer zuerst nutzen – spart Zeit)
+- **Grundregel: Werkzeuge statt normaler Befehle.** Für alles, was öfter vorkommt, ein sparsames Werkzeug in `assistant/dev/`
+  nutzen – und wenn es keins gibt, **eins bauen** (kurze Ausgabe, mit Test in `tests/test_dev_tools.py`, hier und in
+  `CLAUDE.md` eintragen). Normale Befehle (`cat`, `grep`, `git …`) nur, wenn kein Werkzeug passt.
+- `python dev/start.py [--tests]` Sitzungsbeginn in einem Schritt (siehe 3.).
+- `python dev/lies.py <datei>` nur Überschriften/Funktionen mit Zeilennummern · `<datei> "<Abschnitt>"` nur dieser Abschnitt ·
+  `<datei> 120-160` bzw. `120 +40` nur diese Zeilen – statt ganze Dateien zu lesen.
+- `python dev/hoch.py "Commit-Nachricht"` sicher hochladen: prüft auf persönliche Daten (IP, E-Mail, Zugangsdaten),
+  Tests, Commit, mischt den neuesten Stand ein, Push ohne `--force` (nie auf `main`).
 - `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte.
 - `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
@@ -61,7 +70,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 1. `cd assistant && python dev/fertig.py "Kurzer Titel" "Punkt 1" "Punkt 2" [--ui] --tests <Zahl grüner Tests>`
    (schreibt Version, `log/AENDERUNGEN.md` und den Block „Aktueller Stand“ oben in dieser Datei).
 2. Erledigtes in `assistant/OFFEN.md` abhaken, Neues ergänzen.
-3. Ein Commit mit verständlicher deutscher Nachricht. **Kein** KI-Modellname in Commits oder Code.
+3. Hochladen mit `python dev/hoch.py "Verständliche deutsche Nachricht"`. **Kein** KI-Modellname in Commits oder Code.
 4. **Ziel-Branch ist `claude/busy-feynman-xxgifi`** (nicht `main`!). Copilot: PR mit Basis `claude/busy-feynman-xxgifi`.
    Vorher den neuesten Stand dieses Branches einmischen; bei Konflikten in `sw.js`/`AENDERUNGEN.md`: neueste Version nehmen und
    `fertig.py` erneut ausführen, damit die Version nicht doppelt vergeben wird.
