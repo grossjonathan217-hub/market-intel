@@ -3,6 +3,9 @@
 Kurze Liste der offenen Punkte. Wenn gefragt wird „Was ist noch zu tun?“: diese Liste nennen.
 Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwörter oder Server-Adressen hier eintragen.
 
+## ⏰ GANZ OBEN (Nutzer-Wunsch)
+- [ ] Kurzbefehle für den Wecker prüfen und anpassen: alte Automation von 21:05 auf 20:00 ändern, Kontroll-Automation 5 Min. vor dem Wecker neu anlegen (Anleitung in der App unter Einrichtung → Wecker).
+
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
 - (nichts)
 
