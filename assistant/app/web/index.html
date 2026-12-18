@@ -372,6 +372,27 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u) body.d2 .sheet .bar{to
    damit ihr oberer Rand nicht mit verblasst (im Browser unverändert) */
 html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header{top:calc(env(safe-area-inset-top) + 18px);margin-top:calc(env(safe-area-inset-top) + 18px)}
 html.pwa:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{top:18px;margin-top:18px}
+/* Wetter & Lernplan */
+.wx-p{font-size:11px;color:#3b82f6;font-weight:600}
+.ln-del{margin-left:auto;color:var(--muted);font-size:13px;opacity:.6;padding:2px 4px}
+.ln-undo{font-size:13px;color:var(--muted);padding:2px 0}
+.ln-btns{display:flex;gap:8px;margin-top:16px}.ln-btns .btn{flex:1;padding:11px 8px;font-size:15px}
+.ln-cd{display:flex;flex-direction:column;align-items:center;line-height:1}.ln-cd small{font-size:10px;font-weight:600;opacity:.9}
+.btn.ghost{background:var(--card);color:var(--accent)}
+.wx-hero{text-align:center;padding:10px 0 6px}.wx-i{font-size:54px;line-height:1}.wx-t{font-size:56px;font-weight:200;letter-spacing:-2px;line-height:1.05}.wx-s{font-weight:600}.wx-r{color:var(--muted);font-size:14px}
+.wx-h{display:flex;overflow-x:auto;padding:10px 4px;gap:2px}.wx-h>div{flex:0 0 54px;display:flex;flex-direction:column;align-items:center;gap:4px}.wx-hi{font-size:22px}
+.wx-d{gap:10px}.wx-dn{width:52px;font-weight:600}.wx-di{font-size:20px;width:26px}.wx-rp{width:62px;white-space:nowrap;color:#3b82f6!important}.wx-bar{flex:1;height:5px;border-radius:3px;background:var(--card2);position:relative}.wx-bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#60a5fa,#fbbf24)}
+.ln-head{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:14px;margin:10px 0}
+.ln-ring{width:66px;height:66px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--card2) 0);display:grid;place-items:center;position:relative;flex:none}.ln-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--card)}
+.ln-ring b,.ln-ring span{position:relative;line-height:1}.ln-ring b{font-size:17px;margin-top:8px}.ln-ring span{font-size:11px;color:var(--muted);margin-top:-18px}
+.ln-streak{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;background:color-mix(in srgb,#f97316 14%,transparent);color:#ea580c;border-radius:20px;padding:2px 9px}
+.ln-week{display:flex;gap:4px;margin:6px 0 10px}.ln-week button{flex:1;display:flex;flex-direction:column;align-items:center;padding:7px 0;border-radius:12px;background:var(--card);gap:1px}.ln-week span{font-size:11px;color:var(--muted)}.ln-week b{font-size:16px}.ln-week i{font-style:normal;color:var(--accent);font-size:13px;line-height:.8;letter-spacing:-1px}
+.ln-week .past{opacity:.55}.ln-week .on{background:var(--accent);color:#fff}.ln-week .on span,.ln-week .on i{color:#fff}
+.ln-exam{display:flex;gap:12px;align-items:center;border-radius:14px;padding:11px 14px;background:linear-gradient(135deg,#ef4444,#f97316);color:#fff}.ln-exam>span:first-child{font-size:24px}.ln-cd{font-size:26px;font-weight:800;background:rgba(255,255,255,.22);border-radius:10px;padding:2px 11px}
+.ln-list{display:flex;flex-direction:column;gap:10px}.ln-u{display:flex;gap:10px}.ln-time{width:50px;flex:none;font-weight:700;font-size:15px;padding-top:12px;display:flex;flex-direction:column}.ln-time span{font-size:12px;color:var(--muted);font-weight:500}
+.ln-card{flex:1;background:var(--card);border-radius:14px;padding:11px 13px;border-left:5px solid var(--c)}.ln-f{font-weight:700;color:var(--c);font-size:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ln-tag{font-size:11px;font-weight:600;background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:20px;padding:1px 8px}
+.ln-th{font-size:16px;font-weight:600;margin:3px 0 8px}.ln-act{display:flex;gap:8px}.ln-go{flex:1;background:var(--c);color:#fff;border-radius:10px;padding:8px;font-weight:600}.ln-ok{padding:0 12px;white-space:nowrap;border-radius:10px;background:var(--card2);font-weight:700}
+.ln-u.done .ln-card{opacity:.55}.ln-u.done .ln-th{text-decoration:line-through}
 /* Monats-Kalender unter „Anstehend → Termine“ */
 .calm{margin-top:14px;border-radius:22px;background:var(--card);overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 [data-cf]:empty{display:none}
@@ -2051,6 +2072,75 @@ window.schoolSettings = () => { const cur = (window._todayD || {}).school_switch
       toast("Gespeichert ✓"); localStorage.removeItem(TODAY_KEY); await loadToday(true);
       const pg = [...document.querySelectorAll(".sheet-bg")].pop(); if (pg){ pg.remove(); todayPage("schule"); } }}))); };
 /* Detailseite zu einem Balken auf „Heute“ */
+/* ---- Wetter ---- */
+window.wxPage = () => {
+  const W = (window._todayD || {}).wetter; if (!W) return;
+  const WD = (iso, i) => i === 0 ? "Heute" : new Date(iso + "T12:00").toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "");
+  const lo = Math.min(...W.days.map(x => x.lo)), hi = Math.max(...W.days.map(x => x.hi)), span = Math.max(1, hi - lo);
+  const pg = listPage("Wetter");
+  pg.querySelector("[data-body]").innerHTML = `<div class="wx-hero"><div class="wx-i">${esc(W.icon)}</div><div class="wx-t">${W.now}°</div><div class="wx-s">${esc(W.txt.charAt(0).toUpperCase() + W.txt.slice(1))}${W.feel != null ? ` · gefühlt ${W.feel}°` : ""}</div><div class="wx-r">Höchst ${W.hi}° · Tiefst ${W.lo}°</div></div>
+    ${(W.tips || []).length ? `<div class="tip">${W.tips.map(esc).join(" · ")}</div>` : ""}
+    <div class="sec">Stündlich</div><div class="group wx-h">${W.hours.map((x, i) => `<div><span class="small muted">${i ? x.t : "Jetzt"}</span><span class="wx-hi">${esc(x.icon)}</span><b>${x.temp}°</b>${x.p >= 30 ? `<span class="wx-p">${x.p} %</span>` : ""}</div>`).join("")}</div>
+    <div class="sec">Nächste Tage</div><div class="group">${W.days.map((x, i) => `<div class="cell wx-d"><span class="wx-dn">${WD(x.date, i)}</span><span class="wx-di">${esc(x.icon)}</span><span class="small wx-rp">${x.p >= 20 ? "💧" + x.p + " %" : ""}</span><span class="muted">${x.lo}°</span><span class="wx-bar"><i style="left:${(x.lo - lo) / span * 100}%;right:${100 - (x.hi - lo) / span * 100}%"></i></span><b>${x.hi}°</b></div>`).join("")}</div>
+    <p class="foot">Für ${esc(W.ort)} · ändern unter Einrichtung → Wohnort</p>`;
+};
+/* ---- Lernplan ---- */
+let lernData = null;
+window.lernPage = async (pg) => {
+  if (!pg){ pg = listPage("Lernen"); pg._lern = true; if (lernData) lernDraw(pg); else pg.querySelector("[data-body]").innerHTML = `<div class="card muted">Lade …</div>`; }
+  try { lernData = await api("/app/api/lernen"); } catch(e){ if (!lernData) pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
+  lernDraw(pg);
+};
+function lernDraw(pg){
+  const L = lernData, sel = pg._day || L.today;
+  const WT = ["Mo","Di","Mi","Do","Fr","Sa","So"], dayName = (iso) => iso === L.today ? "Heute" : dayWord(iso);
+  const W = L.woche, ex = L.exams[0], list = (L.days[sel] || []);
+  const unit = (x) => `<div class="ln-u${x.done ? " done" : ""}" style="--c:${x.c}"><div class="ln-time">${esc(x.time)}<span>${x.min} Min</span></div>
+    <div class="ln-card"><div class="ln-f">${esc(x.e)} ${esc(x.fach)}${L.exams.some(e => e.fach.toLowerCase() === x.fach.toLowerCase() && e.date >= x.date) ? `<span class="ln-tag">Klausur ${dayWord(L.exams.find(e => e.fach.toLowerCase() === x.fach.toLowerCase()).date)}</span>` : ""}
+      <button type="button" class="ln-del" onclick="lernDel('${x.id}')" aria-label="Löschen">✕</button></div>${x.thema ? `<div class="ln-th">${esc(x.thema)}</div>` : `<div style="height:6px"></div>`}
+    ${x.done ? `<button type="button" class="ln-undo" onclick="lernDone('${x.id}',false)">✓ Erledigt · rückgängig</button>` : `<div class="ln-act">${x.date === L.today ? `<button type="button" class="ln-go" onclick="lernStart('${x.id}')">▶ Starten</button>` : ""}<button type="button" class="ln-ok" onclick="lernDone('${x.id}',true)">✓ Erledigt</button></div>`}</div></div>`;
+  const later = Object.keys(L.days).filter(k => k > sel).sort().slice(0, 3);
+  pg.querySelector("[data-body]").innerHTML = `
+    <div class="ln-head"><div class="ln-ring" style="--p:${W.all ? Math.round(W.done / W.all * 100) : 0}"><b>${W.done}/${W.all}</b><span>Woche</span></div>
+      <div class="grow"><b>Diese Woche</b><div class="small muted">${W.all ? `${W.done} von ${W.all} Einheiten · ${Math.floor(W.min / 60) ? Math.floor(W.min / 60) + " Std " : ""}${W.min % 60} Min gelernt` : "Noch nichts geplant"}</div>${L.serie > 1 ? `<div class="ln-streak">🔥 ${L.serie} Tage in Folge</div>` : ""}</div></div>
+    <div class="ln-week">${L.week.map((x, i) => `<button type="button" class="${x.date === sel ? "on" : ""}${x.date < L.today ? " past" : ""}" onclick="lernDay('${x.date}')"><span>${WT[i]}</span><b>${+x.date.slice(8)}</b><i>${"•".repeat(Math.min(x.n, 4)) || "&nbsp;"}</i></button>`).join("")}</div>
+    ${ex ? `<div class="ln-exam" style="--c:${ex.c}"><span>📝</span><div class="grow"><b>${esc(ex.fach)}-${esc(ex.titel)}</b><div class="small">${esc(dayName(ex.date))} · ${ex.geplant} Einheit${ex.geplant === 1 ? "" : "en"} geplant</div></div><span class="ln-cd">${ex.tage}<small>${ex.tage === 1 ? "Tag" : "Tage"}</small></span></div>` : ""}
+    <div class="sec">${esc(dayName(sel))}</div>
+    ${list.length ? `<div class="ln-list">${list.map(unit).join("")}</div>` : `<div class="group"><div class="cell muted">Für diesen Tag ist nichts geplant.</div></div>`}
+    ${later.map(k => `<div class="sec">${esc(dayName(k))}</div><div class="group">${L.days[k].map(x => `<div class="cell ic"><span class="badge" style="--g:${x.c};--g2:${x.c}">${esc(x.e)}</span><div class="grow">${esc(x.fach)}${x.thema ? " · " + esc(x.thema) : ""}<div class="small muted">${esc(x.time)} · ${x.min} Min</div></div></div>`).join("")}</div>`).join("")}
+    <div class="ln-btns"><button type="button" class="btn" onclick="lernAdd()">+ Lerneinheit</button><button type="button" class="btn ghost" onclick="lernExam()">📝 Für Klausur planen</button></div>
+    <p class="foot">„Für Klausur planen“ verteilt Lerneinheiten auf die Tage vor der Klausur.</p>`;
+}
+const lernPg = () => { if (current === "today") setTimeout(() => loadToday(), 300); return [...document.querySelectorAll(".sheet-bg")].reverse().find(x => x._lern); };
+window.lernDay = (iso) => { const pg = [...document.querySelectorAll(".sheet-bg")].reverse().find(x => x._lern); if (!pg) return; pg._day = iso; lernDraw(pg); };
+window.lernDone = async (id, done) => { try { await post("/app/api/lernen", {action: "done", id, done}); } catch(e){ toast(e.message); } const pg = lernPg(); if (pg) lernPage(pg); if (done) toast("Stark! ✓"); };
+window.lernDel = async (id) => { if (!(await glassAsk("Diese Lerneinheit löschen?", "Löschen", "Abbrechen", true))) return; try { await post("/app/api/lernen", {action: "delete", id}); } catch(e){ toast(e.message); } const pg = lernPg(); if (pg) lernPage(pg); };
+window.lernStart = (id) => { const x = Object.values(lernData.days).flat().find(u => u.id === id); if (!x) return;
+  [...document.querySelectorAll(".sheet-bg")].forEach(b => b.remove());
+  quick(`Starte eine Lerneinheit: ${x.fach}${x.thema ? " – " + x.thema : ""}, ${x.min} Minuten. Mach den Lernmodus an und erinnere mich am Ende.`); };
+const lernTimeOpts = (sel) => { let o = ""; for (let h = 6; h <= 22; h++) for (const m of ["00","15","30","45"]){ const t = String(h).padStart(2,"0") + ":" + m; o += `<option${t === sel ? " selected" : ""}>${t}</option>`; } return o; };
+const lernFach = () => { const F = [...new Set(Object.values((lernData || {}).days || {}).flat().map(x => x.fach))]; return `<datalist id="ln-faecher">${[...F, "Mathe","Deutsch","Englisch","Bio","Chemie","Physik","Geschichte"].filter((x,i,a) => a.indexOf(x) === i).map(x => `<option value="${esc(x)}">`).join("")}</datalist>`; };
+window.lernAdd = () => {
+  const pg = lernPg(), day = (pg && pg._day) || (lernData || {}).today;
+  sheet("Lerneinheit", `${lernFach()}<div class="group"><div class="cell"><input class="field2" name="fach" list="ln-faecher" placeholder="Fach (z. B. Mathe)" required maxlength="30"></div>
+    <div class="cell"><input class="field2" name="thema" placeholder="Thema (optional, z. B. Ableitungen)" maxlength="80"></div></div>
+    <div class="group" style="margin-top:12px"><label class="cell"><span class="grow">Tag</span><input class="field2" type="date" name="date" value="${day}" style="text-align:right;width:auto"></label>
+    <label class="cell"><span class="grow">Uhrzeit</span><select class="field2" name="time" style="width:auto;text-align:right">${lernTimeOpts("16:30")}</select></label>
+    <label class="cell"><span class="grow">Dauer</span><select class="field2" name="min" style="width:auto">${[15,20,25,30,45,60,90].map(m => `<option value="${m}"${m === 25 ? " selected" : ""}>${m} Min</option>`).join("")}</select></label></div>`,
+    async (bg) => { const f = bg.querySelector("form"); await post("/app/api/lernen", {action: "unit", fach: f.fach.value, thema: f.thema.value, date: f.date.value, time: f.time.value, min: +f.min.value});
+      const p = lernPg(); if (p){ p._day = f.date.value; lernPage(p); } toast("Eingetragen ✓"); }, "Eintragen");
+};
+window.lernExam = () => {
+  const d7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  sheet("Für Klausur planen", `${lernFach()}<div class="group"><div class="cell"><input class="field2" name="fach" list="ln-faecher" placeholder="Fach (z. B. Mathe)" required maxlength="30"></div>
+    <div class="cell"><input class="field2" name="thema" placeholder="Was kommt dran? (optional)" maxlength="80"></div></div>
+    <div class="group" style="margin-top:12px"><label class="cell"><span class="grow">Klausur am</span><input class="field2" type="date" name="date" value="${d7}" style="text-align:right;width:auto"></label>
+    <label class="cell"><span class="grow">Lernen ab</span><select class="field2" name="tage" style="width:auto">${[3,4,5,7,10,14].map(t => `<option value="${t}"${t === 5 ? " selected" : ""}>${t} Tage vorher</option>`).join("")}</select></label>
+    <label class="cell"><span class="grow">Uhrzeit</span><select class="field2" name="time" style="width:auto">${lernTimeOpts("16:30")}</select></label>
+    <label class="cell"><span class="grow">Dauer pro Tag</span><select class="field2" name="min" style="width:auto">${[15,20,25,30,45,60].map(m => `<option value="${m}"${m === 30 ? " selected" : ""}>${m} Min</option>`).join("")}</select></label></div>`,
+    async (bg) => { const f = bg.querySelector("form"); const r = await post("/app/api/lernen", {action: "exam", fach: f.fach.value, thema: f.thema.value, date: f.date.value, time: f.time.value, min: +f.min.value, tage: +f.tage.value});
+      const p = lernPg(); if (p) lernPage(p); toast(`${r.units} Lerneinheit${r.units === 1 ? "" : "en"} eingeplant ✓`); }, "Planen");
+};
 window.todayPage = (kind) => {
   const d = window._todayD || {}, td = window._todayTd || {today:[]}, PR = d.prem || {};
   const hw = allHomework(d, td), rest = td.today.filter(t=>t.kind!=="hausaufgabe");
@@ -2068,15 +2158,17 @@ window.todayPage = (kind) => {
     const sw = d.school_switch ?? 20;
     b += `<div class="group" style="margin-top:14px"><button type="button" class="cell ic" onclick="schoolSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div>
       <p class="foot">${sw ? `Ab ${sw} Uhr` : "Gleich nach deiner letzten Stunde"} siehst du hier schon den nächsten Schultag.</p>`; }
-  else if (kind === "planung"){ title = "Anstehend";
+  else if (kind === "listen"){ title = "Listen";
+    b = `<div data-lists><div class="group"><div class="cell muted">Lade …</div></div></div>`;
+    setTimeout(() => planLists(), 0); }
+  else if (kind === "planung"){ title = "Termine & To-dos";
     const by = {}; calUp(up).forEach(e => (by[e.date] = by[e.date] || []).push(e));
     const termine = Object.keys(by).length ? Object.entries(by).map(([day, L]) => `<div class="sec">${esc(dayWord(day))}</div><div class="group">${L.map(eventRow).join("")}</div>`).join("")
       : `<div class="group"><div class="cell muted">Keine Termine in den nächsten Tagen 🎉</div></div>`;
     const todos = `<div class="group">${rest.length ? rest.map(todoRow).join("") : `<div class="cell muted">Keine offenen To-dos</div>`}</div>`;
-    const listen = `<div data-lists><div class="group"><div class="cell muted">Lade …</div></div></div>`;
-    b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos","Listen"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
-      <div data-tab="0">${termine}<div data-calm></div><div class="group" style="margin-top:12px"><button type="button" class="cell ic" onclick="calSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div></div><div data-tab="1" hidden>${todos}</div><div data-tab="2" hidden>${listen}</div>`;
-    setTimeout(() => { planLists(); const h = document.querySelector("[data-calm]"); if (h) calMonth(h); }, 0); }
+    b = `<div class="seg" style="margin-bottom:10px">${["Termine","To-dos"].map((n,i)=>`<button type="button" class="${i?"":"on"}" onclick="planTab(this,${i})">${n}</button>`).join("")}</div>
+      <div data-tab="0">${termine}<div data-calm></div><div class="group" style="margin-top:12px"><button type="button" class="cell ic" onclick="calSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div></div><div data-tab="1" hidden>${todos}</div>`;
+    setTimeout(() => { const h = document.querySelector("[data-calm]"); if (h) calMonth(h); }, 0); }
   else if (kind === "hausaufgaben"){ title = "Hausaufgaben";
     b = `<div class="group">${hw.map(todoRow).join("")}</div><p class="foot">Abhaken = erledigt. Hausaufgaben aus deiner Notiz „HA“ gelten als erledigt, sobald du sie dort löschst.</p>`; }
   else if (kind === "todos"){ title = "To-dos heute";
@@ -2131,6 +2223,10 @@ async function renderTodayInner(d, td){
   window._todayD = d; window._todayTd = td;
   const bar = (badge, color, title, sub, val, onclick, warn) => `<button class="cell ic tbar" onclick="${onclick}"><span class="badge b-${color}">${badge}</span><div class="grow">${title}${sub ? `<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div>` : ""}</div>${val !== "" && val != null ? `<span class="val${warn ? " tb-warn" : ""}">${val}</span>` : ""}<span class="chev">›</span></button>`;
   h += `<div class="sec">Auf einen Blick</div><div class="group">`;
+  // Wetter ganz oben (nur mit Wohnort)
+  const W = d.wetter;
+  if (W && W.now != null) h += bar(esc(W.icon),"blue","Wetter", `${W.now}° ${esc(W.txt)} · ${W.lo}°/${W.hi}° · ${esc(W.rain)}`, "", "wxPage()");
+  else if (W === null && (!isGuest || myFeatures.includes("wetter"))) h += bar("🌤️","blue","Wetter", "Wohnort eintragen – dann siehst du hier das Wetter", "", "show('setup','today')");
   if (!isGuest || myFeatures.includes("wecker")) h += d.alarm ? cell("⏰","orange","Wecker", esc(d.alarm.time), esc(d.alarm.day)) : cell("⏰","orange","Wecker","aus");
   if (!isGuest) h += bar("💡","yellow","Licht", d.lights ? "Szenen, Farbe und Helligkeit" : "Nicht verbunden – tippe zum Einrichten", "", "show('light','today')");
   // Stundenplan (ab 20 Uhr der nächste Schultag)
@@ -2151,7 +2247,17 @@ async function renderTodayInner(d, td){
   const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length, e0 = up[0];
   const parts = [e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "keine Termine",
                  over ? `${over} To-do überfällig` : openT.length ? `${openT.length} To-dos offen` : "To-dos erledigt ✓"];
-  h += bar("🗂️","blue","Anstehend", parts.join(" · "), "", "todayPage('planung')", over > 0);
+  h += bar("📅","blue","Termine & To-dos", parts.join(" · "), "", "todayPage('planung')", over > 0);
+  // Listen als eigener Balken
+  const LI = (listsInfo && listsInfo.lists) || [];
+  if (LI.length || (listsInfo && listsInfo.can_create)){ const l0 = LI.find(x => x.open) || LI[0];
+    h += bar("🛒","green","Listen", l0 ? `${esc(l0.name)}: ${l0.open ? l0.open + " offen" : "alles erledigt ✓"}${LI.length > 1 ? ` · ${LI.length} Listen` : ""}` : "Einkaufsliste anlegen", LI.reduce((n, x) => n + (x.open || 0), 0) || "", "todayPage('listen')"); }
+  // Lernen
+  const LN = d.lernen;
+  if (LN){ const n = LN.next, ex = LN.exam;
+    const sub = n ? `Heute ${esc(n.time)} ${esc(n.fach)}${n.thema ? " · " + esc(n.thema) : ""} · ${n.min} Min`
+      : LN.all ? "Heute alles gelernt 🎉" : ex ? `${esc(ex.fach)}-${esc(ex.titel)} in ${ex.tage} Tag${ex.tage === 1 ? "" : "en"}` : "Lernplan anlegen";
+    h += bar("📚","purple","Lernen", sub, LN.open || "", "lernPage()", !!(ex && ex.tage <= 3)); }
   // E-Mails
   if (d.mails){ const M = d.mails;
     if (M.setup) h += bar("✉️","indigo","E-Mails", "Verbinden – dann stehen hier deine wichtigen Mails", "", isGuest ? "show('setup','today')" : "adminMail()");

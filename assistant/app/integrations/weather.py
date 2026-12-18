@@ -111,3 +111,50 @@ class Weather:
         })
         r.raise_for_status()
         return loc["name"], parse_forecast(r.json())
+
+    async def overview(self) -> dict:
+        """Für die Seite „Wetter“: jetzt, die nächsten 12 Stunden und 5 Tage – ein einziger Abruf."""
+        loc = await self.locate()
+        r = await self.client.get(FORECAST, params={
+            "latitude": loc["lat"], "longitude": loc["lon"], "timezone": self.tz_name, "forecast_days": 5,
+            "current": "temperature_2m,apparent_temperature,weather_code",
+            "hourly": "temperature_2m,weather_code,precipitation_probability",
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
+                     "precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
+        })
+        r.raise_for_status()
+        return build_overview(loc["name"], r.json())
+
+
+def build_overview(name: str, data: dict) -> dict:
+    cur = data.get("current") or {}
+    days = parse_forecast(data)
+    code = cur.get("weather_code")
+    txt, icon = WMO.get(code, ("", "🌡️"))
+    now_iso = (cur.get("time") or "")[:13]
+    H = data.get("hourly") or {}
+    hours, rain_at = [], None
+    for i, t in enumerate(H.get("time") or []):
+        if t[:13] < now_iso:
+            continue
+        c = (H.get("weather_code") or [None])[i] if i < len(H.get("weather_code") or []) else None
+        p = (H.get("precipitation_probability") or [0])[i] if i < len(H.get("precipitation_probability") or []) else 0
+        temp = (H.get("temperature_2m") or [None])[i] if i < len(H.get("temperature_2m") or []) else None
+        if len(hours) < 12:
+            hours.append({"t": t[11:13], "icon": WMO.get(c, ("", "🌡️"))[1], "temp": round(temp) if temp is not None else None,
+                          "p": p or 0})
+        if rain_at is None and len(hours) <= 12 and (p or 0) >= 50 and t[:10] == now_iso[:10]:
+            rain_at = t[11:13]
+    d0 = days[0] if days else {}
+    rain = f"Regen ab {int(rain_at)} Uhr" if rain_at and rain_at != now_iso[11:13] else (
+        "gerade Regen" if rain_at else f"Regen {d0.get('rain_prob') or 0} %")
+    return {"ort": name, "now": round(cur["temperature_2m"]) if cur.get("temperature_2m") is not None else None,
+            "feel": round(cur["apparent_temperature"]) if cur.get("apparent_temperature") is not None else None,
+            "txt": txt, "icon": icon, "rain": rain, "tips": tips(d0) if d0 else [],
+            "hi": round(d0["tmax"]) if d0.get("tmax") is not None else None,
+            "lo": round(d0["tmin"]) if d0.get("tmin") is not None else None,
+            "hours": hours,
+            "days": [{"date": x["date"].isoformat(), "icon": WMO.get(x.get("code"), ("", "🌡️"))[1],
+                      "lo": round(x["tmin"]) if x.get("tmin") is not None else None,
+                      "hi": round(x["tmax"]) if x.get("tmax") is not None else None,
+                      "p": x.get("rain_prob") or 0} for x in days]}

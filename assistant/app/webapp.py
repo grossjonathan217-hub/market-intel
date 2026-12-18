@@ -348,7 +348,50 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
         out["alarm"] = None
     out["lights"] = svc.govee.configured
     out["pomodoro"] = lights.pomodoro_state(svc)
+    out["wetter"] = await weather_cached(svc, fresh)
+    try:
+        from . import lernen
+        out["lernen"] = lernen.summary(svc)
+    except Exception:  # noqa: BLE001
+        log.exception("Lernen auf Heute")
     return out
+
+
+WX_KEY, WX_TTL = "wx_overview", 1800
+_wx_tasks: dict[int, asyncio.Task] = {}
+
+
+async def weather_cached(svc: Services, fresh: bool = False) -> dict | None:
+    """Wetter für „Heute“: 30 Min. zwischengespeichert. Ist es älter, gibt es sofort den alten Stand und
+    im Hintergrund wird neu geladen – „Heute“ wartet nie lange aufs Wetter."""
+    if not svc.weather.configured:
+        return None
+    c = svc.store.get(WX_KEY)
+    now = svc.now()
+    if c and c.get("city") != svc.weather.city:
+        c = None
+
+    async def load():
+        data = await asyncio.wait_for(svc.weather.overview(), 6)
+        svc.store.set(WX_KEY, {"ts": now.isoformat(), "city": svc.weather.city, "data": data})
+        return data
+    age = (now - datetime.fromisoformat(c["ts"])).total_seconds() if c else None
+    if c and age is not None and age < WX_TTL and not fresh:
+        return c["data"]
+    if c:
+        k = id(svc.store)
+        if k not in _wx_tasks or _wx_tasks[k].done():
+            async def bg():
+                try:
+                    await load()
+                except Exception:  # noqa: BLE001
+                    pass
+            _wx_tasks[k] = asyncio.create_task(bg())
+        return c["data"]
+    try:
+        return await load()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def premium_today(svc: Services, d: dict) -> dict:
@@ -3339,6 +3382,35 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def todos(request: Request):
         _, svc, _ = ctx(request)
         return todos_data(svc)
+
+    # --- Lernplan ---
+    @app.get("/app/api/lernen")
+    async def lernen_get(request: Request):
+        from . import lernen
+        _, svc, _ = ctx(request)
+        return lernen.overview(svc)
+
+    @app.post("/app/api/lernen")
+    async def lernen_post(request: Request):
+        from . import lernen
+        _, svc, _ = ctx(request)
+        data = await request.json()
+        act = str(data.get("action") or "unit")
+        try:
+            if act == "unit":
+                return {"ok": True, "unit": lernen.add_unit(svc, data.get("date"), data.get("time"), data.get("fach"),
+                                                             data.get("thema", ""), data.get("min") or 25)}
+            if act == "exam":
+                return {"ok": True, **lernen.plan_for_exam(svc, data.get("date"), data.get("fach"), data.get("thema", ""),
+                                                           data.get("time") or "16:30", data.get("min") or 30,
+                                                           data.get("tage") or 5)}
+            if act == "done":
+                return {"ok": lernen.set_done(svc, str(data.get("id")), bool(data.get("done", True)))}
+            if act == "delete":
+                return {"ok": lernen.delete(svc, str(data.get("id")))}
+        except (ValueError, TypeError) as e:
+            raise HTTPException(400, str(e)) from None
+        raise HTTPException(400, "Unbekannte Aktion")
 
     @app.get("/app/api/lights")
     async def lights_state(request: Request):

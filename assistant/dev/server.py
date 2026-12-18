@@ -118,6 +118,25 @@ for d, h, t, c in ((-9, 9, "Mathe-Klausur", "Schule"), (-4, 15, "Friseur", "Priv
 async def _cal_colors():
     return {"Privat": "#34c759", "Sport": "#ff9f0a", "Familie": "#ff2d55", "Schule": "#0a84ff", "Arbeit": "#af52de"}
 svc.calendar.calendar_colors = _cal_colors
+# Wetter + Lernplan: Beispieldaten
+from app.integrations import weather as _wx
+from app import lernen as _ln
+_hrs = {"time": [f"{cal_now:%Y-%m-%d}T{h:02d}:00" for h in range(24)], "temperature_2m": [1 + abs(12 - h) * -0.4 + 6 for h in range(24)],
+        "weather_code": [3 if h < 14 else 61 for h in range(24)], "precipitation_probability": [5 if h < 14 else 70 for h in range(24)]}
+_dly = {"time": [f"{(cal_now + timedelta(days=i)):%Y-%m-%d}" for i in range(5)], "weather_code": [61, 80, 0, 2, 63],
+        "temperature_2m_max": [7, 6, 5, 8, 9], "temperature_2m_min": [1, 0, -2, 1, 3], "precipitation_probability_max": [70, 40, 0, 10, 80],
+        "precipitation_sum": [3, 1, 0, 0, 4], "wind_speed_10m_max": [20] * 5, "uv_index_max": [1] * 5, "sunrise": [None] * 5, "sunset": [None] * 5}
+_wxd = _wx.build_overview("Musterstadt", {"current": {"time": f"{cal_now:%Y-%m-%d}T11:00", "temperature_2m": 4.2, "apparent_temperature": 1.1, "weather_code": 3},
+                                          "hourly": _hrs, "daily": _dly})
+import app.webapp as _W
+async def _wcache(sv, fresh=False): return _wxd
+_W.weather_cached = _wcache
+for sv in (svc, svc.tenants.get(uid)[0]):
+    _t0 = cal_now.date()
+    _ln.add_unit(sv, _t0.isoformat(), "15:45", "Bio", "Zellatmung zusammenfassen", 20)
+    _ln.set_done(sv, _ln._load(sv)["units"][-1]["id"])
+    _ln.add_unit(sv, _t0.isoformat(), "17:15", "Englisch", "Vokabeln Unit 4", 15)
+    _ln.plan_for_exam(sv, (_t0 + timedelta(days=5)).isoformat(), "Mathe", "Ableitungen üben", "16:30", 30, 5)
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies)}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)
