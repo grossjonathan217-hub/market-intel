@@ -13,7 +13,8 @@ from datetime import datetime, timedelta
 
 log = logging.getLogger(__name__)
 
-KINDS = {"einkauf": ("🛒", "Einkaufsliste"), "todo": ("📋", "To-do-Liste"), "frei": ("📝", "Liste")}
+KINDS = {"einkauf": ("🛒", "Einkaufsliste"), "todo": ("📋", "To-do-Liste"), "frei": ("📝", "Liste"),
+         "wunsch": ("🎁", "Wunschliste"), "geschenk": ("🎀", "Geschenkliste")}
 NOTIFY = ("wichtig", "alle")
 MAX_LISTS = 30
 MAX_ITEMS = 300
@@ -42,6 +43,14 @@ def ensure(root) -> None:
             if stmt.strip():
                 root.store.execute(stmt)
         root.store.set("_shared_lists_v1", 1)
+    if not root.store.get("_shared_lists_v2"):  # Wünsche/Geschenke: Preis, Budget, „für wen“
+        for stmt in ("ALTER TABLE shared_items ADD COLUMN price INTEGER", "ALTER TABLE shared_lists ADD COLUMN budget INTEGER",
+                     "ALTER TABLE shared_lists ADD COLUMN for_name TEXT"):
+            try:
+                root.store.execute(stmt)
+            except Exception:
+                pass  # Spalte gibt es schon
+        root.store.set("_shared_lists_v2", 1)
 
 
 def _now(root) -> str:
@@ -92,7 +101,7 @@ def my_lists(root, me: str) -> list[dict]:
     ensure(root)
     return [dict(r) for r in root.store.query(
         "SELECT l.* FROM shared_lists l JOIN shared_members m ON m.list_id = l.id WHERE m.folder = ? "
-        "ORDER BY CASE l.kind WHEN 'einkauf' THEN 0 WHEN 'todo' THEN 1 ELSE 2 END, l.id", (me,))]
+        "ORDER BY CASE l.kind WHEN 'einkauf' THEN 0 WHEN 'todo' THEN 1 WHEN 'wunsch' THEN 3 WHEN 'geschenk' THEN 4 ELSE 2 END, l.id", (me,))]
 
 
 def has_any(root, me: str) -> bool:
@@ -104,12 +113,15 @@ def overview(root, me: str) -> list[dict]:
     out = []
     for L in my_lists(root, me):
         cnt = root.store.query("SELECT SUM(done = 0) AS open, SUM(done = 1) AS done, "
-                               "SUM(done = 0 AND assignee = ?) AS mine FROM shared_items WHERE list_id = ?",
+                               "SUM(done = 0 AND assignee = ?) AS mine, SUM(CASE WHEN done = 0 THEN COALESCE(price, 0) ELSE 0 END) AS summe, "
+                               "SUM(CASE WHEN done = 1 THEN COALESCE(price, 0) ELSE 0 END) AS gekauft FROM shared_items WHERE list_id = ?",
                                (me, L["id"]))[0]
         mem = members(root, L["id"])
         out.append({"id": L["id"], "kind": L["kind"], "name": L["name"], "emoji": KINDS[L["kind"]][0],
                     "open": cnt["open"] or 0, "done": cnt["done"] or 0, "mine": cnt["mine"] or 0,
                     "shared": len(mem) > 1, "owner": L["owner"] == me,
+                    "budget": L.get("budget"), "for_name": L.get("for_name"),
+                    "summe": cnt["summe"] or 0, "gekauft": cnt["gekauft"] or 0,
                     "members": [_person(root, f, me) for f in mem if f != me][:5]})
     return out
 
@@ -135,21 +147,32 @@ def detail(root, lid: int, me: str) -> dict:
     seit = {r["folder"]: r["joined"] for r in root.store.query(
         "SELECT folder, joined FROM shared_members WHERE list_id = ?", (L["id"],))}
     return {"id": L["id"], "kind": L["kind"], "name": L["name"], "emoji": KINDS[L["kind"]][0],
-            "notify": L["notify"], "owner": L["owner"] == me, "owner_name": member_name(root, L["owner"]),
+            "notify": L["notify"], "owner": L["owner"] == me, "budget": L.get("budget"), "for_name": L.get("for_name"),
+            "summe": sum(i.get("price") or 0 for i in items if not i["done"]),
+            "gekauft": sum(i.get("price") or 0 for i in items if i["done"]), "owner_name": member_name(root, L["owner"]),
             "members": [_person(root, f, me) | {"owner": f == L["owner"], "seit": (seit.get(f) or "")[:10]} for f in mem],
             "items": items, "open": sum(1 for i in items if not i["done"]),
             "done": sum(1 for i in items if i["done"])}
 
 
 # --- Listen anlegen / ändern --------------------------------------------------------------------------------
-def create(root, me: str, name: str, kind: str = "frei") -> dict:
+def _cents(v) -> int | None:
+    try:
+        c = int(round(float(str(v).replace(",", ".")) * 100))
+    except (TypeError, ValueError):
+        return None
+    return c if 0 < c <= 10_000_000 else None
+
+
+def create(root, me: str, name: str, kind: str = "frei", budget=None, for_name: str | None = None) -> dict:
     ensure(root)
     kind = kind if kind in KINDS else "frei"
     name = re.sub(r"\s+", " ", (name or "").strip())[:40] or KINDS[kind][1]
     if len(my_lists(root, me)) >= MAX_LISTS:
         raise ValueError(f"Du hast schon {MAX_LISTS} Listen – lösche eine alte, dann geht es wieder.")
-    lid = root.store.insert("INSERT INTO shared_lists(kind, name, owner, created) VALUES(?, ?, ?, ?)",
-                            (kind, name, me, _now(root)))
+    lid = root.store.insert("INSERT INTO shared_lists(kind, name, owner, created, budget, for_name) VALUES(?, ?, ?, ?, ?, ?)",
+                            (kind, name, me, _now(root), _cents(budget) if kind == "geschenk" else None,
+                             re.sub(r"\s+", " ", (for_name or "").strip())[:30] or None if kind == "geschenk" else None))
     root.store.execute("INSERT INTO shared_members(list_id, folder, joined) VALUES(?, ?, ?)", (lid, me, _now(root)))
     return {"id": lid, "name": name, "kind": kind}
 
@@ -244,7 +267,7 @@ def _clean(t: str) -> str:
     return re.sub(r"\s+", " ", (t or "").strip())[:120]
 
 
-def add_items(root, lid: int, me: str, texts: list[str], dish: str | None = None) -> list[int]:
+def add_items(root, lid: int, me: str, texts: list[str], dish: str | None = None, price=None) -> list[int]:
     L = get_list(root, lid, me)
     texts = [_clean(t) for t in texts if _clean(t)]
     if not texts:
@@ -259,8 +282,9 @@ def add_items(root, lid: int, me: str, texts: list[str], dish: str | None = None
         if t.lower() in have:
             continue
         have.add(t.lower())
-        ids.append(root.store.insert("INSERT INTO shared_items(list_id, text, added_by, dish, created) "
-                                     "VALUES(?, ?, ?, ?, ?)", (L["id"], t, me, (dish or None), _now(root))))
+        ids.append(root.store.insert("INSERT INTO shared_items(list_id, text, added_by, dish, created, price) "
+                                     "VALUES(?, ?, ?, ?, ?, ?)", (L["id"], t, me, (dish or None), _now(root),
+                                                                  _cents(price) if len(texts) == 1 else None)))
     return ids
 
 
@@ -284,11 +308,13 @@ def set_done(root, lid: int, me: str, iid: int, done: bool) -> bool:
 
 
 def edit_item(root, lid: int, me: str, iid: int, text: str | None = None, assignee: str | None = "-",
-              due: str | None = "-") -> dict:
+              due: str | None = "-", price="-") -> dict:
     get_list(root, lid, me)
     it = _item(root, lid, iid)
     if text is not None and _clean(text):
         root.store.execute("UPDATE shared_items SET text = ? WHERE id = ?", (_clean(text), it["id"]))
+    if price != "-":
+        root.store.execute("UPDATE shared_items SET price = ? WHERE id = ?", (_cents(price), it["id"]))
     if assignee != "-":
         if assignee and assignee not in members(root, lid):
             raise ValueError("Diese Person ist nicht in der Liste.")

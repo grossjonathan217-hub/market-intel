@@ -1268,6 +1268,14 @@ html:root:not(.x):not(.y) body.tier-pro #composer textarea,html:root:not(.x):not
 .lbar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;background:var(--accent)}
 .lmem{display:flex;align-items:center;gap:8px;margin:-2px 0 6px;color:var(--muted);font-size:14px}
 .lmem button{background:none;border:0;color:var(--accent);font-size:14px;padding:10px 4px;margin:-10px 0}
+.wsum{margin-bottom:10px}.wbig{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0}.lprice{max-width:64px;text-align:right;flex:none!important;width:64px}
+.wcart{border:0;background:transparent;color:var(--accent);padding:4px 6px;flex:none}.wcart svg{width:22px;height:22px}
+.fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
+.fin-btns{display:flex;justify-content:center;gap:22px;margin:6px 0 18px}.fin-btns button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.fin-btns i{width:54px;height:54px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:24px}.fin-btns .pri i{background:var(--accent);color:#fff}
+.fin-seg{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:10px 0 8px}.fin-seg i{display:block;height:100%}
+.fin-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted)}.fin-leg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:5px}
+.fin-in{display:flex;gap:8px}.fin-in input{flex:1;min-width:0}
 .lchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.lchips .chip{font-size:14.5px;color:var(--text)}.lchips .chip.add{border-style:dashed;color:var(--accent)}
 .lrow .grow{min-width:0}.lrow .tt{overflow-wrap:anywhere}.lrow .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:7px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);margin-left:4px}
 .lrow .tag.me{background:#e5484d;color:#fff}
@@ -3020,6 +3028,9 @@ async function renderTodayInner(d, td){
   const LI = (listsInfo && listsInfo.lists) || [];
   if (LI.length || (listsInfo && listsInfo.can_create)){ const l0 = LI.find(x => x.open) || LI[0];
     h += bar("🛒","green","Listen", l0 ? `${esc(l0.name)}: ${l0.open ? l0.open + " offen" : "alles erledigt ✓"}${LI.length > 1 ? ` · ${LI.length} Listen` : ""}` : "Einkaufsliste anlegen", LI.reduce((n, x) => n + (x.open || 0), 0) || "", "todayPage('listen')"); }
+  // Finanzen (Premium): Zahlen kommen nachgeladen
+  h += bar("💶","teal","Finanzen", `<span id="fin-sub">${d.prem && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, d.prem ? "" : '<span class="pill">Premium</span>', "finPage()");
+  if (d.prem) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); const e = document.getElementById("fin-sub"); if (e) e.textContent = window._finBar; } } catch(_){} }, 50);
   // Lernen
   const LN = d.lernen;
   if (LN){ const n = LN.next, ex = LN.exam;
@@ -3720,9 +3731,93 @@ window.monthReport = async (month) => {
     <p class="foot">Die gesparte Zeit ist geschätzt. Der Bericht wird nur aus deinen Zahlen berechnet – ohne KI, er zählt nicht als Nachricht.</p>`;
 };
 
+/* --- Finanzen (Premium): Kontostand von Hand, Belege per Foto im Chat, Sparkonten --- */
+let finD = null;
+const FIN_SEG = [["abos","Abos","#6f8cff"],["einkauf","Einkauf","#2fb67c"],["wuensche","Wünsche","#e58bd0"],["sonstiges","Sonstiges","#f0a23b"],["sparen","Sparen","#38b6d8"]];
+const finPrompt = (title, ph, val, fn) => sheet(title, `<div class="group"><div class="cell"><input class="field2" name="v" inputmode="decimal" placeholder="${ph}" value="${esc(val || "")}"></div></div>`, async (bg) => { await fn(bg.querySelector("form").v.value); });
+async function finLoad(){ try { finD = await api("/app/api/fin"); } catch(e){ toast(e.message); return null; } return finD; }
+async function finSend(body){ try { finD = await post("/app/api/fin", body); } catch(e){ toast(e.message); throw e; } return finD; }
+const finBar = (d) => d && !d.locked ? `${d.frei != null ? eurS(d.frei) + " frei · " : ""}${eurS(d.abos.pro_monat)} Abos` : "Konto, Sparen, Belege";
+window.finPage = async () => {
+  if (!(window._todayD || {}).prem){ premiumSheet(); return; }
+  const bg = listPage("Finanzen"); bg.dataset.fin = "1";
+  const draw = async () => { const d = await finLoad(); if (!d || d.locked){ bg.remove(); return; }
+    const sum = FIN_SEG.reduce((n, [k]) => n + d.plan[k], 0), base = Math.max(d.einnahmen, sum, 1);
+    bg.querySelector("[data-body]").innerHTML = `<div class="fin-big" onclick="finKonto()">${eur(d.konto)}</div>
+      <div class="fin-pill" onclick="finPlan()">${d.frei != null ? `${eurS(d.frei)} frei diesen Monat` : "Einnahmen eintragen →"}</div>
+      <div class="fin-btns"><button class="pri" onclick="finBeleg()"><i>🧾</i>Beleg</button><button onclick="finSpar()"><i>🐖</i>Sparen</button><button onclick="finSonst()"><i>✏️</i>Sonstiges</button></div>
+      <div class="card"><b>Diesen Monat zurücklegen</b><div class="small muted">${d.einnahmen ? `${eurS(sum)} von ${eurS(d.einnahmen)} Einnahmen` : "Trag deine Einnahmen ein, dann siehst du den Plan"}</div>
+        <div class="fin-seg">${FIN_SEG.map(([k,,c]) => d.plan[k] ? `<i style="width:${d.plan[k] / base * 100}%;background:${c}"></i>` : "").join("")}</div>
+        <div class="fin-leg">${FIN_SEG.map(([k, n, c]) => `<span style="--c:${c}">${n} ${eurS(d.plan[k])}</span>`).join("")}</div></div>
+      <div class="group" style="margin-top:12px">
+        <button class="cell ic" onclick="finAbos()"><span class="badge b-purple">🔁</span><div class="grow">Abos<div class="small muted">${d.abos.liste.length} laufend</div></div><span class="val">${eurS(d.abos.pro_monat)}</span><span class="chev">›</span></button>
+        <button class="cell ic" onclick="finBeleg()"><span class="badge b-green">🛒</span><div class="grow">Einkauf<div class="small muted">ausgegeben diesen Monat</div></div><span class="val">${eurS(d.einkauf_monat)}</span><span class="chev">›</span></button>
+        <button class="cell ic" onclick="todayPage('listen')"><span class="badge b-pink">🎁</span><div class="grow">Wünsche<div class="small muted">${d.wunsch.listen} Wunschlisten</div></div><span class="val">${eurS(d.wunsch.summe)}</span><span class="chev">›</span></button></div>
+      <p class="foot">Der Kontostand ist von dir eingetragen – YPA ist nicht mit deiner Bank verbunden. Beträge von Belegen und Überweisungen werden automatisch abgezogen.</p>`; };
+  bg._redraw = draw; await draw();
+  const x = bg.querySelector("[data-x]"); x.onclick = () => { bg.remove(); if (current === "today") loadToday(); };
+};
+const finRedraw = () => { const b = document.querySelector(".sheet-bg[data-fin]"); if (b && b._redraw) b._redraw(); };
+const finSub = (title, html, after) => { const bg = listPage(title); bg.querySelector("[data-body]").innerHTML = html; bg.querySelector("[data-x]").onclick = () => { bg.remove(); finRedraw(); }; return bg; };
+window.finKonto = () => finPrompt("Kontostand", "z. B. 250,00", ((finD.konto / 100) || "").toString().replace(".", ","), async (v) => { await finSend({konto: v}); toast("Gespeichert ✓"); finRedraw(); });
+window.finPlan = () => sheet("Monatsplan", `<div class="sec">Einnahmen pro Monat</div><div class="group"><div class="cell"><input class="field2" name="e" inputmode="decimal" placeholder="z. B. 120" value="${esc(((finD.einnahmen / 100) || "").toString().replace(".", ","))}"></div></div>
+  <div class="sec">Sonstiges zurücklegen pro Monat</div><div class="group"><div class="cell"><input class="field2" name="r" inputmode="decimal" placeholder="z. B. 20" value="${esc(((finD.reserve / 100) || "").toString().replace(".", ","))}"></div></div>
+  <p class="foot">Daraus rechnet YPA, wie viel pro Monat für Abos, Einkauf, Wünsche, Sonstiges und Sparen vorgesehen ist.</p>`,
+  async (bg) => { const f = bg.querySelector("form"); await finSend({plan: {einnahmen: f.e.value || "0", reserve: f.r.value || "0"}}); toast("Gespeichert ✓"); finRedraw(); });
+const finAbos = () => { const d = finD;
+  finSub("Abos", `<div class="card" style="text-align:center"><div class="fin-big" style="margin:0">${eurS(d.abos.pro_monat)}</div><div class="small muted">pro Monat · ${eurS(d.abos.pro_jahr)} im Jahr</div></div>
+    <div class="group" style="margin-top:12px">${d.abos.liste.map(a => `<div class="cell ic"><span class="badge b-purple">🔁</span><div class="grow">${esc(a.name)}<div class="small muted">${a.handeln_bis ? `${esc(a.was)} ${esc(dateDE(a.handeln_bis, {day:"2-digit", month:"2-digit"}))}` : "läuft"}</div></div><span class="val">${eurS(Math.round(a.pro_monat * 100))}</span></div>`).join("") || `<div class="cell muted">Noch keine Abos mit Preis</div>`}</div>
+    <div class="group" style="margin-top:12px"><button class="cell ic" onclick="todayPage('fristen')"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Abo hinzufügen</span></button></div>`); };
+window.finAbos = finAbos;
+window.finBeleg = () => { const d = finD;
+  const bg = finSub("Beleg", `<div class="card" style="text-align:center;padding:22px 16px"><div style="font-size:40px">🧾</div><b>Beleg oder Überweisung</b>
+    <div class="small muted" style="margin:4px 0 12px">Foto von einem Kassenzettel oder Screenshot einer Überweisung – YPA liest den Betrag und bucht ihn.</div>
+    <button type="button" class="btn full" onclick="finChat()">Bild im Chat schicken</button></div>
+    <div class="sec">Zuletzt gebucht</div><div class="group" data-tx></div>`);
+  finTx(bg); };
+window.finTx = (bg) => { const el = bg.querySelector("[data-tx]"), L = finD.zuletzt;
+  el.innerHTML = L.map(t => `<div class="cell ic"><span class="badge b-${t.art === "sparen" || t.art === "invest" ? "teal" : t.art === "einnahme" ? "green" : "orange"}">${t.art === "sparen" || t.art === "invest" ? "🐖" : t.art === "einnahme" ? "⬇️" : "🧾"}</span><div class="grow">${esc(t.text)}<div class="small muted">${esc(dateDE(t.datum, {day:"2-digit", month:"2-digit"}))} · ${t.auto ? "Automatisch" : "Gebucht"}</div></div><span class="val">${t.art === "einnahme" ? "+" : "−"}${eurS(t.betrag)}</span><button type="button" class="wcart" aria-label="Löschen" onclick="finUndo('${t.id}',this)">✕</button></div>`).join("") || `<div class="cell muted">Noch nichts gebucht</div>`; };
+window.finUndo = async (id, btn) => { if (!(await glassAsk("Buchung löschen? Der Kontostand wird zurückgerechnet.", "Löschen"))) return;
+  try { await finSend({undo: id}); } catch(_){ return; } const bg = btn.closest(".sheet-bg"); finTx(bg); toast("Gelöscht ✓"); };
+window.finChat = async () => { try { await post("/app/api/fin/chat", {}); } catch(e){ toast(e.message); return; }
+  document.querySelectorAll(".sheet-bg").forEach(b => b.remove()); setupCache = null; lastId = 0; $("#msgs").innerHTML = ""; show("chat"); };
+window.finSpar = () => { const d = finD, K = (k, inv) => `<div class="cell ic"><button type="button" class="grow" style="text-align:left;border:0;background:none;color:inherit;font:inherit" onclick="finEinzahlen('${k.id}')"><span class="badge b-${inv ? "purple" : "teal"}" style="margin-right:10px">${inv ? "📈" : "🐖"}</span>${esc(k.name)}${k.ziel ? `<div class="small muted">Ziel ${eurS(k.ziel)}</div><div class="lbar"><i style="width:${Math.min(100, Math.round(k.saldo / k.ziel * 100))}%"></i></div>` : ""}</button><span class="val">${eurS(k.saldo)}</span><button type="button" class="wcart" aria-label="Bearbeiten" onclick="finEditSpar('${k.id}')">✎</button></div>`;
+  const bg = finSub("Sparen", `<div class="card" style="text-align:center"><div class="small muted">Alles zusammen</div><div class="fin-big" style="margin:0">${eurS(d.spar_summe)}</div></div>
+    <div class="sec">Sparkonten</div><div class="group">${d.spar.map(k => K(k)).join("")}<button class="cell ic" onclick="finAddSpar(false)"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Sparkonto hinzufügen</span></button></div>
+    <div class="sec">Investment-Konto</div><div class="group">${d.invest ? K(d.invest, true) : `<button class="cell ic" onclick="finAddSpar(true)"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Investment-Konto hinzufügen</span></button>`}</div>
+    <p class="foot">Antippen = Geld einzahlen (wird vom Girokonto abgezogen). ✎ = umbenennen. Du kannst ein Investment-Konto haben.</p>`);
+  bg._re = true; };
+const finReopen = () => { document.querySelectorAll(".sheet-bg[data-sub]").forEach(b => b.remove()); finSpar(); };
+window.finAddSpar = (inv) => sheet(inv ? "Investment-Konto" : "Neues Sparkonto", `<div class="group"><div class="cell"><input class="field2" name="n" maxlength="40" placeholder="${inv ? "z. B. Depot" : "z. B. Urlaub"}" autocomplete="off"></div>
+  ${inv ? "" : `<div class="cell"><input class="field2" name="z" inputmode="decimal" placeholder="Sparziel in € (optional)"></div>`}<div class="cell"><input class="field2" name="s" inputmode="decimal" placeholder="Schon drauf in € (optional)"></div></div>`,
+  async (bg) => { const f = bg.querySelector("form"); await finSend({spar_add: {name: f.n.value, ziel: f.z ? f.z.value : null, invest: !!inv, saldo: f.s.value || 0}}); toast("Angelegt ✓"); closeFinSub(); finSpar(); });
+const closeFinSub = () => { const all = [...document.querySelectorAll(".sheet-bg")]; const s = all.filter(b => b.querySelector(".fin-big") && !b.dataset.fin).pop(); if (s) s.remove(); };
+window.finEditSpar = (id) => { const k = [...finD.spar, finD.invest].filter(Boolean).find(x => x.id === id); if (!k) return;
+  sheet("Konto bearbeiten", `<div class="group"><div class="cell"><input class="field2" name="n" maxlength="40" value="${esc(k.name)}"></div>
+    ${k.id === (finD.invest || {}).id ? "" : `<div class="cell"><input class="field2" name="z" inputmode="decimal" placeholder="Sparziel in € (leer = keins)" value="${k.ziel ? (k.ziel / 100).toString().replace(".", ",") : ""}"></div>`}
+    <div class="cell"><input class="field2" name="s" inputmode="decimal" placeholder="Guthaben in €" value="${(k.saldo / 100).toString().replace(".", ",")}"></div></div>
+    <button type="button" class="linkbtn" style="display:block;margin:10px auto 0;color:var(--bad)" onclick="finDelSpar('${k.id}')">Konto löschen</button>`,
+    async (bg) => { const f = bg.querySelector("form"); await finSend({spar_edit: {id, name: f.n.value, ziel: f.z ? (f.z.value || null) : "-", saldo: f.s.value}}); toast("Gespeichert ✓"); closeFinSub(); finSpar(); }); };
+window.finDelSpar = async (id) => { if (!(await glassAsk("Konto und seine Buchungen löschen?", "Löschen"))) return;
+  try { await finSend({spar_edit: {id, delete: true}}); } catch(_){ return; } [...document.querySelectorAll(".sheet-bg")].pop().remove(); closeFinSub(); finSpar(); };
+window.finEinzahlen = (id) => { const k = [...finD.spar, finD.invest].filter(Boolean).find(x => x.id === id); if (!k) return;
+  finPrompt(`Einzahlen: ${k.name}`, "Betrag in €", "", async (v) => { await finSend({buchen: {art: id === (finD.invest || {}).id ? "invest" : "sparen", betrag: v, konto: id}}); toast("Eingezahlt ✓"); closeFinSub(); finSpar(); }); };
+window.finSonst = () => { const d = finD;
+  const bg = finSub("Sonstiges", `<form class="group" onsubmit="finAusgabe(event)"><div class="cell"><input class="field2" name="t" maxlength="40" placeholder="Wofür? z. B. Kino" autocomplete="off"></div>
+    <div class="cell fin-in"><input class="field2" name="b" inputmode="decimal" placeholder="Betrag in €"><button class="btn">Abziehen</button></div></form>
+    <div class="group" style="margin-top:12px"><button class="cell ic" onclick="finPlan()"><span class="badge b-gray">📅</span><div class="grow">Monatlich zurücklegen<div class="small muted">Einnahmen und Rücklage für Sonstiges</div></div><span class="val">${eurS(d.reserve)}</span><span class="chev">›</span></button></div>
+    <div class="sec">Zuletzt gebucht</div><div class="group" data-tx></div>`); finTx(bg); };
+window.finAusgabe = async (e) => { e.preventDefault(); const f = e.target; if (!f.b.value.trim()) return;
+  try { await finSend({buchen: {art: "sonstiges", betrag: f.b.value, text: f.t.value}}); } catch(_){ return; }
+  toast("Abgezogen ✓"); f.reset(); finTx(f.closest(".sheet-bg")); };
+
 /* --- Geteilte Listen --- */
 let listsInfo = null, openListPage = null;
-const LKIND = {einkauf:["🛒","Einkaufsliste","z. B. Einkauf Familie"], todo:["📋","To-do-Liste","z. B. Gruppenprojekt, Haushalt"], frei:["📝","Freie Liste","z. B. Geschenkideen, Packliste"]};
+const LKIND = {einkauf:["🛒","Einkaufsliste","z. B. Einkauf Familie"], todo:["📋","To-do-Liste","z. B. Gruppenprojekt, Haushalt"], frei:["📝","Freie Liste","z. B. Geschenkideen, Packliste"],
+  wunsch:["🎁","Wunschliste","z. B. Weihnachten, Geburtstag"], geschenk:["🎀","Geschenkliste","für eine Person, mit Budget"]};
+const WISH = (k) => k === "wunsch" || k === "geschenk";
+const eur = (c) => (c / 100).toLocaleString("de-DE", {style: "currency", currency: "EUR"});
+const eurS = (c) => (c / 100).toLocaleString("de-DE", {minimumFractionDigits: 0, maximumFractionDigits: 2}) + " €";
 const lav = (ms, n=4) => `<span class="lav">${ms.slice(0, n).map(m => `<i style="background:${m.color}">${esc(m.initial)}</i>`).join("")}</span>`;
 function setListsTab(on){
   const b = document.querySelector('#tabs [data-v="todos"]'); if (!b) return;
@@ -3744,28 +3839,57 @@ function listsHtml(d){
   const T = d.todos || {open:0, overdue:0};
   let h = `<div class="sec">Meine Listen</div><div class="group">
     <button class="cell ic" onclick="openMyTodos()"><span class="badge b-blue">✅</span><div class="grow">Meine To-dos<div class="small muted">${T.open} offen${T.overdue ? ` · ${T.overdue} überfällig` : ""}</div></div><span class="chev">›</span></button>`;
-  for (const L of d.lists){
+  const row = (L) => {
     const tot = L.open + L.done, pct = tot ? Math.round(L.done / tot * 100) : 0;
-    const sub = L.kind === "einkauf" ? `${L.open} offen` : `${L.open} offen${L.mine ? ` · ${L.mine} für dich` : ""}`;
-    h += `<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}<span class="chev">›</span></button>`;
-  }
+    const sub = WISH(L.kind) ? `${L.open} offen${L.summe ? " · zusammen " + eurS(L.summe) : ""}${L.for_name ? " · für " + esc(L.for_name) : ""}`
+      : L.kind === "einkauf" ? `${L.open} offen` : `${L.open} offen${L.mine ? ` · ${L.mine} für dich` : ""}`;
+    return `<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":WISH(L.kind)?"pink":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}<span class="chev">›</span></button>`;
+  };
+  const wl = d.lists.filter(L => WISH(L.kind));
+  h += d.lists.filter(L => !WISH(L.kind)).map(row).join("");
   h += `</div><div class="group">`;
-  h += d.can_create ? `<button class="cell ic" onclick="newList()"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">Neue Liste</span></button>`
-                    : myUsage === "privat" ? `<button class="cell ic" onclick="proSheet()"><span class="badge b-blue">＋</span><span class="grow">Neue Liste</span><span class="pill">Pro</span></button>`
-                    : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">Neue Liste</span><span class="pill">Premium</span></button>`;
+  const newBtn = (label, arg) => d.can_create ? `<button class="cell ic" onclick="newList(${arg})"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">${label}</span></button>`
+                    : myUsage === "privat" ? `<button class="cell ic" onclick="proSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill">Pro</span></button>`
+                    : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill">Premium</span></button>`;
+  h += newBtn("Neue Liste", "");
   h += `<button class="cell ic" onclick="joinList()"><span class="badge b-teal">🔑</span><span class="grow" style="color:var(--accent)">Mit Code beitreten</span></button></div>
+    <div class="sec">Wünsche</div><div class="group">${wl.map(row).join("")}${newBtn("Neue Wunschliste", "'wunsch'")}</div>
     <p class="foot">Antippen öffnet die ganze Liste. Die bunten Kreise zeigen, mit wem eine Liste geteilt ist. Mitmachen kann jeder YPA-Nutzer – auch kostenlos.</p>`;
   return h;
 }
 window.openMyTodos = () => { window._listsTodos = true; renderTodos(); };
 window.backToLists = () => { window._listsTodos = false; renderTodos(); };
-window.newList = () => {
-  sheet("Neue Liste", `<div class="group">${Object.entries(LKIND).map(([k, v], i) => `<label class="cell ic"><span class="badge b-blue">${v[0]}</span><div class="grow">${v[1]}<div class="small muted">${v[2]}</div></div><input type="radio" name="kind" value="${k}" ${i===0?"checked":""} style="width:22px;height:22px"></label>`).join("")}</div>
+window.newList = (start) => {
+  if (start === "wunsch") return newWish();
+  sheet("Neue Liste", `<div class="group">${Object.entries(LKIND).filter(([k]) => !WISH(k)).map(([k, v], i) => `<label class="cell ic"><span class="badge b-blue">${v[0]}</span><div class="grow">${v[1]}<div class="small muted">${v[2]}</div></div><input type="radio" name="kind" value="${k}" ${i===0?"checked":""} style="width:22px;height:22px"></label>`).join("")}</div>
     <div class="group" style="margin-top:12px"><div class="cell"><input class="field2" name="name" maxlength="40" placeholder="Name der Liste"></div></div>
     <p class="foot">Teilen kannst du die Liste danach mit „Teilen“ – per Code oder Link.</p>`,
     async (bg) => { const f = bg.querySelector("form"), kind = (f.querySelector("input[name=kind]:checked")||{}).value || "frei";
       const r = await post("/app/api/lists", {create: {name: f.name.value || LKIND[kind][1], kind}});
       toast("Liste erstellt ✓"); renderTodos(); setTimeout(() => openList(r.list.id), 50); }, "Liste erstellen");
+};
+/* Neue Wunschliste / Geschenkliste */
+window.newWish = () => {
+  sheet("Neue Wunschliste", `<div class="seg" style="margin-bottom:12px">${[["wunsch","🎁 Wünsche"],["geschenk","🎀 Geschenke"]].map(([k,n],i)=>`<button type="button" data-kind="${k}" class="${i?"":"on"}" onclick="wishKind(this)">${n}</button>`).join("")}</div>
+    <div class="group"><div class="cell"><input class="field2" name="name" maxlength="40" placeholder="Name, z. B. Weihnachten" autocomplete="off"></div></div>
+    <div class="lchips" style="margin-top:8px">${["Weihnachten","Geburtstag","Ostern"].map(n => `<button type="button" class="chip" onclick="this.closest('form').name.value='${n}'">${n}</button>`).join("")}</div>
+    <div data-gift class="hidden"><div class="sec">Für wen?</div><div class="group"><div class="cell"><input class="field2" name="fuer" maxlength="30" placeholder="z. B. Gabi" autocomplete="off"></div></div>
+      <div class="sec">Budget (optional)</div><div class="group"><div class="cell"><input class="field2" name="budget" inputmode="decimal" placeholder="z. B. 50 €"></div></div></div>
+    <p class="foot">Zu jedem Wunsch kannst du später günstige Angebote bei Preisportalen öffnen.</p>`,
+    async (bg) => { const f = bg.querySelector("form"), kind = bg.querySelector("[data-kind].on").dataset.kind;
+      const r = await post("/app/api/lists", {create: {name: f.name.value || LKIND[kind][1], kind, for_name: f.fuer.value, budget: f.budget.value}});
+      toast("Liste erstellt ✓"); renderTodos(); setTimeout(() => openList(r.list.id), 50); }, "Liste anlegen");
+};
+window.wishKind = (b) => { const bg = b.closest(".sheet-bg"); bg.querySelectorAll("[data-kind]").forEach(x => x.classList.toggle("on", x === b));
+  bg.querySelector("[data-gift]").classList.toggle("hidden", b.dataset.kind !== "geschenk"); };
+/* „Günstigste Angebote“: öffnet Preisportale mit dem Suchbegriff – es werden keine Preise abgerufen */
+window.offersSheet = (text) => { const q = encodeURIComponent(text || "");
+  const L = [["Idealo", "Preisvergleich", "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q=" + q],
+             ["Geizhals", "Preisvergleich", "https://geizhals.de/?fs=" + q],
+             ["Google Shopping", "viele Shops auf einmal", "https://www.google.com/search?tbm=shop&q=" + q]];
+  sheet("Günstigste Angebote", `<div class="card" style="text-align:center"><div class="small muted">Du suchst</div><b style="font-size:18px">${esc(text)}</b></div>
+    <div class="sec">Preise vergleichen bei</div><div class="group">${L.map(([n, t, u]) => `<a class="cell ic" href="${u}" target="_blank" rel="noopener"><span class="badge b-blue">🔎</span><div class="grow">${n}<div class="small muted">${t}</div></div><span class="chev">›</span></a>`).join("")}</div>
+    <p class="foot">Die Preise siehst du direkt beim jeweiligen Portal – YPA ruft sie nicht selbst ab. Beim Antippen wird nur dein Suchbegriff an das Portal geschickt.</p>`, () => {}, "Fertig");
 };
 window.joinList = (code) => {
   sheet("Liste beitreten", `<div class="group"><div class="cell"><input class="field2" name="code" maxlength="8" autocapitalize="characters" placeholder="Code, z. B. K7M-4QX" value="${esc(code||"")}"></div></div>
@@ -3810,18 +3934,25 @@ function listItemRow(d, it){
   if (it.due) sub.push("bis " + esc(dueLabel(it.due)));
   if (it.von && d.kind !== "einkauf" && d.members.length > 1 && !it.done) sub.push(esc(it.von));
   const tag = it.zustaendig ? `<span class="tag ${it.mir?"me":""}">${it.mir ? "für dich" : esc(it.zustaendig)}</span>` : "";
-  return swipe(`<div class="cell lrow"><button class="check ${it.done?"on":""}" onclick="listToggle(this,${it.id},${it.done?0:1})" aria-label="erledigt"></button><div class="grow" onclick="listItem(${it.id})"><div class="tt ${it.done?"done-t":""}">${esc(it.text)}${tag}</div>${sub.length ? `<div class="small muted">${sub.join(" · ")}</div>` : ""}</div></div>`, `listSwipeDel(${it.id},this)`);
+  return swipe(`<div class="cell lrow"><button class="check ${it.done?"on":""}" onclick="listToggle(this,${it.id},${it.done?0:1})" aria-label="erledigt"></button><div class="grow" onclick="listItem(${it.id})"><div class="tt ${it.done?"done-t":""}">${esc(it.text)}${tag}</div>${sub.length ? `<div class="small muted">${sub.join(" · ")}</div>` : ""}</div>${WISH(d.kind) ? `${it.price ? `<span class="val small">${eurS(it.price)}</span>` : ""}${it.done ? "" : `<button type="button" class="wcart" aria-label="Günstigste Angebote" onclick='offersSheet(${JSON.stringify(it.text).replace(/'/g, "&#39;")})'>${CART_FULL}</button>`}` : ""}</div>`, `listSwipeDel(${it.id},this)`);
 }
 function drawList(bg, d){
   bg.querySelector(".bar h1").textContent = d.name;
   const open = d.items.filter(i => !i.done), done = d.items.filter(i => i.done);
   const others = d.members.filter(m => !m.me);
   let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span><button onclick="listPeople()">Teilen & Personen ›</button></div>`;
+  if (WISH(d.kind)){
+    const left = d.budget != null ? d.budget - d.summe - d.gekauft : null;
+    h += `<div class="card wsum"><div class="small muted">${d.kind === "geschenk" ? `Geschenke${d.for_name ? " für " + esc(d.for_name) : ""} zusammen` : "Wünsche zusammen ab"}</div><div class="wbig">${eur(d.summe + d.gekauft)}</div>
+      ${d.budget != null ? `<div class="small ${left < 0 ? "tb-warn" : "muted"}">Budget ${eur(d.budget)} · ${left < 0 ? "zu viel: " + eur(-left) : "noch " + eur(left)}</div><div class="lbar"><i style="width:${Math.min(100, Math.round((d.summe + d.gekauft) / d.budget * 100))}%"></i></div>` : ""}</div>`;
+  }
   if (d.kind === "einkauf"){
+    h += `<div class="card wsum"><b>Am besten einkaufen</b><div class="small muted">YPA kennt keine Marktpreise – so findest du die besten Angebote:</div>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><a class="chip" href="https://maps.apple.com/?q=Supermarkt" target="_blank" rel="noopener">📍 Märkte in der Nähe</a><a class="chip" href="https://www.google.com/search?q=Supermarkt+Angebote+diese+Woche" target="_blank" rel="noopener">🏷️ Angebote der Woche</a></div></div>`;
     h += `<div class="sec">Lieblingsgerichte</div><div class="lchips">${(d.favs||[]).map(f => `<button class="chip" onclick='dishPage(${JSON.stringify(f)})'>${esc(f)}</button>`).join("")}<button class="chip add" onclick="addDish()">＋ Gericht</button></div>`;
   }
   h += `<div class="sec">${d.kind === "einkauf" ? "Noch kaufen" : "Offen"} · ${open.length}</div><div class="group">
-    <form class="cell ladd" onsubmit="listAdd(event)"><span class="check" style="border-style:dashed"></span><input name="t" placeholder="${d.kind === "einkauf" ? "Artikel hinzufügen" : "Neuer Eintrag"}" autocomplete="off" enterkeyhint="done"><button type="submit">＋</button></form>
+    <form class="cell ladd" onsubmit="listAdd(event)"><span class="check" style="border-style:dashed"></span><input name="t" placeholder="${d.kind === "einkauf" ? "Artikel hinzufügen" : WISH(d.kind) ? "Neuer Wunsch" : "Neuer Eintrag"}" autocomplete="off" enterkeyhint="done">${WISH(d.kind) ? `<input name="p" class="lprice" inputmode="decimal" placeholder="€" autocomplete="off">` : ""}<button type="submit">＋</button></form>
     ${open.map(it => listItemRow(d, it)).join("") || `<div class="cell muted">Alles erledigt 🎉</div>`}</div>`;
   if (d.kind === "einkauf") h += `<p class="foot">Mehrere Sachen auf einmal: mit Komma trennen. Abhaken gilt für alle.</p>`;
   if (done.length) h += `<div class="sec">Erledigt · ${done.length}</div><div class="group">${done.slice(0, 30).map(it => listItemRow(d, it)).join("")}</div>
@@ -3832,7 +3963,7 @@ function drawList(bg, d){
 const curList = () => openListPage && openListPage._d;
 window.listAdd = async (e) => { e.preventDefault(); const bg = openListPage, inp = e.target.t, v = inp.value.trim(); if (!v || !bg) return;
   const parts = v.split(/\s*[,;\n]\s*/).filter(Boolean);
-  try { await post(`/app/api/lists/${bg.dataset.list}/items`, {add: parts}); inp.value = ""; await reloadList(bg); bg.querySelector(".ladd input").focus(); } catch(err){ toast(err.message); } };
+  try { const pr = e.target.p ? e.target.p.value.trim() : ""; await post(`/app/api/lists/${bg.dataset.list}/items`, {add: parts, price: parts.length === 1 && pr ? pr : undefined}); inp.value = ""; if (e.target.p) e.target.p.value = ""; await reloadList(bg); bg.querySelector(".ladd input").focus(); } catch(err){ toast(err.message); } };
 window.listToggle = async (btn, iid, done) => { const bg = openListPage; if (!bg) return; btn.classList.toggle("on", !!done);
   try { const r = await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, done: !!done}); if (r.all_done) toast("Alles erledigt 🎉"); setTimeout(() => reloadList(bg), 250); } catch(e){ toast(e.message); reloadList(bg); } };
 window.listClearDone = async () => { const bg = openListPage; if (!bg || !confirm("Alle erledigten Einträge löschen?")) return;
@@ -3840,11 +3971,13 @@ window.listClearDone = async () => { const bg = openListPage; if (!bg || !confir
 window.listItem = (iid) => { const bg = openListPage, d = curList(); if (!d) return; const it = d.items.find(x => x.id === iid); if (!it) return;
   const opts = `<option value="">Niemand</option>` + d.members.map(m => `<option value="${esc(m.id)}" ${it.assignee === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   sheet("Eintrag", `<div class="group"><div class="cell"><input class="field2" name="text" maxlength="120" value="${esc(it.text)}"></div></div>
-    ${d.kind !== "einkauf" ? `<div class="sec">Wer macht's?</div><div class="group"><div class="cell"><select class="field2" name="who" style="width:100%">${opts}</select></div></div>
+    ${WISH(d.kind) ? `<div class="sec">Preis (optional)</div><div class="group"><div class="cell"><input class="field2" name="price" inputmode="decimal" placeholder="z. B. 29,90" value="${it.price ? (it.price / 100).toString().replace(".", ",") : ""}"></div></div>` : ""}
+    ${d.kind !== "einkauf" && !WISH(d.kind) ? `<div class="sec">Wer macht's?</div><div class="group"><div class="cell"><select class="field2" name="who" style="width:100%">${opts}</select></div></div>
     <div class="sec">Bis wann? (optional)</div><div class="group"><div class="cell"><input class="field2" type="date" name="due" value="${esc(it.due||"")}"></div></div>` : ""}
-    <p class="foot">${it.von ? `Eingetragen von ${esc(it.von)}.` : ""}${d.kind !== "einkauf" ? " Wem du etwas zuteilst, bekommt eine Mitteilung." : ""}</p>
+    <p class="foot">${it.von ? `Eingetragen von ${esc(it.von)}.` : ""}${d.kind !== "einkauf" && !WISH(d.kind) ? " Wem du etwas zuteilst, bekommt eine Mitteilung." : ""}</p>
     <button type="button" class="linkbtn" style="display:block;margin:6px auto 0;color:var(--bad)" onclick="listItemDel(${iid})">Eintrag löschen</button>`,
     async (sb) => { const f = sb.querySelector("form"), edit = {text: f.text.value};
+      if (f.price) edit.price = f.price.value.trim() || null;
       if (f.who){ edit.assignee = f.who.value || null; edit.due = f.due.value || null; }
       await post(`/app/api/lists/${bg.dataset.list}/items`, {item: iid, edit}); toast("Gespeichert ✓"); reloadList(bg); });
 };

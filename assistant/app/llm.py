@@ -449,6 +449,16 @@ def cal_import_block(svc) -> str:
             "Erst nach einem Ja calendar_import aufrufen. Trag nie etwas ohne Zustimmung ein. Kurz und freundlich.")
 
 
+def fin_block(svc) -> str:
+    try:
+        if (svc.store.get("chat_topics") or {}).get("finanzen") != svc.store.current_chat():
+            return ""
+        from . import finanzen
+        return finanzen.block(svc)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def calendar_rules(calendars: list[str]) -> str:
     return (
         f"- Verfügbare Kalender: {', '.join(calendars)}. Wähle bei add_calendar_event IMMER den passendsten "
@@ -810,7 +820,7 @@ class Gemini:
         from . import agent, coach, toolsel
         from .improve import active_rules
         from . import about as _about
-        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc), cal_import_block(svc)) if x)
+        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc), cal_import_block(svc), fin_block(svc)) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
         # alle Konten (auch Admin): nur passende Werkzeuge mitschicken

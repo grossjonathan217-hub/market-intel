@@ -132,6 +132,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Anbieter im Impressum: solange das Familiengericht (§ 112 BGB) nicht entschieden hat, mit den Eltern klären, wer Anbieter ist (ggf. ein Elternteil). Wohnadresse wird öffentlich – Alternative: Impressum-/Anschriften-Service.
 - [ ] Eingegangene Widerrufe (Telegram-Hinweis) im Admin über „Widerruf / Erstattung“ bearbeiten; Rückzahlung binnen 14 Tagen.
 
+## Finanzen & Wünsche (v1.92)
+- [ ] Live testen (mit KI-Schlüssel): Beleg-Foto und Überweisungs-Screenshot im Chat „Beleg oder Überweisung“ – Betrag/Sparkonto richtig gebucht?
+- [ ] Echte Preise/Marktvergleich gibt es noch nicht (kein freier offizieller Dienst, kein Scraping) – bisher nur Links zu Preisportalen. Später ggf. Preis-Anbieter prüfen.
+- [ ] Optional später: echte Bankanbindung (nur über lizenzierten Anbieter, Kosten + Einwilligung).
+- [ ] Preislink-Formate (Idealo/Geizhals/Google Shopping) auf dem echten Handy prüfen.
+
 ## App Store (später)
 - [x] Datenschutz-URL öffentlich (/datenschutz), Impressum in der App (Profil → Rechtliches), Konto löschen in der App, Links unter jedem Kauf-Knopf.
 - [ ] YPA ist eine Web-App: für den App Store braucht es eine iOS-Hülle (z. B. Capacitor) und einen Apple-Entwickler-Account (99 €/Jahr, ab 18 bzw. über die Eltern).

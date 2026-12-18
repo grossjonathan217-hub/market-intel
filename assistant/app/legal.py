@@ -350,6 +350,10 @@ Name, deine E-Mail oder deine IP-Adresse.
 Wenn du es in der App erlaubst, schickt dein Gerät beim Öffnen des Wetters deinen Standort (auf etwa 1 km gerundet)
 an den Server, damit er das Wetter und den Ortsnamen abruft. Der Standort wird nicht gespeichert; du kannst ihn im
 Wetter unter „Orte“ (Lupe) jederzeit ausschalten. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
+<p>Die Finanz-Übersicht (Premium) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
+zu einer Bank. Schickst du ein Foto eines Belegs oder einen Screenshot einer Überweisung, wird das Bild wie jede
+Chat-Nachricht von der KI (Google Gemini) ausgelesen. Preislinks bei Wunschlisten öffnen Preisportale (z. B. Idealo,
+Geizhals) in deinem Browser; dorthin geht nur dein Suchbegriff, und erst wenn du darauf tippst.</p>
 
 <h2>9. Bezahlung (Premium)</h2>
 <p>Zahlungen wickelt PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, ab – als eigener Verantwortlicher.

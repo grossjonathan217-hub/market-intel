@@ -2749,7 +2749,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 if not premium.can_share_lists(root, svc):
                     raise HTTPException(403, "Eigene Listen erstellen geht mit Premium oder Privat-Pro. Mitmachen kann jeder.")
                 c = data["create"] or {}
-                return {"ok": True, "list": L.create(root, me, c.get("name", ""), c.get("kind", "frei"))}
+                return {"ok": True, "list": L.create(root, me, c.get("name", ""), c.get("kind", "frei"),
+                                                                c.get("budget"), c.get("for_name"))}
             if "join" in data:
                 r = L.join(root, str(data["join"]), me)
                 if not r["schon"]:
@@ -2800,7 +2801,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         try:
             if "add" in data:
                 texts = [str(t) for t in (data["add"] if isinstance(data["add"], list) else [data["add"]])][:40]
-                ids = L.add_items(root, lid, me, texts, data.get("dish"))
+                ids = L.add_items(root, lid, me, texts, data.get("dish"), data.get("price"))
                 if ids:
                     what = f"„{texts[0][:40]}“" if len(ids) == 1 else f"{len(ids)} Sachen" + (
                         f" für {data['dish']}" if data.get("dish") else "")
@@ -2827,7 +2828,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 return {"ok": True, "removed": n}
             if "edit" in data:
                 e = data["edit"] or {}
-                it = L.edit_item(root, lid, me, iid, e.get("text"), e.get("assignee", "-"), e.get("due", "-"))
+                it = L.edit_item(root, lid, me, iid, e.get("text"), e.get("assignee", "-"), e.get("due", "-"),
+                                 e.get("price", "-"))
                 na = it.get("new_assignee")
                 if na and na != me and na != it.get("assignee"):
                     due = e.get("due") if e.get("due") not in (None, "-") else it.get("due")
@@ -5399,6 +5401,63 @@ werden.</label></p>
         cid = svc.store.topic_chat("kalender", TOPICS_EXTRA["kalender"])
         if not svc.store.query("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cid,)):
             svc.store.add_message("model", CAL_IMPORT_HELLO, cid)
+        svc.store.set("chat_cur", cid)
+        return {"id": cid}
+
+    # ---- Finanzen (Premium, alles im eigenen Tresor) ----
+    FIN_HELLO = ("💶 **Beleg oder Überweisung**\n\nSchick mir ein **Foto von einem Kassenzettel** oder einen **Screenshot "
+                 "einer Überweisung**. Einen Beleg ziehe ich vom Kontostand ab; eine Überweisung auf dein Sparkonto buche "
+                 "ich dort ein und ziehe sie vom Girokonto ab. Alles siehst du unter Finanzen und kannst es dort löschen.\n\n"
+                 "🔒 Es gibt keine Verbindung zur Bank – ich lese nur das Bild, das du mir schickst.")
+
+    @app.get("/app/api/fin")
+    async def fin_get(request: Request):
+        _, svc, _ = ctx(request)
+        from . import finanzen, premium
+        if not premium.has(root, svc):
+            return {"locked": True}
+        return finanzen.view(svc, True)
+
+    @app.post("/app/api/fin")
+    async def fin_change(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from . import finanzen as F
+        data = await request.json()
+        try:
+            if "konto" in data:
+                F.set_konto(svc, data["konto"])
+            elif "plan" in data:
+                p = data["plan"] or {}
+                F.set_plan(svc, p.get("einnahmen"), p.get("reserve"))
+            elif "buchen" in data:
+                b = data["buchen"] or {}
+                F.buchen(svc, str(b.get("art") or "sonstiges"), b.get("betrag"), b.get("text", ""), b.get("konto"))
+            elif "undo" in data:
+                F.undo(svc, str(data["undo"]))
+            elif "spar_add" in data:
+                a = data["spar_add"] or {}
+                F.add_spar(svc, a.get("name", ""), a.get("ziel"), bool(a.get("invest")), a.get("saldo") or 0)
+            elif "spar_edit" in data:
+                a = data["spar_edit"] or {}
+                F.edit_spar(svc, str(a.get("id") or ""), a.get("name"), a.get("ziel", "-"), a.get("saldo"),
+                            bool(a.get("delete")))
+            else:
+                raise ValueError("Unbekannte Aktion.")
+        except LookupError as e:
+            raise HTTPException(404, str(e).strip("'\"")) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"ok": True, **F.view(svc, True)}
+
+    @app.post("/app/api/fin/chat")
+    async def fin_chat(request: Request):
+        _, svc, _ = ctx(request)
+        premium_only(svc)
+        from .db import TOPICS_EXTRA
+        cid = svc.store.topic_chat("finanzen", TOPICS_EXTRA["finanzen"])
+        if not svc.store.query("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cid,)):
+            svc.store.add_message("model", FIN_HELLO, cid)
         svc.store.set("chat_cur", cid)
         return {"id": cid}
 

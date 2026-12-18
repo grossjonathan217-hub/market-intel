@@ -87,6 +87,14 @@ DECLARATIONS = [
                              "time": {**S, "description": "HH:MM Beginn, leer = ganztägig"},
                              "end_time": {**S, "description": "HH:MM, optional"}, "location": S},
                              ["title", "date"])}}, ["month", "events"])},
+    {"name": "fin_buchen",
+     "description": "Finanzen: einen Beleg (Kassenzettel) oder eine Überweisung buchen, die der Nutzer als Foto/Screenshot "
+                    "geschickt hat. art: einkauf, beleg, sonstiges (Ausgabe), sparen (Überweisung auf ein Sparkonto, "
+                    "konto = Name), einnahme.",
+     "parameters": _obj({"art": {**S, "enum": ["einkauf", "beleg", "sonstiges", "sparen", "einnahme"]},
+                         "betrag": {**N, "description": "Betrag in Euro, positiv"}, "text": {**S, "description": "Geschäft/Zweck"},
+                         "konto": {**S, "description": "Nur bei sparen: Name des Sparkontos"},
+                         "datum": {**S, "description": "YYYY-MM-DD laut Beleg, optional"}}, ["art", "betrag"])},
     {"name": "calendar_import",
      "description": "Die gesammelten Screenshot-Termine jetzt in den Kalender eintragen (nach Zustimmung) – "
                     "oder mit discard=true verwerfen.",
@@ -814,6 +822,15 @@ class ToolRunner:
             res["tip"] = ("Monatliche Wiederholungen sind erst mit einem zweiten Monat sicher – biete an, noch den "
                           "nächsten Monat als Screenshot zu schicken.")
         return res
+
+    async def t_fin_buchen(self, art: str, betrag: float, text: str = "", konto: str | None = None,
+                           datum: str | None = None) -> dict:
+        from . import finanzen
+        try:
+            tx = finanzen.buchen(self.svc, art, betrag, text, konto, datum, auto=True, quelle="chat")
+        except (ValueError, LookupError) as e:
+            raise AskUser(str(e).strip("'\"")) from None
+        return {"ok": True, "gebucht": tx, "kontostand_euro": finanzen.load(self.svc)["konto"] / 100}
 
     async def t_calendar_import(self, skip: list[int] | None = None, discard: bool = False) -> dict:
         from .integrations.local_calendar import IMPORT_KEY, LocalCalendar, detect_series, to_start

@@ -112,6 +112,11 @@ GROUPS: dict[str, dict] = {
         "tools": ["calendar_screenshot", "calendar_import"],
         "kw": r"screenshot|bildschirmfoto|übertrag|importier|alle termine|kalender.{0,30}(bild|foto)",
     },
+    "finanzen": {
+        "label": "Finanzen: Beleg/Überweisung aus Foto oder Screenshot buchen",
+        "tools": ["fin_buchen"],
+        "kw": r"beleg|kassenzettel|kassenbon|überweisung|sparkonto|gebucht",
+    },
     "fristen": {
         "label": "Premium: Abos, Verträge, Fristen (Kündigung, Rechnung), Tag planen, Rückwärts planen",
         "tools": ["add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards"],
@@ -158,6 +163,11 @@ def pick_groups(store, message: str, history: list[dict] | None, attachments: bo
     picked = {name for name, rx in _KW.items() if rx.search(text)}
     if attachments:
         picked |= {"recherche", "lernen", "schule", "fristen", "kalenderimport"}
+    try:
+        if (store.get("chat_topics") or {}).get("finanzen") == store.current_chat():
+            picked.add("finanzen")
+    except Exception:  # noqa: BLE001
+        pass
     try:  # im Chat „Kalender übertragen“ immer dabei
         cur = store.current_chat()
         if (store.get("chat_topics") or {}).get("kalender") == cur:

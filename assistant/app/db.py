@@ -186,7 +186,8 @@ def sort_key_for(text: str) -> str:
     return "mitteilungen"
 
 
-TOPICS_EXTRA = {"routinen": "🔁 Routinen", "kalender": "📅 Kalender übertragen"}
+TOPICS_EXTRA = {"routinen": "🔁 Routinen", "kalender": "📅 Kalender übertragen",
+                "finanzen": "💶 Beleg oder Überweisung"}
 MAIN_KEY, MAIN_TITLE = "haupt", "💬 Hauptchat"  # hier landet man beim Öffnen der App
 
 # Hauptchat aufräumen (beim Schließen der App): eine Frage samt Antworten wandert in einen Themen-Chat,

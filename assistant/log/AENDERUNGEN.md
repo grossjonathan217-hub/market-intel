@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.91** (`app/web/sw.js`). Tests: 339 grün (`python -m pytest -q`).
+- App-Version: **v1.92** (`app/web/sw.js`). Tests: 9 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.92 Finanzen und Wünsche
+- Neuer Balken Finanzen (Premium): Kontostand, Monatsplan, Beleg/Überweisung per Foto im Chat, Sparkonten + ein Investment-Konto, Sonstiges, Abos
+- Listen: Wunschlisten und Geschenklisten mit Preisen, Budget und Preisportal-Links, Einkaufsliste mit Tipp-Karte
+- Neue Datei finanzen.py, Chat-Werkzeug fin_buchen, Datenschutztext erweitert
 
 ### 18.12.2026 – Sparsame Werkzeuge: start.py, lies.py, hoch.py
 - start.py: Sitzungsbeginn in einem Schritt (Branch, Version, Tests, In Arbeit)
