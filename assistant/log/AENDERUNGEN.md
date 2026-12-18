@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v1.81** (`app/web/sw.js`). Tests: 321 grün (`python -m pytest -q`).
+- App-Version: **v1.82** (`app/web/sw.js`). Tests: 324 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 18.12.2026 – v1.82 Passkey & Code bei neuen Geräten
+- Passkeys (Face ID/Touch ID): erstellen unter Profil → Konto → Anmeldung & Sicherheit, Anmelden mit Passkey auf der Login-Seite (app/passkey.py, ohne Zusatz-Paket)
+- Neues Gerät: nach dem Passwort zusätzlich 6-stelliger E-Mail-Code (an/aus im Konto, aus nur mit Passwort)
+- Bekannte Geräte per Cookie ypa_dev; Konto löschen entfernt Passkeys/Geräte
 
 ### 18.12.2026 – v1.81 Profil neu
 - Konto-Karte oben (eigene Konto-Seite mit Bild, Name, E-Mail, Passwort, Zahlungsmittel, Zahlen), Abo-Karte mit Erweitern/Upgrade

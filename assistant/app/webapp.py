@@ -21,7 +21,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
-from . import alarm, lights, webpush
+from . import alarm, lights, passkey, webpush
 from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
@@ -803,6 +803,13 @@ def forget_user(root: Services, uid: int) -> None:
     root.store.execute("DELETE FROM app_sessions WHERE user_id = ?", (uid,))
     root.store.execute("DELETE FROM app_tokens WHERE user_id = ?", (uid,))
     root.store.execute("DELETE FROM app_users WHERE id = ?", (uid,))
+    keys = root.store.get("passkeys") or {}  # Passkeys, bekannte Geräte, 2FA-Einstellung mitlöschen
+    if any(v.get("uid") == uid for v in keys.values()):
+        root.store.set("passkeys", {k: v for k, v in keys.items() if v.get("uid") != uid})
+    for k in ("known_devs", "twofa_off"):
+        d = root.store.get(k) or {}
+        if d.pop(str(uid), None) is not None:
+            root.store.set(k, d)
     ages = root.store.get(AGES_KEY) or {}
     if ages.pop(str(uid), None) is not None:
         root.store.set(AGES_KEY, ages)
@@ -1255,6 +1262,27 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         root.store.execute("DELETE FROM app_codes WHERE user_id = ?", (uid,))
         return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App.")
 
+    # --- Bekannte Geräte (für den E-Mail-Code bei Anmeldung auf einem neuen Gerät) ---
+    DEV_COOKIE, DEVS_KEY, TWOFA_OFF_KEY = "ypa_dev", "known_devs", "twofa_off"
+
+    def dev_known(request: Request, uid: int) -> bool:
+        tok = request.cookies.get(DEV_COOKIE, "")
+        return bool(tok) and _h(tok)[:24] in ((root.store.get(DEVS_KEY) or {}).get(str(uid)) or [])
+
+    def remember_dev(request: Request, resp: Response, uid: int) -> None:
+        tok = request.cookies.get(DEV_COOKIE, "")
+        if len(tok) < 20:
+            tok = secrets.token_urlsafe(24)
+        allv = root.store.get(DEVS_KEY) or {}
+        lst = [x for x in (allv.get(str(uid)) or []) if x != _h(tok)[:24]] + [_h(tok)[:24]]
+        allv[str(uid)] = lst[-30:]
+        root.store.set(DEVS_KEY, allv)
+        resp.set_cookie(DEV_COOKIE, tok, max_age=400 * 86400, httponly=True, secure=True, samesite="strict",
+                        path="/app")
+
+    def twofa_on(uid: int) -> bool:
+        return str(uid) not in (root.store.get(TWOFA_OFF_KEY) or {})
+
     def new_session(request: Request, uid: int, note: str, quiet: bool = False,
                     payload: dict | None = None) -> JSONResponse:
         tok = secrets.token_urlsafe(32)
@@ -1263,6 +1291,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                            request.headers.get("user-agent", "")[:120]))
         resp = JSONResponse(payload or {"ok": True})
         resp.set_cookie(COOKIE, tok, max_age=400 * 86400, httponly=True, secure=True, samesite="strict", path="/app")
+        remember_dev(request, resp, uid)
         if not quiet and note.startswith("📱"):  # echte Anmeldung auf einem Gerät -> genau sagen, wo
             dev = device_name(request.headers.get("user-agent", ""))
             notify(uid, f"{note}\n🖥️ Gerät: *{dev}* · {root.now():%d.%m. %H:%M} Uhr\n"
@@ -1322,7 +1351,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             fails = {"n": 0, "since": root.now().isoformat()}
         if fails["n"] >= 5:
             raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
-        rows = root.store.query("SELECT id, pw_hash, status FROM app_users WHERE lower(email) = ?",
+        rows = root.store.query("SELECT id, pw_hash, status, email FROM app_users WHERE lower(email) = ?",
                                 (email,)) if email else []
         row = rows[0] if rows else None
         if row and not row["pw_hash"] and not tenants_folder(row["id"]):
@@ -1347,7 +1376,173 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                      "melde dich mit dem Code an.")
         if row["status"] == PENDING:  # noch nicht freigegeben: nur die Warte-Seite
             return new_session(request, row["id"], "", quiet=True, payload={"ok": True, "pending": True})
+        if twofa_on(row["id"]) and not dev_known(request, row["id"]):  # neues Gerät: zusätzlich E-Mail-Code
+            await need_code("login", str(row["id"]), data.get("code"), row["email"] or email,
+                            "Neues Gerät – wir haben dir einen 6-stelligen Code an {mail} geschickt. "
+                            "Schau auch im Spam-Ordner nach.")
         return new_session(request, row["id"], "📱 Neue Anmeldung in der YPA-App (mit Passwort).")
+
+    # --- Passkeys (Face ID / Touch ID) ---
+    PK_KEY, PK_CHAL = "passkeys", "pk_challenges"  # {Schlüssel-ID: {uid, key, count, name, created, used}}
+
+    def pk_rp(request: Request) -> tuple[str, str]:
+        """(RP-ID, Origin) – aus der festen Server-Adresse, sonst aus der Anfrage."""
+        from urllib.parse import urlsplit
+        base = root.settings.base_url
+        if base:
+            u = urlsplit(base)
+            return u.hostname or "", f"{u.scheme}://{u.netloc}"
+        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+        name = host.split(":")[0]
+        return name, f"{'http' if name in ('localhost', '127.0.0.1') else 'https'}://{host}"
+
+    def pk_challenge(uid: int | None) -> tuple[str, str]:
+        chal, cid = passkey.b64u(secrets.token_bytes(32)), secrets.token_urlsafe(12)
+        now = root.now()
+        allc = {k: v for k, v in (root.store.get(PK_CHAL) or {}).items()
+                if datetime.fromisoformat(v["exp"]) > now}
+        if len(allc) > 300:
+            allc = dict(list(allc.items())[-300:])
+        allc[cid] = {"c": chal, "uid": uid, "exp": (now + timedelta(minutes=5)).isoformat()}
+        root.store.set(PK_CHAL, allc)
+        return cid, chal
+
+    def pk_take(cid: str, uid: int | None) -> str:
+        allc = root.store.get(PK_CHAL) or {}
+        st = allc.pop(str(cid or ""), None)
+        root.store.set(PK_CHAL, allc)
+        if not st or datetime.fromisoformat(st["exp"]) < root.now() or st.get("uid") != uid:
+            raise HTTPException(400, "Abgelaufen – bitte nochmal versuchen.")
+        return st["c"]
+
+    def pk_of(uid: int) -> dict:
+        return {k: v for k, v in (root.store.get(PK_KEY) or {}).items() if v.get("uid") == uid}
+
+    def pk_me(request: Request) -> int:
+        uid, _, _ = ctx(request)
+        if viewing(request):
+            raise HTTPException(400, "Im Testkonto geht das nicht.")
+        return uid
+
+    @app.get("/app/api/security")
+    async def security_get(request: Request):
+        uid = pk_me(request)
+        keys = sorted(pk_of(uid).items(), key=lambda kv: kv[1].get("created", ""))
+        return {"passkeys": [{"id": k[:16], "name": v.get("name") or "Passkey", "created": v.get("created", "")[:10],
+                              "used": (v.get("used") or "")[:10]} for k, v in keys],
+                "twofa": twofa_on(uid), "mail": mail_ready()}
+
+    @app.post("/app/api/security/twofa")
+    async def security_twofa(request: Request):
+        uid = pk_me(request)
+        data = await request.json()
+        allv = root.store.get(TWOFA_OFF_KEY) or {}
+        if data.get("on"):
+            allv.pop(str(uid), None)
+        else:
+            row = user_row(uid)
+            if row["pw_hash"] and not check_pw(str(data.get("password") or ""), row["pw_hash"]):
+                raise HTTPException(400, "Passwort falsch.")
+            allv[str(uid)] = root.now().isoformat()
+        root.store.set(TWOFA_OFF_KEY, allv)
+        notify(uid, "🔐 Code bei neuen Geräten ist jetzt " + ("an." if data.get("on") else "aus."))
+        return {"ok": True, "twofa": twofa_on(uid)}
+
+    @app.post("/app/api/passkey/register/options")
+    async def pk_reg_options(request: Request):
+        uid = pk_me(request)
+        row = user_row(uid)
+        data = await request.json()
+        if row["pw_hash"] and not check_pw(str(data.get("password") or ""), row["pw_hash"]):
+            raise HTTPException(400, "Passwort falsch.")
+        if len(pk_of(uid)) >= 10:
+            raise HTTPException(400, "Du hast schon 10 Passkeys – lösche erst einen.")
+        rp_id, _ = pk_rp(request)
+        if not rp_id or re.fullmatch(r"[\d.]+", rp_id):
+            raise HTTPException(400, "Passkeys gehen nur, wenn die App über eine Web-Adresse (Domain) läuft.")
+        cid, chal = pk_challenge(uid)
+        return {"id": cid, "publicKey": {
+            "challenge": chal, "rp": {"id": rp_id, "name": "YPA"},
+            "user": {"id": passkey.b64u(f"ypa{uid}".encode()), "name": row["email"] or row["name"] or "YPA",
+                     "displayName": row["name"] or "YPA"},
+            "pubKeyCredParams": [{"type": "public-key", "alg": a} for a in (-7, -257, -8)],
+            "authenticatorSelection": {"residentKey": "required", "requireResidentKey": True,
+                                       "userVerification": "required"},
+            "excludeCredentials": [{"type": "public-key", "id": k} for k in pk_of(uid)],
+            "attestation": "none", "timeout": 120000}}
+
+    @app.post("/app/api/passkey/register/verify")
+    async def pk_reg_verify(request: Request):
+        uid = pk_me(request)
+        data = await request.json()
+        chal = pk_take(data.get("id"), uid)
+        rp_id, origin = pk_rp(request)
+        try:
+            res = passkey.register_verify(data.get("cred") or {}, chal, origin, rp_id)
+        except (passkey.PasskeyError, ValueError, KeyError, TypeError) as e:
+            raise HTTPException(400, f"Passkey konnte nicht erstellt werden: {e}") from None
+        allk = root.store.get(PK_KEY) or {}
+        if res["id"] in allk:
+            raise HTTPException(400, "Diesen Passkey gibt es schon.")
+        dev = device_name(request.headers.get("user-agent", ""))
+        allk[res["id"]] = {"uid": uid, "key": res["key"], "count": res["count"], "name": dev,
+                           "created": root.now().isoformat(), "used": ""}
+        root.store.set(PK_KEY, allk)
+        notify(uid, f"🔑 Neuer Passkey für dein YPA-Konto erstellt ({dev}). Warst du das nicht? Lösche ihn im "
+                    "Profil → Konto → Anmeldung & Sicherheit und ändere dein Passwort.")
+        return {"ok": True}
+
+    @app.post("/app/api/passkey/delete")
+    async def pk_delete(request: Request):
+        uid = pk_me(request)
+        short = str((await request.json()).get("id") or "")
+        allk = root.store.get(PK_KEY) or {}
+        hit = [k for k, v in allk.items() if v.get("uid") == uid and k[:16] == short and len(short) >= 8]
+        if not hit:
+            raise HTTPException(400, "Unbekannter Passkey")
+        allk.pop(hit[0])
+        root.store.set(PK_KEY, allk)
+        return {"ok": True}
+
+    @app.post("/app/api/passkey/login/options")
+    async def pk_login_options(request: Request):
+        if ip_limited("pkopt", request, 60, 900, add=True):
+            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
+        rp_id, _ = pk_rp(request)
+        cid, chal = pk_challenge(None)
+        return {"id": cid, "publicKey": {"challenge": chal, "rpId": rp_id, "userVerification": "required",
+                                         "timeout": 120000}}
+
+    @app.post("/app/api/passkey/login/verify")
+    async def pk_login_verify(request: Request):
+        if ip_limited("pwfail", request, 50, 900):
+            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
+        auto_approve()
+        data = await request.json()
+        chal = pk_take(data.get("id"), None)
+        cred = data.get("cred") or {}
+        allk = root.store.get(PK_KEY) or {}
+        st = allk.get(str(cred.get("id") or ""))
+        if not st:
+            ip_limited("pwfail", request, 50, 900, add=True)
+            raise HTTPException(400, "Diesen Passkey kennt YPA nicht (mehr) – melde dich mit Passwort an.")
+        rp_id, origin = pk_rp(request)
+        try:
+            count = passkey.login_verify(cred, st, chal, origin, rp_id)
+        except (passkey.PasskeyError, ValueError, KeyError, TypeError) as e:
+            ip_limited("pwfail", request, 50, 900, add=True)
+            raise HTTPException(400, f"Anmeldung mit Passkey fehlgeschlagen: {e}") from None
+        uid = st["uid"]
+        rows = root.store.query("SELECT id, status FROM app_users WHERE id = ?", (uid,))
+        if not rows:
+            allk.pop(str(cred.get("id")), None)
+            root.store.set(PK_KEY, allk)
+            raise HTTPException(400, "Dieses Konto gibt es nicht mehr.")
+        st.update(count=count, used=root.now().isoformat())
+        root.store.set(PK_KEY, allk)
+        if rows[0]["status"] == PENDING:
+            return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True})
+        return new_session(request, uid, "📱 Neue Anmeldung in der YPA-App (mit Passkey).")
 
     # --- Bestätigungs-Codes per E-Mail (Anmeldung, Passwort ändern, Konto löschen) ---
     def mail_ready() -> bool:
@@ -1379,6 +1574,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                  "pmail": ("dass die Eltern-Adresse für das YPA-Konto deines Kindes geändert wird. Gib den Code "
                            "nur weiter, wenn du das möchtest", "Eltern-Adresse ändern"),
                  "password": ("dein YPA-Passwort zu ändern", "Passwort ändern"),
+                 "login": ("dass du dich auf einem neuen Gerät bei YPA anmeldest", "Neue Anmeldung"),
                  "delete": ("dein YPA-Konto endgültig zu löschen", "Konto löschen")}
 
     async def need_code(purpose: str, ident: str, given, to: str, hint: str = "") -> None:
@@ -2855,8 +3051,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"ok": True}
 
     @app.get("/app/api/me")
-    async def me(request: Request):
+    async def me(request: Request, response: Response):
         uid, svc, _ = ctx(request)
+        if not request.cookies.get(DEV_COOKIE) and not viewing(request):  # schon angemeldete Geräte gelten als bekannt
+            remember_dev(request, response, uid)
         if svc.guest:
             from .tenants import folder_of_svc
             await refresh_sub(folder_of_svc(svc))

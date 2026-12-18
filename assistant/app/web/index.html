@@ -193,6 +193,7 @@ html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.
 .check:active,.check.on{background:var(--accent);border-color:var(--accent)}
 .btn{background:var(--accent);color:#fff;border-radius:12px;padding:13px 18px;font-weight:600;font-size:17px}
 .btn.sec{background:var(--card2);color:var(--accent)}
+.pkb{display:block;width:100%;background:rgba(120,130,150,.16);color:var(--accent);border-radius:12px;padding:13px 18px;font-weight:600;font-size:17px}
 .btn.small{padding:7px 14px;font-size:15px;border-radius:99px}
 .btn:disabled{opacity:.45}
 .btn.full{width:100%}
@@ -1429,6 +1430,7 @@ body.onb-on #autherr{z-index:200}
         <div class="cell"><input class="field2" id="li-email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse"></div>
         <div class="cell"><input class="field2" id="li-pw" type="password" autocomplete="current-password" placeholder="Passwort"></div>
         <div style="padding:12px 16px"><button class="btn full">Anmelden</button></div>
+        <div class="pk-only" style="padding:0 16px 12px"><button class="pkb" type="button" id="pk-login" onclick="pkLogin()">🔑 Mit Passkey anmelden</button></div>
       </form>
       <button class="linkbtn" type="button" onclick="pwForgot()">Passwort vergessen?</button>
       <button class="linkbtn" onclick="quizOpen()">Noch kein Konto? <b>Konto erstellen</b></button>
@@ -1915,9 +1917,32 @@ window.authStep = (step) => {
   localStorage.setItem("ypa-seen", "1");
 };
 window.pwLogin = async (e) => { e.preventDefault();
-  try { const r = await post("/app/api/login/password", {email: $("#li-email").value, password: $("#li-pw").value}); $("#li-pw").value = "";
+  const email = $("#li-email").value, password = $("#li-pw").value;
+  try { const r = await withCode((code) => post("/app/api/login/password", {email, password, code})); $("#li-pw").value = "";
     if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
-  catch(err){ authErr(err.message, "Anmeldung nicht möglich"); } };
+  catch(err){ if (err.message !== "Abgebrochen.") authErr(err.message, "Anmeldung nicht möglich"); } };
+/* Passkeys (Face ID / Touch ID): Base64url <-> Bytes */
+const pkB = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const pkS = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const pkOk = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+if (!pkOk()) document.querySelectorAll(".pk-only").forEach(el => el.remove());
+const pkErr = (e) => (e && (e.name === "NotAllowedError" || e.name === "AbortError")) ? "Abgebrochen." : (e && e.name === "InvalidStateError") ? "Dieses Gerät hat schon einen Passkey für YPA." : (e && e.message) || "Passkey ging nicht.";
+window.pkLogin = async () => {
+  try { const o = await post("/app/api/passkey/login/options", {}); const pk = o.publicKey;
+    let c; try { c = await navigator.credentials.get({publicKey: {...pk, challenge: pkB(pk.challenge)}}); } catch(e){ throw new Error(pkErr(e)); }
+    const r = await post("/app/api/passkey/login/verify", {id: o.id, cred: {id: pkS(c.rawId), rawId: pkS(c.rawId), type: c.type, response: {
+      clientDataJSON: pkS(c.response.clientDataJSON), authenticatorData: pkS(c.response.authenticatorData),
+      signature: pkS(c.response.signature), userHandle: c.response.userHandle ? pkS(c.response.userHandle) : ""}}});
+    if (r && r.pending){ showPending(); return; } await freshLogin(); start(); }
+  catch(err){ if (err.message !== "Abgebrochen.") authErr(err.message, "Anmeldung nicht möglich"); } };
+async function pkCreate(password){
+  const o = await post("/app/api/passkey/register/options", {password}); const pk = o.publicKey;
+  let c; try { c = await navigator.credentials.create({publicKey: {...pk, challenge: pkB(pk.challenge),
+    user: {...pk.user, id: pkB(pk.user.id)}, excludeCredentials: pk.excludeCredentials.map(x => ({...x, id: pkB(x.id)}))}}); }
+  catch(e){ throw new Error(pkErr(e)); }
+  await post("/app/api/passkey/register/verify", {id: o.id, cred: {id: pkS(c.rawId), rawId: pkS(c.rawId), type: c.type, response: {
+    clientDataJSON: pkS(c.response.clientDataJSON), attestationObject: pkS(c.response.attestationObject)}}});
+}
 /* Passwort vergessen: Code per E-Mail, dann neues Passwort */
 window.pwForgot = () => {
   sheet("Passwort vergessen", `<div class="group"><div class="cell"><input class="field2" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="E-Mail-Adresse deines Kontos" value="${esc($("#li-email").value||"")}"></div></div>
@@ -4693,6 +4718,7 @@ async function accountHtml(a){
     ${a.guest?`<button class="cell" onclick="editPassword()"><div class="grow">${a.has_password?"Passwort ändern":"Passwort festlegen"}<div class="small muted">${a.has_password?(a.pw_changed?"Zuletzt geändert: "+esc(new Date(a.pw_changed).toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})):"festgelegt"):"Damit kannst du dich auch ohne Telegram anmelden"}</div></div><span class="chev">›</span></button>`:""}
     ${a.guest?"":`<div class="cell"><div class="grow">Anmeldung mit Telegram-Code<div class="small muted">Code kommt in deinen Telegram-Chat</div></div><span class="val small" style="color:var(--ok)">aktiv</span></div>`}</div>${pay}`;
   window._acc = a;
+  h += `<div data-secgrp></div>`;
   h += `<div class="sec">Deine Zahlen</div><div class="group"><div class="cell" style="display:block;padding:0"><div class="stats">
     <div><b>${a.stats.messages}</b><span>Nachrichten</span></div><div><b>${a.stats.memories}</b><span>Gemerktes</span></div><div><b>${a.stats.todos_done}</b><span>To-dos erledigt</span></div></div></div></div>`;
   if (a.services.length) h += `<div class="sec">Verbundene Dienste</div><div class="group">${a.services.map(x=>`<div class="cell ic"><span class="badge b-blue">${SVC_G[x.icon]||"🔗"}</span><div class="grow">${esc(x.name)}${x.detail?`<div class="small muted">${esc(x.detail)}</div>`:""}</div><span class="val small" style="color:${x.ok?"var(--ok)":"var(--muted)"}">${x.ok?"verbunden":"nicht verbunden"}</span></div>`).join("")}</div>`;
@@ -5416,7 +5442,34 @@ function moreFallback(msg){
 function meCard(a){
   return `<button type="button" class="p2-me" data-sb="Konto Name E-Mail Passwort Bild Zahlungsmittel" onclick="kontoPage()">${avatarHtml(a)}<div class="grow"><b>${esc(a.name)}</b><div class="small muted">Konto, E-Mail, Passwort</div></div><span class="chev">›</span></button>`;
 }
-window.kontoPage = () => { const p = listPage("Konto"); p.querySelector("[data-body]").innerHTML = `<div id="konto-pg">${window._accBody || ""}</div>`; };
+window.kontoPage = () => { const p = listPage("Konto"); p.querySelector("[data-body]").innerHTML = `<div id="konto-pg">${window._accBody || ""}</div>`; secRefresh(); };
+/* Anmeldung & Sicherheit: Passkeys + Code bei neuen Geräten */
+async function secRefresh(){
+  let d; try { d = await api("/app/api/security"); } catch(_){ return; }
+  const guest = !!(window._acc && window._acc.guest), html = `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
+    <button class="cell ic" onclick="pkAdd()"><span class="badge b-blue">🔑</span><div class="grow">Passkey erstellen<div class="small muted">${pkOk() ? "Anmelden mit Face ID oder Touch ID – ohne Passwort" : "Geht in diesem Browser nicht – öffne die App über Safari oder vom Home-Bildschirm"}</div></div><span class="chev">›</span></button>
+    ${d.passkeys.map(k => `<div class="cell ic"><span class="badge b-indigo">🔐</span><div class="grow">${esc(k.name)}<div class="small muted">Erstellt ${esc(dateDE(k.created, {day: "numeric", month: "short", year: "numeric"}))}${k.used ? ` · zuletzt benutzt ${esc(dateDE(k.used, {day: "numeric", month: "short"}))}` : ""}</div></div><button class="linkbtn" style="color:var(--danger,#e5484d)" onclick="pkDel('${esc(k.id)}')">Löschen</button></div>`).join("")}
+    ${guest ? `<button class="cell ic" onclick="twofaToggle(${d.twofa ? 0 : 1})"><span class="badge b-green">✉️</span><div class="grow">Code bei neuen Geräten<div class="small muted">${d.mail ? "Neues Gerät: zusätzlich 6-stelliger Code per E-Mail" : "Startet, sobald der E-Mail-Versand eingerichtet ist"}</div></div><span class="p2-st ${d.twofa ? "on" : "off"}">${d.twofa ? "an" : "aus"}</span></button>` : ""}</div>
+    <p class="foot">Mit einem Passkey meldest du dich auf diesem Gerät mit Face ID oder Touch ID an. Er bleibt in deinem iCloud-Schlüsselbund – niemand sonst kann ihn benutzen.</p>`;
+  document.querySelectorAll("[data-secgrp]").forEach(el => el.innerHTML = html);
+}
+window.pkAdd = () => {
+  if (!pkOk()){ toast("Passkeys gehen in diesem Browser nicht."); return; }
+  const hasPw = !!(window._acc && window._acc.has_password);
+  if (!hasPw) return pkCreate("").then(() => { toast("Passkey erstellt ✓"); secRefresh(); }).catch(e => { if (e.message !== "Abgebrochen.") toast(e.message); });
+  sheet("Passkey erstellen", `<input type="email" name="user" autocomplete="username" value="${esc((window._acc||{}).email||"")}" class="hidden"><div class="group"><div class="cell"><input class="field2" name="pw" type="password" autocomplete="current-password" placeholder="Dein Passwort"></div></div>
+    <p class="foot">Zur Sicherheit einmal dein Passwort. Danach fragt dein iPhone nach Face ID – fertig.</p>`,
+    async (bg) => { await pkCreate(bg.querySelector("[name=pw]").value); toast("Passkey erstellt ✓"); secRefresh(); }, "Weiter");
+};
+window.pkDel = async (id) => {
+  if (!await glassAsk("Passkey löschen? Danach meldest du dich auf dem Gerät wieder mit Passwort an.", "Löschen")) return;
+  try { await post("/app/api/passkey/delete", {id}); toast("Passkey gelöscht"); secRefresh(); } catch(e){ toast(e.message); } };
+window.twofaToggle = (on) => {
+  if (on) return post("/app/api/security/twofa", {on: true}).then(() => { toast("Code bei neuen Geräten an ✓"); secRefresh(); }).catch(e => toast(e.message));
+  sheet("Code bei neuen Geräten aus", `<div class="group"><div class="cell"><input class="field2" name="pw" type="password" autocomplete="current-password" placeholder="Dein Passwort"></div></div>
+    <p class="foot">Ohne den Code reicht auf einem neuen Gerät wieder nur das Passwort. Wir empfehlen, ihn anzulassen.</p>`,
+    async (bg) => { await post("/app/api/security/twofa", {on: false, password: bg.querySelector("[name=pw]").value}); toast("Code bei neuen Geräten aus"); secRefresh(); }, "Ausschalten");
+};
 function aboCard(me){
   const P = me.premium || {}, R = me.pro || {}, mod = (USAGES[myUsage] || {}).name || "";
   const fam = {familie: "Familie", familie_plus: "Familie Plus"}[P.family];
@@ -5460,7 +5513,7 @@ async function renderMoreInner(){
   let acc = accR;
   const V = me.viewing, vTier = (me.premium||{}).active ? "Premium" : (me.pro||{}).active ? "Pro" : "Kostenlos";
   let h = V ? `<div class="group view-back" style="margin-top:10px"><button class="cell ic" onclick="viewBack()"><span class="badge b-gray">🛡️</span><div class="grow"><b style="color:var(--accent)">‹ Zurück zu Administrator</b><div class="small muted">Testansicht: ${esc((USAGES[V.module]||{}).name||"")} · ${vTier}</div></div></button></div>` : "";
-  if (acc){ window._accBody = await accountHtml(acc); h += meCard(acc); const kp = $("#konto-pg"); if (kp) kp.innerHTML = window._accBody; }
+  if (acc){ window._accBody = await accountHtml(acc); h += meCard(acc); const kp = $("#konto-pg"); if (kp){ kp.innerHTML = window._accBody; secRefresh(); } }
   if (isGuest){ myPremium = me.premium || myPremium; mySub = me.sub || null; }
   if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {}; applyTier();
     if (!R.active && R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }

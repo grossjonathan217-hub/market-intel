@@ -928,8 +928,8 @@ def test_password_forgot_and_reset(svc, settings, monkeypatch):
     assert a.get("/app/api/me").status_code == 401             # alte Geräte abgemeldet
     assert anon.post("/app/api/password/reset", json={**body, "code": code}).status_code == 400  # nur einmal
     fresh = TestClient(owner.app, base_url="https://testserver")
-    assert fresh.post("/app/api/login/password", json={"email": "vergessen@example.org",
-                                                      "password": "neuesPasswort9"}).status_code == 200
+    assert fresh.post("/app/api/login/password", json={"email": "vergessen@example.org",  # neues Gerät: Code
+                                                      "password": "neuesPasswort9"}).status_code == 412
     # Höchstens 3 Codes pro Stunde
     for _ in range(2):
         anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"})
