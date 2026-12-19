@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.17** (`app/web/sw.js`). Tests: 366 grün (`python -m pytest -q`).
+- App-Version: **v2.17** (`app/web/sw.js`). Tests: 367 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – Gespräch: Internetsuche und Wissen
+- Live-Gespräch hat eigene Funktion internet (Google-Suche, schnell)
+- YPA kennt beim Start Termine der letzten 2 und nächsten 6 Wochen, offene To-dos und den letzten Chat
 
 ### 19.12.2026 – v2.17 Gespräch: kleinere Tonpakete + Messung der Antwortzeit
 - Mikrofon schickt alle 20 ms statt 100 ms (spart bis zu 80 ms)

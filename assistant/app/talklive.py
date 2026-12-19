@@ -28,6 +28,11 @@ MAX_RECONNECT = 6           # so oft wird eine lange Sitzung nahtlos erneuert
 READY_TIMEOUT = 8
 
 TOOL = {"functionDeclarations": [{
+    "name": "internet",
+    "description": ("Sucht aktuell im Internet (Google) – für Nachrichten, Ereignisse, Sport, Preise, Öffnungszeiten, "
+                    "Fakten, Geschichte und alles, was du nicht sicher weißt. Lieber einmal suchen als raten."),
+    "parameters": {"type": "OBJECT", "properties": {"frage": {"type": "STRING", "description": "Suchfrage als ganzer Satz"}},
+                   "required": ["frage"]}}, {
     "name": "ypa",
     "description": ("Erledigt etwas mit YPAs normalen Funktionen oder holt aktuelle Infos: To-dos, Erinnerungen, "
                     "Termine/Kalender, Stundenplan, Hausaufgaben, Listen, Wetter, Bus & Bahn, Licht, Notizen, "
@@ -63,7 +68,47 @@ def _add_secs(svc, secs: float) -> None:
         svc.store.set(k, int((svc.store.get(k) or 0) + secs))
 
 
-def system_prompt(svc, chat: int) -> str:
+async def context_block(svc) -> str:
+    """Was YPA im Gespräch sofort wissen soll (ohne erst nachzuschauen): Termine der letzten 14 und nächsten
+    45 Tage, offene To-dos und Hausaufgaben, die letzten Nachrichten im Hauptchat. Wird 5 Minuten gemerkt."""
+    hit = getattr(svc, "_talk_ctx", None)
+    if hit and time.monotonic() - hit[0] < 300:
+        return hit[1]
+    from datetime import timedelta
+
+    from .integrations.icloud_calendar import format_event
+    parts, now = [], svc.now()
+    try:
+        evs = await asyncio.wait_for(svc.calendar.list_events(now - timedelta(days=14), now + timedelta(days=45)), 3)
+        past = [format_event(e) for e in evs if e["start"] < now][-15:]
+        fut = [format_event(e) for e in evs if e["start"] >= now][:40]
+        if past:
+            parts.append("Meine Termine der letzten zwei Wochen:\n" + "\n".join(f"- {t}" for t in past))
+        if fut:
+            parts.append("Meine kommenden Termine:\n" + "\n".join(f"- {t}" for t in fut))
+    except Exception:  # noqa: BLE001 – Kalender nicht eingerichtet oder langsam
+        pass
+    try:
+        todos = svc.store.open_todos()[:30]
+        if todos:
+            parts.append("Meine offenen To-dos/Hausaufgaben:\n" + "\n".join(
+                f"- {t['text']}" + (f" (bis {t['due']})" if t.get("due") else "") for t in todos))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        main = svc.store.main_chat()
+        rows = svc.store.query("SELECT role, text FROM messages WHERE chat = ? ORDER BY id DESC LIMIT 10", (main,))
+        if rows:
+            parts.append("Zuletzt im Chat:\n" + "\n".join(
+                f"{'Ich' if r['role'] == 'user' else 'Du'}: {r['text'][:200]}" for r in reversed(rows)))
+    except Exception:  # noqa: BLE001
+        pass
+    text = "\n\n".join(parts)[:8000]
+    svc._talk_ctx = (time.monotonic(), text)
+    return text
+
+
+def system_prompt(svc, chat: int, ctx: str = "") -> str:
     from .llm import memory_block, persona_block
     now = svc.now()
     hist = []
@@ -83,17 +128,34 @@ def system_prompt(svc, chat: int) -> str:
             "Aufzählungszeichen. Kurze Fragen beantwortest du kurz; wenn ich etwas ausführlich wissen will oder "
             "wir länger über ein Thema reden, darfst du auch länger und ausführlich antworten. "
             "Wenn ich etwas erledigt haben will (To-do, Erinnerung, Termin, Liste, Licht …) oder aktuelle Infos "
-            "brauche (Wetter, Kalender, Stundenplan, Bahn, Nachrichten), rufe die Funktion „ypa“ auf und sag "
-            "mir danach kurz das Ergebnis. Erfinde nie, dass du etwas erledigt hast.\n"
+            "brauche (Wetter, Stundenplan, Bahn, Termine außerhalb der Liste unten), rufe die Funktion „ypa“ auf. "
+            "Für alles aus der Welt – Nachrichten, Ereignisse (auch vergangene), Sport, Preise, Fakten, was demnächst "
+            "ansteht – rufe „internet“ auf, statt zu raten. Sag kurz „Moment, ich schau nach“, bevor du suchst. "
+            "Erfinde nie, dass du etwas erledigt hast, und erfinde keine Fakten.\n"
             f"Jetzt ist {now:%A, %d.%m.%Y, %H:%M} Uhr.\n"
             + (f"Über mich: {about}\n" if about else "")
             + persona_block(svc.store.get("persona")) + "\n" + memory_block(svc.store.memories())
+            + ("\n\n" + ctx if ctx else "")
             + ("\n\nUnser Gespräch bisher:\n" + "\n".join(hist) if hist else ""))
 
 
 async def find_model(svc) -> str:
     from . import live
     return await live.find_live_model(svc)
+
+
+async def web(svc, frage: str) -> str:
+    """Schnelle Internetsuche (Google-Suche über Gemini, sonst Wikipedia/News) – ohne den ganzen Assistenten."""
+    from . import load
+    t0 = time.monotonic()
+    try:
+        async with load.guest_slot(svc):
+            res = await asyncio.wait_for(svc.llm.search(frage), 25)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Gespräch: Suche fehlgeschlagen: %s", str(e)[:120])
+        return "Die Suche hat gerade nicht geklappt."
+    log.info("Gespräch (live): Internetsuche %.1fs", time.monotonic() - t0)
+    return str(res.get("answer") or "Nichts gefunden.")[:2500]
 
 
 async def run_tool(svc, auftrag: str) -> str:
@@ -155,6 +217,7 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
         ypa.clear()
 
     reader = asyncio.create_task(from_app())
+    ctx = await context_block(svc)
     handle, sent_ready, tries = None, False, 0
     try:
         while not closed.is_set() and tries <= MAX_RECONNECT:
@@ -163,7 +226,7 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
                 "model": f"models/{model}",
                 "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                     "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": svc.settings.gemini_tts_voice}}}},
-                "systemInstruction": {"parts": [{"text": system_prompt(svc, chat)}]},
+                "systemInstruction": {"parts": [{"text": system_prompt(svc, chat, ctx)}]},
                 "tools": [TOOL],
                 "inputAudioTranscription": {}, "outputAudioTranscription": {},
                 "contextWindowCompression": {"slidingWindow": {}},
@@ -198,7 +261,11 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
                             await send_app({"busy": 1})
                             res = []
                             for fc in tc.get("functionCalls") or []:
-                                text = await run_tool(svc, str((fc.get("args") or {}).get("auftrag") or ""))
+                                args = fc.get("args") or {}
+                                if fc.get("name") == "internet":
+                                    text = await web(svc, str(args.get("frage") or ""))
+                                else:
+                                    text = await run_tool(svc, str(args.get("auftrag") or ""))
                                 res.append({"id": fc.get("id"), "name": fc.get("name"), "response": {"ergebnis": text}})
                             await g.send(json.dumps({"toolResponse": {"functionResponses": res}}))
                             continue

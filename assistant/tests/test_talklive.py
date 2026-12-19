@@ -84,3 +84,42 @@ def test_loud_detects_voice():
     quiet = base64.b64encode(array.array("h", [10] * 320).tobytes()).decode()
     loud = base64.b64encode(array.array("h", [3000, -3000] * 160).tobytes()).decode()
     assert not talklive._loud(quiet) and talklive._loud(loud)
+
+
+def test_live_internet_tool(svc, settings, monkeypatch):
+    owner, _ = _owner(svc, settings)
+    sent = []
+    fg = FakeGoogle(sent)
+    fg.msgs.insert(1, {"toolCall": {"functionCalls": [{"id": "x1", "name": "internet", "args": {"frage": "Wer hat gestern gewonnen?"}}]}})
+
+    @asynccontextmanager
+    async def connect(url, **k):
+        yield fg
+
+    async def model(_svc):
+        return "live-test"
+
+    async def search(q):
+        return {"answer": "Bayern hat 2:1 gewonnen."}
+    real = talklive.bridge
+    monkeypatch.setattr(talklive, "find_model", model)
+    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key: real(ws, s, c, key, connect=connect))
+    import app.aikey
+    monkeypatch.setattr(app.aikey, "current", lambda k: "testkey")
+    monkeypatch.setattr(svc.llm, "search", search)
+    svc.store.add_todo("Mathe-Hausaufgabe S. 12")
+    tid = owner.post("/app/api/chats/talk").json()["id"]
+    with owner.websocket_connect(f"/app/api/talk/live?chat={tid}", headers=_ck(owner)) as ws:
+        while True:
+            try:
+                m = json.loads(ws.receive_text())
+            except WebSocketDisconnect:
+                break
+            if "error" in m or m.get("turn"):
+                break
+    names = [f["name"] for f in sent[0]["setup"]["tools"][0]["functionDeclarations"]]
+    assert "internet" in names and "ypa" in names
+    resp = [m for m in sent if "toolResponse" in m]
+    assert resp and "Bayern" in json.dumps(resp[0])
+    prompt = sent[0]["setup"]["systemInstruction"]["parts"][0]["text"]
+    assert "internet" in prompt and "Mathe-Hausaufgabe" in prompt
