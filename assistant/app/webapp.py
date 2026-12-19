@@ -2196,7 +2196,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "waitlist": __import__("app.waitlist", fromlist=["x"]).admin_view(root)["waiting"],
                 "feedback_new": (root.store.query("SELECT COUNT(*) AS n FROM app_feedback WHERE status = 'neu'")
                                  or [{"n": 0}])[0]["n"],
-                "open_signup": bool(getattr(root.settings, "app_open_signup", False))}
+                "open_signup": bool(getattr(root.settings, "app_open_signup", False)),
+                "load": __import__("app.load", fromlist=["x"]).report()}
 
     @app.post("/app/api/admin/broadcast")
     async def admin_broadcast(request: Request):
@@ -3361,7 +3362,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"hits": hits}
 
     @app.websocket("/app/api/talk/live")
-    async def talk_live(ws: WebSocket, chat: int = 0):
+    async def talk_live(ws: WebSocket, chat: int = 0, bin: int = 0):
         """Gesprächsmodus in Echtzeit (Premium) – siehe talklive.py."""
         from . import premium, talklive
         from .aikey import current
@@ -3393,7 +3394,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             await ws.send_text(json.dumps({"error": err, "fallback": err == "Live geht gerade nicht."}))
             await ws.close()
             return
-        await talklive.bridge(ws, svc, chat, key)
+        await talklive.bridge(ws, svc, chat, key, binary=bool(bin))
 
     @app.post("/app/api/chats/talk")
     async def chats_talk(request: Request):

@@ -475,6 +475,7 @@ RETRY_STATUS = {500, 502, 503, 504}
 RETRY_DELAYS = (2, 5, 10)
 # Ausweich-Modelle, wenn das Hauptmodell überlastet ist oder sein Gratis-Kontingent aufgebraucht hat
 FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest")
+QUIET_KINDS = {"Abschreiben"}  # Fehler hier bremsen den Chat nicht -> kein „ausgelastet“-Hinweis (nur gemerkt)
 
 
 # Bei diesen Tools prüft die Selbstkontrolle die Antwort noch einmal
@@ -633,8 +634,9 @@ class Gemini:
             await self._sleep(delay)
         return r
 
-    async def _post(self, body: dict, attr: str = "model") -> dict:
-        """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird."""
+    async def _post(self, body: dict, attr: str = "model", kind: str = "Chat") -> dict:
+        """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird.
+        kind: wofür (für die Admin-Ansicht „Auslastung“); „Abschreiben“ löst keinen „ausgelastet“-Hinweis aus."""
         from . import openai_ai
         oai = openai_ai.on()
         model = getattr(self, attr)
@@ -642,7 +644,7 @@ class Gemini:
         if oai and r.status_code >= 400:
             if r.status_code in RETRY_STATUS or r.status_code == 429:
                 from . import load
-                load.mark_ai_busy()
+                load.mark_ai_busy(f"OpenAI, {kind}", busy=kind not in QUIET_KINDS)
             msg = (r.json().get("error") or {}).get("message") or f"OpenAI-Fehler {r.status_code}"
             if r.status_code in RETRY_STATUS:
                 raise GeminiBusy(msg)
@@ -669,7 +671,7 @@ class Gemini:
                     return r2.json()
         if r.status_code == 429 or r.status_code in RETRY_STATUS:
             from . import load
-            load.mark_ai_busy()
+            load.mark_ai_busy(f"Google {r.status_code}, {kind}", busy=kind not in QUIET_KINDS)
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
         if r.status_code in RETRY_STATUS:
@@ -791,6 +793,9 @@ class Gemini:
                 return r.json()
             if r.status_code not in RETRY_STATUS and r.status_code != 429:
                 break
+        if r is not None and (r.status_code == 429 or r.status_code in RETRY_STATUS):
+            from . import load
+            load.mark_ai_busy(f"Google {r.status_code}, Internetsuche", busy=False)
         raise RuntimeError(f"Google-Suche: Fehler {r.status_code if r is not None else 'Verbindung'}")
 
     async def transcribe(self, audio: bytes, mime: str = "audio/ogg") -> str:
@@ -808,7 +813,7 @@ class Gemini:
                          "genau '(unverständlich)' zurück."},
                 {"inlineData": {"mimeType": mime, "data": _b64(audio)}}]}],
             "generationConfig": {"temperature": 0},
-        })
+        }, kind="Abschreiben")
         text = self._text(data)
         return "" if text in ("", "(unverständlich)") else text
 
@@ -825,6 +830,9 @@ class Gemini:
                                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                                            "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}})
         if r.status_code >= 400:
+            if r.status_code == 429 or r.status_code in RETRY_STATUS:
+                from . import load
+                load.mark_ai_busy(f"Google {r.status_code}, Stimme", busy=False)
             raise RuntimeError(f"Stimme: Google antwortet {r.status_code}")
         self._track(self.tts_model, r)
         data = r.json()

@@ -46,7 +46,7 @@ def test_live_talk(svc, settings, monkeypatch):
         return "live-test"
     real = talklive.bridge
     monkeypatch.setattr(talklive, "find_model", model)
-    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key: real(ws, s, c, key, connect=connect))
+    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key, **kw: real(ws, s, c, key, connect=connect, **kw))
     import app.aikey
     monkeypatch.setattr(app.aikey, "current", lambda k: "testkey")
     tid = owner.post("/app/api/chats/talk").json()["id"]
@@ -103,7 +103,7 @@ def test_live_internet_tool(svc, settings, monkeypatch):
         return {"answer": "Bayern hat 2:1 gewonnen."}
     real = talklive.bridge
     monkeypatch.setattr(talklive, "find_model", model)
-    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key: real(ws, s, c, key, connect=connect))
+    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key, **kw: real(ws, s, c, key, connect=connect, **kw))
     import app.aikey
     monkeypatch.setattr(app.aikey, "current", lambda k: "testkey")
     monkeypatch.setattr(svc.llm, "search", search)
@@ -123,3 +123,46 @@ def test_live_internet_tool(svc, settings, monkeypatch):
     assert resp and "Bayern" in json.dumps(resp[0])
     prompt = sent[0]["setup"]["systemInstruction"]["parts"][0]["text"]
     assert "internet" in prompt and "Mathe-Hausaufgabe" in prompt
+
+
+def test_live_talk_binary_audio(svc, settings, monkeypatch):
+    """Neue App (?bin=1): Ton kommt als Bytes statt base64-Text (weniger Daten, weniger Arbeit)."""
+    owner, _ = _owner(svc, settings)
+
+    @asynccontextmanager
+    async def connect(url, **k):
+        yield FakeGoogle([])
+
+    async def model(_svc):
+        return "live-test"
+    real = talklive.bridge
+    monkeypatch.setattr(talklive, "find_model", model)
+    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key, **kw: real(ws, s, c, key, connect=connect, **kw))
+    import app.aikey
+    monkeypatch.setattr(app.aikey, "current", lambda k: "testkey")
+    tid = owner.post("/app/api/chats/talk").json()["id"]
+    texts, blobs = [], []
+    with owner.websocket_connect(f"/app/api/talk/live?chat={tid}&bin=1", headers=_ck(owner)) as ws:
+        ws.send_bytes(b"\x00\x01" * 640)
+        while True:
+            try:
+                m = ws.receive()
+            except WebSocketDisconnect:
+                break
+            if m.get("type") == "websocket.close":
+                break
+            if m.get("bytes"):
+                blobs.append(m["bytes"])
+            elif m.get("text"):
+                texts.append(json.loads(m["text"]))
+                if texts[-1].get("turn"):
+                    break
+    assert blobs == [b"\x00\x00\x00"] and not any("audio" in t for t in texts)
+
+
+def test_loud_accepts_bytes_and_base64():
+    import base64
+    import struct
+    loud = struct.pack("<4h", 5000, -5000, 5000, -5000) * 20
+    assert talklive._loud(loud) and talklive._loud(base64.b64encode(loud).decode())
+    assert not talklive._loud(b"\x00\x00" * 80) and not talklive._loud(b"\x01")

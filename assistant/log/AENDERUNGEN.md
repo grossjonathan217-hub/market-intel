@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.17** (`app/web/sw.js`). Tests: 369 grün (`python -m pytest -q`).
+- App-Version: **v2.18** (`app/web/sw.js`). Tests: 373 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – v2.18 Weniger Last bei der Sprachfunktion, Auslastung im Admin
+- Admin → Auslastung: warum der Server als ausgelastet galt (KI-Limit, Prozessor, Warteschlange) mit Uhrzeit und Anzahl
+- Google-Limit beim Abschreiben, bei der Stimme und der Suche löst keinen ausgelastet-Hinweis mehr aus; Hinweis nur noch 60 statt 180 Sekunden
+- Live-Gespräch: Ton alle 40 ms und als Bytes statt Text (halb so viele Nachrichten, ein Drittel weniger Daten)
+- Kostenlose Konten: Mikrofon im Chat schreibt auf dem Gerät ab statt über Google (sonst wie bisher Aufnahme)
 
 ### 19.12.2026 – Internetsuche immer über Google
 - Auch wenn OpenAI antwortet, sucht YPA über Google (nur die Suchfrage, mit Gemini-Schlüssel)

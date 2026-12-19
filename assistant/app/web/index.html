@@ -3829,8 +3829,25 @@ window.photoLetter = () => {
 $("#file").onchange = () => { const f = $("#file").files[0]; if (f){ const t=input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t, f); } $("#file").value=""; };
 
 let rec = null, chunks = [];
+/* Kostenlose Konten: Sprache schreibt das Gerät selbst ab (Spracherkennung des Browsers) – spart Google-Anfragen.
+   Klappt das nicht (z. B. nicht erlaubt), wird wie bisher aufgenommen. */
+const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
+let srec = null, srOff = false;
+function micDevice(){
+  if (srec){ srec.stop(); return true; }
+  const r = new SRc(), base = input.value.trim(); r.lang = "de-DE"; r.interimResults = true; r.continuous = true;
+  let text = "", failed = "";
+  r.onresult = (ev) => { text = [...ev.results].map(x => x[0].transcript).join(" ").trim(); input.value = (base ? base + " " : "") + text; input.dispatchEvent(new Event("input")); };
+  r.onerror = (ev) => { failed = ev.error || "x"; };
+  r.onend = () => { srec = null; $("#btn-mic").classList.remove("rec"); const t = input.value.trim();
+    if (!text && failed && failed !== "no-speech" && failed !== "aborted"){ srOff = true; toast("Abschreiben auf dem Gerät geht hier nicht – tippe nochmal zum Aufnehmen."); return; }
+    if (text && t){ input.value = ""; input.dispatchEvent(new Event("input")); sendChat(t); } };
+  try { r.start(); } catch(_){ return false; }
+  srec = r; $("#btn-mic").classList.add("rec"); toast("Ich höre zu – nochmal tippen zum Senden"); return true;
+}
 $("#btn-mic").onclick = async () => {
   if (rec && rec.state === "recording"){ rec.stop(); return; }
+  if (srec || (SRc && !srOff && isGuest && !premOn() && !proOnly())){ if (micDevice()) return; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio:true});
     const type = MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
@@ -3998,8 +4015,12 @@ async function tkSpeak(text, r){
 }
 /* Echtzeit-Gespräch (Gemini Live über den eigenen Server). Klappt es nicht in ~6 s, geht es normal weiter. */
 function tkLiveStop(){ const L = TK && TK.live; if (!L) return; L.srcs.forEach(x => { x.onended = null; try { x.stop(); } catch(_){} }); L.srcs = []; L.next = 0; }
-function tkLivePlay(b64){ const L = TK.live, bin = atob(b64), n = bin.length >> 1, f = new Float32Array(n);
-  for (let i = 0; i < n; i++){ let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+function tkLivePlay(pcm){ const L = TK.live;  // pcm: ArrayBuffer (Bytes vom Server) oder base64 (ältere Server)
+  let f, n;
+  if (typeof pcm === "string"){ const bin = atob(pcm); n = bin.length >> 1; f = new Float32Array(n);
+    for (let i = 0; i < n; i++){ let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; } }
+  else { const s16 = new Int16Array(pcm, 0, pcm.byteLength >> 1); n = s16.length; f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = s16[i] / 32768; }
+  if (!n) return;
   const buf = TK.ac.createBuffer(1, n, 24000); buf.copyToChannel(f, 0);
   const src = TK.ac.createBufferSource(); src.buffer = buf; src.connect(TK.outAn);
   const t = Math.max(L.next, TK.ac.currentTime + 0.03); src.start(t); L.next = t + buf.duration;
@@ -4008,18 +4029,19 @@ async function tkLive(){
   const my = TK; if (!TK.chat || !window.AudioWorkletNode) return false;
   try { await TK.ac.audioWorklet.addModule("/app/talk-worklet.js"); } catch(_){ return false; }
   if (TK !== my) return false;
-  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/app/api/talk/live?chat=" + TK.chat);
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/app/api/talk/live?chat=" + TK.chat + "&bin=1");
+  ws.binaryType = "arraybuffer";  // Ton als Bytes statt Text: ein Drittel weniger Daten, weniger Arbeit für den Server
   const ok = await new Promise(res => { const to = setTimeout(() => res(false), 6000);
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch(_){ return; } if (m.ready){ clearTimeout(to); res(true); } else if (m.error){ clearTimeout(to); res(m.fallback ? false : m.error); } };
+    ws.onmessage = (e) => { if (typeof e.data !== "string") return; let m; try { m = JSON.parse(e.data); } catch(_){ return; } if (m.ready){ clearTimeout(to); res(true); } else if (m.error){ clearTimeout(to); res(m.fallback ? false : m.error); } };
     ws.onerror = ws.onclose = () => { clearTimeout(to); res(false); }; });
   if (TK !== my){ try { ws.close(); } catch(_){} return true; }
   if (ok !== true){ try { ws.close(); } catch(_){} if (typeof ok === "string"){ toast(ok); talkEnd(false); return true; } return false; }
   const node = new AudioWorkletNode(TK.ac, "ypa-mic"), sink = TK.ac.createGain(); sink.gain.value = 0;
   TK.micSrc.connect(node); node.connect(sink); sink.connect(TK.ac.destination);
   const L = TK.live = {ws, node, srcs: [], next: 0, say: ""};
-  node.port.onmessage = (e) => { if (ws.readyState !== 1 || TK.muted) return; const u = new Uint8Array(e.data); let x = "";
-    for (let i = 0; i < u.length; i += 8192) x += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); ws.send(JSON.stringify({a: btoa(x)})); };
-  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch(_){ return; } if (!TK || TK.live !== L) return;
+  node.port.onmessage = (e) => { if (ws.readyState !== 1 || TK.muted) return; ws.send(e.data); };
+  ws.onmessage = (e) => { if (!TK || TK.live !== L) return; if (typeof e.data !== "string"){ tkLivePlay(e.data); return; }
+    let m; try { m = JSON.parse(e.data); } catch(_){ return; }
     if (m.audio) tkLivePlay(m.audio);
     if (m.interrupted) tkLiveStop();
     if (m.you){ if (L.newTurn){ L.heard = ""; L.newTurn = false; } L.heard = (L.heard || "") + m.you; TK.el.querySelector(".t-heard").textContent = `„${L.heard.trim()}“`; }
@@ -6110,6 +6132,8 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminToolStats()"><span class="badge b-indigo">🧰</span><div class="grow">Werkzeug-Auswahl<div class="small muted">Wie oft die KI fehlende Werkzeuge nachholen musste</div></div><span class="val">${(() => { const t = a.tool_stats||{}, m = Object.values(t.misses||{}).reduce((x,y)=>x+y,0); return t.routed ? Math.round(m / t.routed * 100) + " %" : "–"; })()}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminFree()"><span class="badge b-orange">🎁</span><div class="grow">Kostenlos upgraden<div class="small muted">Vor dem Start: Pro und Premium ohne Zahlung</div></div><span class="val">${a.free_upgrades ? "An" : "Aus"}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminLoad()"><span class="badge b-orange">🔥</span><div class="grow">Auslastung<div class="small muted">${(() => { const L = a.load || {}, ev = L.events || [];
+      return (L.now || []).length ? esc(L.now[0]) : ev.length ? `Zuletzt: ${esc(ev[0].text)}` : "Bisher nichts – alles ruhig ✓"; })()}</div></div><span class="val">${({ok: "OK", busy: "Voll", hoch: "Sehr voll"})[(a.load || {}).level] || "OK"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminCost()"><span class="badge b-blue">📊</span><div class="grow">KI-Kosten (echt)<div class="small muted">Was jede Stufe dich wirklich kostet</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 4 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
@@ -6551,6 +6575,16 @@ window.adminSaver = () => { const a = window._adm;
       <li>Nachkontrolle bei Spar und Mittel nur noch bei Rechnungen.</li><li>Nur passende Werkzeuge werden mitgeschickt; der Chat nutzt immer das sparsame Modell, das starke nur bei schweren Aufgaben (Pro/Premium).</li></ul>
       <p style="margin:8px 0 0">Spart grob 30–50 % Gemini pro Nachricht. Ausgeschaltet bekommen alle Konten die volle Stufe. Gilt für alle Stufen und deinen eigenen Chat. <b>Die Tageslimits ändern sich nicht.</b></p></div>`,
     async (bg) => { await post("/app/api/admin/settings", {saver: bg.querySelector("form").saver.checked}); toast("Gespeichert ✓"); renderAdmin(); });
+};
+window.adminLoad = async () => {
+  let a; try { a = await api("/app/api/admin"); } catch(e){ toast(e.message); return; }
+  const L = a.load || {}, ev = L.events || [], hm = (t) => new Date(t * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+  const now = (L.now || []).length ? L.now.map(x => `<div class="cell">${esc(x)}</div>`).join("") : `<div class="cell">Gerade alles ok ✓</div>`;
+  const list = ev.length ? ev.map(e => `<div class="cell" style="display:block"><div class="row" style="justify-content:space-between"><span>${esc(e.text)}</span><b>${e.n}×</b></div>
+      <div class="small muted">${hm(e.t)}${e.last - e.t > 59 ? ` – ${hm(e.last)}` : ""} Uhr</div></div>`).join("") : `<div class="cell small muted">Seit dem letzten Neustart nichts.</div>`;
+  sheet("Auslastung", `<div class="sec">Jetzt</div><div class="group">${now}<div class="cell small muted">Prozessor: ${String(L.cpu ?? 0).replace(".", ",")} je Kern · ${L.cores || 1} Kerne</div></div>
+    <div class="sec">Gründe seit dem letzten Neustart</div><div class="group">${list}</div>
+    <p class="foot">„KI-Anbieter: Limit“ heißt: Google bzw. OpenAI hat zu viele Anfragen pro Minute abgelehnt – das liegt nicht am Server. Dann zeigt die App ${L.window || 60} Sekunden lang „ausgelastet“. Fehler beim Abschreiben, bei der Stimme und der Internetsuche lösen keinen Hinweis aus („ohne Hinweis“). „Prozessor voll“ heißt: der Server rechnet wirklich zu viel.</p>`, async () => {}, "Fertig");
 };
 window.adminCost = async () => {
   let d; try { d = await api("/app/api/admin/aicost"); } catch(e){ toast(e.message); return; }

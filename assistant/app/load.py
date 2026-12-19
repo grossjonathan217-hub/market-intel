@@ -2,6 +2,7 @@
 
 - level(): "ok" | "busy" | "hoch" aus CPU-Last, Warteschlange der Nutzerkonten und Google-Überlastung (429/503).
   Jede API-Antwort trägt den Wert im Header X-YPA-Load → die App blendet dann einen Hinweis ein.
+- Gründe werden gemerkt (note/report) → Admin sieht, WARUM „ausgelastet“ galt (Google-Limit, Prozessor, Warteschlange).
 - GuestGate: Nutzerkonten teilen sich wenige KI-„Plätze“ (der Besitzer nie, er hat Vorrang). Ist kein Platz frei,
   wird die Nachricht NICHT verworfen: sie wartet im Hintergrund und die Antwort kommt später in den Chat (+ Push).
 """
@@ -10,17 +11,36 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from collections import deque
 
 GUEST_SLOTS = 3          # gleichzeitige KI-Anfragen aller Nutzerkonten zusammen
 WAIT_INLINE = 20         # so lange wartet die App direkt auf einen Platz, danach geht's im Hintergrund weiter
-AI_BUSY_WINDOW = 180     # Sekunden nach einer Google-Überlastung gilt der Server als ausgelastet
+AI_BUSY_WINDOW = 60      # Sekunden nach einer Google-Überlastung gilt der Server als ausgelastet
+NOTE_MERGE = 60          # gleicher Grund innerhalb dieser Sekunden -> nur Zähler erhöhen
 
 _ai_busy_at = 0.0
+_ai_busy_src = ""
+EVENTS: deque = deque(maxlen=40)   # [{"t": Zeitstempel, "text": Grund, "n": Anzahl}] – neueste zuletzt
 
 
-def mark_ai_busy() -> None:
-    global _ai_busy_at
-    _ai_busy_at = time.monotonic()
+def note(text: str) -> None:
+    """Grund merken (für die Admin-Ansicht). Gleicher Grund kurz hintereinander zählt nur hoch."""
+    now = time.time()
+    for e in reversed(EVENTS):
+        if e["text"] == text and now - e["last"] < NOTE_MERGE:
+            e["n"] += 1
+            e["last"] = now
+            return
+    EVENTS.append({"t": now, "last": now, "text": text, "n": 1})
+
+
+def mark_ai_busy(source: str = "Chat", busy: bool = True) -> None:
+    """Google (oder OpenAI) meldet Limit/Überlastung. busy=False: nur merken, aber KEIN „ausgelastet“-Hinweis
+    (z. B. Abschreiben oder Stimme – die haben eigene Ersatzwege und bremsen den Chat nicht)."""
+    global _ai_busy_at, _ai_busy_src
+    note(f"KI-Anbieter: Limit oder überlastet ({source})" + ("" if busy else " – ohne Hinweis"))
+    if busy:
+        _ai_busy_at, _ai_busy_src = time.monotonic(), source
 
 
 def cpu_ratio() -> float:
@@ -90,14 +110,34 @@ class guest_slot:
         return False
 
 
+def reasons() -> list[str]:
+    """Warum gilt der Server gerade als ausgelastet? Leer = alles ok."""
+    out, cpu = [], cpu_ratio()
+    if cpu >= 1.5:
+        out.append(f"Prozessor voll ({cpu:.1f}× je Kern)")
+    if gate.waiting >= 1:
+        out.append(f"{gate.waiting} Nachricht(en) von Nutzerkonten warten auf einen Platz")
+    if _ai_busy_at and time.monotonic() - _ai_busy_at < AI_BUSY_WINDOW:
+        out.append(f"KI-Anbieter: Limit oder überlastet ({_ai_busy_src})")
+    return out
+
+
 def level() -> str:
-    cpu = cpu_ratio()
-    ai_busy = _ai_busy_at and time.monotonic() - _ai_busy_at < AI_BUSY_WINDOW
-    if cpu >= 2.5 or gate.waiting >= 6:
-        return "hoch"
-    if cpu >= 1.5 or gate.waiting >= 1 or ai_busy:
-        return "busy"
-    return "ok"
+    why = reasons()
+    if not why:
+        return "ok"
+    for w in why:
+        if not w.startswith("KI-Anbieter"):  # KI-Gründe wurden schon beim Fehler gemerkt
+            note(w.split(" (")[0])
+    return "hoch" if cpu_ratio() >= 2.5 or gate.waiting >= 6 else "busy"
+
+
+def report() -> dict:
+    """Für den Admin: Zustand jetzt + gemerkte Gründe (neueste zuerst)."""
+    return {"level": level(), "now": reasons(), "cpu": round(cpu_ratio(), 2), "cores": os.cpu_count() or 1,
+            "window": AI_BUSY_WINDOW,
+            "events": [{"t": int(e["t"]), "last": int(e["last"]), "text": e["text"], "n": e["n"]}
+                       for e in reversed(EVENTS)]}
 
 
 def busy() -> bool:

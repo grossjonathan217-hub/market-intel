@@ -1,4 +1,4 @@
-// Gesprächsmodus: Mikrofon -> 16 kHz, 16 Bit (alle ~100 ms ein Stück an die App)
+// Gesprächsmodus: Mikrofon -> 16 kHz, 16 Bit (alle 40 ms ein Stück an die App)
 class YpaMic extends AudioWorkletProcessor {
   constructor(){ super(); this.ratio = sampleRate / 16000; this.acc = 0; this.sum = 0; this.n = 0; this.out = []; }
   process(inputs){
@@ -9,7 +9,7 @@ class YpaMic extends AudioWorkletProcessor {
         if (this.acc >= this.ratio){ this.acc -= this.ratio; const v = Math.max(-1, Math.min(1, this.sum / this.n));
           this.out.push(v < 0 ? v * 32768 : v * 32767); this.sum = 0; this.n = 0; }
       }
-      if (this.out.length >= 320){ const a = Int16Array.from(this.out.splice(0, 320)); this.port.postMessage(a.buffer, [a.buffer]); }
+      if (this.out.length >= 640){ const a = Int16Array.from(this.out.splice(0, 640)); this.port.postMessage(a.buffer, [a.buffer]); }
     }
     return true;
   }

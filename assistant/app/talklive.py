@@ -4,9 +4,9 @@ Statt „aufnehmen → abschreiben → antworten → vorlesen“ nacheinander wi
 Gemini erkennt selbst, wann man fertig ist, und antwortet sofort mit Stimme (meist unter 1–2 Sekunden).
 Man kann YPA unterbrechen, und lange Gespräche gehen weiter (Sitzung wird bei Bedarf nahtlos erneuert).
 
-Protokoll zur App (JSON-Text):
-  App -> Server: {"a": "<PCM 16 kHz, 16 Bit, base64>"}   ·  {"end": 1}
-  Server -> App: {"ready": 1} · {"audio": "<PCM 24 kHz base64>"} · {"interrupted": 1} · {"turn": 1}
+Protokoll zur App (JSON-Text; Ton mit ?bin=1 als Bytes – ein Drittel kleiner, kein JSON/base64 in der App):
+  App -> Server: Bytes = PCM 16 kHz, 16 Bit (alle 40 ms) – oder alt: {"a": "<PCM base64>"}  ·  {"end": 1}
+  Server -> App: {"ready": 1} · Bytes = PCM 24 kHz (bin=1) bzw. {"audio": "<PCM base64>"} · {"interrupted": 1} · {"turn": 1}
                  {"you": "…"} (Gesagtes) · {"ypa": "…"} (Antwort als Text) · {"busy": 1} (YPA erledigt etwas)
                  {"error": "…"}
 Jede Runde landet als Text im Gesprächs-Chat (Verlauf → Gespräche), damit YPA sich später erinnert.
@@ -14,7 +14,9 @@ Werkzeuge (To-dos, Termine, Wetter …): Gemini ruft die Funktion „ypa“ auf,
 """
 from __future__ import annotations
 
+import array
 import asyncio
+import base64
 import json
 import logging
 import time
@@ -41,12 +43,11 @@ TOOL = {"functionDeclarations": [{
                    "required": ["auftrag"]}}]}
 
 
-def _loud(b64: str, level: int = 700) -> bool:
-    """Ist in diesem Stück Mikrofon-Ton Stimme drin? (mittlere Lautstärke, sehr billig)"""
-    import array
-    import base64
+def _loud(pcm: bytes | str, level: int = 700) -> bool:
+    """Ist in diesem Stück Mikrofon-Ton Stimme drin? (mittlere Lautstärke, sehr billig). pcm: Bytes oder base64."""
     try:
-        a = array.array("h", base64.b64decode(b64))
+        raw = base64.b64decode(pcm) if isinstance(pcm, str) else pcm
+        a = array.array("h", raw[:len(raw) & ~1])
     except Exception:  # noqa: BLE001
         return False
     return bool(a) and sum(abs(x) for x in a[::4]) / len(a[::4]) > level
@@ -170,8 +171,9 @@ async def run_tool(svc, auftrag: str) -> str:
     return voice.speakable(reply or "Erledigt.")[:1500]
 
 
-async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
-    """Verbindung halten, bis die App auflegt. connect: für Tests austauschbar (websockets.connect)."""
+async def bridge(ws, svc, chat: int, key: str, connect=None, binary: bool = False) -> None:
+    """Verbindung halten, bis die App auflegt. connect: für Tests austauschbar (websockets.connect).
+    binary: Ton zur App als Bytes schicken (neue App-Versionen)."""
     if connect is None:
         import websockets
         connect = websockets.connect
@@ -183,15 +185,23 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
     async def from_app():
         try:
             while True:
-                m = json.loads(await ws.receive_text())
-                if m.get("end"):
+                msg = await ws.receive()
+                if msg.get("type") == "websocket.disconnect":
                     break
-                if m.get("a"):
-                    if queue.full():
-                        queue.get_nowait()
-                    queue.put_nowait(m["a"])
-                    if _loud(m["a"]):  # nur echte Stimme zählt für die Messung, nicht Stille
-                        t_last_in[0] = time.monotonic()
+                if raw := msg.get("bytes"):
+                    pcm, a = raw, None
+                else:
+                    m = json.loads(msg.get("text") or "{}")
+                    if m.get("end"):
+                        break
+                    if not m.get("a"):
+                        continue
+                    pcm, a = None, m["a"]
+                if queue.full():
+                    queue.get_nowait()
+                queue.put_nowait(a or base64.b64encode(pcm).decode())
+                if _loud(pcm if pcm is not None else a):  # nur echte Stimme zählt für die Messung, nicht Stille
+                    t_last_in[0] = time.monotonic()
         except Exception:  # noqa: BLE001 – App weg
             pass
         closed.set()
@@ -199,6 +209,14 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
     async def send_app(obj: dict):
         try:
             await ws.send_text(json.dumps(obj))
+        except Exception:  # noqa: BLE001
+            closed.set()
+
+    async def send_audio(b64: str):
+        if not binary:
+            return await send_app({"audio": b64})
+        try:
+            await ws.send_bytes(base64.b64decode(b64))
         except Exception:  # noqa: BLE001
             closed.set()
 
@@ -286,7 +304,7 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
                                     times.append(round(dt, 2))
                                     log.info("Gespräch (live): Antwort-Stimme %.2fs nach dem letzten Ton", dt)
                                 first_audio = False
-                                await send_app({"audio": d["data"]})
+                                await send_audio(d["data"])
                         if sc.get("turnComplete"):
                             first_audio = True
                             flush()
@@ -312,6 +330,8 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
             # Google beendet die Sitzung (Zeitlimit) -> mit dem Merker nahtlos weiter
     except Exception as e:  # noqa: BLE001
         log.warning("Gespräch (live) fehlgeschlagen: %s", str(e)[:200])
+        from . import load
+        load.note("Live-Gespräch: Verbindung zu Google fehlgeschlagen")
         if not sent_ready:
             await send_app({"error": "Live geht gerade nicht."})
     finally:
