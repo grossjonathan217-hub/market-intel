@@ -1,0 +1,78 @@
+"""Gesprächsmodus in Echtzeit: nur Premium, Antworten landen im Gesprächs-Chat (Google nachgebaut)."""
+import json
+from contextlib import asynccontextmanager
+
+import pytest
+from starlette.websockets import WebSocketDisconnect
+
+from app import talklive
+from tests.test_tenants import _guest, _owner
+
+
+def _ck(c):  # Anmelde-Cookie ist „secure“ – der Test-WebSocket läuft ohne TLS, also von Hand mitgeben
+    return {"cookie": "asid=" + c.cookies.get("asid")}
+
+
+class FakeGoogle:
+    def __init__(self, sent):
+        self.sent = sent
+        self.msgs = [{"setupComplete": {}},
+                     {"serverContent": {"inputTranscription": {"text": "Wie geht's?"}}},
+                     {"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": "AAAA"}}]}}},
+                     {"serverContent": {"outputTranscription": {"text": "Mir geht's gut!"}}},
+                     {"serverContent": {"turnComplete": True}}]
+
+    async def send(self, m):
+        self.sent.append(json.loads(m))
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        if not self.msgs:
+            raise StopAsyncIteration
+        return json.dumps(self.msgs.pop(0))
+
+
+def test_live_talk(svc, settings, monkeypatch):
+    owner, _ = _owner(svc, settings)
+    sent = []
+
+    @asynccontextmanager
+    async def connect(url, **k):
+        yield FakeGoogle(sent)
+
+    async def model(_svc):
+        return "live-test"
+    real = talklive.bridge
+    monkeypatch.setattr(talklive, "find_model", model)
+    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key: real(ws, s, c, key, connect=connect))
+    import app.aikey
+    monkeypatch.setattr(app.aikey, "current", lambda k: "testkey")
+    tid = owner.post("/app/api/chats/talk").json()["id"]
+    got = []
+    with owner.websocket_connect(f"/app/api/talk/live?chat={tid}", headers=_ck(owner)) as ws:
+        while True:
+            try:
+                m = json.loads(ws.receive_text())
+            except WebSocketDisconnect:
+                break
+            got.append(m)
+            if "error" in m:
+                break
+    assert got[0]["ready"] and {"audio": "AAAA"} in got and {"turn": 1} in got
+    assert sent[0]["setup"]["tools"] and "Sprachgespräch" in sent[0]["setup"]["systemInstruction"]["parts"][0]["text"]
+    rows = svc.store.query("SELECT role, text FROM messages WHERE chat = ? ORDER BY id", (tid,))
+    assert [(r["role"], r["text"]) for r in rows] == [("user", "🎤 Wie geht's?"), ("model", "Mir geht's gut!")]
+
+
+def test_live_talk_premium_only(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "l@example.org", "Lena")
+    tid = g.post("/app/api/chats/talk").json()["id"]
+    with g.websocket_connect(f"/app/api/talk/live?chat={tid}", headers=_ck(g)) as ws:
+        m = json.loads(ws.receive_text())
+    assert "Premium" in m["error"]
+    with pytest.raises(WebSocketDisconnect):
+        with owner.websocket_connect("/app/api/talk/live?chat=1", headers={**_ck(owner), "origin": "https://evil.example"}) as ws:
+            ws.receive_text()

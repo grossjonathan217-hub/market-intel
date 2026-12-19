@@ -12,6 +12,7 @@ import dataclasses
 import hashlib
 import html as _html
 import io
+import json
 import logging
 import os
 import re
@@ -20,7 +21,7 @@ import time
 from datetime import date, datetime, timedelta
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import alarm, lights, passkey, webpush
@@ -1257,6 +1258,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def app_sw():
         return FileResponse(os.path.join(WEB_DIR, "sw.js"), media_type="text/javascript",
                             headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/app/"})
+
+    @app.get("/app/talk-worklet.js", include_in_schema=False)
+    async def app_talk_worklet():
+        return FileResponse(os.path.join(WEB_DIR, "talk-worklet.js"), media_type="text/javascript",
+                            headers={"Cache-Control": "no-cache"})
 
     @app.get("/app/manifest.webmanifest", include_in_schema=False)
     async def app_manifest(admin: int = 0, icon: str = ""):
@@ -3353,6 +3359,41 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             hits.append({"id": r["id"], "chat": r["chat"], "chat_title": titles[r["chat"]], "ts": r["ts"],
                          "role": r["role"], "snippet": snip})
         return {"hits": hits}
+
+    @app.websocket("/app/api/talk/live")
+    async def talk_live(ws: WebSocket, chat: int = 0):
+        """Gesprächsmodus in Echtzeit (Premium) – siehe talklive.py."""
+        from . import premium, talklive
+        from .aikey import current
+        origin, host = ws.headers.get("origin") or "", ws.headers.get("host") or ""
+        if origin and re.sub(r"^https?://", "", origin) != host:  # nur aus der eigenen App
+            await ws.close(code=1008)
+            return
+        try:
+            uid = user_of(ws)
+            svc = root if tenants is None else tenants.get(uid)[0]
+        except HTTPException:
+            await ws.close(code=1008)
+            return
+        from .tenants import premium_locked
+        await ws.accept()
+        err = None
+        if not premium.has(root, svc) or (tenants is not None and premium_locked(root, svc)):
+            err = "Das Gespräch gibt es mit Premium."
+        elif chat not in svc.store.talk_chats():
+            err = "Gespräch nicht gefunden."
+        elif talklive.minutes_left(svc) <= 0:
+            err = "Für heute ist das Gesprächs-Kontingent aufgebraucht – morgen geht es weiter."
+        else:
+            from . import openai_ai
+            key = current(svc.settings.gemini_api_key)
+            if openai_ai.on() or not key:
+                err = "Live geht gerade nicht."
+        if err:
+            await ws.send_text(json.dumps({"error": err, "fallback": err == "Live geht gerade nicht."}))
+            await ws.close()
+            return
+        await talklive.bridge(ws, svc, chat, key)
 
     @app.post("/app/api/chats/talk")
     async def chats_talk(request: Request):

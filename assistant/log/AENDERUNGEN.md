@@ -6,11 +6,19 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.15** (`app/web/sw.js`). Tests: 363 grün (`python -m pytest -q`).
+- App-Version: **v2.16** (`app/web/sw.js`). Tests: 365 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – v2.16 Gespräch in Echtzeit (Gemini Live), nur Premium; Aufnehmen-Knopf klarer
+- Stimme wird live gestreamt – Antwort ohne Aufnehmen/Abschreiben/Vorlesen nacheinander, Unterbrechen möglich
+- Lange Gespräche: Sitzung wird bei Google-Zeitlimit nahtlos erneuert, Antworten dürfen lang sein
+- YPA kann im Gespräch To-dos, Termine, Wetter usw. über den normalen Assistenten erledigen
+- Gesprächs-Knopf nur bei Premium; 90 Min/Tag für Nutzerkonten
+- Ersatzweg ohne Hänger: Mikrofon bleibt an, Warteschlange geht weiter, längere Sätze
+- Mitschrift: Mikrofon-Symbol und „Aufnahme starten“ im roten Knopf
 
 ### 19.12.2026 – v2.15 Listen für alle: Einkaufs- und Wunschliste, Ideen vom Assistenten
 - Kostenlos und Pro: eine Einkaufsliste geschenkt, eine Wunschliste dazu – nicht umbenennen, nicht einladen

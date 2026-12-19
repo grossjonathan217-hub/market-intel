@@ -1355,6 +1355,7 @@ html body #today .v4x .badge.badge svg{color:var(--k)!important;stroke:var(--k)!
 .fin-big{font-size:44px;font-weight:700;letter-spacing:-1px;text-align:center;margin:6px 0 2px}.fin-pill{display:block;width:max-content;margin:0 auto 14px;background:var(--card);border-radius:14px;padding:5px 12px;font-size:14px;color:var(--muted)}
 .mt-rec{width:84px;height:84px;border-radius:50%;border:5px solid color-mix(in srgb,#e5484d 30%,transparent);background:#e5484d;margin:18px auto 10px;display:block;position:relative;cursor:pointer}
 .mt-rec.on::after{content:"";position:absolute;inset:22px;border-radius:6px;background:#fff}
+.mt-rec{display:grid!important;place-items:center;color:#fff}.mt-rec svg{width:34px;height:34px}.mt-rec.on svg{display:none}
 .mt-time{font-size:30px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .mt-wave{display:flex;gap:3px;align-items:center;justify-content:center;height:44px;margin:8px 0}
 .mt-wave i{width:4px;border-radius:2px;background:#e5484d;height:6px;transition:height .12s}
@@ -1717,7 +1718,7 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
     <button class="send hidden" id="btn-send" title="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
   </div>
   <button class="round mic gl" id="btn-mic" title="Sprachnachricht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  <button class="round talkbtn gl" id="btn-talk" title="Mit YPA sprechen" aria-label="Mit YPA sprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+  <button class="round talkbtn gl hidden" id="btn-talk" title="Mit YPA sprechen" aria-label="Mit YPA sprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
 </div>
 
 <div id="sbar"><div class="in"><svg viewBox="0 0 24 24" width="17" height="17"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input type="search" id="sb-q" placeholder="Suchen" autocomplete="off" enterkeyhint="search" aria-label="Einstellungen durchsuchen"><button type="button" class="x" aria-label="Suche leeren">✕</button><button type="button" class="mic" aria-label="Per Sprache suchen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>
@@ -2894,6 +2895,7 @@ const mtWhen = (iso) => { const d = new Date(iso), t = new Date(); const y = new
   return d.toDateString() === t.toDateString() ? "Heute, " + hm : d.toDateString() === y.toDateString() ? "Gestern, " + hm : d.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "numeric"}) + ", " + hm; };
 async function mtStart(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast("Dein Gerät kann hier leider nicht aufnehmen."); return false; }
+  try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch(_){}
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); } catch(e){ toast("Mikrofon nicht erlaubt – erlaube es in den Einstellungen."); return false; }
   let note; try { note = await post("/app/api/notes", {}); } catch(e){ stream.getTracks().forEach(t => t.stop()); toast(e.message); return false; }
   const R = MT.rec = {id: note.id, stream, t0: Date.now(), q: Promise.resolve(), fails: 0, cur: null, timer: null, lock: null};
@@ -2930,10 +2932,10 @@ window.notesPage = async () => {
   bg.querySelector("[data-x]").onclick = close;
   const draw = () => { cancelAnimationFrame(raf); clearTimeout(poll); if (!bg.isConnected) return;
     const R = MT.rec, N = (d.notes || []).filter(n => !R || n.id !== R.id);
-    body.innerHTML = `<div style="text-align:center"><button type="button" class="mt-rec ${R ? "on" : ""}" data-rec aria-label="${R ? "Aufnahme beenden" : "Aufnahme starten"}"></button>
-      <div class="mt-time" data-t>${R ? mtClock(Date.now() - R.t0) : "Aufnehmen"}</div>
+    body.innerHTML = `<div style="text-align:center"><button type="button" class="mt-rec ${R ? "on" : ""}" data-rec aria-label="${R ? "Aufnahme beenden" : "Aufnahme starten"}">${TI.mic}</button>
+      <div class="mt-time" data-t>${R ? mtClock(Date.now() - R.t0) : "Aufnahme starten"}</div>
       ${R ? `<div class="mt-wave">${"<i></i>".repeat(30)}</div><div class="small muted">Nimmt auf … Lass die App offen, solange du aufnimmst. Tippe zum Beenden.</div>`
-          : `<div class="small muted" style="margin-top:6px">Unterricht, Besprechung, Elternabend – danach bekommst du eine Zusammenfassung und die To-dos.</div>`}</div>
+          : `<div class="small muted" style="margin-top:6px">Tippe auf den roten Knopf. Unterricht, Besprechung, Elternabend – danach bekommst du eine Zusammenfassung und die To-dos.</div>`}</div>
       ${N.length ? `<div class="sec" style="margin-top:18px">Letzte Mitschriften</div><div class="group">${N.map(n => `<button type="button" class="cell ic" data-n="${esc(n.id)}"><span class="badge b-indigo">📝</span><div class="grow">${esc(n.title || "Mitschrift")}<div class="small muted">${esc(mtWhen(n.at))}${n.min ? ` · ${n.min} Min.` : ""}${n.state === "done" ? (n.todos ? ` · ${n.todos} To-do${n.todos > 1 ? "s" : ""}` : "") : n.state === "work" ? " · wird zusammengefasst …" : n.state === "err" ? " · nicht geklappt" : " · unterbrochen"}</div></div><span class="chev">›</span></button>`).join("")}</div>` : ""}
       <p class="foot">Nimm nur auf, wenn alle, die sprechen, einverstanden sind. Die Aufnahme wird sofort abgeschrieben und nicht gespeichert – nur der Text bleibt.</p>`;
     iconize(body);
@@ -3930,7 +3932,7 @@ async function tkSend(blob){
   TK.turns++; try { setQuota(r.limit); } catch(_){}
   if (current === "chat") loadMessages(true);
   TK.el.querySelector(".t-heard").textContent = r.heard ? `„${r.heard}“` : "";
-  if (r.queued){ TK.el.querySelector(".t-say").textContent = "YPA ist gerade sehr beschäftigt – die Antwort kommt gleich im Chat."; tkSet("idle", "Kurz warten"); return; }
+  if (r.queued){ TK.el.querySelector(".t-say").textContent = "YPA ist gerade sehr beschäftigt – die Antwort kommt gleich im Chat."; tkSet("idle", "Kurz warten"); setTimeout(() => { if (TK === my && TK.state === "idle") tkListen(); }, 4000); return; }
   const text = tkClean(r.reply);
   TK.el.querySelector(".t-say").textContent = text || "👍";
   if (!text){ tkListen(); return; }
@@ -3972,7 +3974,6 @@ function tkB64(b64){ const bin = atob(b64), u = new Uint8Array(bin.length); for 
   return new Promise((ok, no) => { const p = TK.ac.decodeAudioData(u.buffer, ok, no); if (p && p.then) p.then(ok, no); }); }
 async function tkSpeak(text, r){
   if (!TK) return; tkStopVoice(); const say = TK.say = {};
-  tkMicOff();  // Mikrofon frei -> iPhone spielt laut über den Lautsprecher (sonst leise wie im Telefonat)
   const parts = (r && r.parts && r.parts.length) ? r.parts : tkParts(text);
   if (r && r.tts_failed){ tkDevice(say, parts.join(" ")); return; }
   tkSet("think", "YPA denkt nach …");
@@ -3995,9 +3996,58 @@ async function tkSpeak(text, r){
   }
   if (TK && TK.say === say) tkListen();
 }
+/* Echtzeit-Gespräch (Gemini Live über den eigenen Server). Klappt es nicht in ~6 s, geht es normal weiter. */
+function tkLiveStop(){ const L = TK && TK.live; if (!L) return; L.srcs.forEach(x => { x.onended = null; try { x.stop(); } catch(_){} }); L.srcs = []; L.next = 0; }
+function tkLivePlay(b64){ const L = TK.live, bin = atob(b64), n = bin.length >> 1, f = new Float32Array(n);
+  for (let i = 0; i < n; i++){ let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+  const buf = TK.ac.createBuffer(1, n, 24000); buf.copyToChannel(f, 0);
+  const src = TK.ac.createBufferSource(); src.buffer = buf; src.connect(TK.outAn);
+  const t = Math.max(L.next, TK.ac.currentTime + 0.03); src.start(t); L.next = t + buf.duration;
+  L.srcs.push(src); src.onended = () => { L.srcs = L.srcs.filter(x => x !== src); }; }
+async function tkLive(){
+  const my = TK; if (!TK.chat || !window.AudioWorkletNode) return false;
+  try { await TK.ac.audioWorklet.addModule("/app/talk-worklet.js"); } catch(_){ return false; }
+  if (TK !== my) return false;
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/app/api/talk/live?chat=" + TK.chat);
+  const ok = await new Promise(res => { const to = setTimeout(() => res(false), 6000);
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch(_){ return; } if (m.ready){ clearTimeout(to); res(true); } else if (m.error){ clearTimeout(to); res(m.fallback ? false : m.error); } };
+    ws.onerror = ws.onclose = () => { clearTimeout(to); res(false); }; });
+  if (TK !== my){ try { ws.close(); } catch(_){} return true; }
+  if (ok !== true){ try { ws.close(); } catch(_){} if (typeof ok === "string"){ toast(ok); talkEnd(false); return true; } return false; }
+  const node = new AudioWorkletNode(TK.ac, "ypa-mic"), sink = TK.ac.createGain(); sink.gain.value = 0;
+  TK.micSrc.connect(node); node.connect(sink); sink.connect(TK.ac.destination);
+  const L = TK.live = {ws, node, srcs: [], next: 0, say: ""};
+  node.port.onmessage = (e) => { if (ws.readyState !== 1 || TK.muted) return; const u = new Uint8Array(e.data); let x = "";
+    for (let i = 0; i < u.length; i += 8192) x += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); ws.send(JSON.stringify({a: btoa(x)})); };
+  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch(_){ return; } if (!TK || TK.live !== L) return;
+    if (m.audio) tkLivePlay(m.audio);
+    if (m.interrupted) tkLiveStop();
+    if (m.you){ if (L.newTurn){ L.heard = ""; L.newTurn = false; } L.heard = (L.heard || "") + m.you; TK.el.querySelector(".t-heard").textContent = `„${L.heard.trim()}“`; }
+    if (m.ypa){ if (L.sayNew){ L.say = ""; L.sayNew = false; } L.say += m.ypa; TK.el.querySelector(".t-say").textContent = L.say.trim(); if (TK.state === "busy") tkSet("speak", "YPA spricht"); }
+    if (m.busy) tkSet("busy", "YPA erledigt das …");
+    if (m.turn){ L.newTurn = true; L.sayNew = true; TK.turns++; if (current === "chat") loadMessages(true); }
+    if (m.error){ toast(m.error); } };
+  ws.onclose = () => { if (TK && TK.live === L){ tkLiveStop(); TK.live = null; TK.el.querySelector(".t-say").textContent = "Verbindung weg – ich höre normal weiter zu."; tkListen(); } };
+  tkSet("listen", "Ich höre zu …"); TK.el.querySelector(".t-heard").textContent = "Sprich einfach los – du kannst YPA auch unterbrechen.";
+  return true;
+}
 function tkLoop(now){
   if (!TK) return; TK.raf = requestAnimationFrame(tkLoop);
   let lvl = 0, base = 0.74;
+  if (TK.live){  // Echtzeit: Google erkennt selbst, wann du fertig bist
+    const playing = TK.live.srcs.length > 0;
+    if (playing && TK.state !== "speak" && TK.state !== "busy") tkSet("speak", "YPA spricht");
+    if (!playing && TK.state === "speak") tkSet(TK.muted ? "muted" : "listen", TK.muted ? "Mikrofon aus" : "Ich höre zu …");
+    if (TK.state === "speak"){ TK.sm = TK.sm * 0.55 + tkRms(TK.outAn, TK.obuf) * 3.2 * 0.45; base = 0.92 + Math.min(TK.sm * 1.4, 0.38); }
+    else if (TK.state === "listen"){ base = 0.74 + Math.min(tkRms(TK.micAn, TK.mbuf) * 2.2, 0.1); }
+    else if (TK.state === "busy" || TK.state === "think"){ base = 0.8 + 0.035 * Math.sin(now / 380); }
+    else base = 0.7;
+    TK.orb.style.transform = `scale(${base.toFixed(3)})`;
+    TK.orb.style.setProperty("--l", Math.max(0, Math.min(1, (base - 0.7) / 0.55)).toFixed(3));
+    const sec = Math.floor((Date.now() - TK.t0) / 1000);
+    if (sec !== TK.sec){ TK.sec = sec; TK.el.querySelector(".t-time").textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`; }
+    return;
+  }
   if (TK.state === "listen"){
     lvl = tkRms(TK.micAn, TK.mbuf);
     const age = now - TK.stateAt;
@@ -4006,8 +4056,8 @@ function tkLoop(now){
       const thr = Math.max(0.012, TK.floor * 2.6);
       if (lvl > thr){ TK.loud++; if (TK.loud > 4){ TK.spoke = true; } TK.lastVoice = now; } else TK.loud = 0;
       if (TK.spoke && now - TK.lastVoice > 1400) tkFinish();
-      if (age > 45000 && TK.spoke) tkFinish();
-      if (age > 30000 && !TK.spoke){ tkStopRec(true); tkSet("idle", "Pause"); TK.el.querySelector(".t-heard").textContent = "Tippe auf den Kreis, wenn du weiterreden willst."; }
+      if (age > 120000 && TK.spoke) tkFinish();
+      if (age > 60000 && !TK.spoke){ tkStopRec(true); tkSet("idle", "Pause"); TK.el.querySelector(".t-heard").textContent = "Tippe auf den Kreis, wenn du weiterreden willst."; }
     }
     base = 0.74 + Math.min(lvl * 2.2, 0.1);
   } else if (TK.state === "speak"){
@@ -4022,7 +4072,9 @@ function tkLoop(now){
   if (sec !== TK.sec){ TK.sec = sec; TK.el.querySelector(".t-time").textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`; }
 }
 function talkEnd(toChat){
-  if (!TK) return; const k = TK; TK = null;
+  if (!TK) return; const k = TK;
+  if (k.live){ const L = k.live; k.live = null; L.srcs.forEach(x => { try { x.stop(); } catch(_){} }); try { L.ws.send(JSON.stringify({end: 1})); } catch(_){} try { L.ws.close(); } catch(_){} try { L.node.disconnect(); } catch(_){} }
+  TK = null;
   cancelAnimationFrame(k.raf);
   try { if (k.rec && k.rec.state !== "inactive"){ k.rec.onstop = null; k.rec.stop(); } } catch(_){}
   if (k.src){ k.src.onended = null; try { k.src.stop(); } catch(_){} }
@@ -4062,11 +4114,17 @@ window.talkStart = async () => {
   TK.vis = () => { if (document.hidden) talkEnd(false); }; document.addEventListener("visibilitychange", TK.vis);
   el.onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b || !TK) return; const a = b.dataset.a;
     if (a === "back" || a === "end") talkEnd(false);
+    else if (TK.live){
+      if (a === "third"){ if (TK.state === "speak") tkLiveStop(); else talkEnd(true); }
+      else if (a === "mute"){ TK.muted = !TK.muted; tkSet(TK.muted ? "muted" : "listen", TK.muted ? "Mikrofon aus" : "Ich höre zu …"); }
+      else if (a === "orb"){ if (TK.state === "speak") tkLiveStop(); else if (TK.muted){ TK.muted = false; tkSet("listen", "Ich höre zu …"); } } }
     else if (a === "third"){ if (TK.state === "speak") tkListen(); else talkEnd(true); }
     else if (a === "mute"){ TK.muted = !TK.muted; if (TK.muted){ tkStopVoice(); tkStopRec(true); tkSet("muted", "Mikrofon aus"); } else tkListen(); }
     else if (a === "orb"){ if (TK.state === "listen") tkFinish(); else if (TK.state === "speak") tkListen(); else if (TK.state === "idle" || TK.state === "muted"){ TK.muted = false; tkListen(); } } };
   TK.raf = requestAnimationFrame(tkLoop);
-  tkListen();
+  tkSet("think", "Verbinde …");
+  const my = TK; let live = false; try { live = await tkLive(); } catch(_){}
+  if (TK === my && !live) tkListen();
 };
 $("#btn-talk").onclick = () => talkStart();
 
@@ -6743,6 +6801,7 @@ async function renderMoreInner(){
 }
 /* --- Premium-Funktionen: eigener Assistent, YPA meldet sich, Dokumente, Lernfortschritt --- */
 async function loadPremF(){ try { premF = await api("/app/api/premium/features"); } catch(_){ premF = null; }
+  try { $("#btn-talk").classList.toggle("hidden", !(premF && premF.has)); } catch(_){}  // Gespräch nur mit Premium
   const n = premF && premF.assistant && premF.assistant.name; if (input && !helpCtx) input.placeholder = n ? n + " fragen" : "Assistent fragen";
   return premF; }
 function premRows(){
