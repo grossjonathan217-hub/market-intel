@@ -7,14 +7,14 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
 - App-Version: **v2.17** (`assistant/app/web/sw.js`)
-- Tests: 367 grün
+- Tests: 369 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 19.12.2026 – Internetsuche immer über Google
   - 19.12.2026 – Gespräch: Internetsuche und Wissen
   - 19.12.2026 – v2.17 Gespräch: kleinere Tonpakete + Messung der Antwortzeit
   - 19.12.2026 – v2.16 Gespräch in Echtzeit (Gemini Live), nur Premium; Aufnehmen-Knopf klarer
   - 19.12.2026 – v2.15 Listen für alle: Einkaufs- und Wunschliste, Ideen vom Assistenten
-  - 19.12.2026 – v2.14 Gespräch: echte Stimme schneller, laut ohne Lautstärke-Taste, kein falsches „ausgelastet“
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 

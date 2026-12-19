@@ -41,6 +41,12 @@ def pick(files: list[str]) -> list[str] | None:
 def main(args: list[str]) -> int:
     if args and args[0] != "alle":
         sel = [f"tests/test_{a.removeprefix('test_').removesuffix('.py')}.py" for a in args]
+        if miss := [s for s in sel if not os.path.exists(os.path.join(ROOT, s))]:
+            print("Gibt es nicht:", ", ".join(os.path.basename(s) for s in miss), "– vorhanden z. B.:",
+                  ", ".join(t[5:-3] for t in TESTS if any(a.lower()[:4] in t for a in args))[:300] or "siehe tests/")
+            sel = [s for s in sel if s not in miss]
+            if not sel:
+                return 1
     elif args:
         sel = []
     else:

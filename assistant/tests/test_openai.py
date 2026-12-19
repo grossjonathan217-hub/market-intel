@@ -113,8 +113,9 @@ def test_admin_key_needs_owner_password_and_is_never_shown(svc, settings, monkey
     assert any("OpenAI-Einstellung geändert" in m["text"] for m in sent)
     assert openai_ai.key() == KEY
     # Rechtstexte und Bestätigung folgen dem Anbieter
-    assert "OpenAI" in owner.get("/datenschutz").text and legal.ack_version().endswith("-openai")
-    assert legal.recipients()[1][1].startswith("OpenAI")
+    assert "OpenAI" in owner.get("/datenschutz").text and legal.ack_version().endswith("-openai-suche")
+    assert legal.recipients()[1][1].startswith("OpenAI") and legal.recipients()[2][1] == "Google (Internetsuche)"
+    assert "nur die Suchfrage" in owner.get("/datenschutz").text
     # zu viele falsche Passwörter -> Pause
     for _ in range(5):
         owner.post("/app/api/admin/openai", json={"on": False, "password": "falsch1"})
@@ -157,3 +158,42 @@ async def test_cache_key_per_account_and_cached_tokens_cost_less(svc):
     aicost.record(svc.store, "2026-12", "pro", "a", "gpt-5-mini", data["usageMetadata"])
     usd = svc.store.get(aicost.KEY + "2026-12")["pro"]["usd"]
     assert abs(usd - (200 * 0.25 + 800 * 0.025 + 10 * 2.0) / 1e6) < 1e-9
+
+
+async def test_web_search_uses_google_even_with_openai(svc, monkeypatch):
+    """OpenAI an: die Suche geht trotzdem an Google (nur die Suchfrage, mit Gemini-Schlüssel)."""
+    monkeypatch.setattr(openai_ai, "key", lambda: KEY)
+    seen = []
+
+    def handler(request):
+        assert request.url.host == "generativelanguage.googleapis.com"
+        assert request.headers["x-goog-api-key"] == "gem-key"
+        body = json.loads(request.content)
+        seen.append(body)
+        assert body["tools"] == [{"google_search": {}}] and len(body["contents"]) == 1
+        return httpx.Response(200, json={"candidates": [{
+            "content": {"parts": [{"text": "Heute 5 Grad in Musterstadt."}]},
+            "groundingMetadata": {"groundingChunks": [{"web": {"uri": "https://wetter.example/x", "title": "Wetter"}}]}}]})
+
+    svc.llm = _gem(svc, handler)
+    res = await svc.llm.search("Wetter Musterstadt heute")
+    assert res["answer"].startswith("Heute 5 Grad") and res["sources"][0]["url"] == "https://wetter.example/x"
+    assert "quelle" not in res and len(seen) == 1
+
+
+async def test_web_search_falls_back_when_google_busy(svc, monkeypatch):
+    monkeypatch.setattr(openai_ai, "key", lambda: KEY)
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx.Response(503, json={})
+
+    svc.llm = _gem(svc, handler)
+
+    async def free(q):
+        return {"answer": "Ersatz", "sources": []}
+
+    svc.llm._free_search = free
+    res = await svc.llm.search("irgendwas")
+    assert res["answer"] == "Ersatz" and len(calls) >= 2  # Ersatzmodelle probiert, dann Wikipedia/News

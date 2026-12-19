@@ -225,7 +225,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-17"
+PRIVACY_VERSION = "2026-12-19"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -246,15 +246,22 @@ OPENAI_RECIPIENT = ("✨", "OpenAI (KI, GPT-5 mini)", "Bekommt deine Nachrichten
                     "Übermittlung auch in die USA (EU-Standardvertragsklauseln).")
 
 
+SEARCH_RECIPIENT = ("🔎", "Google (Internetsuche)", "Bekommt nur die Suchfrage, wenn YPA etwas im Internet nachschlägt "
+                    "– ohne Gesprächsverlauf, Gemerktes oder Konto. Übermittlung auch in die USA "
+                    "(EU-US Data Privacy Framework).")
+
+
 def recipients() -> list[tuple[str, str, str]]:
     if not ai_openai():
         return RECIPIENTS
-    return [OPENAI_RECIPIENT if r[1].startswith("Google Gemini") else r for r in RECIPIENTS]
+    out = [OPENAI_RECIPIENT if r[1].startswith("Google Gemini") else r for r in RECIPIENTS]
+    return out[:2] + [SEARCH_RECIPIENT] + out[2:]
 
 
 def ack_version() -> str:
-    """Wechselt der KI-Anbieter, bestätigen alle Nutzer die Datenweitergabe neu."""
-    return DATA_ACK_VERSION + ("-openai" if ai_openai() else "")
+    """Wechselt der KI-Anbieter, bestätigen alle Nutzer die Datenweitergabe neu
+    (Endung „-suche“: Google-Internetsuche kam im OpenAI-Betrieb dazu)."""
+    return DATA_ACK_VERSION + ("-openai-suche" if ai_openai() else "")
 
 
 def _ai_section() -> str:
@@ -266,7 +273,11 @@ OpenAI Ireland Ltd. bzw. OpenAI, L.L.C., USA) – als Auftragsverarbeiter nach A
 aus der API nicht zum Training seiner Modelle und speichert sie höchstens bis zu 30 Tage zur Erkennung von
 Missbrauch. Die Übermittlung in die USA stützt sich auf EU-Standardvertragsklauseln. Rechtsgrundlage: Art. 6
 Abs. 1 lit. b DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es findet keine
-automatisierte Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>"""
+automatisierte Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>
+<p><b>Internetsuche:</b> Muss YPA etwas im Internet nachschlagen (z. B. aktuelle Ereignisse), wird nur die
+Suchfrage – ohne Gesprächsverlauf, gemerkte Fakten oder Kontodaten – vom Server an Google übermittelt (Google Gemini
+API mit Google-Suche; Google Ireland Ltd. bzw. Google LLC, USA; EU-US Data Privacy Framework). Rechtsgrundlage:
+Art. 6 Abs. 1 lit. b DSGVO.</p>"""
     return """<h2>6. Künstliche Intelligenz (Google Gemini)</h2>
 <p>Um deine Nachrichten zu beantworten, werden der Nachrichtentext, der bisherige Gesprächsverlauf, gemerkte
 Fakten und von dir angehängte Dateien an Google übermittelt (Google Gemini API; Google Ireland Ltd. bzw.
@@ -432,7 +443,7 @@ freiwillig.</p>
 verschlüsselt, getrennte Datentresore je Konto, Schutz vor zu vielen Anmeldeversuchen.</p>
 
 <h2>17. Übersicht: alle eingesetzten Dienste</h2>
-<ul><li><b>Immer:</b> Oracle Cloud (Server, Frankfurt) · {ai_name()} (KI) · Google Gmail (E-Mails der App)</li>
+<ul><li><b>Immer:</b> Oracle Cloud (Server, Frankfurt) · {ai_name()} (KI){' · Google (Internetsuche, nur die Suchfrage)' if ai_openai() else ''} · Google Gmail (E-Mails der App)</li>
 <li><b>Nur wenn du es nutzt:</b> PayPal (Bezahlung) · Push-Dienst deines Geräts (Apple, Google oder Mozilla) ·
 Spracherkennung deines Browsers · WebUntis · Gmail-Postfach · iCloud-Kalender</li>
 <li><b>Ohne deine Kontodaten, nur vom Server:</b> Open-Meteo · OpenStreetMap/Nominatim · Transitous ·

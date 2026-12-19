@@ -45,3 +45,5 @@ def test_hoch_scan_finds_private_data():
     assert any("E-Mail" in h for h in hits) and any("Zugangsdaten" in h for h in hits)
     assert not any("127.0.0.1" in h or "example.com" in h or alt in h for h in hits)
     assert hoch.scan("+++ b/a.md\n+Version 1.91.2 und 999.1.1.1") == []
+    deko = "\n+" + "@pytest.fixture" + "\n+    " + "@app.get('/x')"
+    assert hoch.scan("+++ b/t.py" + deko) == []  # Dekoratoren sind keine E-Mails

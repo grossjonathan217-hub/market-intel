@@ -752,16 +752,22 @@ class Gemini:
                 "quelle": "Wikipedia/Google News (Google-Suche war gerade nicht verfügbar)"}
 
     async def _google_search(self, query: str) -> dict:
+        """Google-Suche über Gemini. Auch wenn OpenAI antwortet: dann geht NUR die Suchfrage direkt an Google
+        (eigener Gemini-Schlüssel), kein Verlauf und nichts Gemerktes."""
         from . import openai_ai
-        if openai_ai.on():
-            raise openai_ai.Unsupported("Google-Suche nur mit Gemini")
-        data = await self._post({
+        body = {
             "contents": [{"role": "user", "parts": [{"text": (
                 "Recherchiere im Internet und antworte sachlich auf Deutsch. Nenne nur, was die Quellen belegen; "
                 "wenn sich Quellen widersprechen oder nichts zu finden ist, sag das.\n\nFrage: " + query)}]}],
             "tools": [{"google_search": {}}],
             "generationConfig": {"temperature": 0.2},
-        })
+        }
+        if openai_ai.on():
+            if not self.api_key:
+                raise openai_ai.Unsupported("Google-Suche braucht einen Gemini-Schlüssel")
+            data = await self._gemini_direct(body)
+        else:
+            data = await self._post(body)
         cand = (data.get("candidates") or [{}])[0]
         sources = []
         for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) or []:
@@ -769,6 +775,23 @@ class Gemini:
             if web.get("uri"):
                 sources.append({"title": web.get("title", ""), "url": web["uri"]})
         return {"answer": self._text(data) or "Keine Ergebnisse gefunden.", "sources": sources[:5]}
+
+    async def _gemini_direct(self, body: dict) -> dict:
+        """Direkt an Gemini (an OpenAI vorbei), mit Ersatzmodellen bei Überlastung – nur für die Google-Suche."""
+        r = None
+        for model in dict.fromkeys((self.model if self.model.startswith("gemini") else FALLBACK_MODELS[-1],
+                                    *self.fallbacks)):
+            try:
+                r = await self.client.post(API.format(model=model), json=body, timeout=30,
+                                           headers={"x-goog-api-key": self.api_key})
+            except httpx.TransportError:
+                continue
+            if r.status_code < 400:
+                self._track(model, r)
+                return r.json()
+            if r.status_code not in RETRY_STATUS and r.status_code != 429:
+                break
+        raise RuntimeError(f"Google-Suche: Fehler {r.status_code if r is not None else 'Verbindung'}")
 
     async def transcribe(self, audio: bytes, mime: str = "audio/ogg") -> str:
         """Schreibt eine Sprachnachricht wortgetreu ab."""

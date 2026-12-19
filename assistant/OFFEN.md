@@ -25,6 +25,9 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
     Nachweis (Name, E-Mail, PayPal-Adresse, Zeit, Erklärung). Echter Altersnachweis (eID/Video-Ident) wäre kostenpflichtig – reicht das so?
 
 ## OpenAI-Umstieg (v1.39)
+- [ ] Besitzer prüfen (19.12.): Internetsuche läuft jetzt immer über Google, auch wenn OpenAI antwortet (nur die Suchfrage geht an Google).
+      Datenschutz ergänzt (Abschnitt 6 + Empfänger „Google (Internetsuche)“) – im OpenAI-Betrieb bestätigen alle Nutzer die Datenweitergabe einmal neu. Ok so?
+- [ ] Datenschutz: Das Live-Gespräch (Gemini Live) schickt Sprache an Google – auch wenn OpenAI an ist. Steht im OpenAI-Text noch nicht drin.
 - [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.
 - [ ] Im Admin → „KI-Anbieter: OpenAI“ Schlüssel eintragen (vorher im Profil ein Admin-Passwort festlegen), einschalten, einmal chatten, Foto und Sprachnachricht testen.
 - [x] YPA ab 16 (v1.40). Werbung, Poster, Warteliste und Pitch-Texte auf „ab 16“ prüfen.

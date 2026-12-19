@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.17** (`app/web/sw.js`). Tests: 367 grün (`python -m pytest -q`).
+- App-Version: **v2.17** (`app/web/sw.js`). Tests: 369 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – Internetsuche immer über Google
+- Auch wenn OpenAI antwortet, sucht YPA über Google (nur die Suchfrage, mit Gemini-Schlüssel)
+- Bei Überlastung Ersatzmodelle, danach Wikipedia/News wie bisher
+- Datenschutz: Empfänger Google (Internetsuche) im OpenAI-Betrieb
+- Tests: OpenAI-Einstellung bleibt nicht mehr für spätere Tests an (Ursache der zufällig roten Tests)
+- test.py meldet Testdateien, die es nicht gibt
 
 ### 19.12.2026 – Gespräch: Internetsuche und Wissen
 - Live-Gespräch hat eigene Funktion internet (Google-Suche, schnell)
