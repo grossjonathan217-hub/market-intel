@@ -3876,7 +3876,7 @@ function tkStopRec(discard){
   try { if (r.state !== "inactive") r.stop(); } catch(_){}
 }
 function tkStopVoice(){
-  if (!TK) return;
+  if (!TK) return; TK.say = null;
   if (TK.src){ const s = TK.src; TK.src = null; s.onended = null; try { s.stop(); } catch(_){} }
   if (TK.utter){ TK.utter = null; try { speechSynthesis.cancel(); } catch(_){} }
 }
@@ -3901,7 +3901,7 @@ async function tkSend(blob){
   if (blob.size < 1200){ tkListen(); return; }
   tkSet("think", "YPA denkt nach …");
   const my = TK; const fd = new FormData();
-  fd.append("text", ""); fd.append("voice", "1"); fd.append("context", TALK_CTX); fd.append("own", "1");
+  fd.append("text", ""); fd.append("voice", "1"); fd.append("context", TALK_CTX); fd.append("own", "1"); if (TK.chat) fd.append("chat", String(TK.chat));
   fd.append("file", new File([blob], "gespraech." + (blob.type.includes("webm") ? "webm" : "m4a"), {type: blob.type}), "gespraech." + (blob.type.includes("webm") ? "webm" : "m4a"));
   let r; try { r = await api("/app/api/chat", {method: "POST", body: fd}); }
   catch(e){ if (TK !== my) return; TK.el.querySelector(".t-say").textContent = e.message === "offline" ? "Du hast gerade kein Internet." : "Das hat nicht geklappt – sag es bitte nochmal."; tkListen(); return; }
@@ -3915,24 +3915,59 @@ async function tkSend(blob){
   if (!text){ tkListen(); return; }
   tkSpeak(text);
 }
+/* Vorlesen im Gespräch: erster Satz sofort, der Rest wird währenddessen geholt. Klappt die Server-Stimme nicht
+   (Fehler, zu langsam, Ton bleibt stumm), spricht die Stimme des Geräts – YPA antwortet also immer hörbar. */
+function tkParts(text){
+  const t = text.replace(/\s+/g, " ").trim(); const m = t.match(/^.{20,200}?[.!?…](?=\s|$)/);
+  if (!m || m[0].length >= t.length - 8) return [t];
+  return [m[0], t.slice(m[0].length).trim()];
+}
+function tkTts(text, part){
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), part === 1 ? 7000 : 15000);
+  return fetch("/app/api/speak", {method: "POST", headers: {"Content-Type": "application/json"}, signal: ctl.signal,
+      body: JSON.stringify({text, part})})
+    .then(r => { if (!r.ok) throw new Error("tts"); return r.arrayBuffer(); })
+    .then(ab => new Promise((ok, no) => { const p = TK.ac.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }))
+    .finally(() => clearTimeout(to));
+}
+let tkVoiceDe = null;
+function tkDeVoice(){
+  if (tkVoiceDe) return tkVoiceDe;
+  try { const vs = speechSynthesis.getVoices().filter(v => /^de(-|_|$)/i.test(v.lang));
+    tkVoiceDe = vs.find(v => /premium|enhanced|anna|helena|petra|markus/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null; } catch(_){}
+  return tkVoiceDe;
+}
+function tkDevice(say, text){
+  if (!TK || TK.say !== say) return;
+  if (!("speechSynthesis" in window) || !text){ tkListen(); return; }
+  try { speechSynthesis.cancel(); } catch(_){}
+  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.05; const v = tkDeVoice(); if (v) u.voice = v;
+  let started = false; u.onstart = () => { started = true; };
+  u.onend = u.onerror = () => { if (TK && TK.utter === u){ TK.utter = null; tkListen(); } };
+  TK.utter = u; tkSet("speak", "YPA spricht"); speechSynthesis.speak(u);
+  setTimeout(() => { if (!started && TK && TK.utter === u && !speechSynthesis.speaking){ TK.utter = null; tkListen(); } }, 2500);
+}
 async function tkSpeak(text){
-  const my = TK; tkSet("think", "YPA denkt nach …");
-  try {
-    const res = await fetch("/app/api/speak", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
-    if (!res.ok) throw new Error("tts");
-    const ab = await res.arrayBuffer(); if (TK !== my) return;
-    const buf = await new Promise((ok, no) => { const p = TK.ac.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); });
-    if (TK !== my || TK.state !== "think") return;
-    const src = TK.ac.createBufferSource(); src.buffer = buf; src.connect(TK.outAn);
-    src.onended = () => { if (TK && TK.src === src){ TK.src = null; tkListen(); } };
-    TK.src = src; tkSet("speak", "YPA spricht"); src.start(0);
-  } catch(_){
-    if (TK !== my || !TK || TK.state !== "think") return;
-    if (!("speechSynthesis" in window)){ tkListen(); return; }
-    const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.03;
-    u.onend = u.onerror = () => { if (TK && TK.utter === u){ TK.utter = null; tkListen(); } };
-    TK.utter = u; tkSet("speak", "YPA spricht"); speechSynthesis.speak(u);
+  if (!TK) return; tkStopVoice(); const say = TK.say = {};
+  tkSet("think", "YPA denkt nach …");
+  const parts = tkParts(text), bufs = parts.map((p, i) => tkTts(p, i + 1));
+  bufs.forEach(b => b.catch(() => {}));
+  for (let i = 0; i < parts.length; i++){
+    let buf; try { buf = await bufs[i]; } catch(_){ tkDevice(say, parts.slice(i).join(" ")); return; }
+    if (!TK || TK.say !== say) return;
+    try { if (TK.ac.state !== "running") await TK.ac.resume(); } catch(_){}
+    if (TK.ac.state !== "running"){ tkDevice(say, parts.slice(i).join(" ")); return; }
+    const ok = await new Promise((done) => {
+      const src = TK.ac.createBufferSource(); src.buffer = buf; src.connect(TK.outAn);
+      const t0 = TK.ac.currentTime;
+      src.onended = () => { if (TK && TK.src === src){ TK.src = null; done(true); } };
+      TK.src = src; tkSet("speak", "YPA spricht"); src.start(0);
+      setTimeout(() => { if (TK && TK.src === src && TK.ac.currentTime - t0 < 0.2){ TK.src = null; src.onended = null; try { src.stop(); } catch(_){} done(false); } }, 1500);
+    });
+    if (!TK || TK.say !== say) return;
+    if (!ok){ tkDevice(say, parts.slice(i).join(" ")); return; }
   }
+  if (TK && TK.say === say) tkListen();
 }
 function tkLoop(now){
   if (!TK) return; TK.raf = requestAnimationFrame(tkLoop);
@@ -3969,18 +4004,23 @@ function talkEnd(toChat){
   k.stream.getTracks().forEach(t => t.stop());
   try { k.ac.close(); } catch(_){}
   k.el.remove(); document.removeEventListener("visibilitychange", k.vis);
-  if (toChat) show("chat"); else if (current === "chat") loadMessages(true);
+  if (toChat){ lastId = 0; $("#msgs").innerHTML = ""; show("chat"); }
+  else toMain().then(() => { if (current === "chat") loadMessages(true); });  // Gespräch bleibt im Verlauf unter „Gespräche“
 }
 window.talkStart = async () => {
   if (TK) return;
   if (!(premF && premF.has)){ premiumSheet(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast("Dein Gerät kann leider kein Gespräch – nutze die Sprachnachricht."); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ac; try { ac = new AC(); try { await ac.resume(); } catch(_){}
-    const sb = ac.createBuffer(1, 1, 22050), s0 = ac.createBufferSource(); s0.buffer = sb; s0.connect(ac.destination); s0.start(0); } catch(_){ toast("Ton geht auf diesem Gerät nicht."); return; }
-  try { if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch(_){}
+  // Ton freischalten, solange der Tipp noch „frisch“ ist (iPhone erlaubt Ton nur direkt nach einem Tipp)
+  try { if ("speechSynthesis" in window){ const u0 = new SpeechSynthesisUtterance(" "); u0.volume = 0; u0.lang = "de-DE"; speechSynthesis.speak(u0); tkDeVoice(); } } catch(_){}
+  let ac; try { ac = new AC();
+    const sb = ac.createBuffer(1, 1, 22050), s0 = ac.createBufferSource(); s0.buffer = sb; s0.connect(ac.destination); s0.start(0);
+    const r0 = ac.resume(); if (r0 && r0.catch) r0.catch(() => {}); } catch(_){ toast("Ton geht auf diesem Gerät nicht."); return; }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
   catch(e){ try { ac.close(); } catch(_){} toast("Bitte erlaube YPA das Mikrofon (Einstellungen → Safari → Mikrofon)."); return; }
+  try { if (ac.state !== "running") await ac.resume(); } catch(_){}  // iPhone hält den Ton nach der Mikrofon-Freigabe manchmal an
+  let chat = 0; try { chat = (await post("/app/api/chats/talk")).id; lastId = 0; $("#msgs").innerHTML = ""; } catch(_){}
   const micAn = ac.createAnalyser(); micAn.fftSize = 1024; ac.createMediaStreamSource(stream).connect(micAn);
   const outAn = ac.createAnalyser(); outAn.fftSize = 1024; outAn.connect(ac.destination);
   const el = document.createElement("div"); el.className = "talkpage";
@@ -3991,7 +4031,7 @@ window.talkStart = async () => {
     <div class="t-ctl"><button type="button" data-a="mute"></button><button type="button" class="end" data-a="end"><i>${TI.x}</i><span>Beenden</span></button><button type="button" data-a="third"></button></div>`;
   document.body.appendChild(el);
   TK = {ac, stream, micAn, outAn, el, orb: el.querySelector(".t-orb"), mbuf: new Float32Array(1024), obuf: new Float32Array(1024),
-        state: "idle", stateAt: 0, muted: false, turns: 0, sm: 0, t0: Date.now(), sec: -1, rec: null, src: null, utter: null};
+        state: "idle", stateAt: 0, muted: false, turns: 0, sm: 0, t0: Date.now(), sec: -1, rec: null, src: null, utter: null, say: null, chat};
   TK.vis = () => { if (document.hidden) talkEnd(false); }; document.addEventListener("visibilitychange", TK.vis);
   el.onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b || !TK) return; const a = b.dataset.a;
     if (a === "back" || a === "end") talkEnd(false);
@@ -5726,8 +5766,10 @@ async function loadHistory(){
   const mainC = r.chats.find(c => c.id === r.main) || {id: r.main, title: "💬 Hauptchat", last: "Hier landest du beim Öffnen – schreib einfach los.", ts: "", unread: 0, auto: true};
   let h = `<button class="back" onclick="show('chat')">‹ Chat</button>
     <div class="group" style="margin-top:10px">${chatRow(mainC, r, true)}<button class="cell ic" onclick="newChat()"><span class="badge b-blue">✏️</span><span class="grow" style="color:var(--accent);font-weight:600">Neuer Chat</span><span class="chev">›</span></button></div><div data-chl>`;
+  const talks = r.chats.filter(c => c.talk && c.id !== r.main);
+  if (talks.length) h += `<div class="sec">Gespräche</div><div class="group">${talks.slice(0, 30).map(c => swipe(chatRow(c, r), `delChatId(${c.id},this)`)).join("")}</div>`;
   const groups = {};
-  for (const c of r.chats.filter(c => c.id !== r.main)){ const k = dayName(new Date(c.ts).toISOString().slice(0,10)); (groups[k] = groups[k] || []).push(c); }
+  for (const c of r.chats.filter(c => c.id !== r.main && !c.talk)){ const k = dayName(new Date(c.ts).toISOString().slice(0,10)); (groups[k] = groups[k] || []).push(c); }
   for (const [k, cs] of Object.entries(groups))
     h += `<div class="sec">${esc(k)}</div><div class="group">${cs.map(c => swipe(chatRow(c, r), `delChatId(${c.id},this)`)).join("")}</div>`;
   setUnread(r.chats.reduce((a, c) => a + (c.id === r.current ? 0 : (c.unread || 0)), 0));
@@ -5736,7 +5778,7 @@ async function loadHistory(){
   window.scrollTo(0,0);
 }
 function chatRow(c, r, pinned){
-  const m = c.auto && c.title.match(/^(\S+)\s+(.*)$/), ico = m ? m[1] : "💬", name = m ? m[2] : c.title;
+  const m = c.auto && c.title.match(/^(\S+)\s+(.*)$/), ico = m ? m[1] : (c.talk ? "🎤" : "💬"), name = m ? m[2] : (c.talk ? c.title.replace(/^🎤\uFE0F?\s*/u, "") : c.title);
   const last = String(c.last || "").replace(/^[^\p{L}\p{N}„"(]+/u, "").replace(/[*_]/g, "");
   return `<button class="cell ic chat-row${c.unread ? " unread" : ""}" onclick="${pinned ? "openMain()" : `openChat(${c.id})`}"><span class="badge b-${c.auto ? (TOPIC_COLOR[ico] || TOPIC_COLOR[ico + "\uFE0F"] || "blue") : "blue"}">${ico}</span><div class="grow" style="min-width:0"><div class="ct" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.id === r.current ? `<span class="pill" style="background:var(--accent);color:#fff;margin-right:6px">aktuell</span>` : ""}${esc(name)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last)}</div></div>${c.unread ? `<span class="ubadge in">${c.unread}</span>` : ""}${c.ts ? `<span class="val small">${new Date(c.ts).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span>` : ""}<span class="chev">›</span></button>`;
 }

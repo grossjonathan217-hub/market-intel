@@ -125,6 +125,9 @@ _MIGRATIONS = {
 # Thema für Nachrichten, die der Bot VON SICH AUS schickt (Tagesupdate, Erinnerungen, Routinen …):
 # solche Nachrichten landen automatisch in einem eigenen Chat je Thema statt im offenen Gespräch.
 TOPIC: ContextVar[tuple[str, str] | None] = ContextVar("chat_topic", default=None)
+# Fester Chat für eine Anfrage (Gesprächsmodus): Antworten landen dort, auch wenn man inzwischen gewechselt hat
+CHAT: ContextVar[int | None] = ContextVar("chat_fixed", default=None)
+TALK_KEY = "talk_chats"  # Chats aus dem Gesprächsmodus (im Verlauf unter „Gespräche“)
 
 
 @contextmanager
@@ -302,7 +305,22 @@ class Store:
 
     # --- Chatverlauf ------------------------------------------------------
     def current_chat(self) -> int:
-        return int(self.get("chat_cur", 0) or 0)
+        fixed = CHAT.get()
+        return int(fixed) if fixed is not None else int(self.get("chat_cur", 0) or 0)
+
+    def talk_chats(self) -> list[int]:
+        return [int(c) for c in (self.get(TALK_KEY) or [])]
+
+    def start_talk(self) -> int:
+        """Gesprächsmodus: eigener, neuer Chat (ist der aktuelle ein leerer Gesprächs-Chat, bleibt er es)."""
+        cur, talks = self.current_chat(), self.talk_chats()
+        if cur in talks and not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cur,)):
+            return cur
+        nxt = self._next_chat_id()
+        self._mark_new(nxt)
+        self.set(TALK_KEY, (talks + [nxt])[-500:])
+        self.set("chat_cur", nxt)
+        return nxt
 
     def add_message(self, role: str, text: str, chat: int | None = None) -> int:
         t = TOPIC.get()
@@ -524,7 +542,8 @@ class Store:
     def new_chat(self) -> int:
         """Neuen, leeren Chat beginnen (ist der aktuelle noch leer, bleibt er es)."""
         cur = self.current_chat()
-        if not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cur,)) and not self._is_topic(cur):
+        if (not self._exec("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", (cur,)) and not self._is_topic(cur)
+                and cur not in self.talk_chats()):
             return cur
         nxt = self._next_chat_id()
         self._mark_new(nxt)
@@ -552,10 +571,11 @@ class Store:
             " ORDER BY id LIMIT 1) AS title, "
             "(SELECT substr(text, 1, 160) FROM messages m3 WHERE m3.chat = m.chat ORDER BY id DESC LIMIT 1) AS last "
             "FROM messages m GROUP BY chat ORDER BY last_id DESC")
-        meta, unread = self.get("chat_meta") or {}, self.unread()
+        meta, unread, talks = self.get("chat_meta") or {}, self.unread(), set(self.talk_chats())
         out = []
         for r in rows:
             d = dict(r)
+            d["talk"] = d["chat"] in talks
             m = meta.get(str(d["chat"]))
             if m:  # automatisch angelegter Themen-Chat
                 d["title"], d["topic"] = m["title"], m.get("topic")

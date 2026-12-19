@@ -3000,7 +3000,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if ck in cache:
             cache[ck] = cache.pop(ck)
             return Response(cache[ck], media_type="audio/wav")
-        if not premium.speak_allowed(svc):
+        # Gesprächsmodus liest in Stücken vor (erster Satz sofort) – gezählt wird nur das erste Stück
+        first = str(data.get("part") or "1") == "1"
+        if first and not premium.speak_allowed(svc):
             raise HTTPException(429, "Für heute ist genug vorgelesen – morgen geht es weiter.")
         if svc.llm is None:
             raise HTTPException(503, "Vorlesen ist gerade nicht möglich.")
@@ -3009,6 +3011,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except Exception as e:
             log.exception("Vorlesen fehlgeschlagen")
             raise HTTPException(502, "Vorlesen hat gerade nicht geklappt – versuch es gleich nochmal.") from e
+        if first:
+            premium.speak_used(svc)
         wav = voice.pcm_to_wav(pcm)
         cache[ck] = wav
         while len(cache) > TTS_CACHE_MAX:
@@ -3240,7 +3244,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             title = re.sub(r"\s+", " ", (c["title"] or "")).strip()
             out.append({"id": c["chat"], "title": title[:70] or "Chat", "last": re.sub(r"\s+", " ", c["last"] or "")[:90],
                         "ts": c["last_ts"], "count": c["n"], "unread": c.get("unread", 0),
-                        "auto": bool(c.get("topic"))})
+                        "auto": bool(c.get("topic")), "talk": bool(c.get("talk"))})
         return {"current": svc.store.current_chat(), "main": svc.store.main_chat(), "chats": out}
 
     @app.post("/app/api/chats/main")
@@ -3280,6 +3284,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             hits.append({"id": r["id"], "chat": r["chat"], "chat_title": titles[r["chat"]], "ts": r["ts"],
                          "role": r["role"], "snippet": snip})
         return {"hits": hits}
+
+    @app.post("/app/api/chats/talk")
+    async def chats_talk(request: Request):
+        """Gesprächsmodus beginnt: eigener Chat, im Verlauf unter „Gespräche“."""
+        _, svc, _ = ctx(request)
+        return {"id": svc.store.start_talk()}
 
     @app.post("/app/api/chats/new")
     async def chats_new(request: Request):
@@ -3353,6 +3363,21 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.post("/app/api/chat")
     async def chat(request: Request):
+        from .db import CHAT
+        _, svc, _ = ctx(request)
+        fixed = str((await request.form()).get("chat") or "")
+        if not (fixed.isdigit() and int(fixed) in svc.store.talk_chats()):
+            return await chat_inner(request)
+        tok = CHAT.set(int(fixed))  # Gespräch: Antwort bleibt in diesem Chat (auch in der Warteschlange)
+        try:
+            res = await chat_inner(request)
+            if isinstance(res, dict) and not res.get("queued"):
+                svc.store.mark_read(int(fixed))  # Antwort wurde im Gespräch gehört -> kein roter Punkt
+            return res
+        finally:
+            CHAT.reset(tok)
+
+    async def chat_inner(request: Request):
         uid, svc, assistant = ctx(request)
         if svc.guest and not viewing(request) and not data_ack_ok(uid):
             raise HTTPException(428, "Bitte bestätige zuerst die Hinweise zur Datenweitergabe (App neu öffnen).")

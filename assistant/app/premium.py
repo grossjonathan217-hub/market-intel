@@ -293,7 +293,7 @@ CHARACTERS = {
 }
 VOICES = {"Kore": "Klar & ruhig", "Puck": "Fröhlich", "Charon": "Tief & sachlich", "Aoede": "Leicht & freundlich",
           "Leda": "Jung & hell", "Fenrir": "Lebhaft"}
-SPEAK_LIMIT = 60  # Vorlesen pro Tag (Kostenbremse)
+SPEAK_LIMIT = 80  # Vorlesen pro Tag (Kostenbremse; im Gespräch zählt eine Antwort einmal, egal in wie vielen Stücken)
 
 
 def assistant_get(svc) -> dict:
@@ -338,13 +338,18 @@ def assistant_set(svc, data: dict) -> dict:
     return assistant_get(svc)
 
 
+def _speak_key(svc) -> str:
+    return f"speak_count:{svc.now().date().isoformat()}"
+
+
 def speak_allowed(svc) -> bool:
-    key = f"speak_count:{svc.now().date().isoformat()}"
-    n = svc.store.get(key) or 0
-    if n >= SPEAK_LIMIT:
-        return False
-    svc.store.set(key, n + 1)
-    return True
+    """Noch Vorlesen frei? (zählt nicht – gezählt wird erst, wenn es geklappt hat)"""
+    return (svc.store.get(_speak_key(svc)) or 0) < SPEAK_LIMIT
+
+
+def speak_used(svc) -> None:
+    key = _speak_key(svc)
+    svc.store.set(key, (svc.store.get(key) or 0) + 1)
 
 
 # --- Daten-Export --------------------------------------------------------------------------------------------

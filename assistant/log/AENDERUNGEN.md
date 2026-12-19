@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.12** (`app/web/sw.js`). Tests: 356 grün (`python -m pytest -q`).
+- App-Version: **v2.13** (`app/web/sw.js`). Tests: 358 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – v2.13 Gespräch: YPA antwortet mit Stimme, Gespräche im Verlauf
+- Stimme: erster Satz sofort, Rest wird nebenbei geholt; bei Fehler/Stille spricht die Gerätestimme
+- Ton wird beim Tippen freigeschaltet und nach der Mikrofon-Freigabe wieder angestoßen
+- Vorlesen zählt nur einmal pro Antwort und nur, wenn es geklappt hat (Limit 80/Tag)
+- Jedes Gespräch ist ein eigener Chat, im Verlauf unter „Gespräche“; danach zurück in den Hauptchat
 
 ### 19.12.2026 – v2.12 v2.12: App öffnet nur auf Heute – Wecker-Frage im Chat
 - Kein automatisches Fenster „Dein Schulwecker“ mehr beim Öffnen
