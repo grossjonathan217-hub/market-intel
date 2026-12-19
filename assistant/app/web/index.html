@@ -3399,7 +3399,6 @@ window.todayPage = (kind, tab) => {
   if (tab){ const sb = bg.querySelectorAll(".seg button")[tab]; if (sb) sb.click(); }
 };
 async function renderTodayInner(d, td){
-  if (d && d.ask_prep && !window._prepAsked){ window._prepAsked = true; setTimeout(prepAsk, 900); }
   d = d || {};
   const el = $("#today");
   let h = "";

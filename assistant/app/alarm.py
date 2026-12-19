@@ -10,6 +10,7 @@ frisch in Untis: fällt die 1. Stunde aus (Schule beginnt später oder gar nicht
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+import re as _re
 
 from .services import Services
 
@@ -36,6 +37,46 @@ def ask_prep(svc: Services) -> bool:
     """Einmalig fragen, wie lange man zum Fertigmachen braucht (nur wenn es einen Stundenplan gibt)."""
     p = prefs(svc)
     return bool(p["school_auto"] and not p.get("prep_asked") and svc.untis.configured)
+
+
+PREP_Q = "alarm_prep_q"  # Frage im Chat schon gestellt
+
+
+async def prep_tick(svc: Services, now: datetime | None = None) -> None:
+    """Der Assistent fragt EINMAL im Chat, wie lange man zum Fertigmachen braucht (tagsüber, nicht nachts)."""
+    now = now or svc.now()
+    if not 8 <= now.hour < 21 or svc.store.get(PREP_Q) or not ask_prep(svc):
+        return
+    svc.store.set(PREP_Q, now.isoformat(timespec="minutes"))
+    await svc.wa.send_buttons("⏰ Kurze Frage für deinen Schulwecker: Wie lange brauchst du morgens vom Aufstehen bis zum "
+                              "Losgehen? Ich stelle den Wecker dann jeden Abend um 20:00 passend zur 1. Stunde und "
+                              "deinem Schulweg. (Ändern geht jederzeit, z. B. „Ich brauche 40 Minuten zum Fertigmachen“.)",
+                              ["20 Minuten", "30 Minuten", "45 Minuten"])
+
+
+_PREP = _re.compile(r"^(?:ich brauche |ca\.? |etwa |ungefähr )?(?P<n>\d{1,3}|eine|einer|anderthalb|eineinhalb|halbe)\s*"
+                    r"(?P<u>min(?:uten?)?|m|std\.?|stunden?|h)?(?: (?:zum fertigmachen|morgens))?$")
+
+
+def prep_answer(svc: Services, text: str) -> str | None:
+    """Antwort auf die Fertigmach-Frage („30 Minuten“, „1 Stunde“) – nur solange die Frage offen ist."""
+    if not svc.store.get(PREP_Q) or prefs(svc).get("prep_asked"):
+        return None
+    t = _re.sub(r"\s+", " ", (text or "").lower().strip().rstrip(".!?")).strip()
+    if t in ("halbe stunde", "eine halbe stunde"):
+        mins = 30
+    else:
+        m = _PREP.match(t)
+        if not m or (not m["n"].isdigit() and not m["u"]):
+            return None
+        n = {"eine": 1, "einer": 1, "anderthalb": 1.5, "eineinhalb": 1.5, "halbe": 0.5}.get(m["n"]) or int(m["n"])
+        hours = bool(m["u"]) and m["u"][0] in "sh"
+        mins = round(n * 60) if hours or (not m["u"] and n <= 3) else round(n)
+    if not 5 <= mins <= 240:
+        return None
+    set_prep(svc, mins)
+    return (f"👍 Gemerkt: {mins} Minuten zum Fertigmachen. Ab jetzt plane ich deinen Schulwecker jeden Abend um 20:00 "
+            "damit – 1. Stunde, Schulweg und Fertigmachen zurückgerechnet.")
 
 
 def set_prep(svc: Services, minutes: int) -> dict:
@@ -249,7 +290,6 @@ async def overview(svc: Services, days: int = 7) -> list[dict]:
 
 
 # --- Schnelle Wecker-Befehle ohne KI (funktionieren auch, wenn Google überlastet ist) ----------------------
-import re as _re
 
 _DAY = r"(?:heute|morgen|übermorgen|uebermorgen|(?:am\s+)?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag))"
 _SET = _re.compile(

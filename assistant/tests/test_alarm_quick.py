@@ -173,3 +173,40 @@ async def test_school_alarm_min_5_after_check_and_late_notice(monkeypatch):
     await alarm.late_check(svc, svc._now)
     assert len(svc.wa.sent) == n + 1 and "doch aus" in svc.wa.sent[-1]
     assert alarm.late_due(svc, svc._now) is None                # nur einmal
+
+
+async def test_prep_frage_einmal_im_chat(svc, monkeypatch):
+    from datetime import datetime
+
+    from app import alarm
+    monkeypatch.setattr(type(svc.untis), "configured", property(lambda s: True))
+    asked = []
+
+    async def btn(text, buttons):
+        asked.append((text, buttons))
+    monkeypatch.setattr(svc.wa, "send_buttons", btn)
+    night = datetime(2026, 12, 19, 22, 0, tzinfo=svc.settings.tz)
+    await alarm.prep_tick(svc, night)
+    assert not asked                                       # nachts nicht
+    day = night.replace(hour=10)
+    assert alarm.prep_answer(svc, "30 Minuten") is None    # noch nicht gefragt -> keine Sonderbehandlung
+    await alarm.prep_tick(svc, day)
+    await alarm.prep_tick(svc, day)
+    assert len(asked) == 1 and "Fertig" not in asked[0][1][0]   # nur einmal
+    assert alarm.prep_answer(svc, "Hallo wie geht's") is None
+    assert "40 Minuten" in alarm.prep_answer(svc, "40 min")
+    p = alarm.prefs(svc)
+    assert p["prep_min"] == 40 and p["prep_asked"]
+    assert alarm.prep_answer(svc, "20 Minuten") is None    # danach normal an die KI
+    await alarm.prep_tick(svc, day)
+    assert len(asked) == 1
+    assert not alarm.ask_prep(svc)
+
+
+def test_prep_parse_varianten(svc):
+    from app import alarm
+    for text, mins in (("1 Stunde", 60), ("eine halbe Stunde", 30), ("45", 45), ("ich brauche 25 Minuten", 25), ("anderthalb Stunden", 90)):
+        svc.store.set(alarm.PREP_Q, "x")
+        svc.store.set(alarm.PREF_KEY, {})
+        assert alarm.prep_answer(svc, text), text
+        assert alarm.prefs(svc)["prep_min"] == mins, text

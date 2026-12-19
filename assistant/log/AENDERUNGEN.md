@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.11** (`app/web/sw.js`). Tests: 354 grün (`python -m pytest -q`).
+- App-Version: **v2.12** (`app/web/sw.js`). Tests: 356 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – v2.12 v2.12: App öffnet nur auf Heute – Wecker-Frage im Chat
+- Kein automatisches Fenster „Dein Schulwecker“ mehr beim Öffnen
+- Assistent fragt einmal im Chat (tagsüber) mit Knöpfen 20/30/45 Minuten
+- Antwort wird sofort gespeichert und für jeden Schulwecker genutzt
 
 ### 18.12.2026 – v2.11 v2.11: Heute schlicht und übersichtlich
 - Große Zahlen-Kacheln, Schnellzugriff (To-do, Termin, Aufnehmen, A nach B)

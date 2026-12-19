@@ -448,6 +448,7 @@ async def minute_tick(svc: Services) -> None:
                           ("Bildschirmzeit", screentime.tick, "bildschirm"),
                           ("Fristen & Abos", planner.tick, "fristen"), ("A nach B", ab.tick, "unterwegs"),
                           ("Schulwecker-Kontrolle", alarm.late_check, "mitteilungen"),
+                          ("Schulwecker-Frage", alarm.prep_tick, "mitteilungen"),
                           ("Schulweg", lambda s_, n_: ab.watch_tick(s_, n_, morning=False), "unterwegs"),
                           ("Geschenke", geschenke.tick, "mitteilungen")):
         try:
@@ -490,6 +491,7 @@ async def minute_tick(svc: Services) -> None:
                 if "wecker" in enabled(gsvc):
                     with topic_for("mitteilungen"):
                         await alarm.late_check(gsvc, now)  # kurz vor dem Schulwecker: fällt die 1. Stunde aus?
+                        await alarm.prep_tick(gsvc, now)  # einmal im Chat fragen: wie lange zum Fertigmachen?
                 if "screen" in enabled(gsvc):
                     with topic_for("bildschirm"):
                         await screentime.tick(gsvc, now)
