@@ -76,3 +76,11 @@ def test_live_talk_premium_only(svc, settings):
     with pytest.raises(WebSocketDisconnect):
         with owner.websocket_connect("/app/api/talk/live?chat=1", headers={**_ck(owner), "origin": "https://evil.example"}) as ws:
             ws.receive_text()
+
+
+def test_loud_detects_voice():
+    import array
+    import base64
+    quiet = base64.b64encode(array.array("h", [10] * 320).tobytes()).decode()
+    loud = base64.b64encode(array.array("h", [3000, -3000] * 160).tobytes()).decode()
+    assert not talklive._loud(quiet) and talklive._loud(loud)

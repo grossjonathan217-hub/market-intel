@@ -36,6 +36,17 @@ TOOL = {"functionDeclarations": [{
                    "required": ["auftrag"]}}]}
 
 
+def _loud(b64: str, level: int = 700) -> bool:
+    """Ist in diesem Stück Mikrofon-Ton Stimme drin? (mittlere Lautstärke, sehr billig)"""
+    import array
+    import base64
+    try:
+        a = array.array("h", base64.b64decode(b64))
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(a) and sum(abs(x) for x in a[::4]) / len(a[::4]) > level
+
+
 def _day_key(svc) -> str:
     return f"talk_live_secs:{svc.now().date().isoformat()}"
 
@@ -117,6 +128,8 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
                     if queue.full():
                         queue.get_nowait()
                     queue.put_nowait(m["a"])
+                    if _loud(m["a"]):  # nur echte Stimme zählt für die Messung, nicht Stille
+                        t_last_in[0] = time.monotonic()
         except Exception:  # noqa: BLE001 – App weg
             pass
         closed.set()
@@ -129,6 +142,8 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
 
     you, ypa = [], []
     t_you = None  # wann zuletzt etwas vom Nutzer kam (für die Zeitmessung)
+    t_last_in = [None]  # Zeitpunkt des letzten Tons aus der App (Messung: Antwortzeit)
+    times: list[float] = []
 
     def flush():
         a, b = "".join(you).strip(), "".join(ypa).strip()
@@ -199,8 +214,10 @@ async def bridge(ws, svc, chat: int, key: str, connect=None) -> None:
                             await send_app({"interrupted": 1})
                         for p in (sc.get("modelTurn") or {}).get("parts") or []:
                             if (d := p.get("inlineData")) and d.get("data"):
-                                if first_audio and t_you:
-                                    log.info("Gespräch (live): erste Stimme %.1fs nach dem Sprechen", time.monotonic() - t_you)
+                                if first_audio and t_last_in[0]:
+                                    dt = time.monotonic() - t_last_in[0]
+                                    times.append(round(dt, 2))
+                                    log.info("Gespräch (live): Antwort-Stimme %.2fs nach dem letzten Ton", dt)
                                 first_audio = False
                                 await send_app({"audio": d["data"]})
                         if sc.get("turnComplete"):
