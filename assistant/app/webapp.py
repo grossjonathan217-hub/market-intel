@@ -2827,10 +2827,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc, me, L = lists_me(request)
         from . import premium
         can = premium.can_share_lists(root, svc)
+        if not svc.store.get("lists_given"):  # jedes Konto bekommt einmal eine Einkaufsliste geschenkt
+            svc.store.set("lists_given", 1)
+            if not any(x["kind"] == "einkauf" for x in L.my_lists(root, me)):
+                L.create(root, me, "Einkaufsliste", "einkauf")
+        rights = premium.list_rights(root, svc, L, me)
         todos = svc.store.open_todos() if hasattr(svc.store, "open_todos") else []
         today = svc.now().date().isoformat()
         over = sum(1 for t in todos if (t.get("due") or "9") < today)
-        return {"lists": L.overview(root, me), "can_create": can, "mode": can or L.has_any(root, me),
+        return {"lists": L.overview(root, me), "can_create": can, "mode": True, **rights,
                 "todos": {"open": len(todos), "overdue": over}, "favs": L.favs(svc), "kinds": L.KINDS}
 
     @app.post("/app/api/lists")
@@ -2840,17 +2845,22 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         try:
             if "create" in data:
                 from . import premium
-                if not premium.can_share_lists(root, svc):
-                    raise HTTPException(403, "Eigene Listen erstellen geht mit Premium oder Privat-Pro. Mitmachen kann jeder.")
                 c = data["create"] or {}
-                return {"ok": True, "list": L.create(root, me, c.get("name", ""), c.get("kind", "frei"),
-                                                                c.get("budget"), c.get("for_name"))}
+                kind = c.get("kind", "frei")
+                if not premium.can_share_lists(root, svc):
+                    if kind not in premium.list_rights(root, svc, L, me)["can_add"]:
+                        raise HTTPException(403, "Ohne Premium gibt es je eine Einkaufs- und eine Wunschliste. "
+                                                 "Weitere eigene Listen gehen mit Premium.")
+                    c = {"name": L.KINDS[kind][1]}  # Name fest – umbenennen geht mit Premium
+                return {"ok": True, "list": L.create(root, me, c.get("name", ""), kind, c.get("budget"), c.get("for_name"))}
             if "join" in data:
                 r = L.join(root, str(data["join"]), me)
                 if not r["schon"]:
                     L.notify(root, r["id"], me, "fertig", f"{L.actor(root, me)} macht jetzt bei der Liste mit.")
                 return {"ok": True, "list": r}
             lid = int(data.get("id") or 0)
+            if ("rename" in data or data.get("invite")) and not premium_lists(svc):
+                raise HTTPException(403, "Umbenennen und andere einladen geht mit Premium.")
             if "rename" in data:
                 L.rename(root, lid, me, data["rename"])
             elif "notify" in data:
@@ -2869,6 +2879,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         except (ValueError, LookupError, PermissionError) as e:
             lists_err(e)
 
+    def premium_lists(svc) -> bool:
+        from . import premium
+        return premium.can_share_lists(root, svc)
+
     @app.get("/app/api/lists/invite/{code}")
     async def lists_invite_info(code: str, request: Request):
         _svc, _me, L = lists_me(request)
@@ -2884,7 +2898,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             d = L.detail(root, lid, me)
         except LookupError as e:
             lists_err(e)
-        d["favs"] = L.favs(svc) if d["kind"] == "einkauf" else []
+        d["favs"] = L.favs(svc) if d["kind"] == "einkauf" else []  # Gerichte nur bei der Einkaufsliste
+        d["can_rename"] = d["can_invite"] = premium_lists(svc)
+        if d["kind"] == "wunsch":  # Ideen vom Assistenten, passend zu Interessen & Hobbys
+            from . import wunschideen as W
+            if W.due(svc) and svc.llm is not None:
+                asyncio.create_task(W.run(svc, [i["text"] for i in d["items"]]))
+            ws = W.state(svc)
+            d["ideen"], d["ideen_laeuft"] = ws["ideas"], W.running(ws, svc.now()) or W.due(svc)
         from . import finanzen as F
         if d["kind"] == "einkauf":
             d["est_summe"], d["angebote"] = F.liste_schaetzen(svc, d["items"])
@@ -2898,6 +2919,31 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                     tot += it.get("price") or (e or {}).get("cents") or 0
             d["est_summe"], d["est_laeuft"] = tot, F.wish_running(svc, lid)
         return d
+
+    @app.post("/app/api/lists/{lid}/ideas")
+    async def lists_ideas(lid: int, request: Request):
+        """Wunsch-Idee übernehmen ({take}), wegtippen ({drop}) oder neue holen ({more})."""
+        svc, me, L = lists_me(request)
+        from . import wunschideen as W
+        data = await request.json()
+        try:
+            d = L.detail(root, lid, me)
+        except LookupError as e:
+            lists_err(e)
+        if d["kind"] != "wunsch":
+            raise HTTPException(400, "Ideen gibt es nur bei Wunschlisten.")
+        if data.get("take"):
+            it = W.take(svc, str(data["take"]))
+            if not it:
+                raise HTTPException(404, "Diese Idee gibt es nicht mehr.")
+            L.add_items(root, lid, me, [it["t"]], None, (it["price"] / 100) if it.get("price") else None)
+        elif data.get("drop"):
+            W.dismiss(svc, str(data["drop"]))
+        elif data.get("more"):
+            s = W.state(svc)
+            if not W.running(s, svc.now()) and svc.llm is not None:
+                asyncio.create_task(W.run(svc, [i["text"] for i in d["items"]]))
+        return {"ok": True}
 
     @app.post("/app/api/lists/{lid}/ask")
     async def lists_ask(lid: int, request: Request):

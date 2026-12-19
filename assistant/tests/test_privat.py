@@ -13,16 +13,22 @@ def test_privat_free_light_only_pro_everything(svc, settings):
     assert g.post("/app/api/links/home", json={"name": "Licht aus", "schedule": 1, "time": "22:00"}).status_code == 403
     assert g.post("/app/api/links/home", json={"name": "Licht aus", "remove": 1}).status_code == 200
     lists = g.get("/app/api/lists").json()
-    assert lists["can_create"] is False
+    assert lists["can_create"] is False and lists["can_add"] == ["wunsch"]          # Einkaufsliste ist geschenkt
+    assert [x["kind"] for x in lists["lists"]] == ["einkauf"]
     assert g.post("/app/api/lists", json={"create": {"name": "Einkauf", "kind": "einkauf"}}).status_code == 403
+    assert g.post("/app/api/lists", json={"create": {"name": "Party", "kind": "frei"}}).status_code == 403
     # Pro: alles aus Apple Home, Zeitplan und geteilte Listen
     uid = next(u["id"] for u in owner.get("/app/api/admin").json()["users"] if u["email"] == "h@example.org")
     assert owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"}).status_code == 200
     assert g.get("/app/api/links").json()["home_level"] == "voll"
     assert g.post("/app/api/links/home", json={"name": "Heizung an"}).status_code == 200
     assert g.post("/app/api/links/home", json={"name": "Heizung an", "schedule": 1, "time": "06:30"}).status_code == 200
-    assert g.get("/app/api/lists").json()["can_create"] is True
-    assert g.post("/app/api/lists", json={"create": {"name": "Einkauf", "kind": "einkauf"}}).json()["ok"]
+    lists = g.get("/app/api/lists").json()                                          # Pro: weiter nur die Grundlisten
+    assert lists["can_create"] is False and lists["can_add"] == ["wunsch"]
+    w = g.post("/app/api/lists", json={"create": {"name": "Mein Name", "kind": "wunsch"}}).json()["list"]
+    assert w["name"] == "Wunschliste" and g.get("/app/api/lists").json()["can_add"] == []
+    assert g.post("/app/api/lists", json={"id": w["id"], "rename": "X"}).status_code == 403
+    assert g.post("/app/api/lists", json={"id": w["id"], "invite": True}).status_code == 403
 
 
 def test_other_modules_unchanged(svc, settings):

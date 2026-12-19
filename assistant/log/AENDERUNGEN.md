@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.14** (`app/web/sw.js`). Tests: 361 grün (`python -m pytest -q`).
+- App-Version: **v2.15** (`app/web/sw.js`). Tests: 363 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – v2.15 Listen für alle: Einkaufs- und Wunschliste, Ideen vom Assistenten
+- Kostenlos und Pro: eine Einkaufsliste geschenkt, eine Wunschliste dazu – nicht umbenennen, nicht einladen
+- Premium: beliebige eigene Listen, umbenennen und einladen
+- Wunschliste: Ideen passend zu Interessen und Hobbys (höchstens 1x pro Woche von selbst)
+- Gerichte nur bei der Einkaufsliste
 
 ### 19.12.2026 – v2.14 Gespräch: echte Stimme schneller, laut ohne Lautstärke-Taste, kein falsches „ausgelastet“
 - Erste Stimme kommt direkt mit der Antwort (eine Runde weniger)

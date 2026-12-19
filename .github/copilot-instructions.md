@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.14** (`assistant/app/web/sw.js`)
-- Tests: 361 grün
+- App-Version: **v2.15** (`assistant/app/web/sw.js`)
+- Tests: 363 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 19.12.2026 – v2.15 Listen für alle: Einkaufs- und Wunschliste, Ideen vom Assistenten
   - 19.12.2026 – v2.14 Gespräch: echte Stimme schneller, laut ohne Lautstärke-Taste, kein falsches „ausgelastet“
   - 19.12.2026 – v2.13 Gespräch: YPA antwortet mit Stimme, Gespräche im Verlauf
   - 19.12.2026 – v2.12 v2.12: App öffnet nur auf Heute – Wecker-Frage im Chat
   - 18.12.2026 – v2.11 v2.11: Heute schlicht und übersichtlich
-  - 18.12.2026 – v2.10 v2.10: Finanzen im minimalen Design (Blau)
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,7 +28,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.14"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.15"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).

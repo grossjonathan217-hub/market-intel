@@ -76,6 +76,10 @@ class FakeLLM:
             return '[{"emoji":"🎧","titel":"Kleiner Lautsprecher","warum":"Hört viel Musik","preis":22},' \
                    '{"emoji":"📚","titel":"Buch aus der Lieblingsreihe","warum":"Liest gern","preis":15},' \
                    '{"emoji":"🎨","titel":"Acrylstifte-Set","warum":"Hobby: Zeichnen","preis":18}]'
+        if "Interessen und Hobbys" in prompt:
+            return '[{"emoji":"🎸","titel":"Gitarrengurt","warum":"Du spielst Gitarre","preis":19},' \
+                   '{"emoji":"⚽","titel":"Trainingsball","warum":"Fußball im Verein","preis":25},' \
+                   '{"emoji":"🎧","titel":"Kabellose Kopfhörer","warum":"Hörst viel Musik","preis":49}]'
         if "Mitschrift" in prompt:
             return '{"titel": "Bio: Fotosynthese", "zusammenfassung": ["Pflanzen machen aus **Licht, Wasser und CO₂** Zucker und Sauerstoff.", "Das passiert in den **Chloroplasten**.", "Lichtreaktion und Dunkelreaktion – Test-Thema!"], "todos": ["Arbeitsblatt S. 34 bis Do", "Test am 9.1. lernen"]}'
         return "OK"
@@ -176,6 +180,7 @@ for key, mail in (("free", "frei@example.org"), ("pro", "pro@example.org")):
         xid = [u["id"] for u in owner.get("/app/api/admin").json()["users"] if u.get("email") == mail]
         if xid:
             owner.post("/app/api/admin/pro", json={"id": xid[0], "action": "month"})
+    svc.tenants.get(c.get("/app/api/me").json()["user_id"])[0].llm = FakeLLM()
     extra[key] = dict(c.cookies)
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies), **extra}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))

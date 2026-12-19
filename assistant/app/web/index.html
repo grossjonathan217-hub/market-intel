@@ -4385,14 +4385,21 @@ function listsHtml(d){
   const newBtn = (label, arg) => d.can_create ? `<button class="cell ic" onclick="newList(${arg})"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">${label}</span></button>`
                     : myUsage === "privat" ? `<button class="cell ic" onclick="proSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill">Pro</span></button>`
                     : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill">Premium</span></button>`;
-  h += newBtn("Neue Liste", "");
+  const add = d.can_add || [], prem = !!d.premium;
+  const addBtn = (kind, label) => `<button class="cell ic" onclick="addBasicList('${kind}')"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">${label}</span></button>`;
+  if (prem) h += newBtn("Neue Liste", "");
+  else { if (add.includes("einkauf")) h += addBtn("einkauf", "Einkaufsliste hinzufügen");
+    h += `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">Eigene Liste</span><span class="pill">Premium</span></button>`; }
   h += `<button class="cell ic" onclick="joinList()"><span class="badge b-teal">🔑</span><span class="grow" style="color:var(--accent)">Mit Code beitreten</span></button></div>
-    <div class="sec">Wünsche</div><div class="group">${wl.map(row).join("")}${newBtn("Neue Wunschliste", "'wunsch'")}</div>
-    <p class="foot">Antippen öffnet die ganze Liste. Die bunten Kreise zeigen, mit wem eine Liste geteilt ist. Mitmachen kann jeder YPA-Nutzer – auch kostenlos.</p>`;
+    <div class="sec">Wünsche</div><div class="group">${wl.map(row).join("")}${prem ? newBtn("Neue Wunschliste", "'wunsch'") : add.includes("wunsch") ? addBtn("wunsch", "Wunschliste hinzufügen") : ""}</div>
+    <p class="foot">Antippen öffnet die ganze Liste. Die bunten Kreise zeigen, mit wem eine Liste geteilt ist. Mitmachen kann jeder YPA-Nutzer – auch kostenlos.${prem ? "" : " Eigene Listen anlegen, umbenennen und andere einladen geht mit Premium."}</p>`;
   return h;
 }
 window.openMyTodos = () => { window._listsTodos = true; renderTodos(); };
 window.backToLists = () => { window._listsTodos = false; renderTodos(); };
+window.addBasicList = async (kind) => {
+  try { const r = await post("/app/api/lists", {create: {kind}}); toast("Liste hinzugefügt ✓"); renderTodos(); setTimeout(() => openList(r.list.id), 50); }
+  catch(e){ toast(e.message); } };
 window.newList = (start) => {
   if (start === "wunsch") return newWish();
   sheet("Neue Liste", `<div class="group">${Object.entries(LKIND).filter(([k]) => !WISH(k)).map(([k, v], i) => `<label class="cell ic"><span class="badge b-blue">${v[0]}</span><div class="grow">${v[1]}<div class="small muted">${v[2]}</div></div><input type="radio" name="kind" value="${k}" ${i===0?"checked":""} style="width:22px;height:22px"></label>`).join("")}</div>
@@ -4471,13 +4478,14 @@ function drawList(bg, d){
   bg.querySelector(".bar h1").textContent = d.name;
   const open = d.items.filter(i => !i.done), done = d.items.filter(i => i.done);
   const others = d.members.filter(m => !m.me);
-  let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span><button onclick="listPeople()">Teilen & Personen ›</button></div>`;
+  let h = `<div class="lmem">${lav(d.members, 6)}<span>${others.length ? `${d.members.length} Personen` : "Nur du"}</span>${d.can_invite || others.length ? `<button onclick="listPeople()">${d.can_invite ? "Teilen & Personen" : "Personen"} ›</button>` : ""}</div>`;
+  if (d.kind === "wunsch") h += wishIdeas(d);
   if (WISH(d.kind)){
     const tot = d.est_summe || 0, left = d.budget != null ? d.budget - tot - d.gekauft : null;
     h += `<div class="card wsum"><div class="small muted">${d.kind === "geschenk" ? `Geschenke${d.for_name ? " für " + esc(d.for_name) : ""} zusammen ca.` : "Wünsche zusammen ca."}</div><div class="wbig">${eur(tot + d.gekauft)}</div>
       ${d.budget != null ? `<div class="small ${left < 0 ? "tb-warn" : "muted"}">Budget ${eur(d.budget)} · ${left < 0 ? "zu viel: " + eur(-left) : "noch " + eur(left)}</div><div class="lbar"><i style="width:${Math.min(100, Math.round((tot + d.gekauft) / d.budget * 100))}%"></i></div>` : ""}
       ${d.est_laeuft ? `<div class="small muted" style="margin-top:8px">⏳ Der Assistent sucht gerade Preise … das dauert kurz. Du kannst die Seite verlassen, er arbeitet im Hintergrund weiter.</div>`
-        : `<button type="button" class="btn full" style="margin-top:10px" onclick="wishAsk()">Assistent fragen</button><div class="small muted" style="margin-top:6px">Er schätzt die Preise und sagt, wo es gerade günstig ist.</div>`}</div>`;
+        : d.can_invite ? `<button type="button" class="btn full" style="margin-top:10px" onclick="wishAsk()">Assistent fragen</button><div class="small muted" style="margin-top:6px">Er schätzt die Preise und sagt, wo es gerade günstig ist.</div>` : ""}</div>`;
   }
   if (d.kind === "einkauf"){
     h += `<div class="card wsum"><b>Geschätzt ca. ${eur(d.est_summe || 0)}</b><div class="small muted">Aus deinen gescannten Belegen – je mehr Belege, desto genauer. Artikel ohne Schätzung fehlen in der Summe.</div>
@@ -4491,9 +4499,20 @@ function drawList(bg, d){
   if (d.kind === "einkauf") h += `<p class="foot">Mehrere Sachen auf einmal: mit Komma trennen. Abhaken gilt für alle.</p>`;
   if (done.length) h += `<div class="sec">Erledigt · ${done.length}</div><div class="group">${done.slice(0, 30).map(it => listItemRow(d, it)).join("")}</div>
     <button type="button" class="linkbtn" style="display:block;margin:8px auto 0;color:var(--bad)" onclick="listClearDone()">Erledigte löschen</button>`;
-  h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="listSettings()"><span class="badge b-gray">✏️</span><div class="grow">Bearbeiten<div class="small muted">Umbenennen, Mitteilungen, ${d.owner ? "Löschen" : "Verlassen"}</div></div><span class="chev">›</span></button></div>`;
+  h += `<div class="group" style="margin-top:22px"><button class="cell ic" onclick="listSettings()"><span class="badge b-gray">✏️</span><div class="grow">Bearbeiten<div class="small muted">${d.can_rename ? "Umbenennen, " : ""}Mitteilungen, ${d.owner ? "Löschen" : "Verlassen"}</div></div><span class="chev">›</span></button></div>`;
   bg.querySelector("[data-body]").innerHTML = h;
 }
+/* Ideen vom Assistenten (Interessen & Hobbys) – antippen = auf die Liste, × = weg */
+function wishIdeas(d){
+  const I = d.ideen || [];
+  if (!I.length && !d.ideen_laeuft) return `<div class="sec">Ideen für dich</div><div class="group"><button class="cell ic" onclick="wishIdea('more')"><span class="badge b-pink">✨</span><span class="grow" style="color:var(--accent)">Ideen vom Assistenten holen</span></button></div>`;
+  return `<div class="sec">Ideen für dich</div><div class="group">${I.map(i => `<div class="cell ic"><span class="badge b-pink">${esc(i.e)}</span><div class="grow">${esc(i.t)}<div class="small muted">${esc(i.why)}${i.price ? " · ca. " + eurS(i.price) : ""}</div></div>
+    <button type="button" class="chip" style="margin:0 6px 0 0" onclick="wishIdea('take','${esc(i.id)}')" aria-label="Auf die Liste">＋</button><button type="button" class="linkbtn" style="color:var(--muted);font-size:18px" onclick="wishIdea('drop','${esc(i.id)}')" aria-label="Ausblenden">×</button></div>`).join("")}
+    ${d.ideen_laeuft ? `<div class="cell small muted">⏳ Der Assistent sucht Ideen, die zu deinen Hobbys passen …</div>` : ""}</div>
+    <p class="foot">Passend zu dem, was YPA über deine Interessen und Hobbys weiß (Einrichtung → Über dich).</p>`;
+}
+window.wishIdea = async (act, id) => { const bg = openListPage; if (!bg) return;
+  try { await post(`/app/api/lists/${bg.dataset.list}/ideas`, {[act]: id || true}); if (act === "take") toast("Auf die Liste ✓"); if (act === "more") toast("Der Assistent sucht Ideen …"); reloadList(bg); } catch(e){ toast(e.message); } };
 const curList = () => openListPage && openListPage._d;
 window.listAdd = async (e) => { e.preventDefault(); const bg = openListPage, inp = e.target.t, v = inp.value.trim(); if (!v || !bg) return;
   const parts = v.split(/\s*[,;\n]\s*/).filter(Boolean);
@@ -4538,7 +4557,7 @@ function actionBlock(title, items){
 /* Teilen & Personen (eigenes Fenster): wer ist dabei, seit wann; wischen = entfernen; Code kopieren/teilen */
 window.listPeople = async () => { const d0 = curList(); if (!d0) return;
   const p = listPage("Teilen & Personen"); window._peoplePg = p;
-  let inv = null; try { inv = (await post("/app/api/lists", {id: d0.id, invite: true})).invite; } catch(_){}
+  let inv = null; if (d0.can_invite) try { inv = (await post("/app/api/lists", {id: d0.id, invite: true})).invite; } catch(_){}
   const draw = () => { const d = curList() || d0;
     const row = (m) => { const inner = `<div class="cell ic">${lav([m],1)}<div class="grow">${esc(m.me ? "Du" : m.name)}<div class="small muted">${m.owner ? "hat die Liste erstellt" : "dabei"}${m.seit ? " seit " + esc(dateDE(m.seit)) : ""}</div></div></div>`;
       return d.owner && !m.me ? swipe(inner, `listKickSw(${JSON.stringify(m.id).replace(/"/g, "&quot;")}, ${JSON.stringify(m.name).replace(/"/g, "&quot;")}, this)`) : inner; };
@@ -4548,7 +4567,7 @@ window.listPeople = async () => { const d0 = curList(); if (!d0) return;
       ${inv ? `<div class="sec">Einladen</div><div class="card lcode"><div class="small muted">Einladungs-Code · gilt bis ${esc(dateDE(inv.expires))}</div>
       <div class="pcode"><b style="user-select:all;-webkit-user-select:all">${esc(inv.code)}</b><button type="button" class="pcopy" onclick="peopleCopy()" aria-label="Code kopieren"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg></button></div>
       <button type="button" class="pshare" onclick="peopleShare()"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>Teilen</button></div>
-      <p class="foot">Jeder YPA-Nutzer kann mitmachen – auch mit kostenlosem Konto.</p>` : `<p class="foot">Einladen geht gerade nicht.</p>`}`; };
+      <p class="foot">Jeder YPA-Nutzer kann mitmachen – auch mit kostenlosem Konto.</p>` : `<p class="foot">${d.can_invite ? "Einladen geht gerade nicht." : "Andere einladen geht mit Premium."}</p>`}`; };
   p._draw = draw; p._inv = inv; draw();
 };
 window.peopleCopy = async () => { const inv = window._peoplePg && window._peoplePg._inv; if (!inv) return;
@@ -4572,7 +4591,7 @@ window.listKickSw = async (folder, name, btn) => { const d = curList();
 /* Einstellungen einer Liste */
 window.listSettings = () => { const d = curList(); if (!d) return;
   actionBlock(`${d.emoji || ""} ${d.name}`.trim(), [
-    {label: "Umbenennen", run: listRename},
+    ...(d.can_rename ? [{label: "Umbenennen", run: listRename}] : []),
     {label: "Mitteilungen", run: () => actionBlock("Mitteilungen bekommen …", [
       {label: "Bei jeder Änderung", on: d.notify === "alle", run: () => listNotify("alle")},
       {label: "Nur Wichtiges", on: d.notify !== "alle", run: () => listNotify("wichtig")}])},

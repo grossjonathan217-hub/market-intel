@@ -32,11 +32,19 @@ def has(root, svc) -> bool:
 
 
 def can_share_lists(root, svc) -> bool:
-    """Eigene (teilbare) Listen erstellen: Premium, Admin und Privatperson mit Pro."""
-    if has(root, svc):
-        return True
-    from .tenants import tier, usage
-    return root is not None and usage(svc) == "privat" and tier(root, svc) == "pro"
+    """Beliebige eigene Listen anlegen, umbenennen und andere einladen: nur Premium (und Admin).
+    Kostenlos und Pro bekommen je eine Einkaufs- und eine Wunschliste; mitmachen per Code kann jeder."""
+    return has(root, svc)
+
+
+BASIC_KINDS = ("einkauf", "wunsch")  # das darf jedes Konto anlegen – je einmal
+
+
+def list_rights(root, svc, L, me: str) -> dict:
+    full = can_share_lists(root, svc)
+    own = {x["kind"] for x in L.my_lists(root, me) if x["owner"] == me}
+    add = list(L.KINDS) if full else [k for k in BASIC_KINDS if k not in own]
+    return {"premium": full, "can_add": add, "can_rename": full, "can_invite": full}
 
 
 # --- YPA meldet sich von selbst ------------------------------------------------------------------------------
