@@ -794,12 +794,17 @@ class Gemini:
         from . import openai_ai
         if k := openai_ai.key():
             return await openai_ai.speak(self.client, k, text, voice)
-        data = await self._post({
-            "contents": [{"role": "user", "parts": [{"text": "Sprich natürlich, freundlich und locker auf Deutsch:\n"
-                                                             + text}]}],
-            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
-                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
-        }, attr="tts_model")
+        # Ein einziger Versuch ohne Wartepausen: klappt es nicht, spricht sofort die Gerätestimme in der App.
+        # Fehler der Stimme gelten NICHT als Server-Überlastung (eigenes, kleines Google-Kontingent).
+        r = await self.client.post(API.format(model=self.tts_model), headers={"x-goog-api-key": self.api_key}, timeout=25,
+                                   json={"contents": [{"role": "user", "parts": [{
+                                       "text": "Sprich natürlich, freundlich und locker auf Deutsch:\n" + text}]}],
+                                       "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
+                                           "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}})
+        if r.status_code >= 400:
+            raise RuntimeError(f"Stimme: Google antwortet {r.status_code}")
+        self._track(self.tts_model, r)
+        data = r.json()
         for p in (data.get("candidates") or [{}])[0].get("content", {}).get("parts", []):
             inline = p.get("inlineData") or p.get("inline_data")
             if inline and inline.get("data"):

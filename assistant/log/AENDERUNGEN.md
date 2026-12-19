@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.13** (`app/web/sw.js`). Tests: 358 grün (`python -m pytest -q`).
+- App-Version: **v2.14** (`app/web/sw.js`). Tests: 361 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 19.12.2026 – v2.14 Gespräch: echte Stimme schneller, laut ohne Lautstärke-Taste, kein falsches „ausgelastet“
+- Erste Stimme kommt direkt mit der Antwort (eine Runde weniger)
+- Google-Stimme: ein Versuch ohne Wartepausen (vorher bis 17 s), Fehler gelten nicht mehr als Server-Überlastung
+- Mikrofon wird beim Sprechen freigegeben -> iPhone spielt laut über den Lautsprecher
+- Zeitmessung im Server-Log (Antwort/Stimme)
 
 ### 19.12.2026 – v2.13 Gespräch: YPA antwortet mit Stimme, Gespräche im Verlauf
 - Stimme: erster Satz sofort, Rest wird nebenbei geholt; bei Fehler/Stille spricht die Gerätestimme

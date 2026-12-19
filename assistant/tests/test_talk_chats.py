@@ -46,3 +46,54 @@ def test_talk_api_and_speak_counts_once(svc, settings, monkeypatch):
     assert owner.post("/app/api/speak", json={"text": "Der Rest kommt hier.", "part": 2}).status_code == 200
     assert owner.post("/app/api/speak", json={"text": "kaputt", "part": 1}).status_code == 502
     assert svc.store.get(key) == 1                                      # Stück 2 und Fehler zählen nicht
+
+
+def test_talk_parts():
+    from app.webapp import talk_parts
+    assert talk_parts("Kurz und gut.") == ["Kurz und gut."]
+    long = "Morgen wird es sonnig und warm. " + "Am Nachmittag ziehen ein paar Wolken auf, abends bleibt es trocken und mild."
+    p = talk_parts(long)
+    assert p[0] == "Morgen wird es sonnig und warm." and p[1].startswith("Am Nachmittag")
+
+
+def test_gemini_tts_fails_fast_without_busy(svc):
+    import asyncio
+
+    import httpx
+
+    from app import load
+    from app.llm import Gemini
+    from app.tools import ToolRunner
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(503, json={"error": {"message": "overloaded"}})
+    load._ai_busy_at = 0.0
+    g = Gemini("k", "m", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    try:
+        asyncio.run(g.speak("Hallo", "Kore"))
+        raise AssertionError("sollte fehlschlagen")
+    except RuntimeError:
+        pass
+    assert len(calls) == 1 and not load.busy()      # kein Warten, kein „Server ausgelastet“
+
+
+def test_talk_reply_brings_audio(svc, settings, monkeypatch):
+    from tests.test_tenants import _owner
+    owner, _ = _owner(svc, settings)
+    tid = owner.post("/app/api/chats/talk").json()["id"]
+
+    async def speak(text, voice="Kore"):
+        return b"\x00\x01" * 50
+    svc.llm.speak = speak
+
+    async def app_message(*a, **k):
+        svc.store.add_message("model", "Klar, mache ich.")
+        return {"reply": "Klar, mache ich.", "buttons": []}
+    from app import main
+    monkeypatch.setattr(main.Assistant, "app_message", app_message)
+    r = owner.post("/app/api/chat", data={"text": "Mach das", "chat": str(tid)}).json()
+    assert r["parts"] == ["Klar, mache ich."] and r.get("audio") and svc.store.unread().get(tid) is None
+    r = owner.post("/app/api/chat", data={"text": "Mach das"}).json()     # normaler Chat: keine Stimme
+    assert "audio" not in r

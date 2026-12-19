@@ -3880,9 +3880,30 @@ function tkStopVoice(){
   if (TK.src){ const s = TK.src; TK.src = null; s.onended = null; try { s.stop(); } catch(_){} }
   if (TK.utter){ TK.utter = null; try { speechSynthesis.cancel(); } catch(_){} }
 }
-function tkListen(){
+const TK_MIC = {audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}};
+function tkSession(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch(_){} }
+function tkMicOff(){
+  if (!TK || !TK.stream) return; tkStopRec(true);
+  try { TK.micSrc && TK.micSrc.disconnect(); } catch(_){}
+  TK.stream.getTracks().forEach(t => t.stop()); TK.stream = null; TK.micSrc = null;
+  tkSession("playback");
+}
+async function tkMicOn(){
+  if (!TK) return false;
+  if (TK.stream && TK.stream.getAudioTracks().some(t => t.readyState === "live")) return true;
+  const my = TK; tkSession("play-and-record");
+  let st; try { st = await navigator.mediaDevices.getUserMedia(TK_MIC); } catch(_){ return false; }
+  if (TK !== my){ st.getTracks().forEach(t => t.stop()); return false; }
+  TK.stream = st; try { TK.micSrc = TK.ac.createMediaStreamSource(st); TK.micSrc.connect(TK.micAn); } catch(_){}
+  try { if (TK.ac.state !== "running") await TK.ac.resume(); } catch(_){}
+  return true;
+}
+async function tkListen(){
   if (!TK) return; tkStopVoice(); tkStopRec(true);
   if (TK.muted){ tkSet("muted", "Mikrofon aus"); TK.el.querySelector(".t-heard").textContent = "Tippe auf „Stumm an“, um weiterzureden."; return; }
+  const my = TK;
+  if (!(await tkMicOn())){ if (TK === my){ tkSet("idle", "Tippe zum Weiterreden"); } return; }
+  if (TK !== my || TK.state === "listen" || TK.rec) return;
   const type = MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
   let rec; try { rec = new MediaRecorder(TK.stream, type ? {mimeType: type} : undefined); } catch(e){ tkSet("idle", "Mikrofon geht nicht"); return; }
   const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -3913,7 +3934,7 @@ async function tkSend(blob){
   const text = tkClean(r.reply);
   TK.el.querySelector(".t-say").textContent = text || "👍";
   if (!text){ tkListen(); return; }
-  tkSpeak(text);
+  tkSpeak(text, r);
 }
 /* Vorlesen im Gespräch: erster Satz sofort, der Rest wird währenddessen geholt. Klappt die Server-Stimme nicht
    (Fehler, zu langsam, Ton bleibt stumm), spricht die Stimme des Geräts – YPA antwortet also immer hörbar. */
@@ -3947,10 +3968,15 @@ function tkDevice(say, text){
   TK.utter = u; tkSet("speak", "YPA spricht"); speechSynthesis.speak(u);
   setTimeout(() => { if (!started && TK && TK.utter === u && !speechSynthesis.speaking){ TK.utter = null; tkListen(); } }, 2500);
 }
-async function tkSpeak(text){
+function tkB64(b64){ const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Promise((ok, no) => { const p = TK.ac.decodeAudioData(u.buffer, ok, no); if (p && p.then) p.then(ok, no); }); }
+async function tkSpeak(text, r){
   if (!TK) return; tkStopVoice(); const say = TK.say = {};
+  tkMicOff();  // Mikrofon frei -> iPhone spielt laut über den Lautsprecher (sonst leise wie im Telefonat)
+  const parts = (r && r.parts && r.parts.length) ? r.parts : tkParts(text);
+  if (r && r.tts_failed){ tkDevice(say, parts.join(" ")); return; }
   tkSet("think", "YPA denkt nach …");
-  const parts = tkParts(text), bufs = parts.map((p, i) => tkTts(p, i + 1));
+  const bufs = parts.map((p, i) => i === 0 && r && r.audio ? tkB64(r.audio) : tkTts(p, i + 1));
   bufs.forEach(b => b.catch(() => {}));
   for (let i = 0; i < parts.length; i++){
     let buf; try { buf = await bufs[i]; } catch(_){ tkDevice(say, parts.slice(i).join(" ")); return; }
@@ -4001,7 +4027,7 @@ function talkEnd(toChat){
   try { if (k.rec && k.rec.state !== "inactive"){ k.rec.onstop = null; k.rec.stop(); } } catch(_){}
   if (k.src){ k.src.onended = null; try { k.src.stop(); } catch(_){} }
   try { speechSynthesis.cancel(); } catch(_){}
-  k.stream.getTracks().forEach(t => t.stop());
+  if (k.stream) k.stream.getTracks().forEach(t => t.stop()); tkSession("auto");
   try { k.ac.close(); } catch(_){}
   k.el.remove(); document.removeEventListener("visibilitychange", k.vis);
   if (toChat){ lastId = 0; $("#msgs").innerHTML = ""; show("chat"); }
@@ -4017,11 +4043,12 @@ window.talkStart = async () => {
   let ac; try { ac = new AC();
     const sb = ac.createBuffer(1, 1, 22050), s0 = ac.createBufferSource(); s0.buffer = sb; s0.connect(ac.destination); s0.start(0);
     const r0 = ac.resume(); if (r0 && r0.catch) r0.catch(() => {}); } catch(_){ toast("Ton geht auf diesem Gerät nicht."); return; }
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
+  tkSession("play-and-record");
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia(TK_MIC); }
   catch(e){ try { ac.close(); } catch(_){} toast("Bitte erlaube YPA das Mikrofon (Einstellungen → Safari → Mikrofon)."); return; }
   try { if (ac.state !== "running") await ac.resume(); } catch(_){}  // iPhone hält den Ton nach der Mikrofon-Freigabe manchmal an
   let chat = 0; try { chat = (await post("/app/api/chats/talk")).id; lastId = 0; $("#msgs").innerHTML = ""; } catch(_){}
-  const micAn = ac.createAnalyser(); micAn.fftSize = 1024; ac.createMediaStreamSource(stream).connect(micAn);
+  const micAn = ac.createAnalyser(); micAn.fftSize = 1024; const micSrc = ac.createMediaStreamSource(stream); micSrc.connect(micAn);
   const outAn = ac.createAnalyser(); outAn.fftSize = 1024; outAn.connect(ac.destination);
   const el = document.createElement("div"); el.className = "talkpage";
   el.innerHTML = `<div class="t-top"><button type="button" class="bk" data-a="back" aria-label="Zurück">${BACK_SVG}</button><span class="t-time">00:00</span></div>
@@ -4031,7 +4058,7 @@ window.talkStart = async () => {
     <div class="t-ctl"><button type="button" data-a="mute"></button><button type="button" class="end" data-a="end"><i>${TI.x}</i><span>Beenden</span></button><button type="button" data-a="third"></button></div>`;
   document.body.appendChild(el);
   TK = {ac, stream, micAn, outAn, el, orb: el.querySelector(".t-orb"), mbuf: new Float32Array(1024), obuf: new Float32Array(1024),
-        state: "idle", stateAt: 0, muted: false, turns: 0, sm: 0, t0: Date.now(), sec: -1, rec: null, src: null, utter: null, say: null, chat};
+        state: "idle", stateAt: 0, muted: false, turns: 0, sm: 0, t0: Date.now(), sec: -1, rec: null, src: null, utter: null, say: null, chat, micSrc};
   TK.vis = () => { if (document.hidden) talkEnd(false); }; document.addEventListener("visibilitychange", TK.vis);
   el.onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b || !TK) return; const a = b.dataset.a;
     if (a === "back" || a === "end") talkEnd(false);

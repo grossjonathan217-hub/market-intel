@@ -7,6 +7,7 @@ Phase 1 hat genau einen Nutzer (dich, über deinen Telegram-Chat).
 from __future__ import annotations
 
 import asyncio
+import base64
 import dataclasses
 import hashlib
 import html as _html
@@ -15,6 +16,7 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import date, datetime, timedelta
 
 import httpx
@@ -923,6 +925,44 @@ AGE_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api/
 CANCEL_REQ_KEY = "cancel_requests"   # Kündigungen über die öffentliche Seite (Nachweis)
 WITHDRAW_REQ_KEY = "withdraw_requests"   # Widerrufe über /widerrufen (Nachweis)
 TTS_CACHE_MAX = 10  # zuletzt vorgelesene Nachrichten je Konto (im Arbeitsspeicher)
+
+
+class SpeakLimit(Exception):
+    pass
+
+
+async def tts_wav(svc, text: str, v: str | None = None, count: bool = True) -> bytes:
+    """Text -> WAV (eigene Stimme), mit Zwischenspeicher. count: zählt (nach Erfolg) aufs Tageslimit."""
+    from . import premium, voice
+    v = v or voice.settings(svc).get("voice") or svc.settings.gemini_tts_voice
+    cache = getattr(svc, "_tts_cache", None)
+    if cache is None:
+        cache = svc._tts_cache = {}
+    ck = hashlib.sha256(f"{v}|{text}".encode()).hexdigest()
+    if ck in cache:
+        cache[ck] = cache.pop(ck)
+        return cache[ck]
+    if count and not premium.speak_allowed(svc):
+        raise SpeakLimit()
+    if svc.llm is None:
+        raise RuntimeError("keine KI")
+    pcm = await svc.llm.speak(text, v)
+    if count:
+        premium.speak_used(svc)
+    wav = voice.pcm_to_wav(pcm)
+    cache[ck] = wav
+    while len(cache) > TTS_CACHE_MAX:
+        cache.pop(next(iter(cache)))
+    return wav
+
+
+def talk_parts(text: str) -> list[str]:
+    """Gesprächsmodus: erster Satz extra (kommt schneller), Rest danach – kurze Antworten bleiben am Stück."""
+    t = re.sub(r"\s+", " ", text).strip()
+    m = re.match(r"^.{20,200}?[.!?…](?=\s|$)", t)
+    if not m or len(t) - m.end() < 60:
+        return [t] if t else []
+    return [m.group(0), t[m.end():].strip()]
 INACTIVE_WARN_KEY = "inactive_warned"
 
 
@@ -2990,33 +3030,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         text = voice.speakable(str(data.get("text") or ""))[:voice.MAX_SPOKEN]
         if not text:
             raise HTTPException(400, "Nichts zum Vorlesen.")
-        v = data.get("voice") if data.get("voice") in premium.VOICES else (
-            voice.settings(svc).get("voice") or svc.settings.gemini_tts_voice)
-        # Dieselbe Nachricht nochmal anhören: aus dem Zwischenspeicher, ohne neue KI-Kosten und ohne aufs Limit zu zählen
-        cache = getattr(svc, "_tts_cache", None)
-        if cache is None:
-            cache = svc._tts_cache = {}
-        ck = hashlib.sha256(f"{v}|{text}".encode()).hexdigest()
-        if ck in cache:
-            cache[ck] = cache.pop(ck)
-            return Response(cache[ck], media_type="audio/wav")
+        v = data.get("voice") if data.get("voice") in premium.VOICES else None
         # Gesprächsmodus liest in Stücken vor (erster Satz sofort) – gezählt wird nur das erste Stück
         first = str(data.get("part") or "1") == "1"
-        if first and not premium.speak_allowed(svc):
-            raise HTTPException(429, "Für heute ist genug vorgelesen – morgen geht es weiter.")
-        if svc.llm is None:
-            raise HTTPException(503, "Vorlesen ist gerade nicht möglich.")
         try:
-            pcm = await svc.llm.speak(text, v)
+            wav = await tts_wav(svc, text, v, count=first)
+        except SpeakLimit:
+            raise HTTPException(429, "Für heute ist genug vorgelesen – morgen geht es weiter.")
         except Exception as e:
-            log.exception("Vorlesen fehlgeschlagen")
+            log.warning("Vorlesen fehlgeschlagen: %s", str(e)[:120])
             raise HTTPException(502, "Vorlesen hat gerade nicht geklappt – versuch es gleich nochmal.") from e
-        if first:
-            premium.speak_used(svc)
-        wav = voice.pcm_to_wav(pcm)
-        cache[ck] = wav
-        while len(cache) > TTS_CACHE_MAX:
-            cache.pop(next(iter(cache)))
         return Response(wav, media_type="audio/wav")
 
     @app.get("/app/api/docs")
@@ -3369,13 +3392,31 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not (fixed.isdigit() and int(fixed) in svc.store.talk_chats()):
             return await chat_inner(request)
         tok = CHAT.set(int(fixed))  # Gespräch: Antwort bleibt in diesem Chat (auch in der Warteschlange)
+        t0 = time.monotonic()
         try:
             res = await chat_inner(request)
             if isinstance(res, dict) and not res.get("queued"):
                 svc.store.mark_read(int(fixed))  # Antwort wurde im Gespräch gehört -> kein roter Punkt
+                await talk_audio(svc, res, t0)
             return res
         finally:
             CHAT.reset(tok)
+
+    async def talk_audio(svc, res: dict, t0: float) -> None:
+        """Gespräch: erste Stimme gleich mitschicken (spart eine Runde Handy ↔ Server)."""
+        from . import premium, voice
+        t1 = time.monotonic()
+        text = re.sub(r"\[\[[^\]]*\]\]", "", res.get("reply") or "")
+        parts = talk_parts(voice.speakable(text)[:voice.MAX_SPOKEN])
+        res["parts"] = parts
+        if not parts or not premium.has(root, svc):
+            return
+        try:
+            res["audio"] = base64.b64encode(await tts_wav(svc, parts[0])).decode()
+        except Exception as e:  # noqa: BLE001 – dann spricht die Gerätestimme
+            res["tts_failed"] = True
+            log.warning("Gespräch: Stimme fehlgeschlagen (%s)", str(e)[:120])
+        log.info("Gespräch: Antwort %.1fs, Stimme %.1fs", t1 - t0, time.monotonic() - t1)
 
     async def chat_inner(request: Request):
         uid, svc, assistant = ctx(request)
