@@ -4970,13 +4970,15 @@ function renderGuestSetup(s){
 window.homeSetup = () => { document.querySelectorAll(".sheet-bg").forEach(b => b.remove()); show("setup");
   setTimeout(() => { const g = document.querySelector('details.pyr[data-k="h"]'); if (g && !g.open){ g.open = true; pyrToggle(g); }
     setTimeout(() => openFeat("home"), 500); }, 700); };
+window.homeRm = async (i) => { const a = (window._homeA || [])[i]; if (!a || !confirm(`„${a.name}“ entfernen?`)) return;
+  try { await post("/app/api/links/home", {name: a.name, remove: true}); toast("Entfernt ✓"); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); homePage(); } catch(e){ toast(e.message); } };
 window.homePage = async () => {
   const bg = listPage("Licht"), body = bg.querySelector("[data-body]"), msg = bg.querySelector("[data-msg]");
   body.innerHTML = `<div class="small muted" style="padding:20px;text-align:center">Lädt …</div>`;
   let d; try { d = await api("/app/api/links"); } catch(e){ body.innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
   if (!d.home_allowed){ body.innerHTML = `<div class="tip" style="margin-top:14px">Licht und Geräte aus der Home-App gibt es mit Premium.</div><button class="btn full" onclick="premiumSheet()">Premium ansehen</button>`; return; }
-  const A = d.actions || [], run = a => `shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}`;
-  body.innerHTML = (A.length ? `<div class="sec">Szenen</div><div class="group">${A.map(a => `<a class="cell ic" href="${run(a)}" style="color:inherit;text-decoration:none"><span class="badge b-yellow">💡</span><div class="grow">${esc(a.name)}<div class="small muted">${a.plan ? `⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days] || "")} ${esc(a.plan.at)}` : "Tippen zum Schalten"}</div></div><span class="btn small" aria-hidden="true">▶</span></a>`).join("")}</div>`
+  const A = window._homeA = d.actions || [], run = a => `shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}`;
+  body.innerHTML = (A.length ? `<div class="sec">Szenen</div><div class="group">${A.map((a, i) => `<div class="cell ic"><a href="${run(a)}" style="color:inherit;text-decoration:none;display:flex;align-items:center;gap:12px;flex:1;min-width:0"><span class="badge b-yellow">💡</span><div class="grow">${esc(a.name)}<div class="small muted">${a.plan ? `⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days] || "")} ${esc(a.plan.at)}` : "Tippen zum Schalten"}</div></div><span class="btn small" aria-hidden="true">▶</span></a><button class="btn sec small" style="min-height:40px;min-width:40px;color:#ff3b30;font-size:16px" onclick="homeRm(${i})" title="Entfernen" aria-label="${esc(a.name)} entfernen">✕</button></div>`).join("")}</div>`
       : `<div class="tip" style="margin-top:14px">Noch keine Szene. Leg in der Home-App eine Szene an (z. B. „Lernmodus“) und verknüpfe sie hier – dauert 2–5 Minuten.</div>`)
     + `<div class="group" style="margin-top:12px"><button class="cell ic" onclick="homeSetup()"><span class="badge b-green">＋</span><div class="grow">${A.length ? "Szenen bearbeiten" : "Szene hinzufügen"}<div class="small muted">Einrichtung › Apple Home${d.home_level === "licht" ? " · kostenlos nur Licht" : " · auch mit Zeitplan"}</div></div><span class="chev">›</span></button></div>`;
   msg.textContent = "Geht auch im Chat: „Licht aus“, „Starte Lernmodus“.";

@@ -6,11 +6,14 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.25** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
+- App-Version: **v2.26** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.26 Licht: Szenen direkt entfernen
+- Seite „Licht“: rotes ✕ neben jeder Szene, mit Rückfrage
 
 ### 21.12.2026 – v2.25 Nicht stören: Zeiten erklärt + Banner im Testkonto
 - Automationen-Liste zeigt bei jeder Uhrzeit wofür (Schlafen gehen, Aufstehen, Schule beginnt/aus)
