@@ -457,6 +457,7 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .fk-hero.off{background:linear-gradient(135deg,#5b6478,#2a3142)}.fk-moon{font-size:34px;line-height:1}.fk-hero b{font-size:19px;display:block}.fk-hero .small{opacity:.85}
 .fk-time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}.fk-step{display:flex;gap:10px;align-items:flex-start}.fk-n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .fk-btns{display:flex;gap:8px;margin-top:10px}.fk-btns .btn{flex:1;padding:11px 6px;font-size:15px}
+.pmore{margin:18px 0 0;border-radius:var(--r,14px);overflow:hidden;background:var(--card)}.pmore>summary{list-style:none;cursor:pointer}.pmore>summary::-webkit-details-marker{display:none}.pmore .pm-chev{transition:transform .2s}.pmore[open] .pm-chev{transform:rotate(90deg)}.pm-in .cell{border-top:1px solid var(--line)}
 .bf-txt{font-size:15px;line-height:1.45}.bf-zu{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);cursor:pointer}
 .fk-chg{background:rgba(245,158,11,.14)!important}.fk-new{background:rgba(245,158,11,.08)!important}
 .fk-chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}.fk-chk.on{background:#34c759;border-color:#34c759}
@@ -3538,6 +3539,7 @@ async function renderTodayInner(d, td){
   }
   h += `</div>`;
   h += (typeof tail === "string" ? tail : "") + onbLater;
+  h += premMore(PR);
   h += `<div class="tb-foot"><button type="button" class="tb-adj" onclick="tbEditOn()">Anpassen</button></div>`;
   el.innerHTML = h;
   tbApply();
@@ -5803,6 +5805,22 @@ window.adminDonAdd = () => { document.querySelectorAll(".sheet-bg").forEach(el =
 /* --- Premium auf „Heute“: Zeit gespart, Plan für heute, Morgen, Abos & Fristen, Rückwärts-Pläne --- */
 const tageTxt = (n) => n == null ? "" : n < 0 ? "vorbei" : n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
 const dShort = (iso) => iso ? dateDE(iso, {weekday:"short", day:"numeric", month:"numeric"}) : "";
+/* Balken „Läuft für dich“ ganz unten auf Heute: alles, was YPA im Hintergrund für dich macht */
+function premMore(PR){
+  if (!PR || !PR.mehr) return "";
+  const M = PR.mehr, F = PR.fristen || {}, G = PR.gespart, pr = M.melden || {};
+  const L = (F.liste || []).filter(x => x.tage != null && x.tage >= 0).sort((a, b) => a.tage - b.tage), nx = L[0];
+  const nR = M.routinen, nW = M.beobachten;
+  const rows = [
+    ["📌", "red", "Abos & Fristen", nx ? `${esc(nx.name)} · ${tageTxt(nx.tage)}` : (F.liste || []).length ? `${F.liste.length} eingetragen` : "Noch nichts eingetragen", "watchSheet()", nx && nx.tage <= 3],
+    nR != null || nW != null ? ["⏳", "teal", "Routinen & Beobachtungen", `${nR || 0} ${nR === 1 ? "Routine" : "Routinen"} · ${nW || 0} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "routinesSheet()"] : null,
+    ["🔔", "orange", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "proactiveSheet()"],
+    G ? ["⏱️", "green", "Zeit gespart", G.minuten ? `ca. ${esc(G.text)} diesen Monat` : "Zählt ab jetzt mit", "savedSheet()"] : null].filter(Boolean);
+  const sum = [nx ? `${esc(nx.name)} ${tageTxt(nx.tage)}` : "", nR ? `${nR} ${nR === 1 ? "Routine" : "Routinen"}` : "", G && G.minuten ? `${esc(G.text)} gespart` : ""].filter(Boolean).join(" · ") || "Abos, Routinen, Meldungen, Zeit gespart";
+  const open = sessionStorage.getItem("ypa-pmore") === "1";
+  return `<details class="pmore"${open ? " open" : ""} ontoggle="sessionStorage.setItem('ypa-pmore', this.open ? '1' : '0')"><summary class="cell ic"><span class="badge b-indigo">✨</span><div class="grow"><b>Läuft für dich</b><div class="small muted">${sum}</div></div><span class="chev pm-chev">›</span></summary>
+    <div class="pm-in">${rows.map(([e, c, t, sub, fn, warn]) => `<button class="cell ic" onclick="${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div></div><span class="chev">›</span></button>`).join("")}</div></details>`;
+}
 function premSaved(G){
   if (!G) return "";
   const sub = G.minuten ? "Geschätzt – tippe für die Aufschlüsselung" : "Zählt ab jetzt mit, sobald YPA etwas für dich erledigt";

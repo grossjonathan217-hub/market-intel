@@ -3746,6 +3746,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from . import premium
         if premium.has(root, svc):
             out["prem"] = premium_today(svc, out)
+            try:  # Balken „Läuft für dich“ ganz unten auf Heute: nur zählen, keine KI
+                from . import agent
+                ex = _extras(svc)
+                out["prem"]["mehr"] = {
+                    "routinen": len(agent.list_routines(svc)) if "routinen" in ex else None,
+                    "beobachten": len(agent.list_watches(svc)) if "beobachten" in ex else None,
+                    "melden": premium.proactive(svc)}
+            except Exception:  # noqa: BLE001
+                log.exception("Premium-Heute: mehr")
         mails = important_mails(svc)
         if mails is not None:
             done = set(svc.store.get(MAIL_DONE_KEY) or [])

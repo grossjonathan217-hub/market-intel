@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.27** (`app/web/sw.js`). Tests: 412 grün (`python -m pytest -q`).
+- App-Version: **v2.28** (`app/web/sw.js`). Tests: 412 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.28 Heute: Balken „Läuft für dich“
+- Ganz unten auf Heute ein aufklappbarer Balken mit Abos & Fristen, Routinen & Beobachtungen, YPA meldet sich von selbst, Zeit gespart
+- Heute-Daten zählen Routinen/Beobachtungen und liefern die Melde-Einstellungen mit (ohne KI)
 
 ### 21.12.2026 – v2.27 Morgenbrief in „Heute steht an“
 - Heute: Balken „Heute steht an“ zeigt „☀️ Morgenbrief“, wenn er heute kam
