@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.31** (`app/web/sw.js`). Tests: 419 grün (`python -m pytest -q`).
+- App-Version: **v2.32** (`app/web/sw.js`). Tests: 419 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.32 Upgrade-Wege und kürzere Tarif-Listen
+- Heute bei Pro: eigener Balken Mehr mit Premium; Finanzen/Mitschrift öffnen direkt Premium
+- Preise erst beim Bestellen (Heute, Einrichtung, Profil, Tarife vergleichen, Modul erweitern, Empfehlung)
+- Premium-Liste 8 statt 22 Punkte, Pro-Liste je Modul 5–6 Punkte (neue Pro-Funktionen erscheinen automatisch)
 
 ### 21.12.2026 – v2.31 Tarife je Modul: Kostenlos · Pro · Premium
 - Server-Sperren nach Tarif und Modul (Pro-Pakete erweitert, Licht kostenlos, Geräte Pro, Zeitpläne Premium)
