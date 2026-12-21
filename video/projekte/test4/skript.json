@@ -58,5 +58,6 @@
  "ende_zeile": "i",
  "cfg": 1.6,
  "atmung": true,
- "stimm_klang": "sanft"
+ "stimm_klang": "sanft",
+ "atem_laut": 0
 }

@@ -219,10 +219,14 @@ def atmen(a, sr, skript, b):
         if not ziel: continue
         schnitt = g0 + min((g1 - g0) / 2, .1)
         mitte = int(schnitt * sr); extra = int(max(0, ziel - (g1 - g0)) * sr)
-        raus.append(a[pos:mitte]); laenge += mitte - pos
+        stueck = a[pos:mitte].copy(); fl = min(len(stueck), int(.03 * sr))
+        if fl: stueck[-fl:] *= np.linspace(1, 0, fl) ** 2  # weich ausblenden, kein Knacksen
+        if raus and pos: fi = min(len(stueck), int(.015 * sr)); stueck[:fi] *= np.linspace(0, 1, fi)
+        raus.append(stueck); laenge += mitte - pos
         raus.append(np.zeros(extra, dtype=np.float32)); laenge += extra; pos = mitte
         if ziel >= sp_satz * .9: atem_an.append(laenge + int((g1 - schnitt) * sr))  # Beginn des nächsten Satzes (neue Zeitachse)
     raus.append(a[pos:]); out = np.concatenate(raus)
+    if float(skript.get("atem_laut", .16)) <= 0: atem_an = []  # Atem aus (gefundene „Atemzüge“ können stimmhaft sein -> klingt wie „e“)
     for p0 in atem_an:  # Einatmen endet kurz vor dem nächsten Satz – nur wenn dort noch kein Atem/Geräusch ist
         x = atem(nat); ende = p0 - int(.05 * sr); L = min(len(x), ende)
         luecke = out[ende - L:ende]

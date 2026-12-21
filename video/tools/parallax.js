@@ -24,7 +24,8 @@ export async function Parallax(canvas, namen, pfad = 'bilder/') {
       vec2 uv = vUv - versatz; vec3 c = vec3(0.0);
       if (length(mblur) + abs(rblur) < 1e-4) c = probe(uv);
       else { for (int i = 0; i < 16; i++) { float k = float(i) / 15.0 - .5; c += probe(uv + mblur * k + (uv - .5) * rblur * k); } c /= 16.0; } float g = dot(c, vec3(.299, .587, .114)); c = mix(vec3(g), c, satt) * hell;
-      gl_FragColor = vec4(c, alpha);
+      float drin = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+      gl_FragColor = vec4(c, alpha * drin);
     }`;
   const ebenen = {};
   for (const n of namen) {
