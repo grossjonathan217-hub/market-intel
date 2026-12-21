@@ -13,7 +13,7 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 ## Sitzungen
 
 ### 21.12.2026 – v2.28 Heute: Balken „Läuft für dich“
-- Ganz unten auf Heute ein aufklappbarer Balken mit Abos & Fristen, Routinen & Beobachtungen, YPA meldet sich von selbst, Zeit gespart
+- Ganz unten auf Heute ein aufklappbarer Balken mit Abos & Fristen, Routinen & Beobachtungen, YPA meldet sich von selbst (Zeit gespart bleibt nur in der Einrichtung)
 - Heute-Daten zählen Routinen/Beobachtungen und liefern die Melde-Einstellungen mit (ohne KI)
 
 ### 21.12.2026 – v2.27 Morgenbrief in „Heute steht an“
