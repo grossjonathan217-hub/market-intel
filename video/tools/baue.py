@@ -29,7 +29,7 @@ def main():
     if "--nur-blatt" in sys.argv: return
     lauf("node", f"{HIER}/render.mjs", p)
     skript = json.load(open(f"{p}/skript.json"))
-    lauf(PY, f"{HIER}/musik.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 100)), *(["--energie"] if skript.get("energie") else []))
+    lauf(PY, f"{HIER}/musik.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 100)), *(["--energie"] if skript.get("energie") else []), *(["--ruhig"] if skript.get("ruhig") else []))
     lauf(PY, f"{HIER}/sfx.py", f"{b}/sfx.json", str(z["dauer"]), f"{b}/sfx.wav")
     os.makedirs(os.path.join(HIER, "..", "ausgabe"), exist_ok=True)
     out = os.path.abspath(os.path.join(HIER, "..", "ausgabe", f"{name}.mp4"))

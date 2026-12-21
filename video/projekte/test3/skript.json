@@ -1,0 +1,45 @@
+{
+ "titel": "Testvideo 3 – Der Kopf wird still",
+ "engine": "voxcpm",
+ "modus": "ganz",
+ "stil": "(natürlich, warm und ruhig, wie im echten Gespräch mit einem guten Freund, mit kleinen Atempausen; englische Wörter englisch aussprechen)",
+ "schritte": 25,
+ "bpm": 72,
+ "musik_lautstaerke": 0.32,
+ "sfx_lautstaerke": 0.35,
+ "zeilen": [
+  {
+   "id": "a",
+   "text": "Kennst du das? Du liegst im Bett, und dein Kopf hört einfach nicht auf."
+  },
+  {
+   "id": "b",
+   "text": "Was war morgen nochmal? Hab ich an alles gedacht?"
+  },
+  {
+   "id": "c",
+   "text": "Genau dafür gibt's den Assistenten von YPA."
+  },
+  {
+   "id": "d",
+   "text": "Du sagst ihm einfach, was ansteht."
+  },
+  {
+   "id": "e",
+   "text": "Er plant mit und erinnert dich, bevor's knapp wird."
+  },
+  {
+   "id": "f",
+   "text": "Morgens weißt du sofort, was der Tag bringt."
+  },
+  {
+   "id": "g",
+   "text": "Und abends? Ist dein Kopf einfach still."
+  },
+  {
+   "id": "h",
+   "text": "YPA. Dein Assistent."
+  }
+ ],
+ "ruhig": true
+}

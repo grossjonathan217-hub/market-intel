@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../tools/stage.css">
+<script type="importmap">{"imports": {"three": "../../tools/node_modules/three/build/three.module.min.js", "three/addons/": "../../tools/node_modules/three/examples/jsm/"}}</script>
+<style>
+  #welt { position: absolute; inset: 0; }
+  .zeile { position: absolute; left: 70px; right: 70px; text-align: center; font-size: 66px; line-height: 1.18; font-weight: 600; letter-spacing: -.5px;
+    text-shadow: 0 6px 40px #000c; }
+  .zeile span { display: inline-block; opacity: 0; }
+  .zeile .hl { color: #a9d0ff; }
+  .logo { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; }
+  #ypa { top: 1180px; font-size: 210px; letter-spacing: 30px; padding-left: 30px; }
+  #dein { top: 1440px; font-size: 64px; font-weight: 500; color: #cfe0ff; letter-spacing: 2px; }
+  #knopf { position: absolute; left: 290px; width: 500px; top: 1590px; padding: 26px 0; border-radius: 60px; text-align: center; font-size: 44px; font-weight: 700;
+    background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.35); backdrop-filter: blur(10px); }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 55%, #000a 100%); pointer-events: none; }
+  #lichtblitz { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fff 0, #bcd6ff88 30%, transparent 70%); opacity: 0; mix-blend-mode: screen; }
+</style></head>
+<body><div id="buehne" style="background:#000">
+  <canvas id="welt" width="1080" height="1920"></canvas>
+  <div id="vignette"></div><div id="lichtblitz"></div>
+  <div class="zeile" id="z1" style="top:250px"></div>
+  <div class="logo" id="ypa"><span class="blau">YPA</span></div>
+  <div class="logo" id="dein">Dein Assistent.</div>
+  <div id="knopf">Jetzt testen</div>
+</div>
+<script src="../../tools/stage.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const {prog, ease, lerp, st, en} = S;
+const Zl = id => window.Z.zeilen.find(z => z.id === id);
+const W = (id, w) => { const z = Zl(id); const x = z.woerter.find(x => x.w.toLowerCase().startsWith(w.toLowerCase())) || z.woerter[0]; return x.s; };
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const farbe = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const c = mix(p(a), p(b), k); return '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); };
+const HL = ['Kopf', 'still', 'Assistenten', 'YPA', 'rechtzeitig', 'knapp', 'sofort', 'ansteht'];
+
+// Bildschirm-Inhalt (echte App-Bilder + nachgebauter Chat)
+const lade = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+const [chatBg, heute, heuteOben] = await Promise.all(['bilder/chat_bg.png', 'bilder/heute.png', 'bilder/heute_oben.png'].map(lade));
+const blase = (g, txt, x, y, w, links, k) => { if (k <= 0) return; g.save(); g.globalAlpha = Math.min(1, k * 1.5);
+  g.font = '25px Inter, "Noto Color Emoji"'; const worte = txt.split(' '), zeilen = []; let z = '';
+  for (const w_ of worte) { if (g.measureText(z + w_).width > w - 40) { zeilen.push(z); z = ''; } z += w_ + ' '; } zeilen.push(z);
+  const h = zeilen.length * 34 + 26, bw = Math.min(w, Math.max(...zeilen.map(l => g.measureText(l).width)) + 40), bx = links ? x : x - bw;
+  const sk = .85 + .15 * ease.back(Math.min(1, k)); g.translate(bx + (links ? 0 : bw), y + h); g.scale(sk, sk); g.translate(-(bx + (links ? 0 : bw)), -(y + h));
+  g.beginPath(); g.roundRect(bx, y, bw, h, 26); g.fillStyle = links ? 'rgba(22,30,64,.96)' : '#0a84ff'; g.fill();
+  if (links) { g.strokeStyle = '#e3c27a66'; g.lineWidth = 2; g.stroke(); }
+  g.fillStyle = '#fff'; zeilen.forEach((l, i) => g.fillText(l.trim(), bx + 20, y + 40 + i * 34)); g.restore(); };
+let T;
+function zeichne(g, t) {
+  const z = T; const hw = ease.inOut(prog(t, z.f - .4, z.f + .4));
+  g.globalAlpha = 1; g.fillStyle = '#040917'; g.fillRect(0, 0, 585, 1266);
+  g.save(); g.translate(0, 50); g.drawImage(chatBg, 0, 0, 585, 1266);
+  const msg = 'Morgen 15 Uhr Zahnarzt 🦷', tk = prog(t, z.d + .2, z.d + 1.6), n = [...msg].length;
+  g.fillStyle = '#040917'; g.fillRect(112, 1118, 290, 48);
+  if (tk > 0 && t < z.d + 1.9) { g.font = '25px Inter, "Noto Color Emoji"'; g.fillStyle = '#fff'; g.fillText([...msg].slice(0, Math.round(tk * n)).join('') + ((t * 2 % 1) < .5 ? '|' : ''), 116, 1150); }
+  else if (t < z.d + 1.9) { g.font = '25px Inter'; g.fillStyle = '#6f7a99'; g.fillText('Assistent fragen', 116, 1150); }
+  blase(g, msg, 565, 170, 400, false, prog(t, z.d + 1.9, z.d + 2.2));
+  blase(g, 'Erledigt ✅ Zahnarzt morgen um 15:00 ist eingetragen. Ich erinnere dich um 14:00, damit du entspannt losgehst.', 20, 270, 460, true, prog(t, z.e - .1, z.e + .25));
+  if (hw > 0) { g.globalAlpha = hw; const off = ease.inOut(prog(t, z.f + .3, z.g)) * 700;
+    g.fillStyle = '#040917'; g.fillRect(0, -50, 585, 1316); g.drawImage(heute, 0, -off, 585, 585 * heute.height / heute.width); g.restore(); g.save(); g.globalAlpha = hw;
+    g.drawImage(heuteOben, 0, heuteOben.height - 168, heuteOben.width, 168, 0, 1266 - 84, 585, 84); g.globalAlpha = 1; }
+  g.restore();
+  // Statusleiste (Uhrzeit, Empfang, Akku) – rund um die Insel
+  const sg = g.createLinearGradient(0, 0, 0, 70); sg.addColorStop(0, '#040917'); sg.addColorStop(1, '#04091700'); g.fillStyle = sg; g.fillRect(0, 0, 585, 70);
+  g.fillStyle = '#fff'; g.font = '600 27px Inter'; g.textAlign = 'center'; g.fillText('9:41', 98, 44); g.textAlign = 'left';
+  [0, 1, 2, 3].forEach(i => { g.beginPath(); g.roundRect(440 + i * 10, 40 - 6 - i * 4, 7, 10 + i * 4, 2); g.fill(); });
+  g.beginPath(); g.roundRect(490, 25, 46, 22, 7); g.lineWidth = 2.5; g.strokeStyle = '#ffffffaa'; g.stroke();
+  g.beginPath(); g.roundRect(494, 29, 34, 14, 4); g.fill(); g.fillRect(538, 32, 3, 8);
+}
+
+const KARTEN = ['📅 Mathe-Arbeit', '🦷 Zahnarzt?', '🎂 Lenas Geburtstag', '🛒 Milch kaufen', '📞 Oma anrufen', '⚽ Training', '📚 Vokabeln', '💸 Rechnung',
+  '📅 Morgen · 15:00 Zahnarzt', '⏰ 14:00 · Zeit loszugehen', '☀️ 06:45 · Dein Tag in Kürze'];
+window.bereit = false;
+const {init} = await import('../../tools/welt_ruhig.js');
+const welt = init($('welt'), {karten: KARTEN, zeichneBildschirm: zeichne});
+// Text-Zeilen (Wort für Wort weich einblenden)
+const zeilenText = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+window.bereit = true;
+
+window.toene = () => { const z = zeiten(); return [{t: z.c - .3, typ: 'wisch', vol: .35}, {t: z.ypa, typ: 'glitzer', vol: .7}, {t: z.d - .4, typ: 'wisch', vol: .3},
+  ...Array.from({length: 18}, (_, i) => ({t: z.d + .2 + i * .078, typ: 'tipp', vol: .25})), {t: z.d + 1.9, typ: 'plopp', vol: .4}, {t: z.e - .1, typ: 'plopp', vol: .4},
+  {t: z.e + 1.0, typ: 'ding', vol: .35}, {t: z.f - .4, typ: 'wisch', vol: .3}, {t: z.f + 1.0, typ: 'ding', vol: .3}, {t: z.g, typ: 'glitzer', vol: .5}, {t: z.h - .2, typ: 'glitzer', vol: .6}, {t: z.h + .6, typ: 'ding', vol: .4}]; };
+function zeiten() { return {a: st('a'), b: st('b'), c: st('c'), d: st('d'), e: st('e'), f: st('f'), g: st('g'), h: st('h'), ypa: W('c', 'YPA'), still: W('g', 'still'), ende: window.Z.dauer}; }
+
+window.frame = t => {
+  const z = T = zeiten();
+  // --- Kamera, Himmel, Objekte je Abschnitt (weiche Übergänge) ---
+  const k1 = ease.inOut(prog(t, 0, z.c)), k2 = ease.inOut(prog(t, z.c - .3, z.c + 1.2)), k3 = ease.inOut(prog(t, z.d - .6, z.d + .9));
+  const kF = ease.inOut(prog(t, z.f - .6, z.f + 1)), kG = ease.inOut(prog(t, z.g - .4, z.g + 1.2)), kH = ease.inOut(prog(t, z.h - .5, z.h + 1));
+  let cam = mix([0, .6, 15], [1.2, .2, 10.5], k1); cam = mix(cam, [0, 0, 9], k2); cam = mix(cam, [-.8, .1, 9.8], k3); cam = mix(cam, [.9, 0, 9.6], kF);
+  cam = mix(cam, [0, .5, 11.5], kG); cam = mix(cam, [0, 0, 10], kH);
+  cam = [cam[0] + Math.sin(t * .25) * .25, cam[1] + Math.cos(t * .21) * .15, cam[2]];
+  let oben = farbe('#0b1440', '#0b1440', 0), unten = '#020308';
+  if (t > z.f - .6) { oben = farbe('#0b1440', '#f3a17a', kF); unten = farbe('#020308', '#3b2a72', kF); }
+  if (t > z.g - .4) { oben = farbe('#f3a17a', '#1d1450', kG); unten = farbe('#3b2a72', '#03020c', kG); }
+  const phIn = ease.out(prog(t, z.d - .6, z.d + 1.2)), phOut = ease.inOut(prog(t, z.g + .2, z.h));
+  const pd = [Math.sin(t * .4) * .05 - .05, lerp(-2.9, .28, ease.inOut(prog(t, z.d - .6, z.d + 1.8))) + lerp(0, -.5, ease.inOut(prog(t, z.e + .6, z.e + 1.6))) + lerp(0, .55, kF) + Math.sin(t * .3) * .06];
+  // Karten aus dem Handy: steigen langsam heraus und schweben vor die Kamera
+  const raus = (i, a, ziel, ende, dreh) => { const k = ease.out(prog(t, a, a + 1.3)), w = ease.inOut(prog(t, ende, ende + .7));
+    return {i, sicht: prog(t, a, a + .4) * (1 - w), pos: mix([0, 0, .3], ziel, k).map((v, j) => v + (j === 1 ? Math.sin(t * .8 + i) * .08 + w * 1.5 : 0)), dreh, gr: .4}; };
+  welt(t, {cam, blick: mix([0, 0, 0], [0, .2, 0], k3), himmelOben: oben, himmelUnten: unten, sterne: 1 - kF + kG * (1 - kH * 0),
+    kugel: (1 - k2 * .55) * (1 - ease.inOut(prog(t, z.d - .6, z.d + .3))) + kH * .35, kugelPos: [0, kH * 1.1, 0],
+    chaos: 1 - k2, ordnung: k2 * (1 - ease.inOut(prog(t, z.d - .6, z.d))), kartenWeg: 0, nOrbit: 8,
+    ring: ease.back(prog(t, z.ypa - .2, z.ypa + .9)) * (1 - ease.inOut(prog(t, z.d - .6, z.d + .2))) + ease.out(prog(t, z.h - .4, z.h + 1)) * .9, ringPos: [0, kH * 1.1, 0],
+    phone: phIn * (1 - phOut) || 0, phonePos: [0, lerp(-9, -.55, phIn) - phOut * 9, 0], phoneDreh: [pd[0], pd[1], 0], staub: 1 - .75 * phIn * (1 - phOut),
+    karten2: [raus(8, z.e - .1, [-.35, -.05, 2.0], z.f - .5, .2), raus(9, z.e + .9, [.4, -.95, 2.3], z.f - .5, -.2), raus(10, z.f + .9, [-.3, .3, 2.2], z.g - .2, .15)],
+    glueh: ease.inOut(prog(t, z.g, z.g + 1.5)) * (1 - kH * .4), bloom: .45 + .35 * Math.exp(-Math.max(0, t - z.ypa) * 2) * (t > z.ypa ? 1 : 0)});
+  // --- Text: aktuelle Zeile weich Wort für Wort ---
+  const zl = window.Z.zeilen.find(x => x.id !== 'h' && t >= x.start - .15 && t <= x.ende + .6);
+  const el = $('z1');
+  if (zl) { if (el.dataset.id !== zl.id) { el.dataset.id = zl.id; el.innerHTML = zl.woerter.map(w => `<span class="${HL.some(h => w.w.startsWith(h)) ? 'hl' : ''}" data-s="${w.s}">${w.w}</span>`).join(' '); }
+    const aus = prog(t, zl.ende + .25, zl.ende + .6);
+    [...el.children].forEach(s => { const k = ease.out(prog(t, +s.dataset.s - .08, +s.dataset.s + .35)); s.style.opacity = k * (1 - aus);
+      s.style.filter = `blur(${(1 - k) * 10 + aus * 8}px)`; s.style.transform = `translateY(${(1 - k) * 18}px)`; }); }
+  else el.innerHTML = '', el.dataset.id = '';
+  // Logo-Moment und Schluss
+  $('lichtblitz').style.opacity = .55 * Math.exp(-Math.max(0, t - z.ypa) * 2.5) * (t > z.ypa ? 1 : 0) + .4 * Math.exp(-Math.max(0, t - z.h) * 2) * (t > z.h ? 1 : 0);
+  const yk = ease.out(prog(t, z.h - .1, z.h + 1.0)); $('ypa').style.opacity = yk; $('ypa').style.letterSpacing = lerp(70, 30, yk) + 'px'; $('ypa').style.filter = `blur(${(1 - yk) * 14}px)`;
+  const dk = ease.out(prog(t, W('h', 'Dein') - .1, W('h', 'Dein') + .7)); $('dein').style.opacity = dk; $('dein').style.transform = `translateY(${(1 - dk) * 20}px)`;
+  const bk = ease.out(prog(t, W('h', 'Dein') + .9, W('h', 'Dein') + 1.6)); $('knopf').style.opacity = bk; $('knopf').style.transform = `translateY(${(1 - bk) * 20}px)`;
+};
+</script></body></html>

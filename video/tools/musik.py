@@ -24,7 +24,7 @@ def tiefpass(x, k=0.08):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("out"); ap.add_argument("sek", type=float)
-    ap.add_argument("--bpm", type=float, default=100); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--energie", action="store_true"); a = ap.parse_args()
+    ap.add_argument("--bpm", type=float, default=100); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--energie", action="store_true"); ap.add_argument("--ruhig", action="store_true"); a = ap.parse_args()
     rng = np.random.default_rng(a.seed); n = int(a.sek * SR); out = np.zeros((n, 2))
     beat = 60 / a.bpm; takt = 4 * beat
     t_all = np.arange(n) / SR
@@ -46,7 +46,7 @@ def main():
             sig = (np.sin(2 * np.pi * hz(note) * tt2) + 0.3 * np.sin(4 * np.pi * hz(note) * tt2)) * env * 0.05
             out[p0:p0 + L, k % 2] += sig; out[p0:p0 + L, 1 - k % 2] += sig * 0.5
     # Beat: weicher Kick auf 1 und 3, Hi-Hat auf den Off-Beats (erst ab Takt 2)
-    for b in np.arange(takt, a.sek, beat):
+    for b in ([] if a.ruhig else np.arange(takt, a.sek, beat)):
         p0 = int(b * SR); idx = int(round(b / beat)) % 4
         if idx in (0, 2):
             L = min(n - p0, int(0.35 * SR)); tt = np.arange(L) / SR

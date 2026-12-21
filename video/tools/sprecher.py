@@ -97,6 +97,8 @@ def _norm_s(t):
 
 
 def voxcpm(projekt, skript):
+    if skript.get("modus") == "ganz":
+        return voxcpm_ganz(projekt, skript)
     import torch
     if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
     cache = os.path.join(projekt, "build", "zeilen"); os.makedirs(cache, exist_ok=True)
@@ -140,6 +142,43 @@ def voxcpm(projekt, skript):
     for z in zeiten: z.pop("datei")
     json.dump({"dauer": round(t + nach, 3), "zeilen": zeiten}, open(os.path.join(projekt, "build", "zeiten.json"), "w"), ensure_ascii=False, indent=1)
     print("fertig:", round(t, 1), "s")
+
+
+def voxcpm_ganz(projekt, skript):
+    import torch, difflib
+    if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
+    b = os.path.join(projekt, "build"); os.makedirs(b, exist_ok=True)
+    ref = os.path.join(STIMME, "final_referenz.wav")
+    text = " ".join(z["text"] for z in skript["zeilen"])
+    say = text
+    for k, v in {**VX_AUSSPRACHE, **skript.get("aussprache", {})}.items(): say = re.sub(rf"\b{re.escape(k)}\b", v, say)
+    stil = skript.get("stil", VX_STIL); schritte = int(skript.get("schritte", 10))
+    h = hashlib.sha1(f"vxganz|{stil}|{say}|{schritte}|{skript.get('seed', 1)}".encode()).hexdigest()[:10]
+    roh = os.path.join(b, f"ganz_{h}.wav")
+    if not os.path.exists(roh):
+        from voxcpm import VoxCPM
+        from faster_whisper import WhisperModel
+        torch.set_num_threads(os.cpu_count() or 4); m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+        wm = WhisperModel("small", device="cpu", compute_type="int8"); best = None
+        for versuch in range(3):
+            torch.manual_seed(skript.get("seed", 1) + versuch * 101)
+            wav = trim(np.asarray(m.generate(text=stil + say, reference_wav_path=ref, cfg_value=float(skript.get("cfg", 2.0)), inference_timesteps=schritte), dtype=np.float32))
+            sr = m.tts_model.sample_rate; sf.write(roh + ".tmp.wav", wav, sr)
+            erk = " ".join(x.text for x in wm.transcribe(roh + ".tmp.wav", language="de")[0])
+            q = difflib.SequenceMatcher(a=_norm_s(text), b=_norm_s(erk)).ratio()
+            fremd = any(w in erk.lower() for w in ("natürlich, warm", "gespräch mit", "aussprechen", "atempause"))
+            print(f"  ganz Versuch {versuch + 1}: {q:.2f} {'FREMD ' if fremd else ''}| {erk.strip()[:120]}", flush=True)
+            p_ = q - (.5 if fremd else 0)
+            if best is None or p_ > best[0]: best = (p_, wav, sr)
+            if q > .9 and not fremd: break
+        sf.write(roh, best[1], best[2]); os.remove(roh + ".tmp.wav"); print("neu: ganz", flush=True)
+    a, sr = sf.read(roh, dtype="float32")
+    vor = float(skript.get("vorlauf", 0.4)); nach = float(skript.get("nachlauf", 2.0))
+    a = np.concatenate([np.zeros(int(vor * sr)), a, np.zeros(int(nach * sr))])
+    sf.write(os.path.join(b, "stimme.wav"), a, sr)
+    zeiten = ausrichten(os.path.join(b, "stimme.wav"), skript["zeilen"])
+    json.dump({"dauer": round(len(a) / sr, 3), "zeilen": zeiten}, open(os.path.join(b, "zeiten.json"), "w"), ensure_ascii=False, indent=1)
+    print("fertig:", round(len(a) / sr, 1), "s")
 
 
 GEMINI_STIL = ("Du bist ein junger deutscher Creator (Mitte zwanzig) und sprichst einen Werbeclip für Instagram und TikTok. "
