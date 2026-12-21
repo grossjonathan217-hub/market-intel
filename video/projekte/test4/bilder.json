@@ -1,0 +1,54 @@
+{
+ "stil": "candid photo, shot on 35mm film camera, Kodak Portra, natural soft light, shallow depth of field, subtle film grain, realistic skin texture",
+ "negativ": "cartoon, illustration, 3d render, painting, anime, cgi, hdr, oversharpened, plastic skin, text, watermark, logo, phone, smartphone, deformed, extra fingers, bad hands, lowres, oversaturated",
+ "bilder": {
+  "bett": {
+   "prompt": "young woman around 20 lying awake in bed at night staring at the ceiling, can't sleep, worried thoughtful expression, messy hair on pillow, dark bedroom, soft cool blue moonlight from the window",
+   "seed": 7,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "mathe": {
+   "prompt": "close-up top view of a math exam paper full of handwritten equations on a wooden school desk, pencil, eraser shavings, calculator, dramatic side light",
+   "seed": 3,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "zahnarzt": {
+   "prompt": "modern dental clinic treatment room with dentist chair and overhead lamp, clean white and turquoise interior, bright soft daylight",
+   "seed": 5,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "geburtstag": {
+   "prompt": "birthday cake with burning candles on a table at a cozy house party at night, happy young friends blurred in background, warm golden fairy lights bokeh",
+   "seed": 11,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "training": {
+   "prompt": "a single football resting on the green grass of an empty soccer pitch at dusk, stadium floodlights glowing in the background, dramatic purple evening sky, low angle",
+   "seed": 21,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "studio": {
+   "prompt": "dark seamless studio backdrop, one soft spotlight from above creating a round pool of light on a glossy black reflective floor in the center, subtle blue and violet haze, symmetrical, empty, premium product photography set",
+   "seed": 31,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "morgen": {
+   "prompt": "young man in his twenties sitting on the edge of his bed in the morning, stretching and smiling, bright bedroom, warm golden sunrise light streaming through the window, plants, relaxed",
+   "seed": 9,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "freunde": {
+   "prompt": "four young friends laughing together on a rooftop at golden hour, summer evening, candid moment, warm sunlight, lens flare, joyful",
+   "seed": 6,
+   "schritte": 8,
+   "cfg": 1.5
+  }
+ }
+}

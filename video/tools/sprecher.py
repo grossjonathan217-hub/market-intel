@@ -5,7 +5,7 @@ Liest:   <projekt>/skript.json  {"zeilen": [{"id": "a", "text": "Zu viel im Kopf
 Schreibt: <projekt>/build/stimme.wav (alles am Stück), <projekt>/build/zeiten.json (Start/Ende je Zeile + Wörter)
 Nur geänderte Zeilen werden neu erzeugt (Cache in <projekt>/build/zeilen/).
 """
-import hashlib, json, os, re, sys
+import subprocess, hashlib, json, os, re, sys
 import numpy as np, soundfile as sf
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +27,19 @@ def modell():
     m = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", dtype=torch.float32)
     ref_text = open(os.path.join(STIMME, "referenz.txt")).read().strip()
     return m, m.create_voice_clone_prompt(ref_audio=os.path.join(STIMME, "referenz.wav"), ref_text=ref_text)
+
+
+def energie(wav, sr, woerter):
+    """Grobes Maß für Lebendigkeit: Sprechtempo + Tonhöhen-Bewegung + Lautstärke-Dynamik."""
+    import librosa
+    y = librosa.resample(wav, orig_sr=sr, target_sr=16000)
+    f0 = librosa.yin(y, fmin=70, fmax=400, sr=16000, frame_length=1024)
+    rms = librosa.feature.rms(y=y, frame_length=1024, hop_length=256)[0]
+    an = rms[:len(f0)] > rms.max() * .08; st = 12 * np.log2(f0[an] / np.median(f0[an]))
+    st = st[np.abs(st) < 12]; tempo = woerter / (an.sum() * 256 / 16000)
+    db = 20 * np.log10(rms[rms > rms.max() * .08] + 1e-6)
+    en = (tempo - 2.5) * 1.0 + (np.std(st) - 2.5) * .5 + (np.std(db) - 5) * .15
+    return en, f"Tempo {tempo:.2f} W/s, Melodie {np.std(st):.1f} HT, Dynamik {np.std(db):.1f} dB"
 
 
 def trim(a, thr=0.01):
@@ -153,25 +166,35 @@ def voxcpm_ganz(projekt, skript):
     say = text
     for k, v in {**VX_AUSSPRACHE, **skript.get("aussprache", {})}.items(): say = re.sub(rf"\b{re.escape(k)}\b", v, say)
     stil = skript.get("stil", VX_STIL); schritte = int(skript.get("schritte", 10))
-    h = hashlib.sha1(f"vxganz|{stil}|{say}|{schritte}|{skript.get('seed', 1)}".encode()).hexdigest()[:10]
+    h = hashlib.sha1(f"vxganz|{stil}|{skript.get('stile')}|{skript.get('kandidaten')}|{say}|{schritte}|{skript.get('seed', 1)}".encode()).hexdigest()[:10]
     roh = os.path.join(b, f"ganz_{h}.wav")
     if not os.path.exists(roh):
         from voxcpm import VoxCPM
         from faster_whisper import WhisperModel
         torch.set_num_threads(os.cpu_count() or 4); m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
         wm = WhisperModel("small", device="cpu", compute_type="int8"); best = None
-        for versuch in range(3):
-            torch.manual_seed(skript.get("seed", 1) + versuch * 101)
-            wav = trim(np.asarray(m.generate(text=stil + say, reference_wav_path=ref, cfg_value=float(skript.get("cfg", 2.0)), inference_timesteps=schritte), dtype=np.float32))
-            sr = m.tts_model.sample_rate; sf.write(roh + ".tmp.wav", wav, sr)
-            erk = " ".join(x.text for x in wm.transcribe(roh + ".tmp.wav", language="de")[0])
+        # Kandidaten: (Stil, Seed). Gewählt wird der lebendigste Kandidat, der die Textprüfung besteht.
+        stile = skript.get("stile") or [stil]; n = int(skript.get("kandidaten", 3))
+        plan = [(stile[i % len(stile)], skript.get("seed", 1) + i * 101) for i in range(n)]
+        for versuch, (st_, seed) in enumerate(plan):
+            torch.manual_seed(seed)
+            wav = trim(np.asarray(m.generate(text=st_ + say, reference_wav_path=ref, cfg_value=float(skript.get("cfg", 2.0)), inference_timesteps=schritte), dtype=np.float32))
+            sr = m.tts_model.sample_rate; kd = os.path.join(b, f"kandidat_{versuch + 1}.wav"); sf.write(kd, wav, sr)
+            erk = " ".join(x.text for x in wm.transcribe(kd, language="de")[0])
             q = difflib.SequenceMatcher(a=_norm_s(text), b=_norm_s(erk)).ratio()
-            fremd = any(w in erk.lower() for w in ("natürlich, warm", "gespräch mit", "aussprechen", "atempause"))
-            print(f"  ganz Versuch {versuch + 1}: {q:.2f} {'FREMD ' if fremd else ''}| {erk.strip()[:120]}", flush=True)
-            p_ = q - (.5 if fremd else 0)
-            if best is None or p_ > best[0]: best = (p_, wav, sr)
-            if q > .9 and not fremd: break
-        sf.write(roh, best[1], best[2]); os.remove(roh + ".tmp.wav"); print("neu: ganz", flush=True)
+            stilw = [w for w in re.findall(r"[a-zäöüß]{5,}", st_.lower()) if w not in text.lower()]
+            fremd = any(w in erk.lower() for w in stilw)
+            en, info = energie(wav, sr, len(text.split()))
+            p_ = (q >= .9 and not fremd) * 10 + q * 2 + en
+            print(f"  Kandidat {versuch + 1}: Text {q:.2f} {'FREMD ' if fremd else ''}{info} -> {p_:.2f} | {erk.strip()[:90]}", flush=True)
+            if best is None or p_ > best[0]: best = (p_, wav, sr, versuch + 1)
+        print("gewählt: Kandidat", best[3], flush=True)
+        sf.write(roh, best[1], best[2]); print("neu: ganz", flush=True)
+    tempo = float(skript.get("tempo", 1.0))
+    if abs(tempo - 1) > .005:  # Tempo anheben ohne Tonhöhe zu ändern (ffmpeg atempo)
+        sch = roh[:-4] + f"_t{tempo:.3f}.wav"
+        if not os.path.exists(sch): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", roh, "-af", f"atempo={tempo}", sch], check=True)
+        roh = sch
     a, sr = sf.read(roh, dtype="float32")
     vor = float(skript.get("vorlauf", 0.4)); nach = float(skript.get("nachlauf", 2.0))
     a = np.concatenate([np.zeros(int(vor * sr)), a, np.zeros(int(nach * sr))])

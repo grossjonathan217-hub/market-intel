@@ -1,0 +1,60 @@
+{
+ "titel": "Testvideo 4 – Zu viele Tabs (Großkonzern-Stil)",
+ "engine": "voxcpm",
+ "modus": "ganz",
+ "stil": "(begeistert und energiegeladen, mitreißend wie ein junger TikTok-Creator, mit Lächeln in der Stimme, schnell und knackig; englische Wörter englisch aussprechen)",
+ "stile": [
+  "(begeistert und energiegeladen, mitreißend wie ein junger TikTok-Creator, mit Lächeln in der Stimme, schnell und knackig; englische Wörter englisch aussprechen)",
+  "(super lebendig und selbstbewusst, wie ein Sprecher eines großen Werbespots, kraftvoll, mit Punch und Spannung; englische Wörter englisch aussprechen)"
+ ],
+ "kandidaten": 3,
+ "schritte": 20,
+ "vorlauf": 0.3,
+ "nachlauf": 1.6,
+ "bpm": 120,
+ "energie": true,
+ "musik_lautstaerke": 0.42,
+ "sfx_lautstaerke": 0.55,
+ "zeilen": [
+  {
+   "id": "a",
+   "text": "Dein Kopf hat gerade zu viele Tabs offen?"
+  },
+  {
+   "id": "b",
+   "text": "Mathe-Arbeit. Zahnarzt. Lenas Geburtstag. Training."
+  },
+  {
+   "id": "c",
+   "text": "Schluss mit dem Chaos."
+  },
+  {
+   "id": "d",
+   "text": "Das ist der Assistent von YPA."
+  },
+  {
+   "id": "e",
+   "text": "Sag einfach, was ansteht. Den Rest plant er mit dir."
+  },
+  {
+   "id": "f",
+   "text": "Er erinnert dich, bevor's knapp wird."
+  },
+  {
+   "id": "g",
+   "text": "Und jeden Morgen weißt du sofort, was heute zählt."
+  },
+  {
+   "id": "h",
+   "text": "Weniger Kopfchaos. Mehr Leben."
+  },
+  {
+   "id": "i",
+   "text": "YPA. Dein Assistent. Probier's jetzt aus."
+  }
+ ],
+ "tempo": 1.1,
+ "musik": "pop",
+ "drop_zeile": "d",
+ "ende_zeile": "i"
+}

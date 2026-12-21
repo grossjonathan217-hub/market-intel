@@ -29,13 +29,20 @@ def main():
     if "--nur-blatt" in sys.argv: return
     lauf("node", f"{HIER}/render.mjs", p)
     skript = json.load(open(f"{p}/skript.json"))
-    lauf(PY, f"{HIER}/musik.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 100)), *(["--energie"] if skript.get("energie") else []), *(["--ruhig"] if skript.get("ruhig") else []))
+    if skript.get("musik") == "pop":
+        zl = {x["id"]: x for x in z["zeilen"]}; dz = zl[skript.get("drop_zeile", "d")]; ez = zl[skript.get("ende_zeile", z["zeilen"][-1]["id"])]
+        lauf(PY, f"{HIER}/musik_pop.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 120)), "--drop", str(dz["start"] - .03), "--ende", str(ez["start"] - .03))
+    else:
+        lauf(PY, f"{HIER}/musik.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 100)), *(["--energie"] if skript.get("energie") else []), *(["--ruhig"] if skript.get("ruhig") else []))
     lauf(PY, f"{HIER}/sfx.py", f"{b}/sfx.json", str(z["dauer"]), f"{b}/sfx.wav")
     os.makedirs(os.path.join(HIER, "..", "ausgabe"), exist_ok=True)
     out = os.path.abspath(os.path.join(HIER, "..", "ausgabe", f"{name}.mp4"))
     m = skript.get("musik_lautstaerke", 0.22)
     # Musik wird leiser, sobald der Sprecher redet (Sidechain); Ziel: -14 LUFS für Social Media
-    flt = (f"[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,asplit=2[v1][v2];"
+    # Werbeklang der Stimme: Rumpeln weg, Mitten entdröhnt, Präsenz + Glanz, Kompressor für Punch
+    klang = ("highpass=f=85,equalizer=f=250:t=q:w=1.1:g=-2.5,equalizer=f=3300:t=q:w=1.3:g=3.5,equalizer=f=9500:t=q:w=1.5:g=2,"
+             "acompressor=threshold=-24dB:ratio=3.5:attack=4:release=90:makeup=5,alimiter=limit=0.95,") if skript.get("stimm_klang", "werbung") == "werbung" else ""
+    flt = (f"[1:a]aresample=48000,{klang}pan=stereo|c0=c0|c1=c0,asplit=2[v1][v2];"
            f"[2:a]aresample=48000,volume={m}[mu];[mu][v1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[md];"
            f"[3:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume={skript.get('sfx_lautstaerke', 0.5)}[fx];"
            f"[v2][md][fx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
