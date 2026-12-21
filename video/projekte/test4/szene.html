@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
+<script type="importmap">{"imports": {"three": "../../tools/node_modules/three/build/three.module.min.js"}}</script>
 <link rel="stylesheet" href="../../tools/stage.css">
 <style>
   body { background: #000; }
@@ -43,7 +44,8 @@
 <div id="buehne" style="background:#000">
  <div id="kamera">
   <div class="ebene" id="bg"></div>
-  <div class="ebene" id="fotos"></div>
+  <canvas class="ebene" id="gl" width="1080" height="1920"></canvas>
+  <div class="ebene" id="leck" style="opacity:0;mix-blend-mode:screen"></div>
   <div class="ebene" id="scrim"></div>
   <div class="ebene" id="blobs"></div>
   <div class="ebene" id="strahl" style="opacity:0"></div>
@@ -69,6 +71,7 @@
 <script src="../../tools/stage.js"></script>
 <script src="../../tools/handy.js"></script>
 <script>
+window.bereit = false;
 const {clamp, lerp, prog, ease, st, en} = S, $ = id => document.getElementById(id);
 const Zl = id => window.Z.zeilen.find(z => z.id === id);
 const W = (id, w) => { const z = Zl(id); const x = z.woerter.find(x => x.w.toLowerCase().replace(/[^a-zäöüß']/g, '').startsWith(w.toLowerCase())) || z.woerter[0]; return x.s; };
@@ -96,8 +99,11 @@ function bloeckeZeigen(t) {
     b.el.style.opacity = o; b.el.style.display = o > 0 ? 'block' : 'none'; if (!o) continue;
     const raus = ease.in(prog(t, b.bis - b.fade, b.bis));
     b.el.style.transform = `translateY(${-raus * 40}px) scale(${1 + raus * .04})`; b.el.style.filter = raus ? `blur(${raus * 14}px)` : '';
-    for (const w of b.ws) { const k = ease.out(prog(t, w.t - .12, w.t + .22));
-      w.el.style.transform = `translateY(${(1 - k) * 170}%)`; }
+    b.ws.forEach((w, j) => { const k = ease.out(prog(t, w.t - .1, w.t + .18)); const naechst = j + 1 < b.ws.length ? b.ws[j + 1].t : w.t + .5;
+      const jetzt = t >= w.t - .04 && t < naechst - .04, pop = sp(prog(t, w.t - .1, w.t + .25));
+      w.el.style.transform = `translateY(${(1 - k) * 170}%) scale(${k < 1 ? 1 : 1 + (1 - prog(t, w.t + .18, w.t + .45)) * .08})`;
+      w.el.style.filter = k < 1 ? `blur(${(1 - k) * 10}px)` : '';
+      if (!w.kl) w.el.style.color = jetzt ? '#ffd36e' : '#fff'; });
   }
 }
 const ws = id => Zl(id).woerter.map(x => [x.w, x.s]);
@@ -107,23 +113,49 @@ const blobs = [['#3d5bff', 900], ['#9b4dff', 800], ['#00d0ff', 700], ['#ff4fa0',
   d.style.cssText += `width:${g}px;height:${g}px;background:${c};opacity:.0`; $('blobs').appendChild(d); return d; });
 
 // ---------- Fotos (Ken Burns, Zoom-Blenden) ----------
-const FOTOS = {}; for (const n of ['bett', 'studio', 'morgen', 'freunde']) { const d = document.createElement('div'); d.className = 'foto';
-  d.style.backgroundImage = `url(bilder/foto_${n}.jpg)`; $('fotos').appendChild(d); FOTOS[n] = d; }
-function fotos(t) {
-  const DROP = T.d, plan = [
-    ['bett', 0, T.b, k => ({s: 1.04 + k * .16, x: 0, y: -k * 40, f: `brightness(${.75 - k * .1}) saturate(.9)`})],
-    ['bett', T.c, DROP, k => ({s: 1.22 + k * .2, x: Math.sin(t * 50) * 6, y: 0, f: `brightness(.5) saturate(.3) contrast(1.2)`})],
-    ['studio', DROP, T.g, k => ({s: 1.12 - k * .08, x: 0, y: 0, f: 'brightness(.95)'})],
-    ['morgen', T.g, T.h, k => ({s: 1.15 - k * .1, x: k * 30, y: 0, f: `brightness(${.85 + k * .15})`})],
-    ['freunde', T.h, T.i, k => ({s: 1.05 + k * .12, x: 0, y: k * -20, f: 'brightness(.85)'})],
-    ['studio', T.i, ENDE + 1, k => ({s: 1.08, x: 0, y: 0, f: 'brightness(.6) blur(6px)'})],
+let P = null; const DT = .34;  // Dauer eines Übergangs
+function fotoPlan() {
+  const DROP = T.d, st_ = STAK.map(x => W('b', x.wort)), sh = t => Math.sin(t * 47) * .02;
+  return [
+    {name: 'bett', a: 0, b: st_[0], f: (k, t) => ({kam: [lerp(-1, 1, k), lerp(.3, -.3, k)], zoom: 1.1 + k * .14, fokus: .3, staerke: .07, hell: .82})},
+    ...['mathe', 'zahnarzt', 'geburtstag', 'training'].map((n, i) => ({name: n, a: st_[i], b: i < 3 ? st_[i + 1] : T.c, ueber: 'wisch', dir: i % 2 ? -1 : 1,
+      f: (k, t) => ({kam: [(i % 2 ? 1 : -1) * lerp(-1, 1, k), .3], zoom: 1.28 - ease.out(k) * .14, fokus: .25, staerke: .09, hell: .9})})),
+    {name: 'bett', a: T.c, b: DROP, ueber: 'zoom', f: (k, t) => ({kam: [sh(t) * 20, lerp(-.5, .5, k)], zoom: 1.25 + k * .25, fokus: .3, staerke: .08, satt: .25, hell: .55})},
+    {name: 'studio', a: DROP, b: T.g, ueber: 'zoom', f: (k, t) => ({kam: [Math.sin(t * .4) * .8, .2], zoom: 1.12 - k * .05, fokus: .5, staerke: .05})},
+    {name: 'morgen', a: T.g, b: T.h, ueber: 'leck', f: (k, t) => ({kam: [lerp(1, -1, k), -.2], zoom: 1.16 - k * .08, fokus: .3, staerke: .08, hell: .9 + k * .1})},
+    {name: 'freunde', a: T.h, b: T.i, ueber: 'wischHoch', f: (k, t) => ({kam: [lerp(-1, 1, k), .2], zoom: 1.06 + k * .14, fokus: .35, staerke: .09, hell: .9})},
+    {name: 'studio', a: T.i, b: ENDE + 1, ueber: 'leck', f: (k, t) => ({kam: [0, 0], zoom: 1.1, hell: .5, mblur: [0, 0], rblur: .02})},
   ];
-  for (const d of Object.values(FOTOS)) d.style.display = 'none';
-  for (const [n, a, b, fn] of plan) { if (t < a || t >= b) continue; const d = FOTOS[n], k = prog(t, a, b), v = fn(k);
-    const ein = ease.out(prog(t, a, a + .35)); d.style.display = 'block';
-    d.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s * (1 + (1 - ein) * .15)})`; d.style.filter = v.f + ` blur(${(1 - ein) * 14}px)`; }
-  $('scrim').style.background = t < T.b ? 'radial-gradient(80% 45% at 50% 42%, #000a, #0000 75%), linear-gradient(#0008, #0000 40%, #0000 70%, #000a)'
-    : 'linear-gradient(#000c, #0006 28%, #0000 45%, #0000 75%, #0008)';
+}
+// Übergang: k 0..1 über [Grenze - DT/2, Grenze + DT/2]; liefert Änderungen für alte (raus) und neue (rein) Ebene
+function uebergang(typ, k, dir = 1) {
+  const r1 = ease.in(clamp(k / .5)), r2 = 1 - ease.out(clamp((k - .5) / .5));
+  if (typ === 'wisch') return {raus: {x: -dir * r1 * .55, mblur: [dir * r1 * .16, 0]}, rein: {x: dir * r2 * .55, mblur: [dir * r2 * .16, 0]}, schnitt: .5};
+  if (typ === 'wischHoch') return {raus: {y: r1 * .5, mblur: [0, r1 * .16]}, rein: {y: -r2 * .5, mblur: [0, -r2 * .16]}, schnitt: .5};
+  if (typ === 'zoom') return {raus: {zoomF: 1 + r1 * .7, rblur: r1 * .4}, rein: {zoomF: 1 - r2 * .25, rblur: r2 * .4}, schnitt: .5};
+  return {raus: {}, rein: {alpha: ease.inOut(k)}, schnitt: 1.01, beide: true};  // Überblendung (mit Lichtleck)
+}
+function fotos(t) {
+  if (!P) return;
+  const plan = fotoPlan(); let liste = [], leck = 0;
+  const param = (seg, tt) => { const v = seg.f(clamp((tt - seg.a) / (seg.b - seg.a)), tt); return {name: seg.name, ...v}; };
+  const i = plan.findIndex(sg => t >= sg.a && t < sg.b); if (i < 0) return;
+  const seg = plan[i], vor = plan[i - 1], nach = plan[i + 1];
+  let alt = null, neu = null, k = 0, typ = null, dir = 1;
+  if (vor && t < seg.a + DT / 2 && seg.ueber) { alt = vor; neu = seg; k = (t - (seg.a - DT / 2)) / DT; typ = seg.ueber; dir = seg.dir || 1; }
+  else if (nach && t >= seg.b - DT / 2 && nach.ueber) { alt = seg; neu = nach; k = (t - (seg.b - DT / 2)) / DT; typ = nach.ueber; dir = nach.dir || 1; }
+  const anwenden = (p, m) => { if (m.zoomF) p.zoom = (p.zoom || 1.08) * m.zoomF; return {...p, ...m}; };
+  if (typ) {
+    const u = uebergang(typ, k, dir), pa = param(alt, Math.min(t, alt.b - .001)), pn = param(neu, Math.max(t, neu.a));
+    if (u.beide) liste = [pa, anwenden(pn, u.rein)]; else liste = [k < u.schnitt ? anwenden(pa, u.raus) : anwenden(pn, u.rein)];
+    if (typ === 'leck') leck = Math.sin(Math.PI * clamp(k));
+    if (typ === 'zoom' || typ.startsWith('wisch')) leck = Math.max(leck, .45 * Math.exp(-Math.pow((k - .5) * 6, 2)));
+  } else liste = [param(seg, t)];
+  P.zeige(liste);
+  const L = $('leck'); L.style.opacity = leck;
+  L.style.background = `radial-gradient(60% 40% at ${30 + 40 * Math.sin(t)}% 40%, #ffb36bcc, #ff5e7e55 45%, transparent 75%), radial-gradient(50% 30% at 80% 75%, #ffe7b066, transparent 70%)`;
+  $('scrim').style.background = (t < W('b', 'Mathe') ? 'radial-gradient(80% 45% at 50% 42%, #0009, #0000 75%), linear-gradient(#0007, #0000 40%, #0000 70%, #0009)'
+    : 'linear-gradient(#000b, #0005 28%, #0000 45%, #0000 75%, #0008)');
 }
 
 // ---------- 1) Hook: Tabs vermehren sich ----------
@@ -142,7 +174,7 @@ tabs.sort((a, b) => a.p - b.p);
 const STAK = [['Mathe', '#3d5bff', '#6a86ff', 'mathe', 'Mathe-Arbeit.', 'DONNERSTAG · 1. STUNDE'], ['Zahnarzt', '#ff3d81', '#ff79a8', 'zahnarzt', 'Zahnarzt.', 'MORGEN · 15:00'],
   ['Lenas', '#ff8a1f', '#ffb15c', 'geburtstag', 'Lenas<br>Geburtstag.', 'SAMSTAG · GESCHENK?'], ['Training', '#14b86e', '#4fe0a0', 'training', 'Training.', 'HEUTE · 18:30']]
   .map(([wort, c1, c2, emo, txt, meta]) => { const d = document.createElement('div'); d.className = 'stak';
-    d.style.background = '#000';
+    d.style.background = 'transparent';
     d.innerHTML = `<div class="emo" style="background-image:url(bilder/foto_${emo}.jpg)"></div><div class="schatten"></div><div class="gitter" style="background:${c1}"></div><div class="wort d" style="${txt.includes('<br>') ? 'font-size:135px;top:1210px' : ''}">${txt}</div><div class="meta">${meta}</div>`;
     $('stakE').appendChild(d); return {d, wort, emo: d.querySelector('.emo'), txt: d.querySelector('.wort'), meta: d.querySelector('.meta'), git: d.querySelector('.gitter')}; });
 
@@ -247,14 +279,17 @@ window.frame = t => {
   // ---- 2) Stakkato ----
   const stZeiten = STAK.map(s => W('b', s.wort));
   STAK.forEach((s, i) => {
-    const a = stZeiten[i], b = i < 3 ? stZeiten[i + 1] : T.c; const aktiv = t >= a - .06 && t < b - .02;
+    const a = stZeiten[i], b = i < 3 ? stZeiten[i + 1] : T.c; const aktiv = t >= a && t < b;
     s.d.style.display = aktiv ? 'block' : 'none'; if (!aktiv) return;
     const k = prog(t, a - .06, a + .14); const kk = ease.out(k);
     // Wischblende diagonal
-    const p = lerp(-30, 130, kk); s.d.style.clipPath = i % 2 ? `polygon(0 0, ${p}% 0, ${p - 30}% 100%, 0 100%)` : `polygon(${100 - p}% 0, 100% 0, 100% 100%, ${130 - p}% 100%)`;
-    if (k >= 1) s.d.style.clipPath = 'none';
+    s.d.style.clipPath = 'none';
+    { const dirE = i % 2 ? -1 : 1, dirA = i < 3 ? ((i + 1) % 2 ? -1 : 1) : 0; let x = 0, bl = 0, sc = 1;
+      if (t < a + DT / 2) { const r2 = 1 - ease.out(clamp((t - a) / (DT / 2))); x = dirE * r2 * .55 * 1080; bl = r2 * 30; }
+      if (t > b - DT / 2) { const r1 = ease.in(clamp((t - (b - DT / 2)) / (DT / 2))); if (dirA) { x = -dirA * r1 * .55 * 1080; bl = r1 * 30; } else { sc = 1 + r1 * .7; bl = r1 * 20; } }
+      s.d.style.transform = `translateX(${x}px) scale(${sc})`; s.d.style.filter = bl > .5 ? `blur(${bl}px)` : ''; }
     const ke = ease.out(prog(t, a - .06, a + .5));
-    s.emo.style.transform = `scale(${lerp(1.35, 1.06, ke) - (t - a) * .03}) translateX(${(i % 2 ? 1 : -1) * (t - a) * 25}px)`; s.emo.style.filter = `blur(${(1 - ease.out(prog(t, a - .06, a + .2))) * 16}px)`;
+    s.emo.style.display = 'none';
     const kw = ease.out(prog(t, a + .02, a + .32)); s.txt.style.transform = `translateY(${(1 - kw) * 120}px)`; s.txt.style.opacity = kw;
     s.meta.style.opacity = ease.out(prog(t, a + .15, a + .45)); s.meta.style.transform = `translateY(${(1 - ease.out(prog(t, a + .15, a + .45))) * 30}px)`;
     s.git.style.transform = `scaleX(${ease.out(prog(t, a + .05, a + .5))})`;
@@ -367,6 +402,10 @@ window.toene = () => {
   o.push({t: T.i + .5, typ: 'glitzer', vol: .7}); o.push({t: W('i', 'Probier'), typ: 'plopp', vol: .6});
   return o;
 };
+</script>
+<script type="module">
+import {Parallax} from '../../tools/parallax.js';
+P = await Parallax(document.getElementById('gl'), ['bett', 'mathe', 'zahnarzt', 'geburtstag', 'training', 'studio', 'morgen', 'freunde']);
 window.bereit = true;
 </script>
 </body></html>
