@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.29** (`app/web/sw.js`). Tests: 412 grün (`python -m pytest -q`).
+- App-Version: **v2.30** (`app/web/sw.js`). Tests: 415 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.30 Schülerpreise −30 % + Premium-Jahresabo
+- Schüler (Modul Schüler) zahlen 30 % weniger: Pro 7 €, Premium 14 €/Monat oder 126 €/Jahr; Eltern-Zahlung ebenso
+- Premium-Jahresabo 180 € (15 € × 12): endet nach 12 Monaten von selbst, Erinnerung 14 Tage vorher, in den letzten 30 Tagen nahtlos verlängern
+- Kasse: Umschalter Monatlich/Jährlich, Schülerpreis-Hinweis, Jahresabo-Text im Widerrufs-Häkchen (wird als Nachweis gespeichert)
+- Wertersatz beim Widerruf rechnet beim Jahresabo mit 365 Tagen; AGB §5/§6 ergänzt (Stand 21.12.2026)
 
 ### 21.12.2026 – v2.29 Heute: Ziele in „Läuft für dich“, E-Mails als letzter Balken
 - Ziele als erste Zeile in „Läuft für dich“ (nicht mehr unter „Mehr“)

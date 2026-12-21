@@ -125,7 +125,7 @@ def test_parents_pay_with_paypal(svc, settings, monkeypatch, pp):
     r = api(step="buy", method_id=mid, name="Mia Mama", parent=True, agb=True, waiver=True)
     assert r.status_code == 200, r.text
     assert [m["To"] for m in sent[n0:]] == ["mama@example.org"]                 # Bestätigung nur an die Eltern
-    assert pp.charges[-1][1] == "10.00"                                          # Pro, von den Eltern bezahlt
+    assert pp.charges[-1][1] == "7.00"                                           # Schüler-Pro (−30 %), von den Eltern bezahlt
     assert t.get("/app/api/me").json()["pro"]["active"]
     assert sent[-1]["To"] == "mama@example.org" and "Abo-Nummer" in sent[-1].get_content()
     assert api(step="setup", type="paypal").status_code == 404                   # Link verbraucht

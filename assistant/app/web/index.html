@@ -458,6 +458,8 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .fk-time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}.fk-step{display:flex;gap:10px;align-items:flex-start}.fk-n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .fk-btns{display:flex;gap:8px;margin-top:10px}.fk-btns .btn{flex:1;padding:11px 6px;font-size:15px}
 .pmore{margin:18px 0 0;border-radius:var(--r,14px);overflow:hidden;background:var(--card)}.pmore>summary{list-style:none;cursor:pointer}.pmore>summary::-webkit-details-marker{display:none}.pmore .pm-chev{transition:transform .2s}.pmore[open] .pm-chev{transform:rotate(90deg)}.pm-in .cell{border-top:1px solid var(--line)}
+.prem-year{font-size:13px;font-weight:500;opacity:.8;margin-top:2px}
+.pay-seg{display:flex;gap:6px;margin:4px 0 10px}.pay-seg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;font-weight:600}.pay-seg small{font-weight:400;font-size:12px;opacity:.8}.pay-stud{text-align:center;font-size:14px;font-weight:600;color:var(--good,#1a7f37);margin:0 0 10px}
 .bf-txt{font-size:15px;line-height:1.45}.bf-zu{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);cursor:pointer}
 .fk-chg{background:rgba(245,158,11,.14)!important}.fk-new{background:rgba(245,158,11,.08)!important}
 .fk-chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}.fk-chk.on{background:#34c759;border-color:#34c759}
@@ -5463,7 +5465,7 @@ function loadPayPal(cid){
 }
 /* Unter jedem Kauf-Knopf: Nutzungsbedingungen, Datenschutz, Widerruf (App-Store-Vorgabe) */
 const LEGAL_LINKS = `<p class="legal-links"><a href="/agb" target="_blank" rel="noopener">Nutzungsbedingungen (AGB)</a> · <a href="/datenschutz" target="_blank" rel="noopener">Datenschutz</a> · <a href="/widerruf" target="_blank" rel="noopener">Widerruf</a></p>`;
-async function checkout(box, done, plan = "premium"){
+async function checkout(box, done, plan = "premium", cycle = "monat"){
   if (!box) return;
   let c; try { c = await api("/app/api/pay/config"); } catch(e){ box.innerHTML = `<p class="foot">${esc(e.message)}</p>`; return; }
   if (!c.adult && (c.family || {})[plan]){ box.innerHTML = `<div class="tip"><i data-g="👨‍👩‍👧"></i> Ein Familien-Abo schließt ein Elternteil in seinem eigenen Konto ab und schickt dir dann einen Einladungslink.</div>`; return; }
@@ -5500,16 +5502,20 @@ async function checkout(box, done, plan = "premium"){
       else { const sb = box.closest(".sheet-bg"); if (sb) sb.remove(); show("account"); setTimeout(() => payMethods(), 350); } };
     box.querySelector("[data-gopm]").onclick = go;
     toast("Bitte zuerst ein belastbares Zahlungsmittel hinterlegen"); go(); return; }
-  const price = fam ? fam.price : isPro ? c.pro_monthly : c.monthly, total = euro(price), K = c.consents, td = T ? dateDE(T,{day:"numeric",month:"long",year:"numeric"}) : "";
+  const yr = !isPro && !fam && cycle === "jahr";
+  const price = fam ? fam.price : isPro ? c.pro_monthly : yr ? c.yearly : c.monthly, total = euro(price), K = c.consents, td = T ? dateDE(T,{day:"numeric",month:"long",year:"numeric"}) : "";
+  const seg = !isPro && !fam ? `<div class="seg pay-seg" data-cyc><button type="button" class="${yr ? "" : "on"}" data-v="monat">Monatlich<small>${euro(c.monthly)} / Monat</small></button><button type="button" class="${yr ? "on" : ""}" data-v="jahr">Jährlich<small>${euro(c.yearly)} / Jahr · ${euro((+c.yearly / 12).toFixed(2))} / Monat</small></button></div>` : "";
+  const stud = c.student && !fam ? `<div class="pay-stud">🎓 Schülerpreis – ${PRICES.off || 30} % günstiger</div>` : "";
   const pname = fam ? fam.name : isPro ? (c.pro_name || "YPA Pro").replace(/^YPA /, "") : "Premium", fromPro = !isPro && !fam && myPro && myPro.active;
-  box.innerHTML = `${isPro && myPremium && myPremium.trial ? `<div class="tip"><i data-g="⚠️"></i> Mit ${esc(pname)} endet dein Premium-Test sofort, ${esc(pname)} startet direkt.</div>` : ""}<div class="pay-sum"><div class="row between"><span>${esc(pname)} · erster Monat</span><b>${total}</b></div>${fromPro ? `<div class="small muted" style="margin-top:4px">Dein restliches Pro-Guthaben wird taggenau abgezogen – Pro endet mit dem Wechsel.</div>` : ""}
-      <div class="row between pay-total"><span>${T ? `Am ${esc(td)} zu zahlen` : "Heute zu zahlen"}</span><b>${total}</b></div><div class="small muted">Keine Einrichtungsgebühr · danach ${euro(price)} pro Monat im Voraus · jederzeit zum Monatsende kündbar · ${esc(c.price_note)}</div></div>
+  box.innerHTML = `${seg}${stud}${isPro && myPremium && myPremium.trial ? `<div class="tip"><i data-g="⚠️"></i> Mit ${esc(pname)} endet dein Premium-Test sofort, ${esc(pname)} startet direkt.</div>` : ""}<div class="pay-sum"><div class="row between"><span>${esc(pname)} · ${yr ? "erstes Jahr" : "erster Monat"}</span><b>${total}</b></div>${fromPro ? `<div class="small muted" style="margin-top:4px">Dein restliches Pro-Guthaben wird taggenau abgezogen – Pro endet mit dem Wechsel.</div>` : ""}
+      <div class="row between pay-total"><span>${T ? `Am ${esc(td)} zu zahlen` : "Heute zu zahlen"}</span><b>${total}</b></div><div class="small muted">${yr ? `12 Monate im Voraus · endet danach von selbst (wir erinnern dich 14 Tage vorher) · kein Geld zurück nach Ablauf der Widerrufsfrist` : `Keine Einrichtungsgebühr · danach ${euro(price)} pro Monat im Voraus · jederzeit zum Monatsende kündbar`} · ${esc(c.price_note)}</div></div>
     <label class="pay-ok"><input type="checkbox" data-c="agb"><span>Ich habe die <a href="/agb" target="_blank" rel="noopener">AGB</a> und die <a href="/widerruf" target="_blank" rel="noopener">Widerrufsbelehrung</a> gelesen und stimme den AGB zu.</span></label>
-    <label class="pay-ok"><input type="checkbox" data-c="waiver"><span>${esc(K.waiver)}</span></label>
+    <label class="pay-ok"><input type="checkbox" data-c="waiver"><span>${esc(K.waiver)}${yr ? ` <b>${esc(c.consent_year)}</b>` : ""}</span></label>
     <label class="pay-ok"><input type="checkbox" data-c="adult"><span>${esc(K.adult)}</span></label>
     <div class="sec" style="margin-top:14px">Bezahlen mit</div><div class="group" data-pms></div>
     <button type="button" class="btn full pp-btn" data-buy disabled>Zahlungspflichtig abonnieren · ${total}${fromPro ? " (abzgl. Guthaben)" : ""}</button>${LEGAL_LINKS}
-    <p class="foot" data-pmsg>${T ? `Dein Gratis-Test läuft weiter. Erst am <b>${esc(td)}</b> (letzter Testtag) werden ${total} abgebucht – bis dahin jederzeit kostenlos kündbar. Danach` : `Heute werden ${total}${fromPro ? " (abzüglich Pro-Guthaben)" : ""} abgebucht, danach`} jeden Monat ${euro(price)} vom gewählten Zahlungsmittel – bis du kündigst.${c.mode === "sandbox" ? " <b>Testmodus: es fließt kein echtes Geld.</b>" : ""}</p>`;
+    <p class="foot" data-pmsg>${T ? `Dein Gratis-Test läuft weiter. Erst am <b>${esc(td)}</b> (letzter Testtag) werden ${total} abgebucht – bis dahin jederzeit kostenlos kündbar. Danach` : `Heute werden ${total}${fromPro ? " (abzüglich Pro-Guthaben)" : ""} abgebucht, danach`}${yr ? " gilt Premium 12 Monate und endet dann von selbst – es wird nichts weiter abgebucht." : ` jeden Monat ${euro(price)} vom gewählten Zahlungsmittel – bis du kündigst.`}${c.mode === "sandbox" ? " <b>Testmodus: es fließt kein echtes Geld.</b>" : ""}</p>`;
+  box.querySelectorAll("[data-cyc] button").forEach(b => b.onclick = () => { if (b.dataset.v !== cycle) checkout(box, done, plan, b.dataset.v); });
   const boxes = [...box.querySelectorAll("[data-c]")], buy = box.querySelector("[data-buy]"), msg = box.querySelector("[data-pmsg]");
   let sel = null;
   const drawPms = async () => { let pm; try { pm = await api("/app/api/pay/methods"); } catch(e){ msg.textContent = e.message; return; }
@@ -5525,8 +5531,8 @@ async function checkout(box, done, plan = "premium"){
   drawPms();
   buy.onclick = async () => {
     buy.disabled = true; msg.textContent = T ? "Wird bestellt …" : "Wird abgebucht …";
-    try { await post("/app/api/pay/consent", {agb: true, waiver: true, adult: true, plan});
-      const r = await post("/app/api/pay/buy", {method_id: sel, plan}); myPremium = r.premium; refreshHint(); done(r); }
+    try { await post("/app/api/pay/consent", {agb: true, waiver: true, adult: true, plan, cycle});
+      const r = await post("/app/api/pay/buy", {method_id: sel, plan, cycle}); myPremium = r.premium; refreshHint(); done(r); }
     catch(e){ msg.textContent = e.message; drawPms(); }
   };
 }
@@ -5538,7 +5544,7 @@ const hintBtn = () => payHint ? `<span class="hint-x" role="button" aria-label="
 function setHint(me){ payHint = !!(me && me.pay_hint); payHintUntil = me && me.premium ? me.premium.until : null;
   const t = document.querySelector('nav.tabs button[data-v="more"]'); if (!t) return;
   const x = t.querySelector(".hint-x"); if (payHint && !x) t.insertAdjacentHTML("beforeend", `<span class="hint-x">!</span>`); else if (!payHint && x) x.parentNode.removeChild(x); }
-async function refreshHint(){ try { const me = await api("/app/api/me"); mySub = me.sub || null; myPremium = me.premium || myPremium; setHint(me);
+async function refreshHint(){ try { const me = await api("/app/api/me"); setPrices(me.prices); mySub = me.sub || null; myPremium = me.premium || myPremium; setHint(me);
   if (current === "account") renderAccount(); else if (current === "more") renderMore(); } catch(_){} }
 window.payHintSheet = () => { const d = payHintUntil ? esc(dateDE(payHintUntil,{day:"numeric",month:"long"})) : "dem Testende";
   sheet("Zahlungsmittel fehlt", `<div class="tip"><i data-g="⚠️"></i> Hinterlege zuerst eine <b>belastbare Zahlungsmöglichkeit</b> – sonst endet dein 7-tägiger Gratis-Tarif am <b>${d}</b> einfach.</div>
@@ -5620,7 +5626,8 @@ window.cancelSub = () => { const S = mySub || {}, P = myPremium || {};
     async () => { const r = await post("/app/api/pay/cancel"); myPremium = r.premium; mySub = {...S, cancelled: new Date().toISOString()}; refreshHint();
       alert(r.message ? r.message.replace(/\*/g, "") : "Kündigung bestätigt."); renderMore(); }, "Jetzt kündigen"), 50);
 };
-const PREMIUM_PRICE = "20 € / Monat", PRO_PRICE = "10 € / Monat";
+let PREMIUM_PRICE = "20 € / Monat", PRO_PRICE = "10 € / Monat", PRICES = {premium: "20", pro: "10", year: "180", student: false, off: 30};
+function setPrices(P){ if (!P) return; PRICES = P; PREMIUM_PRICE = `${P.premium} € / Monat`; PRO_PRICE = `${P.pro} € / Monat`; }
 /* Pro-Erweiterungen der kostenlosen Module (10 €/Monat): Basis + drei passende Extras */
 const PRO_BASE = ["<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Bessere KI</b> – nie gedrosselt, stärkeres Modell für schwierige Aufgaben","<b>Vorrang im Support</b> vor kostenlosen Konten"];
 const PRO_TEXT = {
@@ -6011,7 +6018,7 @@ const USAGES = {
 const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt premium-opt${sel?" on":""}" ${onclick?`onclick="${onclick}"`:""}>
   <span class="ribbon">Empfohlen</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow" style="text-align:left"><b class="prem-name">Premium</b><div class="small muted">Alles drin – ohne Tageslimit.</div></div>${onclick?`<span class="radio${sel?" on":""}"></span>`:""}</div>
-  <div class="prem-price">${PREMIUM_PRICE}${myPremium&&myPremium.trial_used?"":`<span class="prem-trial">${TRIAL_TXT}</span>`}</div>
+  <div class="prem-price">${PREMIUM_PRICE}${myPremium&&myPremium.trial_used?"":`<span class="prem-trial">${TRIAL_TXT}</span>`}<div class="prem-year">oder ${PRICES.year} € im Jahr${PRICES.student ? ` · 🎓 Schülerpreis −${PRICES.off} %` : ""}</div></div>
   <ul class="prem-list">${PREMIUM_ITEMS.map(x=>`<li>${x}</li>`).join("")}</ul></button>`;
 const proCard = (k, sel, onclick) => { const u = USAGES[k];
   return `<button type="button" class="usage-opt pro-opt pro-pick${sel?" on":""}" onclick="${onclick}"><span class="ribbon pro-rib">Pro</span>
@@ -6433,10 +6440,13 @@ window.premiumSheet = async () => {
   let info;
   if (P.free) info = freeInfo("Premium");
   else if (paid && S && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. Premium bleibt aktiv bis <b>${dl(P.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (20 €)${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}`;
+  else if (paid && S && S.cycle === "jahr"){ const left = Math.round((new Date(P.until) - new Date()) / 864e5);
+    info = `<div class="tip"><i data-g="ok"></i> Premium-Jahresabo aktiv bis <b>${dl(P.until)}</b>. Es endet dann von selbst – es wird nichts weiter abgebucht${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>`
+      + (left <= 30 ? `<div class="tip"><i data-g="📅"></i> Jetzt um ein Jahr verlängern – das neue Jahr schließt nahtlos an:</div><div data-checkout data-cycle="jahr"></div>` : ""); }
+  else if (paid && S) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv. Nächste Abbuchung: <b>${dl(P.until)}</b> (${euro(S.price || 20)})${S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}`;
   else if (paid) info = `<div class="tip"><i data-g="ok"></i> Premium ist aktiv bis <b>${dl(P.until)}</b>.</div>`;
-  else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (20 €), danach 20 € im Monat.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
-  else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE}.</p>`;
+  else if (P.trial && S && S.first_due && !S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Abo bestellt${S.number ? ` (Vertrag ${esc(S.number)})` : ""}. Dein Test läuft weiter – erste Abbuchung am <b>${dl(S.first_due)}</b> (${euro(S.price || 20)}), ${S.cycle === "jahr" ? "dann gilt Premium 12 Monate und endet von selbst" : `danach ${euro(S.price || 20)} im Monat`}.</div>${S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="btn full sec" onclick="this.closest('.sheet-bg').remove();cancelSub()">Verträge hier kündigen</button>`;
+  else if (canTrial) info = `<p class="foot">7 Tage alles kostenlos. Danach endet der Test automatisch – ohne Bestellung wird nichts abgebucht. Zum Weiternutzen kostet Premium ${PREMIUM_PRICE} oder ${PRICES.year} € im Jahr${PRICES.student ? ` (🎓 Schülerpreis, ${PRICES.off} % günstiger)` : ""}.</p>`;
   else info = (proOn ? `<div class="tip"><i data-g="🚀"></i> Du hast <b>${esc(myPro.name)}</b>. Wechselst du zu Premium, bekommst du alles – dein restliches Pro-Guthaben wird angerechnet.</div>` : "") + (P.trial ? `<div class="tip"><i data-g="⏳"></i> Dein kostenloser Test läuft bis <b>${dl(P.until)}</b> und endet dann automatisch. Bestellst du jetzt, geht es ohne Unterbrechung weiter – abgebucht wird erst am <b>${dl(P.until)}</b>:</div>` : "") + `<div data-checkout></div>`;
   if (P.active && !P.trial) info += aboLink();
   const label = canTrial ? "Gratis testen" : "Fertig";
@@ -6445,7 +6455,8 @@ window.premiumSheet = async () => {
     if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); }
   }, label);
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
-  checkout(sb && sb.querySelector("[data-checkout]"), (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Premium ist aktiv ✓"); myPremium = r.premium; refreshHint(); });
+  const cbox = sb && sb.querySelector("[data-checkout]");
+  checkout(cbox, (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Premium ist aktiv ✓"); myPremium = r.premium; refreshHint(); }, "premium", (cbox && cbox.dataset.cycle) || "monat");
 };
 /* --- Familien-Abo: Hauptkonto bezahlt und verschickt Einladungslinks (jeder gilt für genau EINE Anmeldung) --- */
 const FAM_ITEMS = ["<b>Premium für jedes Konto</b> – alle Funktionen, kein Tageslimit", "<b>Gemeinsame Familienlisten</b> – eine Einkaufsliste für alle: wer im Laden ist, hakt ab, alle sehen es sofort", "<b>Aufgaben verteilen</b> – „Müll rausbringen“ an Lea, „Oma anrufen“ an Papa – jeder bekommt eine Mitteilung", "<b>Lieblingsgerichte → Einkaufsliste</b> – Gericht antippen, Zutaten stehen auf der Familienliste, Rezept Schritt für Schritt", "<b>Jeder hat sein eigenes, privates Konto</b> – niemand sieht die Chats oder To-dos der anderen",
@@ -7282,7 +7293,7 @@ function bootEarly(){
   if (/^#join=/i.test(location.hash)) return;
   let me; try { me = JSON.parse(localStorage.getItem("ypa-me") || "null"); } catch(_){ return; }
   if (!me || !me.name && me.guest === undefined) return;
-  try { isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null;
+  try { isGuest = !!me.guest; setPrices(me.prices); myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null;
     myName = ((me.name || "").split(" ")[0]) || ""; setTabAvatar(me); applyTier(); myFeatures = me.features || []; mySeen = me.seen || [];
     document.body.classList.toggle("guest", isGuest); applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));
     $("#tabs").classList.remove("hidden");
@@ -7291,7 +7302,7 @@ function bootEarly(){
 }
 async function start(){
   if (!start.ran){ start.ran = true; bootEarly(); }
-  try { const me = await api("/app/api/me"); isGuest = !!me.guest; myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier(); if (me.data_ack === false) dataAckSheet();
+  try { const me = await api("/app/api/me"); isGuest = !!me.guest; setPrices(me.prices); myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier(); if (me.data_ack === false) dataAckSheet();
     // Einladungslink geöffnet, obwohl schon jemand angemeldet ist: fragen, statt einfach das alte Konto zu öffnen
     const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];
     if (join){

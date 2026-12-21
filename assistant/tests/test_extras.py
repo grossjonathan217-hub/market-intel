@@ -90,7 +90,7 @@ def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F81
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     r = g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"})
     assert r.status_code == 200, r.text
-    assert pp.charges[-1][1] == "10.00"
+    assert pp.charges[-1][1] == "7.00"                                   # Schülerpreis (−30 %)
     me = g.get("/app/api/me").json()
     assert me["pro"]["active"] and not me["premium"]["active"] and me["limit"]["unlimited"]
     assert tier(svc, gsvc) == "pro" and me["sub"]["plan"] == "pro"
@@ -99,18 +99,18 @@ def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F81
     assert "watch_webpage" in denied                                            # nicht im Schüler-Pro
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 409
     assert g.post("/app/api/premium/trial").status_code == 409                  # Test nicht neben Pro
-    # Monatsabbuchung für Pro: 10 €
+    # Monatsabbuchung für Pro: 7 € (Schülerpreis)
     folder = svc.tenants.folder_of(uid)
     allp = svc.store.get("premium_accounts")
     allp[folder]["until"] = svc.now().date().isoformat()
     svc.store.set("premium_accounts", allp)
     assert asyncio.run(svc.run_billing()) == {"ok": 1}
-    assert pp.charges[-1][1] == "10.00"
+    assert pp.charges[-1][1] == "7.00"
     # Wechsel zu Premium: ungenutzter Pro-Monat wird angerechnet
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "premium"})
     r = g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "premium"})
     assert r.status_code == 200, r.text
-    assert 10.0 <= float(pp.charges[-1][1]) < 20.0
+    assert 7.0 <= float(pp.charges[-1][1]) < 14.0                           # Schüler-Premium 14 € minus Pro-Rest
     me = g.get("/app/api/me").json()
     assert me["premium"]["active"] and not me["pro"]["active"] and tier(svc, gsvc) == "premium"
     assert "watch_webpage" not in guest_denied(gsvc)                            # Premium: alle Extras
@@ -221,7 +221,7 @@ def test_pro_to_premium_and_back_keeps_data(svc, settings, pp):  # noqa: F811
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
     me = g.get("/app/api/me").json()
-    assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "10.00"
+    assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "7.00"
 
 
 def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):

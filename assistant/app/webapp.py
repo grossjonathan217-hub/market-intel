@@ -898,6 +898,7 @@ LOCK_ALLOWED = {"/app/api/me", "/app/api/logout", "/app/api/data_ack", "/app/api
                 "/app/api/pay/parent"}
 METHODS_KEY = "pay_methods"     # {Ordner: [{"id", "type", "brand", "last4", "expiry", "email", "ok", "checked", "default"}]}
 PAY_CUSTOMERS_KEY = "pay_customers"   # {Ordner: PayPal-Kunden-ID}
+YEAR_REMIND_DAYS = 14          # so viele Tage vor dem Ende eines Jahresabos wird erinnert
 BILLING_RETRIES = 3             # so viele Tage hintereinander wird eine fällige Monatszahlung versucht
 CONSENTS_KEY = "pay_consents"   # Nachweis der Zustimmungen (Zeit, Text-Version) je Konto
 CONSENT_TEXTS = {
@@ -908,6 +909,8 @@ CONSENT_TEXTS = {
                "Zeit zahle."),
     "adult": "Ich bin volljährig (mindestens 18 Jahre alt).",
 }
+CONSENT_YEAR = ("Jahresabo: Ich zahle 12 Monate im Voraus. Nach Ablauf der Widerrufsfrist gibt es kein Geld zurück, "
+                "auch nicht bei Kündigung. Das Abo endet nach 12 Monaten von selbst.")
 PARENT_CONSENT = "Ich bin volljährig und erziehungsberechtigt für das Kind, für das ich dieses Abo abschließe."
 PARENT_PAY_KEY = "parent_pay"   # {Hash des Links: {"uid", "plan", "email", "created"}} – Eltern bezahlen fürs Kind
 PARENT_PAY_DAYS = 7
@@ -3302,6 +3305,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "usage": usage(svc) if svc.guest else None,
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "pro": pro_view(svc) if svc.guest else None,
+                "prices": my_prices(svc),
                 "sub": sub_view(pay_entry(folder_of_svc(svc))) if svc.guest else None,
                 "premium_ended": svc.guest and premium_ended(svc),
                 "age": age_status(root, uid) if svc.guest else None,
@@ -4773,7 +4777,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"status": e.get("sub_status"), "cancelled": e.get("cancelled"), "until": e.get("until"),
                 "started": e.get("paid_since"), "billing": e.get("billing", "paypal_abo"), "number": e["sub_id"],
                 "failed": e.get("failed"), "first_due": e.get("first_due"),
-                "plan": plan_key(e), "price": float(plan_price(plan_key(e)))}
+                "plan": plan_key(e), "price": float(e.get("price") or plan_price(plan_key(e))),
+                "cycle": e.get("cycle") or "monat"}
 
     async def refresh_sub(folder: str) -> None:
         """Abo bei PayPal nachfragen, wenn der bezahlte Zeitraum abgelaufen ist (Verlängerung/Kündigung)."""
@@ -4815,7 +4820,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         pub = paypal.public(root)
         ok = pub["ready"] and legal.complete(root)
         return {"free": bool(root.store.get(FREE_UPGRADE_KEY, True)), "ready": ok, "client_id": pub["client_id"] if ok else "", "plan_id": pub["plan_id"] if ok else "",
-                "mode": pub["mode"], "monthly": paypal.MONTHLY, "pro_monthly": paypal.PRO_MONTHLY,
+                "mode": pub["mode"], "monthly": my_price(svc, "premium") if svc.guest else paypal.MONTHLY,
+                "pro_monthly": my_price(svc, "pro") if svc.guest else paypal.PRO_MONTHLY,
+                "yearly": my_price(svc, "premium", "jahr") if svc.guest else paypal.YEARLY,
+                "student": svc.guest and is_student(svc), "consent_year": CONSENT_YEAR,
+                "year_renew": bool(e.get("cycle") == "jahr" and not e.get("cancelled") and e.get("until") and
+                                   (date.fromisoformat(e["until"]) - root.now().date()).days <= 30),
                 "family": __import__("app.tenants", fromlist=["x"]).FAMILY_PLANS,
                 "pro_name": plan_name(svc, "pro") if svc.guest else "",
                 "price_note": legal.price_note(root), "consents": CONSENT_TEXTS, "agb_version": legal.AGB_VERSION,
@@ -4975,13 +4985,17 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
         from .tenants import folder_of_svc
-        return {"ok": True, "at": consent_save(uid, folder_of_svc(svc), plan, request)["at"]}
+        cycle = "jahr" if plan == "premium" and data.get("cycle") == "jahr" else "monat"
+        return {"ok": True, "at": consent_save(uid, folder_of_svc(svc), plan, request, cycle=cycle)["at"]}
 
-    def consent_save(uid: int, folder: str, plan: str, request: Request, payer: dict | None = None) -> dict:
+    def consent_save(uid: int, folder: str, plan: str, request: Request, payer: dict | None = None,
+                     cycle: str = "monat") -> dict:
         """Zustimmung festhalten; payer = Name/E-Mail der Eltern, wenn sie für ihr Kind abschließen."""
         rec = {"at": paypal.stamp(root), "user": uid, "folder": folder, "agb_version": legal.AGB_VERSION,
-               "texts": {**CONSENT_TEXTS, **({"adult": PARENT_CONSENT} if payer else {})}, "plan": plan,
-               "price": f"{plan_price(plan)} € / Monat", "ip_hash": _h(client_ip(request))[:16],
+               "texts": {**CONSENT_TEXTS, **({"adult": PARENT_CONSENT} if payer else {}),
+                         **({"jahr": CONSENT_YEAR} if cycle == "jahr" else {})}, "plan": plan,
+               "cycle": cycle, "price": f"{my_price(folder, plan, cycle)} € / {'Jahr' if cycle == 'jahr' else 'Monat'}",
+               "ip_hash": _h(client_ip(request))[:16],
                **({"payer": payer} if payer else {})}
         allc = root.store.get(CONSENTS_KEY) or []
         root.store.set(CONSENTS_KEY, [*allc, rec][-20000:])
@@ -5228,6 +5242,32 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         y, m = d.year + d.month // 12, d.month % 12 + 1
         return d.replace(year=y, month=m, day=min(d.day, _cal.monthrange(y, m)[1]))
 
+    def add_year(d: date) -> date:
+        import calendar as _cal
+        return d.replace(year=d.year + 1, day=min(d.day, _cal.monthrange(d.year + 1, d.month)[1]))
+
+    def is_student(folder_or_svc) -> bool:
+        from .tenants import USAGE_KEY
+        try:
+            gsvc = tenants.open(folder_or_svc)[0] if isinstance(folder_or_svc, str) else folder_or_svc
+            return (gsvc.store.get(USAGE_KEY) or "") == "schueler"
+        except Exception:  # noqa: BLE001
+            return False
+
+    def my_prices(svc) -> dict:
+        """Persönliche Preise für die App-Texte (Schüler −30 %)."""
+        st = bool(svc.guest) and is_student(svc)
+        f = lambda v: v.replace(".", ",").removesuffix(",00")  # noqa: E731
+        return {"premium": f(paypal.price("premium", "monat", st)), "pro": f(paypal.price("pro", "monat", st)),
+                "year": f(paypal.price("premium", "jahr", st)), "student": st, "off": round(paypal.STUDENT_OFF * 100)}
+
+    def my_price(folder_or_svc, plan: str, cycle: str = "monat") -> str:
+        """Persönlicher Preis: Familie fest, sonst Pro/Premium (monatlich/jährlich, Schüler −30 %)."""
+        from .tenants import FAMILY_PLANS
+        if plan in FAMILY_PLANS:
+            return FAMILY_PLANS[plan]["price"]
+        return paypal.price(plan, cycle if plan == "premium" else "monat", is_student(folder_or_svc))
+
     @app.post("/app/api/pay/buy")
     async def pay_buy(request: Request):
         """Premium (20 €/Monat) oder Pro des eigenen Moduls (10 €/Monat) vom gewählten Zahlungsmittel abonnieren.
@@ -5258,13 +5298,22 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if plan in FAMILY_PLANS and family_head(root, folder):
             raise HTTPException(409, "Du bist schon in einer Familie. Verlass sie zuerst, um selbst ein "
                                      "Familien-Abo abzuschließen.")
+        cycle = "jahr" if plan == "premium" and data.get("cycle") == "jahr" else "monat"
         c = last_consent(folder)
         if not c or root.now() - datetime.fromisoformat(c["at"]).replace(tzinfo=root.now().tzinfo) > CONSENT_MAX_AGE \
-                or (c.get("plan") or "premium") != plan:
+                or (c.get("plan") or "premium") != plan or (c.get("cycle") or "monat") != cycle:
             raise HTTPException(400, "Bitte zuerst den AGB und dem Widerrufsverzicht zustimmen.")
         e = pay_entry(folder)
         prem, pro = premium_info(root, folder), pro_info(root, folder)
         open_sub = e.get("billing") == "vault" and not e.get("cancelled")
+        # Jahresabo läuft bald ab: vorab um ein weiteres Jahr verlängern (schließt nahtlos an)
+        renew = (plan == "premium" and cycle == "jahr" and open_sub and e.get("cycle") == "jahr" and e.get("until")
+                 and (date.fromisoformat(e["until"]) - root.now().date()).days <= 30)
+        if renew:
+            open_sub = False
+        if plan == "premium" and prem["active"] and open_sub and cycle == "jahr":
+            raise HTTPException(409, "Du hast Premium schon monatlich abonniert. Kündige das Monatsabo – wenn es "
+                                     "abgelaufen ist, kannst du das Jahresabo abschließen.")
         if plan == "premium" and prem["active"] and open_sub:
             raise HTTPException(409, "Du hast Premium schon abonniert.")
         if plan in FAMILY_PLANS and open_sub:
@@ -5282,7 +5331,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if m.get("ok") is not True:
             raise HTTPException(402, "Dieses Zahlungsmittel ist nicht belastbar – bitte unter Konto → Zahlungsmittel "
                                      "ein belastbares hinterlegen.")
-        price = plan_price(plan)
+        price = my_price(svc, plan, cycle)
+        yearly = cycle == "jahr"
+        period = "erstes Jahr" if yearly else "erster Monat"
         name = plan_name(svc, plan)
         number = "YPA-" + secrets.token_hex(4).upper()
         today = root.now().date()
@@ -5293,14 +5344,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             methods_store(folder, ms)
             e.update({"billing": "vault", "plan": "premium", "sub_id": number, "sub_status": "ACTIVE",
                       "first_due": prem["until"], "consent_at": c["at"], "failed": None, "tries": 0,
-                      "ordered": paypal.stamp(root)})
+                      "ordered": paypal.stamp(root), "cycle": cycle, "price": price})
+            e.pop("reminded", None)
             for k in ("requested", "cancelled", "ended_ack"):
                 e.pop(k, None)
             pay_store(folder, e)
             svc.store.note("konto", (
                 "💎 *Premium bestellt.*\n"
                 f"Vertragsnummer: {number}\nDein Gratis-Test läuft bis {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')}. "
-                f"An diesem Tag werden {price} € (erster Monat) von {method_label(m)} abgebucht, danach monatlich {price} €.\n"
+                f"An diesem Tag werden {price} € ({period}) von {method_label(m)} abgebucht"
+                + (", das Jahresabo endet nach 12 Monaten von selbst.\n" if yearly else f", danach monatlich {price} €.\n") +
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), Beginn nach dem Test "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
                 "Kündigen jederzeit – auch vor der ersten Abbuchung: Profil → Rechtliches → „Verträge hier kündigen“."))
@@ -5317,12 +5370,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             end = date.fromisoformat(pro["until"])
             start = date.fromisoformat(e.get("period_start") or e["paid_since"])
             days = max(1, (end - start).days)
-            credit = round(float(paypal.PRO_MONTHLY) * max(0, (end - today).days) / days, 2)
+            credit = round(float(e.get("price") or paypal.PRO_MONTHLY) * max(0, (end - today).days) / days, 2)
         amount = f"{max(0.0, float(price) - credit):.2f}"
         cap = None
         if float(amount) > 0:
             try:
-                cap = await paypal.charge(root, m["type"], m["id"], amount, f"{name}: erster Monat",
+                cap = await paypal.charge(root, m["type"], m["id"], amount, f"{name}: {period}",
                                           folder, f"{number}-1", merchant=False)
             except paypal.PayPalDeclined:
                 m.update(ok=False, checked=paypal.stamp(root), reason="Abbuchung abgelehnt")
@@ -5335,16 +5388,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             x["default"] = x["id"] == mid
         m.update(ok=True, checked=paypal.stamp(root), reason=None)
         methods_store(folder, ms)
-        until = add_month(today).isoformat()
         e = pay_entry(folder)
+        start = date.fromisoformat(e["until"]) if renew else today
+        until = (add_year(start) if yearly else add_month(start)).isoformat()
         charges = list(e.get("charges") or [])
         if cap:
             charges.append({"at": paypal.stamp(root), "amount": float(amount), "capture": cap,
-                            "what": f"{name}: 1. Monat" + (f" (abzgl. {credit:.2f} € Pro-Guthaben)" if credit else "")})
+                            "what": f"{name}: " + ("Jahr ab " + start.strftime("%d.%m.%Y") if yearly else "1. Monat")
+                            + (f" (abzgl. {credit:.2f} € Pro-Guthaben)" if credit else "")})
         e.update({"billing": "vault", "plan": plan, "sub_id": number, "sub_status": "ACTIVE", "until": until,
-                  "paid_since": today.isoformat(), "period_start": today.isoformat(), "consent_at": c["at"],
-                  "failed": None, "tries": 0, "charges": charges})
-        for k in ("trial", "requested", "cancelled", "ended_ack", "first_due"):
+                  "paid_since": e.get("paid_since") if renew else today.isoformat(), "period_start": start.isoformat(),
+                  "consent_at": c["at"], "failed": None, "tries": 0, "charges": charges, "cycle": cycle, "price": price})
+        for k in ("trial", "requested", "cancelled", "ended_ack", "first_due", "reminded"):
             e.pop(k, None)
         e.setdefault("since", today.isoformat())
         pay_store(folder, e)
@@ -5353,15 +5408,20 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         emoji = "🚀" if plan == "pro" else "💎"
         svc.store.note("konto", (
             f"{emoji} *Danke! {name} ist aktiv.*\n"
-            f"Vertragsnummer: {number}\nBezahlt: {amount} € erster Monat (von {method_label(m)})"
+            f"Vertragsnummer: {number}\nBezahlt: {amount} € {period} (von {method_label(m)})"
             + (f" – {credit:.2f} € aus deinem Pro-Abo angerechnet" if credit else "") + "\n"
-            f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({price} €, danach monatlich)\n"
+            + (f"Gültig bis {date.fromisoformat(until).strftime('%d.%m.%Y')} – das Jahresabo endet dann von selbst, "
+               "vorher erinnern wir dich.\n" if yearly else
+               f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({price} €, danach monatlich)\n") +
             f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
             "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
-            "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“ (oder /kuendigen).\n"
-            "AGB: /agb · Widerrufsbelehrung: /widerruf"))
+            + ("Nach Ablauf der Widerrufsfrist gibt es kein Geld zurück, auch nicht bei Kündigung.\n" if yearly else
+               "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“ (oder /kuendigen).\n")
+            + "AGB: /agb · Widerrufsbelehrung: /widerruf"))
         if mail:
             await mail_user(uid, *buy_mail(user_name(uid), name.removeprefix("YPA "), number,
+                                           f"Bezahlt: {amount.replace('.', ',')} € für das erste Jahr, gültig bis "
+                                           f"{date.fromisoformat(until).strftime('%d.%m.%Y')}" if yearly else
                                            f"Bezahlt: {amount.replace('.', ',')} € für den ersten Monat, nächste Abbuchung am "
                                            f"{date.fromisoformat(until).strftime('%d.%m.%Y')}", price.replace(".", ",")))
         inner = getattr(root.wa, "_inner", root.wa)
@@ -5382,11 +5442,25 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         due = e["until"]
         initial = bool(e.get("first_due"))
         plan = plan_key(e)
-        amount = plan_price(plan)
+        yearly = e.get("cycle") == "jahr"
         name = plan_name(folder, plan)
+        if yearly and not initial:  # Jahresabo: endet nach 12 Monaten von selbst – keine Abbuchung
+            e.update({"cancelled": paypal.stamp(root), "sub_status": "EXPIRED", "cancel_kind": "Laufzeitende",
+                      "cancel_via": "Jahresende"})
+            pay_store(folder, e)
+            if tenants is not None:
+                gsvc, _ = tenants.get(uid)
+                msg = (f"📅 *Dein {name.removeprefix('YPA ')}-Jahr ist zu Ende.* Es wurde nichts abgebucht. "
+                       "Weitermachen: Profil → Premium → Jahresabo oder monatlich.")
+                gsvc.store.note("konto", msg)
+                await push_all(gsvc, msg, "Jahresabo beendet")
+                tenants.reload(folder)
+            return "ended"
+        amount = e.get("price") or plan_price(plan)
         try:
             cap = await paypal.charge(root, m["type"], m["id"], amount,
-                                      f"{name}: erster Monat" if initial else f"{name}: Monatsbeitrag",
+                                      (f"{name}: erstes Jahr" if yearly else f"{name}: erster Monat") if initial
+                                      else f"{name}: Monatsbeitrag",
                                       folder, f"{e['sub_id']}-{due}", merchant=True)
         except paypal.PayPalDeclined:
             ms = methods_of(folder)
@@ -5414,9 +5488,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             log.warning("Monatszahlung %s nicht möglich: %s", folder, ex)
             return "error"
         e = pay_entry(folder)
-        e["until"] = add_month(date.fromisoformat(due)).isoformat()
+        e["until"] = (add_year if yearly else add_month)(date.fromisoformat(due)).isoformat()
         e.setdefault("charges", []).append({"at": paypal.stamp(root), "amount": float(amount), "capture": cap,
-                                           "what": f"Monat ab {date.fromisoformat(due).strftime('%d.%m.%Y')}"})
+                                           "what": f"{'Jahr' if yearly else 'Monat'} ab "
+                                                   f"{date.fromisoformat(due).strftime('%d.%m.%Y')}"})
         e["period_start"] = due
         e.update(failed=None, tries=0, sub_status="ACTIVE")
         if initial:
@@ -5432,6 +5507,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
             gsvc.store.note("konto", f"🧾 {name + (' gestartet: ' if initial else ' – Monatsbeitrag: ')}"
+                                            + ("(ganzes Jahr) " if yearly else "") +
                                             f"{amount} € von {method_label(m)} "
                                             f"abgebucht. Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
             tenants.reload(folder)
@@ -5452,6 +5528,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         today = root.now().date().isoformat()
         for uid, folder in tenants.guest_accounts():
             e = pay_entry(folder)
+            await year_reminder(uid, folder, e)
             if e.get("billing") != "vault" or e.get("last_try") == today or e.get("cancelled") \
                     or not e.get("until") or e["until"] > today:
                 continue
@@ -5460,6 +5537,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             r = await charge_month(uid, folder)
             out[r] = out.get(r, 0) + 1
         return out
+
+    async def year_reminder(uid: int, folder: str, e: dict) -> None:
+        """Jahresabo: 14 Tage vor dem Ende einmal erinnern (es verlängert sich nicht von selbst)."""
+        if e.get("cycle") != "jahr" or e.get("cancelled") or e.get("reminded") or not e.get("until") \
+                or e.get("first_due"):
+            return
+        left = (date.fromisoformat(e["until"]) - root.now().date()).days
+        if not 0 <= left <= YEAR_REMIND_DAYS:
+            return
+        e["reminded"] = paypal.stamp(root)
+        pay_store(folder, e)
+        if tenants is not None:
+            gsvc, _ = tenants.get(uid)
+            msg = (f"📅 *Dein Premium-Jahr endet am {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.* "
+                   "Es verlängert sich nicht von selbst. Verlängern: Profil → Premium → Jahresabo – das neue Jahr "
+                   "schließt nahtlos an.")
+            gsvc.store.note("konto", msg)
+            await push_all(gsvc, msg, "Jahresabo endet bald")
 
     root.run_billing = run_billing
 
@@ -6099,7 +6194,7 @@ werden.</label></p>
         name, pkg = user_name(uid), plan_name(svc, plan).removeprefix("YPA ")
         free = bool(root.store.get(FREE_UPGRADE_KEY, True))
         cost = ("Vor dem offiziellen Start ist das Abo kostenlos – es wird nichts abgebucht." if free else
-                f"Kosten: {plan_price(plan)} € pro Monat, jederzeit zum Monatsende kündbar.")
+                f"Kosten: {my_price(svc, plan)} € pro Monat, jederzeit zum Monatsende kündbar.")
         if not await mail_to(email, f"{name} möchte YPA {pkg} – bitte bestätigen", (
                 f"Hallo,\n\n{name} nutzt YPA – Your Personal Assistant (KI-Assistent für Schule und Alltag) und möchte "
                 f"{pkg}. Weil {name} unter 18 ist, kannst nur du das Abo abschließen.\n\n{cost}\n\n"
@@ -6153,7 +6248,7 @@ werden.</label></p>
         age = age_status(root, uid)["age"]
         free = bool(root.store.get(FREE_UPGRADE_KEY, True))
         ready = paypal.ready(root) and legal.complete(root)
-        price = "kostenlos bis zum offiziellen Start" if free else f"{plan_price(plan).replace('.', ',')} € pro Monat · monatlich kündbar"
+        price = "kostenlos bis zum offiziellen Start" if free else f"{my_price(gsvc, plan).replace('.', ',')} € pro Monat · monatlich kündbar"
         head = f"""<p><b>{e(name)}</b> ({age}) nutzt <b>YPA – Your Personal Assistant</b> und möchte <b>{e(pkg)}</b>.
 Weil {e(name)} unter 18 ist, schließt du als Elternteil das Abo ab{"" if free else " und bezahlst es"}. {e(name)} kann danach
 alle Funktionen nutzen – eine Zahlungsmöglichkeit bekommt {e(name)} nicht.</p>
@@ -6309,7 +6404,7 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
                            mail=False)  # Bestätigung geht an die Eltern (ppay_done), nicht ans Kind
         ppay_drop(t)
         pkg = plan_name(folder, r["plan"]).removeprefix("YPA ")
-        price = plan_price(r["plan"]).replace(".", ",")
+        price = my_price(folder, r["plan"]).replace(".", ",")
         when = (f"Erste Abbuchung am {date.fromisoformat(res['first_due']).strftime('%d.%m.%Y')} (Ende des Gratis-Tests)"
                 if res.get("first_due") else "Der erste Monat wurde heute abgebucht")
         await ppay_done(r, payer, f"du hast YPA {pkg} für {user_name(uid)} abgeschlossen.\nAbo-Nummer: {res['number']}\n"
@@ -6335,8 +6430,9 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
             return {"paid": 0, "suggest": 0, "days": 0, "in_withdrawal": False}
         days = (root.now().date() - date.fromisoformat(start)).days
         first = (e.get("charges") or [{}])[0].get("amount")
-        paid = float(first) if first else float(plan_price(plan_key(e)))
-        used = round(paid * min(days, 30) / 30, 2)
+        paid = float(first) if first else float(e.get("price") or plan_price(plan_key(e)))
+        span = 365 if e.get("cycle") == "jahr" else 30   # Wertersatz: genutzte Tage des bezahlten Zeitraums
+        used = round(paid * min(days, span) / span, 2)
         return {"paid": paid, "days": days, "in_withdrawal": days <= 14,
                 "suggest": round(paid - used, 2) if days <= 14 else 0.0}
 
