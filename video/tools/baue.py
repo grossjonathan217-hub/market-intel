@@ -1,0 +1,44 @@
+"""Ein Befehl für ein ganzes ypa-Video.
+python3 video/tools/baue.py video/projekte/<name> [--nur-blatt] [--ohne-stimme]
+Schritte: Sprecher (nur geänderte Zeilen) -> Kontaktbogen -> Bilder -> Musik -> Mischung -> ausgabe/<name>.mp4
+Pfade zu den Python-Umgebungen: env YPA_QVENV (Qwen + Whisper), YPA_VENV (numpy/soundfile).
+"""
+import json, os, subprocess, sys
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+SCR = "/tmp/claude-0/s/732645679756/scratchpad/voice"
+QPY = os.environ.get("YPA_QVENV", f"{SCR}/qvenv") + "/bin/python"
+PY = os.environ.get("YPA_VENV", f"{SCR}/venv") + "/bin/python"
+ENV = dict(os.environ, HF_HUB_DISABLE_XET="1", SSL_CERT_FILE="/root/.ccr/ca-bundle.crt")
+
+
+def lauf(*cmd):
+    print("»", " ".join(str(c) for c in cmd[:3]), flush=True); subprocess.run(cmd, check=True, env=ENV)
+
+
+def main():
+    p = os.path.abspath(sys.argv[1]); name = os.path.basename(p); b = os.path.join(p, "build")
+    if "--ohne-stimme" not in sys.argv:
+        lauf(QPY, f"{HIER}/sprecher.py", p)
+    z = json.load(open(f"{b}/zeiten.json"))
+    ts = [round(x["start"] + 0.6, 2) for x in z["zeilen"]] + [round(z["dauer"] - 0.3, 2)]
+    lauf("node", f"{HIER}/render.mjs", p, "--blatt", ",".join(map(str, ts)))
+    if "--nur-blatt" in sys.argv: return
+    lauf("node", f"{HIER}/render.mjs", p)
+    skript = json.load(open(f"{p}/skript.json"))
+    lauf(PY, f"{HIER}/musik.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 100)))
+    os.makedirs(os.path.join(HIER, "..", "ausgabe"), exist_ok=True)
+    out = os.path.abspath(os.path.join(HIER, "..", "ausgabe", f"{name}.mp4"))
+    m = skript.get("musik_lautstaerke", 0.22)
+    # Musik wird leiser, sobald der Sprecher redet (Sidechain); Ziel: -14 LUFS für Social Media
+    flt = (f"[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,asplit=2[v1][v2];"
+           f"[2:a]aresample=48000,volume={m}[mu];[mu][v1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[md];"
+           f"[v2][md]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
+    lauf("ffmpeg", "-loglevel", "error", "-y", "-i", f"{b}/bild.mp4", "-i", f"{b}/stimme.wav", "-i", f"{b}/musik.wav",
+         "-filter_complex", flt, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
+         "-movflags", "+faststart", out)
+    print("FERTIG:", out)
+
+
+if __name__ == "__main__":
+    main()

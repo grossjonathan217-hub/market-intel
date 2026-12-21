@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../tools/stage.css">
+<style>
+  .hook { font-size: 150px; font-weight: 900; letter-spacing: -4px; line-height: 1; }
+  .in { position: absolute; }
+  #typ { left: 110px; top: 1097px; width: 280px; height: 41px; background: #040917; font-size: 25px; line-height: 41px; color: #fff; white-space: nowrap; overflow: hidden; }
+  .blase { position: absolute; font-size: 26px; line-height: 1.35; padding: 16px 22px; border-radius: 30px; }
+  #frage { right: 20px; top: 175px; background: #0a84ff; border-bottom-right-radius: 8px; }
+  #tippt { left: 20px; top: 270px; background: rgba(22, 30, 64, .92); border: 2px solid #e3c27a55; padding: 22px 28px; font-size: 34px; letter-spacing: 4px; }
+  #antwort { left: 20px; top: 270px; width: 420px; background: rgba(22, 30, 64, .92); border: 2px solid #e3c27a55; border-bottom-left-radius: 8px; }
+  #tabs { left: 0; right: 0; bottom: 0; height: 84px; overflow: hidden; }
+  #tabs img { top: -1154px; }
+  #cta-icon { left: 390px; top: 420px; width: 300px; height: 300px; border-radius: 68px; box-shadow: 0 30px 120px #1d4fc4aa; }
+  #cta-ypa { top: 780px; font-size: 200px; font-weight: 900; letter-spacing: -2px; }
+  #cta-satz { top: 1030px; font-size: 80px; font-weight: 800; letter-spacing: -1px; }
+  #cta-knopf { left: 160px; width: 760px; top: 1230px; padding: 34px 0; border-radius: 70px; text-align: center; font-size: 50px; font-weight: 800;
+    background: linear-gradient(90deg, #0a6cff, #3f9bff); box-shadow: 0 20px 60px #0a84ff66; }
+  .funke { position: absolute; color: #cfe3ff; font-size: 60px; text-shadow: 0 0 20px #8ec5ff; }
+</style></head>
+<body><div id="buehne">
+  <canvas id="himmel" width="1080" height="1920"></canvas>
+
+  <div id="hook">
+    <div class="abs mitte hook" id="h1" style="top:700px">Zu viel</div>
+    <div class="abs mitte hook" id="h2" style="top:860px"><span class="blau">im Kopf?</span></div>
+  </div>
+  <div id="chips"></div>
+
+  <div class="ut" id="ut" style="top:200px"></div>
+
+  <div class="phone" id="phone" style="top:450px; height:1266px; transform-origin:50% 0"><div class="screen" id="screen">
+    <div class="in" id="chat" style="inset:0">
+      <img src="bilder/chat_bg.png">
+      <div class="in" id="typ"></div>
+      <div class="blase" id="frage">Was steht morgen an?</div>
+      <div class="blase" id="tippt">•••</div>
+      <div class="blase" id="antwort">Morgen um 16 Uhr reparierst du das Fahrrad 🚲, um 18 Uhr ist Training ⚽.</div>
+    </div>
+    <div class="in" id="heute" style="inset:0; overflow:hidden">
+      <img id="heute-img" src="bilder/heute.png">
+      <div class="in" id="tabs"><img src="bilder/heute_oben.png"></div>
+      <div class="in" id="dunkel" style="inset:0; background:#000"></div>
+      <div id="banner"></div>
+    </div>
+    
+  </div></div>
+
+  <div id="cta">
+    <div class="funke" id="f1" style="left:700px; top:400px">✦</div>
+    <div class="funke" id="f2" style="left:330px; top:660px; font-size:40px">✦</div>
+    <div class="funke" id="f3" style="left:760px; top:700px; font-size:34px">✦</div>
+    <img class="abs" id="cta-icon" src="bilder/ypa_icon.png">
+    <div class="abs mitte" id="cta-ypa"><span class="blau">YPA</span></div>
+    <div class="abs mitte" id="cta-satz">Dein Kopf hat <span class="blau">Pause.</span></div>
+    <div class="abs" id="cta-knopf">Jetzt kostenlos ausprobieren</div>
+  </div>
+</div>
+<script src="../../tools/stage.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const {prog, ease, lerp, rein, st, en} = S;
+const CHIPS = [["📅 Zahnarzt 16:00", 70, 330], ["📝 Mathe-Arbeit Fr.", 560, 450], ["📚 Vokabeln S. 42", 330, 200], ["🎂 Lenas Geburtstag", 90, 1160],
+  ["🛒 Milch & Brot", 610, 1270], ["📞 Oma anrufen", 120, 1440], ["⚽ Training 18:00", 580, 1560], ["💸 Rechnung Stadtwerke", 230, 1720]];
+$('chips').innerHTML = CHIPS.map(([t, x, y], i) => `<div class="chip" id="c${i}" style="left:${x}px; top:${y}px">${t}</div>`).join('');
+const BANNER = [["jetzt", "⏰ <b>In 60 Min: Zahnarzt.</b> Damit du pünktlich bist, musst du um 15:20 los."],
+  ["jetzt", "🌙 <b>Abendcheck:</b> Morgen 18 Uhr Training. Denk an die Sporttasche!"],
+  ["jetzt", "🎂 <b>Lena hat in 3 Tagen Geburtstag.</b> Soll ich dir Geschenkideen zeigen?"]];
+$('banner').innerHTML = BANNER.map(([z, t], i) => `<div class="banner" id="b${i}"><img src="bilder/ypa_icon.png"><div style="flex:1">
+  <div class="kopf"><b>YPA</b><span>${z}</span></div><div class="txt">${t}</div></div></div>`).join('');
+
+window.frame = t => {
+  const B = st('b'), C = st('c'), D = st('d'), E = st('e'), F = st('f'), G = st('g');
+  S.himmel($('himmel'), t);
+  // 1) Hook: Wörter springen rein, Gedanken-Chips schwirren, dann fliegt alles ins Handy
+  const weg = ease.in(prog(t, B - .15, B + .45));
+  rein($('h1'), t, .25, .4, {y: 0, s: .6, e: ease.back}); rein($('h2'), t, .65, .4, {y: 0, s: .6, e: ease.back});
+  $('hook').style.opacity = 1 - prog(t, B - .1, B + .25); $('hook').style.transform = `translateY(${-weg * 200}px) scale(${1 - weg * .3})`;
+  CHIPS.forEach(([_, x, y], i) => { const el = $('c' + i); const a = .15 + i * .12; const k = ease.back(prog(t, a, a + .4));
+    const dx = (540 - x - 150) * weg, dy = (1150 - y) * weg;
+    el.style.opacity = prog(t, a, a + .2) * (1 - prog(t, B + .2, B + .45));
+    el.style.transform = `translate(${dx + Math.sin(t * 1.7 + i) * 14}px, ${dy + Math.cos(t * 1.3 + i * 2) * 12}px) scale(${k * (1 - weg * .7)}) rotate(${Math.sin(t + i) * 4}deg)`; });
+  // 2) Handy kommt hoch, geht zum Schluss wieder runter
+  const hoch = ease.back(prog(t, B - .25, B + .55)), runter = ease.in(prog(t, F - .4, F + .2));
+  // Kamera: Zoom auf das, worum es gerade geht (Ursprung oben, Untertitel bleiben frei)
+  const zoom = 1.1 + .22 * ease.inOut(prog(t, C + .4, C + 1.2)) - .22 * ease.inOut(prog(t, D - .4, D + .3)) + .2 * ease.inOut(prog(t, E - .1, E + .6));
+  $('phone').style.transform = `translateY(${(1 - hoch) * 1500 + runter * 1500}px) rotate(${(1 - hoch) * 6}deg) scale(${zoom})`;
+  // Chat: tippen, senden, „tippt…“, Antwort
+  const ziel = 'Was steht morgen an?', tk = prog(t, B + .9, C + .5);
+  $('typ').textContent = ziel.slice(0, Math.round(tk * ziel.length)) + (tk > 0 && tk < 1 && (t * 2 % 1) < .5 ? '|' : '');
+  $('typ').style.opacity = tk > 0 && t < C + .75 ? 1 : 0;
+  rein($('frage'), t, C + .75, .35, {y: 30, s: .8, e: ease.back});
+  $('tippt').style.opacity = t > C + 1.1 && t < C + 1.9 ? .55 + .45 * Math.sin(t * 12) : 0;
+  rein($('antwort'), t, C + 1.9, .4, {y: 30, s: .85, e: ease.back});
+  // 3) Heute-Seite schiebt sich rein und scrollt
+  const wechsel = ease.inOut(prog(t, D - .35, D + .2));
+  $('chat').style.transform = `translateX(${-wechsel * 30}%)`; $('chat').style.opacity = 1 - wechsel * .6;
+  $('heute').style.transform = `translateX(${(1 - wechsel) * 100}%)`;
+  $('heute-img').style.transform = `translateY(${-ease.inOut(prog(t, D + .7, E - .1)) * 760}px)`;
+  // 4) Mitteilungen fallen von oben rein, Hintergrund wird dunkler
+  $('dunkel').style.opacity = .45 * prog(t, E - .1, E + .4);
+  BANNER.forEach((_, i) => { const a = E + .25 + i * .85; const k = ease.back(prog(t, a, a + .45));
+    const nachher = BANNER.slice(i + 1).reduce((s, _, j) => s + 218 * ease.out(prog(t, E + .25 + (i + 1 + j) * .85, E + .25 + (i + 1 + j) * .85 + .4)), 0);
+    const el = $('b' + i); el.style.opacity = prog(t, a, a + .15); el.style.top = (80 + nachher) + 'px'; el.style.transform = `translateY(${(1 - k) * -220}px) scale(${lerp(.92, 1, k)})`; });
+  // Untertitel oben (nur in der Mitte des Videos)
+  S.untertitel($('ut'), t, {nur: ['b', 'c', 'd', 'e']});
+  // 5) Schluss: Icon, YPA, Satz, Knopf
+  rein($('cta-icon'), t, F - .05, .5, {y: 0, s: .3, e: ease.back}); rein($('cta-ypa'), t, F + .15, .45, {y: 60});
+  rein($('cta-satz'), t, F + .55, .45, {y: 60}); const kk = rein($('cta-knopf'), t, G - .1, .45, {y: 60, s: .8, e: ease.back});
+  if (kk >= 1) $('cta-knopf').style.transform = `scale(${1 + .03 * Math.sin((t - G) * 5)})`;
+  ['f1', 'f2', 'f3'].forEach((f, i) => { $(f).style.opacity = prog(t, F + .2 + i * .15, F + .5 + i * .15) * (.5 + .5 * Math.sin(t * 3 + i * 2));
+    $(f).style.transform = `scale(${.8 + .3 * Math.sin(t * 2 + i)}) rotate(${t * 20}deg)`; });
+};
+</script></body></html>

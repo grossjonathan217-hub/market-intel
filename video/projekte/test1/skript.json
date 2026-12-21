@@ -1,0 +1,42 @@
+{
+ "titel": "Testvideo 1 – Zu viel im Kopf?",
+ "format": "9:16",
+ "pause": 0.35,
+ "zeilen": [
+  {
+   "id": "a",
+   "text": "Zu viel im Kopf?",
+   "pause": 1.1
+  },
+  {
+   "id": "b",
+   "text": "YPA ist dein persönlicher Assistent.",
+   "pause": 0.3
+  },
+  {
+   "id": "c",
+   "text": "Frag einfach, was morgen ansteht.",
+   "pause": 2.2
+  },
+  {
+   "id": "d",
+   "text": "Termine, To-dos, Wetter und Wecker: alles auf einen Blick.",
+   "pause": 0.6
+  },
+  {
+   "id": "e",
+   "text": "Und YPA meldet sich von selbst, bevor du etwas vergisst.",
+   "pause": 1.6
+  },
+  {
+   "id": "f",
+   "text": "YPA. Dein Kopf hat Pause.",
+   "pause": 0.3
+  },
+  {
+   "id": "g",
+   "text": "Jetzt kostenlos ausprobieren."
+  }
+ ],
+ "vorlauf": 0.5
+}
