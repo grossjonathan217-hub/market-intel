@@ -5647,7 +5647,6 @@ window.cancelSub = () => { const S = mySub || {}, P = myPremium || {};
 let PREMIUM_PRICE = "20 € / Monat", PRO_PRICE = "10 € / Monat", PRICES = {premium: "20", pro: "10", year: "180", student: false, off: 30};
 function setPrices(P){ if (!P) return; PRICES = P; PREMIUM_PRICE = `${P.premium} € / Monat`; PRO_PRICE = `${P.pro} € / Monat`; }
 /* Pro-Erweiterungen der kostenlosen Module: Basis + passende Extras je Modul */
-const PRO_BASE = ["<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Bessere KI</b> – nie gedrosselt, stärkeres Modell für schwierige Aufgaben","<b>Vorrang im Support</b> vor kostenlosen Konten"];
 const PRO_TEXT = {
   schueler: {routinen:"<b>Lern-Routinen</b> – z. B. jeden Tag um 17 Uhr Vokabeln abfragen", hintergrund:"<b>Referate & Recherchen</b> gründlich im Hintergrund erledigen", morgenbrief:"<b>Morgenbrief</b> mit Stundenplan, To-dos und Wetter"},
   beruf: {morgenbrief:"<b>Morgenbrief</b> mit Terminen, wichtigen Mails und To-dos", hintergrund:"<b>Recherchen & Ausarbeitungen</b> gründlich im Hintergrund", beobachten:"<b>Webseiten beobachten</b> – z. B. Jobangebote, Preise, News"},
@@ -5659,8 +5658,24 @@ const PRO_ALL = {tagesplan: "<b>Tagesplan</b> – To-dos und Lernen passend in d
 const PRO_TEXT0 = Object.fromEntries(Object.entries(PRO_TEXT).map(([k, v]) => [k, Object.keys(v)]));
 for (const k in PRO_TEXT) PRO_TEXT[k] = {...PRO_ALL, ...PRO_TEXT[k]};
 const proKeys = (k) => (window._tarife && window._tarife.plans[k]) || (k === myUsage && myPro && myPro.extras ? myPro.extras.map(e => e.key) : PRO_TEXT0[k] || []);
-const PRO_ADD = {};
-const proItems = (pro) => [...PRO_BASE, ...(PRO_ADD[myUsage] || []), ...((pro && pro.extras) || []).map(x => (PRO_TEXT[myUsage] || {})[x.key] || `<b>${esc(x.name)}</b>`)];
+/* Kurze Pro-Liste je Modul: eine Zeile fasst mehrere Pro-Schlüssel zusammen; nicht abgedeckte Schlüssel bekommen ihre lange Zeile */
+const PRO_ONE = "<b>Kein Tageslimit & bessere KI</b> – dazu Vorrang im Support";
+const PRO_REST = ["<b>Gemeinsame Listen, Monatsbericht und alle Home-Geräte</b>", ["listen", "monatsbericht", "geraete"]];
+const PRO_SHORT = {
+  schueler: [["<b>Morgenbrief & Tagesplan</b> – Stundenplan, To-dos und Lernen fertig geplant", ["morgenbrief", "tagesplan"]],
+    ["<b>Lernen mit Plan</b> – Lern-Routinen und Ziele rückwärts bis zur Prüfung", ["routinen", "ziele"]],
+    ["<b>Referate & Recherchen</b> gründlich im Hintergrund", ["hintergrund"]],
+    ["<b>Schulweg-Wächter</b> – meldet sich, wenn dein Bus ausfällt", ["schulweg"]], PRO_REST],
+  beruf: [["<b>Morgenbrief & Tagesplan</b> – Termine, Mails und To-dos fertig geplant", ["morgenbrief", "tagesplan"]],
+    ["<b>Recherchen im Hintergrund</b> und Webseiten beobachten (z. B. Jobs, Preise)", ["hintergrund", "beobachten"]],
+    ["<b>Abos & Fristen</b> – Verträge im Blick, rechtzeitig kündigen", ["abos"]], PRO_REST],
+  privat: [["<b>Morgenbrief & eigene Routinen</b> – z. B. sonntags Essensplan und Einkaufsliste", ["morgenbrief", "routinen"]],
+    ["<b>Preise & Webseiten beobachten</b> – z. B. Tickets, Angebote", ["beobachten"]],
+    ["<b>Abos & Fristen</b> – Verträge im Blick, rechtzeitig kündigen", ["abos"]], PRO_REST],
+};
+const proList = (k) => { const ks = proKeys(k), S = PRO_SHORT[k] || [], seen = new Set(S.flatMap(x => x[1]));
+  return [PRO_ONE, ...S.filter(([, keys]) => keys.some(x => ks.includes(x))).map(x => x[0]), ...ks.filter(x => !seen.has(x)).map(x => (PRO_TEXT[k] || {})[x]).filter(Boolean)]; };
+const proItems = (pro) => proList(myUsage);
 let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
@@ -6051,7 +6066,14 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Monatsbericht</b> – jeden Monat dein Rückblick: gesparte Zeit, Erledigtes, Lernen und was als Nächstes kommt","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Goldenes App-Symbol</b> – der Komet in Gold auf deinem Home-Bildschirm","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alles aus Pro – in jedem Modul</b> – Schüler, Beruf und Privat, nichts ausgeblendet",
+  "<b>Beste KI & direkter Draht</b> – volle Leistung, Vorrang beim Entwickler (Antwort meist in 30 Min.)",
+  "<b>Finanzen</b> – Kontostand, Belege, Sparen, Abos & Fristen",
+  "<b>Foto → erledigt</b> – Tafel, Brief oder Rechnung fotografieren: YPA trägt Aufgaben und Fristen ein und findet alles wieder",
+  "<b>Mitschrift & Sprachmodus</b> – aufnehmen und zusammenfassen lassen, mit YPA sprechen",
+  "<b>Mein Assistent</b> – eigener Name, Charakter und Stimme, goldenes App-Symbol",
+  "<b>YPA meldet sich von selbst</b> – Abendcheck und Wochenrückblick",
+  "<b>Apple Home mit Zeitplan</b> – z. B. jeden Morgen 6:30 Licht an"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",
@@ -6070,7 +6092,7 @@ const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt pr
 const proCard = (k, sel, onclick) => { const u = USAGES[k];
   return `<button type="button" class="usage-opt pro-opt pro-pick${sel?" on":""}" onclick="${onclick}"><span class="ribbon pro-rib">Pro</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-teal${sel?" spark":""}">🚀</span><div class="grow" style="text-align:left"><b class="pro-name">${u.name}-Pro</b><div class="small muted">${u.name} – nur stärker.</div></div><span class="radio${sel?" on":""}"></span></div>
-  <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${[...PRO_BASE, ...(PRO_ADD[k] || []), ...proKeys(k).map(x => (PRO_TEXT[k] || {})[x]).filter(Boolean)].map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
+  <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${proList(k).map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
 function showUsage(expired){
   let sel = null;
   const bg = document.createElement("div"); bg.className = "usage-bg" + (expired ? " lock-bg" : "");
