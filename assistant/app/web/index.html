@@ -2405,7 +2405,7 @@ function tbApply(){
   tdLayout();
 }
 /* Heute (v2.11): schlichte Ansicht aus den Balken – Reihenfolge und Ausblenden aus „Anpassen“ bleiben erhalten */
-const TD_COL = {"Heute steht an":"--c1","Termine":"--c4","To-dos":"--c1","Hausaufgaben":"--c3","Stundenplan":"--c2","Lernen":"--c3","Listen":"--c1","Finanzen":"--c2","E-Mails":"--c4","Deine Ziele":"--c3","Mitschrift":"--c3","A nach B":"--c2","Geschenke":"--c4","Licht":"--c3","Wetter":"--c1"};
+const TD_COL = {"Heute steht an":"--c1","Termine":"--c4","To-dos":"--c1","Hausaufgaben":"--c3","Stundenplan":"--c2","Lernen":"--c3","Listen":"--c1","Erinnerungen":"--c2","Finanzen":"--c2","E-Mails":"--c4","Deine Ziele":"--c3","Mitschrift":"--c3","A nach B":"--c2","Geschenke":"--c4","Licht":"--c3","Wetter":"--c1"};
 const TD_QUICK = [["To-dos","To-do"],["Termine","Termin"],["Mitschrift","Aufnehmen"],["A nach B","A nach B"]];
 const TD_DAY = ["Stundenplan","Hausaufgaben","Termine","To-dos","Lernen"];
 function tdLayout(){
@@ -3464,6 +3464,8 @@ async function renderTodayInner(d, td){
   const openT = rest.filter(t=>!t.done), over = openT.filter(t => t.due && t.due < todayIso).length, e0 = up[0];
   h += bar("📅","blue","Termine", e0 ? `${e0.date === todayIso ? "" : dayWord(e0.date) + " "}${e0.time ? esc(e0.time) : "ganztägig"} ${esc(e0.title)}` : "Keine Termine", up.length || "", "todayPage('planung')");
   h += bar("📋","indigo","To-dos", over ? `${over} überfällig` : openT.length ? `${esc(openT[0].text)}` : "Alles erledigt ✓", openT.length || "", "todayPage('planung',1)", over > 0);
+  { const R = d.reminders || [], r0 = R[0];  // Erinnerungen: ohne KI anlegen und ansehen
+    h += bar("⏰","orange","Erinnerungen", r0 ? `${esc(r0.text)} · ${esc(r0.when)}` : "Tippe, um eine Erinnerung anzulegen", R.length || "", "remPage()"); }
   // Listen als eigener Balken
   const LI = (listsInfo && listsInfo.lists) || [];
   if (LI.length || (listsInfo && listsInfo.can_create)){ const l0 = LI.find(x => x.open) || LI[0];
@@ -4526,6 +4528,49 @@ async function listInviteOnStart(){
       const r = await post("/app/api/lists", {join: c}); localStorage.removeItem("ypa-listcode");
       toast(`Du machst jetzt bei „${r.list.name}“ mit ✓`); await refreshListsMode(); show("todos"); setTimeout(() => openList(r.list.id), 80); }, "Mitmachen");
 }
+// ---- Erinnerungen: anlegen, ansehen, löschen – ohne KI, kostet keine Nachricht ----
+const REM_REP = [["none","Einmal"],["daily","Jeden Tag"],["weekdays","Werktags (Mo–Fr)"],["weekly","Jede Woche"],["monthly","Jeden Monat"]];
+const remIso = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+const remHm = dt => `${String(dt.getHours()).padStart(2,"0")}:${String(dt.getMinutes()).padStart(2,"0")}`;
+async function remPage(){
+  const bg = listPage("Erinnerungen"), body = bg.querySelector("[data-body]"), msg = bg.querySelector("[data-msg]");
+  bg.querySelector("[data-x]").onclick = () => { bg.remove(); loadToday(); };
+  const nx = new Date(Date.now() + 3600e3); nx.setMinutes(0, 0, 0);
+  const st = {when: "today"}, today = remIso(new Date());
+  body.innerHTML = `<form class="group todo-add"><div class="cell ic"><span class="badge b-orange">＋</span><input class="field2" name="t" placeholder="Woran soll ich dich erinnern?" maxlength="200" autocomplete="off" enterkeyhint="done"></div>
+    <div class="cell" style="display:block"><div class="small muted" style="margin-bottom:6px">Wann</div><div class="seg" data-seg>
+      <button type="button" data-w="today" class="on">Heute</button><button type="button" data-w="tomorrow">Morgen</button><button type="button" data-w="date">Datum …</button><button type="button" data-w="hour">In 1 Std.</button></div></div>
+    <label class="cell hidden" data-date style="gap:10px"><span class="muted" style="white-space:nowrap">Datum</span><input class="field2" type="date" name="d" value="${today}" min="${today}" style="text-align:right"></label>
+    <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Uhrzeit</span><input class="field2" type="time" name="h" value="${remHm(nx)}" style="text-align:right"></label>
+    <label class="cell" style="gap:10px"><span class="muted" style="white-space:nowrap">Wiederholen</span><select class="field2" name="r" style="text-align:right;direction:rtl">${REM_REP.map(([k,t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+    <div class="cell"><button class="btn" style="width:100%">Erinnerung speichern</button></div></form>
+    <div class="sec">Kommende Erinnerungen</div><div class="group" data-list><div class="cell muted">Lädt …</div></div>`;
+  msg.textContent = "Kommt als Mitteilung aufs Handy – mit „✅ Erledigt“ und „⏰ In 10 Min nochmal“. Kostet keine Nachricht. Im Chat geht's auch: „Erinnere mich morgen um 8 an Mathe“.";
+  const f = body.querySelector("form"), list = body.querySelector("[data-list]");
+  f.querySelectorAll("[data-seg] button").forEach(b => b.onclick = () => {
+    f.querySelectorAll("[data-seg] button").forEach(x => x.classList.toggle("on", x === b));
+    st.when = b.dataset.w; f.querySelector("[data-date]").classList.toggle("hidden", st.when !== "date");
+    if (st.when === "hour") f.h.value = remHm(new Date(Date.now() + 3600e3));
+  });
+  const load = async () => {
+    try { const R = (await api("/app/api/reminders")).items || [];
+      list.innerHTML = R.length ? R.map(r => `<div class="cell ic"><span class="badge b-orange">⏰</span><div class="grow">${esc(r.text)}<div class="small muted">${esc(r.when)} · ${esc(r.repeat)}</div></div><button type="button" class="hbtn rem-del" data-id="${r.id}" aria-label="Erinnerung löschen" style="width:44px;height:44px;font-size:18px;color:var(--muted)">✕</button></div>`).join("")
+        : `<div class="cell muted">Noch keine Erinnerungen.</div>`;
+      list.querySelectorAll(".rem-del").forEach(b => b.onclick = async () => {
+        try { await api("/app/api/reminders/" + b.dataset.id, {method:"DELETE"}); toast("Erinnerung gelöscht"); load(); } catch(e){ toast(e.message); } });
+    } catch(e){ list.innerHTML = `<div class="cell muted">${esc(e.message)}</div>`; }
+  };
+  f.onsubmit = async ev => { ev.preventDefault();
+    const text = f.t.value.trim(); if (!text){ f.t.focus(); return; }
+    const now = new Date(), day = st.when === "tomorrow" ? remIso(new Date(now.getTime() + 864e5)) : st.when === "date" ? f.d.value
+      : st.when === "hour" ? remIso(new Date(now.getTime() + 3600e3)) : remIso(now);
+    try { const r = await api("/app/api/reminders", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text, day, time: f.h.value, repeat: f.r.value})});
+      toast(`⏰ Gespeichert: ${r.item.when}`); f.t.value = ""; load();
+    } catch(e){ toast(e.message); }
+  };
+  load();
+}
+
 function listPage(title){
   const bg = document.createElement("div"); bg.className = "sheet-bg";
   bg.innerHTML = `<div class="sheet">${pageBar(esc(title))}<div data-body></div><p class="foot" data-msg></p></div>`;

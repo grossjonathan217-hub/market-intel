@@ -72,3 +72,33 @@ def test_quick_reminder_in_chat_costs_no_message(svc, settings):
     assert r["reply"].startswith("⏰ Mach ich: *Tee*") and r["limit"]["used"] == lim
     r = g.post("/app/api/chat", data={"text": "Erzähl mir was"}).json()
     assert "alle" in r["reply"] and "Nachrichten genutzt" in r["reply"]
+
+
+def test_app_add_and_list(svc, berlin):
+    now = berlin(*MON, 10, 0)
+    it = reminders.app_add(svc, "  Oma   anrufen ", "2026-12-08", "18:00", "none", now)
+    assert it["text"] == "Oma anrufen" and it["when"] == "morgen 18:00 Uhr"
+    reminders.app_add(svc, "Müll", "2026-12-07", "07:00", "weekly", now)  # schon vorbei -> nächste Woche
+    L = reminders.app_list(svc, now)
+    assert [x["text"] for x in L] == ["Oma anrufen", "Müll"]
+    assert L[1]["repeat"] == "jeden Montag" and L[1]["when"].startswith("Mo, 14.12.")
+    for bad in (("", "2026-12-08", "18:00", "none"), ("X", "2026-12-07", "09:00", "none"),
+                ("X", "kaputt", "18:00", "none"), ("X", "2026-12-08", "18:00", "jährlich")):
+        with pytest.raises(ValueError):
+            reminders.app_add(svc, *bad, now)
+
+
+def test_reminder_page_api_costs_no_message(svc, settings):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "q@example.org", "Quinn")
+    used = g.get("/app/api/me").json()["limit"]["used"]
+    day = (svc.now() + __import__("datetime").timedelta(days=1)).date().isoformat()
+    r = g.post("/app/api/reminders", json={"text": "Mathe", "day": day, "time": "08:00", "repeat": "daily"})
+    assert r.status_code == 200 and r.json()["item"]["when"].startswith("morgen")
+    items = g.get("/app/api/reminders").json()["items"]
+    assert items[0]["text"] == "Mathe" and items[0]["repeat"] == "täglich"
+    assert g.get("/app/api/today").json()["reminders"][0]["text"] == "Mathe"
+    assert g.post("/app/api/reminders", json={"text": "", "day": day, "time": "08:00"}).status_code == 400
+    assert g.delete(f"/app/api/reminders/{items[0]['id']}").json()["ok"]
+    assert g.get("/app/api/reminders").json()["items"] == []
+    assert g.get("/app/api/me").json()["limit"]["used"] == used

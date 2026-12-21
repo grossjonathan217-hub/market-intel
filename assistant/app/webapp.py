@@ -291,6 +291,11 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
     die App schnell und spart Anfragen an Untis/iCloud. fresh=True (nach unten ziehen) lädt alles neu."""
     now = svc.now()
     out: dict = {"now": now.isoformat(timespec="minutes"), "days": []}
+    try:
+        from .reminders import app_list
+        out["reminders"] = app_list(svc, now)[:3]  # Balken „Erinnerungen“ auf Heute (ohne KI)
+    except Exception:  # noqa: BLE001
+        out["reminders"] = []
     for i, label in ((0, "Heute"), (1, "Morgen")):
         d = now.date() + timedelta(days=i)
         day = {"label": label, "date": d.isoformat(), "lessons": None, "events": []}
@@ -3900,6 +3905,31 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.set(MAIL_PIN_KEY, pins)
         svc.store.set(MAIL_DONE_KEY, done)
         return {"ok": True}
+
+    @app.get("/app/api/reminders")
+    async def reminders_list(request: Request):
+        """Seite „Erinnerungen“: alle kommenden Erinnerungen – ohne KI, zählt nicht als Nachricht."""
+        _, svc, _ = ctx(request)
+        from .reminders import app_list
+        return {"items": app_list(svc, svc.now())}
+
+    @app.post("/app/api/reminders")
+    async def reminders_add(request: Request):
+        _, svc, _ = ctx(request)
+        from .reminders import app_add
+        d = await request.json()
+        try:
+            item = app_add(svc, str(d.get("text") or ""), str(d.get("day") or ""), str(d.get("time") or ""),
+                           str(d.get("repeat") or "none"), svc.now())
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        return {"ok": True, "item": item}
+
+    @app.delete("/app/api/reminders/{rid}")
+    async def reminders_delete(request: Request, rid: int):
+        _, svc, _ = ctx(request)
+        from .reminders import delete_reminder
+        return delete_reminder(svc, rid, forever=True)
 
     @app.get("/app/api/todos")
     async def todos(request: Request):

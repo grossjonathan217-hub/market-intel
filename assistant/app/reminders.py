@@ -512,3 +512,46 @@ def reminder_answer(svc: Services, text: str, now: datetime) -> str | None:
         return "👍 Erledigt – gut gemacht!"
     add_reminder(svc, last["text"], now + timedelta(minutes=10))
     return f"⏰ Okay, in 10 Minuten nochmal: *{last['text']}*"
+
+
+# --- Erinnerungen in der App (Seite „Erinnerungen“) – ohne KI, kostet keine Nachricht ---------------------------
+def app_list(svc: Services, now: datetime) -> list[dict]:
+    """Kommende Erinnerungen für die App: Text, wann (heute/morgen/Datum) und Wiederholung."""
+    out = []
+    for r in svc.store.query("SELECT id, text, due_at, repeat, weekdays FROM reminders WHERE active = 1 ORDER BY due_at"):
+        try:
+            due = datetime.fromisoformat(r["due_at"])
+        except (TypeError, ValueError):
+            continue
+        if due.tzinfo is None and now.tzinfo is not None:
+            due = due.replace(tzinfo=now.tzinfo)
+        days = [int(d) for d in (r["weekdays"] or "").split(",") if d]
+        rep = REPEAT_DE.get(r["repeat"], r["repeat"])
+        if r["repeat"] == "weekly" and days:
+            rep = "jeden " + ", ".join(_WD[d].capitalize() for d in days)
+        out.append({"id": r["id"], "text": r["text"], "when": _when_de(due, now).replace("um ", "", 1),
+                    "repeat": rep, "at": due.isoformat(timespec="minutes"), "past": due < now})
+    return out
+
+
+def app_add(svc: Services, text: str, day: str, hhmm: str, repeat: str, now: datetime) -> dict:
+    """Erinnerung aus dem Formular anlegen. day = JJJJ-MM-TT, hhmm = HH:MM. Fehler -> ValueError mit deutschem Text."""
+    text = re.sub(r"\s+", " ", (text or "")).strip()[:200]
+    if not text:
+        raise ValueError("Woran soll ich dich erinnern?")
+    if repeat not in REPEATS:
+        raise ValueError("Unbekannte Wiederholung.")
+    try:
+        d = date.fromisoformat(day)
+        h, m = (int(x) for x in (hhmm or "").split(":")[:2])
+        due = datetime.combine(d, time(h, m), now.tzinfo)
+    except (TypeError, ValueError):
+        raise ValueError("Bitte Tag und Uhrzeit angeben.") from None
+    if due <= now:
+        if repeat == "none":
+            raise ValueError("Dieser Zeitpunkt ist schon vorbei.")
+        while due <= now:
+            due = next_occurrence(due, repeat, [due.weekday()] if repeat == "weekly" else None) or now
+    days = [due.weekday()] if repeat == "weekly" else None
+    rid = add_reminder(svc, text, due, repeat, days)
+    return {"id": rid, "text": text, "when": _when_de(due, now).replace("um ", "", 1)}
