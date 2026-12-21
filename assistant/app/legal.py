@@ -356,7 +356,7 @@ Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit durch Ausschalten wi
 <h2>8. Weitere Abrufe ohne Kontodaten</h2>
 <p>Für Wetter, Orte, Bus und Bahn, Wechselkurse, Nachrichten und Aktienkurse fragt der Server öffentliche
 Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, db.transport.rest, Frankfurter, Wikipedia,
-Google News, tagesschau.de, Yahoo Finance). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
+Google News, tagesschau.de, Yahoo Finance, OpenLigaDB für Fußball-Ergebnisse). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
 Name, deine E-Mail oder deine IP-Adresse.
 Wenn du es in der App erlaubst, schickt dein Gerät beim Öffnen des Wetters deinen Standort (auf etwa 1 km gerundet)
 an den Server, damit er das Wetter und den Ortsnamen abruft. Der Standort wird nicht gespeichert; du kannst ihn im
@@ -447,7 +447,7 @@ verschlüsselt, getrennte Datentresore je Konto, Schutz vor zu vielen Anmeldever
 <li><b>Nur wenn du es nutzt:</b> PayPal (Bezahlung) · Push-Dienst deines Geräts (Apple, Google oder Mozilla) ·
 Spracherkennung deines Browsers · WebUntis · Gmail-Postfach · iCloud-Kalender</li>
 <li><b>Ohne deine Kontodaten, nur vom Server:</b> Open-Meteo · OpenStreetMap/Nominatim · Transitous ·
-db.transport.rest · Frankfurter · Wikipedia · Google News · tagesschau.de · Yahoo Finance</li>
+db.transport.rest · Frankfurter · Wikipedia · Google News · tagesschau.de · Yahoo Finance · OpenLigaDB (Fußball)</li>
 <li><b>Nur für den Betreiber:</b> Telegram (Hinweise ohne Inhalte) · GitHub (Fehlerberichte ohne persönliche
 Daten, Programmcode)</li>
 <li><b>Nicht eingesetzt:</b> Analyse- oder Tracking-Tools, Werbenetzwerke, Social-Media-Plugins, externe

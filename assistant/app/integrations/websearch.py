@@ -31,13 +31,27 @@ async def news(query: str, client: httpx.AsyncClient, limit: int = 6) -> list[di
     return items
 
 
+STOP = set("""sag sage sagst mir mich mal bitte kannst du könntest weißt weisst erzähl erzähle was wer wie wo wann warum
+welche welcher welches wieso weshalb ist sind war waren wird werden hat haben hatte gibt es der die das den dem des ein eine
+einen einem einer und oder aber auch noch schon denn doch ja nein zu zum zur im in am an auf aus bei mit von vom für über
+nach vor seit bis gerade eigentlich so ich du er sie wir ihr uns euch dir gelaufen ausgegangen passiert los neu neues
+neueste neuesten aktuell aktuelle aktuellen letzte letzten letzter letztes heute gestern""".split())
+
+
+def keywords(query: str) -> str:
+    """Nur die Stichworte einer Frage („Sag mir, wie der letzte Spieltag gelaufen ist“ -> „Spieltag“)."""
+    words = [w for w in re.findall(r"[\wäöüÄÖÜß.\-]+", query) if w.lower() not in STOP]
+    return " ".join(words) or query
+
+
 async def gather(query: str, client: httpx.AsyncClient | None = None) -> tuple[str, list[dict]]:
-    """Sammelt Material + Quellen. Fehler einzelner Quellen werden übersprungen."""
+    """Sammelt Material + Quellen (mit den Stichworten der Frage). Fehler einzelner Quellen werden übersprungen."""
     client = client or httpx.AsyncClient(timeout=15, headers=UA, follow_redirects=True)
     parts, sources = [], []
+    kw = keywords(query)
     for fn in (wikipedia, news):
         try:
-            res = await fn(query, client)
+            res = await fn(kw, client)
         except Exception:  # noqa: BLE001
             continue
         for x in res:

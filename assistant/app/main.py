@@ -226,6 +226,13 @@ class Assistant:
         if not quick:
             quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
                      or await alarm.school_quick(svc, text))
+        if not quick and len(text) < 200:  # Bundesliga-Ergebnisse, Tabelle, nächster Spieltag – ohne KI
+            from .integrations import fussball
+            try:
+                quick = await fussball.answer(text, now)
+            except Exception:  # noqa: BLE001
+                quick = None
+            quick = ("⚽ " + quick) if quick else None
         if not quick:  # Uhrzeit/Datum brauchen keine KI; Danke/Okay im Sparmodus auch nicht (alle Konten)
             from .llm import clock_reply
             quick = clock_reply(text, now) or (_saver_ack(svc, text)

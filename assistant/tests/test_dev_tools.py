@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import design  # noqa: E402
 import hoch  # noqa: E402
+import kapazitaet  # noqa: E402
 import lies  # noqa: E402
 import start  # noqa: E402
 
@@ -54,3 +55,11 @@ def test_design_admin_opens_as_owner():
     assert design.who_for("admin", "") == "owner" and design.who_for("admin:400", "") == "owner"
     assert design.who_for("heute", "") == "guest" and design.who_for("admin", "guest") == "guest"
     assert design.who_for("heute", "owner") == "owner"
+
+
+def test_kapazitaet_reads_limits():
+    assert kapazitaet.wert("X = 3  # k\nMAX_BODY = 21_000\n", "MAX_BODY") == 21000
+    assert kapazitaet.wert("A = 1\n", "B") is None
+    w = kapazitaet.lesen()
+    assert w["GUEST_SLOTS"] and w["MAX_QUEUE"] and w["DAY_LIMIT_MIN"]
+    assert kapazitaet.schaetzung(3, 5) == {"pro_min": 36, "aktiv": 36, "ohne_warten": 3}

@@ -475,7 +475,18 @@ RETRY_STATUS = {500, 502, 503, 504}
 RETRY_DELAYS = (2, 5, 10)
 # Ausweich-Modelle, wenn das Hauptmodell überlastet ist oder sein Gratis-Kontingent aufgebraucht hat
 FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest")
-QUIET_KINDS = {"Abschreiben"}  # Fehler hier bremsen den Chat nicht -> kein „ausgelastet“-Hinweis (nur gemerkt)
+QUIET_KINDS = {"Abschreiben"}
+
+
+def _now_local() -> datetime:
+    """Jetzt in deutscher Zeit (für Suchen ohne Services-Objekt)."""
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Europe/Berlin"))
+
+
+def _today_de() -> str:
+    n = _now_local()
+    return f"{['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][n.weekday()]}, {n:%d.%m.%Y}"  # Fehler hier bremsen den Chat nicht -> kein „ausgelastet“-Hinweis (nur gemerkt)
 
 
 # Bei diesen Tools prüft die Selbstkontrolle die Antwort noch einmal
@@ -735,6 +746,15 @@ class Gemini:
         hit = cache.get(key)
         if hit and time.monotonic() - hit[0] < 1800:
             return hit[1]
+        from .integrations import fussball  # Bundesliga & Co.: fertige Antwort ohne KI (kostet nichts)
+        try:
+            foot = await fussball.answer(query, _now_local())
+        except Exception:  # noqa: BLE001
+            foot = None
+        if foot:
+            res = {"answer": foot, "sources": [{"title": "OpenLigaDB", "url": "https://www.openligadb.de"}]}
+            cache[key] = (time.monotonic(), res)
+            return res
         try:
             res = await self._google_search(query)
         except Exception as e:  # noqa: BLE001
@@ -749,8 +769,8 @@ class Gemini:
         if not material:
             return {"answer": "Dazu habe ich gerade nichts gefunden.", "sources": []}
         data = await self._post({"contents": [{"role": "user", "parts": [{"text": (
-            "Beantworte die Frage sachlich auf Deutsch NUR anhand dieses Materials. Wenn es die Frage nicht "
-            f"beantwortet, sag das ehrlich.\n\nFrage: {query}\n\nMaterial:\n{material}")}]}],
+            f"Heute ist {_today_de()}. Beantworte die Frage sachlich auf Deutsch NUR anhand dieses Materials. "
+            f"Wenn es die Frage nicht beantwortet, sag das ehrlich.\n\nFrage: {query}\n\nMaterial:\n{material}")}]}],
             "generationConfig": {"temperature": 0.2}})
         return {"answer": self._text(data) or "Keine Antwort gefunden.", "sources": sources[:5],
                 "quelle": "Wikipedia/Google News (Google-Suche war gerade nicht verfügbar)"}
@@ -761,8 +781,11 @@ class Gemini:
         from . import openai_ai
         body = {
             "contents": [{"role": "user", "parts": [{"text": (
-                "Recherchiere im Internet und antworte sachlich auf Deutsch. Nenne nur, was die Quellen belegen; "
-                "wenn sich Quellen widersprechen oder nichts zu finden ist, sag das.\n\nFrage: " + query)}]}],
+                f"Heute ist {_today_de()}. Recherchiere im Internet (Google-Suche) und antworte sachlich auf "
+                "Deutsch. Zeitangaben wie „letzte“, „gestern“, „am Wochenende“ oder „aktuell“ beziehen sich auf "
+                "HEUTE – such gezielt nach den neuesten Meldungen dazu, auch wenn das Ereignis schon vorbei ist. "
+                "Nenne konkrete Ergebnisse, Zahlen und Daten aus den Quellen. Nur wenn wirklich nichts zu finden "
+                "ist, sag das.\n\nFrage: " + query)}]}],
             "tools": [{"google_search": {}}],
             "generationConfig": {"temperature": 0.2},
         }

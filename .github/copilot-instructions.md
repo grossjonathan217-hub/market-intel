@@ -7,14 +7,14 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
 - App-Version: **v2.19** (`assistant/app/web/sw.js`)
-- Tests: 392 grün
+- Tests: 403 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 21.12.2026 – Bundesliga & Suche: vergangene Spieltage ohne KI
   - 21.12.2026 – v2.19 Erinnerungen ohne KI, Knöpfe unter Erinnerungen
   - 21.12.2026 – design.py: Admin-Seite ohne 403
   - 19.12.2026 – v2.18 Weniger Last bei der Sprachfunktion, Auslastung im Admin
   - 19.12.2026 – Internetsuche immer über Google
-  - 19.12.2026 – Gespräch: Internetsuche und Wissen
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -55,6 +55,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
   dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
 - `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel) – **nach jeder Design-Änderung**.
 - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
+- `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
 
 ## 5. So wird gearbeitet
 - **Design/Aussehen:** erst ein Entwurf, den der Nutzer sieht, dann einbauen.

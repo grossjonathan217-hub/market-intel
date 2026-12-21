@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.19** (`app/web/sw.js`). Tests: 392 grün (`python -m pytest -q`).
+- App-Version: **v2.19** (`app/web/sw.js`). Tests: 403 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – Bundesliga & Suche: vergangene Spieltage ohne KI
+- Fußball-Ergebnisse, Tabelle und nächste Spiele direkt von OpenLigaDB (kostenlos, ohne KI, auch im Sprachmodus)
+- Internetsuche kennt das heutige Datum: „letzte/gestern“ wird richtig gesucht
+- Ausweich-Suche sucht mit Stichworten statt dem ganzen Satz
+- Neues Werkzeug dev/kapazitaet.py: Wie viele Leute die App gleichzeitig nutzen können
 
 ### 21.12.2026 – v2.19 Erinnerungen ohne KI, Knöpfe unter Erinnerungen
 - „Erinnere mich morgen um 8 an Mathe“, „in 20 Minuten …“, „jeden Montag um 7 …“ werden ohne KI angelegt
