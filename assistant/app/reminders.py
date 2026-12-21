@@ -101,7 +101,9 @@ async def reminders_tick(svc: Services, now: datetime) -> None:
         stale = now - due > timedelta(hours=12)  # Server war aus -> alte Termine nicht nachträglich schicken
         if not stale or repeat == "none":
             prefix = "🔁" if repeat != "none" else "⏰"
-            await svc.wa.send(f"{prefix} *Erinnerung:* {r['text']}" + (" _(verspätet)_" if stale else ""))
+            await svc.wa.send_buttons(f"{prefix} *Erinnerung:* {r['text']}" + (" _(verspätet)_" if stale else ""),
+                                      REM_BUTTONS)
+            svc.store.set("last_reminder", {"at": now.isoformat(), "id": r["id"], "text": r["text"]})
             from .planner import log_saved
             log_saved(svc, "erinnern", 1)
         if repeat == "none":
@@ -243,8 +245,8 @@ def forever_command(svc: Services, text: str) -> str | None:
 
 
 def quick_answer(svc: Services, text: str, now: datetime) -> str | None:
-    """Schnelle Antwort ohne KI auf „keine Zeit“ / „erledigt“ direkt nach einer To-do-Erinnerung."""
-    fc = forever_command(svc, text)
+    """Schnelle Antwort ohne KI: „keine Zeit“ / „erledigt“ nach einer Erinnerung, neue einfache Erinnerung."""
+    fc = forever_command(svc, text) or reminder_answer(svc, text, now) or quick_add(svc, text, now)
     if fc:
         return fc
     ids = recent_nag_ids(svc, now)
@@ -311,3 +313,202 @@ async def tick(svc: Services, now: datetime) -> None:
             await fn(svc, now)
         except Exception:  # noqa: BLE001
             log.exception("%s fehlgeschlagen", fn.__name__)
+
+
+# --- Erinnerungen ohne KI anlegen und beantworten ------------------------------------------------
+# „Erinnere mich morgen um 8 an Mathe“, „in 20 Minuten an die Wäsche“, „jeden Montag um 7 an den Müll“,
+# „Erinnere mich an Oma anrufen am Freitag um 18 Uhr“. Was nicht sicher passt, geht wie bisher an die KI.
+REM_BUTTONS = ["✅ Erledigt", "⏰ In 10 Min nochmal"]
+_WD = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"]
+_WD_RE = "|".join(_WD)
+_NUM = {"einer": 1, "einem": 1, "eine": 1, "ein": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "fuenf": 5,
+        "zehn": 10, "fünfzehn": 15, "zwanzig": 20, "dreißig": 30, "dreissig": 30, "halben": 0.5, "halbe": 0.5}
+_TOKENS = [  # (Name, Muster) – Zeitangaben, in beliebiger Reihenfolge
+    ("rel", rf"in (?:einer )?(?P<n>\d{{1,3}}|{'|'.join(_NUM)}) ?(?P<u>min(?:uten?)?|minute|std\.?|stunden?|h|tag(?:en)?)"),
+    ("relhalb", r"in einer halben stunde"),
+    ("clock", r"um (?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?(?: uhr)?"),
+    ("clock2", r"(?P<h>\d{1,2})[:.](?P<m>\d{2})(?: uhr)?|(?P<h3>\d{1,2}) uhr"),
+    ("day", r"heute|morgen|übermorgen|uebermorgen"),
+    ("date", r"am (?P<d>\d{1,2})\.(?P<mo>\d{1,2})\.?(?P<y>\d{2,4})?"),
+    ("wd", rf"(?:am |nächsten |naechsten |diesen )?(?P<wd>{_WD_RE})"),
+    ("daily", r"jeden tag|täglich|taeglich|jeden morgen|jeden abend"),
+    ("workdays", r"werktags|jeden werktag|montags bis freitags|von montag bis freitag"),
+    ("weekly", rf"(?:jeden |immer )(?P<wdw>{_WD_RE})|(?P<wds>{_WD_RE})s"),
+    ("weekly2", r"jede woche|wöchentlich|woechentlich"),
+    ("monthly", r"jeden monat|monatlich"),
+]
+_TOK = re.compile("|".join(f"(?P<_{n}>{p.replace('(?P<', f'(?P<{n}_')})" for n, p in _TOKENS))
+_START = re.compile(r"^(?:bitte |kannst du mich |hey |ypa,? )*(?:erinnere?|erinner) mich(?: bitte)?\b ?(?P<rest>.*)$")
+_SUBJ = re.compile(r"^(?:an |daran,? |dass |,? dass )(?P<s>.+)$")
+
+
+def _spec(text: str) -> tuple[dict, str] | None:
+    """Liest Zeitangaben vom Anfang (sep=start) – gibt (Angaben, Rest) zurück."""
+    spec: dict = {}
+    rest = text.strip(" ,")
+    while rest:
+        m = _TOK.match(rest)
+        if not m or (m.end() < len(rest) and rest[m.end()] not in " ,"):
+            break
+        name = next(k[1:] for k, v in m.groupdict().items() if k.startswith("_") and v)
+        g = {k.split("_", 1)[1]: v for k, v in m.groupdict().items() if not k.startswith("_") and v and "_" in k
+             and k.split("_", 1)[0] == name}
+        if name in spec or (name.startswith("clock") and "clock" in spec):
+            return None  # doppelte Angabe -> lieber die KI fragen
+        spec["clock" if name.startswith("clock") else name] = g if name.startswith("clock") else (g or m.group(0))
+        rest = rest[m.end():].strip(" ,")
+        rest = re.sub(r"^(?:und |um )(?=\d)", lambda x: "um " if x.group(0).startswith("um") else "", rest)
+    return spec, rest
+
+
+def _due(spec: dict, now: datetime) -> tuple[datetime, str, list[int]] | None:
+    """Zeitpunkt, Wiederholung und Wochentage aus den Angaben – None, wenn unklar."""
+    repeat, days = "none", []
+    if "rel" in spec or "relhalb" in spec:
+        if len(spec) > 1:
+            return None
+        if "relhalb" in spec:
+            return now + timedelta(minutes=30), "none", []
+        n_raw, u = spec["rel"]["n"], spec["rel"]["u"]
+        n = float(n_raw) if n_raw.isdigit() else _NUM[n_raw]
+        delta = timedelta(days=n) if u.startswith("tag") else timedelta(hours=n) if u[0] in "sh" else timedelta(minutes=n)
+        if not timedelta(minutes=1) <= delta <= timedelta(days=60):
+            return None
+        return now + delta, "none", []
+    c = spec.get("clock")
+    if not c:
+        return None  # ohne Uhrzeit: lieber nachfragen lassen (KI)
+    h = int(c.get("h") or c.get("h3") or -1)
+    mi = int(c.get("m") or 0)
+    if not (0 <= h <= 23 and 0 <= mi <= 59):
+        return None
+    at = time(h, mi)
+    day, explicit = now.date(), False
+    if "day" in spec:
+        w = spec["day"]
+        day += timedelta(days={"heute": 0, "morgen": 1}.get(w, 2))
+        explicit = True
+    if "date" in spec:
+        d = spec["date"]
+        y = int(d["y"]) if d.get("y") else now.year
+        y = y + 2000 if y < 100 else y
+        try:
+            day = date(y, int(d["mo"]), int(d["d"]))
+        except ValueError:
+            return None
+        if not d.get("y") and datetime.combine(day, at, now.tzinfo) <= now:
+            day = day.replace(year=day.year + 1)
+        explicit = True
+    if "wd" in spec:
+        wd = _WD.index(spec["wd"]["wd"])
+        day = now.date() + timedelta(days=(wd - now.weekday()) % 7)
+        explicit = True
+    for key, rep in (("daily", "daily"), ("workdays", "weekdays"), ("weekly2", "weekly"), ("monthly", "monthly")):
+        if key in spec:
+            repeat = rep
+    if "weekly" in spec:
+        g = spec["weekly"]
+        days = [_WD.index(g.get("wdw") or g.get("wds"))]
+        repeat = "weekly"
+        day = now.date() + timedelta(days=(days[0] - now.weekday()) % 7)
+    if sum(k in spec for k in ("daily", "workdays", "weekly", "weekly2", "monthly")) > 1:
+        return None
+    due = datetime.combine(day, at, now.tzinfo)
+    if due <= now:
+        if explicit and repeat == "none" and "wd" not in spec:
+            return None  # „heute um 7“, aber 7 Uhr ist vorbei -> KI fragt nach
+        step = 7 if ("wd" in spec or repeat == "weekly") else 1
+        while due <= now:
+            due += timedelta(days=step)
+    if repeat == "weekdays":
+        while due.weekday() >= 5:
+            due += timedelta(days=1)
+    return due, repeat, days
+
+
+def parse_quick(text: str, now: datetime) -> tuple[str, datetime, str, list[int]] | None:
+    """(Text, Zeitpunkt, Wiederholung, Wochentage) – oder None, wenn der Satz nicht eindeutig ist."""
+    t = re.sub(r"\s+", " ", (text or "").strip().rstrip(".!?")).strip()
+    m = _START.match(t.lower())
+    if not m or len(t) > 200:
+        return None
+    rest_l = m.group("rest")
+    rest_o = t[len(t) - len(rest_l):] if rest_l else ""  # gleicher Text in Originalschreibweise
+    sp = _spec(rest_l)
+    if sp is None:
+        return None
+    spec, after = sp
+    if spec and (sm := _SUBJ.match(after)):  # Zeit zuerst: „morgen um 8 an Mathe“
+        subj_o = rest_o[len(rest_o) - len(sm.group("s")):]
+    else:  # Sache zuerst: „an Mathe morgen um 8“ – Zeitangaben am Ende suchen
+        sm = _SUBJ.match(rest_l)
+        if not sm or spec:
+            return None
+        s = sm.group("s")
+        found = None
+        for i in [i for i, ch in enumerate(s) if ch == " "]:
+            r = _spec(s[i + 1:])
+            if r and r[0] and not r[1]:
+                found = (i, r[0])
+                break
+        if not found:
+            return None
+        spec = found[1]
+        subj_o = rest_o[len(rest_o) - len(s):][:found[0]]
+    subj = re.sub(r"^(?:dass )?(?:ich )?(?:muss |soll )?", "", subj_o.strip(" ,"), flags=re.I).strip()
+    if len(re.sub(r"^(?:den|dem|die|das|der) ", "", subj, flags=re.I)) >= 2:
+        subj = re.sub(r"^(?:den|dem|die|das|der) ", "", subj, flags=re.I)
+    subj = re.sub(r"\s+(?:zu )?(?:erinnern|denken)$", "", subj, flags=re.I).strip()
+    if len(subj) < 2:
+        return None
+    due = _due(spec, now)
+    if not due:
+        return None
+    return subj[0].upper() + subj[1:], *due
+
+
+def _when_de(due: datetime, now: datetime) -> str:
+    days = (due.date() - now.date()).days
+    day = "heute" if days == 0 else "morgen" if days == 1 else f"{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][due.weekday()]}, {due:%d.%m.}"
+    return f"{day} um {due:%H:%M} Uhr"
+
+
+def quick_add(svc: Services, text: str, now: datetime) -> str | None:
+    """Einfache Erinnerung sofort anlegen – ohne KI (kostet nichts, zählt nicht als Nachricht)."""
+    p = parse_quick(text, now)
+    if not p:
+        return None
+    subj, due, repeat, days = p
+    add_reminder(svc, subj, due, repeat, days)
+    rep = "" if repeat == "none" else f" · {REPEAT_DE[repeat]}" + (f" ({_WD[days[0]].capitalize()})" if days else "")
+    return f"⏰ Mach ich: *{subj}* – {_when_de(due, now)}{rep}."
+
+
+def _last_reminder(svc: Services, now: datetime, hours: int = 3) -> dict | None:
+    """Zuletzt verschickte Erinnerung – nur wenn sie jünger ist als das letzte To-do-Nachhaken."""
+    last = svc.store.get("last_reminder") or {}
+    if not last.get("at") or now - datetime.fromisoformat(last["at"]) > timedelta(hours=hours):
+        return None
+    nag = svc.store.get("last_nag") or {}
+    if nag.get("at") and nag["at"] > last["at"]:
+        return None
+    return last
+
+
+AGAIN = {"in 10 min nochmal", "in 10 minuten nochmal", "nochmal in 10 min", "nochmal in 10 minuten", "in 10 min",
+         "in 10 minuten"}
+
+
+def reminder_answer(svc: Services, text: str, now: datetime) -> str | None:
+    """Knöpfe unter einer Erinnerung: „✅ Erledigt“ / „⏰ In 10 Min nochmal“ – ohne KI."""
+    t = norm(text)
+    if t not in DONE and t not in AGAIN and t not in SNOOZE:
+        return None
+    last = _last_reminder(svc, now)
+    if not last:
+        return None
+    svc.store.set("last_reminder", None)
+    if t in DONE:
+        return "👍 Erledigt – gut gemacht!"
+    add_reminder(svc, last["text"], now + timedelta(minutes=10))
+    return f"⏰ Okay, in 10 Minuten nochmal: *{last['text']}*"

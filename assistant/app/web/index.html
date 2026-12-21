@@ -3691,6 +3691,11 @@ async function loadMessages(initial){
     if (initial && !r.messages.length) $("#msgs").innerHTML = `<div class="chat-empty"><div style="font-size:40px">💬</div><b>Neuer Chat</b><div class="small muted">Frag mich etwas oder erzähl mir, was du vorhast. Deine früheren Chats findest du oben links im Verlauf.</div></div>`;
     if (fresh.length) document.querySelectorAll("#msgs .chat-empty").forEach(el => el.parentNode.removeChild(el));
     for (const m of fresh){ addMsg(m); lastId = Math.max(lastId, m.id); }
+    // Knöpfe einer Nachricht, die YPA von selbst geschickt hat (z. B. Erinnerung: „✅ Erledigt“ / „⏰ In 10 Min nochmal“)
+    const lastM = r.messages[r.messages.length - 1];
+    if (lastM && fresh.length){ const k = lastM.role !== "user" && /\[\[\s*Kn(?:ö|oe)pfe\s*:([^\]]*)\]\]\s*$/i.exec(lastM.text || "");
+      $("#chips").innerHTML = k ? k[1].split("|").map(b => b.trim()).filter(Boolean).slice(0, 3)
+        .map(b => `<button class="chip" onclick="quick(this.textContent)">${esc(b)}</button>`).join("") : $("#chips").innerHTML; }
     if (r.messages.length && atBottom) window.scrollTo(0, document.body.scrollHeight);
   } catch(_){}
 }

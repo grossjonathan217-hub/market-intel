@@ -3267,6 +3267,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         today = svc.now().date().isoformat()
         return {"used": (svc.store.get("daily_msgs") or {}).get(today, 0), "limit": 0, "unlimited": True}
 
+    def uncount(svc: Services) -> None:
+        """Eine gezählte Nachricht zurücknehmen (sie hat keine KI gebraucht)."""
+        today = svc.now().date().isoformat()
+        n = (svc.store.get("daily_msgs") or {}).get(today, 0)
+        svc.store.set("daily_msgs", {today: max(0, n - 1)})
+
     def count_own(svc: Services) -> None:
         """Konten ohne Limit (Admin) zählen trotzdem mit – nur zur Anzeige."""
         if svc.guest and tenants is not None:
@@ -3534,6 +3540,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 reply = rezepte.chat_text(rec)
                 svc.store.add_message("model", reply)
                 return {"reply": reply, "buttons": [], "free": True, "limit": msg_usage(svc)}
+        if tenants is not None and text and data is None and svc.guest and tenants.usage(svc).get("left", 1) <= 0:
+            # Limit erreicht: Antworten ohne KI (Erinnerung, „erledigt“, Wecker …) gehen trotzdem
+            quick = await assistant.quick_reply(text) if hasattr(assistant, "quick_reply") else None
+            if quick:
+                svc.store.add_message("user", text)
+                svc.store.add_message("model", quick)
+                return {"reply": quick, "buttons": [], "free": True, "limit": msg_usage(svc)}
         if tenants is not None and not tenants.allow_message(svc):
             u = tenants.usage(svc)
             reply = (f"⏳ Du hast heute alle {u['limit']} Nachrichten genutzt. Ab Mitternacht geht's weiter – "
@@ -3545,6 +3558,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                              "deine To-dos, Erinnerungen und Notizen funktionieren natürlich trotzdem.",
                     "buttons": [], "limit": u}
         count_own(svc)
+        calls_before = getattr(getattr(svc, "llm", None), "calls", None)
         if svc.guest:  # Nutzerkonten teilen sich wenige KI-Plätze – der Besitzer hat immer Vorrang
             from . import load
             if not await load.gate.acquire(load.WAIT_INLINE):
@@ -3559,7 +3573,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 load.gate.release()
         else:
             res = await assistant.app_message(text, data, mime, name, voice, context)
-        if svc.guest and tenants is not None:
+        if (data is None and isinstance(calls_before, int) and isinstance(res, dict) and not res.get("queued")
+                and getattr(svc.llm, "calls", None) == calls_before):
+            uncount(svc)  # ganz ohne KI beantwortet (Erinnerung, Wecker, „erledigt“ …): zählt nicht als Nachricht
+            res["free"] = True
+        elif svc.guest and tenants is not None:
             tenants.refund(svc, getattr(getattr(svc, "llm", None), "last_tools", []))
             note = tenants.limit_notice(svc)
             if note and isinstance(res, dict) and res.get("reply"):

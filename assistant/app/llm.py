@@ -520,6 +520,7 @@ class Gemini:
         self.image_model = "gemini-2.5-flash-image"
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
+        self.calls = 0  # Anzahl KI-Aufrufe – so erkennt der Chat Antworten ganz ohne KI (zählen nicht als Nachricht)
         self._sleep = asyncio.sleep
         self.saver = None  # Funktion, die sagt, ob der Gemini-Sparmodus an ist (Admin-Schalter)
         self.usage_hook = None  # Funktion(model, usageMetadata): echte Kosten zählen (Admin-Ansicht)
@@ -616,6 +617,7 @@ class Gemini:
     async def _send(self, model: str, body: dict) -> httpx.Response:
         """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
         from . import openai_ai
+        self.calls += 1
         if oai_key := openai_ai.key():
             return await self._send_openai(oai_key, model, body)
         r = None
@@ -780,6 +782,7 @@ class Gemini:
 
     async def _gemini_direct(self, body: dict) -> dict:
         """Direkt an Gemini (an OpenAI vorbei), mit Ersatzmodellen bei Überlastung – nur für die Google-Suche."""
+        self.calls += 1
         r = None
         for model in dict.fromkeys((self.model if self.model.startswith("gemini") else FALLBACK_MODELS[-1],
                                     *self.fallbacks)):
@@ -801,6 +804,7 @@ class Gemini:
     async def transcribe(self, audio: bytes, mime: str = "audio/ogg") -> str:
         """Schreibt eine Sprachnachricht wortgetreu ab."""
         from . import openai_ai
+        self.calls += 1
         if k := openai_ai.key():
             text = await openai_ai.transcribe(self.client, k, audio, mime)
             return "" if text in ("", "(unverständlich)") else text
@@ -820,6 +824,7 @@ class Gemini:
     async def speak(self, text: str, voice: str = "Kore") -> bytes:
         """Text -> Sprache. Liefert rohes PCM (24 kHz, 16 Bit, mono)."""
         from . import openai_ai
+        self.calls += 1
         if k := openai_ai.key():
             return await openai_ai.speak(self.client, k, text, voice)
         # Ein einziger Versuch ohne Wartepausen: klappt es nicht, spricht sofort die Gerätestimme in der App.

@@ -7,7 +7,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Kurzbefehle für den Wecker prüfen und anpassen: alte Automation von 21:05 auf 20:00 ändern, Kontroll-Automation 5 Min. vor dem Wecker neu anlegen (Anleitung in der App unter Einrichtung → Wecker).
 
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
-- (nichts)
+- Claude (Kollege): Erinnerungen direkt in der App anlegen (Balken auf Heute + Seite „Erinnerungen“) – Entwurf gezeigt, wartet auf OK
 
 ## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)
 - [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.

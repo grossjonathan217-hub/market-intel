@@ -237,7 +237,11 @@ def test_limit_errors_and_onboarding(svc, settings, monkeypatch):
     assert "alle 12 Nachrichten" in r["reply"] and r["limit"]["left"] == 0
     gsvc.store.set("daily_msgs", {gsvc.now().date().isoformat(): 6})
     assert "Noch 6 von 12" in tenants.limit_notice(gsvc) and tenants.limit_notice(gsvc) == ""
-    # Admin hat kein Limit, sieht aber, wie viele Nachrichten er heute geschrieben hat
+    # Admin hat kein Limit, sieht aber, wie viele Nachrichten er heute geschrieben hat (KI-Antwort nachgespielt)
+    async def fake_chat(self, *a, **k):
+        self.calls += 1
+        return "Hallo!"
+    monkeypatch.setattr(type(svc.llm), "chat", fake_chat)
     lim = owner.post("/app/api/chat", data={"text": "Hallo"}).json().get("limit")
     assert lim["unlimited"] and lim["used"] == 1 and owner.get("/app/api/me").json()["limit"]["used"] == 1
 

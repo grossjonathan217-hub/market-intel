@@ -195,20 +195,7 @@ class Assistant:
             return errors.format_list(svc)
         now = svc.now()
         if text and not attachments:
-            # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
-            if kitchen.awaiting_answer(svc, now):
-                decision = kitchen.classify(text)
-                if decision is not None:
-                    return kitchen.answer(svc, now, decision)
-            quick = (alarm.prep_answer(svc, text) or alarm.quick_answer(svc, text, now) or reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
-                     or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
-            if not quick:
-                quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
-                         or await alarm.school_quick(svc, text))
-            if not quick:  # Uhrzeit/Datum brauchen keine KI; Danke/Okay im Sparmodus auch nicht (alle Konten)
-                from .llm import clock_reply
-                quick = clock_reply(text, now) or (_saver_ack(svc, text)
-                                                   if getattr(svc.llm, "saving", lambda: False)() else None)
+            quick = await self.quick_reply(text, now)
             if quick:
                 return quick
         try:
@@ -225,6 +212,25 @@ class Assistant:
             log.exception("Gemini-Fehler")
             return errors.FRIENDLY
         return reply
+
+    async def quick_reply(self, text: str, now=None) -> str | None:
+        """Antworten ganz ohne KI (Erinnerung anlegen, „erledigt“, Wecker, Licht, Uhrzeit …) – kosten nichts."""
+        svc = self.svc
+        now = now or svc.now()
+        if kitchen.awaiting_answer(svc, now):  # Schnelle Antwort auf die Küchendienst-Frage
+            decision = kitchen.classify(text)
+            if decision is not None:
+                return kitchen.answer(svc, now, decision)
+        quick = (alarm.prep_answer(svc, text) or alarm.quick_answer(svc, text, now) or reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
+                 or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
+        if not quick:
+            quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
+                     or await alarm.school_quick(svc, text))
+        if not quick:  # Uhrzeit/Datum brauchen keine KI; Danke/Okay im Sparmodus auch nicht (alle Konten)
+            from .llm import clock_reply
+            quick = clock_reply(text, now) or (_saver_ack(svc, text)
+                                               if getattr(svc.llm, "saving", lambda: False)() else None)
+        return quick or None
 
     async def _media(self, msg: dict) -> tuple[str | None, list[dict], bool, str | None]:
         """Lädt Sprachnachricht/Foto/PDF. Gibt (Text, Anhänge, war_sprache, Fehlertext) zurück."""

@@ -465,7 +465,8 @@ class GuestMessenger:
         return True
 
     async def send_buttons(self, text: str, buttons: list[str]) -> bool:
-        self.store.add_message("model", text)
+        from .buttons import stored
+        self.store.add_message("model", stored(text, buttons))
         return True
 
     def mark_inbound(self, *_a) -> None:

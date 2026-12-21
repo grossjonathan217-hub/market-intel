@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.18** (`app/web/sw.js`). Tests: 374 grün (`python -m pytest -q`).
+- App-Version: **v2.19** (`app/web/sw.js`). Tests: 392 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.19 Erinnerungen ohne KI, Knöpfe unter Erinnerungen
+- „Erinnere mich morgen um 8 an Mathe“, „in 20 Minuten …“, „jeden Montag um 7 …“ werden ohne KI angelegt
+- Antworten ohne KI (Erinnerung, erledigt, Wecker, Uhrzeit …) zählen nicht mehr als Nachricht – auch nach dem Tageslimit
+- Unter jeder Erinnerung Knöpfe „✅ Erledigt“ und „⏰ In 10 Min nochmal“; Knöpfe von YPA-Nachrichten erscheinen jetzt auch in der App
+- Admin: größere Tippfläche bei „Testkonto neu starten“
+- Test-App (dev/server.py) beantwortet Sätze ohne KI wie der echte Server
 
 ### 21.12.2026 – design.py: Admin-Seite ohne 403
 - design.py öffnet die Admin-Seite automatisch als Besitzer, alle anderen Seiten als Gast (--wer ändert das)

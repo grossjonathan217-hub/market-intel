@@ -71,6 +71,7 @@ import math, struct
 import app.main as M
 SEEN = []
 class FakeLLM:
+    calls = 0  # zählt „KI-Aufrufe“ wie die echte Anbindung (Antworten ohne KI zählen nicht als Nachricht)
     async def chat(self, hist, prompt, now):
         if "Geschenkideen" in prompt:
             return '[{"emoji":"🎧","titel":"Kleiner Lautsprecher","warum":"Hört viel Musik","preis":22},' \
@@ -94,6 +95,9 @@ async def _mp3(data, mime): return data, mime
 M.to_mp3 = _mp3
 async def _handle(self, text, att=None):
     SEEN.append(text)
+    if text and not att and (q := await self.quick_reply(text)):  # Antworten ohne KI wie auf dem Server
+        return q
+    self.svc.llm.calls += 1
     return "Morgen um 16 Uhr reparierst du das Fahrrad, um 18 Uhr ist Training. [[home:x|y]]"
 M.Assistant.handle = _handle
 for sv in (svc, svc.tenants.get(uid)[0]): sv.llm = FakeLLM()
