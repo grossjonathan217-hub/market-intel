@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../tools/stage.css">
+<style>
+  #bg { position: absolute; inset: 0; }
+  #welt { position: absolute; inset: 0; }
+  #kamera { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .gross { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; letter-spacing: -4px; line-height: .95; text-shadow: 0 10px 50px #000a; }
+  .gross span { display: inline-block; opacity: 0; margin: 0 12px; }
+  #emoji { position: absolute; left: 0; right: 0; top: 520px; text-align: center; font-size: 330px; transform-style: preserve-3d; }
+  #wort { top: 930px; font-size: 170px; }
+  .welt3d { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; perspective: 2200px; perspective-origin: 50% 45%; }
+  .p3 { position: absolute; left: 260px; top: 470px; width: 560px; height: 1212px; transform-style: preserve-3d; }
+  .p3 .kante { position: absolute; inset: 0; border-radius: 84px; background: linear-gradient(90deg, #3a4256, #171b26 20%, #171b26 80%, #3a4256); }
+  .p3 .front { position: absolute; inset: 0; border-radius: 84px; background: #0c0f16; padding: 14px; box-shadow: inset 0 0 0 3px #4a5370; }
+  .p3 .screen { border-radius: 70px; }
+  .glanz { position: absolute; inset: 0; border-radius: 84px; pointer-events: none; mix-blend-mode: screen; }
+  #typ { left: 102px; top: 1020px; width: 259px; height: 38px; background: #040917; font-size: 23px; line-height: 38px; color: #fff; white-space: nowrap; overflow: hidden; }
+  .blase { position: absolute; font-size: 25px; line-height: 1.35; padding: 15px 20px; border-radius: 28px; }
+  #frage { right: 18px; top: 150px; background: #0a84ff; border-bottom-right-radius: 8px; }
+  #antwort { left: 18px; top: 245px; width: 410px; background: rgba(22, 30, 64, .95); border: 2px solid #e3c27a55; border-bottom-left-radius: 8px; }
+  #tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 77px; overflow: hidden; }
+  #tabs img { top: -1075px; }
+  .pop { position: absolute; width: 600px; left: -20px; border-radius: 40px; padding: 30px 34px; font-size: 36px; line-height: 1.3; font-weight: 600;
+    background: rgba(28, 36, 72, .93); border: 2px solid #ffffff2a; box-shadow: 0 40px 100px #000b, 0 0 60px #3d7dff44; backface-visibility: hidden; }
+  .pop small { display: block; font-size: 26px; font-weight: 500; color: #b9c6ea; margin-bottom: 6px; }
+  .uhr { position: absolute; left: 0; right: 0; text-align: center; font-size: 210px; font-weight: 900; letter-spacing: -6px; top: 150px; text-shadow: 0 10px 60px #0006; }
+  #icon3d { position: absolute; left: 380px; top: 420px; width: 320px; height: 320px; transform-style: preserve-3d; }
+  #icon3d div { position: absolute; inset: 0; border-radius: 74px; }
+  #ypa { top: 820px; font-size: 230px; }
+  #knopf { left: 150px; width: 780px; top: 1180px; padding: 36px 0; border-radius: 80px; text-align: center; font-size: 54px; font-weight: 800;
+    background: linear-gradient(90deg, #0a6cff, #3f9bff); box-shadow: 0 20px 70px #0a84ff88; }
+  #blitz { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .ut { font-size: 70px; }
+</style></head>
+<body><div id="buehne">
+  <div id="bg"></div>
+  <canvas id="welt" width="1080" height="1920"></canvas>
+  <div id="kamera">
+    <!-- 1: Hook -->
+    <div id="s1">
+      <div class="gross" style="top:330px; font-size:120px" id="a1"></div>
+      <div class="gross" style="top:470px; font-size:330px" id="a2"></div>
+      <div class="gross" style="top:830px; font-size:110px" id="a3"></div>
+      <div class="gross" style="top:960px; font-size:130px" id="a4"></div>
+    </div>
+    <!-- 2: Wort-Stakkato -->
+    <div id="s2"><div id="emoji"></div><div class="gross" id="wort"></div></div>
+    <!-- 3: Logo-Moment -->
+    <div id="s3"><div class="gross" style="top:240px; font-size:100px" id="c1">Genau dafür gibt's</div>
+      <div class="gross" style="top:1250px; font-size:300px" id="c2"><span class="blau" style="opacity:1;margin:0">YPA</span></div></div>
+    <!-- Handy-Szenen -->
+    <div class="uhr" id="uhr"></div>
+    <div class="welt3d"><div class="p3" id="p3">
+      <div id="kanten"></div>
+      <div class="front"><div class="screen" id="screen">
+        <div class="in" id="chat" style="position:absolute; inset:0">
+          <img src="bilder/chat_bg.png"><div class="abs" id="typ"></div>
+          <div class="blase" id="frage">Morgen 16 Uhr Zahnarzt 🦷</div>
+          <div class="blase" id="antwort">Erledigt ✅ Zahnarzt steht morgen um 16:00 im Kalender. Ich erinnere dich um 15:00.</div>
+        </div>
+        <div id="heute" style="position:absolute; inset:0; overflow:hidden"><img id="heute-img" src="bilder/heute.png"><div id="tabs"><img src="bilder/heute_oben.png"></div></div>
+      </div><div class="glanz" id="glanz"></div></div>
+      <div class="pop" id="k1" style="top:300px"><small>📅 Kalender</small>Zahnarzt · Morgen, 16:00</div>
+      <div class="pop" id="k2" style="top:560px"><small>⏰ YPA · Erinnerung</small>In 60 Min: Zahnarzt. Du musst um 15:20 los.</div>
+      <div class="pop" id="k3" style="top:420px"><small>☀️ Morgenbrief · 06:45</small>1 Termin, 4 To-dos, 4° bewölkt. Schirm einpacken!</div>
+      <div class="pop" id="k4" style="top:420px"><small>🌙 Abendcheck · 21:00</small>Morgen 18 Uhr Training. Sporttasche packen!</div>
+    </div></div>
+    <!-- 6: frei -->
+    <div id="s6"><div class="gross" style="top:640px; font-size:120px" id="g1">Und dein Kopf?</div>
+      <div class="gross" style="top:820px; font-size:190px" id="g2"><span class="blau" style="opacity:1;margin:0">Endlich frei.</span></div></div>
+    <!-- 7: Schluss -->
+    <div id="s7"><div id="icon3d"></div><div class="gross" id="ypa"><span class="blau" style="opacity:1;margin:0">YPA</span></div>
+      <div class="abs" id="knopf">Jetzt kostenlos testen</div></div>
+  </div>
+  <div class="ut" id="ut" style="top:200px"></div>
+  <div id="blitz"></div>
+</div>
+<script src="../../tools/stage.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const {prog, ease, lerp, clamp, rein, st, en} = S;
+const Zl = id => window.Z.zeilen.find(z => z.id === id);
+const W = (id, w) => { const z = Zl(id); const x = z.woerter.find(x => x.w.toLowerCase().startsWith(w.toLowerCase())) || z.woerter[0]; return x.s; };
+// Telefon-Kanten (Tiefe), Icon in 3D
+$('kanten').innerHTML = Array.from({length: 12}, (_, i) => `<div class="kante" style="transform:translateZ(${-(i + 1) * 2.2}px)"></div>`).join('');
+$('icon3d').innerHTML = Array.from({length: 10}, (_, i) => `<div style="background:#14204a; transform:translateZ(${-(i + 1) * 3}px)"></div>`).join('')
+  + `<div style="background:url(bilder/ypa_icon.png) center/cover; box-shadow:0 0 120px #3d7dff88"></div>`;
+// Hook-Wörter verteilen
+const A = Zl('a').woerter, grpA = [[0, 2], [2, 3], [3, 7], [7, A.length]];
+['a1', 'a2', 'a3', 'a4'].forEach((id, g) => $(id).innerHTML = A.slice(...grpA[g]).map((w, i) => `<span data-s="${w.s}" class="${g === 1 ? 'blau' : ''}">${g === 1 ? w.w.toUpperCase() : w.w}</span>`).join(' '));
+const B = Zl('b').woerter, EMO = ['🗓️', '✅', '📚', '🎂'], FARB = [['#1d4fc4', '#06113a'], ['#7a2bd6', '#1a0b3a'], ['#0f8f7a', '#04201c'], ['#d6336c', '#2a0716']];
+
+let welt = null; window.bereit = false;
+import('../../tools/welt3d.js').then(m => { welt = m.init($('welt'), ['🗓️ Zahnarzt 16:00', '📝 Mathe-Arbeit', '🎂 Lenas Geburtstag', '🛒 Milch & Brot', '📞 Oma anrufen',
+  '⚽ Training 18:00', '📚 Vokabeln S. 42', '💸 Rechnung', '🚲 Fahrrad', '📧 3 neue Mails', '⏰ Wecker 6:00', '🎁 Geschenk?']); window.bereit = true; });
+
+const T = () => { const a = st('a'), b = st('b'), c = st('c'), d = st('d'), e = st('e'), f = st('f'), g = st('g'), h = st('h');
+  return {a, b, c, d, e, f, g, h, abends: W('f', 'Abends'), frei: W('g', 'frei'), ypa: W('c', 'YPA'), erinnert: W('e', 'erinnert'), ende: window.Z.dauer}; };
+window.toene = () => { const t = T(), out = [];
+  A.forEach(w => out.push({t: w.s, typ: 'tipp', vol: .8})); out.push({t: W('a', 'Tabs') - .02, typ: 'bumm'});
+  B.forEach(w => out.push({t: w.s - .02, typ: 'bumm', vol: .8}));
+  out.push({t: t.c - .25, typ: 'wisch'}, {t: t.ypa - .03, typ: 'bumm'}, {t: t.ypa, typ: 'glitzer'}, {t: t.d - .3, typ: 'wisch'});
+  for (let i = 0; i < 14; i++) out.push({t: t.d + .3 + i * .07, typ: 'tipp', vol: .5});
+  out.push({t: t.e - .1, typ: 'plopp'}, {t: t.e + .5, typ: 'plopp'}, {t: t.erinnert, typ: 'plopp'}, {t: t.erinnert + .35, typ: 'ding', vol: .5});
+  out.push({t: t.f - .25, typ: 'wisch'}, {t: t.f + .5, typ: 'plopp'}, {t: t.abends - .2, typ: 'wisch'}, {t: t.abends + .5, typ: 'plopp'});
+  out.push({t: t.g - .25, typ: 'wisch'}, {t: t.frei - .1, typ: 'glitzer'}, {t: t.h - .1, typ: 'bumm'}, {t: t.h + .2, typ: 'glitzer'}, {t: t.h + 1.2, typ: 'ding', vol: .6});
+  return out; };
+
+const stoss = (t, ts, k = 1) => ts.reduce((s, a) => s + (t >= a ? Math.exp(-(t - a) * 9) * k : 0), 0);   // Zoom-Punch
+const wackel = (t, ts) => { let m = ts.reduce((s, a) => s + (t >= a ? Math.exp(-(t - a) * 7) : 0), 0); return [Math.sin(t * 91) * 22 * m, Math.cos(t * 77) * 22 * m]; };
+const wisch = (t, a, dir = 1) => { const k = prog(t, a - .22, a + .22); if (k <= 0 || k >= 1) return [0, 0];
+  return k < .5 ? [-dir * ease.in(k * 2) * 1300, ease.in(k * 2) * 30] : [dir * (1 - ease.out((k - .5) * 2)) * 1300, (1 - ease.out((k - .5) * 2)) * 30]; };
+const zeig = (id, an) => { $(id).style.display = an ? '' : 'none'; };
+const slam = (el, t, s0) => { const k = prog(t, s0 - .02, s0 + .16); el.style.opacity = k > 0 ? 1 : 0;
+  el.style.transform = `scale(${lerp(2.2, 1, ease.out(k))})`; el.style.filter = `blur(${(1 - k) * 12}px)`; };
+
+window.frame = t => {
+  const z = T();
+  // Hintergrund-Farbe je Abschnitt
+  let bg = ['#020308', '#06113a'];
+  if (t >= z.b && t < z.c) { const i = B.reduce((j, w, k) => t >= w.s - .05 ? k : j, 0); bg = FARB[i]; }
+  if (t >= z.f && t < z.abends - .02) bg = ['#ff8a4c', '#5a1d6e']; else if (t >= z.abends - .02 && t < z.g) bg = ['#1b1f6e', '#070418'];
+  $('bg').style.background = `radial-gradient(1000px 900px at 80% 10%, ${bg[0]}cc, transparent 70%), radial-gradient(900px 900px at 10% 100%, #5b2bb666, transparent 70%), linear-gradient(180deg, ${bg[1]}, #020308)`;
+  // 3D-Welt
+  const chaos = t < z.c ? 1 : t < z.c + .5 ? 1 - prog(t, z.c, z.c + .5) : t >= z.g ? prog(t, z.g, z.g + .6) : 0;
+  const ring = t < z.c ? 0 : t < z.d ? ease.back(prog(t, z.ypa - .1, z.ypa + .5)) : t < z.d + .5 ? 1 - prog(t, z.d, z.d + .5) : t >= z.h ? ease.back(prog(t, z.h, z.h + .6)) * .8 : 0;
+  welt && welt(t, {chaos, flug: t < z.b ? 1 : t < z.c ? .35 : 0, ring, loesen: t >= z.frei - .1 ? prog(t, z.frei - .1, z.frei + 1.2) : 0,
+    farbe: t >= z.f && t < z.abends ? [90, 30, 60] : [6, 17, 58], ringY: t >= z.h ? 2.6 : 1.2, ringS: t >= z.h ? .55 : 1, dreh: t >= z.d && t < z.g ? .3 : 0, staub: 1});
+  // Kamera: Punch + Wackeln + Wisch
+  const punches = [W('a', 'Tabs'), ...B.map(w => w.s), z.ypa, z.e, z.erinnert, z.h];
+  const [sx, sy] = wackel(t, [W('a', 'Tabs'), z.ypa]);
+  const [wx, wb] = [z.c, z.d, z.f, z.abends, z.g].reduce(([x, bl], a, i) => { const [dx, db] = wisch(t, a, i % 2 ? -1 : 1); return [x + dx, bl + db]; }, [0, 0]);
+  $('kamera').style.transform = `translate(${sx + wx}px, ${sy}px) scale(${1 + .07 * stoss(t, punches)})`;
+  $('kamera').style.filter = wb > .5 ? `blur(${wb}px)` : 'none';
+  $('blitz').style.opacity = Math.max(0, .9 - prog(t, z.c, z.c + .25) * .9) * (t >= z.c ? 1 : 0) + (t >= z.h ? .7 * (1 - prog(t, z.h, z.h + .3)) : 0);
+  // 1 Hook
+  zeig('s1', t < z.b - .05);
+  document.querySelectorAll('#s1 span').forEach(s => slam(s, t, +s.dataset.s));
+  // 2 Stakkato
+  zeig('s2', t >= z.b - .05 && t < z.c);
+  if (t >= z.b - .05 && t < z.c) { const i = B.reduce((j, w, k) => t >= w.s - .05 ? k : j, 0); const w = B[i];
+    if ($('wort').dataset.i != i) { $('wort').dataset.i = i; const ww = w.w.replace('.', ''); $('wort').style.fontSize = Math.min(170, 1700 / ww.length) + 'px'; $('wort').innerHTML = `<span style="opacity:1">${ww}</span>`; $('emoji').textContent = EMO[i]; }
+    const k = prog(t, w.s - .05, w.s + .15); $('wort').style.transform = `scale(${lerp(2.4, 1, ease.out(k))})`; $('wort').style.filter = `blur(${(1 - k) * 14}px)`;
+    $('emoji').style.transform = `rotateY(${(1 - ease.out(prog(t, w.s - .05, w.s + .4))) * 540}deg) translateY(${Math.sin(t * 4) * 15}px) scale(${lerp(.3, 1, ease.back(k))})`; }
+  // 3 Logo-Moment
+  zeig('s3', t >= z.c && t < z.d - .02);
+  if (t >= z.c && t < z.d) { rein($('c1'), t, z.c + .05, .35, {y: 50}); rein($('c2'), t, z.ypa - .05, .4, {y: 0, s: 2, e: ease.out});
+    $('c2').style.filter = `drop-shadow(0 0 ${40 + 20 * Math.sin(t * 6)}px #3d7dff)`; }
+  // Handy (d..g)
+  const pAn = t >= z.d - .1 && t < z.g + .5; zeig('p3', pAn);
+  if (pAn) {
+    const rein_ = ease.out(prog(t, z.d - .1, z.d + .6)), raus = ease.in(prog(t, z.g - .15, z.g + .35));
+    let ry = lerp(75, -14, rein_), rx = 6, rz = 0, ty = (1 - rein_) * 300 + raus * 1600;
+    ry += -12 * ease.inOut(prog(t, z.erinnert - .3, z.erinnert + .4));                    // dreht sich, wenn Karten rauskommen
+    ry = lerp(ry, 18, ease.inOut(prog(t, z.f - .2, z.f + .4))); ry = lerp(ry, -18, ease.inOut(prog(t, z.abends - .2, z.abends + .4)));
+    rx += raus * 40; ry += Math.sin(t * .9) * 3;
+    $('p3').style.transform = `translateY(${ty}px) scale(1.16) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${lerp(.7, 1, rein_)})`;
+    $('glanz').style.background = `linear-gradient(${100 + ry * 2}deg, transparent 35%, #ffffff22 48%, transparent 60%)`;
+    // Chat
+    const msg = 'Morgen 16 Uhr Zahnarzt 🦷', tk = prog(t, z.d + .3, z.d + 1.3);
+    $('typ').textContent = [...msg].slice(0, Math.round(tk * [...msg].length)).join('') + (tk < 1 && (t * 2 % 1) < .5 ? '|' : '');
+    $('typ').style.opacity = t < z.e - .1 ? 1 : 0;
+    rein($('frage'), t, z.e - .1, .3, {y: 30, s: .8, e: ease.back}); rein($('antwort'), t, z.e + .5, .35, {y: 30, s: .85, e: ease.back});
+    // Karten springen aus dem Bildschirm (echtes 3D: translateZ Richtung Kamera)
+    const pop = (id, a, b, rot = -10) => { const k = ease.back(prog(t, a, a + .5)), w = ease.in(prog(t, b, b + .3));
+      $(id).style.opacity = prog(t, a, a + .12) * (1 - w);
+      $(id).style.transform = `translateZ(${lerp(-40, 420, k) + w * 300}px) rotateY(${rot * (1 - k) + 14}deg) rotateX(${(1 - k) * 30}deg)`; };
+    pop('k1', z.erinnert - .25, z.f - .4); pop('k2', z.erinnert + .2, z.f - .4);
+    pop('k3', z.f + .45, z.abends - .3, 10); pop('k4', z.abends + .45, z.g - .3, -10);
+    // Heute-Seite ab f
+    const hw = prog(t, z.f - .05, z.f + .05); $('heute').style.opacity = hw; $('chat').style.opacity = 1 - hw;
+    $('heute-img').style.transform = `translateY(${-ease.inOut(prog(t, z.f + .2, z.g)) * 600}px)`;
+  }
+  // Uhrzeit groß (morgens / abends)
+  const uhr = t >= z.f && t < z.g - .1; zeig('uhr', uhr);
+  if (uhr) { const abend = t >= z.abends - .02; $('uhr').textContent = abend ? '21:00 🌙' : '06:45 ☀️'; rein($('uhr'), t, abend ? z.abends : z.f, .35, {y: -60, s: 1.4}); }
+  // 6 frei
+  zeig('s6', t >= z.g && t < z.h - .05);
+  if (t >= z.g) { rein($('g1'), t, z.g + .1, .4, {y: 60}); rein($('g2'), t, z.frei - .1, .5, {y: 0, s: 1.6}); $('g2').style.filter = `drop-shadow(0 0 30px #8ec5ffaa)`; }
+  // 7 Schluss
+  zeig('s7', t >= z.h - .05);
+  if (t >= z.h - .05) { const k = ease.out(prog(t, z.h - .05, z.h + .9));
+    $('icon3d').style.transform = `perspective(1600px) rotateY(${(1 - k) * 540 + Math.sin(t * 1.5) * 12}deg) rotateX(${Math.cos(t * 1.2) * 8}deg) scale(${lerp(.2, 1, k)})`;
+    rein($('ypa'), t, z.h + .25, .45, {y: 80}); const kk = rein($('knopf'), t, W('h', 'Jetzt') - .1, .45, {y: 80, s: .8, e: ease.back});
+    if (kk >= 1) $('knopf').style.transform = `scale(${1 + .035 * Math.sin((t - z.h) * 6)})`; }
+  // Untertitel nur in den Handy-Szenen
+  S.untertitel($('ut'), t, {nur: ['d', 'e'], max: 3});
+};
+</script></body></html>

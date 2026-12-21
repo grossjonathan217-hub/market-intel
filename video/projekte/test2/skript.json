@@ -1,0 +1,50 @@
+{
+ "titel": "Testvideo 2 – Tabs im Kopf",
+ "engine": "gemini",
+ "stimme": "Puck",
+ "bpm": 118,
+ "musik_lautstaerke": 0.3,
+ "sfx_lautstaerke": 0.55,
+ "zeilen": [
+  {
+   "id": "a",
+   "text": "Wie viele Tabs sind gerade in deinem Kopf offen?",
+   "pause": 0.3
+  },
+  {
+   "id": "b",
+   "text": "Termine. To-dos. Hausaufgaben. Geburtstage.",
+   "pause": 0.4
+  },
+  {
+   "id": "c",
+   "text": "Genau dafür gibt's YPA.",
+   "pause": 0.4
+  },
+  {
+   "id": "d",
+   "text": "Du schreibst einfach, was ansteht,",
+   "pause": 0.2
+  },
+  {
+   "id": "e",
+   "text": "und YPA trägt's ein und erinnert dich rechtzeitig.",
+   "pause": 0.5
+  },
+  {
+   "id": "f",
+   "text": "Morgens dein Überblick. Abends der Check für morgen.",
+   "pause": 0.5
+  },
+  {
+   "id": "g",
+   "text": "Und dein Kopf? Endlich frei.",
+   "pause": 0.5
+  },
+  {
+   "id": "h",
+   "text": "YPA. Jetzt kostenlos testen."
+  }
+ ],
+ "energie": true
+}

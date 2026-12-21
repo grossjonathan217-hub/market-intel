@@ -24,7 +24,7 @@ def tiefpass(x, k=0.08):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("out"); ap.add_argument("sek", type=float)
-    ap.add_argument("--bpm", type=float, default=100); ap.add_argument("--seed", type=int, default=1); a = ap.parse_args()
+    ap.add_argument("--bpm", type=float, default=100); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--energie", action="store_true"); a = ap.parse_args()
     rng = np.random.default_rng(a.seed); n = int(a.sek * SR); out = np.zeros((n, 2))
     beat = 60 / a.bpm; takt = 4 * beat
     t_all = np.arange(n) / SR
@@ -56,6 +56,20 @@ def main():
         if L > 0:
             hat = rng.standard_normal(L) * np.exp(-np.arange(L) / SR * 80) * 0.025
             out[h0:h0 + L] += np.diff(np.concatenate([[0], hat]))[:, None] * 3
+    # Energie: Sub-Bass auf den Grundtönen (Achtel, pumpend) + Clap auf 2 und 4
+    if a.energie:
+        for i, start in enumerate(np.arange(takt, a.sek, takt)):
+            root = AKKORDE[(i + 1) % 4][0] - 24
+            for k in range(8):
+                p0 = int((start + k * beat / 2) * SR); L = int(beat / 2 * SR * .9)
+                if p0 + L > n: break
+                tt = np.arange(L) / SR; env = np.minimum(1, tt * 60) * np.exp(-tt * 3) * (0.5 if k % 2 == 0 else 1)
+                out[p0:p0 + L] += (np.tanh(2.5 * np.sin(2 * np.pi * hz(root) * tt)) * env * 0.16)[:, None]
+            for q in (1, 3):
+                p0 = int((start + q * beat) * SR); L = min(n - p0, int(.18 * SR))
+                if L <= 0: continue
+                cl = rng.standard_normal(L) * np.exp(-np.arange(L) / SR * 28) * 0.12
+                out[p0:p0 + L] += np.diff(np.concatenate([[0], cl]))[:, None] * 2
     for c in range(2): out[:, c] = tiefpass(out[:, c], 0.35)
     fade = int(1.5 * SR); out[-fade:] *= np.linspace(1, 0, fade)[:, None]; out[:int(.3 * SR)] *= np.linspace(0, 1, int(.3 * SR))[:, None]
     out /= max(1e-6, np.abs(out).max()) / 0.8

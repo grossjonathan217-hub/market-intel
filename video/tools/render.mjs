@@ -7,15 +7,17 @@ const opt = (k, d) => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : 
 const fps = +opt('--fps', 30); const blatt = opt('--blatt', null);
 const Z = JSON.parse(fs.readFileSync(path.join(projekt, 'build/zeiten.json')));
 const W = 1080, H = 1920;
-const b = await chromium.launch();
+const b = await chromium.launch({args: ['--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 const p = await (await b.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1})).newPage();
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
 await p.addInitScript(z => { window.Z = z; }, Z);
 await p.goto('file://' + path.join(projekt, 'szene.html'));
-await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+await p.evaluate(() => document.fonts.ready); await p.waitForFunction(() => window.bereit !== false, null, {timeout: 60000}); await p.waitForTimeout(300);
+// Soundeffekt-Marken der Szene (window.toene() -> [{t, typ}]) für baue.py
+fs.writeFileSync(path.join(projekt, 'build/sfx.json'), JSON.stringify(await p.evaluate(() => window.toene ? window.toene() : [])));
 const zeige = async t => { await p.evaluate(t => window.frame(t), t); return p.screenshot({type: 'jpeg', quality: 92}); };
 if (blatt) {  // Kontaktbogen zur Kontrolle: wenige Bilder, klein, in einem Bild
-  const ts = blatt.split(',').map(Number); const dir = path.join(projekt, 'build/blatt'); fs.mkdirSync(dir, {recursive: true});
+  const ts = blatt.split(',').map(Number); const dir = path.join(projekt, 'build/blatt'); fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
   for (const [i, t] of ts.entries()) fs.writeFileSync(path.join(dir, `${String(i).padStart(2, '0')}.jpg`), await zeige(t));
   const cols = Math.min(ts.length, 5);
   await new Promise(r => spawn('ffmpeg', ['-loglevel', 'error', '-y', '-pattern_type', 'glob', '-i', path.join(dir, '*.jpg'),

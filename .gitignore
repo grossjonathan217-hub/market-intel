@@ -5,3 +5,4 @@ outbox/
 .pytest_cache/
 market-intel.zip
 video/projekte/*/build/
+video/tools/node_modules/
