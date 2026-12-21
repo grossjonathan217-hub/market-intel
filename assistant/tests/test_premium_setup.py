@@ -62,3 +62,20 @@ def test_free_guest_has_no_brief_settings(svc, settings):
     assert g.get("/app/api/premium/brief").json()["has"] is False
     assert g.post("/app/api/premium/brief", json={"on": False}).status_code == 403
     assert g.get("/app/api/premium/routines").json() == {"routinen": None, "beobachten": None}
+
+
+def test_brief_info_today_and_next(svc):
+    from datetime import datetime
+
+    from app import pro
+    now = datetime(2026, 12, 21, 5, 0, tzinfo=svc.settings.tz)   # Montag, vor 06:30
+    i = pro.brief_info(svc, now)
+    assert i["text"] is None and i["next"] == "06:30" and i["day"] == "heute"
+    svc.store.set(pro.BRIEF_TODAY, {"date": "2026-12-21", "text": "☀️ Guten Morgen"})
+    later = now.replace(hour=9)
+    i = pro.brief_info(svc, later)
+    assert i["text"] == "☀️ Guten Morgen" and i["day"] == "morgen"
+    pro.set_brief_prefs(svc, {"days": "werktags"})
+    assert pro.brief_info(svc, later.replace(day=25))["day"] == "Montag"   # Freitag → nächster ist Montag
+    pro.set_brief_prefs(svc, {"on": False})
+    assert pro.brief_info(svc, later)["next"] is None

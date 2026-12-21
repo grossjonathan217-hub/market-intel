@@ -2746,6 +2746,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from . import pro
         return {"has": "morgenbrief" in _extras(svc), **pro.brief_prefs(svc)}
 
+    @app.get("/app/api/premium/brief/now")
+    async def brief_now(request: Request):
+        """Morgenbrief jetzt ansehen (ohne KI, nur aus den eigenen Diensten)."""
+        _, svc, _ = ctx(request)
+        if "morgenbrief" not in _extras(svc):
+            raise HTTPException(403, "Der Morgenbrief ist in Premium enthalten.")
+        from . import pro
+        return {"text": await pro.guest_brief(svc)}
+
     @app.post("/app/api/premium/brief")
     async def brief_set(request: Request):
         _, svc, _ = ctx(request)
@@ -3722,6 +3731,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         out = await today_data(svc, bool(fresh))
         if svc.guest:
             out["birthday"] = birthday_greet(root, svc, uid)
+            try:  # Morgenbrief oben in „Heute steht an“ (Premium)
+                from . import pro
+                out["brief"] = pro.brief_info(svc, svc.now()) if "morgenbrief" in _extras(svc) else None
+            except Exception:  # noqa: BLE001
+                out["brief"] = None
             try:  # Balken „Licht“ auf Heute: Apple-Home-Szenen (Premium / Privat)
                 from . import links
                 lvl = links.home_level(root, svc)

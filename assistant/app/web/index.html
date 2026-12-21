@@ -457,6 +457,7 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .fk-hero.off{background:linear-gradient(135deg,#5b6478,#2a3142)}.fk-moon{font-size:34px;line-height:1}.fk-hero b{font-size:19px;display:block}.fk-hero .small{opacity:.85}
 .fk-time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}.fk-step{display:flex;gap:10px;align-items:flex-start}.fk-n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .fk-btns{display:flex;gap:8px;margin-top:10px}.fk-btns .btn{flex:1;padding:11px 6px;font-size:15px}
+.bf-txt{font-size:15px;line-height:1.45}.bf-zu{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);cursor:pointer}
 .fk-chg{background:rgba(245,158,11,.14)!important}.fk-new{background:rgba(245,158,11,.08)!important}
 .fk-chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}.fk-chk.on{background:#34c759;border-color:#34c759}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;padding:0}.pw-eye:active{background:rgba(120,120,128,.18)}
@@ -3428,8 +3429,8 @@ window.todayPage = (kind, tab) => {
   else if (kind === "heute"){ title = "Heute steht an"; const A = todayAgenda(d, td).slice().sort((x, y) => (x.t || "99") < (y.t || "99") ? -1 : (x.t || "99") > (y.t || "99") ? 1 : 0);
     const row = (x) => `<div class="cell ic ag-row"><span class="ag-t">${esc(x.t || "")}</span><div class="grow"><div class="${x.done ? "done-t" : ""}">${x.icon ? x.icon + " " : ""}${esc(x.text)}</div><div class="small ${x.sub === "überfällig" ? "tb-warn" : "muted"}">${esc(x.sub)}</div></div></div>`;
     const timed = A.filter(x => x.t), loose = A.filter(x => !x.t);
-    b = A.length ? `${timed.length ? `<div class="group">${timed.map(row).join("")}</div>` : ""}${loose.length ? `<div class="sec">Ohne Uhrzeit</div><div class="group">${loose.map(row).join("")}</div>` : ""}`
-      : `<div class="card" style="text-align:center">Heute steht nichts an <i data-g="🎉"></i></div>`;
+    b = briefCard(d.brief) + (A.length ? `${timed.length ? `<div class="group">${timed.map(row).join("")}</div>` : ""}${loose.length ? `<div class="sec">Ohne Uhrzeit</div><div class="group">${loose.map(row).join("")}</div>` : ""}`
+      : `<div class="card" style="text-align:center">Heute steht nichts an <i data-g="🎉"></i></div>`);
     b += `<p class="foot">Nur zum Ansehen: dein Tag nach Uhrzeit. Neue Termine und To-dos trägst du in den Balken „Termine“ und „To-dos“ ein.</p>`; }
   else if (kind === "plan"){ title = "Dein Tag"; b = premPlan(PR.plan) + premTomorrow(PR.morgen) || `<div class="card" style="text-align:center">Heute ist nichts mehr geplant <i data-g="🎉"></i></div>`; }
   else if (kind === "ziele"){ title = "Deine Ziele"; b = `<div data-goals>${premPlans(PR.plaene || [], true)}</div><div class="sec">Neues Ziel</div>${goalForm()}`; }
@@ -3476,7 +3477,8 @@ async function renderTodayInner(d, td){
   h += `<div class="sec">Auf einen Blick</div><div class="group" id="tb-grp">`;
   { const A = todayAgenda(d, td), n = A.length, o = A.filter(x => !x.done).length;
     const sub = n ? A.filter(x => !x.done).slice(0, 2).map(x => esc(x.short || x.text)).join(" · ") || "Alles erledigt 🎉" : "Heute steht nichts an 🎉";
-    h += bar("✅","green","Heute steht an", sub, o || "", "todayPage('heute')"); }
+    const bf = d.brief && d.brief.text ? "☀️ Morgenbrief · " : "";
+    h += bar("✅","green","Heute steht an", bf + sub, o || "", "todayPage('heute')"); }
   // Wetter ganz oben (nur mit Wohnort)
   const W = d.wetter;
   if (W && W.now != null) h += bar(wxArt(W.icon, "wxb"),"blue wxbadge","Wetter", `${W.now}° ${esc(W.txt)} · ${W.lo}°/${W.hi}° · ${esc(W.rain)}`, "", "wxPage()");
@@ -4325,6 +4327,16 @@ Object.values(SB_VIEWS).forEach(sel => { const el = $(sel); if (el) sbObs.observ
   };
 })();
 
+/* --- Morgenbrief oben in „Heute steht an“ (Premium) --- */
+function briefCard(B){
+  if (!B) return "";
+  const when = B.text ? "Heute gekommen" : B.next ? `Kommt ${esc(B.day)} um ${esc(B.next)}${B.alarm ? " (oder zum Wecker)" : ""}` : "Ausgeschaltet";
+  const body = B.text ? `<div class="bf-txt bf-zu" onclick="this.classList.remove('bf-zu');this.nextElementSibling.remove()">${md(B.text)}</div><button class="btn ghost small" onclick="this.previousElementSibling.click()">Ganz lesen ▾</button>`
+    : `<div data-bf><button class="btn small" onclick="briefNow(this)">Jetzt ansehen</button></div>`;
+  return `<div class="sec">Morgenbrief</div><div class="group"><div class="cell" style="display:block"><div style="display:flex;align-items:center;gap:10px"><span class="badge b-yellow">☀️</span><div class="grow"><b>Dein Morgenbrief</b><div class="small muted">${when}</div></div><button class="btn sec small" onclick="briefSheet()">Einstellen</button></div><div style="margin-top:10px">${body}</div></div></div><div class="sec">Dein Tag</div>`;
+}
+window.briefNow = async (btn) => { const box = btn.closest("[data-bf]"); btn.disabled = true; btn.textContent = "Lädt …";
+  try { const r = await api("/app/api/premium/brief/now"); box.innerHTML = `<div class="bf-txt">${md(r.text)}</div>`; } catch(e){ btn.disabled = false; btn.textContent = "Jetzt ansehen"; toast(e.message); } };
 /* --- Monatsbericht: kleiner Balken auf „Heute“ → ganze Seite (ohne KI) --- */
 async function monthBar(){
   let b; try { b = await qget("/app/api/monthly?bar=1"); } catch(_){ return ""; }

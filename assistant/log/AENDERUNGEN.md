@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.26** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
+- App-Version: **v2.27** (`app/web/sw.js`). Tests: 412 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.27 Morgenbrief in „Heute steht an“
+- Heute: Balken „Heute steht an“ zeigt „☀️ Morgenbrief“, wenn er heute kam
+- Seite „Heute steht an“: Morgenbrief ganz oben (eingeklappt, „Ganz lesen“), sonst wann er kommt + „Jetzt ansehen“
+- Neu: /app/api/premium/brief/now, gesendeter Brief wird gespeichert
 
 ### 21.12.2026 – v2.26 Licht: Szenen direkt entfernen
 - Seite „Licht“: rotes ✕ neben jeder Szene, mit Rückfrage

@@ -48,6 +48,25 @@ def set_brief_prefs(svc: Services, data: dict) -> dict:
     return p
 
 
+BRIEF_TODAY = "brief_today"   # zuletzt gesendeter Morgenbrief (für „Heute steht an“)
+
+
+def brief_info(svc: Services, now: datetime) -> dict:
+    """Morgenbrief für „Heute steht an“: heutiger Text, sonst wann der nächste kommt."""
+    p = brief_prefs(svc)
+    last = svc.store.get(BRIEF_TODAY) or {}
+    text = last.get("text") if last.get("date") == now.date().isoformat() else None
+    nxt, day = None, None
+    if p["on"]:
+        h, m = (int(x) for x in p["time"].split(":"))
+        for add in range(8):
+            d = now + timedelta(days=add)
+            if d.weekday() in BRIEF_DAYS[p["days"]] and (add or (now.hour, now.minute) < (h, m)):
+                nxt, day = p["time"], ("heute" if add == 0 else "morgen" if add == 1 else WEEKDAYS[d.weekday()])
+                break
+    return {"on": p["on"], "alarm": p["alarm"], "text": text, "next": nxt, "day": day}
+
+
 async def guest_brief(svc: Services, now: datetime | None = None) -> str:
     """Morgenbrief nur aus den eigenen, freigeschalteten Diensten (nichts vom Server-Besitzer)."""
     now = now or svc.now()
@@ -135,5 +154,7 @@ async def tick(root: Services, svc: Services, now: datetime) -> None:
                 await agent.job_watches(svc)
     if "morgenbrief" in extras and await _brief_due(svc, now):
         svc.store.set(f"morning_sent:{now.date().isoformat()}", True)
+        text = await guest_brief(svc, now)
+        svc.store.set(BRIEF_TODAY, {"date": now.date().isoformat(), "text": text})
         with topic_for("tagesupdate"):
-            await svc.wa.send(await guest_brief(svc, now))
+            await svc.wa.send(text)
