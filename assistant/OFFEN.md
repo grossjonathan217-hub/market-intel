@@ -16,8 +16,8 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Premium-Einstellungen (Mein Assistent, YPA meldet sich, Nicht stören, App-Symbol) stehen nur im Profil, nicht in der Einrichtung – Abschnitt „Premium“ in der Einrichtung? (Entwurf mit Bildern zuerst)
  → erledigt in v2.21 (Einrichtung nach Pyramiden-Prinzip)
 
-## 💶 Schülerpreise + Jahresabo (v2.30, Entwurf)
-- [ ] Besitzer: Entwurf freigeben, dann einbauen (`hoch.py --einbauen`)
+## 💶 Schülerpreise + Jahresabo (v2.30)
+- [x] Entwurf freigegeben und eingebaut (21.12.)
 - [ ] Besitzer: AGB §5/§6 (Jahresabo, Schülerpreis) rechtlich prüfen lassen
 - [ ] Test `test_nightly_backup_includes_every_guest` schlägt manchmal fehl (ohne Änderung) – Ursache suchen
 
