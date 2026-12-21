@@ -41,7 +41,8 @@ def main():
     # Musik wird leiser, sobald der Sprecher redet (Sidechain); Ziel: -14 LUFS für Social Media
     # Werbeklang der Stimme: Rumpeln weg, Mitten entdröhnt, Präsenz + Glanz, Kompressor für Punch
     klang = ("highpass=f=85,equalizer=f=250:t=q:w=1.1:g=-2.5,equalizer=f=3300:t=q:w=1.3:g=3.5,equalizer=f=9500:t=q:w=1.5:g=2,"
-             "acompressor=threshold=-24dB:ratio=3.5:attack=4:release=90:makeup=5,alimiter=limit=0.95,") if skript.get("stimm_klang", "werbung") == "werbung" else ""
+             "acompressor=threshold=-24dB:ratio=3.5:attack=4:release=90:makeup=5,alimiter=limit=0.95,") if skript.get("stimm_klang", "werbung") == "werbung" else \
+            ("highpass=f=75,equalizer=f=300:t=q:w=1:g=-1.5,equalizer=f=4000:t=q:w=1.5:g=1.5,acompressor=threshold=-20dB:ratio=2:attack=15:release=200:makeup=2,")
     flt = (f"[1:a]aresample=48000,{klang}pan=stereo|c0=c0|c1=c0,asplit=2[v1][v2];"
            f"[2:a]aresample=48000,volume={m}[mu];[mu][v1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[md];"
            f"[3:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume={skript.get('sfx_lautstaerke', 0.5)}[fx];"

@@ -1,79 +1,62 @@
 {
  "titel": "Testvideo 4 – Zu viele Tabs (Großkonzern-Stil)",
  "engine": "voxcpm",
- "modus": "zeilen",
- "stil": "(begeistert und energiegeladen, mitreißend wie ein junger TikTok-Creator, mit Lächeln in der Stimme, schnell und knackig; englische Wörter englisch aussprechen)",
+ "modus": "ganz",
+ "stil": "(entspannt und natürlich, wie wenn man einem Freund etwas erzählt, freundlich mit einem Lächeln; englische Wörter englisch aussprechen)",
  "stile": [
-  "(begeistert und energiegeladen, mitreißend wie ein junger TikTok-Creator, mit Lächeln in der Stimme, schnell und knackig; englische Wörter englisch aussprechen)",
-  "(super lebendig und selbstbewusst, wie ein Sprecher eines großen Werbespots, kraftvoll, mit Punch und Spannung; englische Wörter englisch aussprechen)"
+  "(entspannt und natürlich, wie wenn man einem Freund etwas erzählt, freundlich mit einem Lächeln; englische Wörter englisch aussprechen)"
  ],
  "kandidaten": 3,
- "schritte": 15,
- "vorlauf": 0.3,
- "nachlauf": 1.6,
+ "schritte": 20,
+ "vorlauf": 0.35,
+ "nachlauf": 1.8,
  "bpm": 120,
  "energie": true,
- "musik_lautstaerke": 0.42,
+ "musik_lautstaerke": 0.3,
  "sfx_lautstaerke": 0.55,
  "zeilen": [
   {
    "id": "a",
-   "text": "Dein Kopf hat gerade zu viele Tabs offen?",
-   "stil": "(neugierig und verschmitzt fragend, die Stimme geht am Ende deutlich nach oben; englische Wörter englisch aussprechen)",
-   "pause": 0.25
+   "text": "Kennst du das? Dein Kopf hat gefühlt hundert Tabs offen."
   },
   {
    "id": "b",
-   "text": "Mathe-Arbeit. Zahnarzt. Lenas Geburtstag. Training.",
-   "stil": "(schnell aufzählend und zunehmend gestresst, jedes Wort einzeln betont; englische Wörter englisch aussprechen)",
-   "pause": 0.35
+   "text": "Mathe-Arbeit, Zahnarzt, Lenas Geburtstag, Training …"
   },
   {
    "id": "c",
-   "text": "Schluss mit dem Chaos.",
-   "stil": "(entschlossen und kraftvoll, mit viel Nachdruck; englische Wörter englisch aussprechen)",
-   "pause": 0.4
+   "text": "Ganz ehrlich? Das muss nicht sein."
   },
   {
    "id": "d",
-   "text": "Das ist der Assistent von YPA.",
-   "stil": "(begeistert und stolz, strahlend wie bei einer großen Enthüllung; englische Wörter englisch aussprechen)",
-   "pause": 0.3
+   "text": "Dafür gibt's den Assistenten von YPA."
   },
   {
    "id": "e",
-   "text": "Sag einfach, was ansteht. Den Rest plant er mit dir.",
-   "stil": "(locker und lässig, freundlich mit einem Lächeln in der Stimme; englische Wörter englisch aussprechen)",
-   "pause": 0.25
+   "text": "Du sagst ihm einfach, was ansteht, und er plant den Rest mit dir."
   },
   {
    "id": "f",
-   "text": "Er erinnert dich, bevor's knapp wird.",
-   "stil": "(warm, verschmitzt und beruhigend; englische Wörter englisch aussprechen)",
-   "pause": 0.25
+   "text": "Er erinnert dich, bevor's knapp wird."
   },
   {
    "id": "g",
-   "text": "Und jeden Morgen weißt du sofort, was heute zählt.",
-   "stil": "(fröhlich, hell und optimistisch, voller Vorfreude; englische Wörter englisch aussprechen)",
-   "pause": 0.35
+   "text": "Und morgens weißt du sofort, was heute wichtig ist."
   },
   {
    "id": "h",
-   "text": "Weniger Chaos im Kopf. Mehr Leben.",
-   "stil": "(euphorisch und voller Energie, mit Begeisterung; englische Wörter englisch aussprechen)",
-   "pause": 0.3
+   "text": "Weniger Chaos im Kopf. Mehr Zeit für dich."
   },
   {
    "id": "i",
-   "text": "YPA. Dein Assistent. Probier's jetzt aus.",
-   "stil": "(selbstbewusst, einladend und energisch; englische Wörter englisch aussprechen)",
-   "pause": 0.3
+   "text": "YPA. Dein Assistent. Probier's einfach mal aus."
   }
  ],
- "tempo": 1.06,
+ "tempo": 1.0,
  "musik": "pop",
  "drop_zeile": "d",
  "ende_zeile": "i",
- "cfg": 2.5
+ "cfg": 1.6,
+ "atmung": true,
+ "stimm_klang": "sanft"
 }

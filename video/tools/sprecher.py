@@ -165,6 +165,75 @@ def voxcpm(projekt, skript):
     print("fertig:", round(t, 1), "s")
 
 
+def atmen(a, sr, skript, b):
+    """Natürliche Satzpausen + echtes Einatmen vor neuen Sätzen. Der Atem wird aus der Aufnahme selbst geschnitten
+    (leise, rauschige Stellen zwischen Wörtern); sonst aus der Referenz; sonst synthetisch."""
+    from faster_whisper import WhisperModel
+    wm = WhisperModel("small", device="cpu", compute_type="int8")
+    def woerter_von(x):
+        sf.write(os.path.join(b, "_atem_tmp.wav"), x, sr)
+        return [w for s_ in wm.transcribe(os.path.join(b, "_atem_tmp.wav"), language="de", word_timestamps=True)[0] for w in s_.words]
+    def atemzuege(x, ws):
+        fr = int(.02 * sr); kand = []
+        spitze = np.percentile(np.abs(x), 99.5)
+        luecken = [(ws[i].end, ws[i + 1].start) for i in range(len(ws) - 1)] + ([(0, ws[0].start)] if ws else [])
+        for g0, g1 in luecken:
+            if g1 - g0 < .2: continue
+            seg = x[int(g0 * sr):int(g1 * sr)]; n = len(seg) // fr
+            if n < 6: continue
+            rms = np.sqrt((seg[:n * fr].reshape(n, fr) ** 2).mean(1)); an = (rms > spitze * .012) & (rms < spitze * .2)
+            # längste zusammenhängende „rauschige" Strecke
+            best, cur = (0, 0), 0
+            for i, v in enumerate(an):
+                cur = cur + 1 if v else 0
+                if cur > best[1]: best = (i - cur + 1, cur)
+            if best[1] * .02 >= .16:
+                st_ = seg[best[0] * fr:(best[0] + best[1]) * fr]
+                sp = np.abs(np.fft.rfft(st_ * np.hanning(len(st_)))); f = np.fft.rfftfreq(len(st_), 1 / sr)
+                zentrum = (sp * f).sum() / (sp.sum() + 1e-9)
+                if 600 < zentrum < 4500: kand.append(st_.copy())
+        return kand
+    ws = woerter_von(a)
+    kand = atemzuege(a, ws)
+    if not kand:
+        r, rsr = sf.read(os.path.join(STIMME, "final_referenz.wav"), dtype="float32")
+        if r.ndim > 1: r = r.mean(1)
+        if rsr == sr: kand = atemzuege(r, woerter_von(r))
+    rng = np.random.default_rng(3)
+    if not kand:  # synthetisches Einatmen: gefiltertes Rauschen mit Atem-Hüllkurve
+        n = int(.33 * sr); t = np.arange(n) / n; z = rng.standard_normal(n)
+        Z = np.fft.rfft(z); f = np.fft.rfftfreq(n, 1 / sr); Z *= np.exp(-((f - 1400) / 900) ** 2) + .4 * np.exp(-((f - 2800) / 700) ** 2)
+        kand = [np.fft.irfft(Z, n) * np.sin(np.pi * t ** .7) ** 1.5]
+    print(f"  Atem: {len(kand)} echte Atemzüge gefunden" if len(kand) and len(kand[0]) != int(.33 * sr) else "  Atem: synthetisch", flush=True)
+    sprech = np.sqrt(np.mean(a[np.abs(a) > np.percentile(np.abs(a), 60)] ** 2))
+    def atem(i):
+        x = kand[i % len(kand)].astype(np.float32)
+        fk = .88 + .24 * rng.random(); x = np.interp(np.arange(0, len(x) - 1, fk), np.arange(len(x)), x).astype(np.float32)  # jedes Einatmen etwas anders
+        x = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * sprech * float(skript.get("atem_laut", .16)) * (.75 + .5 * rng.random())
+        fade = min(len(x) // 3, int(.04 * sr)); x[:fade] *= np.linspace(0, 1, fade); x[-fade:] *= np.linspace(1, 0, fade); return x
+    sp_satz, sp_frage, sp_komma = float(skript.get("satzpause", .5)), float(skript.get("fragepause", .6)), float(skript.get("kommapause", .16))
+    raus = []; pos = 0; nat = 0; laenge = 0; atem_an = []
+    for i in range(len(ws) - 1):
+        w = ws[i].word.strip(); g0, g1 = ws[i].end, ws[i + 1].start
+        ziel = sp_frage if w.endswith("?") else sp_satz if re.search(r"[.!…]$", w) else sp_komma if w.endswith(",") else 0
+        if not ziel: continue
+        schnitt = g0 + min((g1 - g0) / 2, .1)
+        mitte = int(schnitt * sr); extra = int(max(0, ziel - (g1 - g0)) * sr)
+        raus.append(a[pos:mitte]); laenge += mitte - pos
+        raus.append(np.zeros(extra, dtype=np.float32)); laenge += extra; pos = mitte
+        if ziel >= sp_satz * .9: atem_an.append(laenge + int((g1 - schnitt) * sr))  # Beginn des nächsten Satzes (neue Zeitachse)
+    raus.append(a[pos:]); out = np.concatenate(raus)
+    for p0 in atem_an:  # Einatmen endet kurz vor dem nächsten Satz – nur wenn dort noch kein Atem/Geräusch ist
+        x = atem(nat); ende = p0 - int(.05 * sr); L = min(len(x), ende)
+        luecke = out[ende - L:ende]
+        if L < int(.15 * sr) or np.sqrt(np.mean(luecke ** 2)) > sprech * .06: continue
+        out[ende - L:ende] += x[len(x) - L:]; nat += 1
+    print(f"  Pausen/Atem eingefügt: {nat} Atemzüge, {len(a) / sr:.1f}s -> {len(out) / sr:.1f}s", flush=True)
+    try: os.remove(os.path.join(b, "_atem_tmp.wav"))
+    except OSError: pass
+    return out
+
+
 def voxcpm_ganz(projekt, skript):
     import torch, difflib
     if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
@@ -193,7 +262,7 @@ def voxcpm_ganz(projekt, skript):
             stilw = [w for w in re.findall(r"[a-zäöüß]{5,}", st_.lower()) if w not in text.lower()]
             fremd = any(w in erk.lower() for w in stilw)
             en, info = energie(wav, sr, len(text.split()))
-            p_ = (q >= .9 and not fremd) * 10 + q * 2 + en
+            p_ = (q >= .9 and not fremd) * 10 + q * 15 + en
             print(f"  Kandidat {versuch + 1}: Text {q:.2f} {'FREMD ' if fremd else ''}{info} -> {p_:.2f} | {erk.strip()[:90]}", flush=True)
             if best is None or p_ > best[0]: best = (p_, wav, sr, versuch + 1)
         print("gewählt: Kandidat", best[3], flush=True)
@@ -204,6 +273,7 @@ def voxcpm_ganz(projekt, skript):
         if not os.path.exists(sch): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", roh, "-af", f"atempo={tempo}", sch], check=True)
         roh = sch
     a, sr = sf.read(roh, dtype="float32")
+    if skript.get("atmung"): a = atmen(a, sr, skript, b)
     vor = float(skript.get("vorlauf", 0.4)); nach = float(skript.get("nachlauf", 2.0))
     a = np.concatenate([np.zeros(int(vor * sr)), a, np.zeros(int(nach * sr))])
     sf.write(os.path.join(b, "stimme.wav"), a, sr)

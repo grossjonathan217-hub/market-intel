@@ -186,17 +186,19 @@ function korn(f) { let s = (f * 9301 + 49297) % 233280 + 1; const d = kd.data;
 let BL;
 function texteBauen() {
   const a = ws('a'), b_ = ws('b'), c = ws('c'), d = ws('d'), e = ws('e'), f = ws('f'), g = ws('g'), h = ws('h');
+  const hl = (arr, start, kl) => arr.map(x => x[0].toLowerCase().startsWith(start) ? [x[0].replace(/[.,?…]+$/, m => m), x[1], kl] : x);
   BL = {
-    a: block([{w: [a[0], a[1], a[2]], size: 120}, {w: [a[3], a[4], a[5]], size: 120}, {w: [[a[6][0].replace('?', ''), a[6][1], 'grad1']], size: 330}, {w: [a[7]], size: 120}],
-      {top: 560, size: 120, ab: T.a, bis: T.b}),
-    c: block([{w: [c[0], c[1], c[2]], size: 130}, {w: [[c[3][0], c[3][1], 'grad2']], size: 270}], {top: 700, size: 130, ab: T.c, bis: T.d, fade: .08}),
-    d: block([{w: [d[0], d[1]], size: 90}, {w: [d[2], d[3]], size: 150}, {w: [d[4], [d[5][0].replace('.', ''), d[5][1], 'grad1']], size: 150}], {top: 150, size: 120, ab: T.d, bis: T.e}),
-    e1: block([{w: e.slice(0, 2), size: 120}, {w: e.slice(2, 4), size: 120}], {top: 170, size: 120, ab: T.e, bis: W('e', 'Den')}),
-    e2: block([{w: e.slice(4, 6), size: 120}, {w: e.slice(6).map((x, i) => i === 1 ? [x[0], x[1], 'grad1'] : x), size: 110}], {top: 170, size: 120, ab: W('e', 'Den'), bis: T.f}),
-    f: block([{w: f.slice(0, 3), size: 120}, {w: f.slice(3).map(x => x[0].startsWith('knapp') ? [x[0], x[1], 'grad2'] : x), size: 120}], {top: 170, size: 120, ab: T.f, bis: T.g}),
-    g: block([{w: g.slice(0, 3), size: 110}, {w: g.slice(3, 6), size: 110}, {w: g.slice(6).map(x => x[0].startsWith('heute') ? [x[0], x[1], 'grad2'] : x), size: 110}], {top: 140, size: 110, ab: T.g, bis: T.h}),
+    a1: block([{w: a.slice(0, 3), size: 125}], {top: 780, size: 125, ab: T.a, bis: W('a', 'Dein') - .02, fade: .15}),
+    a: block([{w: a.slice(3, 6), size: 115}, {w: a.slice(6, 8), size: 115}, {w: [[a[8][0], a[8][1], 'grad1']], size: 330}, {w: [a[9]], size: 115}],
+      {top: 470, size: 115, ab: W('a', 'Dein') - .02, bis: T.b}),
+    c: block([{w: c.slice(0, 2), size: 120}, {w: c.slice(2, 4), size: 140}, {w: hl(c.slice(4), '', 'grad2'), size: 190}], {top: 640, size: 130, ab: T.c, bis: T.d, fade: .08}),
+    d: block([{w: [d[0], d[1]], size: 90}, {w: [d[2], d[3]], size: 130}, {w: [d[4], [d[5][0].replace('.', ''), d[5][1], 'grad1']], size: 150}], {top: 150, size: 120, ab: T.d, bis: T.e}),
+    e1: block([{w: e.slice(0, 3), size: 110}, {w: e.slice(3, 6), size: 100}], {top: 170, size: 110, ab: T.e, bis: W('e', 'und')}),
+    e2: block([{w: e.slice(6, 9), size: 120}, {w: hl(e.slice(9), 'rest', 'grad1'), size: 110}], {top: 170, size: 120, ab: W('e', 'und'), bis: T.f}),
+    f: block([{w: f.slice(0, 3), size: 120}, {w: hl(f.slice(3), 'knapp', 'grad2'), size: 120}], {top: 170, size: 120, ab: T.f, bis: T.g}),
+    g: block([{w: g.slice(0, 2), size: 110}, {w: g.slice(2, 5), size: 110}, {w: hl(g.slice(5), 'heute', 'grad2'), size: 100}], {top: 140, size: 110, ab: T.g, bis: T.h}),
     h1: block([{w: [h[0], h[1]], size: 150}, {w: [h[2], h[3]], size: 150}], {top: 640, size: 150, ab: T.h, bis: W('h', 'Mehr') - .02, fade: .15}),
-    h2: block([{w: [h[4]], size: 200}, {w: [[h[5][0], h[5][1], 'leben']], size: 300}], {top: 620, size: 200, ab: W('h', 'Mehr'), bis: T.i}),
+    h2: block([{w: [h[4], h[5]], size: 170}, {w: [[h[6][0], h[6][1], 'leben'], [h[7][0], h[7][1], 'leben']], size: 230}], {top: 640, size: 200, ab: W('h', 'Mehr'), bis: T.i}),
   };
 }
 texteBauen();
@@ -239,7 +241,7 @@ window.frame = t => {
   });
   if (t < T.b) { zoom = 1 + dichte * .06; wackel = Math.max(0, dichte - .55) * 9; rgb = Math.max(0, dichte - .7) * 20; }
   // Schlag auf „Tabs"
-  const aTabs = Zl('a').woerter[6].s; const kT = Math.exp(-Math.max(0, t - aTabs) * 7) * (t >= aTabs ? 1 : 0);
+  const aTabs = W('a', 'Tabs'); const kT = Math.exp(-Math.max(0, t - aTabs) * 7) * (t >= aTabs ? 1 : 0);
   rgb += kT * 18; wackel += kT * 16; zoom += kT * .05;
 
   // ---- 2) Stakkato ----
@@ -260,7 +262,7 @@ window.frame = t => {
   });
 
   // ---- 3) Chaos ----
-  if (t >= T.c && t < DROP) { const ch = Zl('c').woerter[3].s; const kc_ = t >= ch ? 1 : 0;
+  if (t >= T.c && t < DROP) { const ch = W('c', 'nicht'); const kc_ = t >= ch ? 1 : 0;
     const gl = kc_ * (Math.sin(t * 90) > .3 ? 1 : 0); rgb += 6 + gl * 22; wackel += kc_ * 6;
     BL.c.el.querySelectorAll('.grad2').forEach(e => e.style.transform += ` translateX(${gl * (Math.sin(t * 57) * 14)}px)`);
     zoom = 1 + prog(t, T.c, DROP) * .08 - ease.in(prog(t, DROP - .3, DROP)) * .2; }
@@ -284,18 +286,18 @@ window.frame = t => {
     y += Math.sin(t * 1.3) * 10; ry += Math.sin(t * .8) * 3;
     H.setze({x, y, s, rx, ry, rz, schattenO: .7 * (1 - kH)});
     // Bildschirm-Inhalt
-    const tip = prog(t, T.e + .1, W('e', 'Den') - .1), msg = 'Morgen 15 Uhr Zahnarzt', n = [...msg].length;
+    const tip = prog(t, T.e + .1, W('e', 'und') - .1), msg = 'Morgen 15 Uhr Zahnarzt', n = [...msg].length;
     $('eingabe').textContent = tip > 0 && tip < 1 ? [...msg].slice(0, Math.ceil(tip * n)).join('') + ((t * 2.5 % 1) < .5 ? '|' : '') : '';
     $('eingabe').style.opacity = tip > 0 && tip < 1 ? 1 : 0;
     const pop = (el, a) => { const k = sp(prog(t, a, a + .3)); el.style.opacity = prog(t, a, a + .1); el.style.transform = `scale(${lerp(.6, 1, k)})`;
       el.style.transformOrigin = el.id === 'b1' ? '100% 100%' : '0 100%'; };
-    pop($('b1'), W('e', 'Den') - .05); pop($('b2'), W('e', 'plant')); pop($('b3'), T.f + .3);
+    pop($('b1'), W('e', 'und') - .05); pop($('b2'), W('e', 'plant')); pop($('b3'), T.f + .3);
     const hw = ease.inOut(prog(t, T.g - .1, T.g + .4)); $('heuteBox').style.opacity = hw;
     $('heuteImg').style.transform = `translateY(${-ease.inOut(prog(t, T.g + .6, T.h - .2)) * 760}px)`;
     H.status.querySelector('.uhr').textContent = t > T.g - .1 ? '6:45' : '9:41';
   }
   // Karten aus dem Handy (e) und Erinnerung (f)
-  const kartenPlan = [[W('e', 'plant'), [360, 720, 120], -12], [W('e', 'plant') + .25, [720, 1060, 160], 10], [W('e', 'mit') + .1, [370, 1400, 110], -8]];
+  const kartenPlan = [[W('e', 'plant'), [360, 720, 120], -12], [W('e', 'Rest'), [720, 1060, 160], 10], [W('e', 'dir') + .05, [370, 1400, 110], -8]];
   KART.forEach((d, i) => {
     let o = 0, tr = '';
     if (i < 3) { const [a, [zx, zy, zz], rot] = kartenPlan[i]; const k = sp(prog(t, a, a + .55)), weg = ease.in(prog(t, T.f - .25, T.f + .15));
@@ -313,7 +315,7 @@ window.frame = t => {
   const sx = prog(t, W('h', 'Kopf') + .2, W('h', 'Kopf') + .5);
   strich.style.display = t > T.h && t < W('h', 'Mehr') ? 'block' : 'none';
   strich.style.top = '718px'; strich.style.left = '90px'; strich.style.width = (900 * ease.out(sx)) + 'px'; strich.style.transform = 'rotate(-4deg)';
-  const mehr = W('h', 'Mehr'), leben = W('h', 'Leben');
+  const mehr = W('h', 'Mehr'), leben = W('h', 'dich');
   if (t >= mehr) { const km = Math.exp(-(t - mehr) * 7); wackel += km * 10; rgb += km * 10; }
   if (t >= leben) { const kl = Math.exp(-(t - leben) * 6); wackel += kl * 14; flash = Math.max(flash, kl * .55); zoom += ease.out(prog(t, leben, T.i)) * .06; }
   funken(t, leben, 540, 1000, 1.1);
@@ -353,15 +355,15 @@ window.frame = t => {
 window.toene = () => {
   const o = [];
   tabs.forEach((tb, i) => { const t0 = .15 + Math.pow(i / nT, 1.6) * (T.b - .9); if (i % 3 === 0) o.push({t: t0, typ: 'plopp', vol: .25}); });
-  o.push({t: Zl('a').woerter[6].s - .05, typ: 'bumm', vol: .5});
+  o.push({t: W('a', 'Tabs') - .05, typ: 'bumm', vol: .5});
   STAK.forEach(s => { o.push({t: W('b', s.wort) - .12, typ: 'wisch', vol: .7}); o.push({t: W('b', s.wort), typ: 'plopp', vol: .5}); });
-  o.push({t: Zl('c').woerter[3].s, typ: 'bumm', vol: .4});
-  const tip = T.e + .1, ende = W('e', 'Den') - .1; for (let x = tip; x < ende; x += .11) o.push({t: x, typ: 'tipp', vol: .5});
-  o.push({t: W('e', 'Den') - .05, typ: 'plopp', vol: .6});
-  [W('e', 'plant'), W('e', 'plant') + .25, W('e', 'mit') + .1].forEach(x => o.push({t: x, typ: 'wisch', vol: .45}));
+  o.push({t: W('c', 'nicht'), typ: 'bumm', vol: .4});
+  const tip = T.e + .1, ende = W('e', 'und') - .1; for (let x = tip; x < ende; x += .11) o.push({t: x, typ: 'tipp', vol: .5});
+  o.push({t: W('e', 'und') - .05, typ: 'plopp', vol: .6});
+  [W('e', 'plant'), W('e', 'Rest'), W('e', 'dir') + .05].forEach(x => o.push({t: x, typ: 'wisch', vol: .45}));
   o.push({t: W('f', 'erinnert') - .05, typ: 'ding', vol: .7});
   o.push({t: T.g - .2, typ: 'wisch', vol: .6}); o.push({t: T.g + .2, typ: 'glitzer', vol: .6});
-  o.push({t: T.h - .3, typ: 'wisch', vol: .7}); o.push({t: W('h', 'Leben'), typ: 'glitzer', vol: .8});
+  o.push({t: T.h - .3, typ: 'wisch', vol: .7}); o.push({t: W('h', 'dich'), typ: 'glitzer', vol: .8});
   o.push({t: T.i + .5, typ: 'glitzer', vol: .7}); o.push({t: W('i', 'Probier'), typ: 'plopp', vol: .6});
   return o;
 };
