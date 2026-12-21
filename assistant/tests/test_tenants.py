@@ -949,9 +949,9 @@ def test_links_home_and_wishes(svc, settings):
     from app import links
     owner, sent = _owner(svc, settings)
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "l@example.org", "Lea")
-    # Ohne Premium: Apple Home gesperrt, keine Wünsche
+    # Kostenlos: Apple Home nur für Licht (Lernmodus ist keine Lampe), keine Wünsche
     d = g.get("/app/api/links").json()
-    assert not d["home_allowed"] and not d["can_wish"]
+    assert d["home_level"] == "licht" and not d["can_wish"]
     assert g.post("/app/api/links/home", json={"name": "Lernmodus"}).status_code == 403
     assert g.post("/app/api/links/wish", json={"name": "Spotify"}).status_code == 400
     # Admin-Endpunkte nur für den Besitzer

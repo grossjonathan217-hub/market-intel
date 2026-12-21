@@ -522,8 +522,8 @@ async def minute_tick(svc: Services) -> None:
                 await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
                 with topic_for("unterwegs"):
                     await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
-                    if premium.has(svc, gsvc):
-                        await ab.watch_tick(gsvc, now)  # Schulweg-Wächter
+                    if premium.feature(svc, gsvc, "schulweg"):
+                        await ab.watch_tick(gsvc, now)  # Schulweg-Wächter (Premium, Schüler-Pro)
                 if premium.has(svc, gsvc):
                     with topic_for("mitteilungen"):
                         await geschenke.tick(gsvc, now)  # 14 Tage vor einem Geburtstag: Geschenk-Ideen

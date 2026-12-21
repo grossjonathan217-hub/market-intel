@@ -93,7 +93,8 @@ def test_tarife_matrix_and_app_gates():
     rows = t.matrix()
     st = next(r for r in rows if r.startswith("Stundenplan"))
     assert st.split("|")[0].split()[-3:] == ["✓", "✓", "✓"]          # Schüler: immer
-    assert next(r for r in rows if r.startswith("Abos & Fristen")).count("✓") == 3   # nur Premium
+    assert next(r for r in rows if r.startswith("Finanzen buchen")).count("✓") == 3  # nur Premium
+    assert next(r for r in rows if r.startswith("Abos & Fristen")).count("✓") == 5   # Premium + Beruf-/Privat-Pro
     from app import tenants as T
     assert T.is_premium.__name__ == "is_premium"                        # danach wieder die echte Logik
     gates = t.app_gates()

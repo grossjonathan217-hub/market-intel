@@ -417,7 +417,10 @@ async def weather_cached(svc: Services, fresh: bool = False) -> dict | None:
         return None
 
 
-def premium_today(svc: Services, d: dict) -> dict:
+PREM_PARTS = {"plan": "tagesplan", "morgen": "tagesplan", "fristen": "abos", "plaene": "ziele", "gespart": None}
+
+
+def premium_today(svc: Services, d: dict, allow: set | None = None) -> dict:
     """Premium auf „Heute“: Plan für heute, alles für morgen, Fristen & Abos, Rückwärts-Pläne, gesparte Zeit.
     Ohne KI und ohne zusätzliche Abrufe – nur aus den Daten, die „Heute“ ohnehin schon hat."""
     from . import planner
@@ -427,6 +430,8 @@ def premium_today(svc: Services, d: dict) -> dict:
                     ("fristen", lambda: planner.summary(svc)),
                     ("plaene", lambda: planner.plans(svc)),
                     ("gespart", lambda: planner.saved(svc))):
+        if allow is not None and PREM_PARTS[key] not in allow:  # Pro: nur was im Modul-Paket ist
+            continue
         try:
             out[key] = fn()
         except Exception:  # ein Teil darf „Heute“ nie ganz kaputt machen
@@ -2038,6 +2043,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not level:
             raise HTTPException(403, "Apple Home ist in deinem Konto noch nicht freigeschaltet.")
         data = await request.json()
+        if data.get("schedule") and level != "voll":
+            raise HTTPException(403, links.SCHEDULE_PREMIUM)
         if level == "licht" and (data.get("schedule") or not (data.get("unschedule") or data.get("remove")
                                                               or links.is_light(data.get("name", ""), data.get("shortcut")))):
             raise HTTPException(403, links.LIGHT_ONLY)
@@ -2731,6 +2738,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not premium.has(root, svc):
             raise HTTPException(403, "Das gibt es mit Premium.")
 
+    def feature_only(svc, key: str):
+        """Premium oder Pro mit dieser Funktion im Modul-Paket (siehe tenants.PRO_PLANS)."""
+        from . import premium
+        if not premium.feature(root, svc, key):
+            raise HTTPException(403, "Das gibt es mit Pro oder Premium.")
+
     @app.get("/app/api/premium/features")
     async def premium_features(request: Request):
         _, svc, _ = ctx(request)
@@ -2790,7 +2803,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.get("/app/api/premium/watch")
     async def premium_watch(request: Request):
         _, svc, _ = ctx(request)
-        premium_only(svc)
+        feature_only(svc, "abos")
         from . import planner
         return {**planner.summary(svc), "erledigt": [x for x in planner.items(svc, True) if x["erledigt"]][:20]}
 
@@ -2798,7 +2811,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def premium_watch_set(request: Request):
         """Abo/Vertrag/Frist hinzufügen, abhaken, zurückholen oder löschen."""
         _, svc, _ = ctx(request)
-        premium_only(svc)
+        feature_only(svc, "abos")
         from . import planner
         data = await request.json()
         try:
@@ -2820,7 +2833,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.post("/app/api/premium/plans")
     async def premium_plans_set(request: Request):
         _, svc, _ = ctx(request)
-        premium_only(svc)
+        feature_only(svc, "ziele")
         from . import planner
         data = await request.json()
         if data.get("delete"):
@@ -2863,8 +2876,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if month and not re.fullmatch(r"\d{4}-\d{2}", month):
             raise HTTPException(400, "Monat bitte als JJJJ-MM")
         if bar:
-            return monthly.bar_info(svc) | {"premium": premium.has(root, svc)}
-        if not premium.has(root, svc):  # Vorschau: eine Zahl, Rest gibt's mit Premium
+            return monthly.bar_info(svc) | {"premium": premium.feature(root, svc, "monatsbericht")}
+        if not premium.feature(root, svc, "monatsbericht"):  # Vorschau: eine Zahl, ganz ab Pro
             r = monthly.report(svc, month or None)
             return {"locked": True, "titel": r["titel"], "erledigt": r["erledigt"], "name": r["name"]}
         r = monthly.report(svc, month or None)
@@ -3748,15 +3761,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             except Exception:  # noqa: BLE001
                 out["home"] = None
         from . import premium
-        if premium.has(root, svc):
-            out["prem"] = premium_today(svc, out)
+        from .tenants import pro_extras
+        full = premium.has(root, svc)
+        ex = set() if full or tenants is None else pro_extras(root, svc)
+        if full or ex & {"tagesplan", "abos", "ziele"}:
+            out["prem"] = premium_today(svc, out, None if full else ex)
             try:  # Balken „Läuft für dich“ ganz unten auf Heute: nur zählen, keine KI
                 from . import agent
                 ex = _extras(svc)
                 out["prem"]["mehr"] = {
                     "routinen": len(agent.list_routines(svc)) if "routinen" in ex else None,
                     "beobachten": len(agent.list_watches(svc)) if "beobachten" in ex else None,
-                    "melden": premium.proactive(svc)}
+                    "melden": premium.proactive(svc) if full else None}
             except Exception:  # noqa: BLE001
                 log.exception("Premium-Heute: mehr")
         mails = important_mails(svc)
@@ -4041,7 +4057,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def ab_watch_get(request: Request):
         from . import ab, premium
         _, svc, _ = ctx(request)
-        if not premium.has(root, svc):
+        if not premium.feature(root, svc, "schulweg"):
             return {"locked": True}
         return await ab.watch_view(svc, svc.now())
 
@@ -4049,7 +4065,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def ab_watch_set(request: Request):
         from . import ab
         _, svc, _ = ctx(request)
-        premium_only(svc)
+        feature_only(svc, "schulweg")
         try:
             ab.watch_set(svc, await request.json())
         except (TypeError, ValueError) as e:

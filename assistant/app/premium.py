@@ -31,10 +31,18 @@ def has(root, svc) -> bool:
     return root is not None and is_premium(root, svc)
 
 
+def feature(root, svc, key: str) -> bool:
+    """Darf dieses Konto die Funktion? Premium (und Admin) immer, Pro, wenn sie in seinem Modul-Paket ist."""
+    if has(root, svc):
+        return True
+    from .tenants import pro_extras
+    return root is not None and key in pro_extras(root, svc)
+
+
 def can_share_lists(root, svc) -> bool:
-    """Beliebige eigene Listen anlegen, umbenennen und andere einladen: nur Premium (und Admin).
-    Kostenlos und Pro bekommen je eine Einkaufs- und eine Wunschliste; mitmachen per Code kann jeder."""
-    return has(root, svc)
+    """Beliebige eigene Listen anlegen, umbenennen und andere einladen: Pro und Premium (und Admin).
+    Kostenlos gibt es je eine Einkaufs- und eine Wunschliste; mitmachen per Code kann jeder."""
+    return feature(root, svc, "listen")
 
 
 BASIC_KINDS = ("einkauf", "wunsch")  # das darf jedes Konto anlegen – je einmal

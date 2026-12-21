@@ -22,11 +22,12 @@ PREM_GROUPS = {"Abos & Fristen": {"add_contract", "add_deadline", "list_contract
 ALWAYS = {"Bahn-Verbindungen": {"find_connections", "plan_departure"}}
 
 
-def groups(T) -> dict[str, set]:
-    g = dict(ALWAYS)
+def groups(T) -> dict[str, set | str]:
+    """Name -> Werkzeuge; Pro-Extras -> ihr Schlüssel (geprüft über pro_extras, auch ohne Werkzeuge)."""
+    g: dict = dict(ALWAYS)
     g.update({f["name"]: set(f["tools"]) for f in T.FEATURES.values()})
-    g.update({f["name"]: set(f["tools"]) for f in T.PRO_EXTRAS.values()})
-    g.update(PREM_GROUPS)
+    g.update({f["name"]: k for k, f in T.PRO_EXTRAS.items()})
+    g.update({n: t for n, t in PREM_GROUPS.items() if n not in g})
     return g
 
 
@@ -43,6 +44,7 @@ def matrix() -> list[str]:
         cols = [(m, t) for m, _ in MODS for t, _ in TIERS]
         G = groups(T)
         denied = {(m, t): T.guest_denied(SimpleNamespace(guest=True, u=m, t=t)) for m, t in cols}
+        extras = {(m, t): T.pro_extras(fake, SimpleNamespace(guest=True, u=m, t=t)) for m, t in cols}
     finally:
         for k, v in old.items():
             setattr(T, k, v)
@@ -55,6 +57,9 @@ def matrix() -> list[str]:
         for m, _ in MODS:
             s = ""
             for t, _ in TIERS:
+                if isinstance(tools, str):
+                    s += "✓ " if tools in extras[(m, t)] else "✗ "
+                    continue
                 d = denied[(m, t)] & tools
                 s += "✓ " if not d else "· " if d != tools else "✗ "
             cells.append(f"{s:<11}")

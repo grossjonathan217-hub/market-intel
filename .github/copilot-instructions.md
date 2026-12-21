@@ -7,14 +7,14 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
 - App-Version: **v2.30** (`assistant/app/web/sw.js`)
-- Tests: 415 grün
+- Tests: 418 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 21.12.2026 – Tarife Punkt 2: Sperren im Server
   - 21.12.2026 – v2.30 Schülerpreise −30 % + Premium-Jahresabo
   - 21.12.2026 – v2.29 Heute: Ziele in „Läuft für dich“, E-Mails als letzter Balken
   - 21.12.2026 – v2.28 Heute: Balken „Läuft für dich“
   - 21.12.2026 – v2.27 Morgenbrief in „Heute steht an“
-  - 21.12.2026 – v2.26 Licht: Szenen direkt entfernen
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 

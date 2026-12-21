@@ -1062,7 +1062,7 @@ class ToolRunner:
         if err := self._home_ok():
             return err
         if links.home_level(self._root(), self.svc) == "licht" and not links.is_light(name, shortcut):
-            return {"error": links.LIGHT_ONLY, "hinweis": "Sag das freundlich und nenne Privat-Pro (10 €/Monat)."}
+            return {"error": links.LIGHT_ONLY, "hinweis": "Sag das freundlich und nenne Pro."}
         return links.add_home_action(self.svc, name, shortcut)
 
     async def t_remove_home_action(self, name: str) -> dict:
@@ -1071,8 +1071,8 @@ class ToolRunner:
     async def t_schedule_home_action(self, name: str, time: str, days: str | None = None) -> dict:
         if err := self._home_ok():
             return err
-        if links.home_level(self._root(), self.svc) == "licht":
-            return {"error": links.LIGHT_ONLY, "hinweis": "Sag das freundlich und nenne Privat-Pro (10 €/Monat)."}
+        if links.home_level(self._root(), self.svc) != "voll":
+            return {"error": links.SCHEDULE_PREMIUM, "hinweis": "Sag das freundlich und nenne Premium."}
         return links.schedule_home_action(self.svc, name, time, days or "taeglich")
 
     async def t_request_integration(self, name: str, purpose: str | None = None) -> dict:

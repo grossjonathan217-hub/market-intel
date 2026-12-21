@@ -102,11 +102,22 @@ PRO_EXTRAS: dict[str, dict] = {
                                                                            "background_tasks_status"}},
     "beobachten": {"name": "Webseiten & Preise beobachten", "tools": {"watch_webpage", "list_watches", "delete_watch"}},
     "morgenbrief": {"name": "Persönlicher Morgenbrief", "tools": {"get_briefing"}},
+    # Seit v2.31: Premium-Funktionen, die ins Pro-Paket des passenden Moduls gehören (fast ohne KI-Kosten)
+    "tagesplan": {"name": "Tagesplan", "tools": {"plan_my_day"}},
+    "ziele": {"name": "Ziele rückwärts planen", "tools": {"plan_backwards"}},
+    "schulweg": {"name": "Schulweg-Wächter", "tools": set()},
+    "abos": {"name": "Abos & Fristen", "tools": {"add_contract", "add_deadline", "list_contracts", "close_contract"}},
+    "listen": {"name": "Gemeinsame Listen", "tools": set()},
+    "monatsbericht": {"name": "Monatsbericht", "tools": set()},
+    "geraete": {"name": "Alle Geräte aus der Home-App", "tools": set()},
 }
 PRO_PLANS = {
-    "schueler": {"name": "Schüler-Pro", "extras": ["routinen", "hintergrund", "morgenbrief"]},
-    "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten"]},
-    "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief"]},
+    "schueler": {"name": "Schüler-Pro", "extras": ["routinen", "hintergrund", "morgenbrief", "tagesplan", "ziele",
+                                                  "schulweg", "listen", "monatsbericht", "geraete"]},
+    "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten", "tagesplan", "abos",
+                                                    "listen", "monatsbericht", "geraete"]},
+    "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief", "abos", "listen",
+                                                "monatsbericht", "geraete"]},
 }
 # Familien-Abos: Premium für mehrere Konten. Das Hauptkonto bezahlt und verschickt Einladungslinks; jeder Link gilt
 # genau für EINE Anmeldung. Mitglieder haben Premium, solange das Familien-Abo des Hauptkontos läuft.
@@ -339,7 +350,7 @@ def guest_denied(svc: Services) -> set[str]:
     for k in pro_extras(_ROOT, svc):
         allowed |= PRO_EXTRAS[k]["tools"]
     premium = _ROOT is not None and is_premium(_ROOT, svc)
-    return (GUEST_DENY - allowed) | (set() if premium else PREMIUM_TOOLS)
+    return (GUEST_DENY - allowed) | (set() if premium else PREMIUM_TOOLS - allowed)
 
 
 # --- Verschlüsselung der Zugangsdaten --------------------------------------------------------------------

@@ -87,16 +87,23 @@ def allowed(root, svc, key: str) -> bool:
 
 LIGHT_RE = re.compile(r"licht|lampe|leucht|light|hell|dimm|dunkel|gute nacht|nachtlicht|\bled|hue|nanoleaf|stimmung",
                       re.I)
+SCHEDULE_PREMIUM = "Zeitpläne für Apple Home (z. B. jeden Abend Licht an) gibt es mit Premium."
 LIGHT_ONLY = ("Kostenlos geht Apple Home nur für Licht (z. B. „Licht aus“, „Lampe an“, „Gute Nacht“). Alle anderen "
-              "Geräte aus der Home-App und Zeitpläne gibt es mit Privat-Pro.")
+              "Geräte aus der Home-App gibt es mit Pro, Zeitpläne mit Premium.")
 
 
 def home_level(root, svc) -> str | None:
-    """Apple Home: "voll", "licht" (Privatperson kostenlos: nur Licht-Aktionen, kein Zeitplan) oder None."""
-    from .tenants import is_premium, tier, usage
-    if getattr(svc, "guest", False) and root is not None and not is_premium(root, svc) and usage(svc) == "privat":
-        return "voll" if tier(root, svc) == "pro" else "licht"
-    return "voll" if allowed(root, svc, "apple_home") else None
+    """Apple Home: "licht" (kostenlos: nur Licht an/aus), "geraete" (Pro: alle Geräte, ohne Zeitplan),
+    "voll" (Premium und Admin: alles, auch Zeitpläne) oder None."""
+    from .tenants import is_premium, tier
+    if not getattr(svc, "guest", False) or root is None:
+        return "voll" if allowed(root, svc, "apple_home") else None
+    item = all_items(root).get("apple_home") or {}
+    if item.get("status") != "fertig" or not item.get("modules"):  # im Admin ganz ausgeschaltet
+        return None
+    if is_premium(root, svc):
+        return "voll"
+    return "geraete" if tier(root, svc) == "pro" else "licht"
 
 
 def is_light(name: str, shortcut: str | None = None) -> bool:

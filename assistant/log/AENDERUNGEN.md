@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.30** (`app/web/sw.js`). Tests: 415 grün (`python -m pytest -q`).
+- App-Version: **v2.30** (`app/web/sw.js`). Tests: 418 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – Tarife Punkt 2: Sperren im Server
+- Pro-Pakete je Modul erweitert: Schüler-Pro + Tagesplan, Ziele, Schulweg-Wächter; Beruf-Pro + Tagesplan, Abos & Fristen; Privat-Pro + Abos & Fristen; alle Pro + gemeinsame Listen, Monatsbericht, alle Home-Geräte
+- Apple Home: kostenlos Licht (alle Module), Pro alle Geräte, Zeitpläne nur Premium; Admin-Schalter gilt weiter
+- Neu: premium.feature(), feature_only(); Werkzeug dev/tarife.py prüft Pro-Extras direkt
 
 ### 21.12.2026 – v2.30 Schülerpreise −30 % + Premium-Jahresabo
 - Schüler (Modul Schüler) zahlen 30 % weniger: Pro 7 €, Premium 14 €/Monat oder 126 €/Jahr; Eltern-Zahlung ebenso
