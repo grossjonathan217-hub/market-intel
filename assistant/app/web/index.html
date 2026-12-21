@@ -599,6 +599,10 @@ body.d2 .quota{justify-content:center;text-align:center}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .sec{color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;font-size:12.5px;font-weight:600;letter-spacing:.6px;margin:26px 4px 8px;background:none!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;font-size:15px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.ok{color:#22a35a!important;-webkit-text-fill-color:#22a35a!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.tf-pro{color:#6f7a8a!important;-webkit-text-fill-color:#6f7a8a!important;font-weight:600!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.tf-prem{color:#b07d00!important;-webkit-text-fill-color:#b07d00!important;font-weight:600!important}
+html:root[data-theme=dark]:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.tf-pro{color:#c3cad4!important;-webkit-text-fill-color:#c3cad4!important}
+html:root[data-theme=dark]:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.tf-prem{color:#f0c040!important;-webkit-text-fill-color:#f0c040!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.todo{color:var(--accent)!important;-webkit-text-fill-color:var(--accent)!important}
 body.d2 .foot{text-align:center}
 /* Heute: ruhiger Kopf in der Mitte */
@@ -2865,12 +2869,13 @@ window.abPage = async () => {
   if (d.trip) return abRun(pg, d.trip);
   abDraw(pg); abLocate(pg);
 };
-/* Meine Wege: Schulweg-Wächter (Premium) */
+/* Meine Wege: Schulweg-Wächter (Schüler-Pro / Premium) */
 const WT2 = ["Mo","Di","Mi","Do","Fr","Sa","So"];
 function abWays(){
   const w = AB.watch; if (!w) return "";
   let card;
-  if (w.locked) card = `<button type="button" class="abw" onclick="premiumSheet()"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg-Wächter</b><div class="small muted">Meldet sich, wenn dein Bus ausfällt – mit Alternative</div></div><span class="pill">Premium</span></button>`;
+  const wPro = ((myPro || {}).extras || []).some(e => e.key === "schulweg");
+  if (w.locked) card = `<button type="button" class="abw" onclick="${wPro ? "proSheet()" : "premiumSheet()"}"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg-Wächter</b><div class="small muted">Meldet sich, wenn dein Bus ausfällt – mit Alternative</div></div>${wPro ? `<span class="pill tf-pro">Pro</span>` : `<span class="pill tf-prem">Premium</span>`}</button>`;
   else if (!w.route) card = `<button type="button" class="abw" onclick="mePage()"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg</b><div class="small muted">Trag unter „Über dich“ deine Haltestelle zuhause und an der Schule ein</div></div><span class="chev">›</span></button>`;
   else { const n = w.next, st = n && n.state, bad = st && st.length;
     card = `<button type="button" class="abw" onclick="abWatchPage()"><span class="badge b-teal">🏫</span><div class="grow"><b>Schulweg</b><div class="small muted">Zuhause → Schule · ${w.prefs.days.map(i => WT2[i]).join(", ") || "keine Tage"}</div>
@@ -5040,21 +5045,24 @@ function setupPyramid(s, F){
   h += grp("v", "blue", "🔌", "Verbindungen", "Wohnort, Kalender, E-Mails" + (keys.includes("stundenplan") ? ", Stundenplan" : ""), ["wetter","kalender","email","stundenplan"]);
   h += grp("k", "indigo", "📱", "iPhone & Kurzbefehle", "Wecker, Bildschirmzeit, Nicht stören", ["wecker","screen"],
     `<div class="group"><button class="cell ic" onclick="fokusPage()"><span class="badge b-indigo">🌙</span><div class="grow">Nicht stören<div class="small muted">In der Schule und nachts automatisch</div></div><span class="chev">›</span></button></div>`);
-  // Premium: drei Unter-Balken
+  // Pro & Premium: jede Zeile zeigt, ab welchem Tarif sie geht
   const has = {brief: !!(X.brief && X.brief.has), rout: !!(X.rout && (X.rout.routinen || X.rout.beobachten))};
-  const row = (ok, fn, c, e, t, sub) => `<button class="cell ic" onclick="${ok ? fn : "premiumSheet()"}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${sub}</div></div>${ok ? `<span class="chev">›</span>` : `<span class="pill">Premium</span>`}</button>`;
+  const T = window._tier || {}, EX = ((myPro || {}).extras || []).map(e => e.key), proOn = !P && !!T.pro;
+  const need = (...ks) => P || (proOn && ks.some(k => EX.includes(k))) ? "" : ks.some(k => EX.includes(k)) ? "pro" : "premium";
+  const row = (nd, fn, c, e, t, sub, sub0) => `<button class="cell ic" onclick="${!nd ? fn : nd === "pro" ? "proSheet()" : "premiumSheet()"}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${nd ? sub0 || sub : sub}</div></div>${!nd ? `<span class="chev">›</span>` : nd === "pro" ? `<span class="pill tf-pro">Pro</span>` : `<span class="pill tf-prem">Premium</span>`}</button>`;
   const A = (premF && premF.assistant) || {}, pr = (premF && premF.proactive) || {}, B = X.brief || {}, R = X.rout || {};
-  const T = window._tier || {}, canIcon = T.premium || T.pro;
+  const icN = P ? "" : T.pro ? "" : "pro";
   const nR = (R.routinen || []).length, nW = (R.beobachten || []).length;
   const prem = pyrGroup("p1", "", "", "Persönlich", "", "",
-      `<div class="group">${row(P, "assistantSheet()", "indigo", "🤖", "Mein Assistent", P ? esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"}`) : "Name, Charakter und Stimme")}${row(canIcon, "iconSheet()", "blue", "🖼️", "App-Symbol", canIcon ? (T.premium ? "Gold oder Standard" : "Silber oder Standard") : "Gold-Symbol für den Home-Bildschirm")}</div>`, true)
+      `<div class="group">${row(need(), "assistantSheet()", "indigo", "🤖", "Mein Assistent", esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"}`), "Name, Charakter und Stimme")}${row(icN, "iconSheet()", "blue", "🖼️", "App-Symbol", T.premium ? "Gold oder Standard" : "Silber oder Standard", "Silber mit Pro, Gold mit Premium")}</div>`, true)
     + pyrGroup("p2", "", "", "Automatisch", "", "",
-      `<div class="group">${row(P, "proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", P ? `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}` : "Abendcheck und Wochenrückblick")}${row(has.brief, "briefSheet()", "yellow", "☀️", "Morgenbrief", has.brief ? (B.on ? `An · ${B.alarm ? "zur Weckzeit, sonst " : ""}${esc(B.time)} Uhr` : "Aus") : "Termine, Mails und To-dos am Morgen")}</div>`, true)
-    + pyrGroup("p4", "", "", "Zuhause", "", "",
-      `<div class="group">${row(!!X.home, "homePage()", "yellow", "💡", "Licht & Apple Home", X.home ? "Szenen per Tipp, im Chat und nach Zeitplan" : "Licht und Geräte aus der Home-App")}</div>`, true)
+      `<div class="group">${row(need("morgenbrief"), "briefSheet()", "yellow", "☀️", "Morgenbrief", has.brief ? (B.on ? `An · ${B.alarm ? "zur Weckzeit, sonst " : ""}${esc(B.time)} Uhr` : "Aus") : "Termine, Mails und To-dos am Morgen", "Termine, Mails und To-dos am Morgen")}${row(need(), "proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "Abendcheck und Wochenrückblick")}</div>`, true)
     + pyrGroup("p3", "", "", "Übersichten", "", "",
-      `<div class="group">${row(has.rout, "routinesSheet()", "teal", "⏳", "Routinen & Beobachtungen", has.rout ? `${nR} ${nR === 1 ? "Routine" : "Routinen"} · ${nW} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}` : "Feste Aufgaben und Preis-Wächter")}${row(P, "watchSheet()", "red", "📌", "Abos & Fristen", "Verträge, Probe-Abos und Kündigungsfristen")}${row(P, "savedSheet()", "green", "⏱️", "Zeit gespart", "Was YPA dir diesen Monat abnimmt")}</div>`, true);
-  h += pyrGroup("p", "yellow", "💎", "Premium", P ? "Assistent, Morgenbrief, Licht, Abos & mehr" : "Mehr Funktionen freischalten", P ? `<span class="pill ok">aktiv</span>` : `<span class="pill">Premium</span>`, prem);
+      `<div class="group">${row(need("routinen", "beobachten"), "routinesSheet()", "teal", "⏳", "Routinen & Beobachtungen", `${nR} ${nR === 1 ? "Routine" : "Routinen"} · ${nW} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "Feste Aufgaben und Preis-Wächter")}${row(need("ziele"), "todayPage('ziele')", "purple", "🎯", "Ziele", "Ziel rückwärts planen", "Großes Ziel in kleine Schritte teilen")}${EX.includes("schulweg") || (P && myUsage === "schueler") ? row(need("schulweg"), "abPage()", "green", "🚌", "Schulweg-Wächter", "Meldet Verspätungen vor der Schule") : ""}${row(need("abos"), "watchSheet()", "red", "📌", "Abos & Fristen", "Verträge, Probe-Abos und Kündigungsfristen")}</div>`, true);
+  const head = P ? ["💎", "Premium", "Alles freigeschaltet", `<span class="pill ok">aktiv</span>`]
+    : proOn ? ["✨", "Pro & Premium", `${esc((myPro || {}).name || "Pro")} aktiv · Premium schaltet den Rest frei`, `<span class="pill ok">Pro aktiv</span>`]
+    : ["✨", "Pro & Premium", "Mehr Funktionen freischalten", `<span class="pill tf-pro">ab ${esc(PRICES.pro)} €</span>`];
+  h += pyrGroup("p", "yellow", head[0], head[1], head[2], head[3], prem);
   h += pyrGroup("h", "green", "🏠", "Apple Home & Wünsche", "Geräte steuern, neue Verknüpfung wünschen", "", `<div id="mylinks"></div>`);
   return h;
 }
@@ -5246,13 +5254,14 @@ async function loadMyLinks(){
   let d; try { d = await api("/app/api/links"); } catch(_){ return; }
   window._links = d;
   let h = `<div class="sec">Meine Verknüpfungen</div>`;
-  h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">${d.home_level === "licht" ? "Licht einrichten" : "einrichten"}</span>`) : `<span class="pill">Mit Premium</span>`}</span></summary><div class="body">
+  h += `<details class="guide" id="feat-home"><summary><span>🏠 Apple Home</span><span class="r">${d.home_allowed ? (d.actions.length ? `<span class="pill ok"><i data-g="✓"></i> ${d.actions.length}</span>` : `<span class="pill todo">${d.home_level === "licht" ? "Licht einrichten" : "einrichten"}</span>`) : `<span class="pill">Aus</span>`}</span></summary><div class="body">
     <p style="margin:2px 0 10px">Steuere Licht und Geräte aus der Home-App (z. B. Philips Hue, IKEA, Nanoleaf) – per Chat: „Starte Lernmodus“.</p>
     <div class="tip">⚡ Der schnellste Weg für Licht und Geräte: geht <b>sofort</b>, Einrichtung 2–5 Minuten.</div>`;
-  if (!d.home_allowed) h += `<div class="tip">Gibt es mit Premium.</div>`;
-  else if (d.home_level === "licht") h += `<div class="tip">💡 <b>Kostenlos: Licht</b> – z. B. „Licht aus“, „Lampe an“, „Gute Nacht“. Alle anderen Geräte und Zeitpläne gibt es mit <a href="#" onclick="proSheet();return false">Privat-Pro</a>.</div>`;
+  if (!d.home_allowed) h += `<div class="tip">Ist gerade ausgeschaltet.</div>`;
+  else if (d.home_level === "licht") h += `<div class="tip">💡 <b>Kostenlos: Licht</b> – z. B. „Licht aus“, „Lampe an“, „Gute Nacht“. Alle anderen Geräte gibt es mit <a href="#" onclick="proSheet();return false">Pro</a>, Zeitpläne mit <a href="#" onclick="premiumSheet();return false">Premium</a>.</div>`;
+  else if (d.home_level === "geraete") h += `<div class="tip">📱 <b>Pro: alle Geräte</b> – Zeitpläne (z. B. „jeden Morgen 6:30 Licht an“) gibt es mit <a href="#" onclick="premiumSheet();return false">Premium</a>.</div>`;
   else {
-    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“${a.plan ? ` · ⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days]||"")} ${esc(a.plan.at)}` : ""}</div></div>${d.home_level === "licht" ? "" : `<button class="btn sec small" onclick="homePlan(${i})" title="Zeitplan">⏰</button>`} <button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
+    h += d.actions.length ? `<div class="group">${d.actions.map((a,i)=>`<div class="cell"><a class="btn small" href="shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}">▶</a><div class="grow">${esc(a.name)}<div class="small muted">Kurzbefehl „${esc(a.shortcut)}“${a.plan ? ` · ⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days]||"")} ${esc(a.plan.at)}` : ""}</div></div>${d.home_level !== "voll" ? "" : `<button class="btn sec small" onclick="homePlan(${i})" title="Zeitplan">⏰</button>`} <button class="btn sec small" onclick="homeDel(${i})">Löschen</button></div>`).join("")}</div>`
       : `<div class="small muted" style="margin-bottom:8px">Noch keine Aktion.</div>`;
     h += `<button class="btn small" style="margin-top:8px" onclick="homeAdd()">＋ Aktion hinzufügen</button>
       <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">So geht's</summary><ol>

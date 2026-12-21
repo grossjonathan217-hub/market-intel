@@ -4766,7 +4766,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         u = svc.store.get(USAGE_KEY) or ""
         p = PRO_PLANS.get(u)
         return {**pro_info(root, folder_of_svc(svc)), "available": bool(p), "name": p["name"] if p else "",
-                "price": float(paypal.PRO_MONTHLY),
+                "price": float(my_price(svc, "pro")),
                 "extras": [{"key": k, "name": PRO_EXTRAS[k]["name"]} for k in (p["extras"] if p else [])]}
 
     def plan_key(e: dict) -> str:
