@@ -3722,6 +3722,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         out = await today_data(svc, bool(fresh))
         if svc.guest:
             out["birthday"] = birthday_greet(root, svc, uid)
+            try:  # Balken „Licht“ auf Heute: Apple-Home-Szenen (Premium / Privat)
+                from . import links
+                lvl = links.home_level(root, svc)
+                out["home"] = {"allowed": bool(lvl), "level": lvl,
+                               "actions": [{"name": a["name"], "shortcut": a["shortcut"]} for a in links.home_actions(svc)][:6]}
+            except Exception:  # noqa: BLE001
+                out["home"] = None
         from . import premium
         if premium.has(root, svc):
             out["prem"] = premium_today(svc, out)

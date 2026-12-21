@@ -463,7 +463,13 @@ async def minute_tick(svc: Services) -> None:
         from .errors import CURRENT_USER
         tests = {r["folder"] for r in svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")}
         for uid, folder in tenants.guest_accounts():
-            if folder in tests:  # Admin-Testkonten bekommen keine Nachrichten von selbst
+            if folder in tests:  # Admin-Testkonten: nichts von selbst – aber selbst angelegte Erinnerungen kommen an
+                try:
+                    gsvc, _ = tenants.open(folder, tick=True)
+                    with topic_for("todos"):
+                        await reminders.reminders_tick(gsvc, now)
+                except Exception:  # noqa: BLE001
+                    log.exception("Erinnerungen eines Testkontos fehlgeschlagen")
                 continue
             token = CURRENT_USER.set(uid)  # Fehler dieses Kontos tauchen beim Admin unter seinem Namen auf
             quiet = tenants.quiet.get(folder)

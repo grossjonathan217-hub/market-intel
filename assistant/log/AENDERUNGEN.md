@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.23** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
+- App-Version: **v2.24** (`app/web/sw.js`). Tests: 349 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.24 Licht für Premium + Erinnerungen im Testkonto
+- Gäste mit Apple Home: Kachel „💡 Licht“ auf Heute, Seite „Licht“ mit Szenen, Einrichtung › Premium › Zuhause
+- Admin-Testkonten bekommen ihre selbst angelegten Erinnerungen (vorher übersprungen)
+- Erinnerungen-Seite: vergangene, noch offene Erinnerung als „überfällig“ markiert
 
 ### 21.12.2026 – v2.23 Uhrzeit-Rad: drehen durch Wischen
 - Rad folgt dem Finger direkt – langsam wischen = Zahl für Zahl, schnell wischen = mit Schwung weiter, rastet immer ein

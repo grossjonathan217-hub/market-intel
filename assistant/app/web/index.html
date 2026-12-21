@@ -3476,6 +3476,9 @@ async function renderTodayInner(d, td){
   if (W && W.now != null) h += bar(wxArt(W.icon, "wxb"),"blue wxbadge","Wetter", `${W.now}° ${esc(W.txt)} · ${W.lo}°/${W.hi}° · ${esc(W.rain)}`, "", "wxPage()");
   else if (W === null && (!isGuest || myFeatures.includes("wetter"))) h += bar("🌤️","blue","Wetter", "Wohnort eintragen – dann siehst du hier das Wetter", "", "goSetup('wetter')");
   if (!isGuest) h += bar("💡","yellow","Licht", d.lights ? "Szenen, Farbe und Helligkeit" : "Nicht verbunden – tippe zum Einrichten", "", "show('light','today')");
+  else if (d.home){ const HM = d.home, n = (HM.actions || []).length;  // Nutzerkonten: Licht über Apple Home
+    h += HM.allowed ? bar("💡","yellow","Licht", n ? HM.actions.slice(0, 3).map(a => esc(a.name)).join(" · ") : "Apple Home einrichten – Licht per Tipp und Chat", n || "", "homePage()")
+      : bar("💡","yellow","Licht", "Licht und Geräte aus der Home-App", '<span class="pill">Premium</span>', "premiumSheet()"); }
   // Stundenplan (ab 20 Uhr der nächste Schultag)
   const S = d.school;
   if (S !== undefined){
@@ -4584,7 +4587,7 @@ async function remPage(){
   });
   const load = async () => {
     try { const R = (await api("/app/api/reminders")).items || [];
-      list.innerHTML = R.length ? R.map(r => `<div class="cell ic"><span class="badge b-orange">⏰</span><div class="grow">${esc(r.text)}<div class="small muted">${esc(r.when)} · ${esc(r.repeat)}</div></div><button type="button" class="hbtn rem-del" data-id="${r.id}" aria-label="Erinnerung löschen" style="width:44px;height:44px;font-size:18px;color:var(--muted)">✕</button></div>`).join("")
+      list.innerHTML = R.length ? R.map(r => `<div class="cell ic"><span class="badge b-orange">⏰</span><div class="grow">${esc(r.text)}<div class="small ${r.past ? "tb-warn" : "muted"}">${r.past ? "überfällig · " : ""}${esc(r.when)} · ${esc(r.repeat)}</div></div><button type="button" class="hbtn rem-del" data-id="${r.id}" aria-label="Erinnerung löschen" style="width:44px;height:44px;font-size:18px;color:var(--muted)">✕</button></div>`).join("")
         : `<div class="cell muted">Noch keine Erinnerungen.</div>`;
       list.querySelectorAll(".rem-del").forEach(b => b.onclick = async () => {
         try { await api("/app/api/reminders/" + b.dataset.id, {method:"DELETE"}); toast("Erinnerung gelöscht"); load(); } catch(e){ toast(e.message); } });
@@ -4957,6 +4960,21 @@ function renderGuestSetup(s){
   }
   return h + setupPyramid(s, F);
 }
+// ---- Licht für Nutzerkonten: Apple-Home-Szenen per Tipp (Kurzbefehle), Einrichtung unter Einrichtung › Apple Home ----
+window.homeSetup = () => { document.querySelectorAll(".sheet-bg").forEach(b => b.remove()); show("setup");
+  setTimeout(() => { const g = document.querySelector('details.pyr[data-k="h"]'); if (g && !g.open){ g.open = true; pyrToggle(g); }
+    setTimeout(() => openFeat("home"), 500); }, 700); };
+window.homePage = async () => {
+  const bg = listPage("Licht"), body = bg.querySelector("[data-body]"), msg = bg.querySelector("[data-msg]");
+  body.innerHTML = `<div class="small muted" style="padding:20px;text-align:center">Lädt …</div>`;
+  let d; try { d = await api("/app/api/links"); } catch(e){ body.innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
+  if (!d.home_allowed){ body.innerHTML = `<div class="tip" style="margin-top:14px">Licht und Geräte aus der Home-App gibt es mit Premium.</div><button class="btn full" onclick="premiumSheet()">Premium ansehen</button>`; return; }
+  const A = d.actions || [], run = a => `shortcuts://run-shortcut?name=${encodeURIComponent(a.shortcut)}`;
+  body.innerHTML = (A.length ? `<div class="sec">Szenen</div><div class="group">${A.map(a => `<a class="cell ic" href="${run(a)}" style="color:inherit;text-decoration:none"><span class="badge b-yellow">💡</span><div class="grow">${esc(a.name)}<div class="small muted">${a.plan ? `⏰ ${esc({taeglich:"täglich",werktags:"Mo–Fr",wochenende:"Sa + So"}[a.plan.days] || "")} ${esc(a.plan.at)}` : "Tippen zum Schalten"}</div></div><span class="btn small" aria-hidden="true">▶</span></a>`).join("")}</div>`
+      : `<div class="tip" style="margin-top:14px">Noch keine Szene. Leg in der Home-App eine Szene an (z. B. „Lernmodus“) und verknüpfe sie hier – dauert 2–5 Minuten.</div>`)
+    + `<div class="group" style="margin-top:12px"><button class="cell ic" onclick="homeSetup()"><span class="badge b-green">＋</span><div class="grow">${A.length ? "Szenen bearbeiten" : "Szene hinzufügen"}<div class="small muted">Einrichtung › Apple Home${d.home_level === "licht" ? " · kostenlos nur Licht" : " · auch mit Zeitplan"}</div></div><span class="chev">›</span></button></div>`;
+  msg.textContent = "Geht auch im Chat: „Licht aus“, „Starte Lernmodus“.";
+};
 // ---- Einrichtung (Nutzerkonten) nach Pyramiden-Prinzip: oben das Wichtigste, darunter aufklappbare Balken ----
 const PYR_OPEN_KEY = "ypa-setup-open";
 const pyrOpen = () => { try { return JSON.parse(sessionStorage.getItem(PYR_OPEN_KEY) || "[]"); } catch(_){ return []; } };
@@ -5002,16 +5020,19 @@ function setupPyramid(s, F){
       `<div class="group">${row(P, "assistantSheet()", "indigo", "🤖", "Mein Assistent", P ? esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"}`) : "Name, Charakter und Stimme")}${row(canIcon, "iconSheet()", "blue", "🖼️", "App-Symbol", canIcon ? (T.premium ? "Gold oder Standard" : "Silber oder Standard") : "Gold-Symbol für den Home-Bildschirm")}</div>`, true)
     + pyrGroup("p2", "", "", "Automatisch", "", "",
       `<div class="group">${row(P, "proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", P ? `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}` : "Abendcheck und Wochenrückblick")}${row(has.brief, "briefSheet()", "yellow", "☀️", "Morgenbrief", has.brief ? (B.on ? `An · ${B.alarm ? "zur Weckzeit, sonst " : ""}${esc(B.time)} Uhr` : "Aus") : "Termine, Mails und To-dos am Morgen")}</div>`, true)
+    + pyrGroup("p4", "", "", "Zuhause", "", "",
+      `<div class="group">${row(!!X.home, "homePage()", "yellow", "💡", "Licht & Apple Home", X.home ? "Szenen per Tipp, im Chat und nach Zeitplan" : "Licht und Geräte aus der Home-App")}</div>`, true)
     + pyrGroup("p3", "", "", "Übersichten", "", "",
       `<div class="group">${row(has.rout, "routinesSheet()", "teal", "⏳", "Routinen & Beobachtungen", has.rout ? `${nR} ${nR === 1 ? "Routine" : "Routinen"} · ${nW} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}` : "Feste Aufgaben und Preis-Wächter")}${row(P, "watchSheet()", "red", "📌", "Abos & Fristen", "Verträge, Probe-Abos und Kündigungsfristen")}${row(P, "savedSheet()", "green", "⏱️", "Zeit gespart", "Was YPA dir diesen Monat abnimmt")}</div>`, true);
-  h += pyrGroup("p", "yellow", "💎", "Premium", P ? "Assistent, Morgenbrief, Abos & mehr" : "Mehr Funktionen freischalten", P ? `<span class="pill ok">aktiv</span>` : `<span class="pill">Premium</span>`, prem);
+  h += pyrGroup("p", "yellow", "💎", "Premium", P ? "Assistent, Morgenbrief, Licht, Abos & mehr" : "Mehr Funktionen freischalten", P ? `<span class="pill ok">aktiv</span>` : `<span class="pill">Premium</span>`, prem);
   h += pyrGroup("h", "green", "🏠", "Apple Home & Wünsche", "Geräte steuern, neue Verknüpfung wünschen", "", `<div id="mylinks"></div>`);
   return h;
 }
 async function setupExtras(){  // Zahlen für die Premium-Zeilen (ohne KI, parallel)
-  const [b, r] = await Promise.all([api("/app/api/premium/brief").catch(() => null), api("/app/api/premium/routines").catch(() => null),
+  const [b, r, l] = await Promise.all([api("/app/api/premium/brief").catch(() => null), api("/app/api/premium/routines").catch(() => null),
+    api("/app/api/links").catch(() => null),
     premF ? null : loadPremF()]);
-  window._setupX = {brief: b, rout: r};
+  window._setupX = {brief: b, rout: r, home: !!(l && l.home_allowed)};
 }
 window.briefSheet = async () => {
   let B; try { B = await api("/app/api/premium/brief"); } catch(e){ toast(e.message); return; }

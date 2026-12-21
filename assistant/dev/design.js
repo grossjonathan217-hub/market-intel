@@ -34,7 +34,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
               if (c.open) for (const k of c.children) if (k !== sm) walk({children: [k]}, d + 1);
               continue;
             }
-            if (c.matches('.cell, .btn, .tip, .warnbox, .card, h1, h2, h3, p.foot')) { const t = txt(c); if (t) lines.push('  '.repeat(d) + '- ' + t); continue; }
+            if (c.matches('.cell, .btn, .tip, .warnbox, .card, h1, h2, h3, p.foot, button, a[href], [onclick]')) { const t = txt(c); if (t) lines.push('  '.repeat(d) + '- ' + t); continue; }
             walk(c, d);
           }
         };

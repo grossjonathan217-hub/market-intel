@@ -619,21 +619,30 @@ def test_minute_tick_skips_quiet_accounts(svc, settings):
     assert folder not in svc.tenants.quiet
 
 
-def test_minute_tick_skips_admin_test_accounts(svc, settings):
+def test_minute_tick_admin_test_accounts_only_reminders(svc, settings):
     import asyncio
+    from datetime import timedelta
 
-    from app import jobs
+    from app import jobs, reminders
     owner, _ = _owner(svc, settings)
     assert owner.post("/app/api/admin/view", json={"module": "schueler"}).json()["ok"]
     test_folder = svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")[0]["folder"]
-    opened = []
-    real_open = svc.tenants.open
-    svc.tenants.open = lambda f, tick=False: (opened.append(f), real_open(f, tick))[1]
+    gsvc, _ = svc.tenants.open(test_folder)
+    rid = reminders.add_reminder(gsvc, "Tee", svc.now() - timedelta(minutes=1))
+    called = []
+    real_tick = reminders.tick
+
+    async def fake_tick(s, now):
+        called.append(s)
+    reminders.tick = fake_tick   # Testkonto: sonst nichts von selbst
     try:
         asyncio.run(jobs.minute_tick(svc))
     finally:
-        svc.tenants.open = real_open
-    assert test_folder not in opened
+        reminders.tick = real_tick
+    assert all(c is svc for c in called)   # nur das Besitzer-Konto
+    # selbst angelegte Erinnerung ist zugestellt (nicht mehr aktiv)
+    row = gsvc.store.query("SELECT active FROM reminders WHERE id = ?", (rid,))
+    assert row and not row[0]["active"]
 
 
 def test_admin_unlocks_pro_and_counts_tiers(svc, settings):
