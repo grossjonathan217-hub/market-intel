@@ -457,6 +457,7 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .fk-hero.off{background:linear-gradient(135deg,#5b6478,#2a3142)}.fk-moon{font-size:34px;line-height:1}.fk-hero b{font-size:19px;display:block}.fk-hero .small{opacity:.85}
 .fk-time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}.fk-step{display:flex;gap:10px;align-items:flex-start}.fk-n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .fk-btns{display:flex;gap:8px;margin-top:10px}.fk-btns .btn{flex:1;padding:11px 6px;font-size:15px}
+.fk-chg{background:rgba(245,158,11,.14)!important}.fk-new{background:rgba(245,158,11,.08)!important}
 .fk-chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}.fk-chk.on{background:#34c759;border-color:#34c759}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;padding:0}.pw-eye:active{background:rgba(120,120,128,.18)}
 .about-bar{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:0;border-radius:16px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 35%,transparent)}
@@ -3230,23 +3231,27 @@ function fkDraw(){
       <button class="cell ic" onclick="${FK.untis ? `fkSet({school:${!P.school}})` : "fkUntis()"}"><span class="badge b-blue">🎓</span><div class="grow">In der Schule<div class="small muted">${school}</div></div>${FK.untis ? tgl(P.school) : `<span class="chev">›</span>`}</button>
       <button class="cell ic" onclick="fkSet({sleep:${!P.sleep}})"><span class="badge b-purple">😴</span><div class="grow">Schlafenszeit<div class="small muted">${P.sleep ? `${esc(P.sleep_from)} bis ${esc(P.sleep_to)} Uhr, jeden Tag` : "Nachts automatisch ruhig"}</div></div>${tgl(P.sleep)}</button>
       ${P.sleep ? `<button class="cell" onclick="fkTime('sleep_from')"><span class="grow">Schlafen gehen</span><span class="fk-time">${esc(P.sleep_from)}</span><span class="chev">›</span></button>
-      <button class="cell" onclick="fkTime('sleep_to')"><span class="grow">Aufstehen</span><span class="fk-time">${esc(P.sleep_to)}</span><span class="chev">›</span></button>` : ""}</div>`;
+      <button class="cell" onclick="fkTime('sleep_to')"><span class="grow">Aufstehen</span><span class="fk-time">${esc(P.sleep_to)}</span><span class="chev">›</span></button>` : ""}</div>
+      ${P.sleep ? `<div class="small muted" style="padding:6px 16px 0">Jede Uhrzeit braucht unten eine Automation auf dem iPhone. Änderst du eine Zeit, sagt YPA dir, welche du anpassen musst.</div>` : ""}`;
     const an = T.an_um || [], aus = T.aus_um || [];
     h += `<div class="sec">Aufs iPhone übertragen · einmalig</div><div class="group"><div class="cell" style="display:block">
       <div class="fk-step"><span class="fk-n">1</span><div class="grow"><b>Zwei Kurzbefehle holen</b><div class="small muted">Dein Link wird dabei kopiert – beim Hinzufügen lange tippen → <b>Einsetzen</b>.</div>
       <div class="fk-btns"><button class="btn" onclick="fkGet('fokus_an')">🌙 Fokus-An</button><button class="btn" onclick="fkGet('fokus_aus')">☀️ Fokus-Aus</button></div></div></div></div>
       <div class="cell" style="display:block"><div class="fk-step"><span class="fk-n">2</span><div class="grow"><b>Automationen anlegen</b><div class="small muted">Kurzbefehle → Automation → + → Tageszeit · Sofort ausführen · Tage wie angegeben. Abhaken, was erledigt ist:</div></div></div></div>
       ${T.error && !an.length ? `<div class="cell"><span class="grow small muted">${esc(T.error)}</span></div>` : ""}
+      ${FK.changed && !done[FK.changed.to + (FK.changed.name === "Aufstehen" ? "fokus_aus" : "fokus_an")] ? `<div class="cell fk-chg" style="display:block"><b>⚠️ Uhrzeit geändert</b><div class="small">${esc(FK.changed.name)}: jetzt <b>${esc(FK.changed.to)}</b> statt ${esc(FK.changed.from)}. Öffne <b>Kurzbefehle → Automation</b>, tippe auf die Automation um ${esc(FK.changed.from)} und stell sie auf ${esc(FK.changed.to)}. Dann unten abhaken.</div></div>` : ""}
       ${[...an.map(t => [t, "fokus_an", "🌙 Fokus-An"]), ...aus.map(t => [t, "fokus_aus", "☀️ Fokus-Aus"])].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([t, k, n]) => { const id = t + k;
-        const days = P.sleep && (t === P.sleep_from || t === P.sleep_to) ? "täglich" : "Mo–Fr";
-        return `<button class="cell" onclick="fkTick('${id}')"><span class="fk-time" style="width:56px">${esc(t)}</span><span class="grow">${n}<span class="small muted"> · ${days}</span></span><span class="fk-chk ${done[id] ? "on" : ""}">${done[id] ? "✓" : ""}</span></button>`; }).join("")}
+        const sl = P.sleep && t === (k === "fokus_an" ? P.sleep_from : P.sleep_to);
+        const why = sl ? (k === "fokus_an" ? "Schlafen gehen · täglich" : "Aufstehen · täglich") : (k === "fokus_an" ? "Schule beginnt · Mo–Fr" : "Schule aus · Mo–Fr");
+        const neu = FK.changed && FK.changed.to === t && !done[id];
+        return `<button class="cell${neu ? " fk-new" : ""}" onclick="fkTick('${id}')"><span class="fk-time" style="width:56px">${esc(t)}</span><span class="grow">${n}<div class="small muted">${why}${neu ? " · <b>neu</b>" : ""}</div></span><span class="fk-chk ${done[id] ? "on" : ""}">${done[id] ? "✓" : ""}</span></button>`; }).join("")}
       <div class="cell" style="display:block"><div class="fk-step"><span class="fk-n">3</span><div class="grow"><b>Fertig</b><div class="small muted">${FK.seen ? `✓ Läuft – zuletzt gefragt ${esc(ago(FK.seen))}` : "Sobald dein iPhone das erste Mal fragt, steht hier ✓."} Ändert sich dein Stundenplan oder fällt etwas aus, entscheidet YPA trotzdem richtig. Ohne Internet bleibt einfach, was der Kurzbefehl zuerst schaltet.</div></div></div></div></div>`;
     if (FK.url) h += `<details style="margin:10px 16px"><summary class="small muted" style="cursor:pointer">Link anzeigen (geheim – nicht weitergeben)</summary><div class="linkbox"><span>${esc(FK.url)}</span><button class="btn small" onclick="fkCopy()">Kopieren</button></div></details>`;
   }
   el.innerHTML = h;
   if (!Object.keys(tpl).length && on) el.querySelectorAll(".fk-btns .btn").forEach(b => b.title = "Vorlage fehlt noch");
 }
-window.fkSet = async (d) => { try { const r = await post("/app/api/fokus", d); FK.prefs = r.prefs; FK = await api("/app/api/fokus"); fkDraw(); } catch(e){ toast(e.message); } };
+window.fkSet = async (d) => { const ch = FK.changed; try { const r = await post("/app/api/fokus", d); FK.prefs = r.prefs; FK = await api("/app/api/fokus"); FK.changed = ch; fkDraw(); } catch(e){ toast(e.message); } };
 window.fkUntis = () => { document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); show("setup"); setTimeout(() => { const d = $("#feat-stundenplan"); if (d){ d.open = true; d.scrollIntoView({block: "center"}); } }, 700); };
 window.fkTick = (id) => { const d = fkDone(); if (d[id]) delete d[id]; else d[id] = 1; localStorage.setItem("ypa-fkdone", JSON.stringify(d)); fkDraw(); };
 window.fkCopy = async () => { try { await navigator.clipboard.writeText(FK.url); toast("Link kopiert ✓"); } catch(_){ toast("Kopieren ging nicht"); } };
@@ -3263,7 +3268,8 @@ window.fkTime = (key) => { const t = FK.prefs[key];
   const mW = wheel([...Array(12).keys()].map(x => String(x * 5).padStart(2, "0")), String(Math.floor(+t.slice(3) / 5) * 5).padStart(2, "0"));
   bg.querySelector("[data-h]").replaceWith(hW); bg.querySelector("[data-m]").replaceWith(mW);
   bg.onclick = (e) => { if (e.target === bg || e.target.closest("[data-no]")) bg.remove(); };
-  bg.querySelector("[data-ok]").onclick = () => { bg.remove(); fkSet({[key]: hW.value() + ":" + mW.value()}); };
+  bg.querySelector("[data-ok]").onclick = () => { bg.remove(); const v = hW.value() + ":" + mW.value(); if (v === t) return;
+    FK.changed = {name: key === "sleep_from" ? "Schlafen gehen" : "Aufstehen", from: t, to: v}; fkSet({[key]: v}); };
   document.body.appendChild(bg); };
 window.abTime = (mode) => {
   const W = AB.when, t = W.time || abNow(), tmr = new Date(Date.now() + 864e5).toISOString().slice(0, 10);

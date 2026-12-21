@@ -439,6 +439,35 @@ async def morning_at_alarm(svc: Services, now: datetime) -> None:
         await job_morning(svc, at_alarm=True)
 
 
+class _TestPush:
+    """Testkonto: Nachricht in seinen Chat, Banner auf die eigenen Geräte – hat es keine, auf die des Besitzers
+    (der Besitzer schaut das Testkonto ja auf seinem Handy an)."""
+
+    def __init__(self, wa, gsvc, root):
+        self._inner, self._gsvc, self._root = getattr(wa, "_inner", wa), gsvc, root
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    async def _push(self, text: str) -> None:
+        from .webapp import push_all
+        try:
+            if not await push_all(self._gsvc, text):
+                await push_all(self._root, text, "Testkonto")
+        except Exception:  # noqa: BLE001
+            log.exception("Push für Testkonto fehlgeschlagen")
+
+    async def send(self, text: str, *a, **kw) -> bool:
+        ok = await self._inner.send(text, *a, **kw)
+        await self._push(text)
+        return ok
+
+    async def send_buttons(self, text: str, buttons: list[str]) -> bool:
+        ok = await self._inner.send_buttons(text, buttons)
+        await self._push(text)
+        return ok
+
+
 async def minute_tick(svc: Services) -> None:
     now = svc.now()
     for name, fn, key in (("Küchendienst", kitchen.tick, "mitteilungen"), ("Erinnerungen", reminders.tick, "todos"),
@@ -466,8 +495,12 @@ async def minute_tick(svc: Services) -> None:
             if folder in tests:  # Admin-Testkonten: nichts von selbst – aber selbst angelegte Erinnerungen kommen an
                 try:
                     gsvc, _ = tenants.open(folder, tick=True)
-                    with topic_for("todos"):
-                        await reminders.reminders_tick(gsvc, now)
+                    real_wa, gsvc.wa = gsvc.wa, _TestPush(gsvc.wa, gsvc, svc)
+                    try:
+                        with topic_for("todos"):
+                            await reminders.reminders_tick(gsvc, now)
+                    finally:
+                        gsvc.wa = real_wa
                 except Exception:  # noqa: BLE001
                     log.exception("Erinnerungen eines Testkontos fehlgeschlagen")
                 continue

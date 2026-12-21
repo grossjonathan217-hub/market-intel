@@ -629,6 +629,13 @@ def test_minute_tick_admin_test_accounts_only_reminders(svc, settings):
     test_folder = svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")[0]["folder"]
     gsvc, _ = svc.tenants.open(test_folder)
     rid = reminders.add_reminder(gsvc, "Tee", svc.now() - timedelta(minutes=1))
+    from app import webapp
+    pushed = []
+
+    async def fake_push(s, text, title="Assistent", url="/app/#chat"):
+        pushed.append((s, title))
+        return 0 if s is gsvc else 1
+    real_push, webapp.push_all = webapp.push_all, fake_push
     called = []
     real_tick = reminders.tick
 
@@ -639,7 +646,10 @@ def test_minute_tick_admin_test_accounts_only_reminders(svc, settings):
         asyncio.run(jobs.minute_tick(svc))
     finally:
         reminders.tick = real_tick
-    assert all(c is svc for c in called)   # nur das Besitzer-Konto
+        webapp.push_all = real_push
+    assert all(c is svc for c in called)
+    # Banner: Testkonto hat kein Gerät -> geht an die Geräte des Besitzers
+    assert [t for _, t in pushed] == ["Assistent", "Testkonto"] and pushed[1][0] is svc   # nur das Besitzer-Konto
     # selbst angelegte Erinnerung ist zugestellt (nicht mehr aktiv)
     row = gsvc.store.query("SELECT active FROM reminders WHERE id = ?", (rid,))
     assert row and not row[0]["active"]
