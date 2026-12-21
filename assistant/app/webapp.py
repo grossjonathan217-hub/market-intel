@@ -2735,6 +2735,46 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"has": premium.has(root, svc), "proactive": premium.proactive(svc),
                 "assistant": premium.assistant_get(svc)}
 
+    # --- Einrichtung › Premium: Morgenbrief, Routinen & Beobachtungen (ohne KI) ---
+    def _extras(svc) -> set:
+        from .tenants import pro_extras
+        return set(pro_extras(root, svc)) if svc.guest else {"morgenbrief", "routinen", "beobachten", "hintergrund"}
+
+    @app.get("/app/api/premium/brief")
+    async def brief_get(request: Request):
+        _, svc, _ = ctx(request)
+        from . import pro
+        return {"has": "morgenbrief" in _extras(svc), **pro.brief_prefs(svc)}
+
+    @app.post("/app/api/premium/brief")
+    async def brief_set(request: Request):
+        _, svc, _ = ctx(request)
+        if "morgenbrief" not in _extras(svc):
+            raise HTTPException(403, "Der Morgenbrief ist in Premium enthalten.")
+        from . import pro
+        try:
+            return {"ok": True, **pro.set_brief_prefs(svc, await request.json())}
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+
+    @app.get("/app/api/premium/routines")
+    async def routines_get(request: Request):
+        _, svc, _ = ctx(request)
+        from . import agent
+        ex = _extras(svc)
+        return {"routinen": agent.list_routines(svc) if "routinen" in ex else None,
+                "beobachten": agent.list_watches(svc) if "beobachten" in ex else None}
+
+    @app.delete("/app/api/premium/routines/{kind}/{rid}")
+    async def routines_delete(request: Request, kind: str, rid: int):
+        _, svc, _ = ctx(request)
+        from . import agent
+        if kind == "routine":
+            return agent.delete_routine(svc, rid)
+        if kind == "watch":
+            return agent.delete_watch(svc, rid)
+        raise HTTPException(404, "Unbekannt")
+
     @app.get("/app/api/premium/watch")
     async def premium_watch(request: Request):
         _, svc, _ = ctx(request)

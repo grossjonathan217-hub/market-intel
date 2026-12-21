@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.20** (`app/web/sw.js`). Tests: 407 grün (`python -m pytest -q`).
+- App-Version: **v2.21** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.21 Einrichtung nach Pyramiden-Prinzip
+- Oben „Als Nächstes“: Fortschritt + die 3 wichtigsten offenen Schritte (Tippen klappt den passenden Block auf)
+- Darunter aufklappbare Balken: Verbindungen, iPhone & Kurzbefehle, Premium (Persönlich/Automatisch/Übersichten), Apple Home & Wünsche
+- Neu: Morgenbrief-Einstellungen (an/aus, Weckzeit, Uhrzeit, Tage, Inhalte) und Seite Routinen & Beobachtungen
+- Abos & Fristen und Zeit gespart sind jetzt erreichbar
 
 ### 21.12.2026 – design.py gliederung
 - Neuer Modus: Seite als kurze Text-Gliederung (Abschnitte, Klapp-Balken, Zeilen) statt Bild

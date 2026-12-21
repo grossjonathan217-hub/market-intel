@@ -16,13 +16,44 @@ log = logging.getLogger(__name__)
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 BRIEF_TIME = time(6, 30)       # ohne Wecker kommt der Morgenbrief um 6:30
 WATCH_EVERY = timedelta(minutes=15)
+BRIEF_KEY = "brief_prefs"
+BRIEF_DAYS = {"alle": range(7), "werktags": range(5), "wochenende": (5, 6)}
+BRIEF_PARTS = ("termine", "mails", "wetter", "todos")
+BRIEF_DEFAULT = {"on": True, "alarm": True, "time": "06:30", "days": "alle", "parts": {k: True for k in BRIEF_PARTS}}
+
+
+def brief_prefs(svc: Services) -> dict:
+    """Einstellungen für den Morgenbrief (Seite „Morgenbrief“ in der Einrichtung)."""
+    p = {**BRIEF_DEFAULT, **(svc.store.get(BRIEF_KEY) or {})}
+    p["parts"] = {**BRIEF_DEFAULT["parts"], **(p.get("parts") or {})}
+    return p
+
+
+def set_brief_prefs(svc: Services, data: dict) -> dict:
+    p = brief_prefs(svc)
+    for k in ("on", "alarm"):
+        if k in data:
+            p[k] = bool(data[k])
+    if "time" in data:
+        try:
+            p["time"] = datetime.strptime(str(data["time"]).strip()[:5], "%H:%M").strftime("%H:%M")
+        except ValueError:
+            raise ValueError("Bitte eine Uhrzeit wie 06:30 angeben.") from None
+    if data.get("days") in BRIEF_DAYS:
+        p["days"] = data["days"]
+    for k, v in (data.get("parts") or {}).items():
+        if k in BRIEF_PARTS:
+            p["parts"][k] = bool(v)
+    svc.store.set(BRIEF_KEY, p)
+    return p
 
 
 async def guest_brief(svc: Services, now: datetime | None = None) -> str:
     """Morgenbrief nur aus den eigenen, freigeschalteten Diensten (nichts vom Server-Besitzer)."""
     now = now or svc.now()
+    part = brief_prefs(svc)["parts"]
     lines = [f"☀️ *Guten Morgen!* Heute ist {WEEKDAYS[now.weekday()]}, der {now:%d.%m.%Y}."]
-    if svc.calendar.configured:
+    if part["termine"] and svc.calendar.configured:
         try:
             start = datetime.combine(now.date(), time(0), svc.settings.tz)
             evs = await svc.calendar.list_events(start, start + timedelta(days=1))
@@ -31,7 +62,7 @@ async def guest_brief(svc: Services, now: datetime | None = None) -> str:
                       for e in evs] or ["• keine"]
         except Exception:  # noqa: BLE001
             lines.append("\n📅 Kalender gerade nicht erreichbar.")
-    if svc.untis.configured:
+    if part["termine"] and svc.untis.configured:
         try:
             from .integrations.untis import format_day
             lessons = await svc.lessons(now.date(), use_cache=False)
@@ -41,7 +72,7 @@ async def guest_brief(svc: Services, now: datetime | None = None) -> str:
             lines.append("\n🏫 Stundenplan gerade nicht erreichbar.")
     try:
         from . import routines
-        w = await routines.weather_line(svc, now.date(), "Wetter heute")
+        w = part["wetter"] and await routines.weather_line(svc, now.date(), "Wetter heute")
         if w:
             lines.append("\n" + w)
     except Exception:  # noqa: BLE001
@@ -49,13 +80,15 @@ async def guest_brief(svc: Services, now: datetime | None = None) -> str:
     mails = (svc.store.get("mail_important") or {}).get("list") or []
     done = set(svc.store.get("mail_done") or [])
     mails = [m for m in mails if m["uid"] not in done]
-    if mails:
+    if mails and part["mails"]:
         lines.append("\n✉️ *Wichtige E-Mails:*")
         lines += [f"• {m['from']}: {m['subject']}" for m in mails[:5]]
     todos = svc.store.open_todos()
     today = now.date().isoformat()
     due = [t for t in todos if t.get("remind_date") and t["remind_date"] <= today]
-    if due:
+    if not part["todos"]:
+        pass
+    elif due:
         lines.append("\n✅ *Heute zu erledigen:*")
         lines += [f"• {t['text']}" + (f" ({t['due_time']})" if t.get("due_time") else "") for t in due[:12]]
     elif not todos:
@@ -67,16 +100,20 @@ async def _brief_due(svc: Services, now: datetime) -> bool:
     key = f"morning_sent:{now.date().isoformat()}"
     if svc.store.get(key):
         return False
+    p = brief_prefs(svc)
+    if not p["on"] or now.weekday() not in BRIEF_DAYS[p["days"]]:
+        return False
     a = None
     try:
-        a = await alarm.alarm_for(svc, now.date())
+        a = await alarm.alarm_for(svc, now.date()) if p["alarm"] else None
     except Exception:  # noqa: BLE001
         a = None
     if a:
         h, m = a["time"].split(":")
         at = now.replace(hour=int(h), minute=int(m), second=0, microsecond=0)
     else:
-        at = now.replace(hour=BRIEF_TIME.hour, minute=BRIEF_TIME.minute, second=0, microsecond=0)
+        h, m = (int(x) for x in p["time"].split(":"))
+        at = now.replace(hour=h, minute=m, second=0, microsecond=0)
     import zlib
     at += timedelta(minutes=zlib.crc32(svc.settings.data_dir.encode()) % 6)  # Konten verteilt über 0–5 Min.
     return at <= now < at + timedelta(hours=2)

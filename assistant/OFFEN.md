@@ -9,11 +9,12 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
 
 ## 💎 Premium-Einrichtung (Prüfung 21.12.2026, mit `dev/erreichbar.py`)
-- [ ] „Abos & Fristen“-Übersicht (`premWatch`/`watchSheet`) wird nirgends angezeigt – nur „Hinzufügen“ über Finanzen › Abos erreichbar.
-- [ ] „Zeit gespart“ (`premSaved`/`savedSheet`) wird nirgends angezeigt.
-- [ ] Morgenbrief: keine Einstellung (kommt fest um 6:30 bzw. zur Weckzeit, nicht abschaltbar).
-- [ ] Routinen und Beobachtungen: nur im Chat, keine Übersicht in der App.
-- [ ] Premium-Einstellungen (Mein Assistent, YPA meldet sich, Nicht stören, App-Symbol) stehen nur im Profil, nicht in der Einrichtung – Abschnitt „Premium“ in der Einrichtung? (Entwurf mit Bildern zuerst)
+- [x] „Abos & Fristen“-Übersicht (`premWatch`/`watchSheet`) wird nirgends angezeigt – nur „Hinzufügen“ über Finanzen › Abos erreichbar.
+- [x] „Zeit gespart“ (`premSaved`/`savedSheet`) wird nirgends angezeigt.
+- [x] Morgenbrief: keine Einstellung (kommt fest um 6:30 bzw. zur Weckzeit, nicht abschaltbar).
+- [x] Routinen und Beobachtungen: Übersicht mit Löschen (Anlegen weiter im Chat).
+- [x] Premium-Einstellungen (Mein Assistent, YPA meldet sich, Nicht stören, App-Symbol) stehen nur im Profil, nicht in der Einrichtung – Abschnitt „Premium“ in der Einrichtung? (Entwurf mit Bildern zuerst)
+ → erledigt in v2.21 (Einrichtung nach Pyramiden-Prinzip)
 
 ## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)
 - [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.
