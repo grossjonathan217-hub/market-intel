@@ -6,11 +6,19 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.30** (`app/web/sw.js`). Tests: 418 grün (`python -m pytest -q`).
+- App-Version: **v2.31** (`app/web/sw.js`). Tests: 419 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.31 Tarife je Modul: Kostenlos · Pro · Premium
+- Server-Sperren nach Tarif und Modul (Pro-Pakete erweitert, Licht kostenlos, Geräte Pro, Zeitpläne Premium)
+- Heute: Pro-Hinweis für Kostenlos, Läuft für dich nur mit Pro-Teilen, Aufnehmen-Knopf nur Premium
+- Einrichtung: Bereich Pro & Premium mit Schildern ab Pro/Premium
+- Neue Seite Tarife vergleichen (Daten vom Server), Links in Profil, Pro, Premium, Erweitern
+- Neu-Markierung nach Upgrade bis zum ersten Antippen
+- Profil: Kontingent 30 ausführliche Antworten
 
 ### 21.12.2026 – Tarife Punkt 2: Sperren im Server
 - Pro-Pakete je Modul erweitert: Schüler-Pro + Tagesplan, Ziele, Schulweg-Wächter; Beruf-Pro + Tagesplan, Abos & Fristen; Privat-Pro + Abos & Fristen; alle Pro + gemeinsame Listen, Monatsbericht, alle Home-Geräte

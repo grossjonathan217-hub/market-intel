@@ -16,6 +16,11 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Premium-Einstellungen (Mein Assistent, YPA meldet sich, Nicht stören, App-Symbol) stehen nur im Profil, nicht in der Einrichtung – Abschnitt „Premium“ in der Einrichtung? (Entwurf mit Bildern zuerst)
  → erledigt in v2.21 (Einrichtung nach Pyramiden-Prinzip)
 
+## 🏷️ Tarife Kostenlos · Pro · Premium je Modul (v2.31)
+- [x] Zuordnung, Server-Sperren, Heute, Einrichtung, „Tarife vergleichen“, „Neu“ nach Upgrade, Kontingent 30 (21.12.)
+- [ ] Besitzer: Server aktualisieren und mit den Testkonten (kostenlos / Pro / Premium) einmal durchtippen
+- [ ] Wetter-Zeile auf „Heute“ als Tippfläche etwas klein (design.py pruef)
+
 ## 💶 Schülerpreise + Jahresabo (v2.30)
 - [x] Entwurf freigegeben und eingebaut (21.12.)
 - [ ] Besitzer: AGB §5/§6 (Jahresabo, Schülerpreis) rechtlich prüfen lassen
