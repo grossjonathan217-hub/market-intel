@@ -3531,8 +3531,8 @@ async function renderTodayInner(d, td){
   // Tarif: Premium (und Admin) alles, Pro nur die Funktionen seines Modul-Pakets (d.extras)
   const FULL = !d.tier || d.tier === "premium" || d.tier === "admin", HAS = (k) => FULL || (d.extras || []).includes(k);
   // Finanzen (Premium): Zahlen kommen nachgeladen
-  h += bar("💶","teal","Finanzen", `<span class="fin-sub">${FULL && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, FULL ? nwTag("finanzen") : '<span class="pill">Premium</span>', "seenNew('finanzen');finPage()");
-  h += bar("🎤","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", FULL ? nwTag("mitschrift") : '<span class="pill">Premium</span>', "seenNew('mitschrift');notesPage()", !!MT.rec);
+  h += bar("💶","teal","Finanzen", `<span class="fin-sub">${FULL && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, FULL ? nwTag("finanzen") : '<span class="pill">Premium</span>', FULL ? "seenNew('finanzen');finPage()" : "premiumSheet()");
+  h += bar("🎤","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", FULL ? nwTag("mitschrift") : '<span class="pill">Premium</span>', FULL ? "seenNew('mitschrift');notesPage()" : "premiumSheet()", !!MT.rec);
   if (FULL && d.geschenke){ const G = d.geschenke; h += bar("🎁","pink","Geschenke", `${esc(G.name)} hat ${gfIn(G.days)} Geburtstag`, "", `giftsPage(${esc(JSON.stringify(G.name))})`, G.days <= 3); }
   if (FULL) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); document.querySelectorAll(".fin-sub").forEach(e => e.textContent = window._finBar); } } catch(_){} }, 50);
   // Lernen
@@ -3557,7 +3557,7 @@ async function renderTodayInner(d, td){
   }
   h += `</div>`;
   h += (typeof tail === "string" ? tail : "") + onbLater;
-  h += d.tier === "free" ? proTeaser(d.pro_preview) : premMore(PR, d);
+  h += d.tier === "free" ? proTeaser(d.pro_preview) : premMore(PR, d) + (d.tier === "pro" ? premTeaser() : "");
   h += `<div class="tb-foot"><button type="button" class="tb-adj" onclick="tbEditOn()">Anpassen</button></div>`;
   el.innerHTML = h;
   tbApply();
@@ -5859,6 +5859,9 @@ function proTeaser(P){
   const it = P.items.slice(0, 3).join(", ") + (P.items.length > 3 ? ` und ${P.items.length - 3} mehr` : "");
   return `<button class="pmore pteaser cell ic" onclick="proSheet()"><span class="badge b-indigo">✨</span><div class="grow"><b>Mehr mit ${esc(P.name)}</b><div class="small muted">${esc(it)}</div></div><span class="pill tf-pro">ab ${esc(P.price || PRICES.pro)} €</span><span class="chev">›</span></button>`;
 }
+function premTeaser(){   // Pro → Premium: Erweiterung auf „Heute“
+  return `<button class="pmore pteaser cell ic" onclick="premiumSheet()"><span class="badge b-yellow">💎</span><div class="grow"><b>Mehr mit Premium</b><div class="small muted">Finanzen, Mitschrift, Sprachmodus, Mein Assistent und mehr</div></div><span class="pill tf-prem">${esc(PRICES.premium)} €</span><span class="chev">›</span></button>`;
+}
 function premMore(PR, d = {}){
   if (!PR || !PR.mehr) return "";
   const M = PR.mehr, F = PR.fristen || {}, pr = M.melden;
@@ -5870,9 +5873,8 @@ function premMore(PR, d = {}){
     PR.fristen === undefined ? null : ["📌", "red", "Abos & Fristen", nx ? `${esc(nx.name)} · ${tageTxt(nx.tage)}` : (F.liste || []).length ? `${F.liste.length} eingetragen` : "Noch nichts eingetragen", "watchSheet()", nx && nx.tage <= 3, "abos"],
     nR != null || nW != null ? ["⏳", "teal", "Routinen & Beobachtungen", `${nR || 0} ${nR === 1 ? "Routine" : "Routinen"} · ${nW || 0} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "routinesSheet()", false, "routinen"] : null,
     pr ? ["🔔", "orange", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "proactiveSheet()", false, "melden"] : null,
-    d.tier === "pro" ? ["💎", "yellow", "Noch mehr mit Premium", "Finanzen, Sprachmodus, Mitschrift, Mein Assistent …", "premiumSheet()"] : null,
   ].filter(Boolean);
-  const sum = [nx ? `${esc(nx.name)} ${tageTxt(nx.tage)}` : "", nR ? `${nR} ${nR === 1 ? "Routine" : "Routinen"}` : ""].filter(Boolean).join(" · ") || rows.filter(r => r[1] !== "yellow").slice(0, 3).map(r => r[2].split(" ")[0]).join(", ");
+  const sum = [nx ? `${esc(nx.name)} ${tageTxt(nx.tage)}` : "", nR ? `${nR} ${nR === 1 ? "Routine" : "Routinen"}` : ""].filter(Boolean).join(" · ") || rows.slice(0, 3).map(r => r[2].split(" ")[0]).join(", ");
   const open = sessionStorage.getItem("ypa-pmore") === "1";
   return `<details class="pmore"${open ? " open" : ""} ontoggle="sessionStorage.setItem('ypa-pmore', this.open ? '1' : '0')"><summary class="cell ic"><span class="badge b-indigo">✨</span><div class="grow"><b>Läuft für dich</b><div class="small muted">${sum}</div></div>${nwTag(...rows.map(r => r[6]).filter(Boolean))}<span class="chev pm-chev">›</span></summary>
     <div class="pm-in">${rows.map(([e, c, t, sub, fn, warn, k]) => `<button class="cell ic" onclick="${k ? `seenNew('${k}');` : ""}${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div></div>${k ? nwTag(k) : ""}<span class="chev">›</span></button>`).join("")}</div></details>`;
