@@ -219,6 +219,8 @@ input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;paddi
 .seg button{flex:1;padding:7px 4px;border-radius:7px;font-size:14px;font-weight:500}
 .seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15);font-weight:600}
 :root[data-theme=dark] .seg button.on{background:#636366}
+:root[data-theme=dark] .fk-n{color:#0b1220}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fk-n{color:#0b1220}}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button.on{background:#636366}}
 /* Tab-Leiste */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -468,9 +470,9 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 @keyframes gpIn{from{opacity:0}}@keyframes gpPop{from{transform:scale(.9);opacity:0}}
 .whl-box{position:relative;display:flex;justify-content:center;align-items:center;gap:4px;height:190px;margin:6px 0}
 .whl-band{position:absolute;left:8px;right:8px;top:50%;height:38px;margin-top:-19px;border-radius:10px;background:color-mix(in srgb,var(--text,#888) 10%,transparent);pointer-events:none}
-.whl{width:72px;height:190px;perspective:600px;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
-.whl-s{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;transform-style:preserve-3d;overscroll-behavior:contain}.whl-s::-webkit-scrollbar{display:none}
-.whl-pad{height:76px}.whl-i{height:38px;line-height:38px;text-align:center;font-size:22px;scroll-snap-align:center;font-variant-numeric:tabular-nums;transform-origin:50% 50% -60px}.whl-i.on{font-weight:600}
+.whl{width:80px;height:190px;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.whl-s{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}.whl-s::-webkit-scrollbar{display:none}
+.whl-pad{height:76px}.whl-i{height:38px;line-height:38px;text-align:center;font-size:22px;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-user-select:none;user-select:none}.whl-i.on{font-weight:600}
 .whl-col{font-size:24px;font-weight:600;margin-top:-3px}
 /* Wetter & Lernplan */
 .wx-p{font-size:11px;color:#3b82f6;font-weight:600}
@@ -3158,16 +3160,25 @@ async function abSearch(){
   abDraw();
 }
 /* Zeit: Glas-Fenster mit Drehrädern (24 Stunden) */
-function wheel(vals, sel){
+function wheel(vals, sel){  // Dreh-Rad (Uhrzeit): rastet immer auf eine Zahl ein – auch auf dem iPhone
   const w = document.createElement("div"); w.className = "whl";
   w.innerHTML = `<div class="whl-s"><div class="whl-pad"></div>${vals.map(v => `<div class="whl-i">${v}</div>`).join("")}<div class="whl-pad"></div></div>`;
-  const s = w.firstChild, H = 38;
-  const paint = () => { const c = s.scrollTop / H; s.querySelectorAll(".whl-i").forEach((el, i) => { const d = i - c, a = Math.max(-80, Math.min(80, d * 22));
-    el.style.transform = `rotateX(${-a}deg) translateZ(0)`; el.style.opacity = Math.max(.18, 1 - Math.abs(d) * .28); el.classList.toggle("on", Math.abs(d) < .5); }); };
-  s.addEventListener("scroll", () => requestAnimationFrame(paint), {passive: true});
-  s.addEventListener("click", (e) => { const it = e.target.closest(".whl-i"); if (it) s.scrollTo({top: [...s.querySelectorAll(".whl-i")].indexOf(it) * H, behavior: "smooth"}); });
-  w.value = () => vals[Math.max(0, Math.min(vals.length - 1, Math.round(s.scrollTop / H)))];
-  requestAnimationFrame(() => { s.scrollTop = Math.max(0, vals.indexOf(sel)) * H; paint(); });
+  const s = w.firstChild, H = 38, items = [...s.querySelectorAll(".whl-i")];
+  let idx = Math.max(0, vals.indexOf(sel)), timer = 0, settling = false;
+  const near = () => Math.max(0, Math.min(vals.length - 1, Math.round(s.scrollTop / H)));
+  const paint = () => { const c = s.scrollTop / H; items.forEach((el, i) => { const d = i - c, a = Math.max(-75, Math.min(75, d * 22));
+    el.style.transform = `perspective(300px) rotateX(${-a}deg)`; el.style.opacity = Math.max(.18, 1 - Math.abs(d) * .28); el.classList.toggle("on", Math.abs(d) < .5); }); };
+  const go = (i, smooth = true) => { idx = Math.max(0, Math.min(vals.length - 1, i)); settling = true;
+    s.scrollTo({top: idx * H, behavior: smooth ? "smooth" : "auto"}); clearTimeout(timer); timer = setTimeout(() => { settling = false; settle(); }, smooth ? 350 : 30); };
+  const settle = () => { const i = near(); idx = i; if (Math.abs(s.scrollTop - i * H) > 1 && !settling) go(i); else paint(); };
+  s.addEventListener("scroll", () => { requestAnimationFrame(paint); idx = near(); if (settling) return;
+    clearTimeout(timer); timer = setTimeout(settle, 140); }, {passive: true});
+  if ("onscrollend" in s) s.addEventListener("scrollend", () => { if (!settling){ clearTimeout(timer); settle(); } });
+  s.addEventListener("touchend", () => { clearTimeout(timer); timer = setTimeout(settle, 180); }, {passive: true});
+  s.addEventListener("click", (e) => { const it = e.target.closest(".whl-i"); if (it) go(items.indexOf(it)); });
+  w.value = () => vals[idx];
+  w.set = (v) => go(Math.max(0, vals.indexOf(v)), false);
+  requestAnimationFrame(() => { s.scrollTop = idx * H; paint(); });
   return w;
 }
 /* Passwort-Felder: immer verdeckt (Punkte). Erst das Auge antippen zeigt den Text – nochmal tippen verdeckt wieder. */

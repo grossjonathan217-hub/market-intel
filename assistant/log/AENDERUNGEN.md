@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.21** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
+- App-Version: **v2.22** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.22 Uhrzeit-Rad rastet zuverlässig ein
+- Rad für Uhrzeiten (Nicht stören, Bus & Bahn) springt nach dem Loslassen immer auf die nächste Zahl – auch auf dem iPhone
+- Gespeichert wird genau die Zahl in der Mitte; Antippen einer Zahl dreht das Rad dorthin
+- Schritt-Nummern auf „Nicht stören“ im dunklen Design besser lesbar
 
 ### 21.12.2026 – v2.21 Einrichtung nach Pyramiden-Prinzip
 - Oben „Als Nächstes“: Fortschritt + die 3 wichtigsten offenen Schritte (Tippen klappt den passenden Block auf)
