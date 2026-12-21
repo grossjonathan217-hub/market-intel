@@ -1,7 +1,6 @@
 {
  "titel": "Testvideo 2 – Tabs im Kopf",
- "engine": "gemini",
- "stimme": "Puck",
+ "engine": "voxcpm",
  "bpm": 118,
  "musik_lautstaerke": 0.3,
  "sfx_lautstaerke": 0.55,
@@ -18,7 +17,7 @@
   },
   {
    "id": "c",
-   "text": "Genau dafür gibt's YPA.",
+   "text": "Genau dafür gibt's den Assistenten von YPA.",
    "pause": 0.4
   },
   {
@@ -28,7 +27,7 @@
   },
   {
    "id": "e",
-   "text": "und YPA trägt's ein und erinnert dich rechtzeitig.",
+   "text": "und der Assistent trägt's ein und erinnert dich rechtzeitig.",
    "pause": 0.5
   },
   {
@@ -43,8 +42,9 @@
   },
   {
    "id": "h",
-   "text": "YPA. Jetzt kostenlos testen."
+   "text": "YPA. Dein Assistent. Jetzt kostenlos testen."
   }
  ],
- "energie": true
+ "energie": true,
+ "pause": 0.3
 }

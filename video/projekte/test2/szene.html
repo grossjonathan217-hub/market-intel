@@ -21,14 +21,14 @@
   #antwort { left: 18px; top: 245px; width: 410px; background: rgba(22, 30, 64, .95); border: 2px solid #e3c27a55; border-bottom-left-radius: 8px; }
   #tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 77px; overflow: hidden; }
   #tabs img { top: -1075px; }
-  .pop { position: absolute; width: 600px; left: -20px; border-radius: 40px; padding: 30px 34px; font-size: 36px; line-height: 1.3; font-weight: 600;
+  .pop { position: absolute; width: 580px; left: 40px; border-radius: 40px; padding: 30px 34px; font-size: 36px; line-height: 1.3; font-weight: 600;
     background: rgba(28, 36, 72, .93); border: 2px solid #ffffff2a; box-shadow: 0 40px 100px #000b, 0 0 60px #3d7dff44; backface-visibility: hidden; }
   .pop small { display: block; font-size: 26px; font-weight: 500; color: #b9c6ea; margin-bottom: 6px; }
   .uhr { position: absolute; left: 0; right: 0; text-align: center; font-size: 210px; font-weight: 900; letter-spacing: -6px; top: 150px; text-shadow: 0 10px 60px #0006; }
   #icon3d { position: absolute; left: 380px; top: 420px; width: 320px; height: 320px; transform-style: preserve-3d; }
   #icon3d div { position: absolute; inset: 0; border-radius: 74px; }
   #ypa { top: 820px; font-size: 230px; }
-  #knopf { left: 150px; width: 780px; top: 1180px; padding: 36px 0; border-radius: 80px; text-align: center; font-size: 54px; font-weight: 800;
+  #knopf { left: 150px; width: 780px; top: 1250px; padding: 36px 0; border-radius: 80px; text-align: center; font-size: 54px; font-weight: 800;
     background: linear-gradient(90deg, #0a6cff, #3f9bff); box-shadow: 0 20px 70px #0a84ff88; }
   #blitz { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .ut { font-size: 70px; }
@@ -41,13 +41,13 @@
     <div id="s1">
       <div class="gross" style="top:330px; font-size:120px" id="a1"></div>
       <div class="gross" style="top:470px; font-size:330px" id="a2"></div>
-      <div class="gross" style="top:830px; font-size:110px" id="a3"></div>
+      <div class="gross" style="top:830px; font-size:84px; white-space:nowrap" id="a3"></div>
       <div class="gross" style="top:960px; font-size:130px" id="a4"></div>
     </div>
     <!-- 2: Wort-Stakkato -->
     <div id="s2"><div id="emoji"></div><div class="gross" id="wort"></div></div>
     <!-- 3: Logo-Moment -->
-    <div id="s3"><div class="gross" style="top:240px; font-size:100px" id="c1">Genau dafür gibt's</div>
+    <div id="s3"><div class="gross" style="top:240px; font-size:84px; line-height:1.1" id="c1">Genau dafür gibt's<br>den Assistenten von</div>
       <div class="gross" style="top:1250px; font-size:300px" id="c2"><span class="blau" style="opacity:1;margin:0">YPA</span></div></div>
     <!-- Handy-Szenen -->
     <div class="uhr" id="uhr"></div>
@@ -71,7 +71,7 @@
       <div class="gross" style="top:820px; font-size:190px" id="g2"><span class="blau" style="opacity:1;margin:0">Endlich frei.</span></div></div>
     <!-- 7: Schluss -->
     <div id="s7"><div id="icon3d"></div><div class="gross" id="ypa"><span class="blau" style="opacity:1;margin:0">YPA</span></div>
-      <div class="abs" id="knopf">Jetzt kostenlos testen</div></div>
+      <div class="gross" id="dein" style="top:1060px; font-size:80px; letter-spacing:-1px">Dein Assistent.</div><div class="abs" id="knopf">Jetzt kostenlos testen</div></div>
   </div>
   <div class="ut" id="ut" style="top:200px"></div>
   <div id="blitz"></div>
@@ -182,7 +182,7 @@ window.frame = t => {
   zeig('s7', t >= z.h - .05);
   if (t >= z.h - .05) { const k = ease.out(prog(t, z.h - .05, z.h + .9));
     $('icon3d').style.transform = `perspective(1600px) rotateY(${(1 - k) * 540 + Math.sin(t * 1.5) * 12}deg) rotateX(${Math.cos(t * 1.2) * 8}deg) scale(${lerp(.2, 1, k)})`;
-    rein($('ypa'), t, z.h + .25, .45, {y: 80}); const kk = rein($('knopf'), t, W('h', 'Jetzt') - .1, .45, {y: 80, s: .8, e: ease.back});
+    rein($('ypa'), t, z.h + .25, .45, {y: 80}); rein($('dein'), t, W('h', 'Dein') - .05, .4, {y: 60}); const kk = rein($('knopf'), t, W('h', 'Jetzt') - .1, .45, {y: 80, s: .8, e: ease.back});
     if (kk >= 1) $('knopf').style.transform = `scale(${1 + .035 * Math.sin((t - z.h) * 6)})`; }
   // Untertitel nur in den Handy-Szenen
   S.untertitel($('ut'), t, {nur: ['d', 'e'], max: 3});

@@ -39,6 +39,8 @@ def main(projekt):
     skript = json.load(open(os.path.join(projekt, "skript.json")))
     if skript.get("engine") == "gemini":
         return gemini(projekt, skript)
+    if skript.get("engine", "voxcpm") == "voxcpm":
+        return voxcpm(projekt, skript)
     cache = os.path.join(projekt, "build", "zeilen"); os.makedirs(cache, exist_ok=True)
     m = prompt = None
     stuecke, zeiten, t = [], [], float(skript.get("vorlauf", 0.3))
@@ -82,6 +84,62 @@ def woerter(zeiten):
                 a = pos / ges * dauer; pos += len(o); ts.append((a, pos / ges * dauer))
         z["woerter"] = [{"w": o, "s": round(z["start"] + a, 3), "e": round(z["start"] + e, 3)} for o, (a, e) in zip(orig, ts)]
         z["erkannt"] = " ".join(x.word.strip() for x in erkannt)
+
+
+# Feste Stimme für alle Videos (vom Nutzer gewählt): VoxCPM2 „vx_22_lebhaft“ als Vorlage, YPA wie Probe 6
+VX_STIL = "(begeistert, lebendig, etwas schneller, wie ein Creator; englische Wörter englisch aussprechen)"
+VX_AUSSPRACHE = {"YPA": "Why P. A."}  # Probe 6, vom Nutzer bestätigt
+
+
+def _norm_s(t):
+    t = re.sub(r"\bY\s*P\s*[AI]\b|\bYPA\b|\bYPI\b", "ypa", t, flags=re.I)
+    return re.sub(r"[^a-zäöüß ]", "", t.lower()).split()
+
+
+def voxcpm(projekt, skript):
+    import torch
+    if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
+    cache = os.path.join(projekt, "build", "zeilen"); os.makedirs(cache, exist_ok=True)
+    ref = os.path.join(STIMME, "final_referenz.wav"); ref_text = open(os.path.join(STIMME, "final_referenz.txt")).read().strip()
+    m = None; stuecke, zeiten = [], []; t = float(skript.get("vorlauf", 0.2)); sr = 48000
+    for z in skript["zeilen"]:
+        say = z["text"]
+        for k, v in {**VX_AUSSPRACHE, **skript.get("aussprache", {})}.items(): say = re.sub(rf"\b{re.escape(k)}\b", v, say)
+        stil = z.get("stil", skript.get("stil", VX_STIL))
+        h = hashlib.sha1(f"vx|{stil}|{say}|{z.get('seed', 1)}".encode()).hexdigest()[:10]
+        f = os.path.join(cache, f"{z['id']}_{h}.wav")
+        if not os.path.exists(f):
+            if m is None:
+                from voxcpm import VoxCPM
+                from faster_whisper import WhisperModel
+                torch.set_num_threads(os.cpu_count() or 4); m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+                wm = WhisperModel("small", device="cpu", compute_type="int8")
+            best = None
+            for versuch in range(4):  # Qualitätsprüfung: richtiger Text, keine vorgelesene Regieanweisung, passende Länge
+                torch.manual_seed(z.get("seed", 1) + versuch * 101)
+                wav = trim(np.asarray(m.generate(text=stil + say, reference_wav_path=ref, cfg_value=2.0, inference_timesteps=10), dtype=np.float32))
+                srr = m.tts_model.sample_rate; sf.write(f + ".tmp.wav", wav, srr)
+                erk = " ".join(x.text for x in wm.transcribe(f + ".tmp.wav", language="de")[0])
+                import difflib
+                q = difflib.SequenceMatcher(a=_norm_s(z["text"]), b=_norm_s(erk)).ratio()
+                n_w = len(z["text"].split()); lang = len(wav) / srr > 1.2 + 0.6 * n_w
+                fremd = any(w in erk.lower() for w in ("begeistert", "lebendig", "creator", "aussprechen"))
+                punkte = q - (0.5 if fremd else 0) - (0.3 if lang else 0)
+                print(f"  {z['id']} Versuch {versuch + 1}: {q:.2f} {'FREMD ' if fremd else ''}{'LANG ' if lang else ''}| {erk.strip()[:80]}", flush=True)
+                if best is None or punkte > best[0]: best = (punkte, wav, srr)
+                if q > .8 and not fremd and not lang: break
+            sf.write(f, best[1], best[2]); os.remove(f + ".tmp.wav"); print("neu:", z["id"], flush=True)
+        a, sr = sf.read(f, dtype="float32")
+        if not stuecke: stuecke.append(np.zeros(int(t * sr)))
+        zeiten.append({"id": z["id"], "text": z["text"], "start": round(t, 3), "ende": round(t + len(a) / sr, 3), "datei": f})
+        pause = float(z.get("pause", skript.get("pause", 0.3)))
+        stuecke += [a, np.zeros(int(pause * sr))]; t += len(a) / sr + pause
+    nach = float(skript.get("nachlauf", 1.5)); stuecke.append(np.zeros(int(nach * sr)))
+    sf.write(os.path.join(projekt, "build", "stimme.wav"), np.concatenate(stuecke), sr)
+    woerter(zeiten)
+    for z in zeiten: z.pop("datei")
+    json.dump({"dauer": round(t + nach, 3), "zeilen": zeiten}, open(os.path.join(projekt, "build", "zeiten.json"), "w"), ensure_ascii=False, indent=1)
+    print("fertig:", round(t, 1), "s")
 
 
 GEMINI_STIL = ("Du bist ein junger deutscher Creator (Mitte zwanzig) und sprichst einen Werbeclip für Instagram und TikTok. "

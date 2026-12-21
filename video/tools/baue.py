@@ -7,7 +7,9 @@ import json, os, subprocess, sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 SCR = "/tmp/claude-0/s/732645679756/scratchpad/voice"
-QPY = os.environ.get("YPA_QVENV", f"{SCR}/qvenv") + "/bin/python"
+QVPY = os.environ.get("YPA_VXVENV", f"{SCR}/vxvenv") + "/bin/python"
+PY = os.environ.get("YPA_QVENV", f"{SCR}/qvenv") + "/bin/python"
+VPY = os.environ.get("YPA_VXVENV", f"{SCR}/vxvenv") + "/bin/python"
 PY = os.environ.get("YPA_VENV", f"{SCR}/venv") + "/bin/python"
 ENV = dict(os.environ, HF_HUB_DISABLE_XET="1", SSL_CERT_FILE="/root/.ccr/ca-bundle.crt")
 
@@ -19,7 +21,8 @@ def lauf(*cmd):
 def main():
     p = os.path.abspath(sys.argv[1]); name = os.path.basename(p); b = os.path.join(p, "build")
     if "--ohne-stimme" not in sys.argv:
-        lauf(QPY, f"{HIER}/sprecher.py", p)
+        eng = json.load(open(f"{p}/skript.json")).get("engine", "voxcpm")
+        lauf(VPY if eng == "voxcpm" else QPY, f"{HIER}/sprecher.py", p)
     z = json.load(open(f"{b}/zeiten.json"))
     ts = [round(x["start"] + 0.6, 2) for x in z["zeilen"]] + [round(z["dauer"] - 0.3, 2)]
     lauf("node", f"{HIER}/render.mjs", p, "--blatt", ",".join(map(str, ts)))
