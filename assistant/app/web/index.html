@@ -2156,13 +2156,13 @@ function quizRender(keep){
 }
 /* Tarif-Empfehlung nach der Registrierung (auch während das Konto noch freigeschaltet wird) */
 const REC = {
-  familie: {e: "👨‍👩‍👧‍👦", n: "Familien-Abo", l: ["👪 Familie · 4 Personen · <b>40 € / Monat</b>", "🏡 Familie Plus · 6 Personen · <b>50 € / Monat</b>", "✨ Alles aus Premium – pro Person nur 10 €"]},
-  premium: {e: "💎", n: "Premium", l: ["✨ YPA meldet sich von selbst", "📸 Foto → Aufgaben", "📁 Dokumente merken & wiederfinden", "💶 <b>20 € / Monat</b>"]},
-  pro: {e: "⭐", n: "Pro", l: ["🚀 Mehr Funktionen für dein Modul", "💶 <b>10 € / Monat</b>"]},
+  familie: {e: "👨‍👩‍👧‍👦", n: "Familien-Abo", l: ["👪 Familie · 4 Personen", "🏡 Familie Plus · 6 Personen", "✨ Alles aus Premium – pro Person nur 10 €"]},
+  premium: {e: "💎", n: "Premium", l: ["✨ YPA meldet sich von selbst", "📸 Foto → Aufgaben", "📁 Dokumente merken & wiederfinden"]},
+  pro: {e: "⭐", n: "Pro", l: ["🚀 Mehr Funktionen für dein Modul"]},
   free: {e: "🆓", n: "Kostenlos starten", l: ["✅ Erst mal alles kostenlos ausprobieren", "⬆️ Upgraden kannst du jederzeit unter Profil"]},
 };
-const REC_ALT = {familie: ["💎", "Premium", "Alles für dich allein", "20 €", "premium"], premium: ["💎", "Premium", "Alles für dich allein", "20 €", "premium"],
-  pro: ["⭐", "Pro", "Mehr Funktionen für dein Modul", "10 €", "pro"], fam: ["👪", "Familien-Abo", "Ab 4 Personen · pro Person 10 €", "40 €", "familie"]};
+const REC_ALT = {familie: ["💎", "Premium", "Alles für dich allein", "", "premium"], premium: ["💎", "Premium", "Alles für dich allein", "", "premium"],
+  pro: ["⭐", "Pro", "Mehr Funktionen für dein Modul", "", "pro"], fam: ["👪", "Familien-Abo", "Ab 4 Personen", "", "familie"]};
 window.showRec = (rec, pending) => {
   const p = (rec && REC[rec.plan]) ? rec.plan : "free", R = REC[p];
   const alts = {familie: ["premium", "pro"], premium: ["pro", "fam"], pro: ["premium", "fam"], free: ["pro", "premium"]}[p].map(k => REC_ALT[k]);
@@ -5066,7 +5066,7 @@ function setupPyramid(s, F){
       `<div class="group">${row(need("routinen", "beobachten"), "routinesSheet()", "teal", "⏳", "Routinen & Beobachtungen", `${nR} ${nR === 1 ? "Routine" : "Routinen"} · ${nW} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "Feste Aufgaben und Preis-Wächter", "routinen")}${row(need("ziele"), "todayPage('ziele')", "purple", "🎯", "Ziele", "Ziel rückwärts planen", "Großes Ziel in kleine Schritte teilen", "ziele")}${EX.includes("schulweg") || (P && myUsage === "schueler") ? row(need("schulweg"), "abPage()", "green", "🚌", "Schulweg-Wächter", "Meldet Verspätungen vor der Schule", "", "schulweg") : ""}${row(need("abos"), "watchSheet()", "red", "📌", "Abos & Fristen", "Verträge, Probe-Abos und Kündigungsfristen", "", "abos")}</div>`, true);
   const head = P ? ["💎", "Premium", "Alles freigeschaltet", `<span class="pill ok">aktiv</span>`]
     : proOn ? ["✨", "Pro & Premium", `${esc((myPro || {}).name || "Pro")} aktiv · Premium schaltet den Rest frei`, `<span class="pill ok">Pro aktiv</span>`]
-    : ["✨", "Pro & Premium", "Mehr Funktionen freischalten", `<span class="pill tf-pro">ab ${esc(PRICES.pro)} €</span>`];
+    : ["✨", "Pro & Premium", "Mehr Funktionen freischalten", ""];
   h += pyrGroup("p", "yellow", head[0], head[1], head[2], head[3], prem);
   h += pyrGroup("h", "green", "🏠", "Apple Home & Wünsche", "Geräte steuern, neue Verknüpfung wünschen", "", `<div id="mylinks"></div>`);
   return h;
@@ -5646,7 +5646,7 @@ window.cancelSub = () => { const S = mySub || {}, P = myPremium || {};
 };
 let PREMIUM_PRICE = "20 € / Monat", PRO_PRICE = "10 € / Monat", PRICES = {premium: "20", pro: "10", year: "180", student: false, off: 30};
 function setPrices(P){ if (!P) return; PRICES = P; PREMIUM_PRICE = `${P.premium} € / Monat`; PRO_PRICE = `${P.pro} € / Monat`; }
-/* Pro-Erweiterungen der kostenlosen Module (10 €/Monat): Basis + drei passende Extras */
+/* Pro-Erweiterungen der kostenlosen Module: Basis + passende Extras je Modul */
 const PRO_BASE = ["<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Bessere KI</b> – nie gedrosselt, stärkeres Modell für schwierige Aufgaben","<b>Vorrang im Support</b> vor kostenlosen Konten"];
 const PRO_TEXT = {
   schueler: {routinen:"<b>Lern-Routinen</b> – z. B. jeden Tag um 17 Uhr Vokabeln abfragen", hintergrund:"<b>Referate & Recherchen</b> gründlich im Hintergrund erledigen", morgenbrief:"<b>Morgenbrief</b> mit Stundenplan, To-dos und Wetter"},
@@ -5857,10 +5857,10 @@ const dShort = (iso) => iso ? dateDE(iso, {weekday:"short", day:"numeric", month
 function proTeaser(P){
   if (!P || !(P.items || []).length) return "";
   const it = P.items.slice(0, 3).join(", ") + (P.items.length > 3 ? ` und ${P.items.length - 3} mehr` : "");
-  return `<button class="pmore pteaser cell ic" onclick="proSheet()"><span class="badge b-indigo">✨</span><div class="grow"><b>Mehr mit ${esc(P.name)}</b><div class="small muted">${esc(it)}</div></div><span class="pill tf-pro">ab ${esc(P.price || PRICES.pro)} €</span><span class="chev">›</span></button>`;
+  return `<button class="pmore pteaser cell ic" onclick="proSheet()"><span class="badge b-indigo">✨</span><div class="grow"><b>Mehr mit ${esc(P.name)}</b><div class="small muted">${esc(it)}</div></div><span class="chev">›</span></button>`;
 }
 function premTeaser(){   // Pro → Premium: Erweiterung auf „Heute“
-  return `<button class="pmore pteaser cell ic" onclick="premiumSheet()"><span class="badge b-yellow">💎</span><div class="grow"><b>Mehr mit Premium</b><div class="small muted">Finanzen, Mitschrift, Sprachmodus, Mein Assistent und mehr</div></div><span class="pill tf-prem">${esc(PRICES.premium)} €</span><span class="chev">›</span></button>`;
+  return `<button class="pmore pteaser cell ic" onclick="premiumSheet()"><span class="badge b-yellow">💎</span><div class="grow"><b>Mehr mit Premium</b><div class="small muted">Finanzen, Mitschrift, Sprachmodus, Mein Assistent und mehr</div></div><span class="chev">›</span></button>`;
 }
 function premMore(PR, d = {}){
   if (!PR || !PR.mehr) return "";
@@ -6051,7 +6051,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Monatsbericht</b> – jeden Monat dein Rückblick: gesparte Zeit, Erledigtes, Lernen und was als Nächstes kommt","<b>Zeit gespart</b> – sieh jeden Monat, wie viel Zeit YPA dir abgenommen hat","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Goldenes App-Symbol</b> – der Komet in Gold auf deinem Home-Bildschirm","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
+const PREMIUM_ITEMS = ["<b>Alle Funktionen</b> aus Schüler, Berufstätig und Privat – nichts ausgeblendet","<b>Alle Pro-Extras</b> – Routinen, Hintergrund-Aufträge, Webseiten beobachten, Morgenbrief","<b>YPA meldet sich von selbst</b> – Abendcheck vor wichtigen Tagen und Wochenrückblick","<b>Foto → Aufgaben</b> – Tafel, Zettel oder Brief fotografieren, YPA trägt alles ein","<b>Abo- & Fristen-Wächter</b> – Probe-Abos, Verträge und Rechnungen: YPA warnt rechtzeitig vor Kündigungsfristen","<b>Brief → Fristen</b> – Rechnung oder Brief fotografieren, YPA trägt Frist und Betrag ein","<b>Dein Tag, automatisch geplant</b> – To-dos landen in den Lücken zwischen Schule und Terminen, dazu alles für morgen","<b>Rückwärts planen</b> – Prüfung, Bewerbung oder Umzug: YPA zerlegt das Ziel in Schritte bis zum Termin","<b>Monatsbericht</b> – jeden Monat dein Rückblick: gesparte Zeit, Erledigtes, Lernen und was als Nächstes kommt","<b>Dokumenten-Gedächtnis</b> – alle Fotos und PDFs wiederfinden und dazu fragen","<b>Goldenes App-Symbol</b> – der Komet in Gold auf deinem Home-Bildschirm","<b>Dein eigener Assistent</b> – Name, Charakter und Stimme, Antworten vorlesen","<b>Geteilte Listen</b> – Einkauf, To-dos oder eigene Listen mit Familie und Freunden teilen; mitmachen kann jeder","<b>Rezepte → Einkaufsliste</b> – Lieblingsgericht antippen, Zutaten landen auf der Liste, Zubereitung Schritt für Schritt","<b>Mit YPA sprechen</b> – wie ein Telefonat: du redest, YPA antwortet mit Stimme","<b>Lernfortschritt</b> – Serie, Lerntage und was schon sicher sitzt","<b>Apple Home</b> – Licht und Geräte per Chat und nach Zeitplan","<b>Kein Tageslimit</b> – schreib so viel du willst","<b>Volle Leistung, nie gedrosselt</b> – längeres Gedächtnis und gründlichere Antworten, auch wenn kostenlose Konten sparen müssen","Neue Funktionen bekommst du <b>zuerst</b>","<b>Direkter Draht zum Entwickler</b> – Wünsche, Vorschläge und individuelle Einrichtungen, auch für Dinge, die die App noch nicht selbst verknüpfen kann","<b>Vorrang im Support</b> – deine Anfragen kommen vor allen anderen dran, Antwort meist innerhalb von 30 Minuten"];
 const hiddenNow = () => (myPremium && myPremium.active) ? [] : ((USAGES[myUsage]||{hide:[]}).hide || []);
 const USAGES = {
   schueler: {name:"Schüler", g:"🏫", hide:[], about:"Für Schule, Lernen und Hausaufgaben.",
@@ -6065,12 +6065,11 @@ const USAGES = {
 const premiumCard = (sel, onclick) => `<button type="button" class="usage-opt premium-opt${sel?" on":""}" ${onclick?`onclick="${onclick}"`:""}>
   <span class="ribbon">Empfohlen</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-indigo spark">💎</span><div class="grow" style="text-align:left"><b class="prem-name">Premium</b><div class="small muted">Alles drin – ohne Tageslimit.</div></div>${onclick?`<span class="radio${sel?" on":""}"></span>`:""}</div>
-  <div class="prem-price">${PREMIUM_PRICE}${myPremium&&myPremium.trial_used?"":`<span class="prem-trial">${TRIAL_TXT}</span>`}<div class="prem-year">oder ${PRICES.year} € im Jahr${PRICES.student ? ` · 🎓 Schülerpreis −${PRICES.off} %` : ""}</div></div>
+  ${myPremium&&myPremium.trial_used?"":`<div class="prem-price"><span class="prem-trial" style="margin-left:0">${TRIAL_TXT}</span></div>`}
   <ul class="prem-list">${PREMIUM_ITEMS.map(x=>`<li>${x}</li>`).join("")}</ul></button>`;
 const proCard = (k, sel, onclick) => { const u = USAGES[k];
   return `<button type="button" class="usage-opt pro-opt pro-pick${sel?" on":""}" onclick="${onclick}"><span class="ribbon pro-rib">Pro</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-teal${sel?" spark":""}">🚀</span><div class="grow" style="text-align:left"><b class="pro-name">${u.name}-Pro</b><div class="small muted">${u.name} – nur stärker.</div></div><span class="radio${sel?" on":""}"></span></div>
-  <div class="pro-price">${PRO_PRICE}</div>
   <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${[...PRO_BASE, ...(PRO_ADD[k] || []), ...proKeys(k).map(x => (PRO_TEXT[k] || {})[x]).filter(Boolean)].map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
 function showUsage(expired){
   let sel = null;
@@ -6090,8 +6089,8 @@ function showUsage(expired){
     <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Schüler, Berufstätig oder Privatperson wird <b>fest mit deinem Konto verknüpft</b> – zwischen diesen dreien kannst du später nicht wechseln. <b>Pro und Premium kannst du jederzeit dazubuchen</b>, ohne neues Konto und <b>ohne dass Daten verloren gehen</b>. Wechselst du von Pro zu Premium, endet Pro automatisch (der Rest wird angerechnet). Endet Premium, nutzt du dein Modul kostenlos weiter oder buchst wieder Pro.</div>
     ${expired && sel==="premium" ? `<div id="usage-pay" style="margin-top:12px"></div>` : `<button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?(isPro ? `${USAGES[base].name}-Pro wählen · ${PRO_PRICE}` : `${expired?"Weiter":"Als"} ${expired?"als ":""}${USAGES[base].name} ${expired?"(kostenlos)":"starten"}`):"Bitte auswählen"}</button>`}
     ${expired ? `<div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="lock-out">Abmelden</button><button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>` : ""}
-    ${isPro?`<p class="foot" style="text-align:center">Als Nächstes hinterlegst du ein Zahlungsmittel und bestätigst ${USAGES[base].name}-Pro (${PRO_PRICE}, monatlich kündbar). Brichst du ab, nutzt du ${USAGES[base].name} einfach kostenlos.</p>`:""}
-    ${sel==="premium"&&!expired?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen kostet Premium ${PREMIUM_PRICE}. <b>Ohne deine Bestellung wird nichts abgebucht.</b></p>`:""}
+    ${isPro?`<p class="foot" style="text-align:center">Als Nächstes hinterlegst du ein Zahlungsmittel und bestätigst ${USAGES[base].name}-Pro (monatlich kündbar). Brichst du ab, nutzt du ${USAGES[base].name} einfach kostenlos.</p>`:""}
+    ${sel==="premium"&&!expired?`<p class="foot" style="text-align:center">7 Tage alles kostenlos. Danach endet der Test automatisch – zum Weiternutzen bestellst du Premium. <b>Ohne deine Bestellung wird nichts abgebucht.</b></p>`:""}
     ${LEGAL_LINKS}
     <p class="foot" id="usage-msg" style="text-align:center"></p></div>`;
     if (expired){
@@ -6568,7 +6567,7 @@ window.proSheet = async () => {
   const S = mySub, dl = (d) => esc(dateDE(d,{day:"numeric",month:"long",year:"numeric"}));
   const card = `<div class="usage-opt pro-opt on" style="cursor:default"><span class="ribbon pro-rib">Pro</span>
     <div class="row" style="gap:12px;align-items:center"><span class="badge b-teal spark">🚀</span><div class="grow" style="text-align:left"><b class="pro-name">${esc(R.name)}</b><div class="small muted">Dein Modul – nur stärker.</div></div></div>
-    <div class="prem-price">${PRO_PRICE}<span class="prem-trial">keine Einrichtungsgebühr</span></div>
+    
     <ul class="prem-list">${proItems(R).map(x => `<li>${x}</li>`).join("")}</ul></div>`;
   let info;
   if (R.active && R.free) info = freeInfo(R.name);
@@ -7041,7 +7040,7 @@ function aboCard(me){
   const P = me.premium || {}, R = me.pro || {}, mod = (USAGES[myUsage] || {}).name || "";
   const fam = {familie: "Familie", familie_plus: "Familie Plus"}[P.family];
   const tier = P.active ? (P.trial ? "Premium-Test" : fam ? `Premium · ${fam}` : "Premium") : R.active ? (R.name || "Pro") : "Kostenlos";
-  const sub = P.active && P.trial && P.until ? `Test bis ${esc(dateDE(P.until, {day: "numeric", month: "long"}))}` : P.active || R.active ? `Modul: ${esc(mod)}${!P.active || P.trial ? "" : ` · ${esc(extendHint())} möglich`}` : `${esc(mod)} · Pro ab ${PRO_PRICE.split(" /")[0]}, Premium 7 Tage gratis`;
+  const sub = P.active && P.trial && P.until ? `Test bis ${esc(dateDE(P.until, {day: "numeric", month: "long"}))}` : P.active || R.active ? `Modul: ${esc(mod)}${!P.active || P.trial ? "" : ` · ${esc(extendHint())} möglich`}` : `${esc(mod)} · Premium 7 Tage gratis`;
   const cls = P.active ? "prem" : R.active ? "pro" : "free";
   return `<div class="p2-abo ${cls}"><div class="grow"><div class="p2-tier">${P.active ? "⭐ " : R.active ? "🚀 " : ""}${esc(tier)}${mod && (P.active || R.active) ? ` · ${esc(mod)}` : ""}</div><div class="small">${sub}</div></div>
     <button type="button" class="p2-sm" data-sb="Modul erweitern Pro Premium Familien-Abo Upgrade" onclick="extendPage()">${P.active || R.active ? "Erweitern" : "Upgrade"}</button></div>`;
@@ -7083,7 +7082,7 @@ async function renderMoreInner(){
   if (acc){ window._accBody = await accountHtml(acc); h += meCard(acc); const kp = $("#konto-pg"); if (kp){ kp.innerHTML = window._accBody; secRefresh(); } }
   if (isGuest){ myPremium = me.premium || myPremium; mySub = me.sub || null; }
   if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {}; applyTier();
-    if (!R.active && R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, ${(R.extras || []).length} Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
+    if (!R.active && R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, ${(R.extras || []).length} Extras</div></div><span class="chev">›</span></button></div>`; }
   if (isGuest){ const R = me.pro || {}, P = me.premium || {}, S = me.sub || {};  // Aktuelles Abonnement (nur Pro/Premium)
     const onPrem = P.active && !P.trial && !P.family_member, onPro = !onPrem && !P.family_member && R.active;
     const famN = {familie: "Familie", familie_plus: "Familie Plus"}[P.family], famP = {familie: "40 € / Monat", familie_plus: "50 € / Monat"}[P.family];
@@ -7164,7 +7163,7 @@ window.extendPage = async () => {
   if (F){ const fam = F.role === "head" || F.role === "member";
     b += `<div class="sec">Familien-Abo</div>${act(fam)}<button type="button" class="usage-opt premium-opt fam-opt${fam ? " on" : ""}" onclick="familySheet()">
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-orange spark">👨‍👩‍👧</span><div class="grow" style="text-align:left"><b class="prem-name">${F.role === "head" ? esc(F.plan_name) : "Familien-Abo"}</b><div class="small muted">${F.role === "head" ? `${F.members.length + 1} von ${F.slots} Konten · ${F.free > 0 ? F.free + " frei" : "alle Plätze vergeben"}` : F.role === "member" ? `Du bist in der Familie von ${esc(F.head_name)}` : "Premium für die ganze Familie"}</div></div><span class="radio${fam ? " on" : ""}"></span></div>
-      <div class="prem-price">40 € / Monat <span class="prem-trial">4 Konten · 50 € für 6</span></div>
+      <div class="prem-price"><span class="prem-trial" style="margin-left:0">4 oder 6 Konten</span></div>
       <ul class="prem-list">${FAM_ITEMS.map(x => `<li>${x}</li>`).join("")}</ul></button>`; }
   b += tfLink();
   const pg = listPage("Modul erweitern"); pg.querySelector("[data-body]").innerHTML = b; };
@@ -7214,8 +7213,8 @@ window.tarifPage = async (tier, mod) => {
   let h = `<div class="seg tf-seg">${["free","pro","premium"].map(k => `<button type="button" class="${k === tier ? "on" : ""}" onclick="tarifPage('${k}','${mod}')">${k === "free" ? "Kostenlos" : k === "pro" ? "Pro" : "Premium"}</button>`).join("")}</div>
     <div class="tf-mods">${Object.entries(TF_MODS).map(([k, l]) => `<button type="button" class="tf-m ${k === mod ? "on" : ""}" onclick="tarifPage('${tier}','${k}')">${l}</button>`).join("")}</div>
     <div class="tf-head tf-h-${tier}"><div class="row between" style="align-items:baseline"><div class="tf-name">${esc(nm[tier])}</div>${tier === cur && mod === myUsage ? `<span class="tf-cur">Dein Tarif</span>` : ""}</div>
-      <div class="tf-price">${tier === "free" ? "0 €" : esc(pr[tier]) + " €"}<small>${tier === "free" ? " für immer" : " / Monat"}</small></div>
-      <div class="small">${tier === "free" ? "Dein Alltag – kostenlos" : tier === "pro" ? "Kein Limit, bessere KI und was zu deinem Modul passt" : `Alles. Das Beste vom Besten.${pr.year ? ` Oder ${esc(pr.year)} € im Jahr.` : ""}`}${mod === "schueler" && tier !== "free" ? " · 🎓 Schülerpreis −30 %" : ""}</div></div>`;
+      ${tier === "free" ? `<div class="tf-price">0 €<small> für immer</small></div>` : ""}
+      <div class="small">${tier === "free" ? "Dein Alltag – kostenlos" : tier === "pro" ? "Kein Limit, bessere KI und was zu deinem Modul passt" : "Alles. Das Beste vom Besten. Auch als Jahresabo."}${mod === "schueler" && tier !== "free" ? " · 🎓 Schülerpreis −30 %" : ""}</div></div>`;
   for (const [g, rows] of TF_ROWS){
     h += `<div class="sec">${g}</div><div class="group">` + rows.map(([e, t, sub, rule]) => {
       const yes = has(rule, tier), txt = typeof rule === "object" ? rule[tier] : sub;
@@ -7226,7 +7225,7 @@ window.tarifPage = async (tier, mod) => {
   if (tier !== "free" && isGuest){
     if (rank[cur] >= rank[tier] && (tier === "premium" || mod === myUsage)) h += `<div class="tip" style="margin-top:14px"><i data-g="ok"></i> Hast du schon.</div>`;
     else if (tier === "pro" && mod !== myUsage) h += `<p class="foot" style="margin-top:14px">${esc(nm.pro)} gibt es nur im Modul ${TF_MODS[mod]}. Dein Modul ist ${esc((TF_MODS[myUsage]) || "")}.</p>`;
-    else h += `<button class="btn full" style="margin-top:16px" onclick="${tier === "pro" ? "proSheet()" : "premiumSheet()"}">${esc(nm[tier])} holen · ${esc(pr[tier])} €/Monat</button>`;
+    else h += `<button class="btn full" style="margin-top:16px" onclick="${tier === "pro" ? "proSheet()" : "premiumSheet()"}">${esc(nm[tier])} holen</button>`;
   }
   let pg = document.querySelector(".sheet-bg.tf-page");
   if (!pg){ pg = listPage("Tarife vergleichen"); pg.classList.add("tf-page"); }
