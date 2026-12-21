@@ -14,7 +14,7 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
 
 Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, leeren, planung, admin
 Ausgabe: <name>.png (groß, für den Nutzer) und <name>_klein.png (halbe Größe, spart Token beim Ansehen).
-Weitere Schalter: --name NAME, --wer owner|guest, --lassen (Server läuft weiter), --nur-klein
+Weitere Schalter: --name NAME, --wer owner|guest (Standard: Admin als Besitzer, sonst Gast), --lassen (Server läuft weiter), --nur-klein
 """
 import json, os, socket, subprocess, sys, tempfile, time
 
@@ -80,8 +80,18 @@ def board(items, out):
         os.remove(png)
 
 
+OWNER_PAGES = {"admin"}  # nur der Besitzer darf sie sehen (Gast bekäme HTTP 403)
+
+
+def who_for(page: str, wer: str | None) -> str:
+    """Welches Test-Konto die Seite öffnet: --wer gilt, sonst Admin-Seiten als Besitzer, alles andere als Gast."""
+    if wer:
+        return wer
+    return "owner" if page.split(":")[0] in OWNER_PAGES else "guest"
+
+
 def main(argv):
-    opt = {"css": "", "klasse": "", "name": "", "wer": "guest"}; flags = set(); args = []
+    opt = {"css": "", "klasse": "", "name": "", "wer": ""}; flags = set(); args = []
     it = iter(argv)
     for a in it:
         if a.startswith("--") and a[2:] in opt:
@@ -94,7 +104,7 @@ def main(argv):
     if args and args[0] == "stil":
         stil = args[1]; args = args[2:] or ["heute"]
     elif args and args[0] == "pruef":
-        pruef = True; args = args[1:] or [k for k in PAGES if k != "admin" or opt["wer"] == "owner"]
+        pruef = True; args = args[1:] or [k for k in PAGES if k not in OWNER_PAGES or opt["wer"] != "guest"]
     if not args:
         sys.exit(__doc__)
     css = open(opt["css"]).read() if opt["css"] else ""
@@ -108,7 +118,7 @@ def main(argv):
             for vname, vcss, vcls in variants:
                 lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
                 out = None if (stil or pruef) else os.path.join(SHOTS, f"_t{len(shots)}.png")
-                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": opt["wer"], "out": out, "stil": stil, "pruef": pruef})
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef})
     pr = server()
     try:
         job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")

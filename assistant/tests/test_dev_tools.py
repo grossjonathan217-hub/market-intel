@@ -4,6 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
 
+import design  # noqa: E402
 import hoch  # noqa: E402
 import lies  # noqa: E402
 import start  # noqa: E402
@@ -47,3 +48,9 @@ def test_hoch_scan_finds_private_data():
     assert hoch.scan("+++ b/a.md\n+Version 1.91.2 und 999.1.1.1") == []
     deko = "\n+" + "@pytest.fixture" + "\n+    " + "@app.get('/x')"
     assert hoch.scan("+++ b/t.py" + deko) == []  # Dekoratoren sind keine E-Mails
+
+
+def test_design_admin_opens_as_owner():
+    assert design.who_for("admin", "") == "owner" and design.who_for("admin:400", "") == "owner"
+    assert design.who_for("heute", "") == "guest" and design.who_for("admin", "guest") == "guest"
+    assert design.who_for("heute", "owner") == "owner"

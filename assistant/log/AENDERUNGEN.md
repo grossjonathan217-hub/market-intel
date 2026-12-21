@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.18** (`app/web/sw.js`). Tests: 373 grün (`python -m pytest -q`).
+- App-Version: **v2.18** (`app/web/sw.js`). Tests: 374 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – design.py: Admin-Seite ohne 403
+- design.py öffnet die Admin-Seite automatisch als Besitzer, alle anderen Seiten als Gast (--wer ändert das)
+- pruef ohne Seiten prüft jetzt auch die Admin-Seite
 
 ### 19.12.2026 – v2.18 Weniger Last bei der Sprachfunktion, Auslastung im Admin
 - Admin → Auslastung: warum der Server als ausgelastet galt (KI-Limit, Prozessor, Warteschlange) mit Uhrzeit und Anzahl
