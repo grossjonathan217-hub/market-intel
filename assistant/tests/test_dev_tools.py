@@ -99,3 +99,15 @@ def test_tarife_matrix_and_app_gates():
     assert T.is_premium.__name__ == "is_premium"                        # danach wieder die echte Logik
     gates = t.app_gates()
     assert gates[-1].endswith("Funktionen mit Tarif-Weichen") and any(g.startswith("premiumSheet") or "→Premium" in g for g in gates)
+
+
+def test_zurueck_finds_page_openers():
+    import importlib.util, os
+    spec = importlib.util.spec_from_file_location("zurueck", os.path.join(os.path.dirname(__file__), "..", "dev", "zurueck.py"))
+    Z = importlib.util.module_from_spec(spec); spec.loader.exec_module(Z)
+    html = """window.aPage = async () => { const p = listPage("A"); }
+window.bArg = (x) => { listPage(x); }
+function cSheet(){ sheet("C", "", async () => {}); }
+window.dNone = () => { toast("x"); }"""
+    assert Z.openers(html) == ["aPage", "cSheet"]
+    assert Z.openers(html, "csh") == ["cSheet"]

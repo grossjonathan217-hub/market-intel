@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.32** (`assistant/app/web/sw.js`)
-- Tests: 419 grün
+- App-Version: **v2.33** (`assistant/app/web/sw.js`)
+- Tests: 420 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 21.12.2026 – v2.33 Listen löschen per Wischen + Werkzeug für Zurück-Pfeile
   - 21.12.2026 – v2.32 Upgrade-Wege und kürzere Tarif-Listen
   - 21.12.2026 – v2.31 Tarife je Modul: Kostenlos · Pro · Premium
   - 21.12.2026 – Tarife Punkt 2: Sperren im Server
   - 21.12.2026 – v2.30 Schülerpreise −30 % + Premium-Jahresabo
-  - 21.12.2026 – v2.29 Heute: Ziele in „Läuft für dich“, E-Mails als letzter Balken
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,7 +28,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.32"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.33"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
@@ -60,6 +60,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
 - `python dev/erreichbar.py <start> ziel…` Kommt man von einer Seite zu einer Funktion? (Weg oder „NICHT erreichbar“; `~text` = Code mit diesem Text) · `-v name` wer ruft das auf · `-z zeile` in welcher Funktion. Seiten: Einrichtung (Gast) = `renderGuestSetup,aboutBar,loadMyLinks`, Profil = `renderMore`, Heute = `renderToday`.
   - `python dev/tarife.py` Was darf welcher Tarif (kostenlos/Pro/Premium) in welchem Modul (Schüler/Beruf/Privat)? Tabelle aus der echten Server-Logik · `python dev/tarife.py app [wort]` = alle Stellen in der App, die nach Tarif sperren oder „Premium“ zeigen.
+  - `python dev/zurueck.py [guest|owner|free|pro] [muster | heute|einrichtung|profil|listen]` Prüft alle Zurück-Pfeile: öffnet jede Seite/jedes Blatt (bzw. alles, was man auf einem Tab antippen kann), tippt auf ‹ und meldet nur, was nicht zugeht oder verdeckt ist. Startet den Test-Server selbst.
 
 ## 5. So wird gearbeitet
 - **Design/Aussehen:** erst ein Entwurf, den der Nutzer sieht, dann einbauen.

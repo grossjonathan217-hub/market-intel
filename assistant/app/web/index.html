@@ -4536,7 +4536,7 @@ function listsHtml(d){
     const tot = L.open + L.done, pct = tot ? Math.round(L.done / tot * 100) : 0;
     const sub = WISH(L.kind) ? `${L.open} offen${L.summe ? " · zusammen " + eurS(L.summe) : ""}${L.for_name ? " · für " + esc(L.for_name) : ""}`
       : L.kind === "einkauf" ? `${L.open} offen` : `${L.open} offen${L.mine ? ` · ${L.mine} für dich` : ""}`;
-    return `<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":WISH(L.kind)?"pink":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}<span class="chev">›</span></button>`;
+    return swipe(`<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":WISH(L.kind)?"pink":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}<span class="chev">›</span></button>`, `listDelSw(${L.id}, ${L.owner ? 1 : 0}, ${L.shared ? 1 : 0}, this)`);
   };
   const wl = d.lists.filter(L => WISH(L.kind));
   h += d.lists.filter(L => !WISH(L.kind)).map(row).join("");
@@ -4813,6 +4813,9 @@ window.listRename = () => { const bg = openListPage, d = curList(); if (!d) retu
 window.listDelete = async () => { const bg = openListPage, d = curList(); if (!d) return;
   if (!confirm(d.owner ? (d.members.length > 1 ? "Liste für alle löschen?" : "Liste löschen?") : "Liste verlassen? Du siehst sie dann nicht mehr.")) return;
   try { await post("/app/api/lists", {id: d.id, delete: true}); bg.querySelector("[data-x]").click(); toast(d.owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); } };
+window.listDelSw = async (id, owner, shared, btn) => {   // Übersicht: wischen → löschen bzw. verlassen
+  if (!confirm(owner ? (shared ? "Liste für alle löschen?" : "Liste löschen?") : "Liste verlassen? Du siehst sie dann nicht mehr.")) { closeSw(btn); return; }
+  try { await post("/app/api/lists", {id, delete: true}); removeRow(btn); toast(owner ? "Gelöscht" : "Verlassen"); } catch(e){ toast(e.message); closeSw(btn); } };
 window.listNotify = async (mode) => { const d = curList(); try { await post("/app/api/lists", {id: d.id, notify: mode}); d.notify = mode; toast("Gespeichert ✓"); } catch(e){ toast(e.message); } };
 
 /* Gerichte & Rezepte (eigene Sammlung – ohne KI, kostenlos) */

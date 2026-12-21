@@ -2949,7 +2949,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 return {"ok": True, "list": r}
             lid = int(data.get("id") or 0)
             if ("rename" in data or data.get("invite")) and not premium_lists(svc):
-                raise HTTPException(403, "Umbenennen und andere einladen geht mit Premium.")
+                raise HTTPException(403, "Umbenennen und andere einladen geht mit Pro oder Premium.")
             if "rename" in data:
                 L.rename(root, lid, me, data["rename"])
             elif "notify" in data:

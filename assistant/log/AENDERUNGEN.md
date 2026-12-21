@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.32** (`app/web/sw.js`). Tests: 419 grün (`python -m pytest -q`).
+- App-Version: **v2.33** (`app/web/sw.js`). Tests: 420 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.33 Listen löschen per Wischen + Werkzeug für Zurück-Pfeile
+- Listen-Übersicht: nach links wischen → Löschen (Ersteller) bzw. Verlassen (Mitglied)
+- Fehlertext Umbenennen/Einladen: mit Pro oder Premium
+- Neues Werkzeug dev/zurueck.py prüft alle Zurück-Pfeile automatisch
 
 ### 21.12.2026 – v2.32 Upgrade-Wege und kürzere Tarif-Listen
 - Heute bei Pro: eigener Balken Mehr mit Premium; Finanzen/Mitschrift öffnen direkt Premium
