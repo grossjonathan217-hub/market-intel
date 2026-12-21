@@ -12,6 +12,9 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 21.12.2026 – design.py gliederung
+- Neuer Modus: Seite als kurze Text-Gliederung (Abschnitte, Klapp-Balken, Zeilen) statt Bild
+
 ### 21.12.2026 – Prüfung Premium-Einrichtung + Werkzeug erreichbar.py
 - dev/erreichbar.py: zeigt, ob man von einer Seite zu einer Funktion kommt (Weg, Aufrufer, Zeile → Funktion)
 - Lücken der Premium-Einrichtung in OFFEN.md eingetragen

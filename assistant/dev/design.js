@@ -11,13 +11,36 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     const p = await c.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${r.url().replace('http://127.0.0.1:8765', '')}`); }); p.on('dialog', d => d.accept());
     await p.goto('http://127.0.0.1:8765/app/'); await p.waitForFunction(() => typeof show === 'function', null, {timeout: 15000}).catch(() => {}); await p.waitForTimeout(800);
-    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef}) => {
+    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef, gliederung}) => {
       localStorage.setItem('ypa-onb-hide', '1');
       if (cls) document.body.classList.add(...cls.split(',').filter(Boolean));
       if (css) { const st = document.createElement('style'); st.id = 'dz'; st.textContent = css; document.body.appendChild(st); }
       const wait = (ms) => new Promise(r => setTimeout(r, ms));
       try { const AF = Object.getPrototypeOf(async function(){}).constructor; await new AF('wait', js)(wait); } catch (e) { return {err: 'FEHLER im Seiten-JS: ' + e.message}; }
       await wait(500);
+      if (gliederung) {  // Seite als kurze Gliederung (Abschnitte, Klapp-Balken, Zeilen) statt Bild
+        const sh = [...document.querySelectorAll('.sheet-bg')].pop();
+        const root = (sh && sh.querySelector('.sheet')) || document.querySelector('.view.active') || document.body;
+        const txt = (e) => (e.innerText || '').split('\n').map(x => x.trim()).filter(Boolean).join(' · ').slice(0, 80);
+        const seen = (e) => { const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden'; };
+        const lines = [];
+        const walk = (el, d) => {
+          for (const c of el.children) {
+            if (!seen(c) && c.tagName !== 'DETAILS') continue;
+            if (c.matches('.sec')) { lines.push('  '.repeat(d) + '## ' + txt(c)); continue; }
+            if (c.tagName === 'DETAILS') {
+              const sm = c.querySelector(':scope > summary'), n = c.querySelectorAll('.cell, details, li').length;
+              lines.push('  '.repeat(d) + (c.open ? '▾ ' : '▸ ') + (sm ? txt(sm) : '?') + (c.open ? '' : ` [zu · ${n}]`));
+              if (c.open) for (const k of c.children) if (k !== sm) walk({children: [k]}, d + 1);
+              continue;
+            }
+            if (c.matches('.cell, .btn, .tip, .warnbox, .card, h1, h2, h3, p.foot')) { const t = txt(c); if (t) lines.push('  '.repeat(d) + '- ' + t); continue; }
+            walk(c, d);
+          }
+        };
+        walk(root, 0);
+        return {gliederung: lines.slice(0, 150)};
+      }
       if (s_pruef) {  // typische Darstellungsfehler finden (Text statt Bild)
         scrollTo(0, 0); await wait(200);
         const P = [], W = innerWidth, name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.classList[0] ? '.' + e.classList[0] : '') + ((e.innerText || '').trim() ? ' „' + e.innerText.trim().slice(0, 24).replace(/\s+/g, ' ') + '“' : '');
@@ -55,7 +78,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     }, s);
     if (process.env.DZ_DEBUG) console.error('scrollY vor Bild', await p.evaluate(() => scrollY));
     if (s.out) await p.screenshot({path: s.out});
-    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef}));
+    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef, gliederung: res.gliederung}));
     await c.close();
   }
   await b.close();

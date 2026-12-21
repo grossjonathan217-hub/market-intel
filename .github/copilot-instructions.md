@@ -10,11 +10,11 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Tests: 407 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 21.12.2026 – design.py gliederung
   - 21.12.2026 – Prüfung Premium-Einrichtung + Werkzeug erreichbar.py
   - 21.12.2026 – v2.20 Erinnerungen direkt in der App
   - 21.12.2026 – Arbeitsweise: erst Werkzeuge, dann Arbeit
   - 21.12.2026 – Bundesliga & Suche: vergangene Spieltage ohne KI
-  - 21.12.2026 – v2.19 Erinnerungen ohne KI, Knöpfe unter Erinnerungen
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -55,6 +55,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
   dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
 - `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel) – **nach jeder Design-Änderung**.
+- `python dev/design.py gliederung <seite|"<JS>"> [--wer guest]` zeigt den Aufbau einer Seite als kurze Gliederung (Abschnitte, ▸ zu / ▾ offen) statt Bild – für Reihenfolge und Unterordnung.
 - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
 - `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
 - `python dev/erreichbar.py <start> ziel…` Kommt man von einer Seite zu einer Funktion? (Weg oder „NICHT erreichbar“; `~text` = Code mit diesem Text) · `-v name` wer ruft das auf · `-z zeile` in welcher Funktion. Seiten: Einrichtung (Gast) = `renderGuestSetup,aboutBar,loadMyLinks`, Profil = `renderMore`, Heute = `renderToday`.

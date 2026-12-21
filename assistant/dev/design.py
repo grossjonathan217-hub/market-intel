@@ -8,6 +8,7 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
   python dev/design.py heute --klasse d2,d3         Klassen am <body> setzen
   python dev/design.py heute:400                    vorher 400 px scrollen
   python dev/design.py stil ".hero2 .hg" heute      berechnete Stile als Text (statt Bild)
+  python dev/design.py gliederung einrichtung --wer guest   Seite als kurze Gliederung (Abschnitte, ▸ zu/▾ offen, Zeilen) – für Aufbau/Reihenfolge
   python dev/design.py pruef [seiten] [--beide]     Darstellungsfehler finden (Streifen oben, zu breit, abgeschnitten,
                                                     kleine Tippflächen, unter Leiste versteckt, Kontrast) – mit Lösung
   python dev/design.py "show('more')"               eigenes JS statt Seitenname
@@ -100,9 +101,11 @@ def main(argv):
             flags.add(a[2:])
         else:
             args.append(a)
-    stil = None; pruef = False
+    stil = None; pruef = False; glied = False
     if args and args[0] == "stil":
         stil = args[1]; args = args[2:] or ["heute"]
+    elif args and args[0] == "gliederung":
+        glied = True; args = args[1:] or ["heute"]
     elif args and args[0] == "pruef":
         pruef = True; args = args[1:] or [k for k in PAGES if k not in OWNER_PAGES or opt["wer"] != "guest"]
     if not args:
@@ -117,8 +120,8 @@ def main(argv):
         for dark in themes:
             for vname, vcss, vcls in variants:
                 lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
-                out = None if (stil or pruef) else os.path.join(SHOTS, f"_t{len(shots)}.png")
-                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef})
+                out = None if (stil or pruef or glied) else os.path.join(SHOTS, f"_t{len(shots)}.png")
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef, "gliederung": glied})
     pr = server()
     try:
         job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")
@@ -137,6 +140,10 @@ def main(argv):
             for pr_ in x.get("pruef") or []:
                 n += 1; print(f"✗ {x['label']}: {pr_['art']} – {pr_['info']}\n    Lösung: {pr_['loesung']}")
         print(f"{n} Auffälligkeiten" if n else "✓ keine Auffälligkeiten")
+    elif glied:
+        for x in res:
+            print(f"== {x['label']}")
+            print("\n".join(x.get("gliederung") or ["  (leer)"]))
     elif stil:
         for x in res:
             print(f"== {x['label']}")
