@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.22** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
+- App-Version: **v2.23** (`app/web/sw.js`). Tests: 411 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.23 Uhrzeit-Rad: drehen durch Wischen
+- Rad folgt dem Finger direkt – langsam wischen = Zahl für Zahl, schnell wischen = mit Schwung weiter, rastet immer ein
+- Antippen dreht zur Zahl; Mausrad/Trackpad am Computer geht auch
+- Gilt für alle Uhrzeit-Räder (Nicht stören, Bus & Bahn)
 
 ### 21.12.2026 – v2.22 Uhrzeit-Rad rastet zuverlässig ein
 - Rad für Uhrzeiten (Nicht stören, Bus & Bahn) springt nach dem Loslassen immer auf die nächste Zahl – auch auf dem iPhone

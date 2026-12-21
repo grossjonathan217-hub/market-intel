@@ -471,8 +471,8 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .whl-box{position:relative;display:flex;justify-content:center;align-items:center;gap:4px;height:190px;margin:6px 0}
 .whl-band{position:absolute;left:8px;right:8px;top:50%;height:38px;margin-top:-19px;border-radius:10px;background:color-mix(in srgb,var(--text,#888) 10%,transparent);pointer-events:none}
 .whl{width:80px;height:190px;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
-.whl-s{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}.whl-s::-webkit-scrollbar{display:none}
-.whl-pad{height:76px}.whl-i{height:38px;line-height:38px;text-align:center;font-size:22px;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-user-select:none;user-select:none}.whl-i.on{font-weight:600}
+.whl-s{height:100%;overflow:hidden;touch-action:none;overscroll-behavior:contain;cursor:grab}.whl-s::-webkit-scrollbar{display:none}
+.whl-pad{height:76px}.whl-i{height:38px;line-height:38px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}.whl-i.on{font-weight:600}
 .whl-col{font-size:24px;font-weight:600;margin-top:-3px}
 /* Wetter & Lernplan */
 .wx-p{font-size:11px;color:#3b82f6;font-weight:600}
@@ -3160,24 +3160,37 @@ async function abSearch(){
   abDraw();
 }
 /* Zeit: Glas-Fenster mit Drehrädern (24 Stunden) */
-function wheel(vals, sel){  // Dreh-Rad (Uhrzeit): rastet immer auf eine Zahl ein – auch auf dem iPhone
+function wheel(vals, sel){  // Dreh-Rad (Uhrzeit): mit dem Finger wischen (mit Schwung), rastet immer auf eine Zahl ein
   const w = document.createElement("div"); w.className = "whl";
   w.innerHTML = `<div class="whl-s"><div class="whl-pad"></div>${vals.map(v => `<div class="whl-i">${v}</div>`).join("")}<div class="whl-pad"></div></div>`;
-  const s = w.firstChild, H = 38, items = [...s.querySelectorAll(".whl-i")];
-  let idx = Math.max(0, vals.indexOf(sel)), timer = 0, settling = false;
-  const near = () => Math.max(0, Math.min(vals.length - 1, Math.round(s.scrollTop / H)));
+  const s = w.firstChild, H = 38, items = [...s.querySelectorAll(".whl-i")], max = (vals.length - 1) * H;
+  let idx = Math.max(0, vals.indexOf(sel)), anim = 0, drag = null;
+  const clamp = (y) => Math.max(0, Math.min(max, y));
   const paint = () => { const c = s.scrollTop / H; items.forEach((el, i) => { const d = i - c, a = Math.max(-75, Math.min(75, d * 22));
     el.style.transform = `perspective(300px) rotateX(${-a}deg)`; el.style.opacity = Math.max(.18, 1 - Math.abs(d) * .28); el.classList.toggle("on", Math.abs(d) < .5); }); };
-  const go = (i, smooth = true) => { idx = Math.max(0, Math.min(vals.length - 1, i)); settling = true;
-    s.scrollTo({top: idx * H, behavior: smooth ? "smooth" : "auto"}); clearTimeout(timer); timer = setTimeout(() => { settling = false; settle(); }, smooth ? 350 : 30); };
-  const settle = () => { const i = near(); idx = i; if (Math.abs(s.scrollTop - i * H) > 1 && !settling) go(i); else paint(); };
-  s.addEventListener("scroll", () => { requestAnimationFrame(paint); idx = near(); if (settling) return;
-    clearTimeout(timer); timer = setTimeout(settle, 140); }, {passive: true});
-  if ("onscrollend" in s) s.addEventListener("scrollend", () => { if (!settling){ clearTimeout(timer); settle(); } });
-  s.addEventListener("touchend", () => { clearTimeout(timer); timer = setTimeout(settle, 180); }, {passive: true});
-  s.addEventListener("click", (e) => { const it = e.target.closest(".whl-i"); if (it) go(items.indexOf(it)); });
+  const to = (i, ms = 260) => {  // weich auf Zahl i drehen
+    idx = Math.max(0, Math.min(vals.length - 1, i)); cancelAnimationFrame(anim);
+    const from = s.scrollTop, end = idx * H, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      s.scrollTop = from + (end - from) * e; paint(); if (k < 1) anim = requestAnimationFrame(step); };
+    anim = requestAnimationFrame(step);
+  };
+  s.addEventListener("pointerdown", (e) => { cancelAnimationFrame(anim); try { s.setPointerCapture(e.pointerId); } catch(_){}
+    drag = {y: e.clientY, top: s.scrollTop, ly: e.clientY, lt: e.timeStamp, v: 0, moved: false}; });
+  s.addEventListener("pointermove", (e) => { if (!drag) return; const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 4) drag.moved = true;
+    const dt = Math.max(1, e.timeStamp - drag.lt); drag.v = .7 * drag.v + .3 * ((drag.ly - e.clientY) / dt); drag.ly = e.clientY; drag.lt = e.timeStamp;
+    s.scrollTop = clamp(drag.top - dy); paint(); });
+  const up = (e) => { if (!drag) return; const d = drag; drag = null;
+    if (!d.moved){  // Antippen: zu dieser Zahl drehen
+      const r = s.getBoundingClientRect(); return to(Math.round((e.clientY - r.top + s.scrollTop - r.height / 2) / H)); }
+    const fling = e.timeStamp - d.lt < 80 && Math.abs(d.v) > .45 ? d.v * 260 : 0;  // Schwung: schnell gewischt = weiter drehen
+    const target = clamp(s.scrollTop + fling), i = Math.round(target / H);
+    to(i, Math.min(700, 220 + Math.abs(target - s.scrollTop) * 1.2)); };
+  s.addEventListener("pointerup", up); s.addEventListener("pointercancel", up);
+  s.addEventListener("wheel", (e) => { e.preventDefault(); to(idx + Math.sign(e.deltaY), 160); }, {passive: false});  // Mausrad / Trackpad
   w.value = () => vals[idx];
-  w.set = (v) => go(Math.max(0, vals.indexOf(v)), false);
+  w.set = (v) => to(Math.max(0, vals.indexOf(v)), 0);
   requestAnimationFrame(() => { s.scrollTop = idx * H; paint(); });
   return w;
 }
