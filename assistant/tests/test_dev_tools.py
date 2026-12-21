@@ -5,6 +5,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
 
 import design  # noqa: E402
+import erreichbar  # noqa: E402
 import hoch  # noqa: E402
 import kapazitaet  # noqa: E402
 import lies  # noqa: E402
@@ -69,3 +70,16 @@ def test_kapazitaet_reads_limits():
 def test_wo_constants(capsys):
     out = wo.constants("guest_slots")
     assert out and out[0].startswith("GUEST_SLOTS = ") and "load.py" in out[0]
+
+
+def test_erreichbar(tmp_path):
+    p = tmp_path / "i.html"
+    p.write_text("<script>\nfunction page(){\n  return `<b onclick=\"sheetA()\">`;\n}\n"
+                 "window.sheetA = () => api('/x/alpha');\nfunction lost(){ api('/x/beta'); }\n"
+                 "const api = (u) => u;\nconst TXT = 'beta';\n</script>\n", encoding="utf-8")
+    out = erreichbar.check(["page"], ["sheetA", "~/x/alpha", "lost", "~beta", "nix"], path=str(p))
+    assert out[0] == "✓ sheetA: page › sheetA" and out[1].startswith("✓ ~/x/alpha")
+    assert out[2].startswith("✗ lost") and out[3].startswith("✗ ~beta: NICHT erreichbar (steht in lost)")
+    assert out[4].startswith("? nix")
+    assert erreichbar.where([6], path=str(p)) == ["6: lost"]
+    assert erreichbar.callers("sheetA", 1, path=str(p)) == ["sheetA ← page"]

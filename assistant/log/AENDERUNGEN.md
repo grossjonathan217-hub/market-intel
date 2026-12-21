@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.20** (`app/web/sw.js`). Tests: 406 grün (`python -m pytest -q`).
+- App-Version: **v2.20** (`app/web/sw.js`). Tests: 407 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – Prüfung Premium-Einrichtung + Werkzeug erreichbar.py
+- dev/erreichbar.py: zeigt, ob man von einer Seite zu einer Funktion kommt (Weg, Aufrufer, Zeile → Funktion)
+- Lücken der Premium-Einrichtung in OFFEN.md eingetragen
 
 ### 21.12.2026 – v2.20 Erinnerungen direkt in der App
 - Neue Seite „Erinnerungen“: anlegen (Heute/Morgen/Datum/In 1 Std., Uhrzeit, Wiederholen), kommende ansehen und löschen
