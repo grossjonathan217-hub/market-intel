@@ -3761,9 +3761,17 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             except Exception:  # noqa: BLE001
                 out["home"] = None
         from . import premium
-        from .tenants import pro_extras
+        from .tenants import PRO_EXTRAS, PRO_PLANS, pro_extras, tier
         full = premium.has(root, svc)
         ex = set() if full or tenants is None else pro_extras(root, svc)
+        # Für die App: Tarif + Pro-Funktionen (für Schilder „ab Pro“/„Premium“ und den Hinweis für Kostenlos)
+        out["tier"] = "admin" if not svc.guest else tier(root, svc)
+        out["extras"] = sorted(PRO_EXTRAS) if full else sorted(ex)
+        if out["tier"] == "free":
+            plan = PRO_PLANS.get(svc.store.get("usage") or "", {})
+            out["pro_preview"] = {"name": plan.get("name", "Pro"),
+                                  "items": [PRO_EXTRAS[k]["name"] for k in plan.get("extras", [])],
+                                  "price": my_prices(svc)["pro"]}
         if full or ex & {"tagesplan", "abos", "ziele"}:
             out["prem"] = premium_today(svc, out, None if full else ex)
             try:  # Balken „Läuft für dich“ ganz unten auf Heute: nur zählen, keine KI
