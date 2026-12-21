@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.19** (`app/web/sw.js`). Tests: 403 grün (`python -m pytest -q`).
+- App-Version: **v2.19** (`app/web/sw.js`). Tests: 404 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – Arbeitsweise: erst Werkzeuge, dann Arbeit
+- Feste Regel in CLAUDE.md und Copilot-Regeln: vor teuren Aufgaben zuerst sparsame Werkzeuge bauen
+- wo.py -k [muster]: Grenzen und Einstellwerte mit Kommentar finden statt grep
 
 ### 21.12.2026 – Bundesliga & Suche: vergangene Spieltage ohne KI
 - Fußball-Ergebnisse, Tabelle und nächste Spiele direkt von OpenLigaDB (kostenlos, ohne KI, auch im Sprachmodus)

@@ -9,6 +9,7 @@ import hoch  # noqa: E402
 import kapazitaet  # noqa: E402
 import lies  # noqa: E402
 import start  # noqa: E402
+import wo  # noqa: E402
 
 def t(xs):  # Zeilennummer (7 Zeichen) entfernen
     return [x[7:].rstrip() for x in xs]
@@ -63,3 +64,8 @@ def test_kapazitaet_reads_limits():
     w = kapazitaet.lesen()
     assert w["GUEST_SLOTS"] and w["MAX_QUEUE"] and w["DAY_LIMIT_MIN"]
     assert kapazitaet.schaetzung(3, 5) == {"pro_min": 36, "aktiv": 36, "ohne_warten": 3}
+
+
+def test_wo_constants(capsys):
+    out = wo.constants("guest_slots")
+    assert out and out[0].startswith("GUEST_SLOTS = ") and "load.py" in out[0]

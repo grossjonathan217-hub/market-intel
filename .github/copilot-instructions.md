@@ -7,14 +7,14 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
 - App-Version: **v2.19** (`assistant/app/web/sw.js`)
-- Tests: 403 grün
+- Tests: 404 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 21.12.2026 – Arbeitsweise: erst Werkzeuge, dann Arbeit
   - 21.12.2026 – Bundesliga & Suche: vergangene Spieltage ohne KI
   - 21.12.2026 – v2.19 Erinnerungen ohne KI, Knöpfe unter Erinnerungen
   - 21.12.2026 – design.py: Admin-Seite ohne 403
   - 19.12.2026 – v2.18 Weniger Last bei der Sprachfunktion, Auslastung im Admin
-  - 19.12.2026 – Internetsuche immer über Google
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -40,6 +40,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 3. Fragt der Nutzer „Was ist noch zu tun?“: `assistant/OFFEN.md` lesen und die Punkte nennen.
 
 ## 4. Werkzeuge (in `assistant/`, immer zuerst nutzen – spart Zeit)
+- **Arbeitsweise bei großen Aufgaben: erst Werkzeuge, dann Arbeit.** Bevor eine Aufgabe angefangen wird, die viele Token kosten würde (viele Dateien lesen, viel suchen, lange Ausgaben, Schritte, die sich wiederholen), zuerst überlegen, welche Schritte teuer sind, und dafür zuerst ein sparsames Werkzeug in `assistant/dev/` bauen oder ein bestehendes erweitern (kurze Ausgabe, Test, hier eintragen). Erst dann die Aufgabe mit den Werkzeugen erledigen. Dem Nutzer kurz sagen, welches Werkzeug gebaut wurde.
 - **Grundregel: Werkzeuge statt normaler Befehle.** Für alles, was öfter vorkommt, ein sparsames Werkzeug in `assistant/dev/`
   nutzen – und wenn es keins gibt, **eins bauen** (kurze Ausgabe, mit Test in `tests/test_dev_tools.py`, hier und in
   `CLAUDE.md` eintragen). Normale Befehle (`cat`, `grep`, `git …`) nur, wenn kein Werkzeug passt.
@@ -49,7 +50,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/hoch.py "Commit-Nachricht"` sicher hochladen: prüft auf persönliche Daten (IP, E-Mail, Zugangsdaten),
   Tests, Commit, mischt den neuesten Stand ein, Push ohne `--force` (nie auf `main`);
   `--einbauen` lädt zusätzlich in den Arbeits-Branch `claude/busy-feynman-xxgifi` (dann hat ihn auch der Besitzer).
-- `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte.
+- `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte · `python dev/wo.py -k [muster]` Grenzen/Einstellwerte.
 - `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
   dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
