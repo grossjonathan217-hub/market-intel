@@ -105,6 +105,7 @@ VX_AUSSPRACHE = {"YPA": "Why P. A."}  # Probe 6, vom Nutzer bestätigt
 
 
 def _norm_s(t):
+    t = re.sub(r"(\w)['’]s\b", r"\1 es", t)
     t = re.sub(r"\bY\s*P\s*[AI]\b|\bYPA\b|\bYPI\b", "ypa", t, flags=re.I)
     return re.sub(r"[^a-zäöüß ]", "", t.lower()).split()
 
@@ -121,7 +122,7 @@ def voxcpm(projekt, skript):
         say = z["text"]
         for k, v in {**VX_AUSSPRACHE, **skript.get("aussprache", {})}.items(): say = re.sub(rf"\b{re.escape(k)}\b", v, say)
         stil = z.get("stil", skript.get("stil", VX_STIL))
-        h = hashlib.sha1(f"vx|{stil}|{say}|{z.get('seed', 1)}".encode()).hexdigest()[:10]
+        h = hashlib.sha1(f"vx|{stil}|{say}|{z.get('seed', 1)}|{skript.get('kandidaten', 1)}|{skript.get('cfg', 2.0)}|{skript.get('schritte', 10)}".encode()).hexdigest()[:10]
         f = os.path.join(cache, f"{z['id']}_{h}.wav")
         if not os.path.exists(f):
             if m is None:
@@ -129,21 +130,28 @@ def voxcpm(projekt, skript):
                 from faster_whisper import WhisperModel
                 torch.set_num_threads(os.cpu_count() or 4); m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
                 wm = WhisperModel("small", device="cpu", compute_type="int8")
-            best = None
-            for versuch in range(4):  # Qualitätsprüfung: richtiger Text, keine vorgelesene Regieanweisung, passende Länge
+            best = None; n_k = int(skript.get("kandidaten", 1)); stilw = [w for w in re.findall(r"[a-zäöüß]{5,}", stil.lower()) if w not in z["text"].lower()]
+            for versuch in range(max(4, n_k + 2)):  # Qualitätsprüfung + Auswahl der ausdrucksstärksten Fassung
                 torch.manual_seed(z.get("seed", 1) + versuch * 101)
-                wav = trim(np.asarray(m.generate(text=stil + say, reference_wav_path=ref, cfg_value=2.0, inference_timesteps=10), dtype=np.float32))
+                wav = trim(np.asarray(m.generate(text=stil + say, reference_wav_path=ref, cfg_value=float(skript.get("cfg", 2.0)), inference_timesteps=int(skript.get("schritte", 10))), dtype=np.float32))
                 srr = m.tts_model.sample_rate; sf.write(f + ".tmp.wav", wav, srr)
                 erk = " ".join(x.text for x in wm.transcribe(f + ".tmp.wav", language="de")[0])
                 import difflib
                 q = difflib.SequenceMatcher(a=_norm_s(z["text"]), b=_norm_s(erk)).ratio()
                 n_w = len(z["text"].split()); lang = len(wav) / srr > 1.2 + 0.6 * n_w
-                fremd = any(w in erk.lower() for w in ("begeistert", "lebendig", "creator", "aussprechen"))
-                punkte = q - (0.5 if fremd else 0) - (0.3 if lang else 0)
-                print(f"  {z['id']} Versuch {versuch + 1}: {q:.2f} {'FREMD ' if fremd else ''}{'LANG ' if lang else ''}| {erk.strip()[:80]}", flush=True)
+                fremd = any(w in erk.lower() for w in stilw + ["begeistert", "lebendig", "creator", "aussprechen"])
+                ok = q > .85 and not fremd and not lang
+                en, info = energie(wav, srr, n_w)
+                punkte = ok * 10 + q * 15 + en - (0.3 if lang else 0)  # Text-Treue zählt stark (kein verschlucktes Wort)
+                print(f"  {z['id']} Fassung {versuch + 1}: {q:.2f} {'FREMD ' if fremd else ''}{'LANG ' if lang else ''}{info} -> {punkte:.2f} | {erk.strip()[:70]}", flush=True)
                 if best is None or punkte > best[0]: best = (punkte, wav, srr)
-                if q > .8 and not fremd and not lang: break
+                if best[0] >= 10 and versuch + 1 >= n_k: break
             sf.write(f, best[1], best[2]); os.remove(f + ".tmp.wav"); print("neu:", z["id"], flush=True)
+        tempo = float(skript.get("tempo", 1.0))
+        if abs(tempo - 1) > .005:
+            g = f[:-4] + f"_t{tempo:.3f}.wav"
+            if not os.path.exists(g): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-af", f"atempo={tempo}", g], check=True)
+            f = g
         a, sr = sf.read(f, dtype="float32")
         if not stuecke: stuecke.append(np.zeros(int(t * sr)))
         zeiten.append({"id": z["id"], "text": z["text"], "start": round(t, 3), "ende": round(t + len(a) / sr, 3), "datei": f})

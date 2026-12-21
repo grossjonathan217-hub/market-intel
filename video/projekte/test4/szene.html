@@ -195,8 +195,8 @@ function texteBauen() {
     e2: block([{w: e.slice(4, 6), size: 120}, {w: e.slice(6).map((x, i) => i === 1 ? [x[0], x[1], 'grad1'] : x), size: 110}], {top: 170, size: 120, ab: W('e', 'Den'), bis: T.f}),
     f: block([{w: f.slice(0, 3), size: 120}, {w: f.slice(3).map(x => x[0].startsWith('knapp') ? [x[0], x[1], 'grad2'] : x), size: 120}], {top: 170, size: 120, ab: T.f, bis: T.g}),
     g: block([{w: g.slice(0, 3), size: 110}, {w: g.slice(3, 6), size: 110}, {w: g.slice(6).map(x => x[0].startsWith('heute') ? [x[0], x[1], 'grad2'] : x), size: 110}], {top: 140, size: 110, ab: T.g, bis: T.h}),
-    h1: block([{w: [h[0]], size: 150}, {w: [h[1]], size: 170}], {top: 640, size: 150, ab: T.h, bis: W('h', 'Mehr') - .02, fade: .15}),
-    h2: block([{w: [h[2]], size: 200}, {w: [[h[3][0], h[3][1], 'leben']], size: 300}], {top: 620, size: 200, ab: W('h', 'Mehr'), bis: T.i}),
+    h1: block([{w: [h[0], h[1]], size: 150}, {w: [h[2], h[3]], size: 150}], {top: 640, size: 150, ab: T.h, bis: W('h', 'Mehr') - .02, fade: .15}),
+    h2: block([{w: [h[4]], size: 200}, {w: [[h[5][0], h[5][1], 'leben']], size: 300}], {top: 620, size: 200, ab: W('h', 'Mehr'), bis: T.i}),
   };
 }
 texteBauen();
@@ -310,9 +310,9 @@ window.frame = t => {
   const kRem = W('f', 'erinnert'); if (t >= kRem) { const kx = Math.exp(-(t - kRem) * 6); wackel += kx * 8; }
 
   // ---- 8) Weniger Kopfchaos / Mehr Leben ----
-  const sx = prog(t, W('h', 'Kopfchaos') + .25, W('h', 'Kopfchaos') + .55);
+  const sx = prog(t, W('h', 'Kopf') + .2, W('h', 'Kopf') + .5);
   strich.style.display = t > T.h && t < W('h', 'Mehr') ? 'block' : 'none';
-  strich.style.top = '845px'; strich.style.left = '120px'; strich.style.width = (840 * ease.out(sx)) + 'px'; strich.style.transform = 'rotate(-4deg)';
+  strich.style.top = '718px'; strich.style.left = '90px'; strich.style.width = (900 * ease.out(sx)) + 'px'; strich.style.transform = 'rotate(-4deg)';
   const mehr = W('h', 'Mehr'), leben = W('h', 'Leben');
   if (t >= mehr) { const km = Math.exp(-(t - mehr) * 7); wackel += km * 10; rgb += km * 10; }
   if (t >= leben) { const kl = Math.exp(-(t - leben) * 6); wackel += kl * 14; flash = Math.max(flash, kl * .55); zoom += ease.out(prog(t, leben, T.i)) * .06; }
