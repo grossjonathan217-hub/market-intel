@@ -20,3 +20,4 @@
   - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` Version erhöhen + Protokoll-Eintrag in einem Schritt.
   - `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
   - `python dev/erreichbar.py <start> ziel…` Kommt man von einer Seite zu einer Funktion? (Weg oder „NICHT erreichbar“; `~text` = Code mit diesem Text) · `-v name` wer ruft das auf · `-z zeile` in welcher Funktion. Seiten: Einrichtung (Gast) = `renderGuestSetup,aboutBar,loadMyLinks`, Profil = `renderMore`, Heute = `renderToday`.
+  - `python dev/tarife.py` Was darf welcher Tarif (kostenlos/Pro/Premium) in welchem Modul (Schüler/Beruf/Privat)? Tabelle aus der echten Server-Logik · `python dev/tarife.py app [wort]` = alle Stellen in der App, die nach Tarif sperren oder „Premium“ zeigen.

@@ -83,3 +83,18 @@ def test_erreichbar(tmp_path):
     assert out[4].startswith("? nix")
     assert erreichbar.where([6], path=str(p)) == ["6: lost"]
     assert erreichbar.callers("sheetA", 1, path=str(p)) == ["sheetA ← page"]
+
+
+def test_tarife_matrix_and_app_gates():
+    import importlib
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
+    t = importlib.import_module("tarife")
+    rows = t.matrix()
+    st = next(r for r in rows if r.startswith("Stundenplan"))
+    assert st.split("|")[0].split()[-3:] == ["✓", "✓", "✓"]          # Schüler: immer
+    assert next(r for r in rows if r.startswith("Abos & Fristen")).count("✓") == 3   # nur Premium
+    from app import tenants as T
+    assert T.is_premium.__name__ == "is_premium"                        # danach wieder die echte Logik
+    gates = t.app_gates()
+    assert gates[-1].endswith("Funktionen mit Tarif-Weichen") and any(g.startswith("premiumSheet") or "→Premium" in g for g in gates)
