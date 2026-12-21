@@ -536,6 +536,7 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .h1edit{text-align:center}
 /* Glas-Rand in der Zweitfarbe des Moduls (dezent), innen unverändert */
 body.d2{--mod2:color-mix(in srgb,var(--accent) 60%,#fff)}
+.foot .tap-link{display:inline-block;padding:14px 8px;margin:-14px -8px}  /* größere Tippfläche, Text bleibt an seinem Platz */
 body.d2.tier-pro{--mod2:#cfd6df}
 body.d2.tier-premium{--mod2:#dcb867}
 body.d2.tier-admin{--mod2:#94a3b8}
@@ -6080,7 +6081,7 @@ function viewBar(){
   return `<div class="sec">Als Nutzer ansehen</div><div class="card viewbar">
     <div class="seg" id="seg-vt">${VIEW_TIERS.map(([k,n])=>`<button type="button" data-k="${k}" class="${viewTier===k?"on":""}" onclick="viewTierSet('${k}')">${n}</button>`).join("")}</div>
     <div class="vmods">${VIEW_MODS.map(m=>`<button type="button" onclick="viewAs('${m}')"><span class="vg">${USAGES[m].g}</span><b>${USAGES[m].name}</b></button>`).join("")}</div></div>
-    <p class="foot">Öffnet ein eigenes Testkonto, das du wie ein Nutzer verwendest – dein Admin-Konto bleibt unverändert. Kalender, E-Mails, Stundenplan und Wohnort werden übernommen. Zurück geht's im Profil. Testkonten zählen nirgends mit · <a href="#" onclick="viewReset();return false">Testkonto neu starten</a></p>`;
+    <p class="foot">Öffnet ein eigenes Testkonto, das du wie ein Nutzer verwendest – dein Admin-Konto bleibt unverändert. Kalender, E-Mails, Stundenplan und Wohnort werden übernommen. Zurück geht's im Profil. Testkonten zählen nirgends mit · <a href="#" class="tap-link" onclick="viewReset();return false">Testkonto neu starten</a></p>`;
 }
 window.viewTierSet = k => { viewTier = k; document.querySelectorAll("#seg-vt button").forEach(b=>b.classList.toggle("on", b.dataset.k===k)); };
 async function reloadAs(view){
