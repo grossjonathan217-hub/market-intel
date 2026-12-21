@@ -1325,7 +1325,7 @@ html body #today .v4x .badge.badge svg{color:var(--k)!important;stroke:var(--k)!
 #today .v4g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #today .v4t{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px;border:0;font:inherit;color:var(--text);text-align:left;min-width:0}
 #today .v4t .grow{min-width:0;font-size:15px}#today .v4t small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#today .v4t small.tb-warn{color:var(--bad,#e5484d)}#today .v4t{position:relative}#today .v4t .v4p{position:absolute;top:6px;right:8px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;background:linear-gradient(135deg,#f5d77a,#d9a520);color:#3a2a00}#today .v4t .badge{margin:0;flex:none}
+#today .v4t small.tb-warn{color:var(--bad,#e5484d)}#today .v4t{position:relative}#today .v4t .v4p{position:absolute;top:6px;right:8px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;background:linear-gradient(135deg,#f5d77a,#d9a520);color:#3a2a00}#today .v4t .v4p.v4n{background:#e5484d;color:#fff}#today .v4t .badge{margin:0;flex:none}
 #today .v4g + *{margin-top:16px}
 /* Finanzen minimal (v2.10) */
 .sheet-bg.fxm,body.tier-premium:not(.nostars) .sheet-bg.fxm{background:var(--m-bg)!important;background-image:none!important}
@@ -1416,7 +1416,7 @@ html body #today .v4x .badge.badge svg{color:var(--k)!important;stroke:var(--k)!
 
 /* Monatsbericht */
 .mbar{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:11px 14px;border:0;border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:15.5px;text-align:left}
-.mbar .grow{min-width:0}.mbar small{color:var(--muted);font-size:13px}.mbar .nw{background:#e5484d;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px}
+.mbar .grow{min-width:0}.mbar small{color:var(--muted);font-size:13px}.nw{background:#e5484d;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px;margin-left:6px;flex:none}.mbar .nw{background:#e5484d;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px}
 .mr-big{font-size:40px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:2px 0}
 .mr-up{font-size:12.5px;font-weight:600;color:#1a9a5b}.mr-up.dn{color:var(--muted)}
 .mr-bars{display:flex;align-items:flex-end;gap:7px;height:70px;margin-top:12px}.mr-bars i{flex:1;background:var(--accent);border-radius:5px 5px 0 0;opacity:.45;min-height:3px}.mr-bars i.on{opacity:1}
@@ -2460,7 +2460,7 @@ function tdLayout(){
     more.forEach(e => { const k = e.dataset.k, sm = e.querySelector(".small"), v = e.querySelector(".val"), t = document.createElement("button");
       t.type = "button"; t.className = "v4t"; t.style.setProperty("--k", col(k)); t.setAttribute("onclick", e.getAttribute("onclick"));
       const vt = v ? v.innerHTML : "", warn = sm && sm.classList.contains("tb-warn");
-      t.innerHTML = `${(e.querySelector(".badge") || {outerHTML: ""}).outerHTML}${/pill/.test(vt) ? `<span class="v4p">${esc(v.textContent.trim())}</span>` : ""}<div class="grow">${esc(k === "Deine Ziele" ? "Ziele" : k)}<small class="${warn ? "tb-warn" : ""}">${vt && !/pill/.test(vt) ? vt + " · " : ""}${sm ? sm.innerHTML : ""}</small></div>`;
+      t.innerHTML = `${(e.querySelector(".badge") || {outerHTML: ""}).outerHTML}${/pill|"nw"/.test(vt) ? `<span class="v4p${/"nw"/.test(vt) ? " v4n" : ""}">${esc(v.textContent.trim())}</span>` : ""}<div class="grow">${esc(k === "Deine Ziele" ? "Ziele" : k)}<small class="${warn ? "tb-warn" : ""}">${vt && !/pill|"nw"/.test(vt) ? vt + " · " : ""}${sm ? sm.innerHTML : ""}</small></div>`;
       gr.appendChild(t); });
     out.push(head("Mehr"), gr); }
   g.hidden = true; if (sec && sec.classList.contains("sec")) sec.hidden = true;
@@ -3526,8 +3526,8 @@ async function renderTodayInner(d, td){
   // Tarif: Premium (und Admin) alles, Pro nur die Funktionen seines Modul-Pakets (d.extras)
   const FULL = !d.tier || d.tier === "premium" || d.tier === "admin", HAS = (k) => FULL || (d.extras || []).includes(k);
   // Finanzen (Premium): Zahlen kommen nachgeladen
-  h += bar("💶","teal","Finanzen", `<span class="fin-sub">${FULL && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, FULL ? "" : '<span class="pill">Premium</span>', "finPage()");
-  h += bar("🎤","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", FULL ? "" : '<span class="pill">Premium</span>', "notesPage()", !!MT.rec);
+  h += bar("💶","teal","Finanzen", `<span class="fin-sub">${FULL && window._finBar ? window._finBar : "Konto, Sparen, Belege"}</span>`, FULL ? nwTag("finanzen") : '<span class="pill">Premium</span>', "seenNew('finanzen');finPage()");
+  h += bar("🎤","red","Mitschrift", MT.rec ? "Nimmt gerade auf …" : "Aufnehmen → Zusammenfassung & To-dos", FULL ? nwTag("mitschrift") : '<span class="pill">Premium</span>', "seenNew('mitschrift');notesPage()", !!MT.rec);
   if (FULL && d.geschenke){ const G = d.geschenke; h += bar("🎁","pink","Geschenke", `${esc(G.name)} hat ${gfIn(G.days)} Geburtstag`, "", `giftsPage(${esc(JSON.stringify(G.name))})`, G.days <= 3); }
   if (FULL) setTimeout(async () => { try { const f = await api("/app/api/fin"); if (f && !f.locked){ window._finBar = finBar(f); document.querySelectorAll(".fin-sub").forEach(e => e.textContent = window._finBar); } } catch(_){} }, 50);
   // Lernen
@@ -4357,7 +4357,7 @@ async function monthBar(){
   let b; try { b = await qget("/app/api/monthly?bar=1"); } catch(_){ return ""; }
   if (!b || !b.name) return "";
   if (!b.premium && (b.laeuft || new Date().getDate() > 7)) return "";  // Kostenlos: nur Anfang des Monats als Vorschau
-  return `<button class="mbar" onclick="monthReport()"><span style="font-size:20px">📊</span><div class="grow"><b>Monatsbericht</b> <small>· ${esc(b.name)}${b.laeuft ? " bis jetzt" : ""}</small></div>${b.neu && b.premium ? '<span class="nw">Neu</span>' : ""}${b.premium ? "" : '<span class="pill">Premium</span>'}<span class="chev">›</span></button>`;
+  return `<button class="mbar" onclick="seenNew('monatsbericht');monthReport()"><span style="font-size:20px">📊</span><div class="grow"><b>Monatsbericht</b> <small>· ${esc(b.name)}${b.laeuft ? " bis jetzt" : ""}</small></div>${b.neu && b.premium || isNew("monatsbericht") ? '<span class="nw">Neu</span>' : ""}${b.premium ? "" : '<span class="pill">Premium</span>'}<span class="chev">›</span></button>`;
 }
 const mrDiff = (n, unit, vm) => n > 0 ? `<div class="mr-up">▲ ${unit(n)} mehr als im ${esc(vm)}</div>` : n < 0 ? `<div class="mr-up dn">▼ ${unit(-n)} weniger als im ${esc(vm)}</div>` : "";
 const mrMin = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h} Std${r ? ` ${r} Min` : ""}` : `${r} Min`; };
@@ -5049,16 +5049,16 @@ function setupPyramid(s, F){
   const has = {brief: !!(X.brief && X.brief.has), rout: !!(X.rout && (X.rout.routinen || X.rout.beobachten))};
   const T = window._tier || {}, EX = ((myPro || {}).extras || []).map(e => e.key), proOn = !P && !!T.pro;
   const need = (...ks) => P || (proOn && ks.some(k => EX.includes(k))) ? "" : ks.some(k => EX.includes(k)) ? "pro" : "premium";
-  const row = (nd, fn, c, e, t, sub, sub0) => `<button class="cell ic" onclick="${!nd ? fn : nd === "pro" ? "proSheet()" : "premiumSheet()"}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${nd ? sub0 || sub : sub}</div></div>${!nd ? `<span class="chev">›</span>` : nd === "pro" ? `<span class="pill tf-pro">Pro</span>` : `<span class="pill tf-prem">Premium</span>`}</button>`;
+  const row = (nd, fn, c, e, t, sub, sub0, k = "") => `<button class="cell ic" onclick="${!nd ? (k ? `seenNew('${k}');` : "") + fn : nd === "pro" ? "proSheet()" : "premiumSheet()"}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${nd ? sub0 || sub : sub}</div></div>${!nd ? `${k ? nwTag(k) : ""}<span class="chev">›</span>` : nd === "pro" ? `<span class="pill tf-pro">Pro</span>` : `<span class="pill tf-prem">Premium</span>`}</button>`;
   const A = (premF && premF.assistant) || {}, pr = (premF && premF.proactive) || {}, B = X.brief || {}, R = X.rout || {};
   const icN = P ? "" : T.pro ? "" : "pro";
   const nR = (R.routinen || []).length, nW = (R.beobachten || []).length;
   const prem = pyrGroup("p1", "", "", "Persönlich", "", "",
-      `<div class="group">${row(need(), "assistantSheet()", "indigo", "🤖", "Mein Assistent", esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"}`), "Name, Charakter und Stimme")}${row(icN, "iconSheet()", "blue", "🖼️", "App-Symbol", T.premium ? "Gold oder Standard" : "Silber oder Standard", "Silber mit Pro, Gold mit Premium")}</div>`, true)
+      `<div class="group">${row(need(), "assistantSheet()", "indigo", "🤖", "Mein Assistent", esc(`${A.name || "YPA"} · ${(A.charaktere||{})[A.charakter] || "Eigener Stil"}`), "Name, Charakter und Stimme", "assistant")}${row(icN, "iconSheet()", "blue", "🖼️", "App-Symbol", T.premium ? "Gold oder Standard" : "Silber oder Standard", "Silber mit Pro, Gold mit Premium", "icon")}</div>`, true)
     + pyrGroup("p2", "", "", "Automatisch", "", "",
-      `<div class="group">${row(need("morgenbrief"), "briefSheet()", "yellow", "☀️", "Morgenbrief", has.brief ? (B.on ? `An · ${B.alarm ? "zur Weckzeit, sonst " : ""}${esc(B.time)} Uhr` : "Aus") : "Termine, Mails und To-dos am Morgen", "Termine, Mails und To-dos am Morgen")}${row(need(), "proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "Abendcheck und Wochenrückblick")}</div>`, true)
+      `<div class="group">${row(need("morgenbrief"), "briefSheet()", "yellow", "☀️", "Morgenbrief", has.brief ? (B.on ? `An · ${B.alarm ? "zur Weckzeit, sonst " : ""}${esc(B.time)} Uhr` : "Aus") : "Termine, Mails und To-dos am Morgen", "Termine, Mails und To-dos am Morgen", "morgenbrief")}${row(need(), "proactiveSheet()", "orange", "🔔", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "Abendcheck und Wochenrückblick", "melden")}</div>`, true)
     + pyrGroup("p3", "", "", "Übersichten", "", "",
-      `<div class="group">${row(need("routinen", "beobachten"), "routinesSheet()", "teal", "⏳", "Routinen & Beobachtungen", `${nR} ${nR === 1 ? "Routine" : "Routinen"} · ${nW} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "Feste Aufgaben und Preis-Wächter")}${row(need("ziele"), "todayPage('ziele')", "purple", "🎯", "Ziele", "Ziel rückwärts planen", "Großes Ziel in kleine Schritte teilen")}${EX.includes("schulweg") || (P && myUsage === "schueler") ? row(need("schulweg"), "abPage()", "green", "🚌", "Schulweg-Wächter", "Meldet Verspätungen vor der Schule") : ""}${row(need("abos"), "watchSheet()", "red", "📌", "Abos & Fristen", "Verträge, Probe-Abos und Kündigungsfristen")}</div>`, true);
+      `<div class="group">${row(need("routinen", "beobachten"), "routinesSheet()", "teal", "⏳", "Routinen & Beobachtungen", `${nR} ${nR === 1 ? "Routine" : "Routinen"} · ${nW} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "Feste Aufgaben und Preis-Wächter", "routinen")}${row(need("ziele"), "todayPage('ziele')", "purple", "🎯", "Ziele", "Ziel rückwärts planen", "Großes Ziel in kleine Schritte teilen", "ziele")}${EX.includes("schulweg") || (P && myUsage === "schueler") ? row(need("schulweg"), "abPage()", "green", "🚌", "Schulweg-Wächter", "Meldet Verspätungen vor der Schule", "", "schulweg") : ""}${row(need("abos"), "watchSheet()", "red", "📌", "Abos & Fristen", "Verträge, Probe-Abos und Kündigungsfristen", "", "abos")}</div>`, true);
   const head = P ? ["💎", "Premium", "Alles freigeschaltet", `<span class="pill ok">aktiv</span>`]
     : proOn ? ["✨", "Pro & Premium", `${esc((myPro || {}).name || "Pro")} aktiv · Premium schaltet den Rest frei`, `<span class="pill ok">Pro aktiv</span>`]
     : ["✨", "Pro & Premium", "Mehr Funktionen freischalten", `<span class="pill tf-pro">ab ${esc(PRICES.pro)} €</span>`];
@@ -5654,7 +5654,21 @@ let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
 const proOnly = () => isGuest && myPro && myPro.active && !(myPremium && myPremium.active);
 const premOn = () => isGuest && myPremium && myPremium.active;
-function applyTier(){ document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("look-free", !!isGuest && !proOnly() && !premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
+/* „Neu“ nach einem Upgrade: neu freigeschaltete Funktionen markieren, bis man sie einmal antippt */
+const FEAT_ALL = ["assistant","icon","morgenbrief","melden","routinen","ziele","schulweg","abos","finanzen","mitschrift","monatsbericht"];
+let featNewSet = new Set(JSON.parse(localStorage.getItem("ypa-neu") || "[]"));
+function featNew(){
+  if (!isGuest) return;
+  const now = premOn() ? FEAT_ALL : proOnly() ? [...((myPro || {}).extras || []).map(e => e.key), "icon"] : [];
+  const old = localStorage.getItem("ypa-frei");
+  if (old != null){ const was = new Set(JSON.parse(old)); now.filter(k => !was.has(k)).forEach(k => featNewSet.add(k)); }
+  [...featNewSet].forEach(k => { if (!now.includes(k)) featNewSet.delete(k); });
+  localStorage.setItem("ypa-frei", JSON.stringify(now)); localStorage.setItem("ypa-neu", JSON.stringify([...featNewSet]));
+}
+const isNew = (...ks) => ks.some(k => featNewSet.has(k));
+const nwTag = (...ks) => isNew(...ks) ? '<span class="nw">Neu</span>' : "";
+window.seenNew = (...ks) => { ks.forEach(k => featNewSet.delete(k)); localStorage.setItem("ypa-neu", JSON.stringify([...featNewSet])); };
+function applyTier(){ featNew(); document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("look-free", !!isGuest && !proOnly() && !premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
 /* Premium-Design „Smaragd & Gold“: große Premium-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
 /* Unterstützung für den Entwickler: Kasten auf „Heute“ (✕ blendet 30 Tage aus) mit Bestätigung im Kasten */
@@ -5841,16 +5855,16 @@ function premMore(PR, d = {}){
   const nR = M.routinen, nW = M.beobachten;
   const Z = PR.plaene;
   const rows = [
-    Z ? ["🎯", "purple", "Ziele", Z.length ? `${esc(Z[0].titel)}${Z[0].naechster ? " · " + esc(Z[0].naechster.text) : ""}` : "Ziel rückwärts planen", "todayPage('ziele')"] : null,
-    PR.fristen === undefined ? null : ["📌", "red", "Abos & Fristen", nx ? `${esc(nx.name)} · ${tageTxt(nx.tage)}` : (F.liste || []).length ? `${F.liste.length} eingetragen` : "Noch nichts eingetragen", "watchSheet()", nx && nx.tage <= 3],
-    nR != null || nW != null ? ["⏳", "teal", "Routinen & Beobachtungen", `${nR || 0} ${nR === 1 ? "Routine" : "Routinen"} · ${nW || 0} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "routinesSheet()"] : null,
-    pr ? ["🔔", "orange", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "proactiveSheet()"] : null,
+    Z ? ["🎯", "purple", "Ziele", Z.length ? `${esc(Z[0].titel)}${Z[0].naechster ? " · " + esc(Z[0].naechster.text) : ""}` : "Ziel rückwärts planen", "todayPage('ziele')", false, "ziele"] : null,
+    PR.fristen === undefined ? null : ["📌", "red", "Abos & Fristen", nx ? `${esc(nx.name)} · ${tageTxt(nx.tage)}` : (F.liste || []).length ? `${F.liste.length} eingetragen` : "Noch nichts eingetragen", "watchSheet()", nx && nx.tage <= 3, "abos"],
+    nR != null || nW != null ? ["⏳", "teal", "Routinen & Beobachtungen", `${nR || 0} ${nR === 1 ? "Routine" : "Routinen"} · ${nW || 0} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "routinesSheet()", false, "routinen"] : null,
+    pr ? ["🔔", "orange", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "proactiveSheet()", false, "melden"] : null,
     d.tier === "pro" ? ["💎", "yellow", "Noch mehr mit Premium", "Finanzen, Sprachmodus, Mitschrift, Mein Assistent …", "premiumSheet()"] : null,
   ].filter(Boolean);
   const sum = [nx ? `${esc(nx.name)} ${tageTxt(nx.tage)}` : "", nR ? `${nR} ${nR === 1 ? "Routine" : "Routinen"}` : ""].filter(Boolean).join(" · ") || rows.filter(r => r[1] !== "yellow").slice(0, 3).map(r => r[2].split(" ")[0]).join(", ");
   const open = sessionStorage.getItem("ypa-pmore") === "1";
-  return `<details class="pmore"${open ? " open" : ""} ontoggle="sessionStorage.setItem('ypa-pmore', this.open ? '1' : '0')"><summary class="cell ic"><span class="badge b-indigo">✨</span><div class="grow"><b>Läuft für dich</b><div class="small muted">${sum}</div></div><span class="chev pm-chev">›</span></summary>
-    <div class="pm-in">${rows.map(([e, c, t, sub, fn, warn]) => `<button class="cell ic" onclick="${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div></div><span class="chev">›</span></button>`).join("")}</div></details>`;
+  return `<details class="pmore"${open ? " open" : ""} ontoggle="sessionStorage.setItem('ypa-pmore', this.open ? '1' : '0')"><summary class="cell ic"><span class="badge b-indigo">✨</span><div class="grow"><b>Läuft für dich</b><div class="small muted">${sum}</div></div>${nwTag(...rows.map(r => r[6]).filter(Boolean))}<span class="chev pm-chev">›</span></summary>
+    <div class="pm-in">${rows.map(([e, c, t, sub, fn, warn, k]) => `<button class="cell ic" onclick="${k ? `seenNew('${k}');` : ""}${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${warn ? "tb-warn" : "muted"}">${sub}</div></div>${k ? nwTag(k) : ""}<span class="chev">›</span></button>`).join("")}</div></details>`;
 }
 function premSaved(G){
   if (!G) return "";
