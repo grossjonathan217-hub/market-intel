@@ -2443,8 +2443,10 @@ function tdLayout(){
   if (by["Heute steht an"]){ used.add("Heute steht an"); const gr = mk("group v4next"); gr.appendChild(clone(by["Heute steht an"])); out.push(head("Als Nächstes"), gr); }
   // Dein Tag (Reihenfolge wie unter „Anpassen“)
   const day = on.filter(e => TD_DAY.includes(e.dataset.k));
+  if (by["E-Mails"]) day.push(by["E-Mails"]);   // E-Mails immer als unterster Balken über „Mehr“
   if (day.length){ const gr = mk("group"); day.forEach(e => { used.add(e.dataset.k); gr.appendChild(clone(e)); }); out.push(head("Dein Tag"), gr); }
   // Mehr: kleine Kacheln
+  if (T.querySelector(".pmore")) used.add("Deine Ziele");   // Ziele stehen dann in „Läuft für dich“
   const more = on.filter(e => !used.has(e.dataset.k) && !TD_DAY.includes(e.dataset.k));
   if (more.length){ const gr = mk("v4g");
     more.forEach(e => { const k = e.dataset.k, sm = e.querySelector(".small"), v = e.querySelector(".val"), t = document.createElement("button");
@@ -5811,7 +5813,9 @@ function premMore(PR){
   const M = PR.mehr, F = PR.fristen || {}, pr = M.melden || {};
   const L = (F.liste || []).filter(x => x.tage != null && x.tage >= 0).sort((a, b) => a.tage - b.tage), nx = L[0];
   const nR = M.routinen, nW = M.beobachten;
+  const Z = PR.plaene;
   const rows = [
+    Z ? ["🎯", "purple", "Ziele", Z.length ? `${esc(Z[0].titel)}${Z[0].naechster ? " · " + esc(Z[0].naechster.text) : ""}` : "Ziel rückwärts planen", "todayPage('ziele')"] : null,
     ["📌", "red", "Abos & Fristen", nx ? `${esc(nx.name)} · ${tageTxt(nx.tage)}` : (F.liste || []).length ? `${F.liste.length} eingetragen` : "Noch nichts eingetragen", "watchSheet()", nx && nx.tage <= 3],
     nR != null || nW != null ? ["⏳", "teal", "Routinen & Beobachtungen", `${nR || 0} ${nR === 1 ? "Routine" : "Routinen"} · ${nW || 0} ${nW === 1 ? "Beobachtung" : "Beobachtungen"}`, "routinesSheet()"] : null,
     ["🔔", "orange", "YPA meldet sich von selbst", `Abendcheck ${pr.abend ? "um " + esc(pr.abend_zeit) : "aus"} · Wochenrückblick ${pr.woche ? "an" : "aus"}`, "proactiveSheet()"],

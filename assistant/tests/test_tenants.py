@@ -633,7 +633,8 @@ def test_minute_tick_admin_test_accounts_only_reminders(svc, settings):
     pushed = []
 
     async def fake_push(s, text, title="Assistent", url="/app/#chat"):
-        pushed.append((s, title))
+        if "Tee" in text:   # nur die Erinnerung zählen (das Besitzer-Konto kann je nach Uhrzeit Eigenes schicken)
+            pushed.append((s, title))
         return 0 if s is gsvc else 1
     real_push, webapp.push_all = webapp.push_all, fake_push
     called = []

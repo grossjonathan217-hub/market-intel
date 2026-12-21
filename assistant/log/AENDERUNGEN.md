@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.28** (`app/web/sw.js`). Tests: 412 grün (`python -m pytest -q`).
+- App-Version: **v2.29** (`app/web/sw.js`). Tests: 412 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 21.12.2026 – v2.29 Heute: Ziele in „Läuft für dich“, E-Mails als letzter Balken
+- Ziele als erste Zeile in „Läuft für dich“ (nicht mehr unter „Mehr“)
+- E-Mails steht immer als unterster Balken in „Dein Tag“, direkt über „Mehr“
 
 ### 21.12.2026 – v2.28 Heute: Balken „Läuft für dich“
 - Ganz unten auf Heute ein aufklappbarer Balken mit Abos & Fristen, Routinen & Beobachtungen, YPA meldet sich von selbst (Zeit gespart bleibt nur in der Einrichtung)
