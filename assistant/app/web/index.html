@@ -1310,6 +1310,7 @@ html body #today .hero2 .hs .hs-t{--k:var(--c4)}html body #today .hero2 .hs .hs-
 #today .v4w{display:block;margin:6px auto 0;border:0;background:none;font:inherit;font-size:14px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #today .v4q{display:flex;justify-content:space-around;margin:18px 4px 6px}
 #today .v4q button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:12px;color:var(--text);width:72px;padding:0}
+#today .v4q3{justify-content:center;gap:28px}#today .v4q3 button{width:80px}#today .v4q3 span{width:60px!important;height:60px!important;border-radius:19px!important}
 #today .v4q span{width:52px;height:52px;border-radius:17px;display:grid;place-items:center;background:color-mix(in srgb,var(--k) 22%,var(--card))}
 html body #today .v4q span svg{width:22px;height:22px;stroke-width:2!important;color:var(--k)!important;stroke:var(--k)!important;filter:none!important}
 html body #today .v4x .badge.badge.badge{background:color-mix(in srgb,var(--k) 24%,var(--card))!important;background-image:none!important;color:var(--k)!important;box-shadow:none!important;border:0!important}
@@ -2438,8 +2439,8 @@ function tdLayout(){
   if (W && hd){ const b = document.createElement("button"); b.type = "button"; b.className = "v4w v4x"; b.setAttribute("onclick", W.getAttribute("onclick"));
     b.textContent = "☁︎ " + ((W.querySelector(".small") || {}).textContent || "Wetter") + " ›"; hd.after(b); } else used.delete("Wetter");
   // Schnellzugriff
-  const Q = TD_QUICK.filter(([k]) => by[k]);
-  if (Q.length){ const q = mk("v4q"); Q.forEach(([k, l]) => { const e = by[k], b = document.createElement("button"); b.type = "button"; b.setAttribute("onclick", e.getAttribute("onclick"));
+  const Q = TD_QUICK.filter(([k]) => by[k] && !by[k].querySelector(".val .pill"));   // gesperrt (z. B. Mitschrift ohne Premium) → Knopf weg
+  if (Q.length){ const q = mk("v4q" + (Q.length < 4 ? " v4q3" : "")); Q.forEach(([k, l]) => { const e = by[k], b = document.createElement("button"); b.type = "button"; b.setAttribute("onclick", e.getAttribute("onclick"));
       const bd = e.querySelector(".badge"), gl = bd && !bd.querySelector("svg") && _GL[_gk(bd.textContent.trim())];
       b.innerHTML = `<span style="--k:${col(k)}">${gl ? glyphSvg(gl[1]) : bd ? bd.innerHTML : ""}</span>${l}`; q.appendChild(b); }); out.push(q); }
   // Als Nächstes
