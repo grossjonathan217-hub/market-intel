@@ -42,7 +42,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 
 ## ⚠️ ZUERST
 - [ ] Kurzbefehl-Vorlagen Fokus-An / Fokus-Aus als iCloud-Link erstellen und unter Administrator → Kurzbefehl-Vorlagen eintragen (sonst können Nutzer „Nicht stören“ nicht mit einem Tipp holen).
-- [ ] ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
+- [x] (läuft laut Besitzer, 21.12.) ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
 
 ## Vor dem Start (Release)
 - [ ] Zahlungen einrichten: Anbieter empfehlen (PayPal oder besser), dann „Kostenlos upgraden“ im Admin ausschalten.
@@ -53,7 +53,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
       Danach mit Testkonto „Passwort vergessen“ testen. (Ersetzt den Gmail-Weg und löst die AVV-Frage.)
       Ab dann gilt automatisch: Code per E-Mail bei Anmeldung, Passwort ändern und Konto löschen; Eltern-Links für Abos.
       Testen: neues Konto (unter 18, mit Eltern-Adresse) → Code kommt → Premium → „Link an Eltern senden“ → Link öffnen.
-- [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
+- [x] (läuft laut Besitzer, 21.12.) Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
       „Passwort vergessen“-Codes raus (App-Passwort ging beim privaten Konto nicht → eigene Gmail nur für YPA anlegen).
 - [x] KI-Sparen für alle (11.12.): Sparmodus + Werkzeugauswahl für alle Stufen und Admin; Chat immer sparsames Modell, starkes nur bei schweren Aufgaben. Tageslimits unverändert.
   KI-Stufen: kostenlos = Spar, Pro + Admin = Mittel, Premium = Voll (Verlauf 15). Bei zu vielen Schritten: „Wow, das war etwas viel …“ + „weiter“.
