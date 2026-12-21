@@ -19,7 +19,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## 🏷️ Tarife Kostenlos · Pro · Premium je Modul (v2.31)
 - [x] Zuordnung, Server-Sperren, Heute, Einrichtung, „Tarife vergleichen“, „Neu“ nach Upgrade, Kontingent 30 (21.12.)
 - [ ] Besitzer: Server aktualisieren und mit den Testkonten (kostenlos / Pro / Premium) einmal durchtippen
-- [ ] Wetter-Zeile auf „Heute“ als Tippfläche etwas klein (design.py pruef)
+- [x] Wetter-Zeile auf „Heute“: Größe bleibt so (Besitzer, 21.12.) – Hinweis von design.py pruef ignorieren
 
 ## 💶 Schülerpreise + Jahresabo (v2.30)
 - [x] Entwurf freigegeben und eingebaut (21.12.)
