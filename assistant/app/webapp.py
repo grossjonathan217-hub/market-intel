@@ -2670,6 +2670,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                              "used_name": i.get("used_name"), "used_at": i.get("used_at"),
                              "left": bool(i.get("left_at"))} for i in invs]}
 
+    @app.get("/app/api/tarife")
+    async def tarife_get(request: Request):
+        """Für „Tarife vergleichen“: Pro-Pakete je Modul und Preise (Schüler −30 %)."""
+        ctx(request)
+        from .tenants import PRO_PLANS
+        f = lambda v: v.replace(".", ",").removesuffix(",00")  # noqa: E731
+        return {"plans": {k: list(v["extras"]) for k, v in PRO_PLANS.items()},
+                "names": {k: v["name"] for k, v in PRO_PLANS.items()},
+                "price": {k: {"pro": f(paypal.price("pro", "monat", k == "schueler")),
+                              "premium": f(paypal.price("premium", "monat", k == "schueler")),
+                              "year": f(paypal.price("premium", "jahr", k == "schueler"))} for k in PRO_PLANS}}
+
     @app.get("/app/api/family")
     async def family_get(request: Request):
         uid, svc, _ = ctx(request)

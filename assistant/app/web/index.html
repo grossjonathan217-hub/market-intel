@@ -457,6 +457,11 @@ html[data-theme=dark] body.tb-edit #tb-grp>.tb-drag{background:#22262e!important
 .fk-hero.off{background:linear-gradient(135deg,#5b6478,#2a3142)}.fk-moon{font-size:34px;line-height:1}.fk-hero b{font-size:19px;display:block}.fk-hero .small{opacity:.85}
 .fk-time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}.fk-step{display:flex;gap:10px;align-items:flex-start}.fk-n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .fk-btns{display:flex;gap:8px;margin-top:10px}.fk-btns .btn{flex:1;padding:11px 6px;font-size:15px}
+.tf-seg{margin:10px 0 8px}.tf-mods{display:flex;gap:6px;justify-content:center;margin-bottom:12px}.tf-m{padding:7px 14px;min-height:34px;border-radius:999px;font:inherit;font-size:13px;border:0;background:var(--card);color:var(--text)}.tf-m.on{background:var(--accent);color:#fff}
+.tf-head{border-radius:16px;padding:14px 16px;margin-bottom:6px;background:var(--card);color:var(--text)}.tf-name{font-weight:700;font-size:20px}.tf-price{font-size:28px;font-weight:800;margin:2px 0}.tf-price small{font-size:14px;font-weight:500;opacity:.7}
+.tf-h-pro{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0);color:#2e3642}.tf-h-pro .small{color:#2e3642}.tf-h-premium{background:linear-gradient(135deg,#fff6dc,#dcb867);color:#4a3510}.tf-h-premium .small{color:#4a3510}
+.tf-cur{font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.12)}.tf-ok{color:#22a35a;font-weight:800;font-size:18px;padding:0 6px}.tf-off{opacity:.55}
+.tf-link{display:block;margin:12px auto 0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--accent);min-height:44px}
 .pteaser{width:100%;text-align:left;display:flex}.tf-pro{background:linear-gradient(135deg,#f7f9fb,#cfd6df 45%,#98a2b0)!important;color:#2e3642!important}
 .pmore{margin:18px 0 0;border-radius:var(--r,14px);overflow:hidden;background:var(--card)}.pmore>summary{list-style:none;cursor:pointer}.pmore>summary::-webkit-details-marker{display:none}.pmore .pm-chev{transition:transform .2s}.pmore[open] .pm-chev{transform:rotate(90deg)}.pm-in .cell{border-top:1px solid var(--line)}
 .prem-year{font-size:13px;font-weight:500;opacity:.8;margin-top:2px}
@@ -4537,7 +4542,7 @@ function listsHtml(d){
   h += d.lists.filter(L => !WISH(L.kind)).map(row).join("");
   h += `</div><div class="group">`;
   const newBtn = (label, arg) => d.can_create ? `<button class="cell ic" onclick="newList(${arg})"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">${label}</span></button>`
-                    : myUsage === "privat" ? `<button class="cell ic" onclick="proSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill">Pro</span></button>`
+                    : proKeys(myUsage).includes("listen") ? `<button class="cell ic" onclick="proSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill tf-pro">Pro</span></button>`
                     : `<button class="cell ic" onclick="premiumSheet()"><span class="badge b-blue">＋</span><span class="grow">${label}</span><span class="pill">Premium</span></button>`;
   const add = d.can_add || [], prem = !!d.premium;
   const addBtn = (kind, label) => `<button class="cell ic" onclick="addBasicList('${kind}')"><span class="badge b-blue">＋</span><span class="grow" style="color:var(--accent)">${label}</span></button>`;
@@ -5648,7 +5653,13 @@ const PRO_TEXT = {
   beruf: {morgenbrief:"<b>Morgenbrief</b> mit Terminen, wichtigen Mails und To-dos", hintergrund:"<b>Recherchen & Ausarbeitungen</b> gründlich im Hintergrund", beobachten:"<b>Webseiten beobachten</b> – z. B. Jobangebote, Preise, News"},
   privat: {routinen:"<b>Eigene Routinen</b> – z. B. sonntags Essensplan und Einkaufsliste", beobachten:"<b>Preise & Webseiten beobachten</b> – z. B. Tickets, Angebote", morgenbrief:"<b>Morgenbrief</b> mit Wetter, Terminen und To-dos"},
 };
-const PRO_ADD = {privat: ["<b>Apple Home komplett</b> – Licht, Steckdosen, Heizung und alles aus der Home-App, auch mit Zeitplan", "<b>Geteilte Listen</b> – z. B. die Einkaufsliste mit Familie oder Mitbewohnern, alle sehen Änderungen sofort"]};
+const PRO_ALL = {tagesplan: "<b>Tagesplan</b> – To-dos und Lernen passend in die freien Lücken", ziele: "<b>Ziele rückwärts planen</b> – z. B. bis zur Prüfung in kleinen Schritten", schulweg: "<b>Schulweg-Wächter</b> – meldet sich, wenn dein Bus ausfällt",
+  abos: "<b>Abos & Fristen</b> – Verträge im Blick, rechtzeitig kündigen", listen: "<b>Gemeinsame Listen</b> – z. B. die Einkaufsliste mit Familie oder Freunden",
+  monatsbericht: "<b>Monatsbericht</b> – dein Monat auf einen Blick", geraete: "<b>Alle Geräte aus der Home-App</b> – Steckdosen, Heizung & mehr (Zeitpläne mit Premium)"};
+const PRO_TEXT0 = Object.fromEntries(Object.entries(PRO_TEXT).map(([k, v]) => [k, Object.keys(v)]));
+for (const k in PRO_TEXT) PRO_TEXT[k] = {...PRO_ALL, ...PRO_TEXT[k]};
+const proKeys = (k) => (window._tarife && window._tarife.plans[k]) || (k === myUsage && myPro && myPro.extras ? myPro.extras.map(e => e.key) : PRO_TEXT0[k] || []);
+const PRO_ADD = {};
 const proItems = (pro) => [...PRO_BASE, ...(PRO_ADD[myUsage] || []), ...((pro && pro.extras) || []).map(x => (PRO_TEXT[myUsage] || {})[x.key] || `<b>${esc(x.name)}</b>`)];
 let myPro = null;
 /* Pro-Design „Sternennacht“: nur bei aktivem Pro (Premium bekommt später ein eigenes Design) */
@@ -6058,7 +6069,7 @@ const proCard = (k, sel, onclick) => { const u = USAGES[k];
   return `<button type="button" class="usage-opt pro-opt pro-pick${sel?" on":""}" onclick="${onclick}"><span class="ribbon pro-rib">Pro</span>
   <div class="row" style="gap:12px;align-items:center"><span class="badge b-teal${sel?" spark":""}">🚀</span><div class="grow" style="text-align:left"><b class="pro-name">${u.name}-Pro</b><div class="small muted">${u.name} – nur stärker.</div></div><span class="radio${sel?" on":""}"></span></div>
   <div class="pro-price">${PRO_PRICE}</div>
-  <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${[...PRO_BASE, ...(PRO_ADD[k] || []), ...Object.values(PRO_TEXT[k] || {})].map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
+  <ul class="pro-list"><li><b>Alles aus ${u.name}</b></li>${[...PRO_BASE, ...(PRO_ADD[k] || []), ...proKeys(k).map(x => (PRO_TEXT[k] || {})[x]).filter(Boolean)].map(x=>`<li>${x}</li>`).join("")}</ul></button>`; };
 function showUsage(expired){
   let sel = null;
   const bg = document.createElement("div"); bg.className = "usage-bg" + (expired ? " lock-bg" : "");
@@ -6485,7 +6496,7 @@ window.premiumSheet = async () => {
   if (P.active && !P.trial) info += aboLink();
   const label = canTrial ? "Gratis testen" : "Fertig";
   const famLink = P.family_member || P.family ? "" : `<button type="button" class="cell ic" style="margin-top:10px;border-radius:12px" onclick="familySheet()"><span class="badge b-orange">👨‍👩‍👧</span><div class="grow">Für die ganze Familie?<div class="small muted">Gemeinsame Einkaufsliste, Aufgaben verteilen – für 4 oder 6 Konten</div></div><span class="chev">›</span></button>`;
-  sheet("Premium", `${premiumCard(false, "")}${info}${famLink}${LEGAL_LINKS}`, async () => {
+  sheet("Premium", `${premiumCard(false, "")}${tfLink()}${info}${famLink}${LEGAL_LINKS}`, async () => {
     if (label === "Gratis testen"){ const r = await post("/app/api/premium/trial"); myPremium = r.premium; toast("Premium-Test läuft ✓"); renderMore(); }
   }, label);
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
@@ -6560,11 +6571,11 @@ window.proSheet = async () => {
   let info;
   if (R.active && R.free) info = freeInfo(R.name);
   else if (R.active && S && S.plan === "pro" && S.cancelled) info = `<div class="tip"><i data-g="ok"></i> Gekündigt. ${esc(R.name)} bleibt aktiv bis <b>${dl(R.until)}</b>, danach wird nichts mehr abgebucht.</div>`;
-  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (10 €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
+  else if (R.active) info = `<div class="tip"><i data-g="ok"></i> ${esc(R.name)} ist aktiv. Nächste Abbuchung: <b>${dl(R.until)}</b> (${esc(PRICES.pro)} €)${S && S.number ? ` · Vertrag ${esc(S.number)}` : ""}.</div>${S && S.failed ? `<div class="tip" style="background:color-mix(in srgb,var(--bad) 15%,transparent)"><i data-g="⚠️"></i> Die letzte Abbuchung ist fehlgeschlagen – bitte unter Konto → Zahlungsmittel ein belastbares hinterlegen.</div>` : ""}<button type="button" class="linkbtn" style="display:block;margin:10px auto 0" onclick="this.closest('.sheet-bg').remove();premiumSheet()">Zu Premium wechseln (Pro-Rest wird angerechnet)</button>`;
   else if (myPremium && myPremium.active && !myPremium.trial) info = `<div class="tip"><i data-g="💎"></i> Du hast Premium – da ist alles aus ${esc(R.name)} schon drin.</div>`;
   else info = `<div data-checkout></div>`;
   if (R.active) info += aboLink();
-  sheet(esc(R.name), `${card}${info}${LEGAL_LINKS}`, async () => {}, "Fertig");
+  sheet(esc(R.name), `${card}${tfLink()}${info}${LEGAL_LINKS}`, async () => {}, "Fertig");
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   checkout(sb && sb.querySelector("[data-checkout]"), () => { sb.remove(); toast(`Danke! ${R.name} ist aktiv ✓`); refreshHint(); start(); }, "pro");
 };
@@ -7070,7 +7081,7 @@ async function renderMoreInner(){
   if (acc){ window._accBody = await accountHtml(acc); h += meCard(acc); const kp = $("#konto-pg"); if (kp){ kp.innerHTML = window._accBody; secRefresh(); } }
   if (isGuest){ myPremium = me.premium || myPremium; mySub = me.sub || null; }
   if (isGuest){ const R = me.pro || {}; myPro = me.pro || null; const P = me.premium || {}; applyTier();
-    if (!R.active && R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, 3 Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
+    if (!R.active && R.available && P.active && P.trial) h += `<div class="group" style="margin-top:12px"><button class="cell ic promo-b pro-b" onclick="proSheet()"><span class="badge b-teal spark">🚀</span><div class="grow"><b>${esc(R.name)}</b><div class="small muted">Kein Limit, bessere KI, ${(R.extras || []).length} Extras</div></div><span class="promo-price">${PRO_PRICE}</span><span class="chev">›</span></button></div>`; }
   if (isGuest){ const R = me.pro || {}, P = me.premium || {}, S = me.sub || {};  // Aktuelles Abonnement (nur Pro/Premium)
     const onPrem = P.active && !P.trial && !P.family_member, onPro = !onPrem && !P.family_member && R.active;
     const famN = {familie: "Familie", familie_plus: "Familie Plus"}[P.family], famP = {familie: "40 € / Monat", familie_plus: "50 € / Monat"}[P.family];
@@ -7079,7 +7090,7 @@ async function renderMoreInner(){
       since: onPrem ? P.since : R.since, price: onPrem ? (famP || PREMIUM_PRICE) : PRO_PRICE, paidSub: !!S.number && !(onPrem ? P.free : R.free),
       next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
   }
-  h += isGuest ? aboCard(me) : "";
+  h += isGuest ? aboCard(me) + tfLink() : "";
   h += quickTiles();
   if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
@@ -7152,7 +7163,73 @@ window.extendPage = async () => {
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-orange spark">👨‍👩‍👧</span><div class="grow" style="text-align:left"><b class="prem-name">${F.role === "head" ? esc(F.plan_name) : "Familien-Abo"}</b><div class="small muted">${F.role === "head" ? `${F.members.length + 1} von ${F.slots} Konten · ${F.free > 0 ? F.free + " frei" : "alle Plätze vergeben"}` : F.role === "member" ? `Du bist in der Familie von ${esc(F.head_name)}` : "Premium für die ganze Familie"}</div></div><span class="radio${fam ? " on" : ""}"></span></div>
       <div class="prem-price">40 € / Monat <span class="prem-trial">4 Konten · 50 € für 6</span></div>
       <ul class="prem-list">${FAM_ITEMS.map(x => `<li>${x}</li>`).join("")}</ul></button>`; }
+  b += tfLink();
   const pg = listPage("Modul erweitern"); pg.querySelector("[data-body]").innerHTML = b; };
+/* Tarife vergleichen: Kostenlos · Pro · Premium je Modul. Pro-Pakete und Preise kommen vom Server (/app/api/tarife). */
+const TF_MODS = {schueler: "Schüler", beruf: "Beruf", privat: "Privat"};
+// [Symbol, Name, Untertitel, Regel]  Regel: "free" | "untis" (kostenlos nur für Schüler) | Pro-Schlüssel | "prem" | {free, pro, premium} Texte
+const TF_ROWS = [
+  ["Alltag", [
+    ["✅", "To-dos, Erinnerungen, Listen", "Unbegrenzt", "free"],
+    ["⏰", "Wecker, Wetter, Bahn, Kalender", "Mit Kurzbefehlen aufs iPhone", "free"],
+    ["🎓", "Stundenplan & Hausaufgaben", "Aus WebUntis", "untis"],
+    ["✉️", "Wichtige E-Mails", "Auf „Heute“", "free"],
+    ["💡", "Licht an/aus", "Apple Home", "free"]]],
+  ["KI", [
+    ["💬", "Chat mit YPA", "", {free: "30 ausführliche Antworten am Tag", pro: "Kein Tageslimit · bessere KI", premium: "Kein Tageslimit · beste KI · Vorrang"}]]],
+  ["Passend zu deinem Modul", [
+    ["☀️", "Morgenbrief", "Jeden Morgen dein Tag", "morgenbrief"],
+    ["⏳", "Eigene KI-Routinen", "Z. B. jeden Tag Vokabeln abfragen", "routinen"],
+    ["🔎", "Aufträge im Hintergrund", "YPA recherchiert gründlich", "hintergrund"],
+    ["👀", "Webseiten & Preise beobachten", "Meldet sich bei Änderungen", "beobachten"],
+    ["🗓️", "Tagesplan", "To-dos & Lernen in die Lücken", "tagesplan"],
+    ["🎯", "Ziele rückwärts planen", "Z. B. bis zur Prüfung", "ziele"],
+    ["🚌", "Schulweg-Wächter", "Meldet sich, wenn dein Bus ausfällt", "schulweg"],
+    ["📌", "Abos & Fristen", "Rechtzeitig kündigen", "abos"],
+    ["👥", "Gemeinsame Listen", "Mit Freunden & Familie", "listen"],
+    ["📊", "Monatsbericht", "Dein Monat auf einen Blick", "monatsbericht"],
+    ["🏠", "Alle Geräte aus der Home-App", "Steckdosen, Heizung & mehr", "geraete"]]],
+  ["Nur Premium", [
+    ["💶", "Finanzen", "Kontostand, Belege, Sparen", "prem"],
+    ["🎙️", "Mitschrift", "Aufnehmen → Zusammenfassung & To-dos", "prem"],
+    ["🗣️", "Sprachmodus", "Mit YPA sprechen", "prem"],
+    ["📄", "Fotos → Aufgaben, Dokumente, Briefe", "", "prem"],
+    ["🎁", "Geschenkideen", "", "prem"],
+    ["⏲️", "Licht & Geräte mit Zeitplan", "", "prem"],
+    ["🤖", "Mein Assistent", "Name & Charakter", "prem"],
+    ["🔔", "YPA meldet sich von selbst", "Abendcheck, Wochenrückblick", "prem"],
+    ["👨‍👩‍👧", "Familien-Abo", "Premium für 4 oder 6 Konten", "prem"]]],
+];
+window.tarifPage = async (tier, mod) => {
+  let D = window._tarife; if (!D){ try { D = window._tarife = await api("/app/api/tarife"); } catch(e){ toast(e.message); return; } }
+  const cur = premOn() || !isGuest ? "premium" : proOnly() ? "pro" : "free";
+  mod = mod || (TF_MODS[myUsage] ? myUsage : "schueler"); tier = tier || (cur === "free" ? "pro" : "premium");
+  const pl = D.plans[mod] || [], pr = D.price[mod] || {};
+  const has = (rule, t) => typeof rule === "object" ? true : rule === "free" ? true : rule === "untis" ? (t === "premium" || mod === "schueler")
+    : rule === "prem" ? t === "premium" : t === "premium" || (t === "pro" && pl.includes(rule));
+  const nm = {free: "Kostenlos", pro: D.names[mod] || "Pro", premium: "Premium"};
+  let h = `<div class="seg tf-seg">${["free","pro","premium"].map(k => `<button type="button" class="${k === tier ? "on" : ""}" onclick="tarifPage('${k}','${mod}')">${k === "free" ? "Kostenlos" : k === "pro" ? "Pro" : "Premium"}</button>`).join("")}</div>
+    <div class="tf-mods">${Object.entries(TF_MODS).map(([k, l]) => `<button type="button" class="tf-m ${k === mod ? "on" : ""}" onclick="tarifPage('${tier}','${k}')">${l}</button>`).join("")}</div>
+    <div class="tf-head tf-h-${tier}"><div class="row between" style="align-items:baseline"><div class="tf-name">${esc(nm[tier])}</div>${tier === cur && mod === myUsage ? `<span class="tf-cur">Dein Tarif</span>` : ""}</div>
+      <div class="tf-price">${tier === "free" ? "0 €" : esc(pr[tier]) + " €"}<small>${tier === "free" ? " für immer" : " / Monat"}</small></div>
+      <div class="small">${tier === "free" ? "Dein Alltag – kostenlos" : tier === "pro" ? "Kein Limit, bessere KI und was zu deinem Modul passt" : `Alles. Das Beste vom Besten.${pr.year ? ` Oder ${esc(pr.year)} € im Jahr.` : ""}`}${mod === "schueler" && tier !== "free" ? " · 🎓 Schülerpreis −30 %" : ""}</div></div>`;
+  for (const [g, rows] of TF_ROWS){
+    h += `<div class="sec">${g}</div><div class="group">` + rows.map(([e, t, sub, rule]) => {
+      const yes = has(rule, tier), txt = typeof rule === "object" ? rule[tier] : sub;
+      const lock = yes ? `<span class="tf-ok">✓</span>` : has(rule, "pro") ? `<span class="pill tf-pro">ab Pro</span>` : `<span class="pill tf-prem">Premium</span>`;
+      return `<div class="cell ic${yes ? "" : " tf-off"}"><span class="badge b-${yes ? "blue" : "gray"}">${e}</span><div class="grow">${t}${txt ? `<div class="small muted">${txt}</div>` : ""}</div>${lock}</div>`; }).join("") + `</div>`;
+  }
+  const rank = {free: 0, pro: 1, premium: 2};
+  if (tier !== "free" && isGuest){
+    if (rank[cur] >= rank[tier] && (tier === "premium" || mod === myUsage)) h += `<div class="tip" style="margin-top:14px"><i data-g="ok"></i> Hast du schon.</div>`;
+    else if (tier === "pro" && mod !== myUsage) h += `<p class="foot" style="margin-top:14px">${esc(nm.pro)} gibt es nur im Modul ${TF_MODS[mod]}. Dein Modul ist ${esc((TF_MODS[myUsage]) || "")}.</p>`;
+    else h += `<button class="btn full" style="margin-top:16px" onclick="${tier === "pro" ? "proSheet()" : "premiumSheet()"}">${esc(nm[tier])} holen · ${esc(pr[tier])} €/Monat</button>`;
+  }
+  let pg = document.querySelector(".sheet-bg.tf-page");
+  if (!pg){ pg = listPage("Tarife vergleichen"); pg.classList.add("tf-page"); }
+  pg.querySelector("[data-body]").innerHTML = h;
+};
+const tfLink = () => `<button type="button" class="tf-link" onclick="tarifPage()">Alle Tarife vergleichen ›</button>`;
 window.switchUsage = () => {
   const p = listPage("Modul wechseln");
   p.querySelector("[data-body]").innerHTML = `<div class="tip" style="border-color:var(--bad)"><i data-g="⚠️"></i> <b>Achtung: Beim Wechsel gehen alle deine Daten verloren</b> – Chats, To-dos, Listen, Erinnerungen, Notizen, Dateien, Einrichtungen und alles, was YPA sich gemerkt hat. Das kann nicht rückgängig gemacht werden.</div>
@@ -7336,6 +7413,7 @@ function bootEarly(){
 }
 async function start(){
   if (!start.ran){ start.ran = true; bootEarly(); }
+  api("/app/api/tarife").then(D => { window._tarife = D; }).catch(() => {});
   try { const me = await api("/app/api/me"); isGuest = !!me.guest; setPrices(me.prices); myUsage = me.usage || null; myPremium = me.premium || null; myPro = me.pro || null; mySub = me.sub || null; myName = ((me.name || "").split(" ")[0]) || ""; setHint(me); setTabAvatar(me); applyTier(); if (me.data_ack === false) dataAckSheet();
     // Einladungslink geöffnet, obwohl schon jemand angemeldet ist: fragen, statt einfach das alte Konto zu öffnen
     const join = (location.hash.match(/^#join=([A-Z0-9-]{4,9})$/i)||[])[1];

@@ -43,3 +43,17 @@ def test_today_shows_only_pro_parts(svc, settings):
     assert prem["mehr"]["melden"] is None                                        # „meldet sich“ nur Premium
     f = _account(owner, "u@example.org", "schueler", "free")
     assert not f.get("/app/api/today").json().get("prem")
+
+
+def test_today_tier_fields_and_tarife(svc, settings):
+    owner, _ = _owner(svc, settings)
+    f = _account(owner, "v@example.org", "schueler", "free")
+    d = f.get("/app/api/today").json()
+    assert d["tier"] == "free" and d["pro_preview"]["price"] == "7"          # Schülerpreis im Pro-Hinweis
+    T = f.get("/app/api/tarife").json()
+    assert "schulweg" in T["plans"]["schueler"] and "abos" in T["plans"]["beruf"]
+    assert T["price"]["schueler"] == {"pro": "7", "premium": "14", "year": "126"}
+    assert T["price"]["privat"]["premium"] == "20"
+    p = _account(owner, "w@example.org", "beruf", "pro")
+    assert p.get("/app/api/today").json()["tier"] == "pro"
+    assert "abos" in p.get("/app/api/today").json()["extras"]
