@@ -794,9 +794,9 @@ FEEDBACK_KINDS = {"idee": "💡 Verbesserungsvorschlag", "fehler": "🐞 Fehler"
                   "sonstiges": "💬 Sonstiges", "einrichtung": "🛠️ Individuelle Einrichtung"}
 PREMIUM_ONLY_KINDS = {"einrichtung"}   # Wünsche, die die App noch nicht selbst verknüpfen kann – nur Premium
 PRIORITY_REPLY_MIN = 30                # Ziel-Antwortzeit für Premium-Anfragen
-LOGIN_MAX = 10       # falsche Passwörter pro Konto, dann kurz warten
-LOGIN_WAIT = 300     # … so viele Sekunden (5 Minuten)
-LOGIN_IP_MAX = 100   # falsche Passwörter pro Adresse in 15 Minuten (verschiedene Konten)
+LOGIN_MAX = 5        # falsche Passwörter pro Konto, dann warten
+LOGIN_WAIT = 900     # … so viele Sekunden (15 Minuten)
+LOGIN_IP_MAX = 50    # falsche Passwörter pro Adresse in 15 Minuten (verschiedene Konten)
 CODE_TRIES = 8       # Eingabeversuche pro E-Mail-Code
 CODES_PER_HOUR = 10  # Bestätigungs-/Anmelde-Codes per E-Mail pro Stunde und Adresse
 MAIL_RESEND_SEC = 30 # Bestätigungs-E-Mail erneut senden frühestens nach … Sekunden
@@ -1449,7 +1449,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             ip_limited("pwfail", request, LOGIN_IP_MAX, 900, add=True)
             fails["n"] += 1
             root.store.set(key, fails)
-            if row and fails["n"] == 5:
+            if row and fails["n"] == 3:
                 notify(row["id"], "⚠️ Mehrere falsche Passwort-Versuche für dein YPA-Konto.")
             rj = (root.store.get(REJECTED_MAILS_KEY) or {}).get(_h(email)) if not row else None
             if rj and rj.get("pw") and check_pw(str(data.get("password") or ""), rj["pw"]):

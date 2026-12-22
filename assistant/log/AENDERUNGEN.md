@@ -12,6 +12,9 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 22.12.2026 – Passwort-Grenzen wieder wie vorher
+- Anmelden mit Passwort: wieder 5 Versuche, dann 15 Minuten warten (Mail-Codes bleiben gelockert)
+
 ### 22.12.2026 – v2.39 Anmelden und Bestätigungs-Mails gelockert
 - Anmelden: 10 falsche Passwörter, dann nur 5 Minuten warten (vorher 5 / 15 Min.)
 - Codes per E-Mail: 10 pro Stunde (vorher 3–5), gelten 15 Minuten (vorher 5), 8 Eingabeversuche
