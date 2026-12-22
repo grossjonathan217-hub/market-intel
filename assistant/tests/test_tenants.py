@@ -886,7 +886,7 @@ def test_free_upgrade_before_launch(svc, settings, monkeypatch):
     fid = r["free_id"]
     assert r["premium"]["active"] and r["premium"]["free"] and tier(svc, gsvc) == "premium"
     assert r["mail_sent"] and sent[-1]["To"] == "f@example.org" and fid in sent[-1]["Subject"]
-    assert fid in sent[-1].get_content() and "Kündigen" in sent[-1].get_content()
+    assert fid in sent[-1].get_body(("plain",)).get_content() and "Kündigen" in sent[-1].get_body(("plain",)).get_content()
     assert a.get("/app/api/me").json()["premium"]["free_id"] == fid
     assert a.get("/app/api/me").json()["limit"]["unlimited"]
     # Bestätigung nochmal schicken (mit Sperre gegen Dauerklicken)

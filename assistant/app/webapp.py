@@ -4901,10 +4901,23 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 if svc.guest and premium_info(root, folder_of_svc(svc))["trial"] else None,
                 "has_ok_method": svc.guest and any(m.get("ok") for m in methods_of(folder_of_svc(svc)))}
 
-    async def mail_user(uid: int, subject: str, body: str) -> bool:
+    async def mail_user(uid: int, subject: str, body: str, html_body: str = "") -> bool:
         """E-Mail an die Adresse des Nutzerkontos – über das in der App verbundene Postfach des Admins."""
         rows = root.store.query("SELECT email FROM app_users WHERE id = ?", (uid,))
-        return await mail_to((rows[0]["email"] if rows else "") or "", subject, body)
+        return await mail_to((rows[0]["email"] if rows else "") or "", subject, body, html_body)
+
+    async def send_receipt(uid: int, pkg: str, sub_id: str, item: str, amount: str, method: str, next_txt: str,
+                           id_label: str = "Abo-ID") -> bool:
+        """Kaufbeleg nach dem Abschluss (Text + HTML, Abo-ID zum Kündigen hervorgehoben)."""
+        from .beleg import receipt
+        rows = root.store.query("SELECT email FROM app_users WHERE id = ?", (uid,))
+        now = root.now()
+        sub, text, html_ = receipt(provider=legal.provider(root), price_note=legal.price_note(root),
+                                   customer=(rows[0]["email"] if rows else "") or "", name=user_name(uid), pkg=pkg,
+                                   sub_id=sub_id, receipt_no=f"{sub_id}-{now:%Y%m%d}", when=now.strftime("%d.%m.%Y, %H:%M Uhr"),
+                                   item=item, amount=amount, method=method, next_txt=next_txt,
+                                   base_url=root.settings.base_url or "", id_label=id_label)
+        return await mail_user(uid, sub, text, html_)
 
     async def mail_to(to: str, subject: str, body: str, html_body: str = "", headers: dict | None = None,
                       frm: str = "", frm_name: str = "") -> bool:
@@ -5023,7 +5036,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = new
         root.store.set(PREMIUM_KEY, allp)
         sub, body = free_mail("start", user_name(uid), pkg_of(new), fid)
-        sent = await mail_user(uid, sub, body)
+        sent = await send_receipt(uid, pkg_of(new), fid, f"YPA {pkg_of(new)} – kostenloses Upgrade vor dem Start", "0,00",
+                                  "keine (kostenlos)", "Vor dem offiziellen Start wird nichts abgebucht. Bevor Bezahlen "
+                                  "eingeführt wird, fragen wir dich vorher.")
         svc.store.note("konto", body)
         return {"ok": True, "premium": premium_info(root, folder), "pro": pro_info(root, folder), "free_id": fid,
                 "mail_sent": sent}
@@ -5042,8 +5057,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(429, "Bitte warte kurz – die E-Mail wurde gerade erst geschickt.")
         svc.store.set("free_mail_resent", root.now().timestamp())
         pkg = plan_name(folder, plan_key(e)).removeprefix("YPA ")
-        sub, body = free_mail("start", user_name(uid), pkg, e["free_id"])
-        return {"ok": True, "mail_sent": await mail_user(uid, sub, body)}
+        return {"ok": True, "mail_sent": await send_receipt(
+            uid, pkg, e["free_id"], f"YPA {pkg} – kostenloses Upgrade vor dem Start", "0,00", "keine (kostenlos)",
+            "Vor dem offiziellen Start wird nichts abgebucht. Bevor Bezahlen eingeführt wird, fragen wir dich vorher.")}
 
     @app.post("/app/api/pay/consent")
     async def pay_consent(request: Request):
@@ -5128,6 +5144,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
                 "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“.\n"
                 "AGB: /agb · Widerrufsbelehrung: /widerruf"))
+            await send_receipt(uid, "Premium", sub_id, "YPA Premium: erster Monat", str(paypal.MONTHLY).replace(".", ","),
+                               "PayPal", f"Nächste Abbuchung am {date.fromisoformat(until).strftime('%d.%m.%Y')}: "
+                               f"{str(paypal.MONTHLY).replace('.', ',')} €, danach monatlich.", "Abo-Nummer")
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({sub_id})."))
             asyncio.create_task(push_all(root, "Neues Premium-Abo bezahlt.", "Neues Abo", "/app/#admin"))
@@ -5352,18 +5371,6 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         folder = adult_guest(uid, svc)
         return await do_buy(uid, svc, folder, await request.json())
 
-    def buy_mail(name: str, pkg: str, number: str, when: str, price: str) -> tuple[str, str]:
-        """Bestätigung mit der Abo-Nummer (= Kündigungs-ID) – geht an Volljährige selbst, bei Minderjährigen an die Eltern."""
-        base = (root.settings.base_url or "").rstrip("/")
-        return (f"Bestätigung: YPA {pkg} ist aktiv – Abo-Nummer {number}", (
-            f"Hallo {name},\n\ndanke! YPA {pkg} ist aktiv.\n\n"
-            f"Abo-Nummer (zum Kündigen): {number}\n{when}, danach monatlich {price} €.\n\n"
-            "Bitte bewahre diese E-Mail auf: Zum Kündigen brauchst du die Abo-Nummer und diese E-Mail-Adresse.\n"
-            "Kündigen jederzeit zum Monatsende: in der App unter Profil → Rechtliches → „Verträge hier kündigen“"
-            + (f" oder auf {base}/kuendigen" if base else "") + ".\n\n"
-            + (f"AGB: {base}/agb · Widerrufsbelehrung: {base}/widerruf\n\n" if base else "")
-            + "Viele Grüße\nYPAssistant"))
-
     async def do_buy(uid: int, svc: Services, folder: str, data: dict, mail: bool = True) -> dict:
         from .tenants import PRO_PLANS, USAGE_KEY, premium_info, pro_info
         mid = str(data.get("method_id") or "")
@@ -5434,9 +5441,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
                 "Kündigen jederzeit – auch vor der ersten Abbuchung: Profil → Rechtliches → „Verträge hier kündigen“."))
             if mail:
-                await mail_user(uid, *buy_mail(user_name(uid), "Premium", number,
-                                               f"Erste Abbuchung am {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')} "
-                                               "(Ende des Gratis-Tests)", price.replace(".", ",")))
+                await send_receipt(uid, "Premium", number, "YPA Premium – bestellt im Gratis-Test", "0,00 € heute",
+                                   method_label(m), f"Erste Abbuchung am {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')} "
+                                   f"(Ende des Gratis-Tests): {price.replace('.', ',')} €"
+                                   + (" für 12 Monate." if yearly else ", danach monatlich."), "Abo-Nummer")
             inner = getattr(root.wa, "_inner", root.wa)
             asyncio.create_task(inner.send(f"💶 *Premium bestellt* nach dem Test ({number})."))
             return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": prem["until"]}
@@ -5495,11 +5503,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“ (oder /kuendigen).\n")
             + "AGB: /agb · Widerrufsbelehrung: /widerruf"))
         if mail:
-            await mail_user(uid, *buy_mail(user_name(uid), name.removeprefix("YPA "), number,
-                                           f"Bezahlt: {amount.replace('.', ',')} € für das erste Jahr, gültig bis "
-                                           f"{date.fromisoformat(until).strftime('%d.%m.%Y')}" if yearly else
-                                           f"Bezahlt: {amount.replace('.', ',')} € für den ersten Monat, nächste Abbuchung am "
-                                           f"{date.fromisoformat(until).strftime('%d.%m.%Y')}", price.replace(".", ",")))
+            await send_receipt(uid, name.removeprefix("YPA "), number,
+                               f"{name}: {'erstes Jahr' if yearly else 'erster Monat'}"
+                               + (f" (abzgl. {credit:.2f} € Pro-Guthaben)".replace(".", ",") if credit else ""),
+                               amount.replace(".", ","), method_label(m),
+                               f"Gültig bis {date.fromisoformat(until).strftime('%d.%m.%Y')} – das Jahresabo endet dann von selbst."
+                               if yearly else f"Nächste Abbuchung am {date.fromisoformat(until).strftime('%d.%m.%Y')}: "
+                               f"{price.replace('.', ',')} €, danach monatlich.", "Abo-Nummer")
         inner = getattr(root.wa, "_inner", root.wa)
         asyncio.create_task(inner.send(f"💶 *Neues Abo: {name}* bezahlt ({number}, {amount} €)."))
         asyncio.create_task(push_all(root, f"Neues Abo: {name}.", "Neues Abo", "/app/#admin"))

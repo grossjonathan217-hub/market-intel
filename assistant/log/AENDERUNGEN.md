@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.44** (`app/web/sw.js`). Tests: 430 grün (`python -m pytest -q`).
+- App-Version: **v2.45** (`app/web/sw.js`). Tests: 432 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.45 Kaufbeleg per E-Mail, „Mitschriften“ auf Heute
+- Nach jedem Abo-Abschluss Kaufbeleg per E-Mail (Text + HTML): Abo-ID zum Kündigen hervorgehoben, Beleg-Nr., Datum, Leistung, Betrag, Zahlungsart, Steuerhinweis, Anbieter
+- Auch beim Abschluss über ein PayPal-Abo (fehlte bisher) und beim kostenlosen Upgrade
+- Heute: Schnellknopf „Aufnehmen“ heißt jetzt „Mitschriften“
 
 ### 22.12.2026 – KI versteht Fragen besser
 - Neue Regeln „Verstehen, was ich meine“: Rückbezüge aus dem Chat ergänzen, Tippfehler/Abkürzungen/Spracheingabe richtig deuten, wahrscheinlichste Bedeutung wählen statt „verstehe nicht“

@@ -179,7 +179,7 @@ def test_adult_buy_activates_and_mails_cancel_number(svc, settings, monkeypatch,
     assert r.status_code == 200 and r.json()["premium"]["active"]                 # sofort aktiv
     m = sent[-1]
     assert m["To"] == "ada@example.org" and r.json()["number"] in m["Subject"]
-    assert r.json()["number"] in m.get_content() and "Verträge hier kündigen" in m.get_content()
+    assert r.json()["number"] in m.get_body(("plain",)).get_content() and "Verträge hier kündigen" in m.get_body(("plain",)).get_content()
 
 
 def test_code_resume_after_reload(svc, settings, monkeypatch):
