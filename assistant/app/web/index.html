@@ -1317,7 +1317,7 @@ html body #today .hero2 .hs button{flex:1 1 0!important;max-width:120px!importan
 html body #today .hero2 .hs b{font-size:28px!important;font-weight:700!important;line-height:1.05!important;color:var(--k,var(--text))!important}
 html body #today .hero2 .hs span{font-size:13px!important;color:var(--muted)!important;margin:0!important;font-weight:500!important}
 html body #today .hero2 .hs .hs-t{--k:var(--c4)}html body #today .hero2 .hs .hs-o{--k:var(--c1)}html body #today .hero2 .hs .hs-w{--k:var(--c2)}html body #today .hero2 .hs .hs-w.off{--k:var(--c0)}
-#today .v4w{display:block;margin:6px auto 0;border:0;background:none;font:inherit;font-size:14px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#today .v4w{display:block;margin:-6px auto -12px;padding:12px 10px;min-height:44px;border:0;background:none;font:inherit;font-size:14px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #today .v4q{display:flex;justify-content:space-around;margin:18px 4px 6px}
 #today .v4q button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:12px;color:var(--text);width:72px;padding:0}
 #today .v4q3{justify-content:center;gap:28px}#today .v4q3 button{width:80px}#today .v4q3 span{width:60px!important;height:60px!important;border-radius:19px!important}
@@ -1552,6 +1552,7 @@ body:has(#view-login.active) header{visibility:hidden}
 #onb .wait{padding:11px 14px;border-radius:16px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);text-align:center;margin-top:4px}
 #onb .plan{background:rgba(255,255,255,.1);border:1.5px solid #9ccfff;border-radius:24px;padding:16px 20px;margin-top:16px;box-shadow:0 0 40px rgba(90,166,255,.35)}
 #onb .plan div{margin:7px 0;font-size:15px}
+.pyr-row .pill.ok,#setup .pill.ok{color:color-mix(in srgb,#22a35a 62%,var(--text,#111))!important}
 .hq{display:flex;justify-content:center;margin:26px 0 10px}.hq.sm{margin:18px 0 6px}
 .qa{width:40px;height:40px;border-radius:50%;border:0;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent));color:#fff;font:700 20px/1 inherit;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.4);cursor:pointer}
 .hq.sm .qa{width:34px;height:34px;font-size:17px}.qa:active{transform:scale(.94)}
@@ -6482,7 +6483,8 @@ function dayName(iso){ const d=new Date(iso+"T12:00"), t=new Date(); t.setHours(
 async function loadHistory(){
   const el = $("#history");
   el.innerHTML = LDC;
-  let r; try { r = await api("/app/api/chats"); } catch(_){ return; }
+  let r; try { r = await api("/app/api/chats"); }
+  catch(e){ el.innerHTML = `<button class="back" onclick="show('chat')">‹ Chat</button><div class="empty" style="margin-top:40px"><div class="big">😕</div><b>Verlauf konnte nicht geladen werden</b><div class="small muted" style="margin:6px 0 14px">${esc((e && e.message) || "Keine Verbindung")}</div><button class="btn" onclick="loadHistory()">Nochmal versuchen</button></div>`; return; }
   const mainC = r.chats.find(c => c.id === r.main) || {id: r.main, title: "💬 Hauptchat", last: "Hier landest du beim Öffnen – schreib einfach los.", ts: "", unread: 0, auto: true};
   let h = `<button class="back" onclick="show('chat')">‹ Chat</button>
     <div class="group" style="margin-top:10px">${chatRow(mainC, r, true)}<button class="cell ic" onclick="newChat()"><span class="badge b-blue">✏️</span><span class="grow" style="color:var(--accent);font-weight:600">Neuer Chat</span><span class="chev">›</span></button></div><div data-chl>`;

@@ -596,8 +596,10 @@ class Tenants:
         if os.path.isdir(d):
             shutil.rmtree(d)
         b = os.path.join(self.root.settings.data_dir, "backups", "users", folder)
-        if os.path.isdir(b):  # auch die Sicherungen dieses Kontos (Datenschutz)
-            shutil.rmtree(b)
+        for _ in range(3):  # auch die Sicherungen dieses Kontos (Datenschutz) – nochmal, falls gerade eine Sicherung lief
+            if not os.path.isdir(b):
+                break
+            shutil.rmtree(b, ignore_errors=True)
 
     def daily_limit(self) -> int:
         """Vom Admin einstellbar (Profil → Administrator)."""

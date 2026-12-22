@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.39** (`app/web/sw.js`). Tests: 423 grün (`python -m pytest -q`).
+- App-Version: **v2.40** (`app/web/sw.js`). Tests: 423 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.40 Fehler aus der App-Prüfung behoben
+- Verlauf: bei Störung Meldung mit „Nochmal versuchen“ statt endlosem Laden
+- Wetter-Zeile auf Heute leichter antippbar (44 px)
+- „aktiv“-Schild in der Einrichtung besser lesbar
+- Gelöschtes Konto: Sicherungen werden sicher mitgelöscht, auch wenn gerade eine Sicherung läuft; Eltern-Mail-Test wartet länger
 
 ### 22.12.2026 – Eigene Domain möglich, alte Adresse leitet weiter
 - Caddy: OLD_DOMAIN in der .env leitet die alte Adresse (z. B. DuckDNS) auf die neue Domain weiter

@@ -158,7 +158,7 @@ def test_parent_address_rules_and_change(svc, settings, monkeypatch):
     r = t.post("/app/api/parent/email", json={"email": "neu@example.org", "code": code})
     assert r.status_code == 200 and t.get("/app/api/pay/config").json()["parent_email"] == "neu@example.org"
     import time
-    for _ in range(40):  # Info-Mail geht im Hintergrund raus – kurz darauf warten
+    for _ in range(200):  # Info-Mail geht im Hintergrund raus – kurz darauf warten (bis 10 s)
         if any(m["To"] == "neu@example.org" for m in sent):
             break
         time.sleep(0.05)

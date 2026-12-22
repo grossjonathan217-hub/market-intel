@@ -305,6 +305,9 @@ def backup_guests(tenants, backup_dir: str, day: str) -> int:
             finally:
                 tgt.close()
                 con.close()
+            if not os.path.isdir(tenants.path(folder)):  # Konto wurde währenddessen gelöscht: Sicherung gleich wieder weg
+                shutil.rmtree(d, ignore_errors=True)
+                continue
             n += 1
         except Exception:  # noqa: BLE001 – ein kaputtes Konto darf die anderen nicht aufhalten
             log.exception("Sicherung von %s fehlgeschlagen", folder)
