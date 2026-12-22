@@ -1,0 +1,14 @@
+{
+ "p1": {"stimme": "mensch", "stil": "herzlich, freundlich, mit einem Lächeln, einladend, erzählt locker und entspannt wie zu einem guten Freund",
+        "text": "Guten Morgen! | Darf ich dir jemanden vorstellen? | Das ist dein Assistent. | Den gibt's kostenlos, | als Pro, | und als Premium. | Und bei Premium, da ist einfach alles drin. | Komm, ich zeig's dir mal."},
+ "p2": {"stimme": "mensch",
+        "text": "Du kennst das bestimmt: hundert Sachen im Kopf. | Schreib sie ihm einfach, so wie du's einem Freund schreiben würdest. | Donnerstag Mathe-Prüfung, Freitag Zahnarzt, und Samstag hat Lena Geburtstag. | Und, siehst du? Steht schon alles im Kalender."},
+ "p3": {"stimme": "mensch",
+        "text": "Für die Prüfung macht er dir sogar einen Lernplan. | Jeden Tag ein kleines Stück, und wenn du's geschafft hast: einfach abhaken. | Und morgens siehst du sofort, was ansteht: | dein Stundenplan, die Hausaufgaben, alle Termine."},
+ "p4": {"stimme": "mensch",
+        "text": "Und bevor du was vergisst, meldet er sich bei dir. | Sogar, wenn ein Probe-Abo ausläuft. | Dann siehst du auch gleich, was dich deine Abos im Monat kosten."},
+ "p5": {"stimme": "mensch",
+        "text": "So hast du mehr Zeit für die Menschen, die dir wichtig sind. | Und endlich den Kopf frei."},
+ "p6": {"stimme": "mensch_froh",
+        "text": "Dein Assistent! | Jetzt im App Store!"}
+}

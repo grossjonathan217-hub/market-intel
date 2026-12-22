@@ -65,7 +65,7 @@ async function drehe(name) {
       const r = await p.locator(h.sel).first().evaluate(e => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0].map(v => +v.toFixed(2)); });
       (meta.el[id] ||= {x: r[0], y: r[1], w: r[2], h: r[3], r: r[4], live: {}}).live[f] = r;
     }
-    await p.evaluate(({H, t}) => { for (const h of H) { const e = document.querySelector(h.sel); if (e && h.weg) e.style.opacity = t >= h.weg[0] && t < h.weg[1] ? '0' : ''; } }, {H: Object.values(H), t});
+    await p.evaluate(({H, t}) => { for (const h of H) { const e = document.querySelector(h.sel); if (!e || !h.weg) continue; if (t >= h.weg[0] && t < h.weg[1]) { e.style.opacity = '0'; e.dataset.weg = 1; } else if (e.dataset.weg) { e.style.opacity = ''; delete e.dataset.weg; } } }, {H: Object.values(H), t});
     if (!probe || f % 15 === 0 || f === meta.bilder - 1) {                          // mit --sicher: so lange aufnehmen, bis zwei Bilder gleich groß sind (fehlende Kacheln ändern die Größe deutlich); doppelt so langsam
       const wie = s.frei ? {omitBackground: true} : {type: 'jpeg', quality: 95}; let a = await p.screenshot(wie);
       for (let v = 0; v < 6 && sicher; v++) { const n = await p.screenshot(wie), gleich = Math.abs(n.length - a.length) < .002 * a.length; a = n; if (gleich) break; if (v === 5) fehler.push('Bild ' + f + ' unruhig'); }

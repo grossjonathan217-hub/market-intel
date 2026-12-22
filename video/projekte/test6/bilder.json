@@ -1,0 +1,12 @@
+{
+ "stil": "candid photo, shot on 35mm film camera, Kodak Portra 400, natural warm light, shallow depth of field, subtle film grain, realistic skin texture",
+ "negativ": "cartoon, illustration, 3d render, painting, anime, cgi, hdr, oversharpened, plastic skin, text, watermark, logo, phone, smartphone, deformed, extra fingers, bad hands, lowres, oversaturated",
+ "bilder": {
+  "einladend": {
+   "prompt": "young woman around 21 with a warm genuine smile looking into the camera, sitting by a big window in a cozy cafe, golden hour sunlight on her face, welcoming and friendly, soft bokeh",
+   "seed": 61,
+   "schritte": 8,
+   "cfg": 1.5
+  }
+ }
+}

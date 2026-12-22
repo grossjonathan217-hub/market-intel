@@ -9,11 +9,11 @@
 import os, sys, json, math, subprocess, importlib.util, glob, shutil
 T = os.path.dirname(os.path.abspath(__file__)); P = os.path.abspath(sys.argv[1]); m = sys.argv[2]; Z = os.path.join(P, "build", "film", "bilder"); os.makedirs(Z, exist_ok=True); NAME = os.path.basename(P); A = os.path.abspath(os.path.join(T, "..", "..", "ausgabe")); os.makedirs(A, exist_ok=True)
 sp = importlib.util.spec_from_file_location("regie", os.path.join(P, "regie.py")); RG = importlib.util.module_from_spec(sp); sp.loader.exec_module(RG); FPS, N = RG.FPS, round(RG.DAUER * RG.FPS)
-V, U = os.path.join(P, "vorrat"), os.path.join(P, "build")
+V, U = os.path.join(P, "vorrat"), os.path.join(P, "build"); G = os.path.join(P, RG.VORRAT_VON, "vorrat") if hasattr(RG, "VORRAT_VON") else V      # VORRAT_VON = "../test5" in regie.py: Set-Bilder und Kurzvideos von dort benutzen, nicht doppelt speichern
 def ff(*a): subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *map(str, a)], check=True)
 if m == "sichern":                                                # Bildfolgen als fast verlustfreies Video (4:4:4), alles andere als Kopie
-    shutil.rmtree(V, ignore_errors=True); os.makedirs(V + "/clips"); os.makedirs(V + "/app"); shutil.copytree(U + "/film/platten", V + "/platten"); folge = lambda q, z, crf: ff("-framerate", FPS, "-start_number", min(int(f[:4]) for f in os.listdir(os.path.dirname(q)) if f[:4].isdigit()), "-i", q, "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-pix_fmt", "yuv444p", "-vf", "scale=out_color_matrix=bt709:out_range=pc", "-color_range", "pc", "-colorspace", "bt709", z)
-    for d in {c.get("ordner") or (n + "_foto" if os.path.isdir(f"{U}/clips/{n}_foto") else n) for n, c in RG.CLIPS.items()}: folge(f"{U}/clips/{d}/%04d.png", f"{V}/clips/{d}.{min(int(f[:4]) for f in os.listdir(f'{U}/clips/{d}') if f[:4].isdigit())}.mkv", 10)
+    shutil.rmtree(V, ignore_errors=True); os.makedirs(V + "/clips"); os.makedirs(V + "/app"); G != V or shutil.copytree(U + "/film/platten", V + "/platten"); folge = lambda q, z, crf: ff("-framerate", FPS, "-start_number", min(int(f[:4]) for f in os.listdir(os.path.dirname(q)) if f[:4].isdigit()), "-i", q, "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-pix_fmt", "yuv444p", "-vf", "scale=out_color_matrix=bt709:out_range=pc", "-color_range", "pc", "-colorspace", "bt709", z)
+    for d in {c.get("ordner") or (n + "_foto" if os.path.isdir(f"{U}/clips/{n}_foto") else n) for n, c in RG.CLIPS.items()}: glob.glob(f"{G}/clips/{d}.*.mkv") or folge(f"{U}/clips/{d}/%04d.png", f"{V}/clips/{d}.{min(int(f[:4]) for f in os.listdir(f'{U}/clips/{d}') if f[:4].isdigit())}.mkv", 10)
     for d in sorted(os.listdir(U + "/app")):
         q = f"{U}/app/{d}"
         if os.path.isfile(q): shutil.copy(q, V + "/app/") if d.startswith("status_") or d[3:-4] in RG.HEBEN and d[3:-4] not in getattr(RG, "LEBENDIG", ()) else None; continue
@@ -23,8 +23,8 @@ if m == "sichern":                                                # Bildfolgen a
         else: folge(q + "/%04d.jpg", f"{V}/app/{d}/bild.mkv", 9)
     print("gesichert:", round(sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(V) for f in fs) / 1e6, 1), "MB")
 if m == "holen" or m == "bilder" and os.path.isdir(V) and not os.path.isdir(U + "/film/platten"):
-    if not os.path.isdir(U + "/film/platten"): shutil.copytree(V + "/platten", U + "/film/platten")
-    for z in glob.glob(V + "/clips/*.mkv"):
+    if not os.path.isdir(U + "/film/platten"): shutil.copytree(G + "/platten", U + "/film/platten")
+    for z in {*glob.glob(V + "/clips/*.mkv"), *glob.glob(G + "/clips/*.mkv")}:
         d, a0, _ = os.path.basename(z).rsplit(".", 2)
         if not os.path.isdir(f"{U}/clips/{d}"): os.makedirs(f"{U}/clips/{d}"); ff("-i", z, "-start_number", a0, f"{U}/clips/{d}/%04d.png")
     for q in glob.glob(V + "/app/*"):

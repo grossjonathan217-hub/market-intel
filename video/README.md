@@ -23,16 +23,18 @@ Einrichtung (einmalig je Umgebung): Python-Umgebungen mit `qwen-tts faster-whisp
 
 ## Film (3D-iPhones, echte App, Kurzvideos – eine Einstellung ohne Schnitte)
 
-Beispiel: `projekte/test5`. Alles Bewegliche steht in **einer** Datei, `regie.py` (Zeiten `T`, Handy-Wege `_c`, abhebende Elemente `HEBEN`, Karten `KARTEN`, Licht, Geräusche `TON`).
-Für ein neues Video: Ordner kopieren, `app_film.mjs` (was die App zeigt) und `regie.py` (wann was passiert) ändern.
+Beispiel: `projekte/test6` (rund eine Minute, erklärt die App; `test5` = kurze Fassung). Alles Bewegliche steht in **einer** Datei, `regie.py` (Zeiten `T`, Handy-Wege `_c`, abhebende Elemente `HEBEN`, Karten `KARTEN`, Licht, Geräusche `TON`).
+**Die Stimme gibt den Takt vor:** erst den Text aufnehmen (`stimme/zeilen.json`, ein Absatz = eine Aufnahme, `|` = hier darf eine Extra-Pause hinein), dann rechnet `regie.py` jede Bewegung aus den gesprochenen Wörtern aus: `W("p2", "Donnerstag")` ist die Sekunde, in der das Wort fällt. Längere Pausen, damit man sich etwas ansehen kann, stehen in der Liste `W = Sprechzeit(…)`; `python regie.py` zeigt den Zeitplan und schreibt `build/zeiten.json` für die App-Aufnahme.
+Für ein neues Video: Ordner kopieren, `stimme/zeilen.json` (was gesagt wird), `app_film.mjs` (was die App zeigt) und `regie.py` (was wann passiert) ändern. Reihenfolge: `stimme.py` → `regie.py` → `app_film.mjs` → `regie_pruefen.py` → `komp.py … blatt` → `mach.py … bilder` → `schnitt` → `pruefen`.
+Haftzettel mit Handschrift: `bilder/zettel.json` + `node tools/zettel.mjs <projekt>`, in `KARTEN` mit `zettel=…`. Eine Seite aus einem Icon oder einer Mitteilung aufgehen lassen: Übergang `"oeffnen:<szene>/<element>"`.
 Damit alles nahtlos bleibt: abhebende Elemente in `app_film.mjs` mit `live: [von, bis]` aufnehmen und in `LEBENDIG` eintragen (sie lösen sich dann ohne Doppelbild aus dem laufenden Bild); Dinge, die ins Set kommen oder es verlassen, bekommen in `schattenkraft` einen weichen Schatten.
 Nach einer Änderung nur die betroffenen Sekunden neu rechnen: `mach.py <projekt> neu <von> <bis>`, dann `bilder`. `pruefen` meldet auch kurze Blitzer (Helligkeitssprünge, die keine Bewegung sind).
 Endkarte: `SCHRIFT` (Text über dem Bild), `STIMME` (Sprachaufnahme mit Startzeit), `daemmerung` (blaues Abendlicht, damit die Schrift gut lesbar ist).
 ```
 bash   tools/einrichten.sh [ordner] [app|stimme]             # neue Sitzung startklar machen: Python-Umgebung, wahlweise echte App (Port 8766) oder Sprecher
-python tools/film/mach.py <projekt> holen                    # Bildmaterial aus <projekt>/vorrat/ auspacken (danach reichen bilder + schnitt); "sichern" legt es dort ab
+python tools/film/mach.py <projekt> holen                    # Bildmaterial aus <projekt>/vorrat/ auspacken (danach reichen bilder + schnitt); "sichern" legt es dort ab. Gleiches Set wie ein anderes Projekt: VORRAT_VON = "../test5" in regie.py, dann wird nichts doppelt gespeichert
 <app-venv>/bin/python tools/app_server.py <app>/assistant 2027-01-12T07:12 8766     # echte App von Hand starten, Demo-Konto „Mia“ (macht sonst einrichten.sh … app)
-YPA_APP=<app> node tools/app_film.mjs <projekt> [szene …]    # App live filmen, Bild für Bild      -> build/app/
+YPA_APP=<app> node tools/app_film.mjs <projekt> [szene …]    # App live filmen, Bild für Bild      -> build/app/   (--probe = nur jedes 15. Bild zum Ansehen, --sicher = langsamer, ohne fehlende Kacheln)
 python tools/app_pruefen.py <projekt>                        # Aufnahmen auf fehlende Kacheln prüfen
 python tools/film/clips.py text|bild|video|dekod <projekt>   # Fotos -> echte Kurzvideos (lokal)     -> build/clips/
 python tools/film/lebendig.py <projekt> <clip> [von] [bis]    # Bewegung des Clips auf das scharfe Originalfoto übertragen (Fotoqualität) -> build/clips/<clip>_foto/
@@ -55,7 +57,7 @@ python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/G
 | `tools/film/clips.py`, `lebendig.py`, `<projekt>/clips.json` | Foto → kurzes Video (lokales Modell); `lebendig.py` nimmt daraus nur die Bewegung, die Pixel kommen vom Foto (`neu` = Augen/Mund, `gesicht`, `nur_farbe`) |
 | `tools/film/klang.py` | dezente Geräusche und Umgebung, bildgenau aus `TON`/`AMB`, komplett hier erzeugt (lizenzfrei); mischt `STIMME` studioartig dazu |
 | `tools/film/schrift.py` | Endkarten-Schrift (Inter), weich eingeblendet |
-| `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `freundlich` (Anfang, Mitte) und `power` (Schluss), dazu `motiviert`, `mann`, `frau`, `lebhaft` |
+| `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `mensch` (echte, gespendete Stimme als Vorlage) und `mensch_froh` (Schluss); misst selbst, wie natürlich eine Aufnahme ist |
 
 Einrichtung: `tools/einrichten.sh`. Nur für neue Kurzvideos bzw. ein neues Set zusätzlich: `clips.py`: `torch diffusers transformers` und Modell FastWan2.2-TI2V-5B (Apache-2.0, ca. 24 GB, von Hugging Face,
 Ordner in `WAN`), braucht ca. 11 GB RAM – dabei nichts anderes Großes laufen lassen (gilt auch für `stimme.py`); `platten.py`/`netz.py`: Python-Paket `bpy`.

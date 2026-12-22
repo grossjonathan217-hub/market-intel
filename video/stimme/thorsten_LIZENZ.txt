@@ -1,0 +1,3 @@
+thorsten_natur.wav und thorsten_froh.wav: Ausschnitte aus „Thorsten-Voice“ (TV-2022.10-Neutral und TV-2021.06-Emotional, Stil „amüsiert“) von Thorsten Müller, CC0 (gemeinfrei, auch für Werbung).
+Er hat seine Stimme ausdrücklich dafür gespendet, dass andere damit freie Sprachausgabe bauen: https://www.thorsten-voice.de  –  Daten: https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full
+Nicht so tun, als hätte er selbst für ypa geworben: Das Video als „mit KI erstellt“ kennzeichnen.

@@ -107,7 +107,9 @@ def farben(e, a="sonne", b="himmel"):
 # ------------------------------------------------ Bildschirm-Inhalte
 SW, SHO = 1206, 2622
 @functools.lru_cache(maxsize=48)
-def app_bild(szene, i): return lies(os.path.join(BA, szene, f"{i:04d}.jpg"))
+def app_bild(szene, i):
+    while KL < 1 and i > 0 and not os.path.exists(os.path.join(BA, szene, f"{i:04d}.jpg")): i -= 1                              # Vorschau mit App-Aufnahmen aus --probe (nur jedes 15. Bild)
+    return lies(os.path.join(BA, szene, f"{i:04d}.jpg"))
 @functools.lru_cache(maxsize=16)
 def meta(szene): return json.load(open(os.path.join(BA, szene, "meta.json")))
 @functools.lru_cache(maxsize=8)
@@ -185,9 +187,11 @@ def uebergang(art, alt, neu, p, q):
     if art == "push": x = int(round((1 - q) * SW)); aus = cv2.convertScaleAbs(versetzt(alt, -.30 * SW * q, 0), alpha=1 - .35 * q); aus = kante(aus, x); aus[:, x:] = neu[:, :SW - x]; return aus
     if art == "zurueck": x = int(round(q * SW)); aus = cv2.convertScaleAbs(versetzt(neu, -.30 * SW * (1 - q), 0), alpha=.65 + .35 * q); aus = kante(aus, x); aus[:, x:] = alt[:, :SW - x]; return aus
     if art == "runter": y = int(round((1 - q) * SHO)); aus = cv2.convertScaleAbs(alt, alpha=1 - .5 * q); aus[:SHO - y] = neu[y:]; return aus
-    if art == "oeffnen":
-        r = meta("erinnerung")["el"]["banner"]; f = 3.; a = [r["x"] * f, r["y"] * f, (r["x"] + r["w"]) * f, (r["y"] + r["h"]) * f]; z = [0, 0, SW, SHO]; x0, y0, x1, y1 = [int(round(u + (v - u) * q)) for u, v in zip(a, z)]; w, h = x1 - x0, y1 - y0
-        inn = cv2.resize(neu[:min(SHO, int(SW * h / w))], (w, h), interpolation=cv2.INTER_AREA); m = (runde_maske(w, h, 78 + 60 * q).astype(np.float32) / 255 * min(1, p * 4))[..., None]; aus = cv2.convertScaleAbs(alt, alpha=1 - .5 * q); aus[y0:y1, x0:x1] = (inn * m + aus[y0:y1, x0:x1] * (1 - m)).astype(np.uint8); return aus
+    if art.startswith("oeffnen"):                                       # oeffnen:szene/element – die Seite wächst aus dem Icon oder der Mitteilung heraus (ohne Angabe: Mitteilung der Erinnerung)
+        sz, id = (art.split(":")[1] if ":" in art else "erinnerung/banner").split("/"); r = meta(sz)["el"][id]; f = 3.; a = [r["x"] * f, r["y"] * f, (r["x"] + r["w"]) * f, (r["y"] + r["h"]) * f]; z = [0, 0, SW, SHO]; x0, y0, x1, y1 = [int(round(u + (v - u) * q)) for u, v in zip(a, z)]; w, h = x1 - x0, y1 - y0
+        inn = cv2.resize(neu[:min(SHO, int(SW * h / w))], (w, h), interpolation=cv2.INTER_AREA).astype(np.float32); u = 1 - float(smooth(q / .42))
+        if u > .003: e = lies(os.path.join(BA, f"el_{id}.png"), True); al = e[..., 3:].astype(np.float32) / 255 if e.shape[2] == 4 else 1.; e = e[..., :3] * al + np.array(RG.GRUND.get(id, (60, 24, 10)), np.float32) * (1 - al); inn = inn * (1 - u) + (fuellen(e, w, h) if r["w"] < 1.6 * r["h"] else cv2.resize(e, (w, h), interpolation=cv2.INTER_AREA)) * u      # das Icon füllt die wachsende Fläche und blendet in die App über
+        m = runde_maske(w, h, r["r"] * f * (1 - q) + 186 * q).astype(np.float32)[..., None] / 255; aus = cv2.convertScaleAbs(alt, alpha=1 - .5 * q); aus[y0:y1, x0:x1] = (inn * m + aus[y0:y1, x0:x1] * (1 - m)).astype(np.uint8); return aus
     return neu
 
 # ------------------------------------------------ Ebenen
@@ -275,6 +279,17 @@ def platte(tex, o, Rm, w, h, r, dicke, seite, licht=None, glanz=0.):
         e.ueber(z)
     return e
 
+@functools.lru_cache(maxsize=16)
+def zettel_tex(p): im = linear(cv2.resize(lies(os.path.join(P, p)), (480, 480), interpolation=cv2.INTER_AREA)); return np.dstack([im, np.ones(im.shape[:2], np.float32)])
+def papier(tex, o, Rm, w, h, bieg, n=8):
+    """Haftzettel: oben glatt (Klebestreifen), nach unten zum Betrachter gewölbt; aus schmalen, überlappenden Streifen mit eigener Helligkeit."""
+    th = tex.shape[0]; v = np.linspace(0, 1, n + 1); a = bieg * np.clip((v - .15) / .85, 0, 1) ** 1.5; m = (a[:-1] + a[1:]) / 2; y = -np.concatenate([[0], np.cumsum(np.sin(m))]) / n * h; z = h / 2 - np.concatenate([[0], np.cumsum(np.cos(m))]) / n * h
+    L, Q = (RG.projiziere(np.array([o + Rm @ np.array((x, b, c)) for b, c in zip(y, z)]))[0] for x in (-w / 2, w / 2)); kas = kasten(np.vstack([L, Q])); e = Ebene(*kas)
+    if kas[2] <= 1 or kas[3] <= 1: return e
+    for i in range(n):
+        u0, u1 = (.0 if i == 0 else .22), (.0 if i == n - 1 else .06); f = lambda A, k: A[i] + (A[i + 1] - A[i]) * k; eck = np.array([f(L, -u0), f(Q, -u0), f(Q, 1 + u1), f(L, 1 + u1)], np.float32); st = tex[max(0, round((i - u0) / n * th)):min(th, round((i + 1 + u1) / n * th))].copy(); st[..., :3] *= .92 + .24 * math.sin(m[i]); e.ueber(einpassen(st, eck, kas))
+    return e
+
 def mittel(ebenen):
     if len(ebenen) == 1: return ebenen[0]
     x0, y0 = min(e.x for e in ebenen), min(e.y for e in ebenen); x1, y1 = max(e.x + e.a.shape[1] for e in ebenen), max(e.y + e.a.shape[0] for e in ebenen); z = Ebene(x0, y0, x1 - x0, y1 - y0)
@@ -295,7 +310,7 @@ def bild(i):
         if hp is None: g = 1.; o, Rm = p[:3], RG.rot(*p[3:])
         else:
             s0 = RG.schirm_punkt(hp, px, py, .05); q1 = min(1., max(0., q)); o = s0 * (1 - q) + p[:3] * q; a = np.array(hp[3:]) * (1 - q1) + np.array(p[3:]) * q1; Rm = RG.rot(*a); g = (pw / 402 * RG.SB / w) * (1 - q) + q
-        return np.array(o), Rm, w * g, h * g, .42 * g, q
+        return np.array(o), Rm, w * g, h * g, (.42 if "clip" in k else .06) * g, q
     karten = [(n, karten_pose(n, t)) for n in RG.KARTEN]; karten = [(n, z) for n, z in karten if z is not None]; koerper += [(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3], z[4], .1, kraft(n)) for n, z in karten]
     lo = RG.logo(t)
     if lo is not None: lp, lx = lo; koerper.append((np.array(lp[:3], np.float32), RG.rot(*lp[3:]).astype(np.float32), RG.LOGO_GR * lx, RG.LOGO_GR * lx, 1.25 * lx, .9)) if lx > .2 else None
@@ -325,9 +340,11 @@ def bild(i):
             if u < 1: nr = int(round((t - next(x[2] for x in RG.SCHIRM[k] if x[1] == sz)) * meta(sz)["fps"])); tx = np.dstack([tx[..., :3] * u + am_platz(id, sz, bn, nr, bs, tx.shape[:2]) * tx[..., 3:] * (1 - u), tx[..., 3:]]).astype(np.float32)
             f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(element_pose(id, tt, bn)); zs = zeiten(f, t)
             lege(can, mittel([platte(tx * RG.HELL, *q[:5], .10 * min(1, q[5] * 4), RG.SEITE.get(id, (.16, .07, .035)), lf) for q in (element_pose(id, y, bn) for y in zs) if q is not None]))
-    for n, z in karten:
-        c = RG.KARTEN[n]; im = fuellen(clip_bild(c["clip"], t - c["t"] + c["von"]), 940, 1254, 1.04); m = runde_maske(940, 1254, 940 * .42 / c["gr"][0]).astype(np.float32)[..., None] / 255; tx = np.dstack([linear(im) * m, m]).astype(np.float32); l = RGL.auf(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3])[..., None]
-        lf = .80 + l * np.array((.20, .27, .34), np.float32); f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(karten_pose(n, tt)); zs = zeiten(f, t); lege(can, mittel([platte(tx * RG.HELL, *q[:5], .13, (.62, .66, .70), lf) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 9))
+    for n, z in sorted(karten, key=lambda q: -q[1][0][1]):
+        c = RG.KARTEN[n]; f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(karten_pose(n, tt)); zs = zeiten(f, t, *(() if "clip" in c else (24, 1.8))); l = RGL.auf(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3])[..., None]; lf = .80 + l * np.array((.20, .27, .34), np.float32)
+        if "zettel" in c: tx = zettel_tex(c["zettel"]); tx = np.dstack([tx[..., :3] * cv2.resize(lf, tx.shape[1::-1], interpolation=cv2.INTER_CUBIC) * 1.07, tx[..., 3:]]).astype(np.float32); lege(can, mittel([papier(tx, *q[:4], c.get("biegung", .5)) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 7)); continue
+        im = fuellen(clip_bild(c["clip"], t - c["t"] + c["von"]), 940, 1254, 1.04); m = runde_maske(940, 1254, 940 * .42 / c["gr"][0]).astype(np.float32)[..., None] / 255; tx = np.dstack([linear(im) * m, m]).astype(np.float32)
+        lege(can, mittel([platte(tx * RG.HELL, *q[:5], .13, (.62, .66, .70), lf) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 9))
     if lo is not None:
         f = lambda tt: (lambda q: None if q is None else ecken(q[0][:3], RG.rot(*q[0][3:]), RG.LOGO_GR * q[1], RG.LOGO_GR * q[1]))(RG.logo(tt)); e = koerper_ebene("logo", "", [(*q[0], q[1]) for q in (RG.logo(z) for z in zeiten(f, t)) if q is not None])
         if e is not None: lege(can, e)

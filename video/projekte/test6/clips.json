@@ -1,0 +1,63 @@
+{
+ "clips": {
+  "smile": {
+   "foto": "bilder/foto_einladend.jpg",
+   "w": 608,
+   "h": 1312,
+   "bilder": 57,
+   "seed": 3,
+   "text": "A young woman with shoulder-length brown hair sits by a large cafe window in warm golden sunlight. She looks into the camera, her gentle smile slowly grows wider, she blinks naturally and tilts her head slightly, a few strands of hair move softly, soft bokeh lights in the background, static camera, shallow depth of field, photorealistic, cinematic, natural motion, high detail",
+   "mitte": [
+    0.5,
+    0.5
+   ],
+   "neu": [
+    [
+     0.585,
+     0.447,
+     0.225,
+     0.044
+    ],
+    [
+     0.6,
+     0.553,
+     0.135,
+     0.034
+    ]
+   ],
+   "gesicht": [
+    0.565,
+    0.482,
+    0.255,
+    0.155
+   ]
+  },
+  "geburtstag": {
+   "foto": "bilder/foto_geburtstag.jpg",
+   "w": 576,
+   "h": 768,
+   "bilder": 49,
+   "seed": 5,
+   "mitte": [
+    0.5,
+    0.75
+   ],
+   "text": "Friends gather around a birthday cake with burning candles at a cozy evening party. The candle flames flicker, the girl in the center smiles and leans forward to blow out the candles while her friends laugh happily, warm string lights glow in the background, static camera, shallow depth of field, photorealistic, cinematic, natural motion, high detail",
+   "nur_farbe": 0.62
+  },
+  "freunde": {
+   "foto": "bilder/foto_freunde.jpg",
+   "w": 576,
+   "h": 768,
+   "bilder": 33,
+   "seed": 6,
+   "mitte": [
+    0.5,
+    0.55
+   ],
+   "text": "A group of young friends laughing together outdoors at golden hour, holding each other, their hair moves in the warm wind, sunlight flares into the lens, joyful natural movement, static camera, shallow depth of field, photorealistic, cinematic, natural motion, high detail",
+   "nur_bewegung": 7,
+   "bezug": 8
+  }
+ }
+}

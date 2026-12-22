@@ -113,20 +113,20 @@ def faerben(x, kraft=.65, hub=5.):
     n = 4096; fr = np.fft.rfftfreq(n, 1 / SR); F = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(np.pad(x, n), n)[::n // 4] * np.hanning(n))) ** 2; e = F.sum(1); m = F[e > e.max() * .003].mean(0); g = 100 * 2 ** (np.arange(0, 22) / 3); g = g[g < 15000]
     ist = np.array([10 * np.log10(m[(fr >= b * .891) & (fr < b * 1.122)].sum() / m[(fr >= 100) & (fr < 1000)].sum() + 1e-9) for b in g]); d = np.interp(np.log(g), np.log(list(FARBE)), list(FARBE.values())) - ist; d = np.convolve(np.pad(d, 1, "edge"), (.25, .5, .25), "valid"); d = np.clip(d, -hub, np.where(g < 200, 1.5, hub * .8)) * kraft
     h = np.fft.fftshift(np.fft.irfft(db(np.interp(np.log(np.maximum(fr, 20)), np.log(g), d)))) * np.hanning(n); return fftconvolve(x, h, "same")
-def sprecher(x, sr, druck=.5):
-    """Sauberer Sprecher-Klang: Trittschall weg, Klangfarbe angeglichen, etwas Wärme, Nähe und Luft, Zischlaute gezähmt, zweistufig sanft verdichtet, fester Pegel. druck 0 = wie im Gespräch, 1 = dicht und nah."""
+def sprecher(x, sr, druck=.5, farbe=.65):
+    """Sauberer Sprecher-Klang: Trittschall weg, Klangfarbe angeglichen, etwas Wärme, Nähe und Luft, Zischlaute gezähmt, zweistufig sanft verdichtet, fester Pegel. druck 0 = wie im Gespräch, 1 = dicht und nah; farbe 0 = eigener Klang bleibt, 1 = ganz an FARBE angeglichen (künstliche Stimmen .65, echte Menschen als Vorlage um .2)."""
     x = x.mean(1) if x.ndim > 1 else x; g = math.gcd(sr, SR); x = filt(resample_poly(x, SR // g, sr // g), "highpass", 70)
-    x = faerben(x)
+    x = faerben(x, farbe) if farbe else x
     for f, a, b, q, art in ((150, .5, 1.0, .7, "mitte"), (420, -.5, -1.5, .9, "mitte"), (3200, .3, 1.6, .6, "mitte"), (11000, .5, 1.5, .7, "hoch")): x = glocke_eq(x, f, a + (b - a) * druck, q, art)
     x = presse(zischen(pegel(x, -20), -31), -23, 1.35 + .5 * druck, 70); x = presse(pegel(x, -20), -20, 1.2 + .6 * druck, 28); return grenze(pegel(x, -19.5 + 3.5 * druck))
 SPR = getattr(RG, os.environ.get("SPRECHER", "STIMME"), None)                # welche Sprecher-Liste aus regie.py
 def stimme(R):
     """Alle Sprachaufnahmen an ihrem Platz, trocken und nah wie im Tonstudio (Hall macht sie messbar schlechter verständlich; RAUM in regie.py > 0 gibt etwas davon dazu).
-    Eintrag: (Sekunde, Datei, dict(laut=dB, druck=0…1, teil=1…)); teil = nur dieses Stück der Datei (Grenzen aus <datei>.json, siehe stimme.py)."""
+    Eintrag: (Sekunde, Datei, dict(laut=dB, druck=0…1, farbe=0…1, teil=1…)); teil = nur dieses Stück der Datei (Grenzen aus <datei>.json, siehe stimme.py)."""
     aus = np.zeros((N, 2)); fertig = {}; raum_ = getattr(RG, "RAUM", 0.)
     for z, datei, o in SPR:
-        k = (datei, o.get("druck", .5))
-        if k not in fertig: x, sr = sf.read(os.path.join(P, datei)); fertig[k] = sprecher(x, sr, k[1])
+        k = (datei, o.get("druck", .5), o.get("farbe", .65))
+        if k not in fertig: x, sr = sf.read(os.path.join(P, datei)); fertig[k] = sprecher(x, sr, *k[1:])
         a, e = json.load(open(os.path.join(P, datei[:-4] + ".json"), encoding="utf-8"))["grenzen"][o["teil"] - 1:o["teil"] + 1] if "teil" in o else (0, 1e4); y = fertig[k][int(a * SR):int(e * SR)] * db(o.get("laut", 0)); b = 480; y[:b] *= np.linspace(0, 1, b); y[-b:] *= np.linspace(1, 0, b)
         h = huelle(y, 3, 40); i = int(z * SR) - int(np.flatnonzero(h > h.max() * .05)[0]); a, e = max(0, i), min(N, i + len(y)); aus[a:e] += y[a - i:e - i, None] * .7071
     return aus + (np.stack([fftconvolve(aus[:, k], R[:, k])[:N] for k in (0, 1)], 1) * .045 * raum_ if raum_ else 0.)

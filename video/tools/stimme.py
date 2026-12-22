@@ -1,14 +1,15 @@
 """Sprecher für die Videos: spricht jede Zeile mehrfach ein, hört sie selbst ab, schneidet sauber und behält die beste Aufnahme. Lokal und kostenlos.
   python stimme.py <projekt> [zeile …] [n=6]        <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav; alle Versuche + Übersicht (Spektrum, Sprachmelodie) in build/stimme/
   python stimme.py <projekt> nimm <zeile> <nr>      einen anderen Versuch übernehmen
-zeilen.json: {"ende": {"text": "Dein Assistent! | Jetzt im App Store!", "stimme": "power"}}      | = hier darf geschnitten werden: die Grenzen landen in <zeile>.json, in regie.py dann dict(teil=1), dict(teil=2) …
+zeilen.json: {"ende": {"text": "Dein Assistent! | Jetzt im App Store!", "stimme": "power"}}      | = hier darf eine Extra-Pause hinein (Stück 1, 2 …). <zeile>.json: Grenzen und Zeit jedes Wortes, daraus rechnet regie.py (Sprechzeit) den ganzen Bildablauf
   wahlweise "stil": Regieanweisung (vox), "pause": längste Pause in s (0.5), "vor": Anlauf-Satz davor (bringt die Stimme in Stimmung, wird weggeschnitten; "" = keiner), "schritte"/"cfg" (vox), "temp" (higgs),
   "melodie" (0.9 = etwas weniger stark betont) und "hoeher" (Halbtöne): formt die fertige Aufnahme sanft nach
-  Ausgewählt wird nach Text, Stimmgleichheit, Hörqualität (güte = Microsoft DNSMOS 1–5, klar = Harmonischen-Abstand in dB; rau unter 8) und den Zielbereichen der Stimme
+  Stimmen mit "echt": 1 (Vorlage = echter Mensch) werden nach Natürlichkeit ausgewählt: natur = Abstand zu echten Aufnahmen bei Betonung, Stimm-Unruhe, Zittern, Dynamik (0 = Mensch, ab 2 Computer)
+  Sonst nach Text, Stimmgleichheit, Hörqualität (güte = Microsoft DNSMOS 1–5, klar = Harmonischen-Abstand in dB; rau unter 8) und den Zielbereichen der Stimme
 Stimmen und Lizenzen: ../stimme/stimmen.json, ../stimme/README.md. Modell-Ordner (einrichten.sh … stimme): $STIMMMODELL, sonst ~/ypa-film/stimmmodell"""
 import os, re, sys, json, time, shutil, math, difflib, numpy as np, soundfile as sf
 P = os.path.abspath(sys.argv[1]); V = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "stimme"); BS = os.path.join(P, "build", "stimme"); M = os.environ.get("STIMMMODELL", os.path.expanduser("~/ypa-film/stimmmodell"))
-AR = 24000; WORT = lambda s: re.sub(r"[^a-zäöüß0-9 ]", "", re.sub(r"\b100\b", "hundert", s.lower()).replace("-", " ")).split(); NORM = lambda ws: "".join(w[:-1] if len(w) > 3 and w[-1] == "e" else w for w in ws)      # „schreib“ = „schreibe“, „App Store“ = „Appstore“
+AR = 24000; WORT = lambda s: re.sub(r"[^a-zäöüß0-9 ]", "", re.sub(r"\b100\b", "hundert", s.lower()).replace("-", " ")).split(); NORM = lambda ws: "".join(ws).replace("e", "")      # „schreib“ = „schreibe“, „gibt's“ = „gibt es“, „Probe-Abo“ = „Probeabo“
 def rate(x, a, b): from scipy.signal import resample_poly; g = math.gcd(a, b); return x if a == b else resample_poly(x, b // g, a // g)
 OHNE = lambda t: re.sub(r"\s*\|\s*", " ", t).strip()
 def vorlauf(q, st): return q.get("vor", st.get("vor", ""))
@@ -41,11 +42,18 @@ def formen(x, sr, melodie, hoeher):
     """Sprachmelodie nachträglich formen (Praat PSOLA): melodie < 1 = weniger krass betont, hoeher in Halbtönen. Glättet dabei das Zittern der Stimme, das klingt klarer."""
     import parselmouth; from parselmouth.praat import call; s = parselmouth.Sound(x, sr); m = call(s, "To Manipulation", .01, 75, 520); pt = call(m, "Extract pitch tier"); g = s.to_pitch_ac(time_step=.01, pitch_floor=75, pitch_ceiling=520, very_accurate=True, voicing_threshold=.35, octave_jump_cost=.6).selected_array["frequency"]; med = float(np.median(g[g > 0]))
     call(pt, "Formula", f"{med} * 2^({hoeher}/12) * (self / {med}) ^ {melodie}"); call([pt, m], "Replace pitch tier"); return call(m, "Get resynthesis (overlap-add)").values[0]
+MENSCH = {"betonung": (1.46, .18), "unruhe": (12.4, 1.3), "zittern": (3.2, .45), "dynamik": (12.2, 1.8), "umfang": (12.8, 2.)}      # so spricht ein echter Mensch: Mittel und Streuung aus 160 Aufnahmen (Thorsten-Voice 2022, CC0)
+def menschlich(y):
+    """Betonungen je Sekunde, Unruhe (Shimmer %), Zittern (Jitter %), Lautstärke-Dynamik (dB), Tonumfang -> Werte und Abstand zum Menschen (0 = wie ein Mensch, ab 2 klingt es nach Computer)."""
+    import parselmouth; from parselmouth.praat import call; from scipy.signal import find_peaks; from scipy.ndimage import uniform_filter1d; y = y / np.abs(y).max() * .8; s = parselmouth.Sound(y, AR)
+    f = s.to_pitch_ac(time_step=.01, pitch_floor=70, pitch_ceiling=420, voicing_threshold=.35, octave_jump_cost=.6).selected_array["frequency"]; g = f[f > 0]; h = 12 * np.log2(g / np.median(g)); db = pegel(y); akt = db > -32; v = db[akt]; k = uniform_filter1d(np.interp(np.arange(len(f)), np.flatnonzero(f > 0), h), 7); pp = call(s, "To PointProcess (periodic, cc)", 70, 420)
+    w = dict(betonung=len(find_peaks(k, height=3.2, prominence=3., distance=12)[0]) / (akt.sum() / 100), unruhe=call([s, pp], "Get shimmer (local)", 0, 0, .0001, .02, 1.3, 1.6) * 100, zittern=call(pp, "Get jitter (local)", 0, 0, .0001, .02, 1.3) * 100, dynamik=np.percentile(v, 95) - np.percentile(v, 35), umfang=np.percentile(h, 95) - np.percentile(h, 5))
+    z = {k: (w[k] - m) / sd for k, (m, sd) in MENSCH.items()}; z["umfang"] = min(0, z["umfang"]) + max(0, z["umfang"] - 4) ; z["betonung"] = z["betonung"] if z["betonung"] < 0 else max(0, z["betonung"] - 1.5); return {k: round(float(x), 2) for k, x in w.items()}, float(np.sqrt(np.mean(np.square([np.clip(x, -5, 5) for x in z.values()]))))
 def pegel(x): e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, "same") + 1e-12)[::240]; return 20 * np.log10(e / e.max())      # alle 10 ms, 0 = lauteste Stelle
 class Ohr:
     """Hört eine Aufnahme ab: Text (Whisper), gleiche Stimme wie die Vorlage (WavLM), Anfang/Ende, Pausen, Sprachmelodie, Stimmkraft – und schneidet Überhängendes weg."""
-    def __init__(s): from faster_whisper import WhisperModel; s.w = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=os.cpu_count()); s.e = s.v = s.g = None; s.vorl = {}
-    def worte(s, x): return [w for a in s.w.transcribe(rate(x, AR, 16000).astype(np.float32), language="de", word_timestamps=True, beam_size=5)[0] for w in a.words]
+    def __init__(s): from faster_whisper import WhisperModel; s.w = WhisperModel(M + "/hoer" if os.path.isdir(M + "/hoer") else "small", device="cpu", compute_type="int8", cpu_threads=os.cpu_count()); s.e = s.v = s.g = None; s.vorl = {}      # „hoer“ = Whisper large-v3-turbo: versteht viel genauer als „small“, Fehler sind dann wirklich Fehler der Aufnahme
+    def worte(s, x): return [w for a in s.w.transcribe(rate(x, AR, 16000).astype(np.float32), language="de", word_timestamps=True, beam_size=5, condition_on_previous_text=False)[0] for w in a.words]
     def klang(s, x):
         import torch
         if s.e is None: from transformers import AutoFeatureExtractor, WavLMForXVector; s.v, s.e = AutoFeatureExtractor.from_pretrained(M + "/klang", local_files_only=True), WavLMForXVector.from_pretrained(M + "/klang", local_files_only=True).eval()
@@ -72,6 +80,17 @@ class Ohr:
             if beste[0] < 6: print(f"   ACHTUNG: keine Pause vor „{text.split('|')[n + 1].strip()}“ – dieses Stück nicht einzeln setzen (anderen Versuch nehmen)")
             g.append(round((beste[1] + beste[0] / 2) / 100, 2))
         return g + [round(len(y) / sr, 2)]
+    def zeiten(s, y, sr, text):
+        """Zeitplan der fertigen Aufnahme für regie.py (Sprechzeit): grenzen der Stücke, beginn/ende (erster/letzter Laut je Stück) und jedes Wort des Textes mit von/bis."""
+        x = rate(y, sr, AR); ist = [w for w in s.worte(x) if WORT(w.word)]; db = pegel(x); g = s.teile(y, sr, text) if "|" in text else [0., round(len(y) / sr, 2)]; C = [(c, w.start + (w.end - w.start) * i / len(t), w.start + (w.end - w.start) * (i + 1) / len(t)) for w in ist for t in ["".join(WORT(w.word))] for i, c in enumerate(t)]
+        W = OHNE(text).split(); soll = "".join("".join(WORT(w)) for w in W); auf = {}; [auf.update({b.a + i: b.b + i for i in range(b.size)}) for b in difflib.SequenceMatcher(None, soll, "".join(c[0] for c in C), autojunk=False).get_matching_blocks()]; aus, n = [], 0; k = sorted(auf)
+        for w in W:
+            l = len("".join(WORT(w))); a, e = auf[min(k, key=lambda j: abs(j - n))], auf[min(k, key=lambda j: abs(j - n - l + 1))]; aus.append([w, round(C[a][1], 3), round(max(C[e][2], C[a][1] + .05), 3)]); n += l
+        lin = 10 ** (db / 20); b, z = [], []
+        for u, v in zip(g, g[1:]): h = lin[int(u * 100):max(int(u * 100) + 1, int(v * 100))]; l = np.flatnonzero(h > h.max() * .05); b.append(round(u + l[0] / 100, 3)); z.append(round(u + (l[-1] + 1) / 100, 3))
+        n = 0
+        for k, t in enumerate(text.split("|")): j = n; n += len(t.split()); aus[j][1] = b[k]; aus[j][2] = max(aus[j][2], b[k] + .05); aus[n - 1][2] = z[k]; aus[n - 1][1] = min(aus[n - 1][1], z[k] - .05)      # erstes und letztes Wort jedes Stücks genau an den hörbaren Laut
+        return dict(text=text, grenzen=g, beginn=b, ende=z, worte=aus)
     def __call__(s, roh, sr, q, st):
         from scipy.signal import butter, sosfiltfilt
         text, vor = OHNE(q["text"]), vorlauf(q, st); x = rate(roh, sr, AR); x = x / (np.abs(x).max() + 1e-9) * .7; wo = s.worte(x); soll, v = WORT(text), WORT(vor); ist = [w for w in wo if WORT(w.word)]; ganz = lambda l: NORM([y for w in l for y in WORT(w.word)])
@@ -81,7 +100,7 @@ class Ohr:
         else: laut = np.flatnonzero(~still); a = laut[0] / 100 if len(laut) else 0.
         i = min(n - 1, int(e * 100) - 8)
         while i < n - 12 and not still[i:i + 12].all(): i += 1                           # erste echte Ruhe nach dem letzten Wort
-        lange, pausen, l = [], [], 0; hoch = q.get("pause", .5)
+        lange, pausen, l = [], [], 0; hoch = q.get("pause", st.get("pause", .5))
         for k in range(int(a * 100), i + 1):
             if k < i and db[k] < -36: l += 1
             else: lange += [(k - l, k)] if l >= 12 and k < i else []; l = 0
@@ -96,8 +115,8 @@ class Ohr:
         if abs(m - 1) > .02 or abs(hh) > .1: fertig = formen(fertig, sr, m, hh); y = rate(fertig, sr, AR)
         sp, hz, end = spanne(y); wk = float(np.mean([w.probability for w in ist[nv:]] or [0])); vorn = bool(ist) and not v and a < .02
         r = lambda lo, hi: 20 * np.log10(np.sqrt((sosfiltfilt(butter(4, (lo, hi), "bandpass", fs=AR, output="sos"), y) ** 2).mean()) + 1e-9); kraft = float(r(1000, 4500) - r(80, 1000)); gl = s.gleich(y, st["vorlage"]); hoeher = 12 * math.log2(hz / grund); aussen = lambda x, k, d: max(0, st.get(k, d)[0] - x) + max(0, x - st.get(k, d)[1]); g0 = st.get("gleich", .95); boden = float(np.percentile(db[int(a * 100):max(int(a * 100) + 1, i)], 3))
-        ges, p8, klar = s.guete(y); no = 10. * ok + 3 * wk + 5 * min(0., ges - 3.4) + min(0., p8 - 4.) + .3 * min(0., klar - 9) - .3 * aussen(sp, "umfang", (7, 19)) - .5 * aussen(hoeher, "ton", (-4, 4)) - .25 * aussen(kraft, "kraft", (-99, 99)) - 25 * max(0, g0 - gl) - .35 * max(0, end + 1.5) - .8 * vorn - st.get("pausen", 2) * abs(max(pausen or [0]) - .42) * bool(re.search(r"[.!?…] ", text)) - .05 * max(0, boden + 55)
-        return fertig, y, dict(note=round(float(no), 2), text_ok=bool(ok), gleich=round(gl, 2), sicher=round(wk, 2), laenge=round(len(y) / AR, 2), pausen=pausen, umfang=round(sp, 1), geformt=[round(m, 2), round(hh, 1)], ende=round(end, 1), kraft=round(kraft, 1), ton=round(hoeher, 1), hz=round(hz), guete=round(ges, 2), eindruck=round(p8, 2), klar=round(klar, 1), passt=bool(ok and gl > g0 - .03 and ges > 3.05), gehoert=" ".join(w.word.strip() for w in ist))
+        mw, natur = menschlich(y); echt = st.get("echt"); ges, p8, klar = s.guete(y); no = 10. * ok + 3 * wk - 1.6 * max(0., natur - .8) + 1.5 * min(0., ges - 3.1) - .3 * aussen(sp, "umfang", (9, 21)) - .5 * aussen(hoeher, "ton", (-3, 4)) - 25 * max(0, g0 - gl) - .35 * max(0, end + 1.5) - .8 * vorn if echt else 10. * ok + 3 * wk + 5 * min(0., ges - 3.4) + min(0., p8 - 4.) + .3 * min(0., klar - 9) - .3 * aussen(sp, "umfang", (7, 19)) - .5 * aussen(hoeher, "ton", (-4, 4)) - .25 * aussen(kraft, "kraft", (-99, 99)) - 25 * max(0, g0 - gl) - .35 * max(0, end + 1.5) - .8 * vorn - st.get("pausen", 2) * abs(max(pausen or [0]) - .42) * bool(re.search(r"[.!?…] ", text)) - .05 * max(0, boden + 55)
+        return fertig, y, dict(note=round(float(no), 2), text_ok=bool(ok), gleich=round(gl, 2), sicher=round(wk, 2), laenge=round(len(y) / AR, 2), pausen=pausen, umfang=round(sp, 1), geformt=[round(m, 2), round(hh, 1)], ende=round(end, 1), kraft=round(kraft, 1), ton=round(hoeher, 1), hz=round(hz), guete=round(ges, 2), eindruck=round(p8, 2), klar=round(klar, 1), natur=round(natur, 2), betonung=mw["betonung"], passt=bool(ok and gl > g0 - .03 and (natur < 2 if echt else ges > 3.05)), gehoert=" ".join(w.word.strip() for w in ist))
 
 def bild(ziel, liste):
     """Übersicht aller Versuche: Spektrum, darunter Sprachmelodie (grün) und Pegel (rot)."""
@@ -113,9 +132,7 @@ def bild(ziel, liste):
 if __name__ == "__main__":
     os.makedirs(BS, exist_ok=True); Z = json.load(open(P + "/stimme/zeilen.json", encoding="utf-8")); ST = json.load(open(V + "/stimmen.json", encoding="utf-8")); A = sys.argv[2:]
     def nimm(ohr, z, k):
-        shutil.copy(f"{BS}/{z}_{k}.wav", f"{P}/stimme/{z}.wav"); j = f"{P}/stimme/{z}.json"
-        if "|" in Z[z]["text"]: json.dump(dict(grenzen=ohr.teile(*lies(f"{BS}/{z}_{k}.wav"), Z[z]["text"]), text=Z[z]["text"]), open(j, "w", encoding="utf-8"), ensure_ascii=False)
-        elif os.path.exists(j): os.remove(j)
+        shutil.copy(f"{BS}/{z}_{k}.wav", f"{P}/stimme/{z}.wav"); json.dump(ohr.zeiten(*lies(f"{BS}/{z}_{k}.wav"), Z[z]["text"]), open(f"{P}/stimme/{z}.json", "w", encoding="utf-8"), ensure_ascii=False)
     if A[:1] == ["nimm"]: nimm(Ohr(), A[1], A[2]); sys.exit(print("übernommen:", A[1], A[2]))
     n = int(next((a[2:] for a in A if a.startswith("n=")), 6)); wahl = [a for a in A if "=" not in a] or list(Z)
     for art in ("vox", "higgs"):                                   # erst alles sprechen (Modell braucht viel Speicher), dann abhören
