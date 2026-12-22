@@ -6,7 +6,7 @@ Pfade zu den Python-Umgebungen: env YPA_QVENV (Qwen + Whisper), YPA_VENV (numpy/
 import json, os, subprocess, sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-SCR = "/tmp/claude-0/s/732645679756/scratchpad/voice"
+SCR = os.path.expanduser("~/ypa-film/voice")
 QVPY = os.environ.get("YPA_VXVENV", f"{SCR}/vxvenv") + "/bin/python"
 PY = os.environ.get("YPA_QVENV", f"{SCR}/qvenv") + "/bin/python"
 VPY = os.environ.get("YPA_VXVENV", f"{SCR}/vxvenv") + "/bin/python"

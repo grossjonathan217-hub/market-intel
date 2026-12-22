@@ -1,0 +1,77 @@
+"""Endfertigung eines Film-Projekts.
+  python mach.py <projekt> bilder [von_s bis_s] [prozesse]   Einzelbilder rechnen (setzt fort, überspringt Vorhandenes)  -> build/film/bilder/0000.png
+  python mach.py <projekt> neu <von_s> <bis_s>               Bilder in diesem Zeitraum verwerfen (z. B. nach einer Änderung)
+  python mach.py <projekt> schnitt [ohne]                    Ton erzeugen und fertiges Video schreiben -> ausgabe/<name>.mp4 + Tonspuren einzeln; "ohne": ohne die Schrift aus SCHRIFT -> <name>_ohne_schrift.mp4
+  python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
+  python mach.py <projekt> sichern | holen                   Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück"""
+import os, sys, json, math, subprocess, importlib.util, glob, shutil
+T = os.path.dirname(os.path.abspath(__file__)); P = os.path.abspath(sys.argv[1]); m = sys.argv[2]; Z = os.path.join(P, "build", "film", "bilder"); os.makedirs(Z, exist_ok=True); NAME = os.path.basename(P); A = os.path.abspath(os.path.join(T, "..", "..", "ausgabe")); os.makedirs(A, exist_ok=True)
+sp = importlib.util.spec_from_file_location("regie", os.path.join(P, "regie.py")); RG = importlib.util.module_from_spec(sp); sp.loader.exec_module(RG); FPS, N = RG.FPS, round(RG.DAUER * RG.FPS)
+V, U = os.path.join(P, "vorrat"), os.path.join(P, "build")
+def ff(*a): subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *map(str, a)], check=True)
+if m == "sichern":                                                # Bildfolgen als fast verlustfreies Video (4:4:4), alles andere als Kopie
+    shutil.rmtree(V, ignore_errors=True); os.makedirs(V + "/clips"); os.makedirs(V + "/app"); shutil.copytree(U + "/film/platten", V + "/platten"); folge = lambda q, z, crf: ff("-framerate", FPS, "-start_number", min(int(f[:4]) for f in os.listdir(os.path.dirname(q)) if f[:4].isdigit()), "-i", q, "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-pix_fmt", "yuv444p", "-vf", "scale=out_color_matrix=bt709:out_range=pc", "-color_range", "pc", "-colorspace", "bt709", z)
+    for d in {c.get("ordner") or (n + "_foto" if os.path.isdir(f"{U}/clips/{n}_foto") else n) for n, c in RG.CLIPS.items()}: folge(f"{U}/clips/{d}/%04d.png", f"{V}/clips/{d}.{min(int(f[:4]) for f in os.listdir(f'{U}/clips/{d}') if f[:4].isdigit())}.mkv", 10)
+    for d in sorted(os.listdir(U + "/app")):
+        q = f"{U}/app/{d}"
+        if os.path.isfile(q): shutil.copy(q, V + "/app/") if d.startswith("status_") or d[3:-4] in RG.HEBEN and d[3:-4] not in getattr(RG, "LEBENDIG", ()) else None; continue
+        if not os.path.exists(q + "/meta.json"): continue
+        os.makedirs(f"{V}/app/{d}"); shutil.copy(q + "/meta.json", f"{V}/app/{d}/")
+        if os.path.exists(q + "/0000.png"): [shutil.copy(x, f"{V}/app/{d}/") for x in glob.glob(q + "/*.png")]
+        else: folge(q + "/%04d.jpg", f"{V}/app/{d}/bild.mkv", 9)
+    print("gesichert:", round(sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(V) for f in fs) / 1e6, 1), "MB")
+if m == "holen" or m == "bilder" and os.path.isdir(V) and not os.path.isdir(U + "/film/platten"):
+    if not os.path.isdir(U + "/film/platten"): shutil.copytree(V + "/platten", U + "/film/platten")
+    for z in glob.glob(V + "/clips/*.mkv"):
+        d, a0, _ = os.path.basename(z).rsplit(".", 2)
+        if not os.path.isdir(f"{U}/clips/{d}"): os.makedirs(f"{U}/clips/{d}"); ff("-i", z, "-start_number", a0, f"{U}/clips/{d}/%04d.png")
+    for q in glob.glob(V + "/app/*"):
+        z = f"{U}/app/{os.path.basename(q)}"
+        if os.path.exists(z): continue
+        os.makedirs(U + "/app", exist_ok=True); shutil.copytree(q, z, ignore=shutil.ignore_patterns("*.mkv")) if os.path.isdir(q) else shutil.copy(q, z)
+        if os.path.exists(q + "/bild.mkv"): ff("-i", q + "/bild.mkv", "-start_number", 0, "-q:v", 1, "-qmin", 1, z + "/%04d.jpg")
+    print("Vorrat ausgepackt")
+if m == "bilder":
+    a, b = (round(float(sys.argv[3]) * FPS), round(float(sys.argv[4]) * FPS)) if len(sys.argv) > 4 else (0, N); n = int(sys.argv[5]) if len(sys.argv) > 5 else 2; offen = [i for i in range(a, min(b, N)) if not os.path.exists(f"{Z}/{i:04d}.png")]; print(len(offen), "Bilder offen", flush=True)
+    # zusammenhängende Stücke (Zwischenspeicher für Clips/Texturen bleiben warm), n gleichzeitig; Abbruch beendet auch die Rechenprozesse
+    from concurrent.futures import ThreadPoolExecutor; import signal
+    st = [offen[k:k + 45] for k in range(0, len(offen), 45)]; laufend = set(); um = {**os.environ, "FAEDEN": str(max(1, (os.cpu_count() or 4) // n + (1 if n > 1 else 0)))}
+    def halt(*_): [p.kill() for p in list(laufend)]; os._exit(1)
+    signal.signal(signal.SIGTERM, halt); signal.signal(signal.SIGINT, halt)
+    def rechne(s): p = subprocess.Popen([sys.executable, T + "/komp.py", P, "liste", Z, ",".join(map(str, s))], env=um); laufend.add(p); r = p.wait(); laufend.discard(p); return r
+    with ThreadPoolExecutor(n) as ex: r = list(ex.map(rechne, st))
+    print("fertig" if not any(r) else "FEHLER %s" % r, len(glob.glob(Z + "/*.png")), "von", N); sys.exit(1 if any(r) else 0)
+if m == "neu":
+    for i in range(round(float(sys.argv[3]) * FPS), min(N, round(float(sys.argv[4]) * FPS))):
+        if os.path.exists(f"{Z}/{i:04d}.png"): os.remove(f"{Z}/{i:04d}.png")
+if m == "schnitt":
+    fehlt = [i for i in range(N) if not os.path.exists(f"{Z}/{i:04d}.png")]
+    if fehlt: sys.exit("es fehlen noch %d Bilder (ab %d)" % (len(fehlt), fehlt[0]))
+    subprocess.run([sys.executable, T + "/klang.py", P], check=True); ton = os.path.join(P, "build", "film", "ton"); crf = os.environ.get("CRF", "18")
+    sch = None; ohne = "ohne" in sys.argv[3:]; F = os.path.join(P, "build", "film", "folge"); shutil.rmtree(F, ignore_errors=True); os.makedirs(F); ziel = f"{A}/{NAME}{'_ohne_schrift' if ohne else ''}.mp4"
+    if getattr(RG, "SCHRIFT", None) and not ohne: sys.path.insert(0, T); import cv2; from schrift import Schrift; sch = Schrift(RG.SCHRIFT, os.path.join(P, "build", "film", "schrift"))
+    for i in range(N):                                            # Bilder ohne Schrift nur verknüpfen, mit Schrift neu schreiben
+        q, z = f"{Z}/{i:04d}.png", f"{F}/{i:04d}.png"
+        if sch and i / FPS > sch.ab: cv2.imwrite(z, sch(cv2.imread(q), i / FPS), [cv2.IMWRITE_PNG_COMPRESSION, 1])
+        else: os.symlink(q, z)
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(FPS), "-i", F + "/%04d.png", "-i", ton + "/mischung.wav", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-maxrate", "24M", "-bufsize", "36M", "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", ziel], check=True)
+    d = f"{A}/{NAME}_spuren"; os.makedirs(d, exist_ok=True); [ff("-i", f"{ton}/{x}.wav", f"{d}/{x}.flac") for x in ("effekte", "ambiente") + (("stimme",) if getattr(RG, "STIMME", None) else ())]; print(ziel, os.path.getsize(ziel) // 1024 // 1024, "MB")
+if m == "pruefen":
+    import cv2, numpy as np
+    vor = None; doppelt, dunkel, sprung, d, feld = [], [], [], [], []; fl_ = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST); yy, xx = np.mgrid[0:480, 0:270].astype(np.float32); grau = lambda a: cv2.cvtColor(np.clip(a, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY)
+    for i in range(N):
+        im = cv2.imread(f"{Z}/{i:04d}.png"); im = cv2.GaussianBlur(cv2.resize(im, (270, 480), interpolation=cv2.INTER_AREA), (0, 0), 1.2).astype(np.float32)
+        if im.mean() < 25: dunkel.append(i)
+        if vor is not None: q = np.abs(im - vor); d.append(float(q.mean())); doppelt += [i] if q.mean() < .035 else []
+        if vor is not None: F = fl_.calc(grau(im), grau(vor), None); feld.append(cv2.resize(np.abs(im - cv2.remap(vor, xx + F[..., 0], yy + F[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)).mean(-1), (27, 48), interpolation=cv2.INTER_AREA))      # was nach Abzug der Bewegung an Veränderung bleibt
+        vor = im
+    d = np.array(d); med = np.array([np.median(d[max(0, i - 4):i + 5]) for i in range(len(d))]); sprung = [(i + 1, round(float(d[i]), 1)) for i in range(len(d)) if d[i] > 2.5 and d[i] > 2.2 * med[i]]
+    # Kurzblitzer: örtliche Helligkeitssprünge, die keine Bewegung sind und in den Nachbarbildern nicht vorkommen
+    feld = np.array(feld); blitz = []
+    for i in range(len(feld)):
+        a_, b_ = max(0, i - 6), min(len(feld), i + 7); x = feld[i] - np.median(feld[a_:b_], 0) - 14; n = int((x > 0).sum())
+        if n >= 6: y_, x_ = np.unravel_index(x.argmax(), x.shape); blitz.append((round(float(np.maximum(x, 0).sum())), i + 1, n, (int(x_) * 40, int(y_) * 40)))
+    print("Auffällige Helligkeitssprünge (Stärke, Bild, Felder, Ort), stärkste zuerst – bitte ansehen:", sorted(blitz, reverse=True)[:14] or "keine")
+    print("Bilder", N, "| Standbilder:", doppelt or "keine", "| dunkel:", dunkel or "keine", "| Schnitte/Sprünge:", sprung or "keine")
+    v = f"{A}/{NAME}.mp4"; print(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate,duration,bit_rate", "-of", "csv=p=0", v], capture_output=True, text=True).stdout.strip())
+    e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", v, "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr; print("Ton:", " ".join(x.strip() for x in e[e.rfind("Summary"):].splitlines() if "I:" in x or "Peak:" in x))

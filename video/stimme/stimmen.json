@@ -1,0 +1,18 @@
+{
+ "mann": {
+  "vorlage": "mann_referenz",
+  "art": "The speaker talks calmly and warmly, like to a good friend."
+ },
+ "frau": {
+  "vorlage": "frau_referenz",
+  "art": "The speaker talks calmly and warmly, like to a good friend."
+ },
+ "lebhaft": {
+  "vorlage": "final_referenz",
+  "art": "The speaker talks calmly and warmly, like to a good friend."
+ },
+ "mensch": {
+  "vorlage": "mensch_referenz",
+  "art": "The speaker talks calmly and warmly, like to a good friend."
+ }
+}

@@ -6,3 +6,4 @@ outbox/
 market-intel.zip
 video/projekte/*/build/
 video/tools/node_modules/
+video/ausgabe/*_ohne_schrift.mp4
