@@ -11,6 +11,8 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
   python dev/design.py gliederung einrichtung --wer guest   Seite als kurze Gliederung (Abschnitte, ▸ zu/▾ offen, Zeilen) – für Aufbau/Reihenfolge
   python dev/design.py pruef [seiten] [--beide]     Darstellungsfehler finden (Streifen oben, zu breit, abgeschnitten,
                                                     kleine Tippflächen, unter Leiste versteckt, Kontrast) – mit Lösung
+  python dev/design.py knoepfe [seiten]              Knöpfe nach Aussehen gruppiert + alle hellblauen Stellen (Text) –
+                                                    für einheitliches Design und Farbwechsel
   python dev/design.py "show('more')"               eigenes JS statt Seitenname
 
 Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, leeren, planung, admin
@@ -101,11 +103,13 @@ def main(argv):
             flags.add(a[2:])
         else:
             args.append(a)
-    stil = None; pruef = False; glied = False
+    stil = None; pruef = False; glied = False; knoe = False
     if args and args[0] == "stil":
         stil = args[1]; args = args[2:] or ["heute"]
     elif args and args[0] == "gliederung":
         glied = True; args = args[1:] or ["heute"]
+    elif args and args[0] == "knoepfe":
+        knoe = True; args = args[1:] or ["heute", "chat", "listen", "einrichtung", "profil"]
     elif args and args[0] == "pruef":
         pruef = True; args = args[1:] or [k for k in PAGES if k not in OWNER_PAGES or opt["wer"] != "guest"]
     if not args:
@@ -120,8 +124,8 @@ def main(argv):
         for dark in themes:
             for vname, vcss, vcls in variants:
                 lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
-                out = None if (stil or pruef or glied) else os.path.join(SHOTS, f"_t{len(shots)}.png")
-                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef, "gliederung": glied})
+                out = None if (stil or pruef or glied or knoe) else os.path.join(SHOTS, f"_t{len(shots)}.png")
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef, "gliederung": glied, "knoepfe": knoe})
     pr = server()
     try:
         job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")
@@ -140,6 +144,12 @@ def main(argv):
             for pr_ in x.get("pruef") or []:
                 n += 1; print(f"✗ {x['label']}: {pr_['art']} – {pr_['info']}\n    Lösung: {pr_['loesung']}")
         print(f"{n} Auffälligkeiten" if n else "✓ keine Auffälligkeiten")
+    elif knoe:
+        for x in res:
+            print(f"== {x['label']} – Knöpfe (Anzahl × Klasse | Hintergrund | Schrift | Rundung | Höhe)")
+            print("\n".join("  " + k for k in (x.get("knoepfe") or ["(keine)"])))
+            print("  -- hellblau:")
+            print("\n".join("  " + k for k in (x.get("hellblau") or ["(keine)"])))
     elif glied:
         for x in res:
             print(f"== {x['label']}")

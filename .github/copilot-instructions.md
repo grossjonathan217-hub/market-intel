@@ -63,6 +63,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/erreichbar.py <start> ziel…` Kommt man von einer Seite zu einer Funktion? (Weg oder „NICHT erreichbar“; `~text` = Code mit diesem Text) · `-v name` wer ruft das auf · `-z zeile` in welcher Funktion. Seiten: Einrichtung (Gast) = `renderGuestSetup,aboutBar,loadMyLinks`, Profil = `renderMore`, Heute = `renderToday`.
   - `python dev/tarife.py` Was darf welcher Tarif (kostenlos/Pro/Premium) in welchem Modul (Schüler/Beruf/Privat)? Tabelle aus der echten Server-Logik · `python dev/tarife.py app [wort]` = alle Stellen in der App, die nach Tarif sperren oder „Premium“ zeigen.
   - `python dev/zurueck.py [guest|owner|free|pro] [muster | heute|einrichtung|profil|listen]` Prüft alle Zurück-Pfeile: öffnet jede Seite/jedes Blatt (bzw. alles, was man auf einem Tab antippen kann), tippt auf ‹ und meldet nur, was nicht zugeht oder verdeckt ist. Startet den Test-Server selbst.
+  - `python dev/farben.py [alle|hellblau] [datei] [-z]` Farben im Code nach Farbton (z. B. alles Apple-Hellblau finden) · `python dev/design.py knoepfe [seiten]` Knöpfe nach Aussehen gruppiert + hellblaue Stellen als Text – für einheitliches Design.
 
 ## 5. So wird gearbeitet
 - **Design/Aussehen:** erst ein Entwurf, den der Nutzer sieht, dann einbauen.

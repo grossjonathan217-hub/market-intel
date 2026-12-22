@@ -111,3 +111,11 @@ function cSheet(){ sheet("C", "", async () => {}); }
 window.dNone = () => { toast("x"); }"""
     assert Z.openers(html) == ["aPage", "cSheet"]
     assert Z.openers(html, "csh") == ["cSheet"]
+
+
+def test_farben_finds_apple_blue(tmp_path):
+    import farben
+    f = tmp_path / "a.css"; f.write_text(".a{color:#007aff}.b{color:#1a3aa8}.c{background:rgba(10,132,255,.5)}\n")
+    out = farben.main(["hellblau", str(f)])
+    assert any("#007aff" in o for o in out) and any("rgba(10,132,255" in o for o in out)
+    assert not any("#1a3aa8" in o for o in out)                       # YPA-Dunkelblau zählt nicht

@@ -11,13 +11,30 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     const p = await c.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${r.url().replace('http://127.0.0.1:8765', '')}`); }); p.on('dialog', d => d.accept());
     await p.goto('http://127.0.0.1:8765/app/'); await p.waitForFunction(() => typeof show === 'function', null, {timeout: 15000}).catch(() => {}); await p.waitForTimeout(800);
-    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef, gliederung}) => {
+    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef, gliederung, knoepfe}) => {
       localStorage.setItem('ypa-onb-hide', '1');
       if (cls) document.body.classList.add(...cls.split(',').filter(Boolean));
       if (css) { const st = document.createElement('style'); st.id = 'dz'; st.textContent = css; document.body.appendChild(st); }
       const wait = (ms) => new Promise(r => setTimeout(r, ms));
       try { const AF = Object.getPrototypeOf(async function(){}).constructor; await new AF('wait', js)(wait); } catch (e) { return {err: 'FEHLER im Seiten-JS: ' + e.message}; }
       await wait(500);
+      if (knoepfe) {  // Knöpfe nach Aussehen gruppieren + hellblaue Stellen finden (Text statt Bild)
+        const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
+        const rgb = (c) => { const m = (c || '').match(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?/); return m && (m[4] === undefined || +m[4] > 0.05) ? [+m[1], +m[2], +m[3]] : null; };
+        const light = (c) => { const v = rgb(c); if (!v) return false; const [r, g, b] = v.map(x => x / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+          if (d < 0.25) return false; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; return h >= 195 && h <= 222 && l >= 0.42; };
+        const groups = {}, blue = {};
+        for (const e of document.querySelectorAll('button, a.btn, a.cell, [role=button], .btn, .back, .bk, .linkbtn')) {
+          if (!vis(e)) continue; const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+          const bg = cs.backgroundImage !== 'none' ? 'Verlauf' : cs.backgroundColor;
+          const key = [e.classList[0] || e.tagName.toLowerCase(), bg, cs.color, cs.borderRadius, Math.round(r.height / 4) * 4 + 'px'].join(' | ');
+          (groups[key] = groups[key] || {n: 0, ex: (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 30)}).n++; }
+        for (const e of document.querySelectorAll('body *')) { if (!vis(e)) continue; const cs = getComputedStyle(e);
+          for (const [k, v] of [['Schrift', cs.color], ['Hintergrund', cs.backgroundColor], ['Rand', cs.borderTopColor]]) if (light(v) && !(k === 'Rand' && cs.borderTopWidth === '0px')) {
+            const sel = e.tagName.toLowerCase() + (e.classList[0] ? '.' + e.classList[0] : ''); const kk = k + ' ' + v + ' ← ' + sel; blue[kk] = (blue[kk] || 0) + 1; } }
+        return {knoepfe: Object.entries(groups).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${v.n}× ${k}  z. B. „${v.ex}“`).slice(0, 40),
+                hellblau: Object.entries(blue).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}× ${k}`).slice(0, 30)};
+      }
       if (gliederung) {  // Seite als kurze Gliederung (Abschnitte, Klapp-Balken, Zeilen) statt Bild
         const sh = [...document.querySelectorAll('.sheet-bg')].pop();
         const root = (sh && sh.querySelector('.sheet')) || document.querySelector('.view.active') || document.body;
@@ -78,7 +95,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     }, s);
     if (process.env.DZ_DEBUG) console.error('scrollY vor Bild', await p.evaluate(() => scrollY));
     if (s.out) await p.screenshot({path: s.out});
-    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef, gliederung: res.gliederung}));
+    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef, gliederung: res.gliederung, knoepfe: res.knoepfe, hellblau: res.hellblau}));
     await c.close();
   }
   await b.close();
