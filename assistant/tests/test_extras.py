@@ -130,17 +130,15 @@ def test_premium_module_cannot_buy_pro_and_support_order(svc, settings, pp):  # 
     assert pro.post("/app/api/pay/buy", json={"method_id": mid2, "plan": "pro"}).status_code == 200
     free = _reg(owner, "s@example.org", "Sam", "1990-05-01", "beruf")
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
-    for c in (free, pro):
+    for c in (free, pro):  # Kostenlos & Pro: Support per E-Mail (Adresse aus dem Impressum), nicht in der App
         r = c.post("/app/api/feedback", data={"kind": "frage", "text": "Wie geht das bitte?"},
                    files=[("files", ("s.png", png, "image/png"))])
-        assert r.status_code == 200, r.text
-    assert pro.post("/app/api/feedback", data={"kind": "frage", "text": "Noch eine Frage hier"},
-                    files=[("files", ("s.png", png, "image/png"))]).json()["level"] == "pro"
+        assert r.status_code == 403 and "E-Mail" in r.json()["detail"], r.text
     prem.post("/app/api/premium/trial")
-    prem.post("/app/api/feedback", data={"kind": "frage", "text": "Premium fragt etwas"})
+    r = prem.post("/app/api/feedback", data={"kind": "frage", "text": "Premium fragt etwas"})
+    assert r.status_code == 200 and r.json()["level"] == "premium"
     items = owner.get("/app/api/admin/feedback").json()["items"]
-    names = [i["name"] for i in items]
-    assert names[0] == "Quinn" and names.index("Rik") < names.index("Sam")      # Premium, dann Pro, dann frei
+    assert [i["name"] for i in items] == ["Quinn"]                                # nur Premium direkt in der App
 
 
 def test_read_url_blocks_internal_addresses():

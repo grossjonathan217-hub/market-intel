@@ -2259,6 +2259,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         prio = level == "premium"
         if kind in PREMIUM_ONLY_KINDS and not prio:
             raise HTTPException(403, "Individuelle Einrichtungen gibt es mit Premium.")
+        if not prio and legal.complete(root) and not viewing(request):  # Kostenlos & Pro: Support per E-Mail
+            raise HTTPException(403, f"Schreib uns bitte per E-Mail an {legal.provider(root)['email']} – "
+                                     "direkt in der App geht das mit Premium.")
         text = str(form.get("text") or "").strip()[:4000]
         if len(text) < 5:
             raise HTTPException(400, "Beschreib dein Anliegen bitte kurz (ein, zwei Sätze).")

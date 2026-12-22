@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-21"
+AGB_VERSION = "2026-12-22"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -89,7 +89,7 @@ Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 <p>YPA Premium schaltet im eigenen Konto alle Funktionen des Assistenten frei und hebt das tägliche
 Nachrichtenlimit auf. Pro erweitert das beim Konto gewählte kostenlose Modul (Schüler, Berufstätig oder Privat):
 kein tägliches Nachrichtenlimit, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
-Vorrang im Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
+Vorrang im E-Mail-Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
 des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz ({ai_name()}). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Für Mängel gelten die gesetzlichen Rechte für digitale Produkte (§§ 327 ff. BGB); der Anbieter stellt die dafür
@@ -108,8 +108,10 @@ den Anbieter senden. Diese Anfragen werden vor Anfragen anderer Nutzer bearbeite
 innerhalb von 30 Minuten; dies ist ein Serviceziel und keine garantierte Reaktionszeit (z. B. nachts, an Sonn-
 und Feiertagen, bei Krankheit oder Urlaub kann es länger dauern). Ein Anspruch auf Umsetzung bestimmter
 Einrichtungen oder Funktionen besteht nicht; der Anbieter prüft Machbarkeit, Sicherheit und Aufwand und teilt
-das Ergebnis mit. Anfragen von Pro-Kunden werden nach Premium-Anfragen und vor Anfragen von Nutzern ohne
-Abonnement bearbeitet; eine bestimmte Antwortzeit ist damit nicht verbunden.</p>
+das Ergebnis mit. Pro-Kunden und Nutzer ohne Abonnement erreichen den Support per E-Mail an die im Impressum
+genannte Adresse. Anfragen von Pro-Kunden (erkennbar an der E-Mail-Adresse ihres Kontos) werden nach
+Premium-Anfragen und vor Anfragen von Nutzern ohne Abonnement bearbeitet; eine bestimmte Antwortzeit ist damit
+nicht verbunden.</p>
 <h2>§ 3 Kostenloser Test</h2>
 <p>Premium kann einmalig 7 Tage kostenlos getestet werden. Der Test endet automatisch und geht nicht von
 selbst in ein kostenpflichtiges Abonnement über. Bestellt der Kunde während des Tests ausdrücklich das

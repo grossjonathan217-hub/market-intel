@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.42** (`app/web/sw.js`). Tests: 429 grün (`python -m pytest -q`).
+- App-Version: **v2.43** (`app/web/sw.js`). Tests: 429 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.43 Support nach Tarif, Kauf-Fenster zeigt Funktionen
+- Kostenlos & Pro: Support per E-Mail (Pro mit Vorrang, Betreff [Pro]); Premium: direkt in der App mit Vorrang + E-Mail
+- Server lehnt In-App-Nachrichten von Kostenlos/Pro ab (Hinweis auf E-Mail); AGB §2/§2a angepasst
+- Kauf-Fenster nach der Anmeldung: „Das ist drin“ – die wichtigsten Funktionen sichtbar, alle aufklappbar
+- Tarif-Vergleich: neue Zeile „Support“
 
 ### 22.12.2026 – v2.42 Newsletter
 - Häkchen bei der Registrierung (nie vorausgefüllt), Schalter im Profil, einmaliger Hinweis nach 7 Tagen bzw. für bisherige Nutzer
