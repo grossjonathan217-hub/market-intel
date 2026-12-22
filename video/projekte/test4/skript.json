@@ -13,7 +13,7 @@
  "bpm": 120,
  "energie": true,
  "musik_lautstaerke": 0.3,
- "sfx_lautstaerke": 0.55,
+ "sfx_lautstaerke": 1.0,
  "zeilen": [
   {
    "id": "a",
@@ -61,5 +61,7 @@
  "stimm_klang": "sanft",
  "atem_laut": 0,
  "referenz": "stimme/mensch_referenz.wav",
- "fortsetzung": true
+ "fortsetzung": true,
+ "stimme_im_video": false,
+ "ziel_lufs": -20
 }

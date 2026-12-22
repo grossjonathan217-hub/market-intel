@@ -50,6 +50,8 @@ def main():
            f"[2:a]aresample=48000,volume={m}[mu];[mu][v1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[md];"
            f"[3:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume={skript.get('sfx_lautstaerke', 0.5)}[fx];"
            f"[v2][md][fx]amix=inputs=3:normalize=0,loudnorm=I={-16 if ohne else -14}:TP=-1.5:LRA=9[a]")
+    if skript.get("stimme_im_video") is False:  # nur Sounds (dezent), Platz für eigene Musik
+        flt = f"[3:a]aresample=48000,volume={skript.get('sfx_lautstaerke', 0.5)},loudnorm=I={skript.get('ziel_lufs', -20)}:TP=-2:LRA=11[a]"
     lauf("ffmpeg", "-loglevel", "error", "-y", "-i", f"{b}/bild.mp4", "-i", f"{b}/stimme.wav", "-i", f"{b}/musik.wav", "-i", f"{b}/sfx.wav",
          "-filter_complex", flt, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
          "-movflags", "+faststart", out)

@@ -117,7 +117,7 @@ let P = null; const DT = .5;  // Standarddauer eines Übergangs
 function fotoPlan() {
   const DROP = T.d, st_ = STAK.map(x => W('b', x.wort));
   return [
-    {name: 'bett', a: 0, b: st_[0], f: (k, t) => ({kam: [lerp(-1, 1, k), lerp(.3, -.3, k)], zoom: 1.1 + k * .12, fokus: .3, staerke: .07, hell: .82})},
+    {name: 'hook3', a: 0, b: st_[0], f: (k, t) => ({kam: [lerp(-.5, .5, k), lerp(.8, -.4, k)], zoom: 1.02 + ease.inOut(k) * .3, fokus: .45, staerke: .07, hell: 1.1, satt: 1.12})},
     ...['mathe', 'zahnarzt', 'geburtstag', 'training'].map((n, i) => ({name: n, a: st_[i], b: i < 3 ? st_[i + 1] : T.c, ueber: i ? 'schieben' : 'zoom', dt: i ? .32 : .45, dir: i % 2 ? -1 : 1,
       f: (k, t) => ({kam: [(i % 2 ? 1 : -1) * lerp(-1, 1, k), .3], zoom: 1.2 - ease.out(k) * .1, fokus: .25, staerke: .08, hell: .92})})),
     {name: 'bett', a: T.c, b: DROP, ueber: 'blende', dt: .5, f: (k, t) => ({kam: [lerp(.6, -.6, k), lerp(-.4, .4, k)], zoom: 1.22 + k * .18, fokus: .3, staerke: .08, satt: .3, hell: .55})},
@@ -153,7 +153,7 @@ function fotos(t) {
   P.zeige(liste);
   const L = $('leck'); L.style.opacity = leck;
   L.style.background = `radial-gradient(60% 40% at ${30 + 40 * Math.sin(t)}% 40%, #ffb36bcc, #ff5e7e55 45%, transparent 75%), radial-gradient(50% 30% at 80% 75%, #ffe7b066, transparent 70%)`;
-  $('scrim').style.background = (t < W('b', 'Mathe') ? 'radial-gradient(80% 45% at 50% 42%, #0009, #0000 75%), linear-gradient(#0007, #0000 40%, #0000 70%, #0009)'
+  $('scrim').style.background = (t < W('b', 'Mathe') ? 'linear-gradient(#000c, #0007 32%, #0000 50%, #0000 80%, #0008)'
     : 'linear-gradient(#000b, #0005 28%, #0000 45%, #0000 75%, #0008)');
 }
 
@@ -219,9 +219,9 @@ function texteBauen() {
   const a = ws('a'), b_ = ws('b'), c = ws('c'), d = ws('d'), e = ws('e'), f = ws('f'), g = ws('g'), h = ws('h');
   const hl = (arr, start, kl) => arr.map(x => x[0].toLowerCase().startsWith(start) ? [x[0].replace(/[.,?…]+$/, m => m), x[1], kl] : x);
   BL = {
-    a1: block([{w: a.slice(0, 3), size: 125}], {top: 780, size: 125, ab: T.a, bis: a[3][1] - .02, fade: .15}),
-    a: block([{w: a.slice(3, 6), size: 115}, {w: [[a[6][0], a[6][1], 'grad1']], size: 250}, {w: a.slice(7, 10), size: 115}],
-      {top: 520, size: 115, ab: a[3][1] - .02, bis: T.b}),
+    a1: block([{w: a.slice(0, 3), size: 125}], {top: 190, size: 125, ab: T.a, bis: a[3][1] - .02, fade: .15}),
+    a: block([{w: a.slice(3, 6), size: 115}, {w: [[a[6][0], a[6][1], 'grad1']], size: 220}, {w: a.slice(7, 10), size: 115}],
+      {top: 140, size: 115, ab: a[3][1] - .02, bis: T.b}),
     c: block([{w: c.slice(0, 2), size: 120}, {w: c.slice(2, 4), size: 140}, {w: hl(c.slice(4), '', 'grad2'), size: 170}], {top: 640, size: 130, ab: T.c, bis: T.d, fade: .08}),
     d: block([{w: [d[0], d[1], d[2]], size: 90}, {w: [d[3], d[4]], size: 120}, {w: [d[5], [d[6][0].replace('.', ''), d[6][1], 'grad1']], size: 150}], {top: 150, size: 120, ab: T.d, bis: T.e}),
     e1: block([{w: e.slice(0, 3), size: 110}, {w: e.slice(3, 6), size: 100}], {top: 170, size: 110, ab: T.e, bis: W('e', 'und')}),
@@ -263,7 +263,8 @@ window.frame = t => {
   const dichte = prog(t, .15, T.b - .5);
   tabs.forEach((tb, i) => {
     if (!chaosC) { const t0 = .15 + Math.pow(i / nT, 1.6) * (T.b - .9); const k = sp(prog(t, t0, t0 + .28));
-      tb.el.style.opacity = prog(t, t0, t0 + .08) * (1 - zerf); const zit = dichte > .6 ? Math.sin(t * 40 + i) * (dichte - .6) * 10 : 0;
+      const imGesicht = tb.x - 300 > 120 && tb.x - 300 < 900 && tb.y - 300 > 520 && tb.y - 300 < 1250;  // Gesicht frei lassen
+      tb.el.style.opacity = prog(t, t0, t0 + .08) * (1 - zerf) * (imGesicht ? 0 : .9); const zit = dichte > .6 ? Math.sin(t * 40 + i) * (dichte - .6) * 10 : 0;
       tb.el.style.transform = `translate3d(${tb.x + zit}px, ${tb.y - (1 - k) * 60}px, ${tb.z + zerf * 900}px) rotate(${tb.r}deg) scale(${lerp(.5, 1, k)})`; }
     else { const k = prog(t, T.c, DROP); const sog = ease.in(prog(t, DROP - .55, DROP - .12));
       const a = tb.p * 6.283 + t * (1.2 + tb.p) + k * 3, rr = (380 + tb.p * 600) * (1 - sog);
@@ -389,7 +390,9 @@ window.frame = t => {
 // Geräusche
 window.toene = () => {
   const o = [];
-  tabs.forEach((tb, i) => { const t0 = .15 + Math.pow(i / nT, 1.6) * (T.b - .9); if (i % 3 === 0) o.push({t: t0, typ: 'plopp', vol: .25}); });
+  tabs.forEach((tb, i) => { const t0 = .15 + Math.pow(i / nT, 1.6) * (T.b - .9); if (i % 5 === 0) o.push({t: t0, typ: 'plopp', vol: .18}); });
+  o.push({t: 0, bis: T.d + .3, typ: 'atmo', stimmung: 'dunkel', vol: 1}); o.push({t: T.d - .1, bis: T.i + 3.5, typ: 'atmo', stimmung: 'hell', vol: .9});
+  o.push({t: T.d, typ: 'riser', dauer: 1.4, vol: .6});
   o.push({t: W('a', 'hundert') - .05, typ: 'bumm', vol: .5});
   STAK.forEach(s => { o.push({t: W('b', s.wort) - .12, typ: 'wisch', vol: .7}); o.push({t: W('b', s.wort), typ: 'plopp', vol: .5}); });
   o.push({t: W('c', 'vergisst'), typ: 'bumm', vol: .4});
@@ -405,7 +408,7 @@ window.toene = () => {
 </script>
 <script type="module">
 import {Parallax} from '../../tools/parallax.js';
-P = await Parallax(document.getElementById('gl'), ['bett', 'mathe', 'zahnarzt', 'geburtstag', 'training', 'studio', 'morgen', 'freunde']);
+P = await Parallax(document.getElementById('gl'), ['hook3', 'bett', 'mathe', 'zahnarzt', 'geburtstag', 'training', 'studio', 'morgen', 'freunde']);
 window.bereit = true;
 </script>
 </body></html>

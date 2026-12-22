@@ -49,6 +49,30 @@
    "seed": 6,
    "schritte": 8,
    "cfg": 1.5
+  },
+  "hook1": {
+   "prompt": "extreme close-up portrait of a young woman around 20 with wide open eyes in a dark room at night, overwhelmed, colorful neon light from the city through the window falling across her face in stripes of magenta and cyan, cinematic, intense gaze",
+   "seed": 40,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "hook2": {
+   "prompt": "young man around 20 sitting on the floor of his room, hands in his hair, overwhelmed, the wall behind him completely covered with dozens of colorful sticky notes, cinematic moody light, wide shot",
+   "seed": 41,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "hook3": {
+   "prompt": "top-down view of a young woman lying on her bed surrounded by scattered notebooks, papers, sticky notes, calendar pages and school books, overwhelmed, hands on her face, soft evening light, cinematic",
+   "seed": 42,
+   "schritte": 8,
+   "cfg": 1.5
+  },
+  "hook4": {
+   "prompt": "young woman around 20 sitting at a cluttered desk at night, head in her hands, overwhelmed, desk full of books, papers and colorful sticky notes, warm desk lamp, dark room, cinematic, shallow depth of field",
+   "seed": 43,
+   "schritte": 8,
+   "cfg": 1.5
   }
  }
 }
