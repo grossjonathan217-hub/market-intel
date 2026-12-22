@@ -794,7 +794,13 @@ FEEDBACK_KINDS = {"idee": "💡 Verbesserungsvorschlag", "fehler": "🐞 Fehler"
                   "sonstiges": "💬 Sonstiges", "einrichtung": "🛠️ Individuelle Einrichtung"}
 PREMIUM_ONLY_KINDS = {"einrichtung"}   # Wünsche, die die App noch nicht selbst verknüpfen kann – nur Premium
 PRIORITY_REPLY_MIN = 30                # Ziel-Antwortzeit für Premium-Anfragen
-CODE_MIN = 5                           # E-Mail-Codes gelten so viele Minuten
+LOGIN_MAX = 10       # falsche Passwörter pro Konto, dann kurz warten
+LOGIN_WAIT = 300     # … so viele Sekunden (5 Minuten)
+LOGIN_IP_MAX = 100   # falsche Passwörter pro Adresse in 15 Minuten (verschiedene Konten)
+CODE_TRIES = 8       # Eingabeversuche pro E-Mail-Code
+CODES_PER_HOUR = 10  # Bestätigungs-/Anmelde-Codes per E-Mail pro Stunde und Adresse
+MAIL_RESEND_SEC = 30 # Bestätigungs-E-Mail erneut senden frühestens nach … Sekunden
+CODE_MIN = 15                           # E-Mail-Codes gelten so viele Minuten
 PRIORITY_REMIND_MIN = 20               # nach so vielen Minuten ohne Antwort: Erinnerung an den Admin
 FEEDBACK_MAX_FILES = 5
 FEEDBACK_MAX_BYTES = 8_000_000
@@ -1421,16 +1427,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return await do_login_password(request, await request.json())
 
     async def do_login_password(request: Request, data: dict):
-        if ip_limited("pwfail", request, 50, 900):  # viele falsche Passwörter von einer Adresse (verschiedene Konten)
+        if ip_limited("pwfail", request, LOGIN_IP_MAX, 900):  # viele falsche Passwörter von einer Adresse (verschiedene Konten)
             raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
         auto_approve()  # „App offen“: fällige Anmeldungen vorher freischalten
         email = str(data.get("email") or "").strip().lower()
         key = fails_key(email)
         fails = root.store.get(key) or {"n": 0, "since": root.now().isoformat()}
-        if (root.now() - datetime.fromisoformat(fails["since"])).total_seconds() > 900:
+        if (root.now() - datetime.fromisoformat(fails["since"])).total_seconds() > LOGIN_WAIT:
             fails = {"n": 0, "since": root.now().isoformat()}
-        if fails["n"] >= 5:
-            raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
+        if fails["n"] >= LOGIN_MAX:
+            raise HTTPException(429, f"Zu viele Versuche – warte {LOGIN_WAIT // 60} Minuten.")
         rows = root.store.query("SELECT id, pw_hash, status, email FROM app_users WHERE lower(email) = ?",
                                 (email,)) if email else []
         row = rows[0] if rows else None
@@ -1440,10 +1446,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         # Immer gleich viel rechnen, damit man an der Antwortzeit nicht erkennt, ob es die E-Mail gibt
         ok = check_pw(str(data.get("password") or ""), row["pw_hash"] if row else DUMMY_HASH)
         if not row or not ok:
-            ip_limited("pwfail", request, 50, 900, add=True)
+            ip_limited("pwfail", request, LOGIN_IP_MAX, 900, add=True)
             fails["n"] += 1
             root.store.set(key, fails)
-            if row and fails["n"] >= 3:
+            if row and fails["n"] == 5:
                 notify(row["id"], "⚠️ Mehrere falsche Passwort-Versuche für dein YPA-Konto.")
             rj = (root.store.get(REJECTED_MAILS_KEY) or {}).get(_h(email)) if not row else None
             if rj and rj.get("pw") and check_pw(str(data.get("password") or ""), rj["pw"]):
@@ -1597,7 +1603,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     @app.post("/app/api/passkey/login/verify")
     async def pk_login_verify(request: Request):
-        if ip_limited("pwfail", request, 50, 900):
+        if ip_limited("pwfail", request, LOGIN_IP_MAX, 900):
             raise HTTPException(429, "Zu viele Versuche – warte 15 Minuten.")
         auto_approve()
         data = await request.json()
@@ -1606,13 +1612,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allk = root.store.get(PK_KEY) or {}
         st = allk.get(str(cred.get("id") or ""))
         if not st:
-            ip_limited("pwfail", request, 50, 900, add=True)
+            ip_limited("pwfail", request, LOGIN_IP_MAX, 900, add=True)
             raise HTTPException(400, "Diesen Passkey kennt YPA nicht (mehr) – melde dich mit Passwort an.")
         rp_id, origin = pk_rp(request)
         try:
             count = passkey.login_verify(cred, st, chal, origin, rp_id)
         except (passkey.PasskeyError, ValueError, KeyError, TypeError) as e:
-            ip_limited("pwfail", request, 50, 900, add=True)
+            ip_limited("pwfail", request, LOGIN_IP_MAX, 900, add=True)
             raise HTTPException(400, f"Anmeldung mit Passkey fehlgeschlagen: {e}") from None
         uid = st["uid"]
         rows = root.store.query("SELECT id, status FROM app_users WHERE id = ?", (uid,))
@@ -1697,7 +1703,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
 
     async def need_code(purpose: str, ident: str, given, to: str, hint: str = "") -> None:
         """Ohne Code: einen 6-stelligen Code an `to` schicken und mit 412 antworten (die App fragt ihn dann ab).
-        Mit Code: prüfen (5 Minuten gültig, höchstens 5 Versuche). Ohne eingerichteten Mail-Versand: kein Code."""
+        Mit Code: prüfen (CODE_MIN Minuten gültig, höchstens CODE_TRIES Versuche). Ohne eingerichteten Mail-Versand: kein Code."""
         if not mail_ready():
             return
         key = f"mcode:{purpose}:{_h(ident.lower())[:16]}"
@@ -1706,7 +1712,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if code:
             if not st.get("code") or datetime.fromisoformat(st["expires"]) < root.now():
                 raise HTTPException(400, "Der Code ist abgelaufen – tippe auf „Neuen Code senden“.")
-            if st.get("tries", 0) >= 5:
+            if st.get("tries", 0) >= CODE_TRIES:
                 raise HTTPException(429, "Zu viele Versuche – tippe auf „Neuen Code senden“.")
             if not secrets.compare_digest(_h(code), st["code"]):
                 st["tries"] = st.get("tries", 0) + 1
@@ -1715,15 +1721,15 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             root.store.set(key, {"sent": st.get("sent", [])})
             return
         sent = [t for t in st.get("sent", []) if (root.now() - datetime.fromisoformat(t)).total_seconds() < 3600]
-        if len(sent) >= 5:
-            raise HTTPException(429, "Du hast schon mehrere Codes angefordert – warte bitte eine Stunde.")
+        if len(sent) >= CODES_PER_HOUR:
+            raise HTTPException(429, "Du hast schon viele Codes angefordert – warte bitte etwas.")
         code = f"{secrets.randbelow(10**6):06d}"
         root.store.set(key, {"code": _h(code), "tries": 0, "sent": sent + [root.now().isoformat()],
                              "expires": (root.now() + timedelta(minutes=CODE_MIN)).isoformat()})
         what, subj = CODE_WHAT[purpose]
         if not await mail_to(to, f"{code} ist dein YPA-Code ({subj})", (
                 f"Hallo,\n\nmit diesem Code bestätigst du, {what}:\n\n    {code}\n\n"
-                "Er gilt 5 Minuten. Gib ihn in der App ein.\n\n"
+                f"Er gilt {CODE_MIN} Minuten. Gib ihn in der App ein.\n\n"
                 "Du warst das nicht? Dann ignoriere diese E-Mail – es passiert nichts.\n\nDein YPA-Team")):
             raise HTTPException(400, "Die E-Mail mit dem Code konnte gerade nicht gesendet werden – bitte versuch es "
                                      "gleich nochmal.")
@@ -1746,8 +1752,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         key = reset_key(email)
         st = root.store.get(key) or {}
         sent = [t for t in st.get("sent", []) if (root.now() - datetime.fromisoformat(t)).total_seconds() < 3600]
-        if len(sent) >= 3:
-            raise HTTPException(429, "Du hast schon mehrere Codes angefordert – warte bitte eine Stunde.")
+        if len(sent) >= CODES_PER_HOUR:
+            raise HTTPException(429, "Du hast schon viele Codes angefordert – warte bitte etwas.")
         rows = root.store.query("SELECT id FROM app_users WHERE lower(email) = ?", (email,))
         uid = rows[0]["id"] if rows else None
         if uid is not None and uid != owner_id(root):  # Admin setzt nichts per E-Mail zurück (Telegram-Code)
@@ -1756,7 +1762,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                  "expires": (root.now() + timedelta(minutes=CODE_MIN)).isoformat()})
             await mail_user(uid, "Dein YPA-Code zum Zurücksetzen des Passworts", (
                 f"Hallo,\n\ndein Code zum Zurücksetzen deines YPA-Passworts lautet:\n\n    {code}\n\n"
-                "Er gilt 5 Minuten. Gib ihn in der App ein und lege ein neues Passwort fest.\n\n"
+                f"Er gilt {CODE_MIN} Minuten. Gib ihn in der App ein und lege ein neues Passwort fest.\n\n"
                 "Du hast das nicht angefordert? Dann ignoriere diese E-Mail – dein Passwort bleibt unverändert.\n\n"
                 "Dein YPA-Team"))
         # Immer dieselbe Antwort: man soll nicht herausfinden können, welche Adressen ein Konto haben
@@ -1771,7 +1777,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         st = root.store.get(key) or {}
         if not st.get("code") or datetime.fromisoformat(st["expires"]) < root.now():
             raise HTTPException(400, "Der Code ist abgelaufen – fordere einen neuen an.")
-        if st.get("tries", 0) >= 5:
+        if st.get("tries", 0) >= CODE_TRIES:
             raise HTTPException(429, "Zu viele Versuche – fordere einen neuen Code an.")
         if not secrets.compare_digest(_h(code), st["code"]):
             st["tries"] = st.get("tries", 0) + 1
@@ -5013,7 +5019,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not (e.get("free_upgrade") and e.get("free_id")):
             raise HTTPException(404, "Du hast kein Abo mit Abo-ID.")
         last = svc.store.get("free_mail_resent") or 0
-        if root.now().timestamp() - last < 120:
+        if root.now().timestamp() - last < MAIL_RESEND_SEC:
             raise HTTPException(429, "Bitte warte kurz – die E-Mail wurde gerade erst geschickt.")
         svc.store.set("free_mail_resent", root.now().timestamp())
         pkg = plan_name(folder, plan_key(e)).removeprefix("YPA ")
@@ -6237,7 +6243,7 @@ werden.</label></p>
         if not mail_ready():
             raise HTTPException(400, "E-Mails können gerade nicht verschickt werden – bitte versuch es später nochmal.")
         sent = [t for t in (svc.store.get("parent_pay_sent") or []) if root.now().timestamp() - t < 3600]
-        if len(sent) >= 3:
+        if len(sent) >= 5:
             raise HTTPException(429, "Du hast schon mehrere Links geschickt – warte bitte eine Stunde.")
         t = secrets.token_urlsafe(24)
         base = (root.settings.base_url or str(request.base_url)).rstrip("/")

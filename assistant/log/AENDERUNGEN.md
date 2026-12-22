@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.38** (`app/web/sw.js`). Tests: 424 grün (`python -m pytest -q`).
+- App-Version: **v2.39** (`app/web/sw.js`). Tests: 423 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.39 Anmelden und Bestätigungs-Mails gelockert
+- Anmelden: 10 falsche Passwörter, dann nur 5 Minuten warten (vorher 5 / 15 Min.)
+- Codes per E-Mail: 10 pro Stunde (vorher 3–5), gelten 15 Minuten (vorher 5), 8 Eingabeversuche
+- Bestätigungs-E-Mail erneut senden nach 30 Sekunden (vorher 2 Minuten), Eltern-Links 5 pro Stunde
 
 ### 22.12.2026 – v2.38 Modul Privatperson entfernt
 - Fragen am Anfang: nur noch Schule, Ausbildung/Studium, Beruf

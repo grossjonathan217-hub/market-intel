@@ -2459,7 +2459,7 @@ window.pwResetStep = (email, at0) => {
     <div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code aus der E-Mail"></div>
     <div class="cell"><input class="field2" name="n1" type="password" autocomplete="new-password" placeholder="Neues Passwort"></div>
     <div class="cell"><input class="field2" name="n2" type="password" autocomplete="new-password" placeholder="Wiederholen"></div></div>
-    <p class="foot">Falls ein Konto mit <b>${esc(email)}</b> existiert, ist der Code unterwegs (gilt 5 Minuten). Mindestens 8 Zeichen, mit Buchstaben und Zahlen.</p>`,
+    <p class="foot">Falls ein Konto mit <b>${esc(email)}</b> existiert, ist der Code unterwegs (gilt 15 Minuten). Mindestens 8 Zeichen, mit Buchstaben und Zahlen.</p>`,
     async (bg) => { const f = bg.querySelector("form");
       if (f.n1.value !== f.n2.value) throw new Error("Die Passwörter stimmen nicht überein.");
       const r = await post("/app/api/password/reset", {email, code: f.code.value, new: f.n1.value});
@@ -2496,7 +2496,7 @@ function codeSheet(msg, run, kind, at0){
   return new Promise((ok, bad) => {
     sheet("Code eingeben", `<p class="foot" style="padding-top:0" data-cinfo>${esc(msg)}</p>
       <div class="group"><div class="cell"><input class="field2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-stelliger Code" style="text-align:center;font-size:22px;letter-spacing:6px"></div></div>
-      <p class="foot">Der Code gilt 5 Minuten.</p>
+      <p class="foot">Der Code gilt 15 Minuten.</p>
       <button type="button" class="linkbtn" data-again style="display:block;margin:6px auto 0">Neuen Code senden</button>`,
       async (bg) => { const c = bg.querySelector("[name=code]").value.replace(/\D/g, "");
         if (c.length !== 6) throw new Error("Bitte den 6-stelligen Code eingeben.");
