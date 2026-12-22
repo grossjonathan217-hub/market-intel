@@ -21,10 +21,12 @@ if [ "${2:-}" = "app" ]; then      # App-Stand, mit dem test5 gefilmt wurde; fü
   echo "App: http://127.0.0.1:${PORT:-8766} – Aufnahme mit: YPA_APP=$Z/app node video/tools/app_film.mjs <projekt> [szene …] --sicher"
 fi
 if [ "${2:-}" = "stimme" ]; then   # Sprecher: feste Stände, nur Modelldaten (kein Programmcode aus den Modellordnern); Lizenzen siehe video/stimme/README.md
-  umgebung "$Z/stimmvenv" torch "transformers>=5.3" voxcpm==2.0.3 soundfile scipy opencv-python-headless faster-whisper praat-parselmouth
+  umgebung "$Z/stimmvenv" torch "transformers>=5.3" voxcpm==2.0.3 soundfile scipy opencv-python-headless faster-whisper praat-parselmouth librosa onnxruntime
   hol() { local d="$Z/stimmmodell/$1" r="$2"; shift 2; mkdir -p "$d"; for f in "$@"; do [ -s "$d/$f" ] || { curl -sSL --fail --retry 5 -C - "https://huggingface.co/$r/$f" -o "$d/$f.teil" && mv "$d/$f.teil" "$d/$f"; }; done; }
   hol vox openbmb/VoxCPM2/resolve/7936080b41163874f38610f46f438e2c0757f9fd config.json tokenizer.json tokenizer_config.json special_tokens_map.json audiovae.pth model.safetensors
   hol klang microsoft/wavlm-base-plus-sv/resolve/feb593a6c23c1cc3d9510425c29b0a14d2b07b1e config.json preprocessor_config.json pytorch_model.bin      # vergleicht nur, ob die Stimme gleich geblieben ist
+  G="$Z/stimmmodell/guete"; [ -s "$G/p808.onnx" ] || { mkdir -p "$G"; curl -sSL --fail --retry 5 -o "$G/speechmos.whl" https://files.pythonhosted.org/packages/30/0e/08369f3574447acfe78a7678f9a5e2b9c6629888be25a5e2407d616a6c02/speechmos-0.0.1.1-py3-none-any.whl      # bewertet die Hörqualität (Microsoft DNSMOS, MIT), nur die zwei Modelldateien
+    echo "31c4c9d3234f6ee10102edff74333014c50006a3f389daf7ecacae34e68ebbf7  $G/speechmos.whl" | sha256sum -c --quiet && python3 -I -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1] + "/speechmos.whl"); [open(f"{sys.argv[1]}/{b}", "wb").write(z.read("speechmos/dnsmos_models/" + a)) for a, b in (("sig_bak_ovr.onnx", "p835.onnx"), ("model_v8.onnx", "p808.onnx"))]' "$G" && rm "$G/speechmos.whl"; }
   if [ "${3:-}" = "higgs" ]; then  # für die Stimmen mann, frau, lebhaft
     hol modell bosonai/higgs-tts-2-3b-base/resolve/d80c511612b3040ff2877ce3d408747df1739f11 LICENSE config.json generation_config.json processor_config.json tokenizer.json tokenizer_config.json special_tokens_map.json chat_template.jinja model.safetensors
     hol tok bosonai/higgs-audio-v2-tokenizer/resolve/815a03f1b57dcb5ae918db415f22cd0c8a6f0f54 LICENSE config.json preprocessor_config.json model.safetensors

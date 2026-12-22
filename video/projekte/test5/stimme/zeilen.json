@@ -1,3 +1,7 @@
 {
- "ende": {"text": "Dein Assistent! Jetzt im App Store!", "stimme": "power"}
+ "anfang": {"text": "Guten Morgen! | Dein Assistent ist da: | kostenlos, | als Pro, oder als Premium.", "stimme": "freundlich", "melodie": 1.15, "hoeher": 1.5},
+ "kopf": {"text": "Hundert Sachen im Kopf?", "stimme": "freundlich", "vor": "Guten Morgen!"},
+ "mitte": {"text": "Schreib einfach, was ansteht. | Dein Assistent trägt alles ein! | Prüfung, Zahnarzt, Lenas Geburtstag: | alles drin.", "stimme": "freundlich", "stil": "freundlich und lebendig, lächelnd, warme klare Stimme, zeigt einem Freund ganz entspannt, wie einfach das geht"},
+ "abend": {"text": "Er erinnert dich, bevor du es vergisst. | So hast du mehr Zeit für deine Leute. | Und endlich den Kopf frei.", "stimme": "freundlich", "stil": "warm und herzlich, zufrieden lächelnd, klare weiche Stimme, lebendige Betonung"},
+ "ende": {"text": "Dein Assistent! | Jetzt im App Store!", "stimme": "power"}
 }

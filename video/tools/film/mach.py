@@ -2,7 +2,8 @@
   python mach.py <projekt> bilder [von_s bis_s] [prozesse]   Einzelbilder rechnen (setzt fort, überspringt Vorhandenes)  -> build/film/bilder/0000.png
   python mach.py <projekt> neu <von_s> <bis_s>               Bilder in diesem Zeitraum verwerfen (z. B. nach einer Änderung)
   python mach.py <projekt> schnitt [ohne]                    Ton erzeugen und fertiges Video schreiben -> ausgabe/<name>.mp4 + Tonspuren einzeln; "ohne": ohne die Schrift aus SCHRIFT -> <name>_ohne_schrift.mp4
-  python mach.py <projekt> ton                               nur Stimme/Geräusche neu: ersetzt den Ton in den fertigen Videos in Sekunden, das Bild bleibt
+  python mach.py <projekt> ton [LISTE]                       nur Stimme/Geräusche neu: ersetzt den Ton in den fertigen Videos in Sekunden, das Bild bleibt; mit LISTE eine zweite Fassung mit anderem Sprecher,
+                                                             z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4
   python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
   python mach.py <projekt> sichern | holen                   Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück"""
 import os, sys, json, math, subprocess, importlib.util, glob, shutil
@@ -59,8 +60,9 @@ if m == "schnitt":
     subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(FPS), "-i", F + "/%04d.png", "-i", ton + "/mischung.wav", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-maxrate", "24M", "-bufsize", "36M", "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", ziel], check=True)
     spuren(ton); print(ziel, os.path.getsize(ziel) // 1024 // 1024, "MB")
 if m == "ton":                                                    # Bild bleibt, wie es ist (wird nur kopiert): neue Stimme oder Geräusche in Sekunden
-    subprocess.run([sys.executable, T + "/klang.py", P], check=True); ton = os.path.join(P, "build", "film", "ton"); spuren(ton)
-    for v in [x for x in (f"{A}/{NAME}.mp4", f"{A}/{NAME}_ohne_schrift.mp4") if os.path.exists(x)]: ff("-i", v, "-i", ton + "/mischung.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", v + ".neu.mp4"); os.replace(v + ".neu.mp4", v); print(v, "neuer Ton")
+    nur = sys.argv[3] if len(sys.argv) > 3 else ""; subprocess.run([sys.executable, T + "/klang.py", P], env={**os.environ, "SPRECHER": nur or "STIMME"}, check=True); ton = os.path.join(P, "build", "film", "ton"); nur or spuren(ton)
+    for v, z in [(f"{A}/{NAME}.mp4", f"{A}/{NAME}_{nur.lower()}.mp4")] if nur else [(x, x) for x in (f"{A}/{NAME}.mp4", f"{A}/{NAME}_ohne_schrift.mp4") if os.path.exists(x)]:
+        ff("-i", v, "-i", ton + "/mischung.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", z + ".neu.mp4"); os.replace(z + ".neu.mp4", z); print(z, "neuer Ton")
 if m == "pruefen":
     import cv2, numpy as np
     vor = None; doppelt, dunkel, sprung, d, feld = [], [], [], [], []; fl_ = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST); yy, xx = np.mgrid[0:480, 0:270].astype(np.float32); grau = lambda a: cv2.cvtColor(np.clip(a, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY)

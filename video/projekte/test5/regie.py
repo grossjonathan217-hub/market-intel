@@ -210,5 +210,12 @@ TON = [
     (T["bericht"] - .06, "luft", dict(d=.9, von=-.3, nach=.4, f=(220, 1300), tief=.7, laut=-12)), (_r0 + .12, "zaehler", dict(laut=-23)), (_r0 + 1.27, "glocke", dict(f=1174.66, laut=-22)), (T["bericht"] + 1.67, "pop", dict(f=390, laut=-18)),
     (T["freunde"] - .02, "luft", dict(d=.8, von=-.1, nach=-.6, f=(260, 1200), tief=.4, laut=-15)), (T["ruhe"] - .02, "luft", dict(d=1.7, von=.3, nach=-.2, f=(150, 640), tief=.9, laut=-13, spitze=.45)),
 ]                                                                 # ab dem Logo bewusst kein Geräusch mehr (Wunsch): nur leise Abendluft und die Stimme
-STIMME = [(T["logo"] + .85, "stimme/ende.wav", dict(laut=0))]                   # einzige gesprochene Zeile: „Dein Assistent! Jetzt im App Store!“ (Stimme „power“)
+# Sprecher: Anfang freundlich und einladend, Mitte locker erklärend, Abend warm, Schluss begeistert. Jedes Stück (teil) sitzt auf seinem Bild; Texte und Stimmung: stimme/zeilen.json
+_st = lambda zeile, *zeiten, **o: [(z, f"stimme/{zeile}.wav", dict(teil=i + 1, **o)) for i, z in enumerate(zeiten)]
+SPRECHER = [*_st("anfang", .40, 1.62, T["frei"] + .03, T["pro"] + .85, laut=.8, druck=.35),                                    # Guten Morgen! | Dein Assistent ist da: | kostenlos, | als Pro, oder als Premium.
+            (T["chat"] + .05, "stimme/kopf.wav", dict(laut=.8, druck=.35)),                                                    # Hundert Sachen im Kopf?
+            *_st("mitte", T["chat"] + 1.52, T["chat"] + 3.30, T["kalender"] + .62, T["heute"] + .45, laut=1.),                 # Schreib einfach, was ansteht. | Dein Assistent trägt alles ein! | Prüfung, Zahnarzt, Lenas Geburtstag: | alles drin.
+            *_st("abend", T["erinnerung"] + .65, T["freunde"] - .10, T["ruhe"] + .95, laut=.6, druck=.35)]            # Er erinnert dich, bevor du es vergisst. | So hast du mehr Zeit für deine Leute. | Und endlich den Kopf frei.
+SCHLUSS = _st("ende", T["logo"] + .85, T["logo"] + 2.02, laut=1.8, druck=.7)                                                   # Dein Assistent! | Jetzt im App Store!
+STIMME = SPRECHER + SCHLUSS
 AMB = [(0, dict(wind=.05, voegel=.6)), (1.5, dict(wind=.07, voegel=1.)), (T["entsperren"] + 1, dict(wind=.05, voegel=.45)), (T["abend"], dict(wind=.05, voegel=.4)), (T["abend"] + 1.6, dict(wind=.07, voegel=0, grillen=.5)), (T["bericht"], dict(wind=.05, voegel=0, grillen=.35)), (T["ruhe"] + 1, dict(wind=.08, voegel=0, grillen=.9)), (DAUER, dict(wind=.07, voegel=0, grillen=.8))]

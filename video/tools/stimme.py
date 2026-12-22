@@ -1,13 +1,16 @@
 """Sprecher für die Videos: spricht jede Zeile mehrfach ein, hört sie selbst ab, schneidet sauber und behält die beste Aufnahme. Lokal und kostenlos.
   python stimme.py <projekt> [zeile …] [n=6]        <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav; alle Versuche + Übersicht (Spektrum, Sprachmelodie) in build/stimme/
   python stimme.py <projekt> nimm <zeile> <nr>      einen anderen Versuch übernehmen
-zeilen.json: {"ende": {"text": "Dein Assistent! Jetzt im App Store!", "stimme": "motiviert"}}    wahlweise "stil": Regieanweisung (vox), "pause": längste Pause in s (0.5),
-                                                        "vor": Anlauf-Satz davor (bringt die Stimme in Stimmung, wird weggeschnitten; "" = keiner), "temp" (higgs)
+zeilen.json: {"ende": {"text": "Dein Assistent! | Jetzt im App Store!", "stimme": "power"}}      | = hier darf geschnitten werden: die Grenzen landen in <zeile>.json, in regie.py dann dict(teil=1), dict(teil=2) …
+  wahlweise "stil": Regieanweisung (vox), "pause": längste Pause in s (0.5), "vor": Anlauf-Satz davor (bringt die Stimme in Stimmung, wird weggeschnitten; "" = keiner), "schritte"/"cfg" (vox), "temp" (higgs),
+  "melodie" (0.9 = etwas weniger stark betont) und "hoeher" (Halbtöne): formt die fertige Aufnahme sanft nach
+  Ausgewählt wird nach Text, Stimmgleichheit, Hörqualität (güte = Microsoft DNSMOS 1–5, klar = Harmonischen-Abstand in dB; rau unter 8) und den Zielbereichen der Stimme
 Stimmen und Lizenzen: ../stimme/stimmen.json, ../stimme/README.md. Modell-Ordner (einrichten.sh … stimme): $STIMMMODELL, sonst ~/ypa-film/stimmmodell"""
 import os, re, sys, json, time, shutil, math, difflib, numpy as np, soundfile as sf
 P = os.path.abspath(sys.argv[1]); V = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "stimme"); BS = os.path.join(P, "build", "stimme"); M = os.environ.get("STIMMMODELL", os.path.expanduser("~/ypa-film/stimmmodell"))
-AR = 24000; WORT = lambda s: re.sub(r"[^a-zäöüß0-9 ]", "", s.lower().replace("-", " ")).split(); NORM = lambda ws: "".join(w[:-1] if len(w) > 3 and w[-1] == "e" else w for w in ws)      # „schreib“ = „schreibe“, „App Store“ = „Appstore“
+AR = 24000; WORT = lambda s: re.sub(r"[^a-zäöüß0-9 ]", "", re.sub(r"\b100\b", "hundert", s.lower()).replace("-", " ")).split(); NORM = lambda ws: "".join(w[:-1] if len(w) > 3 and w[-1] == "e" else w for w in ws)      # „schreib“ = „schreibe“, „App Store“ = „Appstore“
 def rate(x, a, b): from scipy.signal import resample_poly; g = math.gcd(a, b); return x if a == b else resample_poly(x, b // g, a // g)
+OHNE = lambda t: re.sub(r"\s*\|\s*", " ", t).strip()
 def vorlauf(q, st): return q.get("vor", st.get("vor", ""))
 def lies(p): x, r = sf.read(p); return (x.mean(1) if x.ndim > 1 else x), r
 
@@ -18,7 +21,7 @@ class Vox:
         if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
         from voxcpm import VoxCPM; torch.set_num_threads(os.cpu_count()); s.t = torch; s.m = VoxCPM.from_pretrained(M + "/vox" if os.path.isdir(M + "/vox") else "openbmb/VoxCPM2", load_denoiser=False)
     def __call__(s, q, st, saat):
-        s.t.manual_seed(saat); return s.m.generate(text=f"({q.get('stil') or st['stil']})" + (vorlauf(q, st) + " " + q["text"]).strip(), reference_wav_path=f"{V}/{st['vorlage']}.wav", cfg_value=2.0, inference_timesteps=20), s.m.tts_model.sample_rate
+        s.t.manual_seed(saat); return s.m.generate(text=f"({q.get('stil') or st['stil']})" + (vorlauf(q, st) + " " + OHNE(q["text"])).strip(), reference_wav_path=f"{V}/{st['vorlage']}.wav", cfg_value=q.get("cfg", st.get("cfg", 1.7)), inference_timesteps=q.get("schritte", st.get("schritte", 26))), s.m.tts_model.sample_rate
 class Higgs:
     """Higgs TTS 2 über das Paket transformers: folgt Klang und Laune der Vorlage. 24 kHz."""
     def __init__(s):
@@ -26,30 +29,52 @@ class Higgs:
         p = M + "/modell/processor_config.json"; j = json.load(open(p)); j["audio_tokenizer"]["audio_tokenizer_name_or_path"] = M + "/tok"; json.dump(j, open(p, "w"), indent=1)
         s.pr = AutoProcessor.from_pretrained(M + "/modell", local_files_only=True); s.m = HiggsAudioV2ForConditionalGeneration.from_pretrained(M + "/modell", dtype=torch.bfloat16, low_cpu_mem_usage=True, local_files_only=True).eval()
     def __call__(s, q, st, saat):
-        T = lambda x: [{"type": "text", "text": x}]; text = (vorlauf(q, st) + " " + q["text"]).strip(); k = [{"role": "system", "content": T("Generate audio following instruction.")}, {"role": "scene", "content": T("Audio is recorded from a quiet room. " + st.get("stil", ""))},
+        T = lambda x: [{"type": "text", "text": x}]; text = (vorlauf(q, st) + " " + OHNE(q["text"])).strip(); k = [{"role": "system", "content": T("Generate audio following instruction.")}, {"role": "scene", "content": T("Audio is recorded from a quiet room. " + st.get("stil", ""))},
             {"role": "user", "content": T(open(f"{V}/{st['vorlage']}.txt", encoding="utf-8").read().strip())}, {"role": "assistant", "content": [{"type": "audio", "url": os.path.abspath(f"{V}/{st['vorlage']}.wav")}]}, {"role": "user", "content": T(text)}]
         i = s.pr.apply_chat_template(k, add_generation_prompt=True, tokenize=True, return_dict=True, sampling_rate=AR, return_tensors="pt"); s.t.manual_seed(saat)
         with s.t.inference_mode(): o = s.m.generate(**i, max_new_tokens=int(60 + len(text) * 2.6), do_sample=True, temperature=q.get("temp", .7), top_p=.95, top_k=50)
         return s.pr.batch_decode(o)[0].float().numpy(), AR
 
 def melodie(y): import parselmouth; p = parselmouth.Sound(y, AR).to_pitch_ac(time_step=.01, pitch_floor=70, pitch_ceiling=420, very_accurate=True, voicing_threshold=.35, octave_jump_cost=.6); return p.xs(), p.selected_array["frequency"]
+def spanne(y): f = melodie(y)[1]; g = f[f > 0]; h = 12 * np.log2(g / np.median(g)) if len(g) > 20 else np.zeros(21); return float(np.percentile(h, 95) - np.percentile(h, 5)), float(np.median(g)) if len(g) else 1., float(np.median(h[-7:]))      # Tonumfang (Halbtöne), Grundton (Hz), Ton am Schluss
+def formen(x, sr, melodie, hoeher):
+    """Sprachmelodie nachträglich formen (Praat PSOLA): melodie < 1 = weniger krass betont, hoeher in Halbtönen. Glättet dabei das Zittern der Stimme, das klingt klarer."""
+    import parselmouth; from parselmouth.praat import call; s = parselmouth.Sound(x, sr); m = call(s, "To Manipulation", .01, 75, 520); pt = call(m, "Extract pitch tier"); g = s.to_pitch_ac(time_step=.01, pitch_floor=75, pitch_ceiling=520, very_accurate=True, voicing_threshold=.35, octave_jump_cost=.6).selected_array["frequency"]; med = float(np.median(g[g > 0]))
+    call(pt, "Formula", f"{med} * 2^({hoeher}/12) * (self / {med}) ^ {melodie}"); call([pt, m], "Replace pitch tier"); return call(m, "Get resynthesis (overlap-add)").values[0]
 def pegel(x): e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, "same") + 1e-12)[::240]; return 20 * np.log10(e / e.max())      # alle 10 ms, 0 = lauteste Stelle
 class Ohr:
     """Hört eine Aufnahme ab: Text (Whisper), gleiche Stimme wie die Vorlage (WavLM), Anfang/Ende, Pausen, Sprachmelodie, Stimmkraft – und schneidet Überhängendes weg."""
-    def __init__(s): from faster_whisper import WhisperModel; s.w = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=os.cpu_count()); s.e = s.v = None; s.vorl = {}
+    def __init__(s): from faster_whisper import WhisperModel; s.w = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=os.cpu_count()); s.e = s.v = s.g = None; s.vorl = {}
     def worte(s, x): return [w for a in s.w.transcribe(rate(x, AR, 16000).astype(np.float32), language="de", word_timestamps=True, beam_size=5)[0] for w in a.words]
     def klang(s, x):
         import torch
         if s.e is None: from transformers import AutoFeatureExtractor, WavLMForXVector; s.v, s.e = AutoFeatureExtractor.from_pretrained(M + "/klang", local_files_only=True), WavLMForXVector.from_pretrained(M + "/klang", local_files_only=True).eval()
         with torch.inference_mode(): e = s.e(**s.v((x / np.abs(x).max() * .7).astype(np.float32), sampling_rate=16000, return_tensors="pt")).embeddings[0].numpy()
         return e / np.linalg.norm(e)
-    def gleich(s, y, vorlage):                              # -> Klangähnlichkeit zur Vorlage (1 = gleich), Grundton der Vorlage in Hz
-        da = os.path.isdir(M + "/klang")
-        if vorlage not in s.vorl: x, r = lies(f"{V}/{vorlage}.wav"); f = melodie(rate(x, r, AR))[1]; s.vorl[vorlage] = (s.klang(rate(x, r, 16000)) if da else None, float(np.median(f[f > 0])))
-        return float(s.klang(rate(y, AR, 16000)) @ s.vorl[vorlage][0]) if da else 1., s.vorl[vorlage][1]
+    def muster(s, vorlage):                                 # -> Klang und Grundton (Hz) der Vorlage
+        if vorlage not in s.vorl: x, r = lies(f"{V}/{vorlage}.wav"); s.vorl[vorlage] = (s.klang(rate(x, r, 16000)) if os.path.isdir(M + "/klang") else None, spanne(rate(x, r, AR))[1])
+        return s.vorl[vorlage]
+    def gleich(s, y, vorlage): k = s.muster(vorlage)[0]; return 1. if k is None else float(s.klang(rate(y, AR, 16000)) @ k)      # Klangähnlichkeit zur Vorlage (1 = gleich)
+    def guete(s, y):                                        # -> Hörqualität 1–5 (DNSMOS P.835 gesamt), Gesamteindruck (P.808), Klarheit in dB (rau = niedrig)
+        import parselmouth; h = parselmouth.Sound(y, AR).to_harmonicity_cc(time_step=.01, minimum_pitch=75).values[0]; hnr = float(np.median(h[h > -50])); D = M + "/guete/"
+        if not os.path.exists(D + "p835.onnx"): return 3.4, 4., hnr
+        import librosa, onnxruntime as ort; s.g = s.g or [ort.InferenceSession(D + n) for n in ("p835.onnx", "p808.onnx")]; x = rate(y, AR, 16000); x = np.tile(x / np.abs(x).max() * .7, 9 * 16000 // len(x) + 2).astype(np.float32); n = 144160; r = []
+        for i in range(0, max(1, min(4 * 16000, len(x) - n)), 16000):
+            z = x[i:i + n]; m = (librosa.power_to_db(librosa.feature.melspectrogram(y=z[:-160], sr=16000, n_fft=321, hop_length=160, n_mels=120), ref=np.max) + 40) / 40; r.append((np.polyval([-.06766283, 1.11546468, .04602535], s.g[0].run(None, {"input_1": z[None]})[0][0][2]), s.g[1].run(None, {"input_1": m.T[None].astype(np.float32)})[0][0][0]))
+        return float(np.mean([a for a, _ in r])), float(np.mean([b for _, b in r])), hnr
+    def teile(s, y, sr, text):                              # Grenzen der mit | getrennten Stücke in der fertigen Aufnahme, in Sekunden: Mitte der längsten Ruhe zwischen den beiden Wörtern
+        x = rate(y, sr, AR); ist = [w for w in s.worte(x) if WORT(w.word)]; db = pegel(x); z = np.cumsum([0] + [len(NORM(WORT(w.word))) for w in ist]); soll = np.cumsum([len(NORM(WORT(t))) for t in text.split("|")]); g = [0.]
+        for n, t in enumerate(soll[:-1]):
+            k = min(len(ist) - 1, max(1, int(np.argmin(np.abs(z * soll[-1] / z[-1] - t))))); v, w = ist[k - 1], ist[k]; a, e = int((v.start + v.end) * 50), min(len(db), int((w.start + w.end) * 50)); a = max(a, int(g[-1] * 100) + 5); lauf, beste = 0, (0, a)
+            for q in range(a, e + 1):
+                if q < e and db[q] < -30: lauf += 1
+                else: beste = max(beste, (lauf, q - lauf)); lauf = 0
+            if beste[0] < 6: print(f"   ACHTUNG: keine Pause vor „{text.split('|')[n + 1].strip()}“ – dieses Stück nicht einzeln setzen (anderen Versuch nehmen)")
+            g.append(round((beste[1] + beste[0] / 2) / 100, 2))
+        return g + [round(len(y) / sr, 2)]
     def __call__(s, roh, sr, q, st):
         from scipy.signal import butter, sosfiltfilt
-        text, vor = q["text"], vorlauf(q, st); x = rate(roh, sr, AR); x = x / (np.abs(x).max() + 1e-9) * .7; wo = s.worte(x); soll, v = WORT(text), WORT(vor); ist = [w for w in wo if WORT(w.word)]; ganz = lambda l: NORM([y for w in l for y in WORT(w.word)])
+        text, vor = OHNE(q["text"]), vorlauf(q, st); x = rate(roh, sr, AR); x = x / (np.abs(x).max() + 1e-9) * .7; wo = s.worte(x); soll, v = WORT(text), WORT(vor); ist = [w for w in wo if WORT(w.word)]; ganz = lambda l: NORM([y for w in l for y in WORT(w.word)])
         j = next((k for k in range(len(ist), -1, -1) if ganz(ist[k:]) == NORM(soll)), None); ok = j is not None and (difflib.SequenceMatcher(None, ganz(ist[:j]), NORM(v)).ratio() > .8 if v else j == 0); nv = j if ok else min(len(v), max(0, len(ist) - 1)); db = pegel(x); still = db < -38; n = len(db)
         a = ist[nv].start if len(ist) > nv else 0.; e = ist[-1].end if ist else n / 100
         if v and len(ist) > nv > 0: k = [k for k in range(max(0, int(ist[nv - 1].end * 100) - 20), min(n, int(a * 100) + 25)) if still[k]]; a = (k[-1] + 1) / 100 if k else a      # Vorlauf-Satz: in der Pause davor schneiden
@@ -65,11 +90,14 @@ class Ohr:
             g = [max(0., a - .05)] + [t for w in weg for t in w] + [min(len(z) / r, i / 100 + .10)]; c = r // 200; T = [z[int(g[j] * r):int(g[j + 1] * r)].copy() for j in range(0, len(g), 2)]
             for t in T: t[:c] *= np.linspace(0, 1, c); t[-c:] *= np.linspace(1, 0, c)
             z = np.concatenate(T); b = min(len(z) // 4, int(.09 * r)); z[-b:] *= np.cos(np.linspace(0, math.pi / 2, b)) ** 2; return z
-        y = schnitt(x, AR)
-        f = melodie(y)[1]; g = f[f > 0]; h = 12 * np.log2(g / np.median(g)) if len(g) > 20 else np.zeros(21); sp = float(np.percentile(h, 95) - np.percentile(h, 5)); end = float(np.median(h[-7:])); wk = float(np.mean([w.probability for w in ist[nv:]] or [0])); vorn = bool(ist) and not v and a < .02
-        r = lambda lo, hi: 20 * np.log10(np.sqrt((sosfiltfilt(butter(4, (lo, hi), "bandpass", fs=AR, output="sos"), y) ** 2).mean()) + 1e-9); kraft = float(r(1000, 4500) - r(80, 1000)); gl, grund = s.gleich(y, st["vorlage"]); hz = float(np.median(g)) if len(g) else 1.; hoeher = 12 * math.log2(hz / grund); aussen = lambda x, k, d: max(0, st.get(k, d)[0] - x) + max(0, x - st.get(k, d)[1]); g0 = st.get("gleich", .95); boden = float(np.percentile(db[int(a * 100):max(int(a * 100) + 1, i)], 3))
-        no = 10. * ok + 3 * wk - .3 * aussen(sp, "umfang", (7, 19)) - .5 * aussen(hoeher, "ton", (-4, 4)) - .25 * aussen(kraft, "kraft", (-99, 99)) - 25 * max(0, g0 - gl) - .35 * max(0, end + 1.5) - .8 * vorn - st.get("pausen", 2) * abs(max(pausen or [0]) - .42) * bool(re.search(r"[.!?…] ", text)) - .05 * max(0, boden + 55)
-        return schnitt(roh / (np.abs(roh).max() + 1e-9) * .7, sr), y, dict(note=round(float(no), 2), text_ok=bool(ok), gleich=round(gl, 2), sicher=round(wk, 2), laenge=round(len(y) / AR, 2), pausen=pausen, umfang=round(sp, 1), ende=round(end, 1), kraft=round(kraft, 1), ton=round(hoeher, 1), hz=round(hz), passt=bool(ok and gl > g0 - .03), gehoert=" ".join(w.word.strip() for w in ist))
+        fertig = schnitt(roh / (np.abs(roh).max() + 1e-9) * .7, sr); y = schnitt(x, AR); grund = s.muster(st["vorlage"])[1]; m, hh = q.get("melodie"), q.get("hoeher"); sp, hz, _ = spanne(y)
+        if m is hh is None and st.get("formen"): (a_, b_), (c_, d_), t_ = st["umfang"], st["ton"], 12 * math.log2(hz / grund); m, hh = float(np.clip(np.clip(sp, a_, b_) / max(sp, 1), .8, 1.25)), float(np.clip(np.clip(t_, c_, d_) - t_, -2, 2))      # in den Zielbereich der Stimme holen
+        m, hh = m or 1., hh or 0.
+        if abs(m - 1) > .02 or abs(hh) > .1: fertig = formen(fertig, sr, m, hh); y = rate(fertig, sr, AR)
+        sp, hz, end = spanne(y); wk = float(np.mean([w.probability for w in ist[nv:]] or [0])); vorn = bool(ist) and not v and a < .02
+        r = lambda lo, hi: 20 * np.log10(np.sqrt((sosfiltfilt(butter(4, (lo, hi), "bandpass", fs=AR, output="sos"), y) ** 2).mean()) + 1e-9); kraft = float(r(1000, 4500) - r(80, 1000)); gl = s.gleich(y, st["vorlage"]); hoeher = 12 * math.log2(hz / grund); aussen = lambda x, k, d: max(0, st.get(k, d)[0] - x) + max(0, x - st.get(k, d)[1]); g0 = st.get("gleich", .95); boden = float(np.percentile(db[int(a * 100):max(int(a * 100) + 1, i)], 3))
+        ges, p8, klar = s.guete(y); no = 10. * ok + 3 * wk + 5 * min(0., ges - 3.4) + min(0., p8 - 4.) + .3 * min(0., klar - 9) - .3 * aussen(sp, "umfang", (7, 19)) - .5 * aussen(hoeher, "ton", (-4, 4)) - .25 * aussen(kraft, "kraft", (-99, 99)) - 25 * max(0, g0 - gl) - .35 * max(0, end + 1.5) - .8 * vorn - st.get("pausen", 2) * abs(max(pausen or [0]) - .42) * bool(re.search(r"[.!?…] ", text)) - .05 * max(0, boden + 55)
+        return fertig, y, dict(note=round(float(no), 2), text_ok=bool(ok), gleich=round(gl, 2), sicher=round(wk, 2), laenge=round(len(y) / AR, 2), pausen=pausen, umfang=round(sp, 1), geformt=[round(m, 2), round(hh, 1)], ende=round(end, 1), kraft=round(kraft, 1), ton=round(hoeher, 1), hz=round(hz), guete=round(ges, 2), eindruck=round(p8, 2), klar=round(klar, 1), passt=bool(ok and gl > g0 - .03 and ges > 3.05), gehoert=" ".join(w.word.strip() for w in ist))
 
 def bild(ziel, liste):
     """Übersicht aller Versuche: Spektrum, darunter Sprachmelodie (grün) und Pegel (rot)."""
@@ -84,7 +112,11 @@ def bild(ziel, liste):
 
 if __name__ == "__main__":
     os.makedirs(BS, exist_ok=True); Z = json.load(open(P + "/stimme/zeilen.json", encoding="utf-8")); ST = json.load(open(V + "/stimmen.json", encoding="utf-8")); A = sys.argv[2:]
-    if A[:1] == ["nimm"]: shutil.copy(f"{BS}/{A[1]}_{A[2]}.wav", f"{P}/stimme/{A[1]}.wav"); sys.exit(print("übernommen:", A[1], A[2]))
+    def nimm(ohr, z, k):
+        shutil.copy(f"{BS}/{z}_{k}.wav", f"{P}/stimme/{z}.wav"); j = f"{P}/stimme/{z}.json"
+        if "|" in Z[z]["text"]: json.dump(dict(grenzen=ohr.teile(*lies(f"{BS}/{z}_{k}.wav"), Z[z]["text"]), text=Z[z]["text"]), open(j, "w", encoding="utf-8"), ensure_ascii=False)
+        elif os.path.exists(j): os.remove(j)
+    if A[:1] == ["nimm"]: nimm(Ohr(), A[1], A[2]); sys.exit(print("übernommen:", A[1], A[2]))
     n = int(next((a[2:] for a in A if a.startswith("n=")), 6)); wahl = [a for a in A if "=" not in a] or list(Z)
     for art in ("vox", "higgs"):                                   # erst alles sprechen (Modell braucht viel Speicher), dann abhören
         offen = [(z, k) for z in wahl for k in range(1, n + 1) if ST[Z[z]["stimme"]]["modell"] == art and not os.path.exists(f"{BS}/{z}_{k}_roh.wav")]; sp = {"vox": Vox, "higgs": Higgs}[art]() if offen else None
@@ -94,4 +126,4 @@ if __name__ == "__main__":
     for z in wahl:
         aus = []
         for k in range(1, n + 1): g, y, i = ohr(*lies(f"{BS}/{z}_{k}_roh.wav"), Z[z], ST[Z[z]["stimme"]]); sf.write(f"{BS}/{z}_{k}.wav", g, sf.info(f"{BS}/{z}_{k}_roh.wav").samplerate); aus.append((f"{z}_{k}", y, i)); print("  ", k, json.dumps(i, ensure_ascii=False), flush=True)
-        best = max(aus, key=lambda a: a[2]["note"]); shutil.copy(f"{BS}/{best[0]}.wav", f"{P}/stimme/{z}.wav"); bild(f"{BS}/{z}.jpg", aus); print(f"{z}: genommen {best[0]} ({best[2]['laenge']} s)", "" if best[2]["passt"] else "ACHTUNG: Text oder Stimme nicht sicher, bitte prüfen oder n= erhöhen", flush=True)
+        best = max(aus, key=lambda a: a[2]["note"]); nimm(ohr, z, best[0].rsplit("_", 1)[1]); bild(f"{BS}/{z}.jpg", aus); print(f"{z}: genommen {best[0]} ({best[2]['laenge']} s)", "" if best[2]["passt"] else "ACHTUNG: Text, Stimme oder Qualität nicht sicher, bitte prüfen oder n= erhöhen", flush=True)
