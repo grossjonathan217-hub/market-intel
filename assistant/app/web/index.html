@@ -2132,17 +2132,18 @@ $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"")
 
 /* --- Kennenlern-Umfrage vor der Registrierung (Antworten bleiben auf dem Gerät, bis das Konto erstellt ist) --- */
 const QZ = [   // 4 Fragen: Modul, was oben steht, Tarif-Wunsch, Herkunft
-  {k:"taetig", e:"🎒", t:"Was machst du gerade?", s:"Danach richtet sich, was YPA dir zeigt.", o:[["schule","🏫 Schule"],["ausbildung","🎓 Ausbildung / Studium"],["beruf","💼 Beruf"],["anderes","🏠 Alltag & Familie"]]},
+  {k:"taetig", e:"🎒", t:"Was machst du gerade?", s:"Danach richtet sich, was YPA dir zeigt.", o:[["schule","🏫 Schule"],["ausbildung","🎓 Ausbildung / Studium"],["beruf","💼 Beruf"]]},
   {k:"hilfe", multi:true, e:"🎯", t:"Wobei soll YPA dir am meisten helfen?", s:"Mehrere Antworten möglich – das kommt bei dir ganz nach oben.", o:[["termine","📅 Termine"],["lernen","📚 Hausaufgaben & Lernen"],["todos","✅ To-dos & Erinnerungen"],["mails","✉️ E-Mails"],["bahn","🚆 Bus & Bahn"],["zuhause","💡 Licht & Zuhause"]]},
   {k:"wunsch", e:"💎", t:"Wie viel soll YPA für dich tun?", s:"Du startest immer kostenlos – entscheiden musst du jetzt nichts.", o:[["free","🆓 Das Wichtigste reicht mir"],["pro","🚀 Mehr für mein Modul"],["premium","💎 Alles – das Beste vom Besten"],["familie","👨‍👩‍👧 Für die ganze Familie"]]},
   {k:"quelle", e:"📣", t:"Wie hast du von uns erfahren?", s:"", o:[["tiktok","📱 TikTok"],["instagram","📸 Instagram"],["freunde","🧑‍🤝‍🧑 Freunde"],["schule","🏫 Schule"],["anderes","✨ Anderes"]]},
 ];
-const ONB_BASE = {schule: "schueler", ausbildung: "schueler", beruf: "beruf", anderes: "privat"};
+const ONB_BASE = {schule: "schueler", ausbildung: "schueler", beruf: "beruf"};
+const MODS = ["schueler", "beruf"];   // Privatperson gibt es für neue Konten nicht mehr (alte Konten laufen weiter)
 const ONB_TOP = {termine: ["Termine"], lernen: ["Hausaufgaben", "Lernen", "Stundenplan"], todos: ["To-dos", "Erinnerungen"], mails: ["E-Mails"], bahn: ["A nach B"], zuhause: ["Licht"]};
 const ONB_HL = {termine: "📅 Termine", lernen: "📚 Lernen", todos: "✅ To-dos", mails: "✉️ E-Mails", bahn: "🚆 Bus & Bahn", zuhause: "💡 Licht"};
-const onbBaseOf = (a) => ONB_BASE[(a || {}).taetig] || "privat";
+const onbBaseOf = (a) => ONB_BASE[(a || {}).taetig] || "beruf";
 const onbRec = (a) => { const b = onbBaseOf(a), w = (a || {}).wunsch; return w === "pro" ? b + ":pro" : w === "premium" ? "premium" : w === "familie" ? "familie" : b; };
-const onbPicks = (b) => [b, b + ":pro", ...["schueler", "beruf", "privat"].filter(x => x !== b).flatMap(x => [x, x + ":pro"]), "premium", "familie"];
+const onbPicks = (b) => [b, b + ":pro", ...MODS.filter(x => x !== b).flatMap(x => [x, x + ":pro"]), "premium", "familie"];
 function onbInfo(k){ const [b, pro] = k.split(":"), U = USAGES[b];
   if (k === "premium") return {e: "💎", n: "Premium", s: "Alles drin · 7 Tage kostenlos testen", l: PREMIUM_ITEMS.slice(0, 4)};
   if (k === "familie") return {e: "👨‍👩‍👧", n: "Familie", s: "Premium für die ganze Familie", l: ["Alles aus Premium für jeden", "Familie · 4 Personen oder Familie Plus · 6 Personen", "Jeder hat sein eigenes, privates Konto"]};
@@ -6355,7 +6356,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alles aus Pro – in jedem Modul</b> – Schüler, Beruf und Privat, nichts ausgeblendet",
+const PREMIUM_ITEMS = ["<b>Alles aus Pro – in jedem Modul</b> – Schüler und Beruf, nichts ausgeblendet",
   "<b>Beste KI & direkter Draht</b> – volle Leistung, Vorrang beim Entwickler (Antwort meist in 30 Min.)",
   "<b>Finanzen</b> – Kontostand, Belege, Sparen, Abos & Fristen",
   "<b>Foto → erledigt</b> – Tafel, Brief oder Rechnung fotografieren: YPA trägt Aufgaben und Fristen ein und findet alles wieder",
@@ -6388,16 +6389,16 @@ function showUsage(expired){
   const draw = () => { const isPro = !!sel && sel.endsWith(":pro"), base = sel ? sel.split(":")[0] : null;
     bg.innerHTML = `<div class="usage">
     <h2 style="margin:8px 0 4px">${expired === "unpaid" ? "Warte auf Zahlungsbestätigung zum Freischalten" : expired === "family" ? "Dein Familien-Abo ist beendet" : expired ? "Dein Premium ist abgelaufen" : "Wie möchtest du deinen Assistenten nutzen?"}</h2>
-    <p class="muted" style="margin:0 0 14px">${expired === "unpaid" ? "Bezahle Premium hier – oder nutze eines der drei Module kostenlos oder als Pro. Dein Konto bleibt erhalten." : expired ? "Wähle, wie es weitergeht – dein Konto und alle Daten bleiben erhalten." : "Je nach Auswahl bekommst du die passenden Funktionen."}</p>
+    <p class="muted" style="margin:0 0 14px">${expired === "unpaid" ? "Bezahle Premium hier – oder nutze eines der Module kostenlos oder als Pro. Dein Konto bleibt erhalten." : expired ? "Wähle, wie es weitergeht – dein Konto und alle Daten bleiben erhalten." : "Je nach Auswahl bekommst du die passenden Funktionen."}</p>
     <div class="sec" style="margin:4px 0 8px;padding-left:4px">Kostenlos (mit Tageslimit) – oder als Pro</div>
-    ${Object.entries(USAGES).filter(([k,u])=>!u.premium).map(([k,u])=>`<div class="usage-pair"><button type="button" class="usage-opt${sel===k?" on":""}" onclick="this.closest('.usage-bg')._pick('${k}')">
+    ${Object.entries(USAGES).filter(([k,u])=>!u.premium && (MODS.includes(k) || k === myUsage)).map(([k,u])=>`<div class="usage-pair"><button type="button" class="usage-opt${sel===k?" on":""}" onclick="this.closest('.usage-bg')._pick('${k}')">
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-blue${sel===k?" spark":""}">${u.g}</span><div class="grow" style="text-align:left"><b>${u.name}</b><div class="small muted">${u.about}</div></div><span class="radio${sel===k?" on":""}"></span></div>
       <div class="free-price">Kostenlos</div>
       <ul>${u.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></button>
       ${proCard(k, sel===k+":pro", `this.closest('.usage-bg')._pick('${k}:pro')`)}</div>`).join("")}
     <div class="sec" style="margin:18px 0 8px;padding-left:4px">Oder alles zusammen – und noch mehr</div>
     ${premiumCard(sel==="premium", "this.closest('.usage-bg')._pick('premium')")}
-    <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Schüler, Berufstätig oder Privatperson wird <b>fest mit deinem Konto verknüpft</b> – zwischen diesen dreien kannst du später nicht wechseln. <b>Pro und Premium kannst du jederzeit dazubuchen</b>, ohne neues Konto und <b>ohne dass Daten verloren gehen</b>. Wechselst du von Pro zu Premium, endet Pro automatisch (der Rest wird angerechnet). Endet Premium, nutzt du dein Modul kostenlos weiter oder buchst wieder Pro.</div>
+    <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Schüler oder Berufstätig wird <b>fest mit deinem Konto verknüpft</b> – zwischen beiden kannst du später nicht wechseln. <b>Pro und Premium kannst du jederzeit dazubuchen</b>, ohne neues Konto und <b>ohne dass Daten verloren gehen</b>. Wechselst du von Pro zu Premium, endet Pro automatisch (der Rest wird angerechnet). Endet Premium, nutzt du dein Modul kostenlos weiter oder buchst wieder Pro.</div>
     ${expired && sel==="premium" ? `<div id="usage-pay" style="margin-top:12px"></div>` : `<button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?(isPro ? `${USAGES[base].name}-Pro wählen · ${PRO_PRICE}` : `${expired?"Weiter":"Als"} ${expired?"als ":""}${USAGES[base].name} ${expired?"(kostenlos)":"starten"}`):"Bitte auswählen"}</button>`}
     ${expired ? `<div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="lock-out">Abmelden</button><button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>` : ""}
     ${isPro?`<p class="foot" style="text-align:center">Als Nächstes hinterlegst du ein Zahlungsmittel und bestätigst ${USAGES[base].name}-Pro (monatlich kündbar). Brichst du ab, nutzt du ${USAGES[base].name} einfach kostenlos.</p>`:""}
@@ -6413,7 +6414,7 @@ function showUsage(expired){
     const ok = bg.querySelector("#usage-ok");
     if (!ok) return;
     ok.onclick = async () => {
-      if (!sel || (sel !== "premium" && !confirm(`„${USAGES[base].name}${isPro?"-Pro":""}“ fest mit deinem Konto verknüpfen? Zwischen Schüler, Berufstätig und Privatperson kannst du danach nicht mehr wechseln – Premium kannst du jederzeit dazubuchen.`))) return;
+      if (!sel || (sel !== "premium" && !confirm(`„${USAGES[base].name}${isPro?"-Pro":""}“ fest mit deinem Konto verknüpfen? Zwischen Schüler und Berufstätig kannst du danach nicht mehr wechseln – Premium kannst du jederzeit dazubuchen.`))) return;
       ok.disabled = true;
       try { await post("/app/api/usage", {usage: base}); clearInterval(lockTimer); bg.remove(); await start(); if (isPro) setTimeout(() => window.proSheet(), 400); }
       catch(e){ ok.disabled = false; bg.querySelector("#usage-msg").textContent = e.message; }
@@ -6668,7 +6669,7 @@ window.admFind = (inp) => { const q = inp.value.trim().toLowerCase(), box = inp.
   box.querySelector("[data-none]").hidden = n > 0; };
 /* --- Admin: Module wie ein Nutzer ansehen (eigene Testkonten) --- */
 let viewTier = "free";
-const VIEW_MODS = ["schueler","beruf","privat"], VIEW_TIERS = [["free","Kostenlos"],["pro","Pro"],["premium","Premium"]];
+const VIEW_MODS = ["schueler","beruf"], VIEW_TIERS = [["free","Kostenlos"],["pro","Pro"],["premium","Premium"]];
 function viewBar(){
   return `<div class="sec">Als Nutzer ansehen</div><div class="card viewbar">
     <div class="seg" id="seg-vt">${VIEW_TIERS.map(([k,n])=>`<button type="button" data-k="${k}" class="${viewTier===k?"on":""}" onclick="viewTierSet('${k}')">${n}</button>`).join("")}</div>
@@ -7501,7 +7502,7 @@ window.extendPage = async () => {
   b += tfLink();
   const pg = listPage("Modul erweitern"); pg.querySelector("[data-body]").innerHTML = b; };
 /* Tarife vergleichen: Kostenlos · Pro · Premium je Modul. Pro-Pakete und Preise kommen vom Server (/app/api/tarife). */
-const TF_MODS = {schueler: "Schüler", beruf: "Beruf", privat: "Privat"};
+const TF_MODS = {schueler: "Schüler", beruf: "Beruf"};
 // [Symbol, Name, Untertitel, Regel]  Regel: "free" | "untis" (kostenlos nur für Schüler) | Pro-Schlüssel | "prem" | {free, pro, premium} Texte
 const TF_ROWS = [
   ["Alltag", [
@@ -7571,7 +7572,7 @@ window.switchUsage = () => {
     <p class="foot">Wenn du deine Daten behalten möchtest, speichere sie vorher.</p>
     <div class="group"><a class="cell ic" href="/app/api/account/export.zip" download="ypa-meine-daten.zip"><span class="badge b-blue">⬇️</span><div class="grow" style="color:var(--accent)">Meine Daten herunterladen<div class="small muted">ZIP: Chat zum Lesen, alle Daten und deine Dateien</div></div></a></div>
     <p class="foot">Es bleiben: deine Anmeldung, dein Name, dein Profilbild, dein Abo und deine Zahlungsmittel.${myPro && myPro.active ? " Dein Pro passt sich dem neuen Modul an." : ""}</p>
-    <div class="sec">Neues Modul</div><div class="group">${["schueler","beruf","privat"].map(k => `<button class="cell ic" data-u="${k}" ${k===myUsage?"disabled":""}><span class="badge b-blue">${USAGES[k].g}</span><div class="grow">${USAGES[k].name}<div class="small muted">${esc(USAGES[k].about)}</div></div>${k===myUsage?`<span class="val small">Aktuell</span>`:`<span class="chev">›</span>`}</button>`).join("")}</div>`;
+    <div class="sec">Neues Modul</div><div class="group">${MODS.map(k => `<button class="cell ic" data-u="${k}" ${k===myUsage?"disabled":""}><span class="badge b-blue">${USAGES[k].g}</span><div class="grow">${USAGES[k].name}<div class="small muted">${esc(USAGES[k].about)}</div></div>${k===myUsage?`<span class="val small">Aktuell</span>`:`<span class="chev">›</span>`}</button>`).join("")}</div>`;
   p.querySelectorAll("[data-u]").forEach(b => b.onclick = async () => {
     const k = b.dataset.u, name = USAGES[k].name;
     if (!confirm(`Zu „${name}“ wechseln?\n\nAlle deine Daten werden dabei endgültig gelöscht. Hast du sie vorher gespeichert?`)) return;

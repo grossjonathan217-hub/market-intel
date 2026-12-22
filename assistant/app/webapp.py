@@ -4441,8 +4441,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import USAGE_KEY, USAGES, folder_of_svc, usage
         body = await request.json()
         val = str(body.get("usage") or "")
-        if val not in USAGES:
-            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig, Privatperson oder Premium.")
+        if val not in USAGES or (val == "privat" and usage(svc) != "privat"):   # Privat gibt es für neue Konten nicht mehr
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Premium.")
         from .tenants import is_premium, is_pro
         # Anmeldung: Modul vor dem Kauf noch ändern können (Zurück im letzten Schritt) – nur in den ersten 24 h, ohne Abo
         onb = svc.store.get(ONB_PICK_KEY)
@@ -4489,8 +4489,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import USAGE_KEY, folder_of_svc, usage
         data = await request.json()
         val = str(data.get("usage") or "")
-        if val not in ("schueler", "beruf", "privat"):
-            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privatperson.")
+        if val not in ("schueler", "beruf"):
+            raise HTTPException(400, "Bitte wähle Schüler oder Berufstätig.")
         if str(data.get("confirm") or "").strip().upper() != "WECHSELN":
             raise HTTPException(400, "Bitte tippe WECHSELN ein, um zu bestätigen.")
         if usage(svc) == val:
@@ -5678,8 +5678,7 @@ Aufgaben und deine Einkaufsliste.</p>
 <p><label>E-Mail-Adresse<br><input name="email" type="email" required maxlength="200" autocomplete="email" value="{e(v.get('email', ''))}" style="{inp}"></label></p>
 <p><b>Wofür möchtest du YPA nutzen?</b> (freiwillig)<br>
 <label><input type="radio" name="use" value="schule" {sel("schule")}> Schule</label><br>
-<label><input type="radio" name="use" value="beruf" {sel("beruf")}> Beruf</label><br>
-<label><input type="radio" name="use" value="privat" {sel("privat")}> Privat</label></p>
+<label><input type="radio" name="use" value="beruf" {sel("beruf")}> Beruf</label></p>
 <p style="display:none"><label>Bitte leer lassen<input name="website" tabindex="-1" autocomplete="off"></label></p>
 <p><label><input type="checkbox" name="ok" value="1" required> Ich bin mindestens {legal.PARENT_AGE} Jahre alt oder ein Elternteil ist
 einverstanden. Meine E-Mail-Adresse wird nur für die Warteliste genutzt (<a href="/datenschutz">Datenschutz</a>).</label></p>

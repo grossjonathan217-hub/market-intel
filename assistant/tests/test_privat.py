@@ -5,7 +5,7 @@ from tests.test_tenants import _guest, _owner
 def test_privat_free_light_only_pro_everything(svc, settings):
     owner, _ = _owner(svc, settings)
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "h@example.org", "Hanna")
-    g.post("/app/api/usage", json={"usage": "privat"})
+    g.post("/app/api/usage", json={"usage": "beruf"})
     d = g.get("/app/api/links").json()
     assert d["home_allowed"] and d["home_level"] == "licht"
     assert g.post("/app/api/links/home", json={"name": "Licht aus"}).status_code == 200

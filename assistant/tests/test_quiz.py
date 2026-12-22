@@ -103,10 +103,18 @@ def test_onboarding_can_change_module_before_buying(svc, settings):
     # Zurück im letzten Schritt: anderes Modul wählen geht noch
     assert g.post("/app/api/usage", json={"usage": "beruf", "onboarding": True}).json()["usage"] == "beruf"
     # ohne Anmelde-Kennzeichen bleibt es fest
-    assert g.post("/app/api/usage", json={"usage": "privat"}).status_code == 409
+    assert g.post("/app/api/usage", json={"usage": "schueler"}).status_code == 409
     real = svc.now
     svc.now = lambda: real() + timedelta(hours=25)
     try:  # nach 24 h fest
-        assert g.post("/app/api/usage", json={"usage": "privat", "onboarding": True}).status_code == 409
+        assert g.post("/app/api/usage", json={"usage": "schueler", "onboarding": True}).status_code == 409
     finally:
         svc.now = real
+
+
+def test_privat_module_no_longer_selectable(svc, settings):
+    owner, _ = _owner(svc, settings)
+    owner.post("/app/api/admin/app_open", json={"on": True})
+    g, r = _reg(owner, "p@example.org", {"taetig": "beruf", "wunsch": "pro"})
+    assert g.post("/app/api/usage", json={"usage": "privat"}).status_code == 400
+    assert g.post("/app/api/usage", json={"usage": "beruf"}).json()["usage"] == "beruf"

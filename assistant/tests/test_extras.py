@@ -27,14 +27,14 @@ def _reg(owner, email, name, birth, usage=None, mails=None):
 def test_birthday_greeting_on_today_and_in_chat(svc, settings):
     owner, _ = _owner(svc, settings)
     today = svc.now().date()
-    g = _reg(owner, "b@example.org", "Bea Beispiel", f"{today.year - 20}-{today:%m-%d}", "privat")
+    g = _reg(owner, "b@example.org", "Bea Beispiel", f"{today.year - 20}-{today:%m-%d}", "beruf")
     d = g.get("/app/api/today").json()
     assert d["birthday"] == {"name": "Bea", "age": 20}
     g.get("/app/api/today")
     msgs = [t for t in all_texts(g) if "Geburtstag" in t]
     assert len(msgs) == 1 and "20. Geburtstag, Bea" in msgs[0]                 # nur einmal gratuliert
     other = _reg(owner, "c@example.org", "Cem", "1990-01-01" if f"{today:%m-%d}" != "01-01" else "1990-02-02",
-                 "privat")
+                 "beruf")
     assert other.get("/app/api/today").json()["birthday"] is None
 
 
@@ -55,7 +55,7 @@ def test_important_mails_on_today_can_be_ticked_off(svc, settings):
 
 def test_multiple_chats_new_switch_delete(svc, settings):
     owner, _ = _owner(svc, settings)
-    g = _reg(owner, "c2@example.org", "Cleo", "1990-05-01", "privat")
+    g = _reg(owner, "c2@example.org", "Cleo", "1990-05-01", "beruf")
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     first = g.get("/app/api/messages").json()["chat"]
     gsvc.store.add_message("user", "Rezept für Pfannkuchen?")
@@ -128,7 +128,7 @@ def test_premium_module_cannot_buy_pro_and_support_order(svc, settings, pp):  # 
     mid2 = _add_method(pro, "paypal").json()["method"]["id"]
     pro.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     assert pro.post("/app/api/pay/buy", json={"method_id": mid2, "plan": "pro"}).status_code == 200
-    free = _reg(owner, "s@example.org", "Sam", "1990-05-01", "privat")
+    free = _reg(owner, "s@example.org", "Sam", "1990-05-01", "beruf")
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
     for c in (free, pro):
         r = c.post("/app/api/feedback", data={"kind": "frage", "text": "Wie geht das bitte?"},
@@ -177,7 +177,7 @@ def test_pro_morning_brief_for_guest(svc, settings, pp):  # noqa: F811
     from app import pro
     owner, _ = _owner(svc, settings)
     _setup_shop(owner)
-    g = _reg(owner, "t@example.org", "Tom", "1990-05-01", "privat")
+    g = _reg(owner, "t@example.org", "Tom", "1990-05-01", "beruf")
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     gsvc.store.add_todo("Müll rausbringen", svc.now().date().isoformat())
     now = svc.now().replace(hour=6, minute=45)
@@ -249,7 +249,7 @@ def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):
     assert m["list"] == [] and not m["pending"] and not m.get("setup")            # „Keine wichtigen …“
     mails = []
     monkeypatch.setattr(webapp, "MAIL_SEND", lambda u, pw, msg: mails.append(msg))
-    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "privat", mails)
+    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "beruf", mails)
     assert "Konto bestätigen" in mails[0]["Subject"]
     assert g.get("/app/api/today").json()["mails"]["setup"]                       # Gast: eigenes Postfach
     assert g.post("/app/api/admin/mail", json={"off": True}).status_code in (403, 400)
@@ -307,7 +307,7 @@ def test_admin_services_connect_in_app(svc, settings, monkeypatch):
     assert owner.post("/app/api/admin/services", json={"key": "licht", "off": True}).status_code == 200
     assert not svc.govee.configured
     # Gäste bekommen davon nichts
-    g = _reg(owner, "x@example.org", "Xa", "1990-05-01", "privat")
+    g = _reg(owner, "x@example.org", "Xa", "1990-05-01", "beruf")
     assert g.get("/app/api/admin/services").status_code in (400, 403)
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     assert getattr(gsvc.calendar, "local", False) and gsvc.settings.home_stop == ""  # eigener App-Kalender and gsvc.settings.school_stop == ""
