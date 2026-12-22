@@ -2400,7 +2400,7 @@ async function adminCard(){
   if (!admCache || Date.now() - admCache.t > 60000){ try { admCache = {t: Date.now(), a: await qget("/app/api/admin")}; } catch(_){ if (!admCache) return ""; } }
   const a = admCache.a, T = a.tiers || {free: 0, pro: 0, premium: 0}, E = a.errors_week || 0;
   const v = (appVersion || "").replace(/^ypa-/, "");
-  return `<button class="xadm" onclick="show('admin','today')"><div class="xh"><span class="xt">Admin-Überblick</span><span class="xok${E ? " warn" : ""}"><i></i>${E ? `${E} Fehler (7 Tage)` : "Server läuft"}${v ? ` · ${esc(v)}` : ""}</span></div>
+  return `<button class="xadm" onclick="admList('all')"><div class="xh"><span class="xt">Admin-Überblick</span><span class="xok${E ? " warn" : ""}"><i></i>${E ? `${E} Fehler (7 Tage)` : "Server läuft"}${v ? ` · ${esc(v)}` : ""}</span></div>
     <div class="xg"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 T.)</span></div><div class="t-err"><b>${E}</b><span>Fehler</span></div>
     <div><b>${T.free}</b><span>Kostenlos</span></div><div class="t-pro"><b>${T.pro}</b><span>Pro</span></div><div class="t-prem"><b>${T.premium}</b><span>Premium</span></div></div></button>`;
 }
@@ -2558,9 +2558,71 @@ document.addEventListener("click", (e) => { if (tbEdit && e.target.closest("#tb-
   };
   document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 })();
+/* Admin: Heute mit Umschalter „Mein Tag | Admin“ – Admin = Übersicht, „Braucht dich“, alle Bereiche als Fenster */
+const admTab = () => localStorage.getItem("ypa-adm-tab") || "tag";
+window.admSetTab = (k) => { localStorage.setItem("ypa-adm-tab", k); scrollTo({top: 0}); loadToday(); };
+const admSeg = (on) => `<div class="seg adm-seg"><button type="button" class="${on === "tag" ? "on" : ""}" onclick="admSetTab('tag')">Mein Tag</button><button type="button" class="${on === "adm" ? "on" : ""}" onclick="admSetTab('adm')">Admin${window._admNeedN ? ` <span class="nw">${window._admNeedN}</span>` : ""}</button></div>`;
+const ADM_SEC = {"Als Nutzer ansehen": ["👀", "blue"], "Updates": ["⬆️", "green"], "Nutzer": ["👥", "blue"], "Bezahlung & KI": ["💶", "teal"], "App-Mails": ["📤", "indigo"],
+  "Posteingang": ["📨", "orange"], "Fehler & Limits": ["🛠️", "gray"], "Woher kommen die Leute?": ["🧭", "purple"], "Mitteilung an alle": ["📣", "red"], "Einladen & Links": ["🔗", "green"]};
+function admSections(){   // Bereiche aus der Admin-Seite (#admin): Überschrift + folgende Blöcke
+  const out = []; let cur = null;
+  [...$("#admin").children].forEach(e => { if (e.classList.contains("sec")){ cur = {name: e.textContent.trim(), nodes: []}; out.push(cur); } else if (cur && !e.classList.contains("back")) cur.nodes.push(e); });
+  return out.filter(x => x.nodes.length);
+}
+const admNice = (n) => { const k = Object.keys(ADM_SEC).find(x => x.toLowerCase() === n.toLowerCase()); if (k) return k;
+  const m = n.match(/einladungscode\s*\((\d+)\)/i); return m ? `Alle Konten (${m[1]})` : n.charAt(0) + n.slice(1).toLowerCase(); };
+const admIcon = (n) => ADM_SEC[admNice(n)] || (/einladung/i.test(n) ? ["👤", "blue"] : /premium|anfrage/i.test(n) ? ["💎", "indigo"] : ["•", "gray"]);
+const ADM_ORDER = ["Nutzer", "Posteingang", "Updates", "Bezahlung & KI", "Fehler & Limits", "App-Mails", "Einladen & Links", "Mitteilung an alle", "Als Nutzer ansehen", "Woher kommen die Leute?"];
+const ADM_SUBTXT = {"Als Nutzer ansehen": "Die App wie ein Nutzer testen – Kostenlos, Pro, Premium"};
+function admSub(sec){ if (ADM_SUBTXT[admNice(sec.name)]) return ADM_SUBTXT[admNice(sec.name)]; const t = sec.nodes.map(e => [...e.querySelectorAll(".cell .grow")].map(g => (g.firstChild && g.firstChild.textContent || "").trim()).filter(Boolean)).flat();
+  return t.length ? t.slice(0, 3).join(", ") + (t.length > 3 ? " …" : "") : (sec.nodes[0].textContent || "").trim().slice(0, 60); }
+window.admOpen = (name) => {
+  const sec = admSections().find(x => x.name === name); if (!sec) return;
+  const pg = listPage(admNice(name)); pg.dataset.admsec = name;
+  pg.querySelector("[data-x]").onclick = () => { pg.remove(); if (current === "today") loadToday(); };
+  sec.nodes.forEach(n => pg.querySelector("[data-body]").appendChild(n));
+};
+function admRefreshOpen(){   // nach Änderungen (renderAdmin) offenes Fenster neu füllen
+  const pg = document.querySelector(".sheet-bg[data-admsec]"); if (!pg) return;
+  const sec = admSections().find(x => x.name === pg.dataset.admsec); if (!sec) return;
+  const b = pg.querySelector("[data-body]"); b.innerHTML = ""; sec.nodes.forEach(n => b.appendChild(n));
+}
+function admNeeds(){   // was wirklich auf den Admin wartet
+  const a = window._adm || {}, P = window._pay, U = window._upd || {}, S = (window._adminSvc || {}).absender || {}, F = window._admFb || [];
+  const row = (txt) => { const c = [...$("#admin").querySelectorAll(".cell")].find(e => e.textContent.includes(txt)); return c ? c.getAttribute("onclick") || "" : ""; };
+  const N = [];
+  const pend = (a.pending || []).length, fb = F.filter(x => !x.reply && x.status !== "erledigt").length, pr = (a.premium_requests || []).length;
+  if (pend) N.push(["🙋", "blue", `${pend} ${pend === 1 ? "Anmeldung wartet" : "Anmeldungen warten"}`, "Annehmen oder ablehnen", "pendingList()", pend]);
+  if (fb) N.push(["📨", "orange", `${fb} ${fb === 1 ? "neue Nachricht" : "neue Nachrichten"}`, "Von Nutzern – Fehler, Wünsche, Fragen", row("Nachrichten von Nutzern"), fb]);
+  if (pr) N.push(["💎", "indigo", `${pr} Premium-${pr === 1 ? "Anfrage" : "Anfragen"}`, "Freischalten, wenn bezahlt", "admOpen(" + JSON.stringify(admSections().find(x => /premium/i.test(x.name))?.name || "NUTZER").replace(/"/g, "&quot;") + ")", pr]);
+  if (a.errors_week) N.push(["⚠️", "red", `${a.errors_week} ${a.errors_week === 1 ? "Fehler" : "Fehler"} in 7 Tagen`, "Ansehen und beheben", row("Fehler"), a.errors_week]);
+  if (a.links_new) N.push(["🔗", "green", `${a.links_new} neue Verknüpfungs-Wünsche`, "Pro Modul freigeben", row("Neue Verknüpfungen"), a.links_new]);
+  if ((U.available || []).length) N.push(["⬆️", "green", "Update verfügbar", "Neue Version einspielen", row("Update"), 1]);
+  if (P && P.paypal && !P.paypal.ready) N.push(["💳", "blue", "PayPal verbinden", "Ohne PayPal kann niemand bezahlen", "adminPayPal()", 0]);
+  if (P && !P.legal_ok) N.push(["📄", "gray", "Anbieter-Angaben eintragen", "Pflicht für Impressum, AGB und Bezahlung", "adminProvider()", 0]);
+  if (!S.from) N.push(["📤", "indigo", "App-Mails einrichten", "Ohne Absender kommen keine Codes per E-Mail an", "adminSvc('absender')", 0]);
+  return N;
+}
+async function renderAdminHome(){
+  const el = $("#today");
+  if (document.querySelector(".sheet-bg[data-admsec]")) return;   // Fenster offen: nicht umbauen
+  if (!el.querySelector(".adm-home")) el.innerHTML = admSeg("adm") + `<div class="adm-home"><div class="card muted" style="margin-top:14px">Lädt …</div></div>`;
+  await renderAdmin();
+  try { window._admFb = (await api("/app/api/admin/feedback")).items || []; } catch(_){ window._admFb = []; }
+  admCache = null;
+  const N = admNeeds(); window._admNeedN = N.filter(x => x[5]).length || N.length;
+  const cell = ([e, c, t, sub, fn, n]) => `<button class="cell ic" onclick="${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${n ? "muted" : "tb-warn"}">${sub}</div></div>${n ? `<span class="nw">${n}</span>` : ""}<span class="chev">›</span></button>`;
+  let h = admSeg("adm") + `<div class="adm-home">` + await safePart("admin", adminCard);
+  h += `<div class="sec">${N.length ? `Braucht dich · ${N.length}` : "Braucht dich"}</div>` + (N.length ? `<div class="group">${N.map(cell).join("")}</div>` : `<div class="tip"><i data-g="ok"></i> Alles ruhig – nichts zu tun.</div>`);
+  const rk = (x) => { const i = ADM_ORDER.indexOf(admNice(x.name)); return i < 0 ? 50 : i; };
+  const S = admSections().sort((a, b) => rk(a) - rk(b));
+  h += `<div class="sec">Alles aus dem Admin-Zugang</div><div class="group">${S.map(x => { const [e, c] = admIcon(x.name);
+    return `<button class="cell ic" onclick="admOpen(${JSON.stringify(x.name).replace(/"/g, "&quot;")})"><span class="badge b-${c}">${e}</span><div class="grow">${esc(admNice(x.name))}<div class="small muted">${esc(admSub(x))}</div></div><span class="chev">›</span></button>`; }).join("")}</div></div>`;
+  if (admTab() === "adm" && current === "today") el.innerHTML = h;
+}
 async function renderToday(d, td){
   if (tbEdit) return;  // beim Anpassen nicht neu zeichnen
-  try { await renderTodayInner(d, td); }
+  try { if (!isGuest && admTab() === "adm") await renderAdminHome(); else await renderTodayInner(d, td); }
   catch(e){ console.error(e); reportErr("Heute", e);
     $("#today").innerHTML = `<div class="group"><div class="cell"><i data-g="⚠️"></i> Ein Teil von „Heute“ konnte nicht geladen werden. Der Fehler wurde automatisch gemeldet.</div>
       <button class="cell" onclick="localStorage.removeItem(TODAY_KEY);$('#today').innerHTML='';loadToday(true)"><span class="grow" style="color:var(--accent)">Neu laden</span></button></div>`; }
@@ -3461,9 +3523,8 @@ async function renderTodayInner(d, td){
   let h = "";
   if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
     let pend = []; try { pend = (await qget("/app/api/admin/pending")).pending || []; } catch(_){}
-    window._pendN = pend.length;
-    h += await safePart("admin", adminCard);
-    if (pend.length) h += pendBar(pend.length);
+    window._pendN = pend.length; if (window._admNeedN == null && pend.length) window._admNeedN = pend.length;
+    h += admSeg("tag");
   }
   let onbLater = "";
   if (isGuest){ await checkPush();
@@ -6458,7 +6519,7 @@ async function renderAdmin(){
     : `<div class="cell muted">Noch niemand ist über einen Einladungscode beigetreten.</div>`;
   h += `</div><p class="foot">Alle Konten siehst du oben – einfach auf „Konten“, „Pro“ usw. tippen.</p><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
-  el.innerHTML = h;
+  el.innerHTML = h; admRefreshOpen();
 }
 /* Neue Anmeldungen: ein Balken, darin die Liste – jede einzeln annehmen oder ablehnen (nur Admin) */
 const pendBar = (n, open) => `<div class="group" style="margin-top:12px"><button class="cell ic pend-bar" onclick="pendingList()"><span class="badge b-blue spark">🙋</span><div class="grow"><b>Neue Anmeldungen</b><div class="small muted">${n ? "Tippen, um sie anzunehmen oder abzulehnen" : "Neue Nutzer und Kauf-Wert ansehen"}${open === undefined ? "" : ` · App ${open ? "offen 🟢" : "zu"}`}</div></div>${n ? `<span class="pill" style="background:var(--accent);color:#fff">${n}</span>` : ""}<span class="chev">›</span></button></div>`;
@@ -7118,7 +7179,7 @@ async function renderMoreInner(){
   }
   h += isGuest ? aboCard(me) + tfLink() : "";
   h += quickTiles();
-  if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="show('admin')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
+  if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="localStorage.setItem('ypa-adm-tab','adm');show('today')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
     const L = me.limit, S = L.soft || L.limit, U = L.soft != null ? Math.min(L.soft_used || 0, S) : L.used, left = Math.max(0, S - U), pct = Math.min(100, Math.round(U / Math.max(S, 1) * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${U} von ${S} ausführlichen Antworten heute</b><span class="small muted" style="white-space:nowrap">noch ${left}</span></div>
