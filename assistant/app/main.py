@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -791,6 +792,16 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             llm.usage_hook = lambda model, usage: aicost.record(
                 svc.store, svc.now().strftime("%Y-%m"), tier(svc, gsvc), str(gsvc.settings.data_dir), model, usage)
             llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
+            llm.mid_model = getattr(svc.settings, "gemini_mid_model", "") or svc.settings.gemini_model
+            llm.tier_fn = lambda: tier(svc, gsvc)
+
+            def budget_ok() -> bool:  # Premium: starkes Modell nur bis zum Monatsbudget
+                from .llm import PREM_BUDGET_EUR
+                lim = float(svc.store.get("ai_prem_budget") or PREM_BUDGET_EUR)
+                used = aicost.per_user(svc.store, svc.now().strftime("%Y-%m")).get(
+                    os.path.basename(str(gsvc.settings.data_dir).rstrip("/")), {}).get("eur", 0)
+                return used < lim
+            llm.budget_ok = budget_ok
             llm.light = lambda: svc.tenants is not None and svc.tenants.light_mode(gsvc)
             llm.route_hook = lambda: tool_stat(None)
             llm.miss_hook = tool_stat

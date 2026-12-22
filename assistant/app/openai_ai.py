@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 KEY = "openai"  # {"key": verschlüsselt, "on": bool, "checked": ISO, "last4": str}
 BASE = "https://api.openai.com/v1"
 CHAT_MODEL = "gpt-5-mini"
+BIG_MODEL = "gpt-5"          # Premium: schwere Fragen im Chat (mit Monatsbudget)
 TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 TTS_MODEL = "gpt-4o-mini-tts"
 KEY_RE = re.compile(r"^sk-[A-Za-z0-9_\-]{20,300}$")
@@ -252,12 +253,12 @@ def _safe_error(status: int, r: httpx.Response) -> dict:
     return {"error": {"message": msg, "code": code}}
 
 
-async def generate(client: httpx.AsyncClient, k: str, body: dict, effort: str = "low") -> tuple[int, dict]:
+async def generate(client: httpx.AsyncClient, k: str, body: dict, effort: str = "low", model: str = "") -> tuple[int, dict]:
     """Eine Gemini-Anfrage über OpenAI ausführen. Gibt (HTTP-Status, Antwort im Gemini-Format) zurück."""
     gc = body.get("generationConfig") or {}
     if gc.get("responseModalities") and gc["responseModalities"] != ["TEXT"]:
         raise Unsupported("Bild- oder Tonausgabe über diesen Weg gibt es mit OpenAI nicht")
-    req: dict = {"model": CHAT_MODEL, "messages": await _messages(client, k, body),
+    req: dict = {"model": model or CHAT_MODEL, "messages": await _messages(client, k, body),
                  "reasoning_effort": effort, "max_completion_tokens": MAX_OUT}
     from .errors import CURRENT_USER
     uid = CURRENT_USER.get()  # feste, nicht zurückführbare Kennung je Konto: OpenAI findet den Zwischenspeicher öfter

@@ -7238,10 +7238,17 @@ window.adminLoad = async () => {
 };
 window.adminCost = async () => {
   let d; try { d = await api("/app/api/admin/aicost"); } catch(e){ toast(e.message); return; }
+  setTimeout(() => { const bt = document.querySelector("[data-pbs]"); if (bt) bt.onclick = async () => {
+    try { const r = await post("/app/api/admin/aicost", {prem_budget: document.querySelector("[data-pb]").value}); toast(`Gespeichert: ${String(r.prem_budget).replace(".", ",")} € ✓`); }
+    catch(e){ toast(e.message); } }; }, 50);
   const table = (rows) => rows.length ? `<div class="group">${rows.map(r => `<div class="cell" style="display:block"><div class="row" style="justify-content:space-between"><b>${esc(r.name)}</b><b>${r.eur.toFixed(2).replace(".", ",")} €</b></div>
       <div class="small muted">${r.users} ${r.users === 1 ? "Konto" : "Konten"} · ${r.calls} KI-Anfragen · ${r.per_user.toFixed(2).replace(".", ",")} € pro Konto · ${String(r.per_call_ct).replace(".", ",")} Cent pro Anfrage</div></div>`).join("")}</div>`
     : `<div class="card small muted">Noch keine Daten.</div>`;
   sheet("KI-Kosten (echt)", `<div class="sec">Dieser Monat (bis Tag ${d.day})</div>${table(d.rows)}<div class="sec">Letzter Monat</div>${table(d.last_rows)}
+    <div class="sec">Premium: starkes Modell</div><div class="group"><div class="cell" style="display:block"><div class="row" style="gap:8px;align-items:center"><div class="grow">KI-Budget je Premium-Konto<div class="small muted">pro Monat · danach antwortet Flash bis Monatsende</div></div>
+      <input class="field2" data-pb inputmode="decimal" style="width:76px;text-align:right" value="${String(d.prem_budget ?? 8).replace(".", ",")}"> €</div>
+      <button type="button" class="btn sec full" data-pbs style="margin-top:10px">Budget speichern</button></div></div>
+    <p class="foot">Modelle im Chat: Kostenlos = sparsam (Flash-Lite), Pro = Flash mit mehr Nachdenken, Premium = Flash und bei schweren Fragen (Erklärungen, Mathe, Aufsätze, Planung, lange Nachrichten, Fotos) das starke Modell.</p>
     <p class="foot">Gezählt werden die Tokens, die Google bei jeder Antwort meldet, umgerechnet mit den Google-Listenpreisen (geschätzt, 1 $ ≈ 0,92 €). Mit dem kostenlosen Gemini-Schlüssel zahlst du tatsächlich 0 € – dann siehst du, was es bezahlt kosten würde.</p>`, async () => {}, "Fertig");
 };
 window.adminTemplates = () => { const t = window._adm.templates || {};

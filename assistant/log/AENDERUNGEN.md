@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.45** (`app/web/sw.js`). Tests: 432 grün (`python -m pytest -q`).
+- App-Version: **v2.46** (`app/web/sw.js`). Tests: 436 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.46 Bessere KI für Pro und Premium
+- Chat-Modell je Tarif: Kostenlos Flash-Lite, Pro Flash (OpenAI: mehr Nachdenken), Premium Flash + bei schweren Fragen das starke Modell (Gemini Pro bzw. GPT-5)
+- Kostenbremse: KI-Budget je Premium-Konto (Standard 8 €/Monat), danach Flash – im Admin unter KI-Kosten einstellbar
+- Kostenzählung rechnet mit dem wirklich genutzten OpenAI-Modell
 
 ### 22.12.2026 – v2.45 Kaufbeleg per E-Mail, „Mitschriften“ auf Heute
 - Nach jedem Abo-Abschluss Kaufbeleg per E-Mail (Text + HTML): Abo-ID zum Kündigen hervorgehoben, Beleg-Nr., Datum, Leistung, Betrag, Zahlungsart, Steuerhinweis, Anbieter

@@ -2176,8 +2176,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from . import aicost
         now = root.now()
         last = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        from .llm import PREM_BUDGET_EUR
         return {"month": now.strftime("%Y-%m"), "rows": aicost.report(root.store, now.strftime("%Y-%m")),
-                "last_month": last, "last_rows": aicost.report(root.store, last), "day": now.day}
+                "last_month": last, "last_rows": aicost.report(root.store, last), "day": now.day,
+                "prem_budget": float(root.store.get("ai_prem_budget") or PREM_BUDGET_EUR)}
+
+    @app.post("/app/api/admin/aicost")
+    async def admin_aicost_set(request: Request):
+        """KI-Budget je Premium-Konto und Monat (für das starke Modell bei schweren Fragen)."""
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        try:
+            v = round(float(str((await request.json()).get("prem_budget")).replace(",", ".")), 2)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Bitte einen Betrag in Euro eingeben.") from None
+        if not 0 <= v <= 100:
+            raise HTTPException(400, "Bitte einen Betrag zwischen 0 und 100 € eingeben.")
+        root.store.set("ai_prem_budget", v)
+        return {"ok": True, "prem_budget": v}
 
     @app.get("/app/api/admin")
     async def admin(request: Request):

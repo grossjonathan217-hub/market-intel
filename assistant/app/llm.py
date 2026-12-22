@@ -64,6 +64,20 @@ _SMALLTALK = re.compile(r"^\s*(hi|hallo|hey|moin|servus|na|yo|guten (morgen|tag|
                         r"was geht|alles gut|mir geht'?s|haha+|hehe+|lol|xd|😂|🤣|tschüss|bis später|ciao)\b", re.I)
 
 
+# Premium: diese Fragen bekommen im Chat das starke Modell (solange das Monatsbudget reicht)
+_HARD = re.compile(r"erklär|warum|wieso|weshalb|beweis|herleit|leite .*her|aufsatz|erörter|analys|interpret|vergleich|"
+                   r"zusammenfass|gliederung|referat|präsentation|bewerbung|anschreiben|lebenslauf|plan(e|ung)? |"
+                   r"rechne|berechne|mathe|gleichung|funktion|ableitung|integral|wahrscheinlich|physik|chemie|"
+                   r"programmier|code|fehler im|übersetz|korrigier|verbesser|strategie|pro und contra|vor- und nachteil",
+                   re.I)
+PREM_BUDGET_EUR = 8.0   # Standard-KI-Budget je Premium-Konto und Monat (Admin kann es ändern)
+
+
+def is_hard(message: str, attachments: bool = False) -> bool:
+    m = message or ""
+    return attachments or len(m) > 300 or bool(_HARD.search(m))
+
+
 def effort_for(message: str, groups: set[str] | None, attachments: bool = False) -> str:
     m = (message or "").strip()
     if m and not attachments and not groups and len(m) <= 60 and _SMALLTALK.match(m) and not _TASKY.search(m):
@@ -554,6 +568,10 @@ class Gemini:
         self._api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
         self._pro_model = pro_model
         self.pro_pick = None  # Nutzerkonten: liefert bei Premium/Pro das starke Modell, sonst None
+        self.mid_model = model  # Chat bei Pro/Premium (z. B. Gemini Flash); Standard = Chat-Modell
+        self.tier_fn = None     # Nutzerkonten: "free" | "pro" | "premium"
+        self.budget_ok = None   # Premium: Monatsbudget für das starke Modell noch nicht aufgebraucht?
+        self._oai_big = False
         self.image_model = "gemini-2.5-flash-image"
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
@@ -634,10 +652,15 @@ class Gemini:
         from . import openai_ai
         # Starkes Modell (schwere Aufgaben) „medium“, Chat „low“, kurze Plauderei „minimal“
         effort = "medium" if model == self.pro_model and model != self.model else (getattr(self, "_effort", None) or "low")
+        oai_model = openai_ai.CHAT_MODEL
+        if self._oai_big and model == self.pro_model:      # Premium, schwere Frage: großes Modell
+            oai_model, effort = openai_ai.BIG_MODEL, "low"
+        elif model == self.mid_model and model != self.model and effort != "minimal":  # Pro/Premium: mehr Nachdenken
+            effort = "medium"
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
-                status, data = await openai_ai.generate(self.client, oai_key, body, effort)
+                status, data = await openai_ai.generate(self.client, oai_key, body, effort, oai_model)
             except httpx.TransportError:
                 if delay is None:
                     raise
@@ -645,7 +668,7 @@ class Gemini:
                 continue
             r = httpx.Response(status, json=data)
             if status not in RETRY_STATUS or delay is None:
-                self._track(openai_ai.CHAT_MODEL, r)
+                self._track(oai_model, r)
                 return r
             log.warning("OpenAI antwortet %s – neuer Versuch in %ss", status, delay)
             await self._sleep(delay)
@@ -941,11 +964,14 @@ class Gemini:
                 log.warning("Claude nicht verfügbar (%s) – nutze Gemini", e)
                 text = None
         if text is None:
-            # Chat immer mit dem sparsamen Modell; das starke Modell nur für schwere Aufgaben (deep, json_task)
+            # Chat-Modell je Tarif: Kostenlos sparsam, Pro mittel, Premium mittel + stark bei schweren Fragen
+            attr = self.chat_attr(message, bool(attachments), light)
+            self._oai_big = attr == "pro_model"
             try:
-                text = await self._gemini_chat(history, message, attachments, system, "model", used)
+                text = await self._gemini_chat(history, message, attachments, system, attr, used)
             finally:
                 self._effort = None
+                self._oai_big = False
         self.last_tools = [n for n, _ in used]
         if self._groups is not None:
             from . import toolsel
@@ -953,6 +979,23 @@ class Gemini:
         if light:
             return text
         return await self._self_check(message, text, used)
+
+    def chat_attr(self, message: str, attachments: bool, light: bool) -> str:
+        """Welches Modell-Attribut der Chat nutzt: "model" (sparsam), "mid_model" oder "pro_model" (stark)."""
+        try:
+            t = self.tier_fn() if self.tier_fn else None
+        except Exception:  # noqa: BLE001
+            t = None
+        if light or t not in ("pro", "premium"):
+            return "model"
+        if t == "premium" and is_hard(message, attachments):
+            try:
+                ok = self.budget_ok() if self.budget_ok else True
+            except Exception:  # noqa: BLE001
+                ok = False
+            if ok:
+                return "pro_model"
+        return "mid_model"
 
     async def _gemini_chat(self, history, message, attachments, system, attr, used) -> str:
         steps = LIGHT_STEPS if self._light_now else PROFILES[self.stage()]["steps"]

@@ -50,6 +50,7 @@ class Settings:
     gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-3.5-flash-lite"))
     gemini_pro_model: str = field(default_factory=lambda: _env("GEMINI_PRO_MODEL", "gemini-pro-latest"))
+    gemini_mid_model: str = field(default_factory=lambda: _env("GEMINI_MID_MODEL", "gemini-flash-latest"))  # Chat bei Pro/Premium
     gemini_image_model: str = field(default_factory=lambda: _env("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"))
     gemini_live_model: str = field(default_factory=lambda: _env("GEMINI_LIVE_MODEL"))  # leer = automatisch suchen
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
