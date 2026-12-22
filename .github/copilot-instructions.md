@@ -10,11 +10,11 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Tests: 423 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 22.12.2026 – Eigene Domain möglich, alte Adresse leitet weiter
   - 22.12.2026 – App-Mails: weniger Spam-verdächtig
   - 22.12.2026 – Passwort-Grenzen wieder wie vorher
   - 22.12.2026 – v2.39 Anmelden und Bestätigungs-Mails gelockert
   - 22.12.2026 – v2.38 Modul Privatperson entfernt
-  - 22.12.2026 – v2.37 Tour und Hilfe-Fragezeichen
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 

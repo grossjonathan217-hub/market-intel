@@ -21,3 +21,9 @@
 		}
 	}
 }
+
+# Alte Adresse (z. B. die frühere DuckDNS-Adresse) leitet auf die neue Domain weiter.
+# In der .env: OLD_DOMAIN=alte-adresse.duckdns.org – ohne Eintrag passiert hier nichts.
+{$OLD_DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

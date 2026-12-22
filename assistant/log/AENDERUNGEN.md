@@ -12,6 +12,10 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 22.12.2026 – Eigene Domain möglich, alte Adresse leitet weiter
+- Caddy: OLD_DOMAIN in der .env leitet die alte Adresse (z. B. DuckDNS) auf die neue Domain weiter
+- Geprüft mit caddy adapt (mit und ohne alte Adresse)
+
 ### 22.12.2026 – App-Mails: weniger Spam-verdächtig
 - App-Mails haben jetzt Datum, Absendername YPA, Message-ID und Kennzeichen „automatisch“
 
