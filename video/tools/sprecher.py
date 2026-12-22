@@ -242,12 +242,14 @@ def voxcpm_ganz(projekt, skript):
     import torch, difflib
     if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
     b = os.path.join(projekt, "build"); os.makedirs(b, exist_ok=True)
-    ref = os.path.join(STIMME, "final_referenz.wav")
+    ref = os.path.join(os.path.dirname(STIMME), skript["referenz"]) if skript.get("referenz") else os.path.join(STIMME, "final_referenz.wav")
+    fort = bool(skript.get("fortsetzung"))  # True: die echte Aufnahme wird "weitergesprochen" -> natürlichste Betonung
+    ref_txt = open(os.path.splitext(ref)[0] + ".txt").read().strip() if fort else ""
     text = " ".join(z["text"] for z in skript["zeilen"])
     say = text
     for k, v in {**VX_AUSSPRACHE, **skript.get("aussprache", {})}.items(): say = re.sub(rf"\b{re.escape(k)}\b", v, say)
     stil = skript.get("stil", VX_STIL); schritte = int(skript.get("schritte", 10))
-    h = hashlib.sha1(f"vxganz|{stil}|{skript.get('stile')}|{skript.get('kandidaten')}|{say}|{schritte}|{skript.get('seed', 1)}".encode()).hexdigest()[:10]
+    h = hashlib.sha1(f"vxganz|{stil}|{skript.get('stile')}|{skript.get('kandidaten')}|{say}|{schritte}|{skript.get('seed', 1)}|{ref}|{fort}|{skript.get('cfg')}".encode()).hexdigest()[:10]
     roh = os.path.join(b, f"ganz_{h}.wav")
     if not os.path.exists(roh):
         from voxcpm import VoxCPM
@@ -259,7 +261,8 @@ def voxcpm_ganz(projekt, skript):
         plan = [(stile[i % len(stile)], skript.get("seed", 1) + i * 101) for i in range(n)]
         for versuch, (st_, seed) in enumerate(plan):
             torch.manual_seed(seed)
-            wav = trim(np.asarray(m.generate(text=st_ + say, reference_wav_path=ref, cfg_value=float(skript.get("cfg", 2.0)), inference_timesteps=schritte), dtype=np.float32))
+            kw = dict(text=say, prompt_wav_path=ref, prompt_text=ref_txt) if fort else dict(text=st_ + say, reference_wav_path=ref)
+            wav = trim(np.asarray(m.generate(**kw, cfg_value=float(skript.get("cfg", 2.0)), inference_timesteps=schritte), dtype=np.float32))
             sr = m.tts_model.sample_rate; kd = os.path.join(b, f"kandidat_{versuch + 1}.wav"); sf.write(kd, wav, sr)
             erk = " ".join(x.text for x in wm.transcribe(kd, language="de")[0])
             q = difflib.SequenceMatcher(a=_norm_s(text), b=_norm_s(erk)).ratio()

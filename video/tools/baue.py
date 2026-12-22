@@ -29,7 +29,10 @@ def main():
     if "--nur-blatt" in sys.argv: return
     lauf("node", f"{HIER}/render.mjs", p)
     skript = json.load(open(f"{p}/skript.json"))
-    if skript.get("musik") == "pop":
+    ohne = skript.get("musik") == "keine"  # Platz für eigene Musik: Video nur mit Stimme + Effekten, plus Einzelspuren
+    if ohne:
+        lauf("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(z["dauer"]), f"{b}/musik.wav")
+    elif skript.get("musik") == "pop":
         zl = {x["id"]: x for x in z["zeilen"]}; dz = zl[skript.get("drop_zeile", "d")]; ez = zl[skript.get("ende_zeile", z["zeilen"][-1]["id"])]
         lauf(PY, f"{HIER}/musik_pop.py", f"{b}/musik.wav", str(z["dauer"]), "--bpm", str(skript.get("bpm", 120)), "--drop", str(dz["start"] - .03), "--ende", str(ez["start"] - .03))
     else:
@@ -46,10 +49,15 @@ def main():
     flt = (f"[1:a]aresample=48000,{klang}pan=stereo|c0=c0|c1=c0,asplit=2[v1][v2];"
            f"[2:a]aresample=48000,volume={m}[mu];[mu][v1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[md];"
            f"[3:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume={skript.get('sfx_lautstaerke', 0.5)}[fx];"
-           f"[v2][md][fx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
+           f"[v2][md][fx]amix=inputs=3:normalize=0,loudnorm=I={-16 if ohne else -14}:TP=-1.5:LRA=9[a]")
     lauf("ffmpeg", "-loglevel", "error", "-y", "-i", f"{b}/bild.mp4", "-i", f"{b}/stimme.wav", "-i", f"{b}/musik.wav", "-i", f"{b}/sfx.wav",
          "-filter_complex", flt, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
          "-movflags", "+faststart", out)
+    if ohne:  # Einzelspuren zum Selbst-Mischen (Stimme fertig bearbeitet, Effekte, Video ohne Ton)
+        sp = out[:-4] + "_spuren"; os.makedirs(sp, exist_ok=True)
+        lauf("ffmpeg", "-loglevel", "error", "-y", "-i", f"{b}/stimme.wav", "-af", f"aresample=48000,{klang}loudnorm=I=-16:TP=-1.5", "-ar", "48000", f"{sp}/stimme.wav")
+        lauf("ffmpeg", "-loglevel", "error", "-y", "-i", f"{b}/sfx.wav", "-ar", "48000", f"{sp}/effekte.wav")
+        lauf("ffmpeg", "-loglevel", "error", "-y", "-i", f"{b}/bild.mp4", "-c", "copy", "-an", f"{sp}/video_ohne_ton.mp4")
     print("FERTIG:", out)
 
 

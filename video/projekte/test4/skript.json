@@ -1,5 +1,5 @@
 {
- "titel": "Testvideo 4 – Zu viele Tabs (Großkonzern-Stil)",
+ "titel": "Testvideo 4 – 100 Sachen im Kopf",
  "engine": "voxcpm",
  "modus": "ganz",
  "stil": "(entspannt und natürlich, wie wenn man einem Freund etwas erzählt, freundlich mit einem Lächeln; englische Wörter englisch aussprechen)",
@@ -17,31 +17,31 @@
  "zeilen": [
   {
    "id": "a",
-   "text": "Kennst du das? Dein Kopf hat gefühlt hundert Tabs offen."
+   "text": "Kennst du das? Du hast gefühlt hundert Sachen im Kopf."
   },
   {
    "id": "b",
-   "text": "Mathe-Arbeit, Zahnarzt, Lenas Geburtstag, Training …"
+   "text": "Mathe lernen, Zahnarzt, Lenas Geburtstag, Training …"
   },
   {
    "id": "c",
-   "text": "Ganz ehrlich? Das muss nicht sein."
+   "text": "Und irgendwas vergisst du dann doch."
   },
   {
    "id": "d",
-   "text": "Dafür gibt's den Assistenten von YPA."
+   "text": "Genau dafür gibt's den Assistenten von YPA."
   },
   {
    "id": "e",
-   "text": "Du sagst ihm einfach, was ansteht, und er plant den Rest mit dir."
+   "text": "Du erzählst ihm einfach, was ansteht, und ihr plant das zusammen."
   },
   {
    "id": "f",
-   "text": "Er erinnert dich, bevor's knapp wird."
+   "text": "Er erinnert dich rechtzeitig, bevor's stressig wird."
   },
   {
    "id": "g",
-   "text": "Und morgens weißt du sofort, was heute wichtig ist."
+   "text": "Und morgens siehst du direkt, was heute wichtig ist."
   },
   {
    "id": "h",
@@ -49,15 +49,17 @@
   },
   {
    "id": "i",
-   "text": "YPA. Dein Assistent. Probier's einfach mal aus."
+   "text": "Probier's einfach mal aus."
   }
  ],
  "tempo": 1.0,
- "musik": "pop",
+ "musik": "keine",
  "drop_zeile": "d",
  "ende_zeile": "i",
- "cfg": 1.6,
+ "cfg": 1.8,
  "atmung": true,
  "stimm_klang": "sanft",
- "atem_laut": 0
+ "atem_laut": 0,
+ "referenz": "stimme/mensch_referenz.wav",
+ "fortsetzung": true
 }

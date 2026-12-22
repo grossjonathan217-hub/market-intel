@@ -170,7 +170,7 @@ for (let i = 0; i < nT; i++) { const d = document.createElement('div'); d.classN
 tabs.sort((a, b) => a.p - b.p);
 
 // ---------- 2) Stakkato-Bilder ----------
-const STAK = [['Mathe', '#3d5bff', '#6a86ff', 'mathe', 'Mathe-Arbeit.', 'DONNERSTAG · 1. STUNDE'], ['Zahnarzt', '#ff3d81', '#ff79a8', 'zahnarzt', 'Zahnarzt.', 'MORGEN · 15:00'],
+const STAK = [['Mathe', '#3d5bff', '#6a86ff', 'mathe', 'Mathe lernen.', 'DONNERSTAG · 1. STUNDE'], ['Zahnarzt', '#ff3d81', '#ff79a8', 'zahnarzt', 'Zahnarzt.', 'MORGEN · 15:00'],
   ['Lenas', '#ff8a1f', '#ffb15c', 'geburtstag', 'Lenas<br>Geburtstag.', 'SAMSTAG · GESCHENK?'], ['Training', '#14b86e', '#4fe0a0', 'training', 'Training.', 'HEUTE · 18:30']]
   .map(([wort, c1, c2, emo, txt, meta]) => { const d = document.createElement('div'); d.className = 'stak';
     d.style.background = 'transparent';
@@ -219,14 +219,14 @@ function texteBauen() {
   const a = ws('a'), b_ = ws('b'), c = ws('c'), d = ws('d'), e = ws('e'), f = ws('f'), g = ws('g'), h = ws('h');
   const hl = (arr, start, kl) => arr.map(x => x[0].toLowerCase().startsWith(start) ? [x[0].replace(/[.,?…]+$/, m => m), x[1], kl] : x);
   BL = {
-    a1: block([{w: a.slice(0, 3), size: 125}], {top: 780, size: 125, ab: T.a, bis: W('a', 'Dein') - .02, fade: .15}),
-    a: block([{w: a.slice(3, 6), size: 115}, {w: a.slice(6, 8), size: 115}, {w: [[a[8][0], a[8][1], 'grad1']], size: 330}, {w: [a[9]], size: 115}],
-      {top: 470, size: 115, ab: W('a', 'Dein') - .02, bis: T.b}),
-    c: block([{w: c.slice(0, 2), size: 120}, {w: c.slice(2, 4), size: 140}, {w: hl(c.slice(4), '', 'grad2'), size: 190}], {top: 640, size: 130, ab: T.c, bis: T.d, fade: .08}),
-    d: block([{w: [d[0], d[1]], size: 90}, {w: [d[2], d[3]], size: 130}, {w: [d[4], [d[5][0].replace('.', ''), d[5][1], 'grad1']], size: 150}], {top: 150, size: 120, ab: T.d, bis: T.e}),
+    a1: block([{w: a.slice(0, 3), size: 125}], {top: 780, size: 125, ab: T.a, bis: a[3][1] - .02, fade: .15}),
+    a: block([{w: a.slice(3, 6), size: 115}, {w: [[a[6][0], a[6][1], 'grad1']], size: 250}, {w: a.slice(7, 10), size: 115}],
+      {top: 520, size: 115, ab: a[3][1] - .02, bis: T.b}),
+    c: block([{w: c.slice(0, 2), size: 120}, {w: c.slice(2, 4), size: 140}, {w: hl(c.slice(4), '', 'grad2'), size: 170}], {top: 640, size: 130, ab: T.c, bis: T.d, fade: .08}),
+    d: block([{w: [d[0], d[1], d[2]], size: 90}, {w: [d[3], d[4]], size: 120}, {w: [d[5], [d[6][0].replace('.', ''), d[6][1], 'grad1']], size: 150}], {top: 150, size: 120, ab: T.d, bis: T.e}),
     e1: block([{w: e.slice(0, 3), size: 110}, {w: e.slice(3, 6), size: 100}], {top: 170, size: 110, ab: T.e, bis: W('e', 'und')}),
-    e2: block([{w: e.slice(6, 9), size: 120}, {w: hl(e.slice(9), 'rest', 'grad1'), size: 110}], {top: 170, size: 120, ab: W('e', 'und'), bis: T.f}),
-    f: block([{w: f.slice(0, 3), size: 120}, {w: hl(f.slice(3), 'knapp', 'grad2'), size: 120}], {top: 170, size: 120, ab: T.f, bis: T.g}),
+    e2: block([{w: e.slice(6, 9), size: 120}, {w: hl(e.slice(9), 'zusammen', 'grad1'), size: 110}], {top: 170, size: 120, ab: W('e', 'und'), bis: T.f}),
+    f: block([{w: f.slice(0, 3), size: 115}, {w: [f[3]], size: 115}, {w: hl(f.slice(4), 'stressig', 'grad2'), size: 90}], {top: 170, size: 120, ab: T.f, bis: T.g}),
     g: block([{w: g.slice(0, 2), size: 110}, {w: g.slice(2, 5), size: 110}, {w: hl(g.slice(5), 'heute', 'grad2'), size: 100}], {top: 140, size: 110, ab: T.g, bis: T.h}),
     h1: block([{w: [h[0], h[1]], size: 150}, {w: [h[2], h[3]], size: 150}], {top: 640, size: 150, ab: T.h, bis: W('h', 'Mehr') - .02, fade: .15}),
     h2: block([{w: [h[4], h[5]], size: 170}, {w: [[h[6][0], h[6][1], 'leben'], [h[7][0], h[7][1], 'leben']], size: 230}], {top: 640, size: 200, ab: W('h', 'Mehr'), bis: T.i}),
@@ -272,7 +272,7 @@ window.frame = t => {
   });
   if (t < T.b) { zoom = 1 + dichte * .06; wackel = Math.max(0, dichte - .55) * 9; rgb = Math.max(0, dichte - .7) * 20; }
   // Schlag auf „Tabs"
-  const aTabs = W('a', 'Tabs'); const kT = Math.exp(-Math.max(0, t - aTabs) * 7) * (t >= aTabs ? 1 : 0);
+  const aTabs = W('a', 'hundert'); const kT = Math.exp(-Math.max(0, t - aTabs) * 7) * (t >= aTabs ? 1 : 0);
   rgb += kT * 18; wackel += kT * 16; zoom += kT * .05;
 
   // ---- 2) Stakkato ----
@@ -297,7 +297,7 @@ window.frame = t => {
   });
 
   // ---- 3) Chaos ----
-  if (t >= T.c && t < DROP) { const ch = W('c', 'nicht'); const kc_ = t >= ch ? 1 : 0;
+  if (t >= T.c && t < DROP) { const ch = W('c', 'vergisst'); const kc_ = t >= ch ? 1 : 0;
     const gl = kc_ * (Math.sin(t * 90) > .3 ? 1 : 0); rgb += 6 + gl * 22; wackel += kc_ * 6;
     BL.c.el.querySelectorAll('.grad2').forEach(e => e.style.transform += ` translateX(${gl * (Math.sin(t * 57) * 14)}px)`);
     zoom = 1 + prog(t, T.c, DROP) * .08 - ease.in(prog(t, DROP - .3, DROP)) * .2; }
@@ -332,7 +332,7 @@ window.frame = t => {
     H.status.querySelector('.uhr').textContent = t > T.g - .1 ? '6:45' : '9:41';
   }
   // Karten aus dem Handy (e) und Erinnerung (f)
-  const kartenPlan = [[W('e', 'plant'), [360, 720, 120], -12], [W('e', 'Rest'), [720, 1060, 160], 10], [W('e', 'dir') + .05, [370, 1400, 110], -8]];
+  const kartenPlan = [[W('e', 'plant'), [360, 720, 120], -12], [W('e', 'das'), [720, 1060, 160], 10], [W('e', 'zusammen') + .05, [370, 1400, 110], -8]];
   KART.forEach((d, i) => {
     let o = 0, tr = '';
     if (i < 3) { const [a, [zx, zy, zz], rot] = kartenPlan[i]; const k = sp(prog(t, a, a + .55)), weg = ease.in(prog(t, T.f - .25, T.f + .15));
@@ -363,7 +363,7 @@ window.frame = t => {
     const kl = ease.out(prog(t, T.i + .05, T.i + .7));
     $('logo').style.letterSpacing = `${lerp(.6, .06, kl)}em`; $('logo').style.opacity = kl; $('logo').style.filter = `blur(${(1 - kl) * 20}px)`;
     $('logo').className = 'd zeile'; $('logo').style.textShadow = '0 0 40px #6f9bff, 0 0 100px #8a5cff, 0 10px 30px #000a';
-    const kc2 = ease.out(prog(t, W('i', 'Dein'), W('i', 'Dein') + .45)); $('claim').style.opacity = kc2; $('claim').style.transform = `translateY(${(1 - kc2) * 40}px)`;
+    const kc2 = ease.out(prog(t, T.i + .35, T.i + .8)); $('claim').style.opacity = kc2; $('claim').style.transform = `translateY(${(1 - kc2) * 40}px)`;
     const kb = sp(prog(t, W('i', 'Probier'), W('i', 'Probier') + .45)); $('knopf').style.opacity = prog(t, W('i', 'Probier'), W('i', 'Probier') + .1);
     $('knopf').style.transform = `translateX(-50%) scale(${lerp(.4, 1, kb) * (1 + Math.max(0, Math.sin((t - W('i', 'Probier')) * 5)) * .03 * prog(t, W('i', 'Probier') + .5, W('i', 'Probier') + .8))})`;
     $('kGlanz').style.left = `${lerp(-150, 650, ((t - W('i', 'Probier') - .6) % 1.6) / 1.0)}px`;
@@ -390,12 +390,12 @@ window.frame = t => {
 window.toene = () => {
   const o = [];
   tabs.forEach((tb, i) => { const t0 = .15 + Math.pow(i / nT, 1.6) * (T.b - .9); if (i % 3 === 0) o.push({t: t0, typ: 'plopp', vol: .25}); });
-  o.push({t: W('a', 'Tabs') - .05, typ: 'bumm', vol: .5});
+  o.push({t: W('a', 'hundert') - .05, typ: 'bumm', vol: .5});
   STAK.forEach(s => { o.push({t: W('b', s.wort) - .12, typ: 'wisch', vol: .7}); o.push({t: W('b', s.wort), typ: 'plopp', vol: .5}); });
-  o.push({t: W('c', 'nicht'), typ: 'bumm', vol: .4});
+  o.push({t: W('c', 'vergisst'), typ: 'bumm', vol: .4});
   const tip = T.e + .1, ende = W('e', 'und') - .1; for (let x = tip; x < ende; x += .11) o.push({t: x, typ: 'tipp', vol: .5});
   o.push({t: W('e', 'und') - .05, typ: 'plopp', vol: .6});
-  [W('e', 'plant'), W('e', 'Rest'), W('e', 'dir') + .05].forEach(x => o.push({t: x, typ: 'wisch', vol: .45}));
+  [W('e', 'plant'), W('e', 'das'), W('e', 'zusammen') + .05].forEach(x => o.push({t: x, typ: 'wisch', vol: .45}));
   o.push({t: W('f', 'erinnert') - .05, typ: 'ding', vol: .7});
   o.push({t: T.g - .2, typ: 'wisch', vol: .6}); o.push({t: T.g + .2, typ: 'glitzer', vol: .6});
   o.push({t: T.h - .3, typ: 'wisch', vol: .7}); o.push({t: W('h', 'dich'), typ: 'glitzer', vol: .8});
