@@ -12,6 +12,11 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 22.12.2026 – KI versteht Fragen besser
+- Neue Regeln „Verstehen, was ich meine“: Rückbezüge aus dem Chat ergänzen, Tippfehler/Abkürzungen/Spracheingabe richtig deuten, wahrscheinlichste Bedeutung wählen statt „verstehe nicht“
+- Nur reine Plauderei mit kleinster Denkstufe – kurze Rückfragen wie „das zweite“ werden durchdacht
+- Mehr Gesprächsverlauf: Kostenlos 12, Pro 20, Premium 24 Nachrichten
+
 ### 22.12.2026 – v2.44 Einheitliches YPA-Dunkelblau, alle Knöpfe gleich
 - 143 Apple-Hellblau-Stellen durch YPA-Dunkelblau ersetzt (Dunkel-Modus: helles YPA-Blau für Schrift)
 - Hauptknopf, Zweitknopf, Textknopf überall gleich gebaut

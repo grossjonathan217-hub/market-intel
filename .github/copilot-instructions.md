@@ -10,11 +10,11 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Tests: 430 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 22.12.2026 – KI versteht Fragen besser
   - 22.12.2026 – v2.44 Einheitliches YPA-Dunkelblau, alle Knöpfe gleich
   - 22.12.2026 – v2.43 Support nach Tarif, Kauf-Fenster zeigt Funktionen
   - 22.12.2026 – v2.42 Newsletter
   - 22.12.2026 – v2.41 Privat-Konten umgestellt, Support-Mail in der App
-  - 22.12.2026 – v2.40 Fehler aus der App-Prüfung behoben
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 

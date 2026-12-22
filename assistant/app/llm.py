@@ -21,7 +21,7 @@ MAX_STEPS = 15
 
 # Gemini-Sparmodus für alle Konten (Admin kann ihn ausschalten): weniger Anfragen und kleinere Anfragen
 SAVER_STEPS = 6           # höchstens so viele Werkzeug-Runden pro Nachricht
-SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
+SAVER_HISTORY = 12        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
 SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
 SAVER_MEMORIES = 20       # Gemerktes: die zur Nachricht passenden zuerst, dann die neuesten
 
@@ -29,8 +29,8 @@ SAVER_MEMORIES = 20       # Gemerktes: die zur Nachricht passenden zuerst, dann 
 # history: letzte Nachrichten, old_chars: ältere lange Texte kürzen (None = nie), memories: Gemerktes, steps: Werkzeug-Runden
 PROFILES = {
     "spar": {"history": SAVER_HISTORY, "old_chars": SAVER_OLD_CHARS, "memories": SAVER_MEMORIES, "steps": SAVER_STEPS},
-    "mittel": {"history": 15, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 40, "steps": 10},
-    "voll": {"history": 15, "old_chars": None, "memories": 80, "steps": MAX_STEPS},
+    "mittel": {"history": 20, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 40, "steps": 10, "full": 4},
+    "voll": {"history": 24, "old_chars": None, "memories": 80, "steps": MAX_STEPS},
 }
 TOO_MUCH = "Wow, das war etwas viel auf einmal 😅 Ich fange erst mit einem Teil an und mache gleich den anderen."
 TOO_MUCH_NOTE = ("Die Arbeitsschritte für diese Nachricht sind aufgebraucht. Sag in 1–3 kurzen Sätzen, was du schon "
@@ -59,11 +59,16 @@ _TASKY = re.compile(r"\d|\?|erinner|termin|to-?do|liste|kauf|weck|plan|rechne|ha
                     r"hilf|mach|trag|zeig|sag mir|finde|vergiss|ändere|verschieb|licht|lampe", re.I)
 
 
+# Nur reine Begrüßung/Plauderei bekommt „minimal“ – kurze Rückbezüge („das zweite“, „und dann“) brauchen Nachdenken
+_SMALLTALK = re.compile(r"^\s*(hi|hallo|hey|moin|servus|na|yo|guten (morgen|tag|abend)|gute nacht|n8|wie geht'?s|"
+                        r"was geht|alles gut|mir geht'?s|haha+|hehe+|lol|xd|😂|🤣|tschüss|bis später|ciao)\b", re.I)
+
+
 def effort_for(message: str, groups: set[str] | None, attachments: bool = False) -> str:
     m = (message or "").strip()
-    if attachments or groups or not m or len(m) > 80 or _TASKY.search(m):
-        return "low"
-    return "minimal"
+    if m and not attachments and not groups and len(m) <= 60 and _SMALLTALK.match(m) and not _TASKY.search(m):
+        return "minimal"
+    return "low"
 
 
 _CLOCK = re.compile(r"^\s*(wie spät ist es|wie viel uhr ist es|wieviel uhr ist es|wie spät|uhrzeit|welche uhrzeit"
@@ -88,13 +93,14 @@ def ack_reply(text: str) -> str | None:
     return "Gern! 😊" if m.group(1) else "👍"
 
 
-def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int | None = SAVER_OLD_CHARS) -> list[dict]:
+def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int | None = SAVER_OLD_CHARS,
+                 full: int = 2) -> list[dict]:
     """Nur die letzten Nachrichten, ältere lange Texte gekürzt – spart Gemini-Kontingent."""
     hist = history[-keep:]
     out = []
     for i, h in enumerate(hist):
         text = h["text"]
-        if old_chars is not None and i < len(hist) - 2 and len(text) > old_chars:
+        if old_chars is not None and i < len(hist) - full and len(text) > old_chars:  # die letzten immer ganz
             text = text[:old_chars] + " […]"
         out.append({**h, "text": text})
     return out
@@ -109,6 +115,25 @@ def persona_block(persona: dict | None, tone: bool = True) -> str:
     name = (p.get("name") or "").strip()
     who = f"Du heißt {name}. " if name else ""
     return f"{who}Dein Grundstil: {p.get('style') or DEFAULT_STYLE}.\n" + (TONE_RULES if tone else "")
+
+
+UNDERSTAND_RULES = (
+    "Verstehen, was ich meine (wichtig!):\n"
+    "- Lies jede Nachricht im Zusammenhang des bisherigen Chats. Kurze Nachrichten sind fast immer Rückbezüge: "
+    "„und morgen?“, „das zweite“, „mach das“, „nochmal kürzer“, „und er?“, „warum?“ beziehen sich auf deine letzte "
+    "Antwort bzw. das letzte Thema – setze das Fehlende selbst ein.\n"
+    "- Tippfehler, Umgangssprache, Abkürzungen (z. B. „hü“ = Hausübung/Hausaufgabe, „ka“ = keine Ahnung, „mo“ = "
+    "Montag, „bio“ = Biologie), fehlende Satzzeichen und Fehler aus der Spracheingabe (ähnlich klingende Wörter) "
+    "deutest du stillschweigend richtig – nie darauf hinweisen.\n"
+    "- Nutze, was du über mich weißt (Schule/Klasse, Beruf, Wohnort, Gemerktes, Termine, Listen), um die "
+    "wahrscheinlichste Bedeutung zu wählen. Beispiel: „wann hab ich mathe“ = Stundenplan/Termine prüfen.\n"
+    "- Mehrdeutig? Nimm die wahrscheinlichste Deutung, antworte darauf und nenne die Annahme in einem Halbsatz "
+    "(„Ich geh davon aus, du meinst …“). Nur wenn eine falsche Deutung etwas Wichtiges kaputtmachen würde "
+    "(löschen, senden, bezahlen, Termin bei unklarem Datum), stell vorher genau EINE kurze Rückfrage mit 2–3 "
+    "konkreten Möglichkeiten.\n"
+    "- Sag nie nur „Ich verstehe nicht“ oder „Was meinst du?“ – immer mit deinem besten Vorschlag.\n"
+    "- Beantworte die eigentliche Frage zuerst (in Satz 1), Zusatzinfos danach.\n"
+)
 
 
 TONE_RULES = (
@@ -182,9 +207,9 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
 
 
 _STATIC_RULES = (
-        "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
+        "Du bist YPA, mein persönlicher Assistent im Chat der YPA-App. Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
-        + TONE_RULES +
+        + UNDERSTAND_RULES + TONE_RULES +
         "Regeln:\n"
         "- Das machst du automatisch (ohne dass ich frage): Morgenbrief um 06:45 bzw. zur Weckzeit, wenn ein "
         "Wecker gestellt ist (auf Wunsch vorgelesen); Abendcheck 21:00; Wochenvorschau sonntags 18:00; "
@@ -213,7 +238,8 @@ _STATIC_RULES = (
         "search_chat_history, bevor du sagst, dass du es nicht weißt.\n"
         "- Bei mehrteiligen Aufgaben: erst alle nötigen Infos mit Tools holen, dann EINE durchdachte Antwort. "
         "Wenn etwas unklar ist und es wichtig ist, stell genau eine kurze Rückfrage.\n"
-        "- Sei ehrlich, wenn du dir unsicher bist, statt zu raten. Korrigiere dich selbst, wenn ein Tool etwas "
+        "- Bei Fakten: sei ehrlich, wenn du dir unsicher bist, statt etwas zu erfinden. (Was ich *meine*, erschließt "
+        "du dagegen aus dem Zusammenhang – siehe „Verstehen“.) Korrigiere dich selbst, wenn ein Tool etwas "
         "anderes sagt als du dachtest.\n"
         "- Du lernst jede Nacht von selbst Fakten über mich dazu (auto_learn).\n"
         "- Schwere Aufgaben (Mathe-Beweise/Herleitungen, Aufsätze/Erörterungen schreiben, komplexe Planung, "
@@ -894,7 +920,7 @@ class Gemini:
         if light:
             extra = (extra + "\n" + LIGHT_NOTE).strip()
         prof = PROFILES[self.stage()]
-        history = trim_history(history, prof["history"], prof["old_chars"])
+        history = trim_history(history, prof["history"], prof["old_chars"], prof.get("full", 2))
         mem_limit = min(prof["memories"], MEMORY_MAX)
         system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message, mem_limit),
                                store.get("persona"),
