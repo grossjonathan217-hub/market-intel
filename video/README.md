@@ -55,7 +55,7 @@ python tools/film/mach.py <projekt> ton                      # nur neue Stimme/G
 | `tools/film/clips.py`, `lebendig.py`, `<projekt>/clips.json` | Foto → kurzes Video (lokales Modell); `lebendig.py` nimmt daraus nur die Bewegung, die Pixel kommen vom Foto (`neu` = Augen/Mund, `gesicht`, `nur_farbe`) |
 | `tools/film/klang.py` | dezente Geräusche und Umgebung, bildgenau aus `TON`/`AMB`, komplett hier erzeugt (lizenzfrei); mischt `STIMME` studioartig dazu |
 | `tools/film/schrift.py` | Endkarten-Schrift (Inter), weich eingeblendet |
-| `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard-Stimme `motiviert`, dazu `mann`, `frau`, `lebhaft` |
+| `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard-Stimme `power`, dazu `motiviert`, `mann`, `frau`, `lebhaft` |
 
 Einrichtung: `tools/einrichten.sh`. Nur für neue Kurzvideos bzw. ein neues Set zusätzlich: `clips.py`: `torch diffusers transformers` und Modell FastWan2.2-TI2V-5B (Apache-2.0, ca. 24 GB, von Hugging Face,
 Ordner in `WAN`), braucht ca. 11 GB RAM – dabei nichts anderes Großes laufen lassen (gilt auch für `stimme.py`); `platten.py`/`netz.py`: Python-Paket `bpy`.

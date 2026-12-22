@@ -151,7 +151,7 @@ daemmerung = Spur(0, (T["logo"] - .1, 2.1, 1, "weich"))   # die Sonne geht, blau
 auftakt = Spur(1, (-.5, 2.6, 0))                    # 1 -> 0: die Sonne wandert herein
 
 # ---------- Endkarte (liegt über dem fertigen Bild, siehe tools/film/schrift.py) ----------
-SCHRIFT = [dict(text="Dein Assistent.", y=1268, gr=104, dicke=600, spur=-.026, von=T["logo"] + 1.10), dict(text="Jetzt im App Store", y=1378, gr=60, dicke=500, spur=-.014, deck=.9, von=T["logo"] + 2.10)]
+SCHRIFT = [dict(text="Dein Assistent.", y=1268, gr=104, dicke=600, spur=-.026, von=T["logo"] + 1.10), dict(text="Jetzt im App Store", y=1378, gr=60, dicke=500, spur=-.014, deck=.9, von=T["logo"] + 1.85)]
 
 # ---------- Kamera ----------
 KAM_Y, F_PX = -52., 1920 * 85 / 36.
@@ -210,5 +210,5 @@ TON = [
     (T["bericht"] - .06, "luft", dict(d=.9, von=-.3, nach=.4, f=(220, 1300), tief=.7, laut=-12)), (_r0 + .12, "zaehler", dict(laut=-23)), (_r0 + 1.27, "glocke", dict(f=1174.66, laut=-22)), (T["bericht"] + 1.67, "pop", dict(f=390, laut=-18)),
     (T["freunde"] - .02, "luft", dict(d=.8, von=-.1, nach=-.6, f=(260, 1200), tief=.4, laut=-15)), (T["ruhe"] - .02, "luft", dict(d=1.7, von=.3, nach=-.2, f=(150, 640), tief=.9, laut=-13, spitze=.45)),
 ]                                                                 # ab dem Logo bewusst kein Geräusch mehr (Wunsch): nur leise Abendluft und die Stimme
-STIMME = [(T["logo"] + .85, "stimme/ende.wav", dict(laut=0))]                   # einzige gesprochene Zeile: „Dein Assistent! Jetzt im App Store!“ (Stimme „motiviert“)
+STIMME = [(T["logo"] + .85, "stimme/ende.wav", dict(laut=0))]                   # einzige gesprochene Zeile: „Dein Assistent! Jetzt im App Store!“ (Stimme „power“)
 AMB = [(0, dict(wind=.05, voegel=.6)), (1.5, dict(wind=.07, voegel=1.)), (T["entsperren"] + 1, dict(wind=.05, voegel=.45)), (T["abend"], dict(wind=.05, voegel=.4)), (T["abend"] + 1.6, dict(wind=.07, voegel=0, grillen=.5)), (T["bericht"], dict(wind=.05, voegel=0, grillen=.35)), (T["ruhe"] + 1, dict(wind=.08, voegel=0, grillen=.9)), (DAUER, dict(wind=.07, voegel=0, grillen=.8))]

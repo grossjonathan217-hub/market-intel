@@ -2,7 +2,7 @@
   python klang.py <projekt>      -> build/film/ton/{effekte,ambiente,stimme,mischung}.wav (48 kHz, 24 bit) – ohne Musik
 TON = [(zeit, art, {optionen})]   Arten: luft (Bewegung), tick, tipp, pop, senden, klack, hinweis, glocke, schimmer, zaehler, brumm, logo.  Optionen: laut (dB), seite (-1…1)
 AMB = [(zeit, {"wind": 0…1, "voegel": 0…1, "grillen": 0…1})]   Lautstärke-Verlauf der Umgebung
-STIMME = [(zeit, "stimme/zeile.wav", {optionen})]   wahlweise: Sprachaufnahmen aus dem Projekt; zeit = erster Laut. Optionen: laut (dB, 0 = gut verständlich über Umgebung und Musik), tempo"""
+STIMME = [(zeit, "stimme/zeile.wav", {optionen})]   wahlweise: Sprachaufnahmen aus dem Projekt; zeit = erster Laut. Optionen: laut (dB, 0 = gut verständlich über Umgebung und Musik), druck (0 = Gespräch … 1 = Werbung)"""
 import os, sys, math, importlib.util, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, sosfiltfilt, fftconvolve, resample_poly, lfilter
 from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
@@ -99,18 +99,21 @@ def huelle(x, an, ab):
     e = np.sqrt(np.convolve(x ** 2, np.ones(240) / 240, "same") + 1e-12)[::16]; ka, kb = math.exp(-16 / (an * SR / 1000)), math.exp(-16 / (ab * SR / 1000)); y = np.empty_like(e); v = 0.
     for i, z in enumerate(e): v = z + (v - z) * (ka if z > v else kb); y[i] = v
     return np.interp(np.arange(len(x)), np.arange(len(y)) * 16, y)
-def sprecher(x, sr):
-    """Wie im Studio nah am Mikrofon: Trittschall weg, etwas Wärme und Luft, Zischlaute gezähmt, sanft verdichtet, fester Sprechpegel."""
-    x = x.mean(1) if x.ndim > 1 else x; g = math.gcd(sr, SR); x = resample_poly(x, SR // g, sr // g); x = filt(x, "highpass", 72); x = glocke_eq(x, 170, 1.8, .7); x = glocke_eq(x, 420, -1.6, 1.); x = glocke_eq(x, 3400, 1.3, .8); x = glocke_eq(x, 9500, .8, .7, "hoch")
-    h = huelle(x, 5, 60); akt = h > h.max() * .12; x = x / (np.sqrt((x[akt] ** 2).mean()) + 1e-9) * db(-20)
-    s = sosfiltfilt(butter(2, (4800, 11500), "bandpass", fs=SR, output="sos"), x); hs = huelle(s, 1.5, 35); x = x - s * (1 - np.minimum(1, db(-34) / np.maximum(hs, 1e-9)) ** .56)
-    h = 20 * np.log10(huelle(x, 7, 130) + 1e-9); x = x * db(-np.maximum(0, h + 21) * (1 - 1 / 2.2)); h = huelle(x, 5, 60); akt = h > h.max() * .12; x = x / (np.sqrt((x[akt] ** 2).mean()) + 1e-9) * db(-18.5)
-    g = np.minimum(1, db(-2.5) / np.maximum(maximum_filter1d(np.abs(x), 481), 1e-9)); return x * uniform_filter1d(minimum_filter1d(g, 481), 481)      # Spitzen weich abfangen
+def presse(x, schwelle, mal, an, ab): h = 20 * np.log10(huelle(x, an, ab) + 1e-9); return x * db(-np.maximum(0, h - schwelle) * (1 - 1 / mal))
+def pegel(x, ziel): h = huelle(x, 5, 60); akt = h > h.max() * .12; return x / (np.sqrt((x[akt] ** 2).mean()) + 1e-9) * db(ziel)
+def zischen(x, schwelle, kraft): s = sosfiltfilt(butter(2, (4800, 11500), "bandpass", fs=SR, output="sos"), x); hs = huelle(s, 1.5, 35); return x - s * (1 - np.minimum(1, db(schwelle) / np.maximum(hs, 1e-9)) ** kraft)
+def sprecher(x, sr, druck=1.):
+    """Werbesprecher-Klang: Trittschall und Mumpf weg, Brust und Präsenz dazu, Zischlaute gezähmt, zweistufig verdichtet, etwas Sättigung, fester lauter Pegel. druck 0 = sanft wie im Gespräch, 1 = Werbung."""
+    x = x.mean(1) if x.ndim > 1 else x; g = math.gcd(sr, SR); x = resample_poly(x, SR // g, sr // g); x = filt(x, "highpass", 78)
+    for f, a, b, q, art in ((165, 1.8, 1.6, .7, "mitte"), (420, -1.6, -2.8, 1., "mitte"), (2900, 1.3, 3.6, .7, "mitte"), (5200, 0, 1.6, .9, "mitte"), (9500, .8, 2.0, .7, "hoch")): x = glocke_eq(x, f, a + (b - a) * druck, q, art)
+    x = presse(zischen(pegel(x, -20), -34, .56 + .1 * druck), -21, 2.2 - .4 * druck, 7, 140)
+    if druck > 0: x = pegel(x, -20); x = .5 * x + .5 * presse(x, -18, 1 + 2 * druck, 2, 60); x = zischen(pegel(x, -14), -14 - 11 * druck, .7); w = 1 + .6 * druck; x = np.tanh(x * w) / w          # zweite, schnelle Stufe und ein Hauch Röhre: das macht den Druck
+    x = pegel(x, -18.5 + 3.5 * druck); g = np.minimum(1, db(-2) / np.maximum(maximum_filter1d(np.abs(x), 481), 1e-9)); return x * uniform_filter1d(minimum_filter1d(g, 481), 481)      # Spitzen weich abfangen
 def stimme(R):
     """Alle Sprachaufnahmen an ihrem Platz, mit einem Hauch desselben Raums wie die Geräusche."""
     aus = np.zeros((N, 2)); q = np.random.default_rng(4); weg = [(int(d * SR / 1000), g, s) for d, g, s in ((7.3, .055, -.5), (11.9, .045, .6), (17.1, .035, -.7), (24.7, .028, .4), (33.9, .02, -.2))]
     for z, datei, o in RG.STIMME:
-        x, sr = sf.read(os.path.join(P, datei)); y = sprecher(x, sr) * db(o.get("laut", 0)); b = 240; y[:b] *= np.linspace(0, 1, b); y[-b:] *= np.linspace(1, 0, b); h = huelle(y, 3, 40); erst = int(np.flatnonzero(h > h.max() * .05)[0]); i = int(z * SR) - erst; w = y[:, None] * np.array((.7071, .7071)) * 1.0
+        x, sr = sf.read(os.path.join(P, datei)); y = sprecher(x, sr, o.get("druck", 1.)) * db(o.get("laut", 0)); b = 240; y[:b] *= np.linspace(0, 1, b); y[-b:] *= np.linspace(1, 0, b); h = huelle(y, 3, 40); erst = int(np.flatnonzero(h > h.max() * .05)[0]); i = int(z * SR) - erst; w = y[:, None] * np.array((.7071, .7071)) * 1.0
         for v, g, s in [(0, 1., 0)] + weg: k = i + v; a, e = max(0, k), min(N, k + len(y)); aus[a:e] += (w if v == 0 else pan(y, s))[a - k:e - k] * g
     return aus + np.stack([fftconvolve(aus[:, k], R[:, k])[:N] for k in (0, 1)], 1) * .045
 

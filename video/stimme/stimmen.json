@@ -1,5 +1,6 @@
 {
- "motiviert": {"modell": "vox", "vorlage": "mann_referenz", "stil": "begeistert, motiviert, voller Energie, strahlend, wie ein Creator, der sein Lieblingsprodukt empfiehlt", "umfang": [11, 19], "kraft": -5},
+ "power": {"modell": "vox", "vorlage": "mann_referenz", "stil": "neugierig, begeistert, voller Interesse, mitreißend, als würde er einem Freund seine neueste Entdeckung zeigen", "vor": "Ey, das ist so gut, das musst du unbedingt ausprobieren!", "umfang": [16, 24], "ton": [5, 11], "kraft": [-7, -1.5], "gleich": 0.9, "pausen": 0},
+ "motiviert": {"modell": "vox", "vorlage": "mann_referenz", "stil": "begeistert, motiviert, voller Energie, strahlend, wie ein Creator, der sein Lieblingsprodukt empfiehlt", "umfang": [11, 19], "kraft": [-7, -1.5]},
  "mann": {"modell": "higgs", "vorlage": "mann_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."},
  "frau": {"modell": "higgs", "vorlage": "frau_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."},
  "lebhaft": {"modell": "higgs", "vorlage": "final_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."},
