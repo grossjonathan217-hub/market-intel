@@ -12,6 +12,9 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 
 ## Sitzungen
 
+### 22.12.2026 – App-Mails: weniger Spam-verdächtig
+- App-Mails haben jetzt Datum, Absendername YPA, Message-ID und Kennzeichen „automatisch“
+
 ### 22.12.2026 – Passwort-Grenzen wieder wie vorher
 - Anmelden mit Passwort: wieder 5 Versuche, dann 15 Minuten warten (Mail-Codes bleiben gelockert)
 

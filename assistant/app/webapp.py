@@ -4904,11 +4904,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not to or not (snd or root.gmail.configured):
             return False
         from email.message import EmailMessage
-        from email.utils import formataddr, make_msgid
+        from email.utils import formataddr, formatdate, make_msgid
 
         from .agent import _smtp_send
         msg = EmailMessage()
         msg["To"], msg["Subject"] = to, subject
+        msg["Date"] = formatdate(localtime=True)          # fehlendes Datum wirkt auf Spamfilter verdächtig
+        msg["Auto-Submitted"] = "auto-generated"          # ehrlich als automatische Mail kennzeichnen
         msg.set_content(body)
         try:
             if snd:  # eigener Absender (z. B. noreply@… über einen EU-Mail-Dienst)
@@ -4920,7 +4922,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                     await asyncio.to_thread(smtp_send, snd["host"], int(snd["port"]), snd["user"], snd["password"], msg)
                 log.info("App-Mail gesendet über %s an %s: %s", snd["host"], mask_mail(to), re.sub(r"\d{6}", "······", subject)[:60])
                 return True
-            msg["From"] = root.gmail.user
+            msg["From"] = formataddr(("YPA", root.gmail.user))
+            msg["Message-ID"] = make_msgid(domain=root.gmail.user.split("@")[-1])
             await asyncio.to_thread(MAIL_SEND or _smtp_send, root.gmail.user, root.gmail.password, msg)
             log.info("App-Mail gesendet über Gmail an %s: %s", mask_mail(to), re.sub(r"\d{6}", "······", subject)[:60])
             return True
