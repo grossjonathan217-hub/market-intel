@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.36** (`app/web/sw.js`). Tests: 422 grün (`python -m pytest -q`).
+- App-Version: **v2.37** (`app/web/sw.js`). Tests: 422 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.37 Tour und Hilfe-Fragezeichen
+- Neue Konten: Frage nach einer App-Tour (12 Schritte, Weiter oben rechts oder Tippen, Zurück oben links)
+- App-Tour jederzeit unter Profil → Hilfe & Kontakt
+- Verstecktes ? (Variante A) ganz unten auf Heute, Einrichtung, Profil, Admin und in den Fenstern – erklärt den Bereich
 
 ### 22.12.2026 – v2.36 Anmeldung: 4 Fragen, Empfehlung, Kauf am Schluss
 - Nur noch 4 Fragen (Tätigkeit, Wobei helfen, Wunsch-Umfang, Herkunft)

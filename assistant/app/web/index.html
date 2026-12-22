@@ -1552,6 +1552,20 @@ body:has(#view-login.active) header{visibility:hidden}
 #onb .wait{padding:11px 14px;border-radius:16px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);text-align:center;margin-top:4px}
 #onb .plan{background:rgba(255,255,255,.1);border:1.5px solid #9ccfff;border-radius:24px;padding:16px 20px;margin-top:16px;box-shadow:0 0 40px rgba(90,166,255,.35)}
 #onb .plan div{margin:7px 0;font-size:15px}
+.hq{display:flex;justify-content:center;margin:26px 0 10px}.hq.sm{margin:18px 0 6px}
+.qa{width:40px;height:40px;border-radius:50%;border:0;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent));color:#fff;font:700 20px/1 inherit;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.4);cursor:pointer}
+.hq.sm .qa{width:34px;height:34px;font-size:17px}.qa:active{transform:scale(.94)}
+.tut-layer{position:fixed;inset:0;z-index:200}.tut-catch{position:absolute;inset:0}
+.tut-hole{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(5,12,40,.72),0 0 0 3px #9ccfff,0 0 30px rgba(120,180,255,.8);transition:all .3s}
+.tut-layer.nohole .tut-hole{left:50%!important;top:-20px!important;width:0!important;height:0!important;box-shadow:0 0 0 9999px rgba(5,12,40,.72)}
+.tut-bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 14px 10px;color:#fff;z-index:2}
+.tut-bar button{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:22px;font:inherit;font-weight:600;padding:9px 16px;min-height:44px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tut-bar .bk{width:44px;padding:0;font-size:24px}.tut-bar .dots{display:flex;gap:5px}.tut-bar .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.35)}.tut-bar .dots i.on{background:#fff;width:18px;border-radius:4px}
+.tut-card{position:fixed;left:16px;right:16px;background:#fff;color:#0b1f3a;border-radius:20px;padding:16px 18px;box-shadow:0 14px 40px rgba(0,0,0,.35);z-index:2;max-width:520px;margin:0 auto}
+.tut-card b.t{font-size:18px;display:block;margin-bottom:4px}.tut-card p{margin:0;font-size:15px;line-height:1.45;color:#334}.tut-card .hint{margin-top:10px;font-size:12px;color:#889;text-align:center}
+.tut-ask{position:fixed;inset:0;z-index:190;background:rgba(5,12,40,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.tut-ask .in{background:var(--card);border-radius:26px;padding:24px 20px 16px;width:100%;max-width:520px;margin:0 auto;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.tut-ask b{font-size:22px;display:block;margin-top:6px}.tut-ask p.muted{margin:8px 0 18px;font-size:15px}.tut-ask .linkbtn{display:block;margin:10px auto 0;padding:8px 16px;font-size:16px}
 #onb .rec{margin-top:18px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.28);border-radius:22px;padding:18px;box-shadow:0 10px 40px rgba(60,120,255,.35)}
 #onb .rec .hd{display:flex;gap:12px;align-items:center}#onb .rec .ic{font-size:34px}#onb .rec b.n{font-size:22px}
 #onb .rec ul{margin:12px 0 0;padding-left:20px;font-size:15px;line-height:1.5}#onb .rec li b{font-weight:600}
@@ -2218,6 +2232,117 @@ function openWant(){
   const f = {familie: window.familySheet, premium: window.premiumSheet, pro: window.proSheet}[w]; if (f) f();
 }
 
+/* ===== Hilfe: Tour beim ersten Start + verstecktes „?“ ganz unten auf jeder Seite und in jedem Fenster ===== */
+const HELP = {
+  today: ["Heute", "Dein Tag auf einer Seite: oben Gruß und Wetter, darunter „Auf einen Blick“ mit Terminen, To-dos und mehr. Tippe auf einen Balken, um ihn zu öffnen. Mit „Anpassen“ legst du fest, was oben steht."],
+  admin: ["Admin", "Oben deine Übersicht und „Braucht dich“ – nur was du erledigen musst. Darunter alle Bereiche des Admin-Zugangs, jeder öffnet ein eigenes Fenster. Oben schaltest du zwischen „Mein Tag“ und „Admin“ um."],
+  setup: ["Einrichtung", "Hier verbindest du YPA mit deinem Leben. „Als Nächstes“ zeigt die wichtigsten Schritte. Darunter öffnet jede Zeile ein Fenster mit Anleitungen – Schritt für Schritt."],
+  more: ["Profil", "Dein Konto, dein Tarif und alle Einstellungen. „Dein Assistent“, „Hilfe & Kontakt“ und „Über YPA“ öffnen jeweils ein Fenster. Oben kannst du suchen."],
+};
+const HELP_W = {
+  "Verbindungen": "Wohnort, Kalender, E-Mails und Stundenplan verbinden. Grün = läuft, grau = noch aus. Tippe auf eine Zeile – du bekommst eine Anleitung.",
+  "iPhone & Kurzbefehle": "Mit iPhone-Kurzbefehlen stellt YPA deinen Wecker, achtet auf Bildschirmzeit und schaltet „Nicht stören“. Einmal einrichten, dann läuft es von selbst.",
+  "Premium": "Alles, was Premium dir zusätzlich bietet: dein eigener Assistent, Morgenbrief, YPA meldet sich von selbst und mehr. Tippe auf eine Zeile zum Einstellen.",
+  "Pro & Premium": "Was Pro und Premium dir zusätzlich bieten. Freigeschaltetes kannst du hier einstellen, der Rest zeigt dir, was dazukommt.",
+  "Apple Home & Wünsche": "Steuere Licht und Geräte über Apple Home. Fehlt dir eine Verknüpfung, kannst du sie dir hier wünschen.",
+  "Dein Assistent": "Wie YPA aussieht und spricht, was er alles kann und wann er sich von selbst meldet.",
+  "Hilfe & Kontakt": "Schreib direkt dem Entwickler, lies Antworten nach oder prüfe, ob alles läuft.",
+  "Über YPA & Rechtliches": "Die Geschichte hinter YPA, Unterstützer, Datenschutz, Impressum, AGB und Kündigen.",
+  "Über dich": "Was YPA über dich wissen soll – Wohnorte, Schule, Hobbys. Je mehr hier steht, desto besser passen die Antworten.",
+  "Wetter": "Das Wetter für deinen Wohnort – heute und die nächsten Tage.",
+  "A nach B": "Bus und Bahn von hier nach dort. Gib ein Ziel ein, YPA sucht die beste Verbindung.",
+  "Abfahrten": "Die nächsten Abfahrten an deiner Haltestelle – live.",
+  "Schulweg": "YPA beobachtet deinen Schulweg und meldet sich, wenn ein Bus oder eine Bahn ausfällt oder sich verspätet.",
+  "Licht": "Schalte deine Szenen per Tipp. Neue Szenen richtest du unter Einrichtung → Apple Home ein.",
+  "Lernen": "Lernpläne, Karteikarten und Abfragen. Sag YPA im Chat einfach „Frag mich Vokabeln ab“.",
+  "Finanzen": "Konten, Abos und Sparziele im Blick. YPA erinnert dich an Kündigungsfristen.",
+  "Erinnerungen": "Alle Erinnerungen auf einen Blick. Neue legst du am schnellsten im Chat an: „Erinnere mich morgen um 7 an Sport“.",
+  "Mitschrift": "Nimm Unterricht oder Besprechungen auf – YPA schreibt mit und fasst zusammen.",
+  "Was dein Assistent kann": "Alle Funktionen von YPA auf einen Blick – mit Beispielen, was du sagen kannst.",
+  "Persönlich & Darstellung": "Hell/Dunkel, Farben, Sterne und Glas – so sieht deine App aus.",
+  "Nicht stören": "Wann YPA still sein soll, z. B. in der Schule oder beim Schlafen.",
+  "Teilen & Personen": "Teile Listen mit anderen und sieh, wer mitmacht.",
+  "Tarife vergleichen": "Was Kostenlos, Pro und Premium in deinem Modul können – Zeile für Zeile.",
+  "Konto": "Name, E-Mail, Passwort, Profilbild und Zahlungsmittel.",
+  "Datenschutz": "Wo deine Daten liegen, welche Geräte angemeldet sind und wie du alles löschen kannst.",
+  "App-Design anpassen": "Wähle die Farbe für Knöpfe, Links und deine Chat-Blasen.",
+  "Updates": "Neue Versionen der App. Tippe auf „Update“, um sie einzuspielen – oder lass sie automatisch installieren.",
+  "Nutzer": "Neue Anmeldungen freischalten und aktive Nutzer mit Verbrauch und Abo sehen.",
+  "Posteingang": "Nachrichten von Nutzern, Wünsche nach Verknüpfungen und Unterstützung.",
+  "Bezahlung & KI": "PayPal, Anbieter-Angaben und welcher KI-Anbieter antwortet.",
+  "Fehler & Limits": "Fehler der letzten Tage, Tageslimits und welche Werkzeuge die KI nutzen darf.",
+  "App-Mails": "Von welcher Adresse die App E-Mails schickt, z. B. Anmelde-Codes.",
+  "Einladen & Links": "Leute einladen und den App-Link teilen.",
+  "Mitteilung an alle": "Eine Nachricht an alle Nutzer schicken.",
+  "Als Nutzer ansehen": "Die App so testen, wie ein Nutzer sie sieht – Kostenlos, Pro oder Premium.",
+};
+const hqBtn = (key, small) => `<div class="hq${small ? " sm" : ""}"><button type="button" class="qa" aria-label="Hilfe zu diesem Bereich" onclick="helpOpen('${esc(key).replace(/'/g, "&#39;")}', this)">?</button></div>`;
+// Hauptseiten: „?“ immer ganz unten (auch nach jedem Neuaufbau)
+const hqObs = new MutationObserver((ms) => ms.forEach(m => { const el = m.target;
+  if (el.lastElementChild && el.lastElementChild.classList.contains("hq")) return;
+  const k = el.id === "today" && !isGuest && admTab() === "adm" ? "admin" : el.id;
+  if (!el.children.length || !HELP[k]) return;
+  const old = el.querySelector(":scope > .hq"); if (old) old.remove();
+  el.insertAdjacentHTML("beforeend", hqBtn(k)); }));
+["today", "setup", "more"].forEach(id => { const el = document.getElementById(id); if (el) hqObs.observe(el, {childList: true}); });
+window.helpOpen = (key, btn) => {
+  let t, x, el = null;
+  if (key.startsWith("w:")){ t = key.slice(2); x = HELP_W[t]; const pg = btn.closest(".sheet-bg"); el = pg && pg.querySelector("[data-body]"); if (el && el.getBoundingClientRect().height > innerHeight * .55) el = el.querySelector(".group") || el; }
+  else { [t, x] = HELP[key] || ["Hilfe", ""]; }
+  tourRun([{el: () => el, t, x}], {done: "Fertig"});
+};
+// Tour-Motor: Abdunkeln, Bereich hervorheben, Karte; Weiter = oben rechts oder irgendwo tippen, Zurück = oben links
+function tourRun(steps, opt = {}){
+  document.querySelectorAll(".tut-layer").forEach(x => x.remove());
+  const L = document.createElement("div"); L.className = "tut-layer";
+  L.innerHTML = `<div class="tut-catch"></div><div class="tut-hole"></div><div class="tut-bar"><button type="button" class="bk" aria-label="Zurück">‹</button><div class="dots"></div><button type="button" class="nx"></button></div><div class="tut-card"></div>`;
+  document.body.appendChild(L);
+  const hole = L.querySelector(".tut-hole"), card = L.querySelector(".tut-card"); let i = 0;
+  const end = () => { L.remove(); if (opt.onEnd) opt.onEnd(); };
+  const go = async (k) => { if (k < 0) return; if (k >= steps.length) return end(); i = k; const S = steps[i];
+    if (S.before) { await S.before(); await new Promise(r => setTimeout(r, 450)); }
+    let e = null; try { e = typeof S.el === "function" ? S.el() : S.el ? document.querySelector(S.el) : null; } catch(_){}
+    const vis = (x) => { if (!x) return false; const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(x).visibility !== "hidden"; };
+    if (vis(e)){ e.scrollIntoView({block: "center"}); await new Promise(r => setTimeout(r, 250)); } else e = null;
+    L.querySelector(".dots").innerHTML = steps.length > 1 ? steps.map((_, j) => `<i class="${j === i ? "on" : ""}"></i>`).join("") : "";
+    L.querySelector(".nx").textContent = i === steps.length - 1 ? (opt.done || "Fertig") : "Weiter ›";
+    L.querySelector(".bk").style.visibility = i > 0 || steps.length === 1 ? "visible" : "hidden";
+    card.innerHTML = `<b class="t">${esc(S.t)}</b><p>${esc(S.x)}</p><div class="hint">${steps.length > 1 ? `Tippe irgendwo, um weiterzugehen · ${i + 1} von ${steps.length}` : "Tippe irgendwo, um zu schließen"}</div>`;
+    if (e){ const r = e.getBoundingClientRect(), vh = innerHeight; L.classList.remove("nohole");
+      Object.assign(hole.style, {left: Math.max(4, r.left - 6) + "px", top: Math.max(4, r.top - 6) + "px", width: Math.min(innerWidth - 8, r.width + 12) + "px", height: Math.min(vh - 120, r.height + 12) + "px"});
+      const below = r.top + r.height / 2 < vh / 2; card.style.top = ""; card.style.bottom = "";
+      if (below) card.style.top = Math.min(vh - card.offsetHeight - 16, r.bottom + 20) + "px"; else card.style.bottom = Math.min(vh - 100 - card.offsetHeight, vh - r.top + 20) + "px";
+    } else { L.classList.add("nohole"); card.style.bottom = ""; card.style.top = Math.max(90, (innerHeight - card.offsetHeight) / 2) + "px"; } };
+  L.querySelector(".nx").onclick = (ev) => { ev.stopPropagation(); go(i + 1); };
+  L.querySelector(".bk").onclick = (ev) => { ev.stopPropagation(); if (steps.length === 1) end(); else go(i - 1); };
+  L.querySelector(".tut-catch").onclick = () => go(i + 1); card.onclick = () => go(i + 1); hole.onclick = () => go(i + 1);
+  go(0);
+}
+const TOUR = () => [
+  {before: () => show("today"), el: "#today .hero2", t: "Willkommen auf „Heute“", x: "Das ist deine Startseite: Gruß, Datum und Wetter. Tippe aufs Wetter für die nächsten Tage."},
+  {el: () => [...document.querySelectorAll("#tb-grp, #today .v4next")].find(x => x.getBoundingClientRect().height > 0), t: "Dein Tag auf einen Blick", x: "Termine, To-dos, Stundenplan und mehr. Tippe auf einen Balken – er öffnet sich als eigenes Fenster."},
+  {el: "#today .v4q", t: "Schnell etwas eintragen", x: "Mit diesen Knöpfen legst du sofort ein To-do oder einen Termin an, nimmst etwas auf oder suchst eine Verbindung."},
+  {el: "#today .tb-foot", t: "Anpassen", x: "Lege selbst fest, was auf Heute oben steht und was ausgeblendet wird."},
+  {el: '#tabs [data-v="chat"]', t: "Dein Assistent", x: "Hier schreibst oder sprichst du mit YPA. Sag einfach: „Erinnere mich morgen um 7 an Sport“ – er erledigt den Rest."},
+  {before: () => show("chat"), el: "#composer", t: "Schreiben oder sprechen", x: "Tippe deine Frage oder halte das Mikrofon. Du kannst auch Fotos und PDFs schicken – YPA liest und erklärt sie."},
+  {el: '#tabs [data-v="setup"]', t: "Einrichtung", x: "Hier verbindest du YPA mit Wohnort, Kalender, E-Mails und deinem iPhone."},
+  {before: () => show("setup"), el: () => document.querySelector("#setup > .group"), t: "Als Nächstes", x: "Die wichtigsten Schritte zuerst. Jede Zeile führt dich mit einer kurzen Anleitung ans Ziel."},
+  {el: () => document.querySelector("#setup .pyr-row"), t: "Alles einrichten", x: "Jede Zeile öffnet ein Fenster mit allem, was dazugehört – nichts klappt auf, nichts wird unübersichtlich."},
+  {before: () => show("more"), el: () => document.querySelector("#more .p2-me") || document.querySelector("#more > *"), t: "Dein Profil", x: "Konto, Tarif und alle Einstellungen. Hier kannst du upgraden und Tarife vergleichen."},
+  {el: () => document.querySelector("#more .pyr-row"), t: "Assistent, Hilfe & mehr", x: "Wie YPA spricht, was er kann, Kontakt zum Entwickler und Rechtliches – jeweils in einem eigenen Fenster."},
+  {before: () => { show("today"); setTimeout(() => scrollTo(0, document.body.scrollHeight), 300); }, el: () => document.querySelector("#today > .hq .qa"), t: "Hilfe ist immer da", x: "Ganz unten auf jeder Seite und in jedem Fenster findest du dieses Fragezeichen. Ein Tipp – und der Bereich wird erklärt."},
+];
+window.tourStart = () => { [...document.querySelectorAll(".sheet-bg")].reverse().forEach(x => { const b = x.querySelector("[data-x]"); if (b) b.click(); else x.remove(); }); tourRun(TOUR(), {done: "Los geht's", onEnd: () => { show("today"); scrollTo(0, 0); }}); };
+function tourAsk(){
+  try { if (!localStorage.getItem("ypa-tour-new") || localStorage.getItem("ypa-pick")) return; localStorage.removeItem("ypa-tour-new"); } catch(_){ return; }
+  const d = document.createElement("div"); d.className = "tut-ask";
+  d.innerHTML = `<div class="in"><div style="font-size:48px">👋</div><b>Willkommen bei YPA!</b><p class="muted">Möchtest du eine kurze Tour durch die App? Dauert etwa 2 Minuten – du kannst jederzeit abbrechen.</p>
+    <button type="button" class="btn full" data-go>Tour starten</button><button type="button" class="linkbtn" data-no>Nein, danke</button><p class="small muted" style="margin:6px 0 0">Später jederzeit: Profil → Hilfe & Kontakt → App-Tour</p></div>`;
+  document.body.appendChild(d);
+  d.querySelector("[data-go]").onclick = () => { d.remove(); tourStart(); };
+  d.querySelector("[data-no]").onclick = () => d.remove();
+}
+
 /* Nach der Anmeldung: gewähltes Modul setzen, „Bei dir oben“ ordnen, dann nur noch kaufen (Zurück → anderes Modul) */
 const onbGet = () => { try { return JSON.parse(localStorage.getItem("ypa-pick") || "null"); } catch(_){ return null; } };
 const onbSet = (o) => { try { o ? localStorage.setItem("ypa-pick", JSON.stringify(o)) : localStorage.removeItem("ypa-pick"); } catch(_){} };
@@ -2234,7 +2359,7 @@ function onbTop(o){ if (!o || o.topDone || !(o.hilfe || []).length) return;
   o.topDone = true; onbSet(o); if (current === "today") loadToday(); }
 window.onbBuy = () => {
   const o = onbGet(); if (!o) return; onbTop(o);
-  if (!/:pro|premium|familie/.test(o.pick)){ onbSet(null); return; }   // kostenlos: fertig
+  if (!/:pro|premium|familie/.test(o.pick)){ onbSet(null); setTimeout(tourAsk, 800); return; }   // kostenlos: fertig
   document.querySelectorAll(".sheet-bg[data-onb]").forEach(x => x.remove());
   const I = onbInfo(o.pick), plan = o.pick === "premium" ? "premium" : o.pick === "familie" ? "familie" : "pro";
   const pg = listPage(`${I.n} kaufen`); pg.dataset.onb = "1";
@@ -2401,6 +2526,7 @@ async function codeResume(){
 async function afterAuth(kind, r){
   if (kind === "register"){ const qa = quizAnswers() || {}, qp = qz && qz.pick;
     if (qp){ try { localStorage.setItem("ypa-pick", JSON.stringify({pick: qp, base: onbBaseOf(qa), hilfe: qa.hilfe || []})); } catch(_){} }
+    try { localStorage.setItem("ypa-tour-new", "1"); } catch(_){}
     quizDone(); if (r && r.pending){ showPending(); if (!qp) showRec(r.rec, true); return; } await freshLogin(); start(); if (!qp) showRec(r && r.rec, false); return; }
   if (r && r.pending){ showPending(); return; } await freshLogin(); start();
 }
@@ -4785,7 +4911,7 @@ async function remPage(){
 
 function listPage(title){
   const bg = document.createElement("div"); bg.className = "sheet-bg";
-  bg.innerHTML = `<div class="sheet">${pageBar(esc(title))}<div data-body></div><p class="foot" data-msg></p></div>`;
+  bg.innerHTML = `<div class="sheet">${pageBar(esc(title))}<div data-body></div><p class="foot" data-msg></p>${HELP_W[title] ? hqBtn("w:" + title, true) : ""}</div>`;
   document.body.appendChild(bg);
   bg.querySelector("[data-x]").onclick = () => bg.remove();  // Standard: Zurück schließt die Seite
   return bg;
@@ -7295,6 +7421,7 @@ async function renderMoreInner(){
   h += `<div class="sec">Hilfe</div><div class="group">${isGuest ? `
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">${isPrem()?"Direkt zum Entwickler":"Nachricht ans Entwickler-Team"}<div class="small muted">${isPrem()?"Wünsche & individuelle Einrichtung · Antwort meist in 30 Min.":"Ideen, Fehler oder Fragen – mit Screenshot"}</div></div>${isPrem()?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#2f8bff);color:#fff;font-size:11px">Vorrang</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button>` : ""}
+    ${isGuest ? `<button class="cell ic" data-sb="Tour Tutorial Hilfe Anleitung Erklärung" onclick="tourStart()"><span class="badge b-indigo">🧭</span><div class="grow">App-Tour<div class="small muted">Die App in 2 Minuten erklärt</div></div><span class="chev">›</span></button>` : ""}
     <button class="cell ic" data-sb="Status Läuft alles Verbindungen prüfen" onclick="statusPage()"><span class="badge b-green">✓</span><div class="grow">Läuft alles?<div class="small muted">Verbindungen prüfen</div></div><span class="chev">›</span></button></div>`;
   if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
     h += `<div class="sec">Über YPA</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
@@ -7641,6 +7768,7 @@ async function start(){
     if (me.paused){ showPaused(); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     if (isGuest && onbGet()) setTimeout(() => onbBuy(), 700);
+    else if (isGuest) setTimeout(() => tourAsk(), 1500);
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread(); loadPremF();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));
