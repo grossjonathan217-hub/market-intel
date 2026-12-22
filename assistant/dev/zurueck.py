@@ -52,7 +52,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
   const res = [];
   const TAB = names[0] && names[0].startsWith('@@') ? names[0].slice(2) : '';
   if (TAB){   // alle Antipp-Flächen eines Tabs (und was sie öffnen)
-    await p.evaluate((t) => show(t), TAB); await p.waitForTimeout(2500);
+    await p.evaluate((t) => show(t), TAB); await p.waitForTimeout(4000);
     await p.evaluate(() => document.querySelectorAll('details').forEach(d => d.open = true)); await p.waitForTimeout(800);
     const L = await p.evaluate((t) => [...new Set([...document.querySelectorAll('#' + t + ' [onclick]')].map(e => e.getAttribute('onclick')))].filter(x => !/^(show\(|toggle|seenNew\('[a-z]+'\)$|localStorage|this\.|event)/.test(x) && !/(logout|delete|Delete|del[A-Z]|remove|leave|switchUsage|cancel|kuendig)/i.test(x)), TAB);
     names.splice(0, 1, ...L.map(x => '@' + x));

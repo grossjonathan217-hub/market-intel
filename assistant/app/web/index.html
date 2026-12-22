@@ -214,7 +214,8 @@ input.code{font-size:30px;letter-spacing:10px;text-align:center;width:100%;paddi
 .pyr[open]>summary{margin-bottom:6px}
 .pyr2>summary{padding:9px 14px;font-size:15px}.pyr2>summary .grow{color:var(--muted);text-transform:uppercase;font-size:12.5px;letter-spacing:.04em;font-weight:600}
 .pyr2[open]>.group{margin-top:2px}
-.pyr #mylinks>.sec:first-child{display:none}
+[data-pyr] [data-body]>.body{padding:14px 2px 0;border-top:0}[data-pyr] [data-body]>.sec.w-same{display:none}
+.pyr-hold #mylinks>.sec:first-child,[data-pyr] #mylinks>.sec:first-child{display:none}
 .seg{display:flex;background:var(--card2);border-radius:9px;padding:2px;margin:4px 0}
 .seg button{flex:1;padding:7px 4px;border-radius:7px;font-size:14px;font-weight:500}
 .seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15);font-weight:600}
@@ -1990,7 +1991,7 @@ window.goSetup = (key) => {
   let n = 0;
   const t = setInterval(() => {
     const d = document.getElementById("feat-" + key);
-    if (d){ clearInterval(t); d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    if (d){ clearInterval(t); openFeat(key); return; }
     if (setupCache && !setupCache.guest){ clearInterval(t); if (window._adminSvc && ADMIN_OF[key]) adminSvc(ADMIN_OF[key]); return; }
     if (++n > 30) clearInterval(t);
   }, 100);
@@ -5064,8 +5065,7 @@ function renderGuestSetup(s){
 }
 // ---- Licht für Nutzerkonten: Apple-Home-Szenen per Tipp (Kurzbefehle), Einrichtung unter Einrichtung › Apple Home ----
 window.homeSetup = () => { document.querySelectorAll(".sheet-bg").forEach(b => b.remove()); show("setup");
-  setTimeout(() => { const g = document.querySelector('details.pyr[data-k="h"]'); if (g && !g.open){ g.open = true; pyrToggle(g); }
-    setTimeout(() => openFeat("home"), 500); }, 700); };
+  setTimeout(() => openFeat("home"), 900); };
 window.homeRm = async (i) => { const a = (window._homeA || [])[i]; if (!a || !confirm(`„${a.name}“ entfernen?`)) return;
   try { await post("/app/api/links/home", {name: a.name, remove: true}); toast("Entfernt ✓"); document.querySelectorAll(".sheet-bg").forEach(x => x.remove()); homePage(); } catch(e){ toast(e.message); } };
 window.homePage = async () => {
@@ -5083,15 +5083,34 @@ window.homePage = async () => {
 const PYR_OPEN_KEY = "ypa-setup-open";
 const pyrOpen = () => { try { return JSON.parse(sessionStorage.getItem(PYR_OPEN_KEY) || "[]"); } catch(_){ return []; } };
 window.pyrToggle = (d) => { const o = new Set(pyrOpen()); d.open ? o.add(d.dataset.k) : o.delete(d.dataset.k); sessionStorage.setItem(PYR_OPEN_KEY, JSON.stringify([...o])); };
-function pyrGroup(k, c, e, t, sub, pill, inner, sub2){
-  const open = pyrOpen().includes(k) ? " open" : "";
-  return `<details class="done-grp pyr${sub2 ? "2" : ""}" data-k="${k}"${open} ontoggle="pyrToggle(this)"><summary>${sub2 ? "" : `<span class="badge b-${c}">${e}</span>`}<span class="grow">${t}${sub ? `<div class="small muted">${sub}</div>` : ""}</span>${pill}<span class="chev">›</span></summary>${inner}</details>`;
+function pyrGroup(k, c, e, t, sub, pill, inner, sub2){   // Pyramide: Zeile öffnet ein Fenster (nichts klappt auf)
+  if (sub2) return `<div class="sec">${t}</div>${inner}`;
+  return `<div class="group pyr-row"><button class="cell ic" data-k="${k}" onclick="pyrWin('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${sub ? `<div class="small muted">${sub}</div>` : ""}</div>${pill}<span class="chev">›</span></button></div><div class="pyr-hold" data-hold="${k}" data-title="${esc(String(t).replace(/<[^>]+>/g, ""))}" hidden>${inner}</div>`;
 }
+/* Fenster aus vorhandenen Bausteinen: Inhalt wird hineingeschoben und beim Zurück wieder zurückgelegt (Knöpfe behalten ihre Funktion) */
+function winMove(title, nodes, back){
+  const pg = listPage(title), b = pg.querySelector("[data-body]"); pg.dataset.pyr = "1";
+  const marks = nodes.map(n => { const m = document.createComment("w"); n.parentNode.insertBefore(m, n); return m; });
+  nodes.forEach(n => { if (n.hidden !== undefined && n.classList.contains("body")) n.hidden = false; b.appendChild(n); });
+  pg.querySelector("[data-x]").onclick = () => { nodes.forEach((n, i) => { if (marks[i].parentNode) marks[i].parentNode.insertBefore(n, marks[i]); marks[i].remove(); }); pg.remove(); if (back) back(); };
+  return pg;
+}
+window.pyrWin = (k) => { const h = document.querySelector(`.pyr-hold[data-hold="${k}"]`); if (!h) return null;
+  return winMove(h.dataset.title, [...h.childNodes], () => { if (current === "setup" && typeof loadSetup === "function") {} }); };
+// Anleitungs-Balken (details.guide) öffnen sich als Fenster statt nach unten
+document.addEventListener("click", (e) => {
+  const sm = e.target.closest("details.guide > summary"); if (!sm) return;
+  const d = sm.parentNode; if (!d.closest("#setup, .sheet-bg[data-pyr], #more")) return;
+  e.preventDefault(); guideWin(d);
+}, true);
+function guideWin(d){ const body = d.querySelector(":scope > .body"); if (!body) return;
+  const t = (d.querySelector(":scope > summary > span") || {}).textContent || "";
+  return winMove(t.trim(), [body]); }
 window.openFeat = (key) => {  // „Als Nächstes“ → passenden Balken und Block aufklappen
   if (key === "push") return appGuide();
   const d = document.getElementById("feat-" + key); if (!d) return;
-  const g = d.closest("details.pyr"); if (g && !g.open){ g.open = true; pyrToggle(g); }
-  d.open = true; setTimeout(() => { d.scrollIntoView({block: "start"}); scrollBy(0, -90); }, 60);
+  const h = d.closest(".pyr-hold"); if (h) pyrWin(h.dataset.hold);
+  guideWin(d);
 };
 function setupPyramid(s, F){
   const X = window._setupX || {}, P = !!(premF && premF.has);
@@ -7204,7 +7223,28 @@ async function renderMoreInner(){
   if (acc) h += `<button class="cell ic" data-sb="Rechtliches Impressum AGB Widerruf Widerrufsbelehrung Kündigen Verträge" onclick="legalPage()"><span class="badge b-gray">⚖️</span><div class="grow"><b>Rechtliches</b><div class="small muted">Impressum, AGB, Widerruf und Kündigen</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
-  el.innerHTML = h;
+  el.innerHTML = h; secWins(el, PROF_WINS);
+}
+/* Pyramide im Profil: mehrere Abschnitte → eine Zeile, die ein Fenster öffnet */
+const PROF_WINS = [["pa", "🤖", "indigo", "Dein Assistent", ["Dein Assistent"]], ["ph", "💬", "green", "Hilfe & Kontakt", ["Hilfe"]],
+  ["pr", "📖", "orange", "Über YPA & Rechtliches", ["Über YPA", "Datenschutz & Rechtliches"]]];
+function secWins(el, spec){
+  const secs = [...el.querySelectorAll(":scope > .sec")];
+  let first = null; const rows = [];
+  spec.forEach(([k, e, c, title, names]) => {
+    const nodes = [];
+    secs.filter(x => names.includes(x.textContent.trim())).forEach(sc => { nodes.push(sc); let n = sc.nextElementSibling; while (n && !n.classList.contains("sec") && !(n.classList.contains("group") && n.querySelector('[onclick="logout()"]'))){ nodes.push(n); n = n.nextElementSibling; } });
+    if (!nodes.length) return;
+    const titles = nodes.flatMap(n => [...n.querySelectorAll(".cell .grow")].map(g => ((g.firstChild && g.firstChild.textContent) || "").trim())).filter(Boolean);
+    const hold = document.createElement("div"); hold.className = "pyr-hold"; hold.hidden = true; hold.dataset.hold = k; hold.dataset.title = title;
+    if (!first) first = nodes[0];
+    if (names.length === 1 && nodes[0].classList.contains("sec")) nodes[0].classList.add("w-same");
+    rows.push([`<button class="cell ic" onclick="pyrWin('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${title}<div class="small muted">${esc(titles.slice(0, 3).join(", "))}</div></div><span class="chev">›</span></button>`, hold, nodes]);
+  });
+  if (!first) return;
+  const g = document.createElement("div"); g.className = "group pyr-row"; g.style.marginTop = "22px"; g.innerHTML = rows.map(r => r[0]).join("");
+  first.parentNode.insertBefore(g, first);
+  rows.forEach(([, hold, nodes]) => { g.after(hold); nodes.forEach(n => hold.appendChild(n)); });
 }
 /* --- Premium-Funktionen: eigener Assistent, YPA meldet sich, Dokumente, Lernfortschritt --- */
 async function loadPremF(){ try { premF = await api("/app/api/premium/features"); } catch(_){ premF = null; }
