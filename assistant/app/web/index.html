@@ -2572,7 +2572,7 @@ function admSections(){   // Bereiche aus der Admin-Seite (#admin): Überschrift
 const admNice = (n) => { const k = Object.keys(ADM_SEC).find(x => x.toLowerCase() === n.toLowerCase()); if (k) return k;
   const m = n.match(/einladungscode\s*\((\d+)\)/i); return m ? `Alle Konten (${m[1]})` : n.charAt(0) + n.slice(1).toLowerCase(); };
 const admIcon = (n) => ADM_SEC[admNice(n)] || (/einladung/i.test(n) ? ["👤", "blue"] : /premium|anfrage/i.test(n) ? ["💎", "indigo"] : ["•", "gray"]);
-const ADM_ORDER = ["Nutzer", "Posteingang", "Updates", "Bezahlung & KI", "Fehler & Limits", "App-Mails", "Einladen & Links", "Mitteilung an alle", "Als Nutzer ansehen", "Woher kommen die Leute?"];
+const ADM_ORDER = ["Updates", "Nutzer", "Posteingang", "Bezahlung & KI", "Fehler & Limits", "App-Mails", "Einladen & Links", "Mitteilung an alle", "Als Nutzer ansehen", "Woher kommen die Leute?"];
 const ADM_SUBTXT = {"Als Nutzer ansehen": "Die App wie ein Nutzer testen – Kostenlos, Pro, Premium"};
 function admSub(sec){ if (ADM_SUBTXT[admNice(sec.name)]) return ADM_SUBTXT[admNice(sec.name)]; const t = sec.nodes.map(e => [...e.querySelectorAll(".cell .grow")].map(g => (g.firstChild && g.firstChild.textContent || "").trim()).filter(Boolean)).flat();
   return t.length ? t.slice(0, 3).join(", ") + (t.length > 3 ? " …" : "") : (sec.nodes[0].textContent || "").trim().slice(0, 60); }

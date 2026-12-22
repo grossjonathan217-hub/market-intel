@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.33** (`app/web/sw.js`). Tests: 420 grün (`python -m pytest -q`).
+- App-Version: **v2.34** (`app/web/sw.js`). Tests: 420 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.34 Admin-Heute: Umschalter Mein Tag | Admin
+- Heute im Admin-Konto: Umschalter Mein Tag / Admin (merkt sich die Wahl)
+- Admin: Übersicht, Braucht dich (nur was zu tun ist), alle Bereiche als Fenster – Updates ganz oben
+- Profil → Administrator führt zur Admin-Seite auf Heute
 
 ### 21.12.2026 – v2.33 Listen löschen per Wischen + Werkzeug für Zurück-Pfeile
 - Listen-Übersicht: nach links wischen → Löschen (Ersteller) bzw. Verlassen (Mitglied)
