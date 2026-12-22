@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.35** (`app/web/sw.js`). Tests: 420 grün (`python -m pytest -q`).
+- App-Version: **v2.36** (`app/web/sw.js`). Tests: 422 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.36 Anmeldung: 4 Fragen, Empfehlung, Kauf am Schluss
+- Nur noch 4 Fragen (Tätigkeit, Wobei helfen, Wunsch-Umfang, Herkunft)
+- Vor der Anmeldung: Unsere Empfehlung + Anderes Modul wählen
+- Nach der Anmeldung: Modul gesetzt, Gewähltes oben auf Heute, letzter Schritt nur Kaufen (unter 18: Link an Eltern)
+- Zurück überall; Modul in den ersten 24 h vor dem Kauf noch änderbar
 
 ### 22.12.2026 – v2.35 Einrichtung und Profil als Pyramide mit Fenstern
 - Einrichtung: 4 Zeilen öffnen Fenster, Anleitungen öffnen eigene Fenster (nichts klappt mehr auf)

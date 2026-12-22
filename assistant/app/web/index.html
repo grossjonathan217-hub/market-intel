@@ -1552,6 +1552,15 @@ body:has(#view-login.active) header{visibility:hidden}
 #onb .wait{padding:11px 14px;border-radius:16px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);text-align:center;margin-top:4px}
 #onb .plan{background:rgba(255,255,255,.1);border:1.5px solid #9ccfff;border-radius:24px;padding:16px 20px;margin-top:16px;box-shadow:0 0 40px rgba(90,166,255,.35)}
 #onb .plan div{margin:7px 0;font-size:15px}
+#onb .rec{margin-top:18px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.28);border-radius:22px;padding:18px;box-shadow:0 10px 40px rgba(60,120,255,.35)}
+#onb .rec .hd{display:flex;gap:12px;align-items:center}#onb .rec .ic{font-size:34px}#onb .rec b.n{font-size:22px}
+#onb .rec ul{margin:12px 0 0;padding-left:20px;font-size:15px;line-height:1.5}#onb .rec li b{font-weight:600}
+#onb .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#fff;color:#0b1f63;border-radius:20px;padding:4px 10px}
+#onb .lk{background:none;border:0;color:rgba(255,255,255,.75);font:inherit;font-size:14px;text-decoration:underline;margin:12px auto 0;display:block;padding:8px}
+#onb .ml{margin-top:16px;display:flex;flex-direction:column;gap:8px}#onb .ml button{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font:inherit;min-height:44px}
+#onb .ml button.on{background:#fff;color:#0b1f63}#onb .ml .e{font-size:24px}#onb .ml small{display:block;opacity:.75;font-size:13px}
+#onb .chip{display:flex;gap:10px;align-items:center;margin:16px auto 0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:30px;padding:6px 14px;font-size:14px;width:fit-content;color:#fff}
+#onb .chip b{color:#fff}#onb .chip button{background:none;border:0;color:#9ccfff;font:inherit;text-decoration:underline;padding:8px 2px}
 #onb .alt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:10px;padding:12px 16px;border-radius:18px;color:#fff;font:inherit;
   background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}#onb .alt .g{flex:1}#onb .alt b{display:block;font-size:16px}#onb .alt small{opacity:.7;font-size:13px}
 #onb .alt .p{font-weight:700;font-size:16px;white-space:nowrap}#onb .alt .p small{font-weight:400;font-size:12px}
@@ -2108,17 +2117,23 @@ $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"")
 
 
 /* --- Kennenlern-Umfrage vor der Registrierung (Antworten bleiben auf dem Gerät, bis das Konto erstellt ist) --- */
-const QZ = [
-  {k:"anrede", e:"👋", t:"Wie dürfen wir dich ansprechen?", s:"Damit YPA richtig mit dir redet.", o:[["w","Weiblich"],["m","Männlich"],["d","Divers"],["x","Keine Angabe"]]},
-  {k:"taetig", e:"🎒", t:"Was machst du gerade?", s:"", o:[["schule","🏫 Schule"],["ausbildung","🎓 Ausbildung / Studium"],["beruf","💼 Beruf"],["anderes","✨ Anderes"]]},
-  {k:"vergessen", e:"🧠", t:"Wie oft vergisst du Sachen?", s:"Sei ehrlich – niemand sieht's 😄", o:[["staendig","🙈 Ständig"],["manchmal","🤷 Manchmal"],["selten","🙂 Selten"],["nie","😎 Nie"]]},
-  {k:"hilfe", multi:true, e:"🎯", t:"Wobei soll YPA dir am meisten helfen?", s:"Mehrere Antworten möglich", o:[["termine","📅 Termine"],["lernen","📚 Hausaufgaben & Lernen"],["todos","✅ To-dos"],["mails","✉️ E-Mails"],["zuhause","💡 Licht & Zuhause"],["geburtstage","🎂 Geburtstage"]]},
-  {k:"zahlt", e:"💳", t:"Wer würde für YPA bezahlen, wenn es dir gefällt?", s:"Du kannst YPA vorher kostenlos nutzen.", o:[["selbst","🙋 Ich selbst"],["eltern","👨‍👩‍👧 Meine Eltern"],["teilen","🤝 Wir teilen"],["kostenlos","🆓 Ich möchte nur kostenlos"]]},
-  {k:"wert", e:"💎", t:"Wie viel wäre dir ein Assistent im Monat wert, der an alles denkt?", s:"Zum Vergleich: Nachhilfe kostet oft 20–40 € pro Stunde.", o:[["nichts","Nichts – nur kostenlos"],["bis10","bis 10 €"],["bis25","10–25 €"],["bis40","25–40 €"],["mehr","mehr als 40 €"]]},
-  {k:"familie", e:"👨‍👩‍👧‍👦", t:"Wer in deiner Familie könnte YPA auch gebrauchen?", s:"Mit dem Familien-Abo spart ihr zusammen.", o:[["ich","🙋 Nur ich"],["geschwister","👫 Meine Geschwister"],["eltern","👪 Meine Eltern"],["alle","🏡 Die ganze Familie"]]},
-  {k:"tempo", e:"⚡", t:"Wie schnell möchtest du loslegen?", s:"", o:[["sofort","🚀 Sofort – ich brauch das jetzt"],["woche","📆 Diese Woche"],["schauen","👀 Ich schau erst mal nur"]]},
+const QZ = [   // 4 Fragen: Modul, was oben steht, Tarif-Wunsch, Herkunft
+  {k:"taetig", e:"🎒", t:"Was machst du gerade?", s:"Danach richtet sich, was YPA dir zeigt.", o:[["schule","🏫 Schule"],["ausbildung","🎓 Ausbildung / Studium"],["beruf","💼 Beruf"],["anderes","🏠 Alltag & Familie"]]},
+  {k:"hilfe", multi:true, e:"🎯", t:"Wobei soll YPA dir am meisten helfen?", s:"Mehrere Antworten möglich – das kommt bei dir ganz nach oben.", o:[["termine","📅 Termine"],["lernen","📚 Hausaufgaben & Lernen"],["todos","✅ To-dos & Erinnerungen"],["mails","✉️ E-Mails"],["bahn","🚆 Bus & Bahn"],["zuhause","💡 Licht & Zuhause"]]},
+  {k:"wunsch", e:"💎", t:"Wie viel soll YPA für dich tun?", s:"Du startest immer kostenlos – entscheiden musst du jetzt nichts.", o:[["free","🆓 Das Wichtigste reicht mir"],["pro","🚀 Mehr für mein Modul"],["premium","💎 Alles – das Beste vom Besten"],["familie","👨‍👩‍👧 Für die ganze Familie"]]},
   {k:"quelle", e:"📣", t:"Wie hast du von uns erfahren?", s:"", o:[["tiktok","📱 TikTok"],["instagram","📸 Instagram"],["freunde","🧑‍🤝‍🧑 Freunde"],["schule","🏫 Schule"],["anderes","✨ Anderes"]]},
 ];
+const ONB_BASE = {schule: "schueler", ausbildung: "schueler", beruf: "beruf", anderes: "privat"};
+const ONB_TOP = {termine: ["Termine"], lernen: ["Hausaufgaben", "Lernen", "Stundenplan"], todos: ["To-dos", "Erinnerungen"], mails: ["E-Mails"], bahn: ["A nach B"], zuhause: ["Licht"]};
+const ONB_HL = {termine: "📅 Termine", lernen: "📚 Lernen", todos: "✅ To-dos", mails: "✉️ E-Mails", bahn: "🚆 Bus & Bahn", zuhause: "💡 Licht"};
+const onbBaseOf = (a) => ONB_BASE[(a || {}).taetig] || "privat";
+const onbRec = (a) => { const b = onbBaseOf(a), w = (a || {}).wunsch; return w === "pro" ? b + ":pro" : w === "premium" ? "premium" : w === "familie" ? "familie" : b; };
+const onbPicks = (b) => [b, b + ":pro", ...["schueler", "beruf", "privat"].filter(x => x !== b).flatMap(x => [x, x + ":pro"]), "premium", "familie"];
+function onbInfo(k){ const [b, pro] = k.split(":"), U = USAGES[b];
+  if (k === "premium") return {e: "💎", n: "Premium", s: "Alles drin · 7 Tage kostenlos testen", l: PREMIUM_ITEMS.slice(0, 4)};
+  if (k === "familie") return {e: "👨‍👩‍👧", n: "Familie", s: "Premium für die ganze Familie", l: ["Alles aus Premium für jeden", "Familie · 4 Personen oder Familie Plus · 6 Personen", "Jeder hat sein eigenes, privates Konto"]};
+  if (pro) return {e: "🚀", n: `${U.name}-Pro`, s: `${U.name} – nur stärker`, l: proList(b).slice(0, 3)};
+  return {e: U.g, n: U.name, s: `Kostenlos · ${U.about}`, l: U.items.slice(0, 4)}; }
 let qz = {i: 0, a: {}};
 const qzSave = () => { try { localStorage.setItem("ypa-quiz", JSON.stringify(qz)); } catch(_){} };
 const quizAnswers = () => { try { return (JSON.parse(localStorage.getItem("ypa-quiz") || "null") || {}).a || null; } catch(_){ return null; } };
@@ -2132,24 +2147,40 @@ window.quizOpen = () => {
 window.quizHide = () => { regFormHome(); $("#onb").classList.add("hidden"); document.body.classList.remove("onb-on"); };
 window.quizClose = (to) => { quizHide(); authStep(to || "start"); };
 function quizDone(){ quizHide(); try { localStorage.setItem("ypa-quiz-done", "1"); localStorage.removeItem("ypa-quiz"); } catch(_){} }
-window.quizBack = () => { if (qz.i > 0){ qz.i--; qzSave(); quizRender(); } else quizClose("start"); };
+window.onbChoose = (k) => { qz.pick = k; qz.alt = false; qz.i = QZ.length + 1; qzSave(); quizRender(); };
+window.quizBack = () => { if (qz.i === QZ.length && qz.alt){ qz.alt = false; qzSave(); quizRender(); return; } if (qz.i > 0){ qz.i--; qzSave(); quizRender(); } else quizClose("start"); };
 window.quizPick = (v) => { const q = QZ[qz.i];
   if (q.multi){ const cur = new Set(qz.a[q.k] || []); cur.has(v) ? cur.delete(v) : cur.add(v); qz.a[q.k] = [...cur]; qzSave(); quizRender(true); return; }
   qz.a[q.k] = v; qzSave(); quizRender(true); setTimeout(() => { qz.i++; qzSave(); quizRender(); }, 220); };
 window.quizNext = () => { qz.i++; qzSave(); quizRender(); };
 function quizRender(keep){
-  const el = $("#onb"), N = QZ.length + 1, i = Math.min(qz.i, QZ.length);
+  const el = $("#onb"), N = QZ.length + 2, i = Math.min(qz.i, QZ.length + 1);
   regFormHome();
   let h = `${onbStars()}<div class="in"><div class="segs">${Array.from({length: N}, (_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
-    <div class="x"><button type="button" onclick="quizBack()">‹ Zurück</button><span>${i < QZ.length ? `${i+1} von ${N}` : "Letzter Schritt"}</span><button type="button" onclick="quizClose('login')">Anmelden</button></div>`;
+    <div class="x"><button type="button" onclick="quizBack()">‹ Zurück</button><span>${i < QZ.length ? `${i+1} von ${N}` : i === QZ.length ? (qz.alt ? "Modul wählen" : "Unsere Empfehlung") : "Letzter Schritt"}</span><button type="button" onclick="quizClose('login')">Anmelden</button></div>`;
   if (i < QZ.length){
     const q = QZ[i], cur = qz.a[q.k], sel = (v) => q.multi ? (cur || []).includes(v) : cur === v;
     h += `<div class="big">${q.e}</div><h1>${esc(q.t)}</h1>${q.s ? `<div class="sub">${esc(q.s)}</div>` : ""}<div class="pills">`
       + q.o.map(([v, t]) => `<button type="button" class="${sel(v) ? "on" : ""}" onclick="quizPick('${v}')">${q.multi && sel(v) ? "<b>✓</b>" : ""}${esc(t)}</button>`).join("")
       + (q.multi ? `<button type="button" class="go" onclick="quizNext()" ${(cur || []).length ? "" : "disabled"}>Weiter</button>` : "") + `</div></div>`;
     el.innerHTML = h;
+  } else if (i === QZ.length && !qz.alt){   // Empfehlung (vor der Anmeldung)
+    const k = onbRec(qz.a), I = onbInfo(k), b = onbBaseOf(qz.a), top = (qz.a.hilfe || []).map(x => ONB_HL[x]).filter(Boolean).slice(0, 3);
+    const why = {free: "„Das Wichtigste reicht mir“", pro: "„Mehr für mein Modul“", premium: "„Alles“", familie: "„Für die ganze Familie“"}[qz.a.wunsch || "free"];
+    el.innerHTML = h + `<div style="text-align:center;margin-top:3vh"><span class="tag">✨ Unsere Empfehlung für dich</span></div><h1>${esc(I.n)}</h1>
+      <div class="sub">Passt zu dir als ${esc(USAGES[b].name)} – du hast ${why} gewählt.</div>
+      <div class="rec"><div class="hd"><span class="ic">${I.e}</span><div><b class="n">${esc(I.n)}</b><div class="small" style="opacity:.8">${esc(I.s)}</div></div></div>
+      <ul>${I.l.map(x => `<li>${x}</li>`).join("")}${top.length ? `<li>Bei dir oben: ${top.join(" · ")}</li>` : ""}</ul></div>
+      <div class="pills"><button type="button" class="go" onclick="onbChoose('${k}')">Auswählen</button></div><button type="button" class="lk" onclick="qz.alt=true;qz.sel=qz.pick||'${k}';qzSave();quizRender()">Anderes Modul wählen</button></div>`;
+  } else if (i === QZ.length){   // Anderes Modul wählen
+    const rec = onbRec(qz.a), cur = qz.sel || rec;
+    el.innerHTML = h + `<h1 style="margin-top:3vh">Anderes Modul wählen</h1><div class="sub">Upgraden kannst du später jederzeit.</div>
+      <div class="ml">${onbPicks(onbBaseOf(qz.a)).map(k => { const I = onbInfo(k); return `<button type="button" class="${k === cur ? "on" : ""}" onclick="qz.sel='${k}';qzSave();quizRender(true)"><span class="e">${I.e}</span><span><b>${esc(I.n)}</b><small>${k === rec ? "Empfohlen · " : ""}${esc(I.s)}</small></span></button>`; }).join("")}</div>
+      <div class="pills"><button type="button" class="go" onclick="onbChoose(qz.sel||'${rec}')">Auswählen</button></div></div>`;
   } else {
-    el.innerHTML = h + `<div class="big" style="font-size:56px;margin-top:3vh">🚀</div><h1>Fast geschafft!</h1><div class="sub">Erstell dein Konto – dann richten wir alles für dich ein.</div><div id="onb-form"></div>
+    const P = onbInfo(qz.pick || onbRec(qz.a));
+    el.innerHTML = h + `<div class="big" style="font-size:56px;margin-top:3vh">🚀</div><h1>Fast geschafft!</h1><div class="sub">Erstell dein Konto – dann ${/pro|premium|familie/i.test(qz.pick || "") ? "schalten wir dein Modul frei" : "richten wir alles für dich ein"}.</div>
+      <div class="chip">Gewählt: <b>${esc(P.n)}</b><button type="button" onclick="qz.i=${QZ.length};qz.alt=true;qz.sel=qz.pick;qzSave();quizRender()">ändern</button></div><div id="onb-form"></div>
       <button type="button" class="ghost" onclick="quizClose('login')">Schon ein Konto? <b>Anmelden</b></button></div>`;
     const f = $("#auth-register"); $("#onb-form").appendChild(f); f.classList.remove("hidden");
   }
@@ -2186,6 +2217,49 @@ function openWant(){
   const w = localStorage.getItem("ypa-want"); if (!w) return; localStorage.removeItem("ypa-want");
   const f = {familie: window.familySheet, premium: window.premiumSheet, pro: window.proSheet}[w]; if (f) f();
 }
+
+/* Nach der Anmeldung: gewähltes Modul setzen, „Bei dir oben“ ordnen, dann nur noch kaufen (Zurück → anderes Modul) */
+const onbGet = () => { try { return JSON.parse(localStorage.getItem("ypa-pick") || "null"); } catch(_){ return null; } };
+const onbSet = (o) => { try { o ? localStorage.setItem("ypa-pick", JSON.stringify(o)) : localStorage.removeItem("ypa-pick"); } catch(_){} };
+async function onbUse(){   // true = Modul wurde gerade gesetzt (start() neu laden)
+  const o = onbGet(); if (!o) return false;
+  const base = o.pick.split(":")[0] in USAGES && !/premium|familie/.test(o.pick) ? o.pick.split(":")[0] : o.base;
+  if (myUsage === base) return false;
+  try { await post("/app/api/usage", {usage: base, onboarding: true}); return true; }
+  catch(e){ onbSet(null); toast(e.message); return false; }
+}
+function onbTop(o){ if (!o || o.topDone || !(o.hilfe || []).length) return;
+  TBL.order = [...new Set(["Heute steht an", "Wetter", ...o.hilfe.flatMap(x => ONB_TOP[x] || []), ...TBL.order])];
+  try { localStorage.setItem("ypa-tbl", JSON.stringify(TBL)); } catch(_){} post("/app/api/settings", {today_layout: TBL}).catch(() => {});
+  o.topDone = true; onbSet(o); if (current === "today") loadToday(); }
+window.onbBuy = () => {
+  const o = onbGet(); if (!o) return; onbTop(o);
+  if (!/:pro|premium|familie/.test(o.pick)){ onbSet(null); return; }   // kostenlos: fertig
+  document.querySelectorAll(".sheet-bg[data-onb]").forEach(x => x.remove());
+  const I = onbInfo(o.pick), plan = o.pick === "premium" ? "premium" : o.pick === "familie" ? "familie" : "pro";
+  const pg = listPage(`${I.n} kaufen`); pg.dataset.onb = "1";
+  pg.querySelector("[data-x]").onclick = () => { pg.remove(); onbChange(); };
+  const b = pg.querySelector("[data-body]");
+  b.innerHTML = `<div class="group"><div class="cell ic"><span class="badge b-teal">${I.e}</span><div class="grow"><b>${esc(I.n)}</b><div class="small muted">Dein gewähltes Modul · ${plan === "premium" ? "7 Tage kostenlos testen" : "monatlich kündbar"}</div></div></div></div><div data-box style="margin-top:12px"></div>`;
+  checkout(b.querySelector("[data-box]"), () => { onbSet(null); pg.remove(); toast(`${I.n} ist aktiv ✓`); start(); }, plan, "monat",
+    {inline: true, parentDone: true, trial: plan === "premium", before: plan === "premium" ? async () => { if (!(myPremium && (myPremium.trial || myPremium.active))) { try { await post("/app/api/premium/trial"); } catch(_){} } } : null});
+};
+// Zurück aus dem Kauf: anderes Modul wählen (Fenster)
+window.onbChange = () => {
+  const o = onbGet(); if (!o) return;
+  const pg = listPage("Modul wählen"); pg.dataset.onb = "1"; let sel = o.pick;
+  pg.querySelector("[data-x]").onclick = () => { pg.remove(); onbBuy(); };
+  const draw = () => { pg.querySelector("[data-body]").innerHTML = `<div class="group">${onbPicks(o.base).map(k => { const I = onbInfo(k);
+      return `<button class="cell ic" data-k="${k}"><span class="badge b-blue">${I.e}</span><div class="grow">${esc(I.n)}<div class="small muted">${esc(I.s)}</div></div>${k === sel ? `<span style="color:var(--accent);font-weight:700">✓</span>` : ""}</button>`; }).join("")}</div>
+    <button class="btn full" data-ok style="margin-top:14px">Auswählen</button>`;
+    pg.querySelectorAll("[data-k]").forEach(x => x.onclick = () => { sel = x.dataset.k; draw(); });
+    pg.querySelector("[data-ok]").onclick = async () => { o.pick = sel; const nb = sel.split(":")[0];
+      if (nb in USAGES && !/premium|familie/.test(sel)) o.base = nb;
+      onbSet(o); pg.remove();
+      if (myUsage !== o.base){ try { await post("/app/api/usage", {usage: o.base, onboarding: true}); } catch(e){ toast(e.message); } await start(); return; }
+      onbBuy(); }; };
+  draw();
+};
 
 let signupApproval = true, pendingTimer = null;
 function showPending(){
@@ -2325,7 +2399,9 @@ async function codeResume(){
   catch(err){ if (err.message !== "Abgebrochen.") { codeClear(); authErr(err.message, c.k === "register" ? "Registrierung nicht möglich" : "Anmeldung nicht möglich"); } }
 }
 async function afterAuth(kind, r){
-  if (kind === "register"){ quizDone(); if (r && r.pending){ showPending(); showRec(r.rec, true); return; } await freshLogin(); start(); showRec(r && r.rec, false); return; }
+  if (kind === "register"){ const qa = quizAnswers() || {}, qp = qz && qz.pick;
+    if (qp){ try { localStorage.setItem("ypa-pick", JSON.stringify({pick: qp, base: onbBaseOf(qa), hilfe: qa.hilfe || []})); } catch(_){} }
+    quizDone(); if (r && r.pending){ showPending(); if (!qp) showRec(r.rec, true); return; } await freshLogin(); start(); if (!qp) showRec(r && r.rec, false); return; }
   if (r && r.pending){ showPending(); return; } await freshLogin(); start();
 }
 window.rgAge = () => { const v = $("#rg-birth").value; let u = false;
@@ -5569,7 +5645,7 @@ function loadPayPal(cid){
 }
 /* Unter jedem Kauf-Knopf: Nutzungsbedingungen, Datenschutz, Widerruf (App-Store-Vorgabe) */
 const LEGAL_LINKS = `<p class="legal-links"><a href="/agb" target="_blank" rel="noopener">Nutzungsbedingungen (AGB)</a> · <a href="/datenschutz" target="_blank" rel="noopener">Datenschutz</a> · <a href="/widerruf" target="_blank" rel="noopener">Widerruf</a></p>`;
-async function checkout(box, done, plan = "premium", cycle = "monat"){
+async function checkout(box, done, plan = "premium", cycle = "monat", o = {}){
   if (!box) return;
   let c; try { c = await api("/app/api/pay/config"); } catch(e){ box.innerHTML = `<p class="foot">${esc(e.message)}</p>`; return; }
   if (!c.adult && (c.family || {})[plan]){ box.innerHTML = `<div class="tip"><i data-g="👨‍👩‍👧"></i> Ein Familien-Abo schließt ein Elternteil in seinem eigenen Konto ab und schickt dir dann einen Einladungslink.</div>`; return; }
@@ -5580,15 +5656,15 @@ async function checkout(box, done, plan = "premium", cycle = "monat"){
         : `<div class="group"><div class="cell"><input class="field2" data-pmail type="email" autocapitalize="off" placeholder="E-Mail eines Elternteils"></div></div>`}
       <button type="button" class="btn full" data-ask>Link an Eltern senden</button><p class="small muted" data-amsg style="text-align:center"></p>`;
     box.querySelector("[data-ask]").onclick = async (ev) => { const b = ev.target; b.disabled = true;
-      try { const pi = box.querySelector("[data-pmail]"); const r = await post("/app/api/pay/parent", {plan, email: pi ? pi.value : ""}); b.textContent = "Gesendet ✓"; box.querySelector("[data-amsg]").textContent = `Link an ${r.email} geschickt. Sobald deine Eltern abgeschlossen haben, bekommst du eine Mitteilung.`; }
+      try { const pi = box.querySelector("[data-pmail]"); const r = await post("/app/api/pay/parent", {plan, email: pi ? pi.value : ""}); b.textContent = "Gesendet ✓"; if (o.parentDone) setTimeout(() => done({}), 2500); box.querySelector("[data-amsg]").textContent = `Link an ${r.email} geschickt. Sobald deine Eltern abgeschlossen haben, bekommst du eine Mitteilung.`; }
       catch(err){ box.querySelector("[data-amsg]").textContent = err.message; b.disabled = false; } };
-    const pc = box.querySelector("[data-pchg]"); if (pc) pc.onclick = () => parentMailChange(() => checkout(box, done, plan));
+    const pc = box.querySelector("[data-pchg]"); if (pc) pc.onclick = () => parentMailChange(() => checkout(box, done, plan, cycle, o));
     return; }
   if (c.free){  // vor dem Start: ohne Zahlung freischalten
     box.innerHTML = `<button type="button" class="btn full pp-btn" data-free>Upgrade durchführen</button><p class="foot" data-fmsg>Du bekommst eine Bestätigung per E-Mail mit deiner Abo-ID. Bewahre sie auf – du brauchst sie zum Kündigen.</p>`;
     const fb = box.querySelector("[data-free]");
     fb.onclick = async () => { fb.disabled = true;
-      try { const r = await post("/app/api/pay/free", {plan}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; refreshHint();
+      try { if (o.before) await o.before(); const r = await post("/app/api/pay/free", {plan}); myPremium = r.premium; myPro = {...(myPro||{}), ...r.pro}; refreshHint();
         alert(`Upgrade durchgeführt ✓\n\nDeine Abo-ID: ${r.free_id}\n\n` + (r.mail_sent ? "Wir haben dir eine Bestätigung per E-Mail geschickt. Bewahre sie auf – du brauchst die Abo-ID zum Kündigen."
           : "Die Bestätigungs-E-Mail konnte gerade nicht gesendet werden. Bitte notiere dir die Abo-ID oder mach einen Screenshot – du brauchst sie zum Kündigen. Du findest sie auch im Profil."));
         done(r); }
@@ -5599,10 +5675,11 @@ async function checkout(box, done, plan = "premium", cycle = "monat"){
     const rq = box.querySelector("[data-req]"); if (myPremium && myPremium.requested) rq.disabled = true;
     rq.onclick = async () => { rq.disabled = true; try { await post("/app/api/premium/request"); rq.textContent = "Angefragt ✓"; } catch(err){ toast(err.message); rq.disabled = false; } };
     return; }
-  const fam = (c.family || {})[plan], isPro = plan === "pro", T = isPro || fam ? null : c.trial_until;
+  const fam = (c.family || {})[plan], isPro = plan === "pro", T = isPro || fam ? null : c.trial_until
+    || (o.trial && !(myPremium && myPremium.trial_used) ? new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10) : null);
   if (!T && !c.has_ok_method){
     box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> Zum Abonnieren brauchst du zuerst ein <b>belastbares Zahlungsmittel</b> (PayPal, Visa oder Mastercard).</div><button type="button" class="btn full" data-gopm>Zahlungsmittel hinterlegen</button>`;
-    const go = () => { if (box.closest(".lock-bg")) payMethods(() => checkout(box, done));
+    const go = () => { if (box.closest(".lock-bg") || o.inline) payMethods(() => checkout(box, done, plan, cycle, o));
       else { const sb = box.closest(".sheet-bg"); if (sb) sb.remove(); show("account"); setTimeout(() => payMethods(), 350); } };
     box.querySelector("[data-gopm]").onclick = go;
     toast("Bitte zuerst ein belastbares Zahlungsmittel hinterlegen"); go(); return; }
@@ -5619,7 +5696,7 @@ async function checkout(box, done, plan = "premium", cycle = "monat"){
     <div class="sec" style="margin-top:14px">Bezahlen mit</div><div class="group" data-pms></div>
     <button type="button" class="btn full pp-btn" data-buy disabled>Zahlungspflichtig abonnieren · ${total}${fromPro ? " (abzgl. Guthaben)" : ""}</button>${LEGAL_LINKS}
     <p class="foot" data-pmsg>${T ? `Dein Gratis-Test läuft weiter. Erst am <b>${esc(td)}</b> (letzter Testtag) werden ${total} abgebucht – bis dahin jederzeit kostenlos kündbar. Danach` : `Heute werden ${total}${fromPro ? " (abzüglich Pro-Guthaben)" : ""} abgebucht, danach`}${yr ? " gilt Premium 12 Monate und endet dann von selbst – es wird nichts weiter abgebucht." : ` jeden Monat ${euro(price)} vom gewählten Zahlungsmittel – bis du kündigst.`}${c.mode === "sandbox" ? " <b>Testmodus: es fließt kein echtes Geld.</b>" : ""}</p>`;
-  box.querySelectorAll("[data-cyc] button").forEach(b => b.onclick = () => { if (b.dataset.v !== cycle) checkout(box, done, plan, b.dataset.v); });
+  box.querySelectorAll("[data-cyc] button").forEach(b => b.onclick = () => { if (b.dataset.v !== cycle) checkout(box, done, plan, b.dataset.v, o); });
   const boxes = [...box.querySelectorAll("[data-c]")], buy = box.querySelector("[data-buy]"), msg = box.querySelector("[data-pmsg]");
   let sel = null;
   const drawPms = async () => { let pm; try { pm = await api("/app/api/pay/methods"); } catch(e){ msg.textContent = e.message; return; }
@@ -5635,7 +5712,7 @@ async function checkout(box, done, plan = "premium", cycle = "monat"){
   drawPms();
   buy.onclick = async () => {
     buy.disabled = true; msg.textContent = T ? "Wird bestellt …" : "Wird abgebucht …";
-    try { await post("/app/api/pay/consent", {agb: true, waiver: true, adult: true, plan, cycle});
+    try { if (o.before) await o.before(); await post("/app/api/pay/consent", {agb: true, waiver: true, adult: true, plan, cycle});
       const r = await post("/app/api/pay/buy", {method_id: sel, plan, cycle}); myPremium = r.premium; refreshHint(); done(r); }
     catch(e){ msg.textContent = e.message; drawPms(); }
   };
@@ -7558,10 +7635,12 @@ async function start(){
     if (isGuest && A.birth_missing){ showBirth(); return; }
     if (isGuest && A.too_young){ showTooYoung(); return; }
     if (isGuest && A.needs_parent){ showParentWait(); return; }
+    if (isGuest && onbGet() && await onbUse()) return start();
     if (isGuest && !myUsage){ showUsage(); return; }
     if (me.locked){ showLocked(me); return; }
     if (me.paused){ showPaused(); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
+    if (isGuest && onbGet()) setTimeout(() => onbBuy(), 700);
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread(); loadPremF();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));

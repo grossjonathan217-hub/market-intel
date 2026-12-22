@@ -4430,6 +4430,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.set(FOCUS_KEY, p)
         return {"ok": True, "prefs": p}
 
+    ONB_PICK_KEY = "onb_pick_at"   # wann das Modul bei der Anmeldung gewählt wurde
+
     @app.post("/app/api/usage")
     async def usage_set(request: Request):
         """Nutzung (Schüler / Berufstätig / Privat / Premium) einmalig wählen – danach nicht mehr änderbar."""
@@ -4437,10 +4439,19 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto hat keine Nutzungsart.")
         from .tenants import USAGE_KEY, USAGES, folder_of_svc, usage
-        val = str((await request.json()).get("usage") or "")
+        body = await request.json()
+        val = str(body.get("usage") or "")
         if val not in USAGES:
             raise HTTPException(400, "Bitte wähle Schüler, Berufstätig, Privatperson oder Premium.")
-        from .tenants import is_premium
+        from .tenants import is_premium, is_pro
+        # Anmeldung: Modul vor dem Kauf noch ändern können (Zurück im letzten Schritt) – nur in den ersten 24 h, ohne Abo
+        onb = svc.store.get(ONB_PICK_KEY)
+        if body.get("onboarding") and usage(svc) and val != "premium" and onb and not is_premium(root, svc) and not is_pro(root, svc) \
+                and root.now() - datetime.fromisoformat(onb) < timedelta(hours=24):
+            svc.store.set(USAGE_KEY, val)
+            if tenants is not None:
+                tenants.reload(folder_of_svc(svc))
+            return {"ok": True, "usage": val}
         if usage(svc) == "premium" and val != "premium" and not is_premium(root, svc):
             # Premium ist abgelaufen und es gab kein anderes Modul: kostenloses Modul wählen – Konto bleibt
             svc.store.set(USAGE_KEY, val)
@@ -4455,6 +4466,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(409, "Die Nutzung ist fest mit deinem Konto verknüpft und kann nicht mehr geändert "
                                      "werden – nur mit einem neuen Konto (Konto löschen oder andere E-Mail-Adresse).")
         svc.store.set(USAGE_KEY, val)
+        if body.get("onboarding") and val != "premium":
+            svc.store.set(ONB_PICK_KEY, root.now().isoformat(timespec="seconds"))
+        if tenants is not None and body.get("onboarding"):
+            tenants.reload(folder_of_svc(svc))
         if val == "premium":  # Premium gewählt: direkt 7 Tage kostenlos testen (falls noch nicht genutzt)
             try:
                 start_trial(uid, svc)

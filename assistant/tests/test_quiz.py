@@ -84,3 +84,29 @@ def test_admin_can_pause_user_and_usage_is_listed(svc, settings):
     assert u["paused"] and u["use"]["calls"] == 1
     owner.post("/app/api/admin/pause", json={"id": u["id"], "on": False})
     assert g.get("/app/api/me").json()["paused"] is False
+
+
+def test_quiz_wunsch_sets_plan():
+    a = quiz.clean({"taetig": "schule", "hilfe": ["bahn", "lernen"], "wunsch": "pro", "quelle": "tiktok"})
+    assert a["wunsch"] == "pro" and "bahn" in a["hilfe"]
+    assert quiz.plan(a) == "pro" and quiz.score(a) >= quiz.OPEN_MIN
+    assert quiz.plan({**a, "wunsch": "free"}) == "free" and quiz.score({**a, "wunsch": "free"}) < quiz.OPEN_MIN
+    assert quiz.plan({**a, "wunsch": "familie"}) == "familie"
+
+
+def test_onboarding_can_change_module_before_buying(svc, settings):
+    owner, _ = _owner(svc, settings)
+    owner.post("/app/api/admin/app_open", json={"on": True})
+    g, r = _reg(owner, "d@example.org", {"taetig": "schule", "wunsch": "pro"})
+    assert r.get("ok")
+    assert g.post("/app/api/usage", json={"usage": "schueler", "onboarding": True}).json()["usage"] == "schueler"
+    # Zurück im letzten Schritt: anderes Modul wählen geht noch
+    assert g.post("/app/api/usage", json={"usage": "beruf", "onboarding": True}).json()["usage"] == "beruf"
+    # ohne Anmelde-Kennzeichen bleibt es fest
+    assert g.post("/app/api/usage", json={"usage": "privat"}).status_code == 409
+    real = svc.now
+    svc.now = lambda: real() + timedelta(hours=25)
+    try:  # nach 24 h fest
+        assert g.post("/app/api/usage", json={"usage": "privat", "onboarding": True}).status_code == 409
+    finally:
+        svc.now = real
