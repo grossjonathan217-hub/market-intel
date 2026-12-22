@@ -2082,6 +2082,7 @@ function setQuota(L){  // dünne Leiste unter dem Kopf: heute verbrauchte Nachri
 function show(v, from){
   if (v === "account") v = "more";  // Konto steht jetzt oben im Profil
   const prevView = current;
+  if (v !== prevView && document.body.classList.contains("kb")) { const a = document.activeElement; if (a && a.blur) a.blur(); kbReset(); }  // Tastatur/Leiste zurücksetzen
   document.querySelectorAll(".sheet-bg,.ablk-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
   cameFrom = from || null;
@@ -4161,8 +4162,25 @@ function kbReset(){
 }
 document.addEventListener("focusin", e => { if (isField(e.target)) { clearTimeout(kbTimer); document.body.classList.add("kb"); } });
 document.addEventListener("focusout", e => { if (isField(e.target)) { clearTimeout(kbTimer); kbTimer = setTimeout(kbReset, 150); } });
+// iOS: Tastatur weggewischt, das Feld bleibt aber „aktiv“ → Leiste blieb versteckt. Jetzt: Tastatur zu = Leiste wieder da.
+let kbMax = window.visualViewport ? visualViewport.height : 0;
 if (window.visualViewport) visualViewport.addEventListener("resize", () => {
-  if (visualViewport.height >= window.innerHeight - 1 && !isField(document.activeElement)) kbReset(); });
+  kbMax = Math.max(kbMax, visualViewport.height);
+  const closed = visualViewport.height >= Math.min(window.innerHeight, kbMax) - 60;
+  if (!closed) return;
+  if (isField(document.activeElement) && document.body.classList.contains("kb")) document.activeElement.blur();
+  kbReset(); });
+// Tipp auf die Nachrichten oder Wischen im Chat schließt die Tastatur (dann ist die Tab-Leiste wieder da)
+const kbClose = (e) => { const a = document.activeElement;
+  if (!isField(a) || (e.target.closest && e.target.closest("#composer, .sheet-bg, input, textarea, button, a"))) return; a.blur(); };
+document.addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest("#msgs, #chat .empty, header")) kbClose(e); });
+let kbY = null;
+document.addEventListener("touchstart", (e) => { kbY = e.touches[0].clientY; }, {passive: true});
+document.addEventListener("touchmove", (e) => { if (kbY !== null && e.touches[0].clientY - kbY > 40 && document.body.classList.contains("kb")
+  && e.target.closest && e.target.closest("#msgs")) { kbY = null; kbClose(e); } }, {passive: true});
+// Tab gewechselt: nie mit verstecktem Leisten-Zustand weitermachen
+window.addEventListener("pageshow", kbReset);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !isField(document.activeElement)) kbReset(); });
 $("#btn-send").addEventListener("pointerdown", e => e.preventDefault());  // Tastatur bleibt beim Senden offen
 $("#btn-send").onclick = () => { const t = input.value.trim(); input.value=""; input.dispatchEvent(new Event("input")); sendChat(t); };
 input.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#btn-send").click(); } });

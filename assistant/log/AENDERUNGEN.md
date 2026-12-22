@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.46** (`app/web/sw.js`). Tests: 436 grün (`python -m pytest -q`).
+- App-Version: **v2.47** (`app/web/sw.js`). Tests: 436 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.47 Chat: Tab-Leiste kommt zuverlässig zurück
+- iPhone: Tastatur weggewischt → Tab-Leiste wieder sichtbar (blieb vorher manchmal versteckt, man kam schwer aus dem Chat)
+- Tipp auf die Nachrichten oder Wischen nach unten schließt die Tastatur
+- Beim Tab-Wechsel und Zurückkehren in die App wird die Leiste immer zurückgesetzt
 
 ### 22.12.2026 – v2.46 Bessere KI für Pro und Premium
 - Chat-Modell je Tarif: Kostenlos Flash-Lite, Pro Flash (OpenAI: mehr Nachdenken), Premium Flash + bei schweren Fragen das starke Modell (Gemini Pro bzw. GPT-5)
