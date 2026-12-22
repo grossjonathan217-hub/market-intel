@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.40** (`app/web/sw.js`). Tests: 423 grün (`python -m pytest -q`).
+- App-Version: **v2.41** (`app/web/sw.js`). Tests: 425 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.41 Privat-Konten umgestellt, Support-Mail in der App
+- Alte Privat-Konten werden beim Öffnen automatisch zu „Berufstätig“; Privat-Pro behält „Eigene KI-Routinen“
+- Profil → Hilfe & Kontakt: Zeile „Per E-Mail“ mit der Adresse aus den Anbieter-Angaben
+- App-Mails: Leerzeichen im Server-Namen werden ignoriert
 
 ### 22.12.2026 – v2.40 Fehler aus der App-Prüfung behoben
 - Verlauf: bei Störung Meldung mit „Nochmal versuchen“ statt endlosem Laden

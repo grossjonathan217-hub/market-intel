@@ -972,11 +972,11 @@ def test_links_home_and_wishes(svc, settings):
     assert adm["new"] == 1 and sp["new"] and sp["accounts"] == 1 and sp["purpose"] == ["Musik beim Lernen"]
     assert owner.get("/app/api/admin").json()["links_new"] == 1
     assert g.get("/app/api/links").json()["wishes"][0]["status"] == "neu"
-    # Admin baut und gibt nur für Privat frei -> Premium-Nutzer noch nicht „bereit“
+    # Admin baut und gibt nur für Berufstätig frei -> Premium-Nutzer noch nicht „bereit“
     assert owner.post("/app/api/admin/links", json={"key": "spotify", "seen": True, "status": "fertig",
-                                                     "modules": ["privat", "quatsch"]}).json()["ok"]
+                                                     "modules": ["beruf", "quatsch"]}).json()["ok"]
     adm = owner.get("/app/api/admin/links").json()
-    assert adm["new"] == 0 and next(i for i in adm["items"] if i["key"] == "spotify")["modules"] == ["privat"]
+    assert adm["new"] == 0 and next(i for i in adm["items"] if i["key"] == "spotify")["modules"] == ["beruf"]
     assert g.get("/app/api/links").json()["wishes"][0]["status"] == "fertig"
     ready = lambda: [m for m in g.get("/app/api/messages").json()["messages"] if "Spotify* ist fertig" in m["text"]
                      or "Spotify ist fertig" in m["text"]]

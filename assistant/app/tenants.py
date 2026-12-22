@@ -303,8 +303,24 @@ def pro_extras(root, svc) -> set[str]:
     if t == "premium":
         return set(PRO_EXTRAS)
     if t == "pro":
-        return set(PRO_PLANS.get(usage(svc) or "", {}).get("extras", []))
+        st = getattr(svc, "store", None)
+        keep = {k for k in ((st.get(PRO_KEEP_KEY) if st else None) or []) if k in PRO_EXTRAS}  # aus altem Privat-Modul
+        return set(PRO_PLANS.get(usage(svc) or "", {}).get("extras", [])) | keep
     return set()
+
+
+PRO_KEEP_KEY = "pro_keep"
+
+
+def migrate_privat(store) -> bool:
+    """Das Modul „Privat“ gibt es nicht mehr: alte Privat-Konten werden zu „Berufstätig“.
+    Pro-Extras, die es nur bei Privat-Pro gab, bleiben erhalten (niemand verliert Bezahltes)."""
+    if store.get(USAGE_KEY) != "privat":
+        return False
+    old = set(PRO_PLANS["privat"]["extras"]) - set(PRO_PLANS["beruf"]["extras"])
+    store.set(PRO_KEEP_KEY, sorted(old | set(store.get(PRO_KEEP_KEY) or [])))
+    store.set(USAGE_KEY, "beruf")
+    return True
 
 
 LOCK_MSG = "⏳ Warte auf Zahlungsbestätigung zum Freischalten."
@@ -501,6 +517,7 @@ class Tenants:
         self.root, self.root_assistant = root, root_assistant
         self.make_llm, self.make_assistant = make_llm, make_assistant
         self.loaded: OrderedDict[str, tuple[Services, object]] = OrderedDict()
+        self.deleted: set[str] = set()  # gelöschte Konten: eine gerade laufende Sicherung darf sie nicht zurückbringen
         self.quiet: dict[str, object] = {}  # Konto -> bis dann ist im Minutentakt nichts fällig
         root.tenants = self
         global _ROOT
@@ -548,6 +565,7 @@ class Tenants:
         r = self.root
         store = Store(os.path.join(d, "assistant.sqlite3"))
         migrate_features(r.settings.data_dir, store, folder)  # alte Passwörter auf den Konto-Schlüssel umstellen
+        migrate_privat(store)
         try:
             store.sort_old_into_topics()  # einmalig: alte Bot-Nachrichten in Themen-Chats
         except Exception:  # noqa: BLE001 – nie das Öffnen des Kontos verhindern
@@ -591,6 +609,7 @@ class Tenants:
 
     def delete(self, folder: str) -> None:
         """Alle Daten eines Gastkontos endgültig löschen."""
+        self.deleted.add(folder)
         self.loaded.pop(folder, None)
         d = self.path(folder)
         if os.path.isdir(d):

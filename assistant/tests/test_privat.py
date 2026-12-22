@@ -41,3 +41,36 @@ def test_other_modules_unchanged(svc, settings):
     g.post("/app/api/usage", json={"usage": "schueler"})
     assert g.get("/app/api/links").json()["home_level"] == "licht"               # Licht an/aus: kostenlos für alle
     assert g.get("/app/api/lists").json()["can_create"] is False
+
+
+def test_old_privat_accounts_become_beruf_and_keep_paid_extras(svc, settings):
+    from app.tenants import PRO_KEEP_KEY, USAGE_KEY, pro_extras
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "alt@example.org", "Alt")
+    g.post("/app/api/usage", json={"usage": "beruf"})
+    uid = g.get("/app/api/me").json()["user_id"]
+    gsvc, _ = svc.tenants.get(uid)
+    gsvc.store.set(USAGE_KEY, "privat")           # Konto aus der Zeit, als es „Privat“ noch gab
+    folder = svc.tenants.folder_of(uid)
+    svc.tenants.loaded.pop(folder, None)          # beim nächsten Öffnen wird umgestellt
+    assert g.get("/app/api/me").json()["usage"] == "beruf"
+    gsvc, _ = svc.tenants.get(uid)
+    assert gsvc.store.get(PRO_KEEP_KEY) == ["routinen"]
+    assert owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"}).status_code == 200
+    assert "routinen" in pro_extras(svc, gsvc) and "hintergrund" in pro_extras(svc, gsvc)
+
+
+def test_support_email_shown_and_host_spaces_ignored(svc, settings, monkeypatch):
+    owner, _ = _owner(svc, settings)
+    g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "k@example.org", "Kim")
+    assert g.get("/app/api/me").json()["support_email"] == ""        # noch keine Anbieter-Angaben
+    from app import legal
+    svc.store.set(legal.KEY, {"name": "Test", "address": "Weg 1\n12345 Ort", "email": "hilfe@example.org"})
+    assert g.get("/app/api/me").json()["support_email"] == "hilfe@example.org"
+    import app.webapp as w
+    seen = {}
+    monkeypatch.setattr(w, "smtp_check", lambda host, *a: seen.setdefault("host", host))
+    r = owner.post("/app/api/admin/services", json={"key": "absender", "host": "mail.example. org", "port": "465",
+                                                    "user": "u@example.org", "password": "geheim123",
+                                                    "from": "noreply@example.org"})
+    assert seen.get("host") == "mail.example.org", r.text

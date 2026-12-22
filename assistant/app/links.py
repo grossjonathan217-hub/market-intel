@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 KEY = "integrations"          # im Speicher des Besitzers: {key: {...}}
 HOME_KEY = "home_actions"     # im Tresor des Kontos: [{"name", "shortcut"}]
 WISH_KEY = "my_integration_wishes"  # im Tresor des Kontos: [key, ...]
-MODULES = {"schueler": "Schüler", "beruf": "Berufstätig", "privat": "Privat", "premium": "Premium"}
+MODULES = {"schueler": "Schüler", "beruf": "Berufstätig", "premium": "Premium"}
 STATUS = {"neu": "Neu", "in_arbeit": "Wird gebaut", "fertig": "Fertig", "abgelehnt": "Nicht möglich"}
 BUILTIN = {"apple_home": {"name": "Apple Home (Kurzbefehle)", "icon": "🏠", "status": "fertig",
                           "modules": ["premium"], "can": ["Szenen und Geräte aus der Home-App starten",

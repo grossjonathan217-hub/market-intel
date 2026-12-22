@@ -3334,6 +3334,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "data_ack": data_ack_ok(uid) or not svc.guest or bool(v),
                 "viewing": {"module": vrow[0]["test"]} if vrow else None,
                 "usage": usage(svc) if svc.guest else None,
+                "support_email": legal.provider(root)["email"] if legal.complete(root) else "",
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "pro": pro_view(svc) if svc.guest else None,
                 "prices": my_prices(svc),
@@ -3912,7 +3913,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 entry |= {"server": server, "school": g("school"), "user": g("user"),
                           "password": seal(dd, g("password"))}
             elif key == "absender":
-                host = re.sub(r"^\w+://|/.*$", "", g("host").lower())
+                host = re.sub(r"^\w+://|/.*$", "", re.sub(r"\s+", "", g("host").lower()))  # iPhone setzt gern „. de“
                 port = int(g("port") or 587) if g("port").isdigit() or not g("port") else 0
                 frm = g("from").lower()
                 if not (re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", host) and port in SMTP_PORTS and g("user")

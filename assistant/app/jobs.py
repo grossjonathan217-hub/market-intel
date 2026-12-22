@@ -291,6 +291,8 @@ def backup_guests(tenants, backup_dir: str, day: str) -> int:
     keep = set()
     n = 0
     for folder in tenants.guest_folders():
+        if folder in getattr(tenants, "deleted", ()):
+            continue
         keep.add(folder)
         src = os.path.join(tenants.path(folder), "assistant.sqlite3")
         if not os.path.exists(src):
@@ -305,7 +307,7 @@ def backup_guests(tenants, backup_dir: str, day: str) -> int:
             finally:
                 tgt.close()
                 con.close()
-            if not os.path.isdir(tenants.path(folder)):  # Konto wurde währenddessen gelöscht: Sicherung gleich wieder weg
+            if folder in getattr(tenants, "deleted", ()) or not os.path.isdir(tenants.path(folder)):  # währenddessen gelöscht
                 shutil.rmtree(d, ignore_errors=True)
                 continue
             n += 1
