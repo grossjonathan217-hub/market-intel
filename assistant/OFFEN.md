@@ -6,6 +6,11 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## ⏰ GANZ OBEN (Nutzer-Wunsch)
 - [ ] Kurzbefehle für den Wecker prüfen und anpassen: alte Automation von 21:05 auf 20:00 ändern, Kontroll-Automation 5 Min. vor dem Wecker neu anlegen (Anleitung in der App unter Einrichtung → Wecker).
 
+## 📰 Newsletter (v2.42)
+- [ ] Besitzer: bei checkdomain im Postfach die Adresse `newsletter` anlegen („Weitere E-Mail-Adresse“)
+- [ ] Besitzer: Anbieter-Angaben vollständig (sonst kein Versand) · ersten Entwurf ansehen, Test an sich senden, dann senden
+- [ ] Besitzer: Datenschutz-Abschnitt 10a (Newsletter) bei der Rechtsprüfung mit ansehen lassen
+
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
 
 ## 💎 Premium-Einrichtung (Prüfung 21.12.2026, mit `dev/erreichbar.py`)
@@ -24,7 +29,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## 💶 Schülerpreise + Jahresabo (v2.30)
 - [x] Entwurf freigegeben und eingebaut (21.12.)
 - [ ] Besitzer: AGB §5/§6 (Jahresabo, Schülerpreis) rechtlich prüfen lassen
-- [ ] Test `test_nightly_backup_includes_every_guest` schlägt manchmal fehl (ohne Änderung) – Ursache suchen
+- [x] Test `test_nightly_backup_includes_every_guest` schlägt manchmal fehl – behoben in v2.41 (gelöschte Konten werden von laufender Sicherung nicht zurückgebracht)
 
 ## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)
 - [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.

@@ -234,7 +234,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-19"
+PRIVACY_VERSION = "2026-12-22"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -400,6 +400,14 @@ Familien-Abo sieht das Hauptkonto nur, welche Konten dazugehören (Vorname, E-Ma
 <p>Schaltest du Mitteilungen ein, wird eine Geräte-Adresse gespeichert. Die Zustellung läuft über den
 Push-Dienst deines Geräts bzw. Browsers (z. B. Apple). Der Inhalt ist verschlüsselt. Ausschalten jederzeit in
 den Einstellungen (Art. 6 Abs. 1 lit. a DSGVO).</p>
+
+<h2>10a. Newsletter (E-Mail)</h2>
+<p>Den Newsletter (Tipps und neue Funktionen, etwa einmal im Monat) bekommst du nur, wenn du ausdrücklich zustimmst –
+per Häkchen bei der Anmeldung, im Profil oder im Hinweis in der App. Deine E-Mail-Adresse ist dabei bestätigt
+(Code bei der Anmeldung oder Bestätigungs-Link). Gespeichert werden Zeitpunkt und Weg der Zustimmung als Nachweis.
+Verschickt wird über den Mail-Server unseres Hosters. Es gibt keine Öffnungs- oder Klick-Messung. Abmelden geht
+jederzeit mit dem Link in jeder Mail oder im Profil; danach bekommst du keinen Newsletter mehr. Mit dem Konto werden
+auch diese Angaben gelöscht (Art. 6 Abs. 1 lit. a DSGVO).</p>
 
 <h2>11. Nachrichten an den Entwickler und Fehlerberichte</h2>
 <p>Was du über „Nachricht ans Entwickler-Team“ schickst (Text, Screenshots), sieht nur der Betreiber. Der

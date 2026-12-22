@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.41** (`assistant/app/web/sw.js`)
-- Tests: 425 grün
+- App-Version: **v2.42** (`assistant/app/web/sw.js`)
+- Tests: 429 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 22.12.2026 – v2.42 Newsletter
   - 22.12.2026 – v2.41 Privat-Konten umgestellt, Support-Mail in der App
   - 22.12.2026 – v2.40 Fehler aus der App-Prüfung behoben
   - 22.12.2026 – Eigene Domain möglich, alte Adresse leitet weiter
   - 22.12.2026 – App-Mails: weniger Spam-verdächtig
-  - 22.12.2026 – Passwort-Grenzen wieder wie vorher
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,10 +28,12 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.41"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.42"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
+
+- **Newsletter führen:** Nach größeren Updates (für Nutzer sichtbare Neuerungen) einen Entwurf `assistant/app/newsletter/JJJJ-MM-thema.md` anlegen: 1. Zeile `Betreff: …`, 2. Zeile `Vorschau: …`, dann kurzer Text auf Deutsch (Du-Form, `{name}` = Vorname, `{adresse}` = App-Adresse – die Domain nie selbst ins Repo schreiben), Zeile `[Knopf: YPA öffnen]`. Keine Mail-Adressen, keine persönlichen Daten. Verschicken tut nur der Besitzer (Admin → Newsletter).
 
 ## 3. Zu Beginn jeder Aufgabe
 1. `cd assistant && python dev/start.py` – holt den neuesten Stand, zeigt Branch (voraus/hinter), Version, Tests,

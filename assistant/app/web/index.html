@@ -1722,6 +1722,7 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
       </div>
       <p class="foot" id="rg-invite-hint" style="padding-top:0;margin-top:-4px"><b>Optional</b> – du kannst das Feld leer lassen. Einladungscodes bekommst du nur vom Admin.</p>
       <label class="consent"><input type="checkbox" id="rg-accept"> <span>Ich habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen. Mir ist bewusst, dass meine Nachrichten von einer KI (Google Gemini) beantwortet werden, die Fehler machen kann.</span></label>
+      <label class="consent"><input type="checkbox" id="rg-nl"> <span>📬 Ja, schickt mir Tipps &amp; neue Funktionen per E-Mail (ca. 1× im Monat). Freiwillig, abmelden jederzeit.</span></label>
       <button class="btn full" style="margin-top:6px">Konto erstellen</button>
       <p class="foot" style="text-align:center">YPA ist ab 16 Jahren.</p>
       <button type="button" class="linkbtn" onclick="authStep('login')">Schon ein Konto? <b>Anmelden</b></button>
@@ -2274,6 +2275,7 @@ const HELP_W = {
   "Bezahlung & KI": "PayPal, Anbieter-Angaben und welcher KI-Anbieter antwortet.",
   "Fehler & Limits": "Fehler der letzten Tage, Tageslimits und welche Werkzeuge die KI nutzen darf.",
   "App-Mails": "Von welcher Adresse die App E-Mails schickt, z. B. Anmelde-Codes.",
+  "Newsletter": "Wer den Newsletter bekommt. Claude legt bei Updates Entwürfe an – du schaust die Vorschau an, schickst dir einen Test und tippst dann selbst auf „Senden“. Verschickt wird langsam im Hintergrund.",
   "Einladen & Links": "Leute einladen und den App-Link teilen.",
   "Mitteilung an alle": "Eine Nachricht an alle Nutzer schicken.",
   "Als Nutzer ansehen": "Die App so testen, wie ein Nutzer sie sieht – Kostenlos, Pro oder Premium.",
@@ -2336,14 +2338,34 @@ const TOUR = () => [
 ];
 window.tourStart = () => { [...document.querySelectorAll(".sheet-bg")].reverse().forEach(x => { const b = x.querySelector("[data-x]"); if (b) b.click(); else x.remove(); }); tourRun(TOUR(), {done: "Los geht's", onEnd: () => { show("today"); scrollTo(0, 0); }}); };
 function tourAsk(){
-  try { if (!localStorage.getItem("ypa-tour-new") || localStorage.getItem("ypa-pick")) return; localStorage.removeItem("ypa-tour-new"); } catch(_){ return; }
+  try { if (!localStorage.getItem("ypa-tour-new") || localStorage.getItem("ypa-pick")) return false; localStorage.removeItem("ypa-tour-new"); } catch(_){ return false; }
   const d = document.createElement("div"); d.className = "tut-ask";
   d.innerHTML = `<div class="in"><div style="font-size:48px">👋</div><b>Willkommen bei YPA!</b><p class="muted">Möchtest du eine kurze Tour durch die App? Dauert etwa 2 Minuten – du kannst jederzeit abbrechen.</p>
     <button type="button" class="btn full" data-go>Tour starten</button><button type="button" class="linkbtn" data-no>Nein, danke</button><p class="small muted" style="margin:6px 0 0">Später jederzeit: Profil → Hilfe & Kontakt → App-Tour</p></div>`;
   document.body.appendChild(d);
   d.querySelector("[data-go]").onclick = () => { d.remove(); tourStart(); };
   d.querySelector("[data-no]").onclick = () => d.remove();
+  return true;
 }
+/* Newsletter: einmaliger Hinweis (neue Konten nach 7 Tagen, bisherige Nutzer einmal) */
+function nlAsk(){
+  if (document.querySelector(".tut-ask")) return;
+  const d = document.createElement("div"); d.className = "tut-ask";
+  d.innerHTML = `<div class="in"><div style="font-size:48px">📬</div><b>Tipps per E-Mail?</b><p class="muted">Etwa einmal im Monat: neue Funktionen und Tipps, wie YPA dir noch mehr Arbeit abnimmt. Freiwillig – abmelden jederzeit mit einem Klick.</p>
+    <button type="button" class="btn full" data-go>Ja, gerne</button><button type="button" class="linkbtn" data-no>Nein, danke</button><p class="small muted" style="margin:6px 0 0">Später jederzeit: Profil → Mitteilungen → YPA-Newsletter</p></div>`;
+  document.body.appendChild(d);
+  d.querySelector("[data-go]").onclick = async () => { d.remove(); try { const r = await post("/app/api/newsletter", {on: true}); toast(r.status === "on" ? "Du bist dabei ✓" : "Fast geschafft: bitte den Link in der Mail antippen 📬"); } catch(e){ toast(e.message); } };
+  d.querySelector("[data-no]").onclick = () => { d.remove(); post("/app/api/newsletter", {asked: true}).catch(() => {}); };
+}
+window.nlToggle = async (btn) => {
+  const on = !btn.querySelector(".tgl").classList.contains("on");
+  try { const r = await post("/app/api/newsletter", {on});
+    btn.querySelector(".tgl").classList.toggle("on", r.status !== "off" && r.status !== "");
+    btn.querySelector(".small").textContent = NL_SUB[r.status] || NL_SUB[""];
+    toast(r.status === "pending" ? "Bitte den Link in der Mail antippen 📬" : r.status === "on" ? "Newsletter an ✓" : "Newsletter aus"); }
+  catch(e){ toast(e.message); }
+};
+const NL_SUB = {on: "An · Tipps & Neues ca. 1× im Monat", pending: "Bestätigungs-Mail geschickt – Link antippen", off: "Aus · Tipps & Neues ca. 1× im Monat", "": "Tipps & Neues per E-Mail · ca. 1× im Monat"};
 
 /* Nach der Anmeldung: gewähltes Modul setzen, „Bei dir oben“ ordnen, dann nur noch kaufen (Zurück → anderes Modul) */
 const onbGet = () => { try { return JSON.parse(localStorage.getItem("ypa-pick") || "null"); } catch(_){ return null; } };
@@ -2537,7 +2559,7 @@ window.rgAge = () => { const v = $("#rg-birth").value; let u = false;
   $("#rg-parent-cell").classList.toggle("hidden", !u); $("#rg-parent-hint").classList.toggle("hidden", !u); };
 window.register = async (e) => { e.preventDefault();
   const body = {name: $("#rg-name").value, email: $("#rg-email").value, password: $("#rg-pw").value,
-    invite: $("#rg-invite").value, accept: $("#rg-accept").checked, birth: $("#rg-birth").value,
+    invite: $("#rg-invite").value, accept: $("#rg-accept").checked, newsletter: $("#rg-nl").checked, birth: $("#rg-birth").value,
     parent_email: $("#rg-parent-cell").classList.contains("hidden") ? "" : $("#rg-parent").value, quiz: quizAnswers()};
   if (body.password !== $("#rg-pw2").value){ authErr("Die Passwörter stimmen nicht überein.", "Registrierung nicht möglich"); $("#rg-pw2").focus(); return; }
   if (!body.birth){ authErr("Bitte gib dein Geburtsdatum ein.", "Registrierung nicht möglich"); return; }
@@ -2767,7 +2789,7 @@ document.addEventListener("click", (e) => { if (tbEdit && e.target.closest("#tb-
 const admTab = () => localStorage.getItem("ypa-adm-tab") || "tag";
 window.admSetTab = (k) => { localStorage.setItem("ypa-adm-tab", k); scrollTo({top: 0}); loadToday(); };
 const admSeg = (on) => `<div class="seg adm-seg"><button type="button" class="${on === "tag" ? "on" : ""}" onclick="admSetTab('tag')">Mein Tag</button><button type="button" class="${on === "adm" ? "on" : ""}" onclick="admSetTab('adm')">Admin${window._admNeedN ? ` <span class="nw">${window._admNeedN}</span>` : ""}</button></div>`;
-const ADM_SEC = {"Als Nutzer ansehen": ["👀", "blue"], "Updates": ["⬆️", "green"], "Nutzer": ["👥", "blue"], "Bezahlung & KI": ["💶", "teal"], "App-Mails": ["📤", "indigo"],
+const ADM_SEC = {"Als Nutzer ansehen": ["👀", "blue"], "Updates": ["⬆️", "green"], "Nutzer": ["👥", "blue"], "Bezahlung & KI": ["💶", "teal"], "App-Mails": ["📤", "indigo"], "Newsletter": ["📰", "orange"],
   "Posteingang": ["📨", "orange"], "Fehler & Limits": ["🛠️", "gray"], "Woher kommen die Leute?": ["🧭", "purple"], "Mitteilung an alle": ["📣", "red"], "Einladen & Links": ["🔗", "green"]};
 function admSections(){   // Bereiche aus der Admin-Seite (#admin): Überschrift + folgende Blöcke
   const out = []; let cur = null;
@@ -2777,7 +2799,7 @@ function admSections(){   // Bereiche aus der Admin-Seite (#admin): Überschrift
 const admNice = (n) => { const k = Object.keys(ADM_SEC).find(x => x.toLowerCase() === n.toLowerCase()); if (k) return k;
   const m = n.match(/einladungscode\s*\((\d+)\)/i); return m ? `Alle Konten (${m[1]})` : n.charAt(0) + n.slice(1).toLowerCase(); };
 const admIcon = (n) => ADM_SEC[admNice(n)] || (/einladung/i.test(n) ? ["👤", "blue"] : /premium|anfrage/i.test(n) ? ["💎", "indigo"] : ["•", "gray"]);
-const ADM_ORDER = ["Updates", "Nutzer", "Posteingang", "Bezahlung & KI", "Fehler & Limits", "App-Mails", "Einladen & Links", "Mitteilung an alle", "Als Nutzer ansehen", "Woher kommen die Leute?"];
+const ADM_ORDER = ["Updates", "Nutzer", "Posteingang", "Bezahlung & KI", "Fehler & Limits", "App-Mails", "Einladen & Links", "Mitteilung an alle", "Newsletter", "Als Nutzer ansehen", "Woher kommen die Leute?"];
 const ADM_SUBTXT = {"Als Nutzer ansehen": "Die App wie ein Nutzer testen – Kostenlos, Pro, Premium"};
 function admSub(sec){ if (ADM_SUBTXT[admNice(sec.name)]) return ADM_SUBTXT[admNice(sec.name)]; const t = sec.nodes.map(e => [...e.querySelectorAll(".cell .grow")].map(g => (g.firstChild && g.firstChild.textContent || "").trim()).filter(Boolean)).flat();
   return t.length ? t.slice(0, 3).join(", ") + (t.length > 3 ? " …" : "") : (sec.nodes[0].textContent || "").trim().slice(0, 60); }
@@ -6735,6 +6757,7 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 4 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   const src = a.sources || [];
   h += `<div class="sec">Woher kommen die Leute?</div>` + (src.length ? `<div class="group">${src.map(x=>`<div class="cell ic"><div class="grow">${esc(x.label)}<div style="height:6px;border-radius:3px;background:var(--line,rgba(127,127,127,.2));margin-top:6px;overflow:hidden"><div style="height:100%;width:${x.pct}%;background:var(--accent)"></div></div></div><span class="val">${x.n} · ${x.pct} %</span></div>`).join("")}</div>` : `<div class="card muted" style="text-align:center">Noch keine Antworten aus der Kennenlern-Umfrage.</div>`);
+  h += `<div class="sec">Newsletter</div><div class="group"><button class="cell ic" onclick="nlAdmin()"><span class="badge b-orange">📰</span><div class="grow">Newsletter<div class="small muted">Abonnenten, Entwürfe von Claude, Vorschau & Senden</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Mitteilung an alle</div><div class="group"><button class="cell ic" onclick="broadcast()"><span class="badge b-orange">📢</span><div class="grow" style="color:var(--accent)">Nachricht an alle Nutzer<div class="small muted">Kommt bei jedem einzeln im Chat an (mit Push).</div></div><span class="chev">›</span></button></div>`;
   h += `<div class="sec">Einladen & Links</div><div class="group">
     <button class="cell ic" onclick="inviteUser()"><span class="badge b-green">🎟️</span><span class="grow" style="color:var(--accent)">Jemanden einladen</span><span class="chev">›</span></button>
@@ -7207,6 +7230,46 @@ window.adminTemplates = () => { const t = window._adm.templates || {};
     async (bg) => { const f = bg.querySelector("form");
       await post("/app/api/admin/settings", {templates: {wecker: f.wecker.value, fokus_an: f.fokus_an.value, fokus_aus: f.fokus_aus.value}}); toast("Gespeichert ✓"); renderAdmin(); });
 };
+window.nlAdmin = async () => {
+  const pg = listPage("Newsletter"), body = pg.querySelector("[data-body]");
+  const load = async () => {
+    body.innerHTML = LDC;
+    let r; try { r = await api("/app/api/admin/newsletter"); } catch(e){ body.innerHTML = `<p class="muted" style="padding:16px">${esc(e.message)}</p>`; return; }
+    const warn = !r.mail_ok ? "Erst unter „App-Mails“ einen Absender einrichten." : !r.legal_ok ? "Erst die Anbieter-Angaben (Impressum) ausfüllen." : "";
+    const q = r.queue;
+    let h = `<div class="group"><div class="cell"><div class="grow"><div style="font-size:30px;font-weight:700">${r.subs}</div><div class="small muted">Abonnenten${r.new_week ? ` · ${r.new_week} neu diese Woche` : ""}${r.pending ? ` · ${r.pending} unbestätigt` : ""}${r.off ? ` · ${r.off} abgemeldet` : ""}</div></div><span style="font-size:34px">📰</span></div></div>`;
+    if (warn) h += `<p class="small" style="color:var(--bad);margin:10px 6px">⚠️ ${esc(warn)}</p>`;
+    if (q) h += `<div class="group" style="margin-top:12px"><div class="cell"><div class="grow">Wird verschickt …<div class="small muted">${q.n} gesendet · noch ${q.left}${q.fail ? ` · ${q.fail} Fehler` : ""} · ca. ${r.per_hour} pro Stunde</div></div><span>⏳</span></div></div>`;
+    h += `<div class="sec">Entwürfe von Claude</div><div class="group">${r.drafts.length ? r.drafts.map(d => `<button class="cell ic" data-d="${esc(d.id)}"><span class="badge ${d.sent ? "b-gray" : "b-green"}">✍️</span><div class="grow">${esc(d.subject)}<div class="small muted">${d.sent ? `Gesendet am ${new Date(d.sent.at).toLocaleDateString("de-DE")} an ${d.sent.n}${d.sent.fail ? ` (${d.sent.fail} Fehler)` : ""}` : "Entwurf · bereit"}</div></div><span class="chev">›</span></button>`).join("") : `<div class="cell"><span class="grow muted">Noch keine Entwürfe.</span></div>`}</div>`;
+    h += `<div class="sec">Absender</div><div class="group"><button class="cell ic" data-from><span class="badge b-indigo">📤</span><div class="grow">${esc(r.from || "–")}<div class="small muted">Muss im Postfach als Adresse angelegt sein · ändern</div></div><span class="chev">›</span></button></div>
+      <p class="small muted" style="margin:8px 6px">Abonnenten haben selbst zugestimmt (Häkchen bei der Anmeldung, im Profil oder im Hinweis). Jede Mail hat einen Abmelde-Link.</p>`;
+    body.innerHTML = h;
+    body.querySelectorAll("[data-d]").forEach(b => b.onclick = () => nlDraft(r, r.drafts.find(d => d.id === b.dataset.d), load));
+    body.querySelector("[data-from]").onclick = async () => { const f = prompt("Absender-Adresse für den Newsletter:", r.from || ""); if (f === null) return;
+      try { await post("/app/api/admin/newsletter", {action: "from", from: f.trim()}); toast("Gespeichert ✓"); load(); } catch(e){ toast(e.message); } };
+  };
+  load();
+};
+async function nlDraft(r, d, reload){
+  const pg = listPage(d.subject.length > 28 ? "Newsletter-Entwurf" : d.subject), body = pg.querySelector("[data-body]");
+  body.innerHTML = LDC;
+  let pv; try { pv = await post("/app/api/admin/newsletter", {action: "preview", draft: d.id}); } catch(e){ body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  body.innerHTML = `<p class="small muted" style="margin:0 6px 6px">Betreff: <b>${esc(pv.subject)}</b></p>
+    <iframe sandbox title="Vorschau" style="width:100%;height:56vh;border:0;border-radius:14px;background:#f2f2f7"></iframe>
+    <button type="button" class="btn full" data-test style="margin-top:12px;background:var(--card);color:var(--accent)">Test an mich senden</button>
+    <button type="button" class="btn full" data-send style="margin-top:10px">${d.sent ? "Nochmal an" : "An"} ${r.subs} Abonnenten senden</button>
+    <p class="small muted" style="margin:8px 6px">Wird langsam verschickt (ca. ${r.per_hour} pro Stunde), damit dein Mail-Anbieter nicht blockiert. Du kannst die App dabei schließen.</p>`;
+  body.querySelector("iframe").srcdoc = pv.html;
+  body.querySelector("[data-test]").onclick = async (e) => { e.target.disabled = true;
+    try { const x = await post("/app/api/admin/newsletter", {action: "test", draft: d.id}); toast(`Test an ${x.to} geschickt ✓`); } catch(er){ toast(er.message); } e.target.disabled = false; };
+  body.querySelector("[data-send]").onclick = async (e) => {
+    if (!r.subs){ toast("Noch keine Abonnenten."); return; }
+    if (!confirm(`Newsletter „${d.subject}“ jetzt an ${r.subs} Abonnenten senden?`)) return;
+    e.target.disabled = true;
+    try { const x = await post("/app/api/admin/newsletter", {action: "send", draft: d.id, again: !!d.sent}); toast(`Wird an ${x.count} verschickt ✓`); pg.remove(); reload(); }
+    catch(er){ toast(er.message); e.target.disabled = false; }
+  };
+}
 window.broadcast = () => {
   sheet("Mitteilung an alle", `<div class="group"><div class="cell"><textarea class="field2" name="text" rows="5" maxlength="2000" placeholder="z. B. Heute Abend gibt's ein Update – die App ist kurz nicht erreichbar." style="resize:vertical"></textarea></div></div>
     <p class="foot">Geht an alle ${window._adm ? window._adm.count : ""} Nutzer, einzeln in ihren eigenen Chat. Niemand sieht, wer sie sonst noch bekommt.</p>`,
@@ -7415,7 +7478,8 @@ async function renderMoreInner(){
       <div class="small muted" style="margin-top:8px">${L.light ? "Jetzt kurze Antworten bis Mitternacht." : "Danach antwortet YPA kürzer bis Mitternacht."} To-dos, Termine & Co. zählen nicht mit. <a href="#" onclick="proSheet();return false">Ohne Limit mit Pro</a></div></div>`; }
   if (isGuest) api("/app/api/family").then(F => { window._fam = F; }).catch(() => {});
   h += `<div class="sec">Mitteilungen</div><div class="group">${pushOn ? `<div class="cell ic"><span class="badge b-gray">✉️</span><div class="grow">Test-Mitteilung<div class="small muted">So sieht eine Mitteilung aus</div></div><button class="btn small" onclick="testPush()">Senden</button></div>` : ""}
-    <button class="cell ic" data-sb="Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe" onclick="fokusPage()"><span class="badge b-indigo">🌙</span><div class="grow">Nicht stören<div class="small muted">In der Schule und beim Schlafen automatisch</div></div><span class="chev">›</span></button></div>
+    <button class="cell ic" data-sb="Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe" onclick="fokusPage()"><span class="badge b-indigo">🌙</span><div class="grow">Nicht stören<div class="small muted">In der Schule und beim Schlafen automatisch</div></div><span class="chev">›</span></button>
+    ${me.newsletter ? `<button class="cell ic" data-sb="Newsletter E-Mail Tipps Neuigkeiten" onclick="nlToggle(this)"><span class="badge b-orange">📰</span><div class="grow">YPA-Newsletter<div class="small muted">${NL_SUB[me.newsletter.status] || NL_SUB[""]}</div></div><span class="tgl ${["on","pending"].includes(me.newsletter.status) ? "on" : ""}"></span></button>` : ""}</div>
     ${isGuest ? "" : `<div class="sec">Mitteilungen kommen über</div><div class="group">${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}</div>`}`;
   h += `<div class="sec">Dein Assistent</div><div class="group">
     <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Premium Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button>
@@ -7772,7 +7836,7 @@ async function start(){
     if (me.paused){ showPaused(); return; }
     if (isGuest && me.premium_ended) setTimeout(() => premiumEnded(), 600);
     if (isGuest && onbGet()) setTimeout(() => onbBuy(), 700);
-    else if (isGuest) setTimeout(() => tourAsk(), 1500);
+    else if (isGuest) setTimeout(() => { if (!tourAsk() && me.newsletter && me.newsletter.ask) nlAsk(); }, 1500);
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread(); loadPremF();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));

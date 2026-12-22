@@ -1876,6 +1876,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "Das warst nicht du bzw. kennst du das Konto nicht? Antworte nicht auf diese E-Mail, sondern schreib uns "
                 "über das Impressum der App.\n\nDein YPA-Team")))
         data_ack_set(uid)  # Häkchen bei der Registrierung = Datenweitergabe bestätigt
+        if data.get("newsletter") is True:  # eigenes, nie vorausgefülltes Häkchen; E-Mail ist per Code bestätigt
+            from . import newsletter as _nl
+            _nl.subscribe(root.store, uid, root.now(), "Registrierung", confirmed=mail_ready())
         if approval and app_open:  # wird in 3 Minuten automatisch freigeschaltet – keine Meldung an den Admin
             return new_session(request, uid, "", quiet=True, payload={"ok": True, "pending": True, "rec": rec})
         if approval:
@@ -3335,6 +3338,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "viewing": {"module": vrow[0]["test"]} if vrow else None,
                 "usage": usage(svc) if svc.guest else None,
                 "support_email": legal.provider(root)["email"] if legal.complete(root) else "",
+                "newsletter": nl_me(uid, svc, v),
                 "premium": premium_info(root, folder_of_svc(svc)) if svc.guest else None,
                 "pro": pro_view(svc) if svc.guest else None,
                 "prices": my_prices(svc),
@@ -4899,8 +4903,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         rows = root.store.query("SELECT email FROM app_users WHERE id = ?", (uid,))
         return await mail_to((rows[0]["email"] if rows else "") or "", subject, body)
 
-    async def mail_to(to: str, subject: str, body: str) -> bool:
-        """E-Mail an eine beliebige Adresse (z. B. Warteliste) – über das Postfach des Admins."""
+    async def mail_to(to: str, subject: str, body: str, html_body: str = "", headers: dict | None = None,
+                      frm: str = "", frm_name: str = "") -> bool:
+        """E-Mail an eine beliebige Adresse (z. B. Warteliste) – über das Postfach des Admins.
+        frm/frm_name: anderer Absender (z. B. newsletter@…, muss im Postfach als Adresse angelegt sein)."""
         snd = app_sender(root)
         if not to or not (snd or root.gmail.configured):
             return False
@@ -4911,12 +4917,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         msg = EmailMessage()
         msg["To"], msg["Subject"] = to, subject
         msg["Date"] = formatdate(localtime=True)          # fehlendes Datum wirkt auf Spamfilter verdächtig
-        msg["Auto-Submitted"] = "auto-generated"          # ehrlich als automatische Mail kennzeichnen
+        if not headers:
+            msg["Auto-Submitted"] = "auto-generated"      # ehrlich als automatische Mail kennzeichnen
+        for k, v in (headers or {}).items():
+            msg[k] = v
         msg.set_content(body)
+        if html_body:
+            msg.add_alternative(html_body, subtype="html")
         try:
             if snd:  # eigener Absender (z. B. noreply@… über einen EU-Mail-Dienst)
-                msg["From"] = formataddr((snd.get("name") or "YPA", snd["from"]))
-                msg["Message-ID"] = make_msgid(domain=snd["from"].split("@")[1])
+                f_addr = frm or snd["from"]
+                msg["From"] = formataddr((frm_name or snd.get("name") or "YPA", f_addr))
+                msg["Message-ID"] = make_msgid(domain=f_addr.split("@")[1])
                 if MAIL_SEND:
                     await asyncio.to_thread(MAIL_SEND, snd["user"], snd["password"], msg)
                 else:
@@ -5767,6 +5779,231 @@ Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/wartel
         WL.remove(root, str(f.get("t") or ""))
         return HTMLResponse(legal._page("Ausgetragen", "<p>Du wurdest ausgetragen und deine E-Mail-Adresse "
                                         "gelöscht.</p>"))
+
+    # --- Newsletter ----------------------------------------------------------------------------------------
+    from . import newsletter as NL
+    nl_state: dict = {"task": None}
+
+    def nl_from() -> str:
+        snd = app_sender(root) or {}
+        cfg = root.store.get(NL.CFG_KEY) or {}
+        dom = (snd.get("from") or "").split("@")[-1]
+        return cfg.get("from") or (f"newsletter@{dom}" if dom else "")
+
+    def nl_user(uid: int):
+        rows = root.store.query("SELECT id, name, email, created FROM app_users WHERE id = ?", (uid,))
+        return rows[0] if rows else None
+
+    def nl_urls(tok: str) -> dict:
+        b = wl_base()
+        return {"app_url": f"{b}/app/", "unsub_url": f"{b}/newsletter/abmelden?t={tok}",
+                "imprint_url": f"{b}/impressum", "privacy_url": f"{b}/datenschutz"}
+
+    def nl_provider() -> str:
+        p = legal.provider(root)
+        return " · ".join(x for x in (p["name"], p["address"].replace(chr(10), ", ")) if x)
+
+    def nl_me(uid: int, svc, v) -> dict | None:
+        if not svc.guest or v:
+            return None
+        u = nl_user(uid)
+        ask = bool(u) and mail_ready() and NL.should_ask(root.store, uid, u["created"], root.now())
+        return {"status": NL.status(root.store, uid), "ask": ask}
+
+    async def nl_send_one(uid: int, d: dict) -> bool:
+        u, e = nl_user(uid), NL.subs(root.store).get(str(uid)) or {}
+        if not u or not u["email"] or not e.get("tok"):
+            return False
+        urls = nl_urls(e["tok"])
+        subject, text, page = NL.render(d, u["name"], urls["app_url"], urls["unsub_url"], urls["imprint_url"],
+                                        urls["privacy_url"], nl_provider())
+        hdr = {"List-Unsubscribe": f"<{urls['unsub_url']}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+               "Precedence": "bulk"}
+        return await mail_to(u["email"], subject, text, html_body=page, headers=hdr, frm=nl_from(),
+                             frm_name="YPA Newsletter")
+
+    async def nl_confirm_mail(uid: int) -> bool:
+        u, e = nl_user(uid), NL.subs(root.store).get(str(uid)) or {}
+        if not u or not e.get("tok"):
+            return False
+        link = f"{wl_base()}/newsletter/bestaetigen?t={e['tok']}"
+        return await mail_to(u["email"], "Bitte bestätige den YPA-Newsletter", (
+            f"Hallo {u['name'].split(' ')[0]},\n\ndu möchtest Tipps und neue Funktionen von YPA per E-Mail bekommen "
+            f"(ca. 1× im Monat). Bitte bestätige das mit einem Klick:\n\n{link}\n\nWarst du das nicht? Dann "
+            "ignoriere diese Mail einfach – du bekommst dann nichts.\n\nDein YPA-Team"))
+
+    async def nl_run() -> None:
+        """Arbeitet die Warteschlange ab: PER_HOUR Mails pro Stunde, übersteht Neustarts (Stand im Speicher)."""
+        import time as _t
+        gap = 3600 / max(1, NL.PER_HOUR)
+        while True:
+            q = root.store.get(NL.QUEUE_KEY)
+            if not q or not q.get("todo"):
+                if q:
+                    sent = root.store.get(NL.SENT_KEY) or {}
+                    sent[q["draft"]] = {"at": root.now().isoformat(), "n": q.get("n", 0), "fail": q.get("fail", 0),
+                                        "subject": q.get("subject", "")}
+                    root.store.set(NL.SENT_KEY, sent)
+                    root.store.set(NL.QUEUE_KEY, None)
+                    log.info("Newsletter %s fertig: %s gesendet, %s Fehler", q["draft"], q.get("n", 0), q.get("fail", 0))
+                return
+            d = NL.draft(q["draft"])
+            uid = q["todo"].pop(0)
+            t0 = _t.monotonic()
+            ok = bool(d) and NL.status(root.store, uid) == "on" and await nl_send_one(uid, d)
+            q["n" if ok else "fail"] = q.get("n" if ok else "fail", 0) + 1
+            root.store.set(NL.QUEUE_KEY, q)
+            await asyncio.sleep(max(0.0, gap - (_t.monotonic() - t0)) if q["todo"] else 0)
+
+    def nl_resume() -> None:
+        t = nl_state.get("task")
+        if (t is None or t.done()) and (root.store.get(NL.QUEUE_KEY) or {}).get("todo"):
+            nl_state["task"] = asyncio.create_task(nl_run())
+
+    @app.get("/app/api/newsletter")
+    async def nl_get(request: Request):
+        uid, svc, _ = ctx(request)
+        return {"status": NL.status(root.store, uid)}
+
+    @app.post("/app/api/newsletter")
+    async def nl_set(request: Request):
+        """on=true: anmelden (Bestätigungs-Link per Mail), on=false: abmelden, asked=true: Hinweis nicht mehr zeigen."""
+        uid, svc, _ = ctx(request)
+        if not svc.guest:
+            raise HTTPException(400, "Der Admin bekommt keinen Newsletter.")
+        if viewing(request):
+            raise HTTPException(403, "In der Testansicht nicht möglich.")
+        body = await request.json()
+        NL.mark_asked(root.store, uid, root.now())
+        if body.get("on") is True:
+            if not mail_ready():
+                raise HTTPException(503, "E-Mail-Versand ist gerade nicht eingerichtet.")
+            if NL.status(root.store, uid) != "on":
+                if ip_limited("nl", request, 5, 3600, add=True):
+                    raise HTTPException(429, "Bitte versuch es später nochmal.")
+                NL.subscribe(root.store, uid, root.now(), "Profil", confirmed=False)
+                await nl_confirm_mail(uid)
+        elif body.get("on") is False:
+            NL.unsubscribe(root.store, uid, root.now())
+        return {"ok": True, "status": NL.status(root.store, uid)}
+
+    @app.get("/newsletter/bestaetigen")
+    async def nl_confirm_page(t: str = ""):
+        ok = NL.confirm(root.store, t, root.now())
+        app_url = f"{wl_base()}/app/"
+        if ok is None:
+            return HTMLResponse(NL.page("Link ungültig", "Dieser Link ist abgelaufen oder wurde schon benutzt. In der App "
+                                        "unter Profil → Mitteilungen kannst du den Newsletter jederzeit einschalten.",
+                                        app_url), status_code=404)
+        return HTMLResponse(NL.page("Danke! 📬", "Du bist jetzt beim YPA-Newsletter dabei. Abmelden geht jederzeit "
+                                    "mit dem Link in jeder Mail.", app_url))
+
+    @app.get("/newsletter/abmelden")
+    async def nl_unsub_page(t: str = ""):
+        uid = NL.by_token(root.store, t)
+        app_url = f"{wl_base()}/app/"
+        if uid is None:
+            return HTMLResponse(NL.page("Link ungültig", "Dieser Abmelde-Link ist nicht (mehr) gültig.", app_url),
+                                status_code=404)
+        if NL.status(root.store, uid) == "off":
+            return HTMLResponse(NL.page("Abgemeldet", "Du bekommst keinen Newsletter mehr.", app_url))
+        form = (f'<form method="post"><input type="hidden" name="t" value="{_html.escape(t)}"><button type="submit" '
+                'style="background:#ff3b30;color:#fff;border:0;border-radius:12px;padding:13px 22px;font-size:16px;'
+                'font-weight:600">Newsletter abbestellen</button></form>')
+        return HTMLResponse(NL.page("Newsletter abbestellen?", "Ein Klick genügt – danach bekommst du keine "
+                                    "Newsletter-Mails mehr.", app_url, form))
+
+    @app.post("/newsletter/abmelden")
+    async def nl_unsub_post(request: Request, t: str = ""):
+        tok = t
+        if not tok:
+            try:
+                tok = str((await request.form()).get("t") or "")
+            except Exception:  # noqa: BLE001
+                tok = ""
+        uid = NL.by_token(root.store, tok)
+        if uid is not None:
+            NL.unsubscribe(root.store, uid, root.now())
+        return HTMLResponse(NL.page("Abgemeldet ✓", "Du bekommst keinen Newsletter mehr. Schade – du kannst ihn in "
+                                    "der App jederzeit wieder einschalten.", f"{wl_base()}/app/"),
+                            status_code=200 if uid is not None else 404)
+
+    @app.get("/app/api/admin/newsletter")
+    async def nl_admin(request: Request):
+        _, svc, _ = ctx(request)
+        owner_only(svc)
+        nl_resume()
+        allv = NL.subs(root.store)
+        ids = {r["id"] for r in root.store.query("SELECT id FROM app_users")}
+        stale = [u for u in allv if int(u) not in ids]
+        for u in stale:  # gelöschte Konten: Newsletter-Daten mit entfernen
+            NL.forget(root.store, int(u))
+        allv = NL.subs(root.store)
+        week = root.now().timestamp() - 7 * 86400
+        from datetime import datetime as _dt
+        on = [e for e in allv.values() if e.get("st") == "on"]
+        sent = root.store.get(NL.SENT_KEY) or {}
+        q = root.store.get(NL.QUEUE_KEY) or None
+        return {"subs": len(on), "pending": sum(1 for e in allv.values() if e.get("st") == "pending"),
+                "off": sum(1 for e in allv.values() if e.get("st") == "off"),
+                "new_week": sum(1 for e in on if _dt.fromisoformat(e.get("ok_at") or e["at"]).timestamp() >= week),
+                "drafts": [{"id": d["id"], "subject": d["subject"], "sent": sent.get(d["id"])} for d in NL.drafts()],
+                "queue": {"draft": q["draft"], "left": len(q.get("todo") or []), "n": q.get("n", 0),
+                          "fail": q.get("fail", 0)} if q else None,
+                "from": nl_from(), "mail_ok": bool(app_sender(root)), "legal_ok": legal.complete(root),
+                "per_hour": NL.PER_HOUR}
+
+    @app.post("/app/api/admin/newsletter")
+    async def nl_admin_post(request: Request):
+        """action: preview (HTML zurück) · test (an die Admin-Adresse) · send (an alle Abonnenten) · from (Absender)."""
+        uid, svc, _ = ctx(request)
+        owner_only(svc)
+        body = await request.json()
+        act = str(body.get("action") or "")
+        if act == "from":
+            f = str(body.get("from") or "").strip().lower()
+            if f and not EMAIL_RE.match(f):
+                raise HTTPException(400, "Das sieht nicht wie eine E-Mail-Adresse aus.")
+            root.store.set(NL.CFG_KEY, {**(root.store.get(NL.CFG_KEY) or {}), "from": f})
+            return {"ok": True, "from": nl_from()}
+        d = NL.draft(str(body.get("draft") or ""))
+        if not d:
+            raise HTTPException(404, "Entwurf nicht gefunden.")
+        if act == "preview":
+            urls = nl_urls("vorschau")
+            subject, _, page = NL.render(d, user_row(uid)["name"], urls["app_url"], urls["unsub_url"],
+                                         urls["imprint_url"], urls["privacy_url"], nl_provider())
+            return {"subject": subject, "html": page}
+        if not app_sender(root):
+            raise HTTPException(400, "Erst unter „App-Mails“ einen Absender einrichten.")
+        if not legal.complete(root):
+            raise HTTPException(400, "Erst die Anbieter-Angaben ausfüllen – ohne Impressum darf kein Newsletter raus.")
+        if act == "test":
+            to = str(body.get("to") or user_row(uid)["email"] or "").strip().lower()
+            if not EMAIL_RE.match(to):
+                raise HTTPException(400, "Für den Test fehlt eine E-Mail-Adresse.")
+            urls = nl_urls("test")
+            subject, text, page = NL.render(d, user_row(uid)["name"], urls["app_url"], urls["unsub_url"],
+                                            urls["imprint_url"], urls["privacy_url"], nl_provider())
+            ok = await mail_to(to, "[Test] " + subject, text, html_body=page, frm=nl_from(), frm_name="YPA Newsletter",
+                               headers={"Precedence": "bulk"})
+            if not ok:
+                raise HTTPException(502, f"Test-Mail ging nicht raus. Gibt es die Adresse {nl_from()} im Postfach "
+                                         "(bei checkdomain als „Weitere E-Mail-Adresse“)?")
+            return {"ok": True, "to": to}
+        if act == "send":
+            if (root.store.get(NL.QUEUE_KEY) or {}).get("todo"):
+                raise HTTPException(409, "Es wird gerade schon ein Newsletter verschickt.")
+            if (root.store.get(NL.SENT_KEY) or {}).get(d["id"]) and not body.get("again"):
+                raise HTTPException(409, "Dieser Newsletter wurde schon verschickt.")
+            todo = NL.active(root.store)
+            if not todo:
+                raise HTTPException(400, "Noch keine Abonnenten.")
+            root.store.set(NL.QUEUE_KEY, {"draft": d["id"], "subject": d["subject"], "todo": todo, "n": 0, "fail": 0,
+                                          "started": root.now().isoformat()})
+            nl_resume()
+            return {"ok": True, "count": len(todo), "hours": round(len(todo) / NL.PER_HOUR, 1)}
+        raise HTTPException(400, "Unbekannte Aktion.")
 
     @app.get("/app/api/admin/waitlist")
     async def admin_waitlist(request: Request):

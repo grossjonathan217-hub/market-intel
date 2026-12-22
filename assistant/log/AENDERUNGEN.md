@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.41** (`app/web/sw.js`). Tests: 425 grün (`python -m pytest -q`).
+- App-Version: **v2.42** (`app/web/sw.js`). Tests: 429 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.42 Newsletter
+- Häkchen bei der Registrierung (nie vorausgefüllt), Schalter im Profil, einmaliger Hinweis nach 7 Tagen bzw. für bisherige Nutzer
+- Bestätigungs-Link per Mail, Abmelden mit einem Klick (auch direkt in Gmail/iPhone-Mail), Nachweis der Zustimmung
+- Admin → Newsletter: Abonnenten, Entwürfe von Claude (app/newsletter/), Vorschau, Test an mich, langsamer Versand im Hintergrund (60/Std.)
+- Erster Entwurf: Dezember-Neuerungen; Datenschutzerklärung Abschnitt 10a
 
 ### 22.12.2026 – v2.41 Privat-Konten umgestellt, Support-Mail in der App
 - Alte Privat-Konten werden beim Öffnen automatisch zu „Berufstätig“; Privat-Pro behält „Eigene KI-Routinen“
