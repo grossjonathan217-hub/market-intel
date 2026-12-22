@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.34** (`app/web/sw.js`). Tests: 420 grün (`python -m pytest -q`).
+- App-Version: **v2.35** (`app/web/sw.js`). Tests: 420 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.35 Einrichtung und Profil als Pyramide mit Fenstern
+- Einrichtung: 4 Zeilen öffnen Fenster, Anleitungen öffnen eigene Fenster (nichts klappt mehr auf)
+- Profil: Dein Assistent, Hilfe & Kontakt, Über YPA & Rechtliches als Fenster
+- Suche im Profil findet auch Einträge in Fenstern
 
 ### 22.12.2026 – v2.34 Admin-Heute: Umschalter Mein Tag | Admin
 - Heute im Admin-Konto: Umschalter Mein Tag / Admin (merkt sich die Wahl)

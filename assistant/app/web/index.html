@@ -4358,6 +4358,9 @@ function sbOn(v){
   const q = $("#sb-q"); if (q && q.value){ q.value = ""; $("#sbar").classList.remove("has"); }
   if (on) setTimeout(() => sbFilter(""), 0);
 }
+// Zeilen, die ein Fenster öffnen: auch den Inhalt des Fensters durchsuchen
+function pyrText(c){ const m = (c.getAttribute("onclick") || "").match(/pyrWin\('(\w+)'\)/); if (!m) return "";
+  const h = document.querySelector(`.pyr-hold[data-hold="${m[1]}"]`); return h ? " " + h.textContent + " " + [...h.querySelectorAll("[data-sb]")].map(x => x.dataset.sb).join(" ") : ""; }
 function sbFilter(raw){
   const root = $(SB_VIEWS[current] || "#none"); if (!root) return;
   root.querySelectorAll(".sb-hide").forEach(x => x.classList.remove("sb-hide"));
@@ -4374,7 +4377,7 @@ function sbFilter(raw){
       const secHit = secEl && hit(secEl.textContent);
       const cells = [...el.querySelectorAll(":scope > .cell, :scope > button, :scope > a, :scope > label, :scope > div")];
       let n = 0;
-      for (const c of cells){ const ok = secHit || hit(c.textContent + " " + (c.dataset.sb || "") + " " + [...c.querySelectorAll("[data-sb]")].map(x => x.dataset.sb).join(" ")); c.classList.toggle("sb-hide", !ok); if (ok) n++; }
+      for (const c of cells){ const ok = secHit || hit(c.textContent + " " + (c.dataset.sb || "") + " " + [...c.querySelectorAll("[data-sb]")].map(x => x.dataset.sb).join(" ") + pyrText(c)); c.classList.toggle("sb-hide", !ok); if (ok) n++; }
       if (!cells.length && !hit(el.textContent)) el.classList.add("sb-hide");
       if (cells.length && !n) el.classList.add("sb-hide");
       if (n || (!cells.length && hit(el.textContent))) any = true;
