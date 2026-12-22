@@ -1,18 +1,7 @@
 {
- "mann": {
-  "vorlage": "mann_referenz",
-  "art": "The speaker talks calmly and warmly, like to a good friend."
- },
- "frau": {
-  "vorlage": "frau_referenz",
-  "art": "The speaker talks calmly and warmly, like to a good friend."
- },
- "lebhaft": {
-  "vorlage": "final_referenz",
-  "art": "The speaker talks calmly and warmly, like to a good friend."
- },
- "mensch": {
-  "vorlage": "mensch_referenz",
-  "art": "The speaker talks calmly and warmly, like to a good friend."
- }
+ "motiviert": {"modell": "vox", "vorlage": "mann_referenz", "stil": "begeistert, motiviert, voller Energie, strahlend, wie ein Creator, der sein Lieblingsprodukt empfiehlt", "umfang": [11, 19], "kraft": -5},
+ "mann": {"modell": "higgs", "vorlage": "mann_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."},
+ "frau": {"modell": "higgs", "vorlage": "frau_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."},
+ "lebhaft": {"modell": "higgs", "vorlage": "final_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."},
+ "mensch": {"modell": "higgs", "vorlage": "mensch_referenz", "stil": "The speaker talks calmly and warmly, like to a good friend."}
 }

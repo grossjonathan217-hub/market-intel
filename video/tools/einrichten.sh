@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Macht eine neue Sitzung startklar für die Film-Werkzeuge (mehrfach ausführbar, ca. 1–2 Minuten).
-#   bash video/tools/einrichten.sh [ordner] [app|stimme]      ordner: wohin (Standard ~/ypa-film)
-#     app: zusätzlich die echte App auschecken und starten     stimme: zusätzlich den Sprecher holen (12 GB, braucht 12 GB Arbeitsspeicher)
+#   bash video/tools/einrichten.sh [ordner] [app|stimme [higgs]]      ordner: wohin (Standard ~/ypa-film)
+#     app: zusätzlich die echte App auschecken und starten     stimme: zusätzlich den Sprecher holen (5 GB, braucht 7 GB Arbeitsspeicher; mit higgs weitere 12 GB / 12 GB)
 # Danach:  <ordner>/venv/bin/python video/tools/film/mach.py <projekt> holen    und z. B.  … bilder 7 9 && … schnitt
 set -euo pipefail
 Z="$(mkdir -p "${1:-$HOME/ypa-film}" && cd "${1:-$HOME/ypa-film}" && pwd)"; REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -20,10 +20,14 @@ if [ "${2:-}" = "app" ]; then      # App-Stand, mit dem test5 gefilmt wurde; fü
   [ -n "$da" ] || { echo "App ist nicht gestartet, Protokoll $Z/app.log:"; tail -5 "$Z/app.log"; exit 1; }
   echo "App: http://127.0.0.1:${PORT:-8766} – Aufnahme mit: YPA_APP=$Z/app node video/tools/app_film.mjs <projekt> [szene …] --sicher"
 fi
-if [ "${2:-}" = "stimme" ]; then   # Higgs TTS 2: fester Stand, nur Modelldaten (kein Programmcode aus dem Netz); Lizenz siehe video/stimme/README.md
-  umgebung "$Z/stimmvenv" torch "transformers>=5.3" soundfile scipy opencv-python-headless faster-whisper praat-parselmouth
-  hol() { local d="$Z/higgs/$1" r="$2"; shift 2; mkdir -p "$d"; for f in "$@"; do [ -s "$d/$f" ] || { curl -sSL --fail --retry 5 -C - "https://huggingface.co/$r/$f" -o "$d/$f.teil" && mv "$d/$f.teil" "$d/$f"; }; done; }
-  hol modell bosonai/higgs-tts-2-3b-base/resolve/d80c511612b3040ff2877ce3d408747df1739f11 LICENSE config.json generation_config.json processor_config.json tokenizer.json tokenizer_config.json special_tokens_map.json chat_template.jinja model.safetensors
-  hol tok bosonai/higgs-audio-v2-tokenizer/resolve/815a03f1b57dcb5ae918db415f22cd0c8a6f0f54 LICENSE config.json preprocessor_config.json model.safetensors
-  echo "Stimme: STIMMMODELL=$Z/higgs $Z/stimmvenv/bin/python video/tools/stimme.py <projekt>"
+if [ "${2:-}" = "stimme" ]; then   # Sprecher: feste Stände, nur Modelldaten (kein Programmcode aus den Modellordnern); Lizenzen siehe video/stimme/README.md
+  umgebung "$Z/stimmvenv" torch "transformers>=5.3" voxcpm==2.0.3 soundfile scipy opencv-python-headless faster-whisper praat-parselmouth
+  hol() { local d="$Z/stimmmodell/$1" r="$2"; shift 2; mkdir -p "$d"; for f in "$@"; do [ -s "$d/$f" ] || { curl -sSL --fail --retry 5 -C - "https://huggingface.co/$r/$f" -o "$d/$f.teil" && mv "$d/$f.teil" "$d/$f"; }; done; }
+  hol vox openbmb/VoxCPM2/resolve/7936080b41163874f38610f46f438e2c0757f9fd config.json tokenizer.json tokenizer_config.json special_tokens_map.json audiovae.pth model.safetensors
+  hol klang microsoft/wavlm-base-plus-sv/resolve/feb593a6c23c1cc3d9510425c29b0a14d2b07b1e config.json preprocessor_config.json pytorch_model.bin      # vergleicht nur, ob die Stimme gleich geblieben ist
+  if [ "${3:-}" = "higgs" ]; then  # für die Stimmen mann, frau, lebhaft
+    hol modell bosonai/higgs-tts-2-3b-base/resolve/d80c511612b3040ff2877ce3d408747df1739f11 LICENSE config.json generation_config.json processor_config.json tokenizer.json tokenizer_config.json special_tokens_map.json chat_template.jinja model.safetensors
+    hol tok bosonai/higgs-audio-v2-tokenizer/resolve/815a03f1b57dcb5ae918db415f22cd0c8a6f0f54 LICENSE config.json preprocessor_config.json model.safetensors
+  fi
+  echo "Stimme: STIMMMODELL=$Z/stimmmodell $Z/stimmvenv/bin/python video/tools/stimme.py <projekt>"
 fi
