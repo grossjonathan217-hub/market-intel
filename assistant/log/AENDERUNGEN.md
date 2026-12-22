@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.43** (`app/web/sw.js`). Tests: 429 grün (`python -m pytest -q`).
+- App-Version: **v2.44** (`app/web/sw.js`). Tests: 430 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 22.12.2026 – v2.44 Einheitliches YPA-Dunkelblau, alle Knöpfe gleich
+- 143 Apple-Hellblau-Stellen durch YPA-Dunkelblau ersetzt (Dunkel-Modus: helles YPA-Blau für Schrift)
+- Hauptknopf, Zweitknopf, Textknopf überall gleich gebaut
+- Alle Zurück-Knöpfe mit demselben Pfeil, gleicher Größe und Farbe
 
 ### 22.12.2026 – v2.43 Support nach Tarif, Kauf-Fenster zeigt Funktionen
 - Kostenlos & Pro: Support per E-Mail (Pro mit Vorrang, Betreff [Pro]); Premium: direkt in der App mit Vorrang + E-Mail
