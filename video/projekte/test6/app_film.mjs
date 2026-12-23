@@ -82,14 +82,14 @@ export default {
         const r = document.querySelector('.ln-ring'), p = 25 * s5(K.seg(t, .25, 1.25)) + 25 * s5(K.seg(t, Z.haken + .12, Z.haken + 1.0)); if (r) r.style.setProperty('--p', p.toFixed(2));
         const b = document.querySelector('#einheit .ln-ok'); if (b) { const x = K.seg(t, Z.haken - .16, Z.haken + .10); b.style.transform = `scale(${1 - .10 * Math.sin(Math.PI * x)})`; b.style.filter = x > 0 ? `brightness(${1 + 1.2 * Math.sin(Math.PI * x)})` : ''; }
         const f = document.querySelector('#einheit.done .ln-card'); if (f) f.style.opacity = 1 - .45 * s5(K.seg(t, Z.haken + .1, Z.haken + .6));
-      }), finger: [{t: Z.lernen.haken + .06, sel: '#einheit .ln-ok'}], heben: {klausur: {sel: '#klausur', live: [1.0, Z.lernen.sek]}, einheit: {sel: '#einheit', live: [1.3, Z.lernen.sek]}, ringkarte: {sel: '#ringkarte', live: [.5, Z.lernen.sek]}, woche: {sel: '#woche', live: [.9, Z.lernen.sek]}}},
+      }), finger: [{t: Z.lernen.haken + .06, sel: '#einheit .ln-ok'}], heben: {klausur: {sel: '#klausur', live: [1.0, Z.lernen.sek]}, einheit: {sel: '#einheit .ln-card', live: [1.3, Z.lernen.sek]}, ringkarte: {sel: '#ringkarte', live: [.5, Z.lernen.sek]}, woche: {sel: '#woche', live: [.9, Z.lernen.sek]}}},
 
     // Heute: der ganze Tag auf einen Blick, dann Stundenplan, Hausaufgaben, Termine
     heute: {wer: 'guest', sek: Z.heute.sek, vor: `(async () => { window.shootStar = () => {}; ${neuHeute} ${warte(900)} ['Stundenplan', 'Hausaufgaben', 'Termine'].forEach((k, i) => { const e = [...document.querySelectorAll('#today .cell.tbar[data-k="' + k + '"]')].find(x => x.offsetParent); if (e) e.id = 'zeile' + i; }); const e = document.querySelector('#zeile1').getBoundingClientRect(); window.ROLL = Math.round(e.top + e.height / 2 + scrollY - 452); })()`,
       bild: mit(Z.heute, (t, Z, s5) => {
         const z = [...document.querySelectorAll('.hero2 .hs > *')]; z.forEach((e, i) => { e.id = 'kachel' + i; const x = K.seg(t, .15 + i * .13, .85 + i * .13); e.style.transform = `translateY(${(1 - K.aus(x)) * 40}px) scale(${.85 + .15 * K.aus(x)})`; e.style.opacity = K.seg(x, 0, .3); });
         window.scrollTo(0, Math.round(3 * ROLL * s5(K.seg(t, Z.rollen[0], Z.rollen[1]))) / 3);
-      }), finger: [{von: Z.heute.rollen[0], bis: Z.heute.rollen[1] - .46, xy: [322, 700]}], heben: Object.fromEntries([...[0, 1, 2].map(i => ['kachel' + i, {sel: '#kachel' + i, live: [.6, Z.heute.rollen[0] + .5]}]), ...[0, 1, 2].map(i => ['zeile' + i, {sel: '#zeile' + i, live: [Z.heute.rollen[1] - .3, Z.heute.sek]}])])},
+      }), finger: [{von: Z.heute.rollen[0], bis: Z.heute.rollen[1] - .46, xy: [322, 700]}], heben: Object.fromEntries([...[0, 1, 2].map(i => ['kachel' + i, {sel: '#kachel' + i, live: [.6, Z.heute.rollen[0] + .5]}]), ...[0, 1, 2].map(i => ['zeile' + i, {sel: '#zeile' + i, r: 16, live: [Z.heute.rollen[1] - .3, Z.heute.sek]}])])},
 
     // Abends auf dem Sperrbildschirm: Erinnerung, dann die Warnung zum Probe-Abo (Texte wie in der App: planner.py)
     erinnerung: {html: p => sperre(`<div class="datum">Donnerstag, 14. Januar</div><div class="uhr">18:00</div>${knoepfe}
@@ -99,9 +99,9 @@ export default {
       bild: mit(Z.erinnerung, (t, Z) => { const zeig = (id, a, von) => { const x = K.seg(t, a, a + .85), b = document.querySelector(id); b.style.transform = `translateY(${((1 - K.feder(x)) * von).toFixed(2)}px) scale(${.86 + .14 * K.aus(x)})`; b.style.opacity = K.seg(x, 0, .22); }; zeig('#banner', Z.eins, -120); zeig('#abowarnung', Z.zwei, 150); }),
       heben: {banner: {sel: '#banner', t: Z.erinnerung.eins + .55, weg: [Z.erinnerung.eins + .58, Z.erinnerung.einsweg]}, abowarnung: {sel: '#abowarnung', t: Z.erinnerung.zwei + .55, weg: [Z.erinnerung.zwei + .58, 99]}}},
 
-    abos: {wer: 'guest', sek: Z.abos.sek, vor: `(async () => { ${neuHeute} ${warte(500)} finPage(); ${warte(700)} finAbos(); ${warte(800)} window.PG = [...document.querySelectorAll('.sheet-bg')].at(-1); const c = PG.querySelector('.group .cell'); c.id = 'probeabo'; window.XN = PG.querySelector('.xtop .xn'); window.XH = XN.innerHTML; })()`,
-      bild: mit(Z.abos, (t, Z, s5) => { const q = s5(K.seg(t, Z.zaehl[0], Z.zaehl[1])); XN.innerHTML = q >= 1 ? XH : XH.replace(/[\d]+,[\d]{2}/, (40.97 * q).toFixed(2).replace('.', ',')); [...PG.querySelectorAll('.group .cell')].forEach((e, i) => { const x = K.seg(t, .12 + i * .1, .85 + i * .1); e.style.opacity = K.seg(x, 0, .35); e.style.transform = x < 1 ? `translateY(${(1 - K.aus(x)) * 40}px)` : ''; }); }),
-      heben: {probeabo: {sel: '#probeabo', live: [.75, Z.abos.sek]}}},
+    abos: {wer: 'guest', sek: Z.abos.sek, vor: `(async () => { ${neuHeute} ${warte(500)} finPage(); ${warte(700)} finAbos(); ${warte(800)} window.PG = [...document.querySelectorAll('.sheet-bg')].at(-1); const c = PG.querySelector('.group .cell'); c.id = 'probeabo'; window.XN = PG.querySelector('.xtop .xn'); window.XH = XN.innerHTML; window.XJ = [...PG.querySelectorAll('.xtop *')].find(e => !e.children.length && /im Jahr/.test(e.textContent)); window.XJT = XJ ? XJ.textContent : ''; })()`,
+      bild: mit(Z.abos, (t, Z, s5) => { const q = s5(K.seg(t, Z.zaehl[0], Z.zaehl[1])); XN.innerHTML = q >= 1 ? XH : XH.replace(/[\d]+,[\d]{2}/, (40.97 * q).toFixed(2).replace('.', ',')); if (XJ) XJ.textContent = q >= 1 ? XJT : XJT.replace(/[\d.]+,[\d]{2}/, (491.64 * q).toFixed(2).replace('.', ',')); [...PG.querySelectorAll('.group .cell')].forEach((e, i) => { const x = K.seg(t, .12 + i * .1, .85 + i * .1); e.style.opacity = K.seg(x, 0, .35); e.style.transform = x < 1 ? `translateY(${(1 - K.aus(x)) * 40}px)` : ''; }); }),
+      heben: {probeabo: {sel: '#probeabo', r: 16, live: [.75, Z.abos.sek]}}},
 
     bericht: {wer: 'guest', sek: Z.bericht.sek, vor: `(async () => { ${neuHeute} ${warte(700)} monthReport(); ${warte(900)} const c = document.querySelector('.mr-big').closest('.card'); c.id = 'bericht'; window.GROSS = document.querySelector('.mr-big').textContent; })()`,
       bild: mit(Z.bericht, (t, Z) => {

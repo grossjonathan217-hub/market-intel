@@ -122,12 +122,17 @@ def sprecher(x, sr, druck=.5, farbe=.65):
 SPR = getattr(RG, os.environ.get("SPRECHER", "STIMME"), None)                # welche Sprecher-Liste aus regie.py
 def stimme(R):
     """Alle Sprachaufnahmen an ihrem Platz, trocken und nah wie im Tonstudio (Hall macht sie messbar schlechter verständlich; RAUM in regie.py > 0 gibt etwas davon dazu).
-    Eintrag: (Sekunde, Datei, dict(laut=dB, druck=0…1, farbe=0…1, teil=1…)); teil = nur dieses Stück der Datei (Grenzen aus <datei>.json, siehe stimme.py)."""
-    aus = np.zeros((N, 2)); fertig = {}; raum_ = getattr(RG, "RAUM", 0.)
+    Eintrag: (Sekunde, Datei, dict(laut=dB, druck=0…1, farbe=0…1, teil=1…)); teil = nur dieses Stück der Datei (Grenzen aus <datei>.json, siehe stimme.py).
+    Hand am Regler: Stücke, die lauter oder leiser als die Mitte sind, werden um AUSGLEICH (Standard .6) angenähert, höchstens 3 dB – jeder Satz bleibt auch über Musik verständlich, die Betonung bleibt."""
+    aus = np.zeros((N, 2)); fertig = {}; raum_ = getattr(RG, "RAUM", 0.); L = []
     for z, datei, o in SPR:
         k = (datei, o.get("druck", .5), o.get("farbe", .65))
         if k not in fertig: x, sr = sf.read(os.path.join(P, datei)); fertig[k] = sprecher(x, sr, *k[1:])
-        a, e = json.load(open(os.path.join(P, datei[:-4] + ".json"), encoding="utf-8"))["grenzen"][o["teil"] - 1:o["teil"] + 1] if "teil" in o else (0, 1e4); y = fertig[k][int(a * SR):int(e * SR)] * db(o.get("laut", 0)); b = 480; y[:b] *= np.linspace(0, 1, b); y[-b:] *= np.linspace(1, 0, b)
+        a, e = json.load(open(os.path.join(P, datei[:-4] + ".json"), encoding="utf-8"))["grenzen"][o["teil"] - 1:o["teil"] + 1] if "teil" in o else (0, 1e4); y = fertig[k][int(a * SR):int(e * SR)].copy(); b = 480; y[:b] *= np.linspace(0, 1, b); y[-b:] *= np.linspace(1, 0, b)
+        q = rms(y, 60); L.append((z, y, 10 * math.log10((y[q > q.max() * .12] ** 2).mean() + 1e-12), o.get("laut", 0)))
+    mitte = np.median([p for _, _, p, _ in L]) if L else 0
+    for z, y, p, laut in L:
+        y = y * db(laut + float(np.clip((mitte - p) * getattr(RG, "AUSGLEICH", .6), -3, 3)))
         h = huelle(y, 3, 40); i = int(z * SR) - int(np.flatnonzero(h > h.max() * .05)[0]); a, e = max(0, i), min(N, i + len(y)); aus[a:e] += y[a - i:e - i, None] * .7071
     return aus + (np.stack([fftconvolve(aus[:, k], R[:, k])[:N] for k in (0, 1)], 1) * .045 * raum_ if raum_ else 0.)
 

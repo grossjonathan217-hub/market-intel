@@ -44,6 +44,9 @@ for name, f in D.items():
     if ruck: print(f"{name}: Ruck bei {ruck[:6]}"); fehler += len(ruck)
     v = [float(np.abs(np.array(b) - np.array(a)).max()) for a, b in zip(X, X[1:]) if a is not None and b is not None and im_bild(b)]
     if v: print(f"  {name:22s} schnellste Bewegung {max(v):5.0f} px/Bild")
+for id, (k, sz, a, e, *_) in G.HEBEN.items():                     # was abgehoben ist, muss vor dem nächsten Seitenwechsel wieder auf dem Bildschirm liegen (sonst steht es still, während die Seite wegrutscht)
+    for ab, neu, *_ in G.SCHIRM[k]:
+        if neu != sz and ab > a and G.heb(id, ab + .05) > .25: print(f"Element {id}: beim Wechsel zu {neu} ({ab:.2f} s) noch zu {G.heb(id, ab + .05):.0%} abgehoben"); fehler += 1; break
 i = 0; s = []
 while i < n:
     j = i

@@ -4,7 +4,7 @@
 // <projekt>/app_film.mjs exportiert: default {port, cookies, zeit, fps, vorher, szenen: {name: {wer, sek, uhr, css, vor, bild, heben}}}
 //   vor():  einmal in der Seite (async).  bild(t): in der Seite, je Bild; t in Sekunden. Helfer in der Seite: K.einmal(id, wenn, fn), K.ease(x), K.feder(x), K.seg(t,a,b)
 //   heben:  {id: {sel, t, weg: [von, bis], rand}}  -> freigestelltes Element el_<id>.png (4-fach) bei Zeit t; im Zeitraum weg ist es auf dem Bildschirm unsichtbar
-//           {id: {sel, live: [von, bis]}}  -> bewegliches Element: Lage je Bild in meta.json (el.<id>.live), der Compositor schneidet es direkt aus dem laufenden Bild
+//           {id: {sel, live: [von, bis], r}}  -> bewegliches Element (r: Eckenradius in pt, z. B. für Zeilen einer Liste, die selbst keine runden Ecken haben): Lage je Bild in meta.json (el.<id>.live), der Compositor schneidet es direkt aus dem laufenden Bild
 //   finger: [{t, sel}, {von, bis, xy}]  -> dezenter Tipp-Punkt: tippt bei t auf ein Element bzw. zieht die Seite mit
 //   frei:   true = durchsichtiger Hintergrund (PNG, z. B. Uhr des Sperrbildschirms über einem Clip)
 //   html:   statt der App eine eigene Seite (Sperrbildschirm, Home-Bildschirm)
@@ -63,13 +63,13 @@ async function drehe(name, b) {
     for (const [id, h] of Object.entries(H)) if (Math.round(h.t * fps) === f) {
       const el = p.locator(h.sel).first(); if (!await el.count()) { fehler.push('fehlt: ' + h.sel); continue; }
       const r = await el.evaluate(e => { e.style.opacity = ''; const q = e.getBoundingClientRect(), z = getComputedStyle(e); return {x: q.x, y: q.y, w: q.width, h: q.height, r: parseFloat(z.borderTopLeftRadius) || 0}; });
-      meta.el[id] = r; if (h.weg) r.weg = h.weg; const m = h.rand ?? 0;
+      if (h.r) r.r = h.r; meta.el[id] = r; if (h.weg) r.weg = h.weg; const m = h.rand ?? 0;
       await p.evaluate(sel => { const e = document.querySelector(sel); const st = document.createElement('style'); st.id = 'frei'; st.textContent = 'html,body{background:transparent!important}body *{visibility:hidden!important}html::before,html::after,body::before,body::after,body *::before,body *::after{visibility:hidden!important}[data-frei],[data-frei] *{visibility:visible!important}[data-frei]::before,[data-frei]::after,[data-frei] *::before,[data-frei] *::after{visibility:visible!important}'; e.setAttribute('data-frei', '1'); document.head.appendChild(st); }, h.sel);
       await p.screenshot({path: path.join(B, `el_${id}.png`), omitBackground: true, clip: {x: r.x - m, y: r.y - m, width: r.w + 2 * m, height: r.h + 2 * m}});
       await p.evaluate(() => { document.getElementById('frei')?.remove(); document.querySelectorAll('[data-frei]').forEach(e => e.removeAttribute('data-frei')); });
     }
     for (const [id, h] of Object.entries(H)) if (h.live && t >= h.live[0] && t <= h.live[1]) {
-      const r = await p.locator(h.sel).first().evaluate(e => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0].map(v => +v.toFixed(2)); });
+      const r = await p.locator(h.sel).first().evaluate(e => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0].map(v => +v.toFixed(2)); }); if (h.r) r[4] = h.r;
       (meta.el[id] ||= {x: r[0], y: r[1], w: r[2], h: r[3], r: r[4], live: {}}).live[f] = r;
     }
     await p.evaluate(({H, t}) => { for (const h of H) { const e = document.querySelector(h.sel); if (!e || !h.weg) continue; if (t >= h.weg[0] && t < h.weg[1]) { e.style.opacity = '0'; e.dataset.weg = 1; } else if (e.dataset.weg) { e.style.opacity = ''; delete e.dataset.weg; } } }, {H: Object.values(H), t});

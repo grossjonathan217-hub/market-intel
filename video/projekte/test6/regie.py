@@ -88,7 +88,7 @@ def _szenen():
                 chat=dict(sek=sek("chat"), worte=[[a, r("chat", b), r("chat", c)] for a, b, c in w], tast=[r("chat", T["hinein"] - .10), r("chat", T["senden"] + .06)], senden=r("chat", T["senden"]), denkt=r("chat", T["senden"] + .42), antwort=r("chat", T["senden"] + .98), schnuppe=r("chat", T["chat"] + 1.0)),
                 kalender=dict(sek=sek("kalender")), lernen=dict(sek=sek("lernen"), tage=r("lernen", W("p3", "Jeden") - .05), haken=r("lernen", W("p3", "abhaken") + .12)),
                 heute=dict(sek=sek("heute"), rollen=[r("heute", W("p3", "ansteht") + .15), r("heute", W("p3", "dein") - .02)]), erinnerung=dict(sek=sek("erinnerung"), eins=r("erinnerung", W("p4", "meldet") - .45), zwei=r("erinnerung", T["probe"]), einsweg=99),
-                abos=dict(sek=sek("abos"), zaehl=[r("abos", W("p4", "dich") - .10), r("abos", W("p4", "kosten") + .10)]), bericht=dict(sek=sek("bericht")))
+                abos=dict(sek=sek("abos"), zaehl=[.10, r("abos", W("p4", "kosten") + .10)]), bericht=dict(sek=sek("bericht")))
 
 # ---------- Abhebende Bedienelemente der echten App ----------
 # id: (handy, szene, element, start, ende, höhe cm, vergrößerung, versatz (x, z) cm, drehung (rx, ry, rz) relativ)
@@ -99,12 +99,12 @@ HEBEN = {
     "premium": ("C", "tarif_premium", T["premium"] + .92, T["nah"] + 1.05, 2.4, 1.20, (0, -.22), (2, 0, 4)),
     "eingabe": ("C", "chat", T["tippen"] - .45, T["senden"] - .05, 1.5, 1.16, (0, .30), (1, 0, 3)),
     "frage": ("C", "chat", T["senden"] + .75, T["senden"] + 1.9, .8, 1.05, (-.14, -.10), (0, 0, 3)),
-    "antwort": ("C", "chat", W("p2", "siehst") - .25, T["kalender"] + .45, 1.3, 1.08, (.24, -.16), (1, 0, 4)),
+    "antwort": ("C", "chat", T["senden"] + 1.50, T["kalender"] + .02, 1.3, 1.08, (.24, -.16), (1, 0, 4)),
     "termin0": ("C", "kalender", T["kalender"] + 1.25, T["lernen"] + .02, 1.1, 1.06, (.05, -.02), (1, 0, -4)),
     "termin1": ("C", "kalender", T["kalender"] + 1.45, T["lernen"] + .08, 1.5, 1.06, (.10, -.05), (1, 0, -4)),
     "termin2": ("C", "kalender", T["kalender"] + 1.65, T["lernen"] + .14, 1.9, 1.06, (.15, -.05), (1, 0, -4)),
     "klausur": ("C", "lernen", W("p3", "Lernplan") - .30, W("p3", "Jeden") + .35, 1.9, 1.10, (0, -.05), (2, 0, 4)),
-    "einheit": ("C", "lernen", W("p3", "kleines") - .30, T["heute"] - .02, 1.7, 1.10, (0, -.05), (1, 0, -3)),
+    "einheit": ("C", "lernen", W("p3", "kleines") - .30, T["heute"] - .02, 1.7, 1.10, (.24, -.05), (1, 0, -3)),
     "kachel0": ("C", "heute", W("p3", "Und", 2) + 0.62, W("p3", "ansteht") + 0.00, 1.0, 1.06, (-.12, .1), (0, 0, 3)),
     "kachel1": ("C", "heute", W("p3", "Und", 2) + 0.72, W("p3", "ansteht") + 0.05, 1.4, 1.06, (0, .1), (0, 0, 3)),
     "kachel2": ("C", "heute", W("p3", "Und", 2) + 0.82, W("p3", "ansteht") + 0.10, 1.8, 1.06, (.12, .1), (0, 0, 3)),
