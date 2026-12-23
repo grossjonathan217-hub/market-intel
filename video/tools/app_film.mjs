@@ -1,6 +1,6 @@
 // Filmt die echte, laufende App Bild für Bild (30 fps, 402x874 pt wie ein 6,3"-iPhone, 3-fach) mit Statusleiste, Dynamic Island und Home-Balken.
 //   node video/tools/app_film.mjs <projekt> [szene …] [--sicher]        (danach app_pruefen.py; App läuft über tools/app_server.py)
-//   Zum Ansehen: --probe (jedes 15. Bild) oder --teil=3.2-4.1 (nur diese Sekunden der Szene)
+//   Zum Ansehen: --probe (jedes 15. Bild) oder --teil=3.2-4.1 (nur diese Sekunden der Szene neu, der Rest bleibt)
 // <projekt>/app_film.mjs exportiert: default {port, cookies, zeit, fps, vorher, szenen: {name: {wer, sek, uhr, css, vor, bild, heben}}}
 //   vor():  einmal in der Seite (async).  bild(t): in der Seite, je Bild; t in Sekunden. Helfer in der Seite: K.einmal(id, wenn, fn), K.ease(x), K.feder(x), K.seg(t,a,b)
 //   heben:  {id: {sel, t, weg: [von, bis], rand}}  -> freigestelltes Element el_<id>.png (4-fach) bei Zeit t; im Zeitraum weg ist es auf dem Bildschirm unsichtbar
@@ -11,7 +11,7 @@
 //   F.status = {id: [uhrzeit, balken]}: Seiten OHNE Statusleiste aufnehmen und build/app/status_<id>.png einzeln – der Compositor legt sie fest über alle Übergänge (wie beim echten iPhone)
 // Ergebnis: <projekt>/build/app/<szene>/0000.jpg und meta.json (Lage der Elemente in pt)
 import {createRequire} from 'module'; const {chromium} = createRequire(import.meta.url)('playwright');
-import fs from 'fs'; import path from 'path'; import {pathToFileURL} from 'url';
+import fs from 'fs'; import os from 'os'; import path from 'path'; import {pathToFileURL} from 'url';
 const projekt = path.resolve(process.argv[2]), nur = process.argv.slice(3).filter(x => !x.startsWith('--')), probe = process.argv.includes('--probe'), sicher = process.argv.includes('--sicher'), teil = process.argv.find(x => x.startsWith('--teil='))?.slice(7).split('-').map(Number);
 const F = (await import(pathToFileURL(path.join(projekt, 'app_film.mjs')))).default, fps = F.fps || 30, url = `http://127.0.0.1:${F.port || 8765}`;
 const ck = JSON.parse(fs.readFileSync(F.cookies)); const B = path.join(projekt, 'build', 'app'); fs.mkdirSync(B, {recursive: true});
@@ -38,9 +38,9 @@ const helfer = () => {
   };
 };
 // Diese Schalter sorgen dafür, dass jedes Bild vollständig gezeichnet ist (sonst fehlen gelegentlich Kacheln)
-const b = await chromium.launch({args: ['--disable-partial-raster', '--disable-checker-imaging', '--run-all-compositor-stages-before-draw', '--disable-new-content-rendering-timeout', '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-low-res-tiling', '--force-gpu-mem-available-mb=3000']}); const namen = Object.keys(F.szenen).filter(n => !nur.length || nur.includes(n));
-async function drehe(name) {
-  const s = F.szenen[name], ordner = path.join(B, name); fs.rmSync(ordner, {recursive: true, force: true}); fs.mkdirSync(ordner, {recursive: true});
+const starte = () => chromium.launch({args: ['--disable-partial-raster', '--disable-checker-imaging', '--run-all-compositor-stages-before-draw', '--disable-new-content-rendering-timeout', '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-low-res-tiling', '--force-gpu-mem-available-mb=3000']}); const b = await starte(), namen = Object.keys(F.szenen).filter(n => !nur.length || nur.includes(n)).sort((x, y) => F.szenen[y].sek - F.szenen[x].sek);
+async function drehe(name, b) {
+  const s = F.szenen[name], ordner = path.join(B, name); if (!teil) fs.rmSync(ordner, {recursive: true, force: true}); fs.mkdirSync(ordner, {recursive: true});
   const c = await b.newContext({viewport: {width: 402, height: 874}, deviceScaleFactor: 3, hasTouch: true, isMobile: true, colorScheme: 'dark', bypassCSP: true, timezoneId: 'Europe/Berlin', locale: 'de-DE'});
   const p = await c.newPage(), fehler = []; p.on('pageerror', e => fehler.push(e.message.slice(0, 160))); p.on('dialog', d => d.accept());
   await p.clock.install({time: new Date(s.zeit || F.zeit)});
@@ -86,5 +86,5 @@ if (F.status && (!nur.length || nur.includes('status'))) for (const [id, [uhr, b
   const c = await b.newContext({viewport: {width: 402, height: 874}, deviceScaleFactor: 3}), p = await c.newPage(); await p.setContent('<!doctype html><body style="margin:0;background:transparent"></body>'); await p.evaluate(h => document.body.insertAdjacentHTML('beforeend', h), ios(uhr, '#fff', false, true, balken));
   await p.waitForTimeout(300); await p.screenshot({path: path.join(B, `status_${id}.png`), omitBackground: true}); await c.close();
 }
-for (let i = 0; i < namen.length; i += 3) await Promise.all(namen.slice(i, i + 3).map(drehe));
-await b.close();
+// je Kern ein eigener Browser (in einem gemeinsamen zeichnet nur ein Prozess, das dauert doppelt so lange); längste Szenen zuerst
+await b.close(); await Promise.all(Array.from({length: Math.min(namen.length, Number(process.env.PROZESSE) || os.cpus().length)}, async () => { const eigen = await starte(); while (namen.length) await drehe(namen.shift(), eigen); await eigen.close(); }));

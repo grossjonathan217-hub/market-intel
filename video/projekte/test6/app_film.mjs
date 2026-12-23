@@ -61,7 +61,7 @@ export default {
         K.einmal('tippt', t >= Z.denkt, () => $('#typing').classList.remove('hidden'));
         K.einmal('antwort', t >= Z.antwort, () => { $('#typing').classList.add('hidden'); const d = neu('model', ANTWORT, 'b2');
           const teile = [[]]; [...d.childNodes].forEach(k => { if (k.nodeName === 'BR') { teile[teile.length - 1].push(k); teile.push([]); } else if (k.nodeName !== 'BUTTON') teile[teile.length - 1].push(k); });
-          teile.filter(z => z.length).forEach((z, j) => { const s = document.createElement('span'); s.className = 'zl'; z[0].before(s); s.append(...z); s.animate([{opacity: 0, filter: 'blur(5px)'}, {opacity: 1, filter: 'blur(0)'}], {duration: 300, delay: 110 + j * 130, fill: 'backwards'}); }); });
+          teile.filter(z => z.length).forEach((z, j) => { const s = document.createElement('span'); s.className = 'zl'; z[0].before(s); s.append(...z); s.animate([{opacity: 0, filter: 'blur(5px)'}, {opacity: 1, filter: 'blur(0)'}], {duration: 300, delay: 90 + j * 95, fill: 'backwards'}); }); });
         let h = H0; STUFEN.forEach(([a, d]) => { h += d * s5(K.seg(t, a - .25, a)); }); if (t >= Z.senden - .02) h = H0 + (h - H0) * (1 - s5(K.seg(t, Z.senden - .02, Z.senden + .28)));
         i.style.height = h.toFixed(2) + 'px'; i.scrollTop = 0; window.scrollTo(0, 0);
       }), finger: [{t: Z.chat.senden, sel: '#btn-send'}], heben: {eingabe: {sel: '#composer .field', live: [Math.max(0, Z.chat.tast[0]), Z.chat.senden + .1]}, frage: {sel: '#b1', live: [Z.chat.senden + .34, Z.chat.sek]}, antwort: {sel: '#b2', live: [Z.chat.antwort + .5, Z.chat.sek]}}},
@@ -89,7 +89,7 @@ export default {
       bild: mit(Z.heute, (t, Z, s5) => {
         const z = [...document.querySelectorAll('.hero2 .hs > *')]; z.forEach((e, i) => { e.id = 'kachel' + i; const x = K.seg(t, .15 + i * .13, .85 + i * .13); e.style.transform = `translateY(${(1 - K.aus(x)) * 40}px) scale(${.85 + .15 * K.aus(x)})`; e.style.opacity = K.seg(x, 0, .3); });
         window.scrollTo(0, Math.round(3 * ROLL * s5(K.seg(t, Z.rollen[0], Z.rollen[1]))) / 3);
-      }), finger: [{von: Z.heute.rollen[0], bis: Z.heute.rollen[1] - .12, xy: [322, 700]}], heben: Object.fromEntries([...[0, 1, 2].map(i => ['kachel' + i, {sel: '#kachel' + i, live: [.6, Z.heute.rollen[0] + .5]}]), ...[0, 1, 2].map(i => ['zeile' + i, {sel: '#zeile' + i, live: [Z.heute.rollen[1] - .3, Z.heute.sek]}])])},
+      }), finger: [{von: Z.heute.rollen[0], bis: Z.heute.rollen[1] - .46, xy: [322, 700]}], heben: Object.fromEntries([...[0, 1, 2].map(i => ['kachel' + i, {sel: '#kachel' + i, live: [.6, Z.heute.rollen[0] + .5]}]), ...[0, 1, 2].map(i => ['zeile' + i, {sel: '#zeile' + i, live: [Z.heute.rollen[1] - .3, Z.heute.sek]}])])},
 
     // Abends auf dem Sperrbildschirm: Erinnerung, dann die Warnung zum Probe-Abo (Texte wie in der App: planner.py)
     erinnerung: {html: p => sperre(`<div class="datum">Donnerstag, 14. Januar</div><div class="uhr">18:00</div>${knoepfe}

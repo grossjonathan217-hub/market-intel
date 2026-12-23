@@ -4,7 +4,7 @@
   python stimme.py <projekt> mische <zeile> 1:1-2 2:3-8      Stücke 1–2 aus Versuch 1, 3–8 aus Versuch 2
 zeilen.json: {"ende": {"text": "Dein Assistent! | Jetzt im App Store!", "stimme": "power"}}      | = hier darf eine Extra-Pause hinein (Stück 1, 2 …). <zeile>.json: Grenzen und Zeit jedes Wortes, daraus rechnet regie.py (Sprechzeit) den ganzen Bildablauf
   wahlweise "stil": Regieanweisung (vox), "pause": längste Pause in s (0.5), "vor": Anlauf-Satz davor (bringt die Stimme in Stimmung, wird weggeschnitten; "" = keiner), "schritte"/"cfg" (vox), "temp" (higgs),
-  Stimmen mit "entwurf": erst n schnelle Entwürfe zum Aussuchen, dann nur den besten mit voller Schrittzahl (gleiche Aufnahme, gleiches Timing, sauberer),
+  Stimmen mit "entwurf": erst n schnelle Entwürfe zum Aussuchen, dann den besten noch einmal mit voller Schrittzahl (fast dieselbe Aufnahme, meist sauberer; die bessere bleibt),
   "melodie" (0.9 = etwas weniger stark betont) und "hoeher" (Halbtöne): formt die fertige Aufnahme sanft nach
   Stimmen mit "echt": 1 (Vorlage = echter Mensch) werden nach Natürlichkeit ausgewählt: natur = Abstand zu echten Aufnahmen bei Betonung, Stimm-Unruhe, Zittern, Dynamik (0 = Mensch, ab 2 Computer)
   Sonst nach Text, Stimmgleichheit, Hörqualität (güte = Microsoft DNSMOS 1–5, klar = Harmonischen-Abstand in dB; rau unter 8) und den Zielbereichen der Stimme
@@ -142,10 +142,12 @@ if __name__ == "__main__":
     os.makedirs(BS, exist_ok=True); Z = json.load(open(P + "/stimme/zeilen.json", encoding="utf-8")); ST = json.load(open(V + "/stimmen.json", encoding="utf-8")); A = sys.argv[2:]
     def nimm(ohr, z, k):
         shutil.copy(f"{BS}/{z}_{k}.wav", f"{P}/stimme/{z}.wav"); json.dump(ohr.zeiten(*lies(f"{BS}/{z}_{k}.wav"), Z[z]["text"]), open(f"{P}/stimme/{z}.json", "w", encoding="utf-8"), ensure_ascii=False)
-    def fein(ohr, L):                                              # Gewählte Entwürfe mit voller Schrittzahl neu rechnen: gleiche Nummer = gleiche Aufnahme und gleiches Timing, nur sauberer
-        L = [(z, k) for z, k in L if "entwurf" in ST[Z[z]["stimme"]]]; sp = Vox() if L else None
+    def fein(ohr, L):                                              # Gewählte Entwürfe mit voller Schrittzahl neu sprechen: gleiche Nummer = fast dieselbe Aufnahme, meist sauberer (Timing kann sich ändern) – die bessere von beiden bleibt
+        L = [x for x in L if "entwurf" in ST[Z[x[0]]["stimme"]]]; sp = Vox() if L else None
         for z, k in L:
-            st = ST[Z[z]["stimme"]]; w, r = sp(Z[z], st, int(k), True); g, y, i = ohr(w, r, Z[z], st); sf.write(f"{BS}/{z}_{k}f.wav", g, r); print(f"{z} {k} fein:", json.dumps(i, ensure_ascii=False), flush=True); nimm(ohr, z, f"{k}f") if i["text_ok"] else print("   feine Fassung verworfen, Entwurf bleibt")
+            st = ST[Z[z]["stimme"]]; alt = ohr(*lies(f"{BS}/{z}_{k}_roh.wav"), Z[z], st)[2]; w, r = sp(Z[z], st, int(k), True); g, y, i = ohr(w, r, Z[z], st); sf.write(f"{BS}/{z}_{k}f.wav", g, r); besser = i["text_ok"] and i["note"] > alt["note"] - .3
+            print(f"{z} {k} fein: natur {alt['natur']} -> {i['natur']}, güte {alt['guete']} -> {i['guete']}, note {alt['note']} -> {i['note']}:", "übernommen" if besser else "Entwurf bleibt", flush=True)
+            if besser: nimm(ohr, z, f"{k}f")
     if A[:1] == ["mische"]:                                        # die feinen Fassungen müssen schon da sein („nimm“); sonst die Entwürfe
         o = Ohr(); T = []
         for a in A[2:]: k, st = a.split(":"); u, v = (st.split("-") * 2)[:2]; f = f"{BS}/{A[1]}_{k}"; x, sr = lies(f + ("f.wav" if os.path.exists(f + "f.wav") else ".wav")); T.append((x, sr, o.zeiten(x, sr, Z[A[1]]["text"]), int(u), int(v)))

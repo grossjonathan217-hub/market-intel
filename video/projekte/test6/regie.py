@@ -11,16 +11,16 @@ VORRAT_VON = "../test5"                                            # gleiches Se
 
 # ---------- Sprecher: (Zeile, Stück, Zusatzpause davor); Texte: stimme/zeilen.json ----------
 W = Sprechzeit(os.path.join(HIER, "stimme"), [
-    ("p1", 1, 0), ("p1", 2, .10), ("p1", 3, .35), ("p1", 4, .25), ("p1", 5, .75), ("p1", 6, .60), ("p1", 7, .10), ("p1", 8, .05),   # Guten Morgen! | Darf ich … | Das ist dein Assistent. | kostenlos, | als Pro, | und als Premium. | Und bei Premium … | Komm, ich zeig's dir mal.
-    ("p2", 1, .95), ("p2", 2, .25), ("p2", 3, .50), ("p2", 4, 1.60),                                                     # hundert Sachen | Schreib sie ihm | Donnerstag … | Und, siehst du? Steht schon alles im Kalender.
-    ("p3", 1, 2.50), ("p3", 2, .60), ("p3", 3, 1.30), ("p3", 4, .80),                                                    # Lernplan | Jeden Tag … einfach abhaken | Und morgens | Stundenplan, Hausaufgaben, Termine
-    ("p4", 1, 1.50), ("p4", 2, .60), ("p4", 3, 1.15), ("p5", 1, 1.10), ("p5", 2, 1.10),                                   # bevor du was vergisst | Probe-Abo | Abos im Monat | mehr Zeit | Kopf frei
+    ("p1", 1, 0), ("p1", 2, .10), ("p1", 3, .52), ("p1", 4, .72), ("p1", 5, .68), ("p1", 6, .55), ("p1", 7, .56), ("p1", 8, .78),   # Guten Morgen! | Darf ich … | Das ist dein Assistent. | kostenlos, | als Pro, | und als Premium. | Und bei Premium … | Komm, ich zeig's dir mal.
+    ("p2", 1, .95), ("p2", 2, .25), ("p2", 3, .28), ("p2", 4, 2.00),                                                     # hundert Sachen | Schreib sie ihm | Donnerstag … | Und, siehst du? Steht schon alles im Kalender.
+    ("p3", 1, 2.80), ("p3", 2, .60), ("p3", 3, 1.30), ("p3", 4, .80),                                                    # Lernplan | Jeden Tag … einfach abhaken | Und morgens | Stundenplan, Hausaufgaben, Termine
+    ("p4", 1, 1.50), ("p4", 2, .60), ("p4", 3, 1.15), ("p5", 1, 1.45), ("p5", 2, .95),                                   # bevor du was vergisst | Probe-Abo | Abos im Monat | mehr Zeit | Kopf frei
     ("p6", 1, 2.4), ("p6", 2, .45)], start=.60)
 _ende = lambda z, w, n=1: W(z, w, n, ende=True)
 
 # ---------- Zeitplan (Sekunden) ----------
 T = dict(entsperren=_ende("p1", "vorstellen") + .12, icon=W("p1", "dein") - .18, oeffnen=_ende("p1", "Assistent") + .22, frei=W("p1", "kostenlos") - .10, pro=W("p1", "Pro") - .72, premium=W("p1", "Premium") - .88, nah=W("p1", "bei") - .35,
-         chat=W("p1", "Komm") + .20, zettel=W("p2", "hundert") - .55, hinein=W("p2", "Schreib") + .15, tippen=W("p2", "Donnerstag"), senden=_ende("p2", "Geburtstag") + .30, kalender=W("p2", "Steht") - .10,
+         chat=W("p1", "Komm") + .20, zettel=W("p2", "hundert") - .55, hinein=W("p2", "Schreib") + .15, tippen=W("p2", "Donnerstag"), senden=_ende("p2", "Geburtstag") + .30, kalender=W("p2", "alles") - .40,
          lernen=W("p3", "Für") - .45, heute=W("p3", "morgens") - .50, abend=_ende("p3", "Termine") + .55, erinnerung=W("p4", "Und") - .35, probe=W("p4", "Probe") - .55, abos=W("p4", "Dann") - .10,
          bericht=W("p5", "So") - .55, freunde=W("p5", "Menschen") - .45, ruhe=W("p5", "Und") - .75, home=W("p6", "Dein") - 1.35, logo=W("p6", "Dein") - .85)
 DAUER = math.ceil((W.schluss + 2.7) * 10) / 10

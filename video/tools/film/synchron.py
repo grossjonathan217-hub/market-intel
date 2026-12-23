@@ -8,10 +8,11 @@ W = G.W; soll = []
 for z in dict.fromkeys(z for z, *_ in W.plan):
     j = W.j[z]; zahl = {}
     for w, a, e in j["worte"]:
-        m = (a + e) / 2; k = next(i for i in range(len(j["beginn"])) if m < j["grenzen"][i + 1] or i == len(j["beginn"]) - 1); soll.append((w, W.ort[(z, k + 1)] + a - j["beginn"][k]))
-A = "".join(norm(w) for w, _ in soll); ia = [i for i, (w, _) in enumerate(soll) for _ in norm(w)]; B = "".join(norm(w.word) for w in ist); ib = [i for i, w in enumerate(ist) for _ in norm(w.word)]; paar = {}
+        m = (a + e) / 2; k = next(i for i in range(len(j["beginn"])) if m < j["grenzen"][i + 1] or i == len(j["beginn"]) - 1); soll.append((w, W.ort[(z, k + 1)] + a - j["beginn"][k], W.ort[(z, k + 1)] + e - j["beginn"][k]))
+A = "".join(norm(w) for w, *_ in soll); ia = [i for i, (w, *_) in enumerate(soll) for _ in norm(w)]; B = "".join(norm(w.word) for w in ist); ib = [i for i, w in enumerate(ist) for _ in norm(w.word)]; paar = {}
 for b in difflib.SequenceMatcher(None, A, B, autojunk=False).get_matching_blocks():
     for k in range(b.size): paar.setdefault(ia[b.a + k], ib[b.b + k])
-d = {i: ist[j].start - soll[i][1] for i, j in paar.items()}; weg = [soll[i][0] for i in range(len(soll)) if i not in paar and norm(soll[i][0])]; schief = [(soll[i][0], round(soll[i][1], 2), round(x, 2)) for i, x in d.items() if abs(x) > .3]
+d = {i: min(ist[j].start - soll[i][1], ist[j].end - soll[i][2], key=abs) for i, j in paar.items()}      # Whisper zieht Wortanfänge nach einer Pause vor, dort zählt das Wortende
+weg = [soll[i][0] for i in range(len(soll)) if i not in paar and norm(soll[i][0])]; schief = [(soll[i][0], round(soll[i][1], 2), round(float(x), 2)) for i, x in d.items() if abs(x) > .3]
 print("gehört:", "".join(w.word for w in ist).strip()); print(f"{len(paar)} von {len(soll)} Wörtern gefunden, mittlere Abweichung {np.median(np.abs(list(d.values()))) * 1000:.0f} ms, Text gleich {difflib.SequenceMatcher(None, A, B, autojunk=False).ratio() * 100:.1f} %")
 print("fehlt:", weg or "nichts", "| mehr als 0,3 s daneben:", schief or "nichts", "| unsicher:", [(w.word.strip(), round(w.probability, 2)) for w in ist if w.probability < .5] or "nichts")
