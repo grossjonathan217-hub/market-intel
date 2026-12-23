@@ -11,15 +11,15 @@ VORRAT_VON = "../test5"                                            # gleiches Se
 
 # ---------- Sprecher: (Zeile, Stück, Zusatzpause davor); Texte: stimme/zeilen.json ----------
 W = Sprechzeit(os.path.join(HIER, "stimme"), [
-    ("p1", 1, 0), ("p1", 2, .10), ("p1", 3, .50), ("p1", 4, .50), ("p1", 5, .70), ("p1", 6, .65), ("p1", 7, .50), ("p1", 8, .50),   # Guten Morgen! | Darf ich … | Das ist dein Assistent. | kostenlos, | als Pro, | und als Premium. | Und bei Premium … | Komm, ich zeig's dir mal.
+    ("p1", 1, 0), ("p1", 2, .10), ("p1", 3, .35), ("p1", 4, .25), ("p1", 5, .75), ("p1", 6, .60), ("p1", 7, .10), ("p1", 8, .05),   # Guten Morgen! | Darf ich … | Das ist dein Assistent. | kostenlos, | als Pro, | und als Premium. | Und bei Premium … | Komm, ich zeig's dir mal.
     ("p2", 1, .95), ("p2", 2, .25), ("p2", 3, .50), ("p2", 4, 1.60),                                                     # hundert Sachen | Schreib sie ihm | Donnerstag … | Und, siehst du? Steht schon alles im Kalender.
-    ("p3", 1, 2.10), ("p3", 2, .60), ("p3", 3, 1.30), ("p3", 4, .30),                                                    # Lernplan | Jeden Tag … einfach abhaken | Und morgens | Stundenplan, Hausaufgaben, Termine
-    ("p4", 1, 1.50), ("p4", 2, .60), ("p4", 3, .75), ("p5", 1, 1.10), ("p5", 2, 1.10),                                   # bevor du was vergisst | Probe-Abo | Abos im Monat | mehr Zeit | Kopf frei
+    ("p3", 1, 2.50), ("p3", 2, .60), ("p3", 3, 1.30), ("p3", 4, .80),                                                    # Lernplan | Jeden Tag … einfach abhaken | Und morgens | Stundenplan, Hausaufgaben, Termine
+    ("p4", 1, 1.50), ("p4", 2, .60), ("p4", 3, 1.15), ("p5", 1, 1.10), ("p5", 2, 1.10),                                   # bevor du was vergisst | Probe-Abo | Abos im Monat | mehr Zeit | Kopf frei
     ("p6", 1, 2.4), ("p6", 2, .45)], start=.60)
 _ende = lambda z, w, n=1: W(z, w, n, ende=True)
 
 # ---------- Zeitplan (Sekunden) ----------
-T = dict(entsperren=_ende("p1", "vorstellen") + .12, icon=W("p1", "dein") - .18, oeffnen=_ende("p1", "Assistent") + .22, frei=W("p1", "kostenlos") - .10, pro=W("p1", "Pro") - .55, premium=W("p1", "Premium") - .72, nah=W("p1", "bei") - .35,
+T = dict(entsperren=_ende("p1", "vorstellen") + .12, icon=W("p1", "dein") - .18, oeffnen=_ende("p1", "Assistent") + .22, frei=W("p1", "kostenlos") - .10, pro=W("p1", "Pro") - .72, premium=W("p1", "Premium") - .88, nah=W("p1", "bei") - .35,
          chat=W("p1", "Komm") + .20, zettel=W("p2", "hundert") - .55, hinein=W("p2", "Schreib") + .15, tippen=W("p2", "Donnerstag"), senden=_ende("p2", "Geburtstag") + .30, kalender=W("p2", "Steht") - .10,
          lernen=W("p3", "Für") - .45, heute=W("p3", "morgens") - .50, abend=_ende("p3", "Termine") + .55, erinnerung=W("p4", "Und") - .35, probe=W("p4", "Probe") - .55, abos=W("p4", "Dann") - .10,
          bericht=W("p5", "So") - .55, freunde=W("p5", "Menschen") - .45, ruhe=W("p5", "Und") - .75, home=W("p6", "Dein") - 1.35, logo=W("p6", "Dein") - .85)
@@ -27,7 +27,7 @@ DAUER = math.ceil((W.schluss + 2.7) * 10) / 10
 
 # ---------- Handys ----------
 HANDYS = {"A": "blau", "B": "silber", "C": "gold"}
-_phi = Spur(0, (T["pro"], 1.15, 120), (T["premium"], 1.15, 240))                     # Karussell: 120° je Tarif
+_phi = Spur(0, (T["pro"], 1.45, 120), (T["premium"], 1.45, 240))                     # Karussell: 120° je Tarif
 _rx = Spur(15.5, (T["oeffnen"] + .25, 1.6, 5.7), (T["nah"] - .05, 1.3, 15.5, "ab"))  # seitlicher Abstand der hinteren Handys (kommen herein / gleiten hinaus)
 _front = Spur((-.6, -17.5, -.3, -9, 3, -60), (-.45, 2.6, (0, -9.2, 0, -3, 0, 4)), (1.1, 2.6, (0, -8.7, 0, -2, 0, 9), "weich"), (T["entsperren"] - .1, 1.7, (0, -10.6, -.35, -3, 0, -4)), (T["oeffnen"] + .15, 1.7, (0, -6.2, -.2, -3, 0, -3)))      # Auftakt: dreht sich mit Schwung nach vorn; nah ans Icon; Platz für alle drei
 _c = Spur((0, -6.2, -.2, -3, 0, -3),
@@ -84,10 +84,10 @@ def _szenen():
     w = [[txt, *(None, None)] if g is None else [txt, W("p2", g), _ende("p2", g)] for txt, g in gesprochen]
     w[3][1], w[3][2] = w[2][2] - .12, w[4][1] - .03; w[2][2] -= .15                   # „15 Uhr“ steht nur im Text
     m = T["erinnerung"]
-    return dict(tarif_free=dict(sek=round(T["pro"] + 1.3 - t0["tarif_free"], 2)), tarif_pro=dict(sek=round(T["nah"] + 1.4 - t0["tarif_pro"], 2)), tarif_premium=dict(sek=round(T["chat"] + .9 - t0["tarif_premium"], 2), rollen=[r("tarif_premium", T["nah"] + 1.15), r("tarif_premium", T["chat"] - .15), 430]),
+    return dict(tarif_free=dict(sek=round(T["pro"] + 1.6 - t0["tarif_free"], 2)), tarif_pro=dict(sek=round(T["nah"] + 1.4 - t0["tarif_pro"], 2)), tarif_premium=dict(sek=round(T["chat"] + .9 - t0["tarif_premium"], 2), rollen=[r("tarif_premium", T["nah"] + 1.15), r("tarif_premium", T["chat"] - .15), 430]),
                 chat=dict(sek=sek("chat"), worte=[[a, r("chat", b), r("chat", c)] for a, b, c in w], tast=[r("chat", T["hinein"] - .10), r("chat", T["senden"] + .06)], senden=r("chat", T["senden"]), denkt=r("chat", T["senden"] + .42), antwort=r("chat", T["senden"] + .98), schnuppe=r("chat", T["chat"] + 1.0)),
                 kalender=dict(sek=sek("kalender")), lernen=dict(sek=sek("lernen"), tage=r("lernen", W("p3", "Jeden") - .05), haken=r("lernen", W("p3", "abhaken") + .12)),
-                heute=dict(sek=sek("heute"), rollen=[r("heute", W("p3", "was") - .05), r("heute", W("p3", "dein") - .05)]), erinnerung=dict(sek=sek("erinnerung"), eins=r("erinnerung", W("p4", "meldet") - .45), zwei=r("erinnerung", T["probe"]), einsweg=99),
+                heute=dict(sek=sek("heute"), rollen=[r("heute", W("p3", "ansteht") + .15), r("heute", W("p3", "dein") - .02)]), erinnerung=dict(sek=sek("erinnerung"), eins=r("erinnerung", W("p4", "meldet") - .45), zwei=r("erinnerung", T["probe"]), einsweg=99),
                 abos=dict(sek=sek("abos"), zaehl=[r("abos", W("p4", "dich") - .10), r("abos", W("p4", "kosten") + .10)]), bericht=dict(sek=sek("bericht")))
 
 # ---------- Abhebende Bedienelemente der echten App ----------
@@ -95,8 +95,8 @@ def _szenen():
 HEBEN = {
     "icon": ("A", "home_morgen", T["icon"], T["oeffnen"] + .03, 2.6, 1.75, (0, -.10), (-3, 0, 10)),
     "free": ("A", "tarif_free", T["frei"] + .02, T["pro"] + .45, 2.3, 1.22, (0, -.30), (2, 0, 4)),
-    "pro": ("B", "tarif_pro", T["pro"] + .72, T["premium"] + .42, 2.3, 1.22, (0, -.24), (2, 0, 4)),
-    "premium": ("C", "tarif_premium", T["premium"] + .72, T["nah"] + 1.05, 2.4, 1.20, (0, -.22), (2, 0, 4)),
+    "pro": ("B", "tarif_pro", T["pro"] + .92, T["premium"] + .42, 2.3, 1.22, (0, -.24), (2, 0, 4)),
+    "premium": ("C", "tarif_premium", T["premium"] + .92, T["nah"] + 1.05, 2.4, 1.20, (0, -.22), (2, 0, 4)),
     "eingabe": ("C", "chat", T["tippen"] - .45, T["senden"] - .05, 1.5, 1.16, (0, .30), (1, 0, 3)),
     "frage": ("C", "chat", T["senden"] + .75, T["senden"] + 1.9, .8, 1.05, (-.14, -.10), (0, 0, 3)),
     "antwort": ("C", "chat", W("p2", "siehst") - .25, T["kalender"] + .45, 1.3, 1.08, (.24, -.16), (1, 0, 4)),
@@ -105,9 +105,9 @@ HEBEN = {
     "termin2": ("C", "kalender", T["kalender"] + 1.65, T["lernen"] + .14, 1.9, 1.06, (.15, -.05), (1, 0, -4)),
     "klausur": ("C", "lernen", W("p3", "Lernplan") - .30, W("p3", "Jeden") + .35, 1.9, 1.10, (0, -.05), (2, 0, 4)),
     "einheit": ("C", "lernen", W("p3", "kleines") - .30, T["heute"] - .02, 1.7, 1.10, (0, -.05), (1, 0, -3)),
-    "kachel0": ("C", "heute", W("p3", "Und", 2) + 0.62, W("p3", "was") - 0.12, 1.0, 1.06, (-.12, .1), (0, 0, 3)),
-    "kachel1": ("C", "heute", W("p3", "Und", 2) + 0.72, W("p3", "was") - 0.07, 1.4, 1.06, (0, .1), (0, 0, 3)),
-    "kachel2": ("C", "heute", W("p3", "Und", 2) + 0.82, W("p3", "was") - 0.02, 1.8, 1.06, (.12, .1), (0, 0, 3)),
+    "kachel0": ("C", "heute", W("p3", "Und", 2) + 0.62, W("p3", "ansteht") + 0.00, 1.0, 1.06, (-.12, .1), (0, 0, 3)),
+    "kachel1": ("C", "heute", W("p3", "Und", 2) + 0.72, W("p3", "ansteht") + 0.05, 1.4, 1.06, (0, .1), (0, 0, 3)),
+    "kachel2": ("C", "heute", W("p3", "Und", 2) + 0.82, W("p3", "ansteht") + 0.10, 1.8, 1.06, (.12, .1), (0, 0, 3)),
     "zeile0": ("C", "heute", W("p3", "Stundenplan") - .22, W("p3", "Hausaufgaben") + .28, 1.6, 1.09, (0, .02), (1, 0, 3)),
     "zeile1": ("C", "heute", W("p3", "Hausaufgaben") - .22, W("p3", "Termine") + .22, 1.6, 1.09, (0, .02), (1, 0, 3)),
     "zeile2": ("C", "heute", W("p3", "Termine") - .24, T["erinnerung"] - .20, 1.6, 1.09, (0, .02), (1, 0, 3)),
@@ -192,8 +192,8 @@ TON = [
     (T["entsperren"] - .04, "tick", dict(laut=-16)), (T["entsperren"], "luft", dict(d=.8, von=0, nach=0, f=(300, 1900), tief=.2, laut=-15)),
     _plopp(T["icon"] + .02, 330, -17), (T["icon"] + .05, "schimmer", dict(d=1.1, laut=-27)), (T["oeffnen"], "tick", dict(laut=-17)), (T["oeffnen"] + .02, "luft", dict(d=.8, von=0, nach=0, f=(240, 1500), tief=.5, laut=-14)),
     (T["oeffnen"] + .25, "luft", dict(d=1.3, von=-.8, nach=.5, f=(170, 700), tief=.8, laut=-14)), _plopp(T["frei"] + .04, 360, -17),
-    (T["pro"] - .03, "luft", dict(d=1.05, von=.8, nach=-.7, f=(200, 1050), tief=.8, laut=-12)), _plopp(T["pro"] + .74, 410, -17),
-    (T["premium"] - .03, "luft", dict(d=1.05, von=.8, nach=-.7, f=(200, 1100), tief=.8, laut=-11.5)), _plopp(T["premium"] + .74, 470, -16), (T["premium"] + .72, "schimmer", dict(d=1.2, laut=-25)),
+    (T["pro"] - .03, "luft", dict(d=1.3, von=.8, nach=-.7, f=(200, 1050), tief=.8, laut=-12)), _plopp(T["pro"] + .94, 410, -17),
+    (T["premium"] - .03, "luft", dict(d=1.3, von=.8, nach=-.7, f=(200, 1100), tief=.8, laut=-11.5)), _plopp(T["premium"] + .94, 470, -16), (T["premium"] + .92, "schimmer", dict(d=1.2, laut=-25)),
     (T["nah"] - .05, "luft", dict(d=1.6, von=-.2, nach=.2, f=(160, 800), tief=.9, laut=-13)), *[(T["nah"] + 1.5 + i * .33, "tick", dict(f=2400 + 90 * i, laut=-31, seite=.2)) for i in range(5)],
     _wisch(T["chat"]), *[(KARTEN[n]["t"] + .05, "luft", dict(d=.55, von=.8 * (1 if x > 0 else -1), nach=.3 * (1 if x > 0 else -1), f=(500, 2600), tief=.1, laut=-21)) for n, x, *_ in _ZETTEL],
     *[(KARTEN[n]["rein"] + .60, "tick", dict(f=1500 + 160 * i, laut=-22, seite=.25 * (1 if x > 0 else -1))) for i, (n, x, *_) in enumerate(_ZETTEL)], (T["hinein"] - .1, "luft", dict(d=.5, von=0, nach=0, f=(260, 1100), tief=.3, laut=-20)), (T["hinein"] + .35, "luft", dict(d=1.7, von=-.3, nach=.2, f=(240, 1500), tief=.5, laut=-16)),

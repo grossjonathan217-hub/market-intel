@@ -64,7 +64,7 @@ export default {
           teile.filter(z => z.length).forEach((z, j) => { const s = document.createElement('span'); s.className = 'zl'; z[0].before(s); s.append(...z); s.animate([{opacity: 0, filter: 'blur(5px)'}, {opacity: 1, filter: 'blur(0)'}], {duration: 300, delay: 110 + j * 130, fill: 'backwards'}); }); });
         let h = H0; STUFEN.forEach(([a, d]) => { h += d * s5(K.seg(t, a - .25, a)); }); if (t >= Z.senden - .02) h = H0 + (h - H0) * (1 - s5(K.seg(t, Z.senden - .02, Z.senden + .28)));
         i.style.height = h.toFixed(2) + 'px'; i.scrollTop = 0; window.scrollTo(0, 0);
-      }), heben: {eingabe: {sel: '#composer .field', live: [Math.max(0, Z.chat.tast[0]), Z.chat.senden + .1]}, frage: {sel: '#b1', live: [Z.chat.senden + .34, Z.chat.sek]}, antwort: {sel: '#b2', live: [Z.chat.antwort + .5, Z.chat.sek]}}},
+      }), finger: [{t: Z.chat.senden, sel: '#btn-send'}], heben: {eingabe: {sel: '#composer .field', live: [Math.max(0, Z.chat.tast[0]), Z.chat.senden + .1]}, frage: {sel: '#b1', live: [Z.chat.senden + .34, Z.chat.sek]}, antwort: {sel: '#b2', live: [Z.chat.antwort + .5, Z.chat.sek]}}},
 
     kalender: {wer: 'guest', sek: Z.kalender.sek, vor: `(async () => { ${neuHeute} ${warte(600)} todayPage('planung'); })()`,
       bild: mit(Z.kalender, (t, Z) => {
@@ -82,14 +82,14 @@ export default {
         const r = document.querySelector('.ln-ring'), p = 25 * s5(K.seg(t, .25, 1.25)) + 25 * s5(K.seg(t, Z.haken + .12, Z.haken + 1.0)); if (r) r.style.setProperty('--p', p.toFixed(2));
         const b = document.querySelector('#einheit .ln-ok'); if (b) { const x = K.seg(t, Z.haken - .16, Z.haken + .10); b.style.transform = `scale(${1 - .10 * Math.sin(Math.PI * x)})`; b.style.filter = x > 0 ? `brightness(${1 + 1.2 * Math.sin(Math.PI * x)})` : ''; }
         const f = document.querySelector('#einheit.done .ln-card'); if (f) f.style.opacity = 1 - .45 * s5(K.seg(t, Z.haken + .1, Z.haken + .6));
-      }), heben: {klausur: {sel: '#klausur', live: [1.0, Z.lernen.sek]}, einheit: {sel: '#einheit', live: [1.3, Z.lernen.sek]}, ringkarte: {sel: '#ringkarte', live: [.5, Z.lernen.sek]}, woche: {sel: '#woche', live: [.9, Z.lernen.sek]}}},
+      }), finger: [{t: Z.lernen.haken + .06, sel: '#einheit .ln-ok'}], heben: {klausur: {sel: '#klausur', live: [1.0, Z.lernen.sek]}, einheit: {sel: '#einheit', live: [1.3, Z.lernen.sek]}, ringkarte: {sel: '#ringkarte', live: [.5, Z.lernen.sek]}, woche: {sel: '#woche', live: [.9, Z.lernen.sek]}}},
 
     // Heute: der ganze Tag auf einen Blick, dann Stundenplan, Hausaufgaben, Termine
     heute: {wer: 'guest', sek: Z.heute.sek, vor: `(async () => { window.shootStar = () => {}; ${neuHeute} ${warte(900)} ['Stundenplan', 'Hausaufgaben', 'Termine'].forEach((k, i) => { const e = [...document.querySelectorAll('#today .cell.tbar[data-k="' + k + '"]')].find(x => x.offsetParent); if (e) e.id = 'zeile' + i; }); const e = document.querySelector('#zeile1').getBoundingClientRect(); window.ROLL = Math.round(e.top + e.height / 2 + scrollY - 452); })()`,
       bild: mit(Z.heute, (t, Z, s5) => {
         const z = [...document.querySelectorAll('.hero2 .hs > *')]; z.forEach((e, i) => { e.id = 'kachel' + i; const x = K.seg(t, .15 + i * .13, .85 + i * .13); e.style.transform = `translateY(${(1 - K.aus(x)) * 40}px) scale(${.85 + .15 * K.aus(x)})`; e.style.opacity = K.seg(x, 0, .3); });
         window.scrollTo(0, Math.round(3 * ROLL * s5(K.seg(t, Z.rollen[0], Z.rollen[1]))) / 3);
-      }), heben: Object.fromEntries([...[0, 1, 2].map(i => ['kachel' + i, {sel: '#kachel' + i, live: [.6, Z.heute.rollen[0] + .5]}]), ...[0, 1, 2].map(i => ['zeile' + i, {sel: '#zeile' + i, live: [Z.heute.rollen[1] - .3, Z.heute.sek]}])])},
+      }), finger: [{von: Z.heute.rollen[0], bis: Z.heute.rollen[1] - .12, xy: [322, 700]}], heben: Object.fromEntries([...[0, 1, 2].map(i => ['kachel' + i, {sel: '#kachel' + i, live: [.6, Z.heute.rollen[0] + .5]}]), ...[0, 1, 2].map(i => ['zeile' + i, {sel: '#zeile' + i, live: [Z.heute.rollen[1] - .3, Z.heute.sek]}])])},
 
     // Abends auf dem Sperrbildschirm: Erinnerung, dann die Warnung zum Probe-Abo (Texte wie in der App: planner.py)
     erinnerung: {html: p => sperre(`<div class="datum">Donnerstag, 14. Januar</div><div class="uhr">18:00</div>${knoepfe}

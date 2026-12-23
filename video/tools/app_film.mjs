@@ -1,16 +1,18 @@
 // Filmt die echte, laufende App Bild für Bild (30 fps, 402x874 pt wie ein 6,3"-iPhone, 3-fach) mit Statusleiste, Dynamic Island und Home-Balken.
 //   node video/tools/app_film.mjs <projekt> [szene …] [--sicher]        (danach app_pruefen.py; App läuft über tools/app_server.py)
+//   Zum Ansehen: --probe (jedes 15. Bild) oder --teil=3.2-4.1 (nur diese Sekunden der Szene)
 // <projekt>/app_film.mjs exportiert: default {port, cookies, zeit, fps, vorher, szenen: {name: {wer, sek, uhr, css, vor, bild, heben}}}
 //   vor():  einmal in der Seite (async).  bild(t): in der Seite, je Bild; t in Sekunden. Helfer in der Seite: K.einmal(id, wenn, fn), K.ease(x), K.feder(x), K.seg(t,a,b)
 //   heben:  {id: {sel, t, weg: [von, bis], rand}}  -> freigestelltes Element el_<id>.png (4-fach) bei Zeit t; im Zeitraum weg ist es auf dem Bildschirm unsichtbar
 //           {id: {sel, live: [von, bis]}}  -> bewegliches Element: Lage je Bild in meta.json (el.<id>.live), der Compositor schneidet es direkt aus dem laufenden Bild
+//   finger: [{t, sel}, {von, bis, xy}]  -> dezenter Tipp-Punkt: tippt bei t auf ein Element bzw. zieht die Seite mit
 //   frei:   true = durchsichtiger Hintergrund (PNG, z. B. Uhr des Sperrbildschirms über einem Clip)
 //   html:   statt der App eine eigene Seite (Sperrbildschirm, Home-Bildschirm)
 //   F.status = {id: [uhrzeit, balken]}: Seiten OHNE Statusleiste aufnehmen und build/app/status_<id>.png einzeln – der Compositor legt sie fest über alle Übergänge (wie beim echten iPhone)
 // Ergebnis: <projekt>/build/app/<szene>/0000.jpg und meta.json (Lage der Elemente in pt)
 import {createRequire} from 'module'; const {chromium} = createRequire(import.meta.url)('playwright');
 import fs from 'fs'; import path from 'path'; import {pathToFileURL} from 'url';
-const projekt = path.resolve(process.argv[2]), nur = process.argv.slice(3).filter(x => !x.startsWith('--')), probe = process.argv.includes('--probe'), sicher = process.argv.includes('--sicher');
+const projekt = path.resolve(process.argv[2]), nur = process.argv.slice(3).filter(x => !x.startsWith('--')), probe = process.argv.includes('--probe'), sicher = process.argv.includes('--sicher'), teil = process.argv.find(x => x.startsWith('--teil='))?.slice(7).split('-').map(Number);
 const F = (await import(pathToFileURL(path.join(projekt, 'app_film.mjs')))).default, fps = F.fps || 30, url = `http://127.0.0.1:${F.port || 8765}`;
 const ck = JSON.parse(fs.readFileSync(F.cookies)); const B = path.join(projekt, 'build', 'app'); fs.mkdirSync(B, {recursive: true});
 const ios = (uhr, hell, app, status = true, balken = true) => (app ? `<div id="ios-kante" style="position:fixed;left:0;top:0;width:402px;height:66px;z-index:2147483645;pointer-events:none;backdrop-filter:blur(9px);background:linear-gradient(rgba(3,8,28,.86),rgba(3,8,28,.55));-webkit-mask:linear-gradient(#000 55%,transparent)"></div>` : '') + (!status ? '' : `<div id="ios-oben" style="position:fixed;left:0;top:0;width:402px;height:62px;z-index:2147483646;pointer-events:none;color:${hell || '#fff'};font:600 17px/1 Inter,-apple-system,sans-serif">
@@ -26,6 +28,11 @@ const helfer = () => {
     einmal(id, wenn, fn) { if (wenn && !da.has(id)) { da.add(id); return fn(); } },
     seg: (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), ease: x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, aus: x => 1 - Math.pow(1 - x, 4),
     feder: x => x <= 0 ? 0 : 1 - Math.exp(-6.2 * x) * Math.cos(9.5 * x),
+    finger(L, t) {      // dezenter Fingertipp, damit man sieht, wie die App bedient wird: {t, sel} tippt auf ein Element, {von, bis, xy} zieht die Seite mit
+      let d = document.getElementById('finger'), o = 0, g = 1; if (!d) { document.body.insertAdjacentHTML('beforeend', '<div id="finger" style="position:fixed;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;z-index:2147483000;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.46) 0,rgba(255,255,255,.34) 60%,rgba(255,255,255,.20) 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.62),0 3px 14px rgba(0,0,0,.38)"></div>'); d = document.getElementById('finger'); d.ort = {}; }
+      L.forEach((x, i) => { const a = x.t ?? x.von, e = x.t ?? x.bis, w = x.t !== undefined; if (t < a - .46 || t > e + .42) return; const r = w && t < a ? document.querySelector(x.sel)?.getBoundingClientRect() : null; if (r?.width) d.ort[i] = [r.x + r.width / 2, r.y + r.height / 2]; if (!w) d.ort[i] = [x.xy[0], x.xy[1] - scrollY]; if (!d.ort[i]) return;
+        const da = K.seg(t, a - .46, a - .14), dr = K.seg(t, a - .14, a), weg = K.seg(t, e + .06, e + .42); o = da * (1 - weg); g = 1.4 - .4 * K.aus(da) - .2 * dr + .42 * K.aus(weg); d.style.transform = `translate(${d.ort[i][0].toFixed(2)}px,${d.ort[i][1].toFixed(2)}px) scale(${g.toFixed(3)})`; });
+      d.style.opacity = o; },
     neue() { for (const a of document.getAnimations()) if (!alt.has(a)) { try { a.pause(); a.currentTime = 0; } catch (e) {} alt.set(a, 0); } },       // gerade in bild() gestartete Animationen beginnen exakt bei 0 (sonst laufen sie in Echtzeit davon)
     schritt(ms) { for (const a of document.getAnimations()) { if (!alt.has(a)) { try { a.pause(); } catch (e) {} alt.set(a, +a.currentTime || 0); } const z = alt.get(a) + ms; alt.set(a, z); try { a.currentTime = z; } catch (e) {} } },
   };
@@ -52,7 +59,7 @@ async function drehe(name) {
   for (let f = 0; f < meta.bilder; f++) {
     const t = f / fps;
     if (f) await p.clock.runFor(1000 / fps | 0);
-    await p.evaluate(({t, ms}) => { K.schritt(ms); const z = window.__bild(t); K.neue(); return z; }, {t, ms: f ? 1000 / fps : 0});
+    await p.evaluate(({t, ms, L}) => { K.schritt(ms); const z = window.__bild(t); K.neue(); if (L) K.finger(L, t); return z; }, {t, ms: f ? 1000 / fps : 0, L: s.finger});
     for (const [id, h] of Object.entries(H)) if (Math.round(h.t * fps) === f) {
       const el = p.locator(h.sel).first(); if (!await el.count()) { fehler.push('fehlt: ' + h.sel); continue; }
       const r = await el.evaluate(e => { e.style.opacity = ''; const q = e.getBoundingClientRect(), z = getComputedStyle(e); return {x: q.x, y: q.y, w: q.width, h: q.height, r: parseFloat(z.borderTopLeftRadius) || 0}; });
@@ -66,7 +73,7 @@ async function drehe(name) {
       (meta.el[id] ||= {x: r[0], y: r[1], w: r[2], h: r[3], r: r[4], live: {}}).live[f] = r;
     }
     await p.evaluate(({H, t}) => { for (const h of H) { const e = document.querySelector(h.sel); if (!e || !h.weg) continue; if (t >= h.weg[0] && t < h.weg[1]) { e.style.opacity = '0'; e.dataset.weg = 1; } else if (e.dataset.weg) { e.style.opacity = ''; delete e.dataset.weg; } } }, {H: Object.values(H), t});
-    if (!probe || f % 15 === 0 || f === meta.bilder - 1) {                          // mit --sicher: so lange aufnehmen, bis zwei Bilder gleich groß sind (fehlende Kacheln ändern die Größe deutlich); doppelt so langsam
+    if (teil ? t >= teil[0] && t <= teil[1] : !probe || f % 15 === 0 || f === meta.bilder - 1) {                          // mit --sicher: so lange aufnehmen, bis zwei Bilder gleich groß sind (fehlende Kacheln ändern die Größe deutlich); doppelt so langsam
       const wie = s.frei ? {omitBackground: true} : {type: 'jpeg', quality: 95}; let a = await p.screenshot(wie);
       for (let v = 0; v < 6 && sicher; v++) { const n = await p.screenshot(wie), gleich = Math.abs(n.length - a.length) < .002 * a.length; a = n; if (gleich) break; if (v === 5) fehler.push('Bild ' + f + ' unruhig'); }
       fs.writeFileSync(path.join(ordner, String(f).padStart(4, '0') + (s.frei ? '.png' : '.jpg')), a);

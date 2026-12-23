@@ -25,7 +25,7 @@ Einrichtung (einmalig je Umgebung): Python-Umgebungen mit `qwen-tts faster-whisp
 
 Beispiel: `projekte/test6` (rund eine Minute, erklärt die App; `test5` = kurze Fassung). Alles Bewegliche steht in **einer** Datei, `regie.py` (Zeiten `T`, Handy-Wege `_c`, abhebende Elemente `HEBEN`, Karten `KARTEN`, Licht, Geräusche `TON`).
 **Die Stimme gibt den Takt vor:** erst den Text aufnehmen (`stimme/zeilen.json`, ein Absatz = eine Aufnahme, `|` = hier darf eine Extra-Pause hinein), dann rechnet `regie.py` jede Bewegung aus den gesprochenen Wörtern aus: `W("p2", "Donnerstag")` ist die Sekunde, in der das Wort fällt. Längere Pausen, damit man sich etwas ansehen kann, stehen in der Liste `W = Sprechzeit(…)`; `python regie.py` zeigt den Zeitplan und schreibt `build/zeiten.json` für die App-Aufnahme.
-Für ein neues Video: Ordner kopieren, `stimme/zeilen.json` (was gesagt wird), `app_film.mjs` (was die App zeigt) und `regie.py` (was wann passiert) ändern. Reihenfolge: `stimme.py` → `regie.py` → `app_film.mjs` → `regie_pruefen.py` → `komp.py … blatt` → `mach.py … bilder` → `schnitt` → `pruefen`.
+Für ein neues Video: Ordner kopieren, `stimme/zeilen.json` (was gesagt wird), `app_film.mjs` (was die App zeigt) und `regie.py` (was wann passiert) ändern. Reihenfolge: `stimme.py` → `regie.py` → `app_film.mjs` → `regie_pruefen.py` → `komp.py … blatt` → `mach.py … bilder` → `schnitt` → `pruefen` → `synchron.py` (ist jedes gesprochene Wort da und zur richtigen Zeit?).
 Haftzettel mit Handschrift: `bilder/zettel.json` + `node tools/zettel.mjs <projekt>`, in `KARTEN` mit `zettel=…`. Eine Seite aus einem Icon oder einer Mitteilung aufgehen lassen: Übergang `"oeffnen:<szene>/<element>"`.
 Damit alles nahtlos bleibt: abhebende Elemente in `app_film.mjs` mit `live: [von, bis]` aufnehmen und in `LEBENDIG` eintragen (sie lösen sich dann ohne Doppelbild aus dem laufenden Bild); Dinge, die ins Set kommen oder es verlassen, bekommen in `schattenkraft` einen weichen Schatten.
 Nach einer Änderung nur die betroffenen Sekunden neu rechnen: `mach.py <projekt> neu <von> <bis>`, dann `bilder`. `pruefen` meldet auch kurze Blitzer (Helligkeitssprünge, die keine Bewegung sind).
@@ -43,7 +43,7 @@ python tools/film/regie_pruefen.py <projekt>                 # Ruckler/Standbild
 python tools/film/komp.py <projekt> t 6.7 aus.jpg            # ein Standbild      (KLEIN=.5 davor = schnelle Vorschau)
 python tools/film/komp.py <projekt> blatt 3,3.1,3.2          # Kontaktbogen       -> build/film/blatt.jpg
 python tools/film/mach.py <projekt> bilder                   # alle Bilder rechnen (setzt nach Abbruch fort; "neu <von> <bis>" verwirft einen Zeitraum)
-python tools/stimme.py <projekt> [zeile …] [n=6]             # Sprecher: <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav (Stimmen: stimme/README.md)
+python tools/stimme.py <projekt> [zeile …] [n=4]             # Sprecher: <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav (Stimmen: stimme/README.md)
 python tools/film/schrift.py <projekt> 29 aus.jpg            # Endkarte als Standbild ansehen
 python tools/film/mach.py <projekt> schnitt && python tools/film/mach.py <projekt> pruefen   # Ton + MP4 -> ausgabe/<name>.mp4 ("schnitt ohne" = ohne Schrift); Tonspuren einzeln in ausgabe/<name>_spuren/
 python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/Geräusche: tauscht den Ton im fertigen Video in ca. 10 s, ohne neu zu rechnen; mit SCHLUSS: zweite Fassung nur mit dem Schlusssatz

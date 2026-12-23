@@ -1,8 +1,10 @@
 """Sprecher für die Videos: spricht jede Zeile mehrfach ein, hört sie selbst ab, schneidet sauber und behält die beste Aufnahme. Lokal und kostenlos.
-  python stimme.py <projekt> [zeile …] [n=6]        <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav; alle Versuche + Übersicht (Spektrum, Sprachmelodie) in build/stimme/
+  python stimme.py <projekt> [zeile …] [n=4]        <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav; alle Versuche + Übersicht (Spektrum, Sprachmelodie) in build/stimme/
   python stimme.py <projekt> nimm <zeile> <nr>      einen anderen Versuch übernehmen
+  python stimme.py <projekt> mische <zeile> 1:1-2 2:3-8      Stücke 1–2 aus Versuch 1, 3–8 aus Versuch 2
 zeilen.json: {"ende": {"text": "Dein Assistent! | Jetzt im App Store!", "stimme": "power"}}      | = hier darf eine Extra-Pause hinein (Stück 1, 2 …). <zeile>.json: Grenzen und Zeit jedes Wortes, daraus rechnet regie.py (Sprechzeit) den ganzen Bildablauf
   wahlweise "stil": Regieanweisung (vox), "pause": längste Pause in s (0.5), "vor": Anlauf-Satz davor (bringt die Stimme in Stimmung, wird weggeschnitten; "" = keiner), "schritte"/"cfg" (vox), "temp" (higgs),
+  Stimmen mit "entwurf": erst n schnelle Entwürfe zum Aussuchen, dann nur den besten mit voller Schrittzahl (gleiche Aufnahme, gleiches Timing, sauberer),
   "melodie" (0.9 = etwas weniger stark betont) und "hoeher" (Halbtöne): formt die fertige Aufnahme sanft nach
   Stimmen mit "echt": 1 (Vorlage = echter Mensch) werden nach Natürlichkeit ausgewählt: natur = Abstand zu echten Aufnahmen bei Betonung, Stimm-Unruhe, Zittern, Dynamik (0 = Mensch, ab 2 Computer)
   Sonst nach Text, Stimmgleichheit, Hörqualität (güte = Microsoft DNSMOS 1–5, klar = Harmonischen-Abstand in dB; rau unter 8) und den Zielbereichen der Stimme
@@ -21,8 +23,8 @@ class Vox:
         import torch
         if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f
         from voxcpm import VoxCPM; torch.set_num_threads(os.cpu_count()); s.t = torch; s.m = VoxCPM.from_pretrained(M + "/vox" if os.path.isdir(M + "/vox") else "openbmb/VoxCPM2", load_denoiser=False)
-    def __call__(s, q, st, saat):
-        s.t.manual_seed(saat); return s.m.generate(text=f"({q.get('stil') or st['stil']})" + (vorlauf(q, st) + " " + OHNE(q["text"])).strip(), reference_wav_path=f"{V}/{st['vorlage']}.wav", cfg_value=q.get("cfg", st.get("cfg", 1.7)), inference_timesteps=q.get("schritte", st.get("schritte", 26))), s.m.tts_model.sample_rate
+    def __call__(s, q, st, saat, fein=False):
+        s.t.manual_seed(saat); return s.m.generate(text=f"({q.get('stil') or st['stil']})" + (vorlauf(q, st) + " " + OHNE(q["text"])).strip(), reference_wav_path=f"{V}/{st['vorlage']}.wav", cfg_value=q.get("cfg", st.get("cfg", 1.7)), inference_timesteps=st["entwurf"] if "entwurf" in st and not fein else q.get("schritte", st.get("schritte", 26))), s.m.tts_model.sample_rate
 class Higgs:
     """Higgs TTS 2 über das Paket transformers: folgt Klang und Laune der Vorlage. 24 kHz."""
     def __init__(s):
@@ -49,6 +51,13 @@ def menschlich(y):
     f = s.to_pitch_ac(time_step=.01, pitch_floor=70, pitch_ceiling=420, voicing_threshold=.35, octave_jump_cost=.6).selected_array["frequency"]; g = f[f > 0]; h = 12 * np.log2(g / np.median(g)); db = pegel(y); akt = db > -32; v = db[akt]; k = uniform_filter1d(np.interp(np.arange(len(f)), np.flatnonzero(f > 0), h), 7); pp = call(s, "To PointProcess (periodic, cc)", 70, 420)
     w = dict(betonung=len(find_peaks(k, height=3.2, prominence=3., distance=12)[0]) / (akt.sum() / 100), unruhe=call([s, pp], "Get shimmer (local)", 0, 0, .0001, .02, 1.3, 1.6) * 100, zittern=call(pp, "Get jitter (local)", 0, 0, .0001, .02, 1.3) * 100, dynamik=np.percentile(v, 95) - np.percentile(v, 35), umfang=np.percentile(h, 95) - np.percentile(h, 5))
     z = {k: (w[k] - m) / sd for k, (m, sd) in MENSCH.items()}; z["umfang"] = min(0, z["umfang"]) + max(0, z["umfang"] - 4) ; z["betonung"] = z["betonung"] if z["betonung"] < 0 else max(0, z["betonung"] - 1.5); return {k: round(float(x), 2) for k, x in w.items()}, float(np.sqrt(np.mean(np.square([np.clip(x, -5, 5) for x in z.values()]))))
+def mische(teile):
+    """Beste Stücke aus mehreren Aufnahmen derselben Stimme zu einer machen (wie im Tonstudio). teile: [(ton, sr, zeiten, von_stück, bis_stück)] -> Ton, sr, zeiten"""
+    X, g, b, e, w, txt, t = [], [0.], [], [], [], [], 0.
+    for x, sr, j, u, v in teile:
+        a, z = j["grenzen"][u - 1], j["grenzen"][v]; y = x[round(a * sr):round(z * sr)].copy(); c = sr // 200; y[:c] *= np.linspace(0, 1, c); y[-c:] *= np.linspace(1, 0, c); X.append(y); d = t - a; m = lambda q: round(q + d, 3)
+        g += [m(q) for q in j["grenzen"][u:v + 1]]; b += [m(q) for q in j["beginn"][u - 1:v]]; e += [m(q) for q in j["ende"][u - 1:v]]; w += [[n, m(p), m(q)] for n, p, q in j["worte"] if a <= (p + q) / 2 < z]; txt += j["text"].split("|")[u - 1:v]; t += len(y) / sr
+    return np.concatenate(X), sr, dict(text="|".join(txt).strip(), grenzen=g, beginn=b, ende=e, worte=w)
 def pegel(x): e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, "same") + 1e-12)[::240]; return 20 * np.log10(e / e.max())      # alle 10 ms, 0 = lauteste Stelle
 class Ohr:
     """Hört eine Aufnahme ab: Text (Whisper), gleiche Stimme wie die Vorlage (WavLM), Anfang/Ende, Pausen, Sprachmelodie, Stimmkraft – und schneidet Überhängendes weg."""
@@ -133,14 +142,23 @@ if __name__ == "__main__":
     os.makedirs(BS, exist_ok=True); Z = json.load(open(P + "/stimme/zeilen.json", encoding="utf-8")); ST = json.load(open(V + "/stimmen.json", encoding="utf-8")); A = sys.argv[2:]
     def nimm(ohr, z, k):
         shutil.copy(f"{BS}/{z}_{k}.wav", f"{P}/stimme/{z}.wav"); json.dump(ohr.zeiten(*lies(f"{BS}/{z}_{k}.wav"), Z[z]["text"]), open(f"{P}/stimme/{z}.json", "w", encoding="utf-8"), ensure_ascii=False)
-    if A[:1] == ["nimm"]: nimm(Ohr(), A[1], A[2]); sys.exit(print("übernommen:", A[1], A[2]))
-    n = int(next((a[2:] for a in A if a.startswith("n=")), 6)); wahl = [a for a in A if "=" not in a] or list(Z)
+    def fein(ohr, L):                                              # Gewählte Entwürfe mit voller Schrittzahl neu rechnen: gleiche Nummer = gleiche Aufnahme und gleiches Timing, nur sauberer
+        L = [(z, k) for z, k in L if "entwurf" in ST[Z[z]["stimme"]]]; sp = Vox() if L else None
+        for z, k in L:
+            st = ST[Z[z]["stimme"]]; w, r = sp(Z[z], st, int(k), True); g, y, i = ohr(w, r, Z[z], st); sf.write(f"{BS}/{z}_{k}f.wav", g, r); print(f"{z} {k} fein:", json.dumps(i, ensure_ascii=False), flush=True); nimm(ohr, z, f"{k}f") if i["text_ok"] else print("   feine Fassung verworfen, Entwurf bleibt")
+    if A[:1] == ["mische"]:                                        # die feinen Fassungen müssen schon da sein („nimm“); sonst die Entwürfe
+        o = Ohr(); T = []
+        for a in A[2:]: k, st = a.split(":"); u, v = (st.split("-") * 2)[:2]; f = f"{BS}/{A[1]}_{k}"; x, sr = lies(f + ("f.wav" if os.path.exists(f + "f.wav") else ".wav")); T.append((x, sr, o.zeiten(x, sr, Z[A[1]]["text"]), int(u), int(v)))
+        x, sr, j = mische(T); assert j["text"].split() == Z[A[1]]["text"].split(), "Stücke unvollständig: " + j["text"]; sf.write(f"{P}/stimme/{A[1]}.wav", x, sr); json.dump(j, open(f"{P}/stimme/{A[1]}.json", "w", encoding="utf-8"), ensure_ascii=False); sys.exit(print("gemischt:", A[1], A[2:]))
+    if A[:1] == ["nimm"]: o = Ohr(); nimm(o, A[1], A[2]); fein(o, [(A[1], A[2])]); sys.exit(print("übernommen:", A[1], A[2]))
+    n = int(next((a[2:] for a in A if a.startswith("n=")), 4)); wahl = [a for a in A if "=" not in a] or list(Z)
     for art in ("vox", "higgs"):                                   # erst alles sprechen (Modell braucht viel Speicher), dann abhören
         offen = [(z, k) for z in wahl for k in range(1, n + 1) if ST[Z[z]["stimme"]]["modell"] == art and not os.path.exists(f"{BS}/{z}_{k}_roh.wav")]; sp = {"vox": Vox, "higgs": Higgs}[art]() if offen else None
         for z, k in offen: t0 = time.time(); w, r = sp(Z[z], ST[Z[z]["stimme"]], k); sf.write(f"{BS}/{z}_{k}_roh.wav", w, r); print(f"{z} {k}: gesprochen in {time.time() - t0:.0f} s", flush=True)
         del sp
-    ohr = Ohr()
+    ohr = Ohr(); beste = []
     for z in wahl:
         aus = []
         for k in range(1, n + 1): g, y, i = ohr(*lies(f"{BS}/{z}_{k}_roh.wav"), Z[z], ST[Z[z]["stimme"]]); sf.write(f"{BS}/{z}_{k}.wav", g, sf.info(f"{BS}/{z}_{k}_roh.wav").samplerate); aus.append((f"{z}_{k}", y, i)); print("  ", k, json.dumps(i, ensure_ascii=False), flush=True)
-        best = max(aus, key=lambda a: a[2]["note"]); nimm(ohr, z, best[0].rsplit("_", 1)[1]); bild(f"{BS}/{z}.jpg", aus); print(f"{z}: genommen {best[0]} ({best[2]['laenge']} s)", "" if best[2]["passt"] else "ACHTUNG: Text, Stimme oder Qualität nicht sicher, bitte prüfen oder n= erhöhen", flush=True)
+        best = max(aus, key=lambda a: a[2]["note"]); beste.append((z, best[0].rsplit("_", 1)[1])); nimm(ohr, z, best[0].rsplit("_", 1)[1]); bild(f"{BS}/{z}.jpg", aus); print(f"{z}: genommen {best[0]} ({best[2]['laenge']} s)", "" if best[2]["passt"] else "ACHTUNG: Text, Stimme oder Qualität nicht sicher, bitte prüfen oder n= erhöhen", flush=True)
+    fein(ohr, beste)
