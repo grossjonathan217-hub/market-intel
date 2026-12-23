@@ -55,6 +55,7 @@ async function drehe(name, b) {
   if (s.vor) await p.evaluate(s.vor); await p.waitForTimeout(700); if (F.nach && !s.html) await p.evaluate(F.nach);
   await p.evaluate(h => { document.getElementById('ios-oben')?.remove(); document.getElementById('ios-unten')?.remove(); document.body.insertAdjacentHTML('beforeend', h); }, ios(s.uhr ?? F.uhr ?? '7:12', s.hell, !s.html, !F.status));
   await p.evaluate(`window.__bild = ${(s.bild || (() => {})).toString()}`);
+  await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 50));                             // ab hier vergeht die Zeit in der App nur noch Bild für Bild (sonst laufen Timer in Echtzeit, z. B. verschwinden Hinweise zu früh)
   const meta = {fps, bilder: Math.round(s.sek * fps), el: {}}, H = s.heben || {};
   for (let f = 0; f < meta.bilder; f++) {
     const t = f / fps;

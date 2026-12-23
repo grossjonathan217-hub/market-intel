@@ -204,7 +204,7 @@ TON = [
     _wisch(T["heute"], -12, -1), *[_plopp(T["heute"] + .45 + i * .13, 420 + 60 * i, -22, -.3 + .3 * i) for i in range(3)], *[_plopp(HEBEN[f"zeile{i}"][2] + .03, 370 + 45 * i, -19) for i in range(3)],
     (T["abend"] - .1, "luft", dict(d=2.2, von=-.7, nach=.7, f=(150, 620), tief=1., laut=-13, spitze=.5)), (T["erinnerung"] - .27, "luft", dict(d=.8, von=0, nach=0, f=(260, 1100), tief=.4, laut=-16)),
     (_t0["erinnerung"] + Z["erinnerung"]["eins"] + .04, "hinweis", dict(laut=-15)), (_t0["erinnerung"] + Z["erinnerung"]["eins"] + .06, "brumm", dict(laut=-22)), (T["probe"] + .02, "luft", dict(d=.6, von=0, nach=.1, f=(300, 1200), tief=.2, laut=-19)), _plopp(T["probe"] + .70, 380, -18),
-    (T["abos"] + .08, "tick", dict(laut=-17)), (T["abos"] + .10, "luft", dict(d=.8, von=0, nach=0, f=(240, 1500), tief=.5, laut=-14)), (W("p4", "dich") - .10, "zaehler", dict(d=round(W("p4", "kosten") - W("p4", "dich"), 2), laut=-26)), _plopp(T["abos"] + 1.37, 400, -19),
+    (T["abos"] + .08, "tick", dict(laut=-17)), (T["abos"] + .10, "luft", dict(d=.8, von=0, nach=0, f=(240, 1500), tief=.5, laut=-14)), (_t0["abos"] + Z["abos"]["zaehl"][0] + .30, "zaehler", dict(d=round(Z["abos"]["zaehl"][1] - Z["abos"]["zaehl"][0] - .5, 2), n=24, laut=-27)), _plopp(T["abos"] + 1.37, 400, -19),
     _wisch(T["bericht"]), (_t0["bericht"] + .12, "zaehler", dict(laut=-25)), _plopp(T["bericht"] + 1.77, 390, -19),
     (T["freunde"] - .02, "luft", dict(d=.8, von=-.1, nach=-.6, f=(260, 1200), tief=.4, laut=-16)), (T["ruhe"] - .02, "luft", dict(d=1.9, von=.3, nach=-.2, f=(150, 640), tief=.9, laut=-14, spitze=.45)),
 ]                                                                 # ab dem Logo bewusst kein Geräusch mehr (Wunsch): nur leise Abendluft und die Stimme

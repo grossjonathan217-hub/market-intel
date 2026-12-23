@@ -5,7 +5,8 @@
   python mach.py <projekt> ton [LISTE]                       nur Stimme/Geräusche neu: ersetzt den Ton in den fertigen Videos in Sekunden, das Bild bleibt; mit LISTE eine zweite Fassung mit anderem Sprecher,
                                                              z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4
   python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
-  python mach.py <projekt> sichern | holen                   Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück"""
+  python mach.py <projekt> sichern | holen                   Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück
+  python mach.py <projekt> zurueck [bis_s]                   Einzelbilder aus dem fertigen ausgabe/<name>.mp4 zurückholen (bis zur Schrift am Ende): danach nur geänderte Sekunden mit "neu" verwerfen und "bilder" rechnen"""
 import os, sys, json, math, subprocess, importlib.util, glob, shutil
 T = os.path.dirname(os.path.abspath(__file__)); P = os.path.abspath(sys.argv[1]); m = sys.argv[2]; Z = os.path.join(P, "build", "film", "bilder"); os.makedirs(Z, exist_ok=True); NAME = os.path.basename(P); A = os.path.abspath(os.path.join(T, "..", "..", "ausgabe")); os.makedirs(A, exist_ok=True)
 sp = importlib.util.spec_from_file_location("regie", os.path.join(P, "regie.py")); RG = importlib.util.module_from_spec(sp); sp.loader.exec_module(RG); FPS, N = RG.FPS, round(RG.DAUER * RG.FPS)
@@ -43,6 +44,11 @@ if m == "bilder":
     def rechne(s): p = subprocess.Popen([sys.executable, T + "/komp.py", P, "liste", Z, ",".join(map(str, s))], env=um); laufend.add(p); r = p.wait(); laufend.discard(p); return r
     with ThreadPoolExecutor(n) as ex: r = list(ex.map(rechne, st))
     print("fertig" if not any(r) else "FEHLER %s" % r, len(glob.glob(Z + "/*.png")), "von", N); sys.exit(1 if any(r) else 0)
+if m == "zurueck":                                               # neue Sitzung, kleine Änderung: nicht alles neu rechnen
+    bis = N; glob.glob(Z + "/*.png") and sys.exit("Es sind schon Bilder in " + Z + " – die sind besser als die aus dem Video.")
+    if getattr(RG, "SCHRIFT", None): sys.path.insert(0, T); from schrift import Schrift; bis = min(N, int(Schrift(RG.SCHRIFT, os.path.join(P, "build", "film", "schrift")).ab * FPS))
+    if len(sys.argv) > 3: bis = min(bis, round(float(sys.argv[3]) * FPS))
+    ff("-i", f"{A}/{NAME}.mp4", "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-frames:v", bis, "-start_number", 0, "-compression_level", 1, Z + "/%04d.png"); print(len(glob.glob(Z + "/*.png")), "von", N, "Bildern da; der Rest entsteht mit: bilder")
 if m == "neu":
     for i in range(round(float(sys.argv[3]) * FPS), min(N, round(float(sys.argv[4]) * FPS))):
         if os.path.exists(f"{Z}/{i:04d}.png"): os.remove(f"{Z}/{i:04d}.png")
@@ -65,13 +71,19 @@ if m == "ton":                                                    # Bild bleibt,
         ff("-i", v, "-i", ton + "/mischung.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", z + ".neu.mp4"); os.replace(z + ".neu.mp4", z); print(z, "neuer Ton")
 if m == "pruefen":
     import cv2, numpy as np
-    vor = None; doppelt, dunkel, sprung, d, feld = [], [], [], [], []; fl_ = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST); yy, xx = np.mgrid[0:480, 0:270].astype(np.float32); grau = lambda a: cv2.cvtColor(np.clip(a, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY)
-    for i in range(N):
-        im = cv2.imread(f"{Z}/{i:04d}.png"); im = cv2.GaussianBlur(cv2.resize(im, (270, 480), interpolation=cv2.INTER_AREA), (0, 0), 1.2).astype(np.float32)
-        if im.mean() < 25: dunkel.append(i)
-        if vor is not None: q = np.abs(im - vor); d.append(float(q.mean())); doppelt += [i] if q.mean() < .035 else []
-        if vor is not None: F = fl_.calc(grau(im), grau(vor), None); feld.append(cv2.resize(np.abs(im - cv2.remap(vor, xx + F[..., 0], yy + F[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)).mean(-1), (27, 48), interpolation=cv2.INTER_AREA))      # was nach Abzug der Bewegung an Veränderung bleibt
-        vor = im
+    from concurrent.futures import ProcessPoolExecutor; import multiprocessing
+    lade = lambda i: cv2.GaussianBlur(cv2.resize(cv2.imread(f"{Z}/{i:04d}.png"), (270, 480), interpolation=cv2.INTER_AREA), (0, 0), 1.2).astype(np.float32); grau = lambda a: cv2.cvtColor(np.clip(a, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY)
+    def stueck(ab):                                               # 60 Bilder am Stück, jedes gegen seinen Vorgänger
+        cv2.setNumThreads(1); fl_ = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST); yy, xx = np.mgrid[0:480, 0:270].astype(np.float32); vor = lade(ab - 1) if ab else None; doppelt, dunkel, d, feld = [], [], [], []
+        for i in range(ab, min(N, ab + 60)):
+            im = lade(i); dunkel += [i] if im.mean() < 25 else []
+            if vor is not None:
+                q = float(np.abs(im - vor).mean()); d.append(q); doppelt += [i] if q < .035 else []; F = fl_.calc(grau(im), grau(vor), None)
+                feld.append(cv2.resize(np.abs(im - cv2.remap(vor, xx + F[..., 0], yy + F[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)).mean(-1), (27, 48), interpolation=cv2.INTER_AREA))      # was nach Abzug der Bewegung an Veränderung bleibt
+            vor = im
+        return doppelt, dunkel, d, feld
+    globals()["stueck"] = stueck
+    with ProcessPoolExecutor(os.cpu_count(), mp_context=multiprocessing.get_context("fork")) as ex: doppelt, dunkel, d, feld = (sum(x, []) for x in zip(*ex.map(stueck, range(0, N, 60))))
     d = np.array(d); med = np.array([np.median(d[max(0, i - 4):i + 5]) for i in range(len(d))]); sprung = [(i + 1, round(float(d[i]), 1)) for i in range(len(d)) if d[i] > 2.5 and d[i] > 2.2 * med[i]]
     # Kurzblitzer: örtliche Helligkeitssprünge, die keine Bewegung sind und in den Nachbarbildern nicht vorkommen
     feld = np.array(feld); blitz = []
@@ -81,4 +93,4 @@ if m == "pruefen":
     print("Auffällige Helligkeitssprünge (Stärke, Bild, Felder, Ort), stärkste zuerst – bitte ansehen:", sorted(blitz, reverse=True)[:14] or "keine")
     print("Bilder", N, "| Standbilder:", doppelt or "keine", "| dunkel:", dunkel or "keine", "| Schnitte/Sprünge:", sprung or "keine")
     v = f"{A}/{NAME}.mp4"; print(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate,duration,bit_rate", "-of", "csv=p=0", v], capture_output=True, text=True).stdout.strip())
-    e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", v, "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr; print("Ton:", " ".join(x.strip() for x in e[e.rfind("Summary"):].splitlines() if "I:" in x or "Peak:" in x))
+    e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", v, "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"], capture_output=True, text=True).stderr; print("Ton:", " ".join(x.strip() for x in e[e.rfind("Summary"):].splitlines() if "I:" in x or "Peak:" in x))

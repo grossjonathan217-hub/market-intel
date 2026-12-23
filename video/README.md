@@ -27,22 +27,23 @@ Beispiel: `projekte/test6` (rund eine Minute, erklärt die App; `test5` = kurze 
 **Die Stimme gibt den Takt vor:** erst den Text aufnehmen (`stimme/zeilen.json`, ein Absatz = eine Aufnahme, `|` = hier darf eine Extra-Pause hinein), dann rechnet `regie.py` jede Bewegung aus den gesprochenen Wörtern aus: `W("p2", "Donnerstag")` ist die Sekunde, in der das Wort fällt. Längere Pausen, damit man sich etwas ansehen kann, stehen in der Liste `W = Sprechzeit(…)`; `python regie.py` zeigt den Zeitplan und schreibt `build/zeiten.json` für die App-Aufnahme.
 Für ein neues Video: Ordner kopieren, `stimme/zeilen.json` (was gesagt wird), `app_film.mjs` (was die App zeigt) und `regie.py` (was wann passiert) ändern. Reihenfolge: `stimme.py` → `regie.py` → `app_film.mjs` → `regie_pruefen.py` → `komp.py … blatt` → `mach.py … bilder` → `schnitt` → `pruefen` → `synchron.py` (ist jedes gesprochene Wort da und zur richtigen Zeit?).
 Haftzettel mit Handschrift: `bilder/zettel.json` + `node tools/zettel.mjs <projekt>`, in `KARTEN` mit `zettel=…`. Eine Seite aus einem Icon oder einer Mitteilung aufgehen lassen: Übergang `"oeffnen:<szene>/<element>"`.
-Damit alles nahtlos bleibt: abhebende Elemente in `app_film.mjs` mit `live: [von, bis]` aufnehmen und in `LEBENDIG` eintragen (sie lösen sich dann ohne Doppelbild aus dem laufenden Bild); Dinge, die ins Set kommen oder es verlassen, bekommen in `schattenkraft` einen weichen Schatten.
+Damit alles nahtlos bleibt: Zeichnet die App etwas schlagartig neu (z. B. nach dem Abhaken), in `app_film.mjs` den alten Inhalt als Kopie ausblenden und die Höhe fließen lassen (Beispiel: `WECHSEL` in `test6`, Szene `lernen`); `pruefen` meldet solche Stellen unter „Schnitte/Sprünge“. Listenzeilen ohne eigene runde Ecken bekommen beim Abheben `r: 16`. Abhebende Elemente in `app_film.mjs` mit `live: [von, bis]` aufnehmen und in `LEBENDIG` eintragen (sie lösen sich dann ohne Doppelbild aus dem laufenden Bild); Dinge, die ins Set kommen oder es verlassen, bekommen in `schattenkraft` einen weichen Schatten.
 Nach einer Änderung nur die betroffenen Sekunden neu rechnen: `mach.py <projekt> neu <von> <bis>`, dann `bilder`. `pruefen` meldet auch kurze Blitzer (Helligkeitssprünge, die keine Bewegung sind).
 Endkarte: `SCHRIFT` (Text über dem Bild), `STIMME` (Sprachaufnahme mit Startzeit), `daemmerung` (blaues Abendlicht, damit die Schrift gut lesbar ist).
 ```
 bash   tools/einrichten.sh [ordner] [app|stimme]             # neue Sitzung startklar machen: Python-Umgebung, wahlweise echte App (Port 8766) oder Sprecher
 python tools/film/mach.py <projekt> holen                    # Bildmaterial aus <projekt>/vorrat/ auspacken (danach reichen bilder + schnitt); "sichern" legt es dort ab. Gleiches Set wie ein anderes Projekt: VORRAT_VON = "../test5" in regie.py, dann wird nichts doppelt gespeichert
+python tools/film/mach.py <projekt> zurueck                  # neue Sitzung, kleine Änderung: Einzelbilder aus dem fertigen MP4 zurückholen, dann nur "neu <von> <bis>" + "bilder" für die geänderten Sekunden statt 40 min alles
 <app-venv>/bin/python tools/app_server.py <app>/assistant 2027-01-12T07:12 8766     # echte App von Hand starten, Demo-Konto „Mia“ (macht sonst einrichten.sh … app)
-YPA_APP=<app> node tools/app_film.mjs <projekt> [szene …]    # App live filmen, Bild für Bild      -> build/app/   (--probe = nur jedes 15. Bild zum Ansehen, --sicher = langsamer, ohne fehlende Kacheln)
+YPA_APP=<app> node tools/app_film.mjs <projekt> [szene …]    # App live filmen, Bild für Bild      -> build/app/   (--probe = nur jedes 15. Bild zum Ansehen, --sicher = langsamer, ohne fehlende Kacheln, --teil=6.2-7.1 = nur diese Sekunden der Szene neu)
 python tools/app_pruefen.py <projekt>                        # Aufnahmen auf fehlende Kacheln prüfen
 python tools/film/clips.py text|bild|video|dekod <projekt>   # Fotos -> echte Kurzvideos (lokal)     -> build/clips/
 python tools/film/lebendig.py <projekt> <clip> [von] [bis]    # Bewegung des Clips auf das scharfe Originalfoto übertragen (Fotoqualität) -> build/clips/<clip>_foto/
 python tools/film/platten.py <projekt> 128 648               # Set-Bilder (Blender, einmal je Set)   -> build/film/platten/
-python tools/film/regie_pruefen.py <projekt>                 # Ruckler/Standbilder rechnerisch finden, 5 s, ohne Rendern
+python tools/film/regie_pruefen.py <projekt>                 # Ruckler, Standbilder und beim Seitenwechsel noch abgehobene Elemente rechnerisch finden, 5 s, ohne Rendern
 python tools/film/komp.py <projekt> t 6.7 aus.jpg            # ein Standbild      (KLEIN=.5 davor = schnelle Vorschau)
 python tools/film/komp.py <projekt> blatt 3,3.1,3.2          # Kontaktbogen       -> build/film/blatt.jpg
-python tools/film/mach.py <projekt> bilder                   # alle Bilder rechnen (setzt nach Abbruch fort; "neu <von> <bis>" verwirft einen Zeitraum)
+python tools/film/mach.py <projekt> bilder                   # alle Bilder rechnen (setzt nach Abbruch fort; "neu <von> <bis>" verwirft einen Zeitraum); "bilder 0 73.2 4" = mit 4 Prozessen, etwa 1 s je Bild
 python tools/stimme.py <projekt> [zeile …] [n=4]             # Sprecher: <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav (Stimmen: stimme/README.md)
 python tools/film/schrift.py <projekt> 29 aus.jpg            # Endkarte als Standbild ansehen
 python tools/film/mach.py <projekt> schnitt && python tools/film/mach.py <projekt> pruefen   # Ton + MP4 -> ausgabe/<name>.mp4 ("schnitt ohne" = ohne Schrift); Tonspuren einzeln in ausgabe/<name>_spuren/
@@ -55,7 +56,7 @@ python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/G
 | `tools/film/set.py`, `platten.py`, `<projekt>/set.json` | festes Set: Nische, Wand, Sonne von morgens bis abends |
 | `tools/film/komp.py` | setzt alles zusammen: Schatten, Palmenlicht, Schärfentiefe, Bewegungsunschärfe, iOS-Übergänge, Farbe |
 | `tools/film/clips.py`, `lebendig.py`, `<projekt>/clips.json` | Foto → kurzes Video (lokales Modell); `lebendig.py` nimmt daraus nur die Bewegung, die Pixel kommen vom Foto (`neu` = Augen/Mund, `gesicht`, `nur_farbe`) |
-| `tools/film/klang.py` | dezente Geräusche und Umgebung, bildgenau aus `TON`/`AMB`, komplett hier erzeugt (lizenzfrei); mischt `STIMME` studioartig dazu |
+| `tools/film/klang.py` | dezente Geräusche und Umgebung, bildgenau aus `TON`/`AMB`, komplett hier erzeugt (lizenzfrei); mischt `STIMME` studioartig dazu und gleicht leise und laute Sätze behutsam an (`AUSGLEICH`) |
 | `tools/film/schrift.py` | Endkarten-Schrift (Inter), weich eingeblendet |
 | `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `mensch` (echte, gespendete Stimme als Vorlage) und `mensch_froh` (Schluss); misst selbst, wie natürlich eine Aufnahme ist |
 
