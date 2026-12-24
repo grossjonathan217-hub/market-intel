@@ -158,6 +158,13 @@ auftakt = Spur(1, (-.5, 2.8, 0))                    # 1 -> 0: die Sonne wandert 
 
 # ---------- Endkarte (liegt über dem fertigen Bild, siehe tools/film/schrift.py) ----------
 SCHRIFT = [dict(text="Dein Assistent.", y=1268, gr=104, dicke=600, spur=-.026, von=W("p6", "Dein") + .20), dict(text="Jetzt im App Store", y=1378, gr=60, dicke=500, spur=-.014, deck=.9, von=W("p6", "Jetzt") + .05)]
+SCHREIBWEISE = {"p1.5": "als Pro"}                                     # gesprochen mit Pause ("als Pro, und als Premium"), geschrieben ohne Komma
+# Word-Dokument mit dem Sprechertext (sprechertext.py)
+KAPITEL = {"p1.1": "Begrüßung", "p1.4": "Kostenlos, Pro und Premium", "p2.1": "Einfach alles aufschreiben", "p3.1": "Lernplan zum Abhaken", "p3.3": "Der Tag auf einen Blick", "p4.1": "Erinnerungen und Abos", "p5.1": "Mehr Zeit, Kopf frei", "p6.1": "Schluss"}
+SPRECHERTEXT = dict(titel="Sprechertext", zeile="YPA-Werbevideo „Dein Assistent“, 73 Sekunden, mit Startzeit für jeden Abschnitt")
+# Fassung mit mitlaufendem Sprechertext (mach.py … schnitt text): Text und Zeiten kommen aus der Aufnahme, hier nur Ausnahmen
+UNTERTITEL = dict(farben={"Premium": (118, 208, 246)}, umbruch={"p2.4": "Und, siehst du? // Steht schon alles im Kalender.", "p3.2": "Jeden Tag ein kleines Stück, // und wenn du's geschafft hast: // einfach abhaken."},
+                  hoehe={"p2.4": 1500, "p3.2": [1285, 1165, 1165]})     # 30 s: neue Termine bleiben frei; 38 s: gleitet mit dem Handy hoch, Klausur-Karte und "Erledigt" bleiben frei
 
 # ---------- Aussehen ----------
 HELL = .92                                                        # Leuchtkraft der Bildschirme (1 = reines Weiß)

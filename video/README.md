@@ -29,6 +29,7 @@ Für ein neues Video: Ordner kopieren, `stimme/zeilen.json` (was gesagt wird), `
 Haftzettel mit Handschrift: `bilder/zettel.json` + `node tools/zettel.mjs <projekt>`, in `KARTEN` mit `zettel=…`. Eine Seite aus einem Icon oder einer Mitteilung aufgehen lassen: Übergang `"oeffnen:<szene>/<element>"`.
 Damit alles nahtlos bleibt: Zeichnet die App etwas schlagartig neu (z. B. nach dem Abhaken), in `app_film.mjs` den alten Inhalt als Kopie ausblenden und die Höhe fließen lassen (Beispiel: `WECHSEL` in `test6`, Szene `lernen`); `pruefen` meldet solche Stellen unter „Schnitte/Sprünge“. Listenzeilen ohne eigene runde Ecken bekommen beim Abheben `r: 16`. Abhebende Elemente in `app_film.mjs` mit `live: [von, bis]` aufnehmen und in `LEBENDIG` eintragen (sie lösen sich dann ohne Doppelbild aus dem laufenden Bild); Dinge, die ins Set kommen oder es verlassen, bekommen in `schattenkraft` einen weichen Schatten.
 Nach einer Änderung nur die betroffenen Sekunden neu rechnen: `mach.py <projekt> neu <von> <bis>`, dann `bilder`. `pruefen` meldet auch kurze Blitzer (Helligkeitssprünge, die keine Bewegung sind).
+Auslieferung: zwei Fassungen (`schnitt` = ohne, `schnitt text` = mit Sprechertext im Bild) und der Text als Word-Dokument (`sprechertext.py`).
 Endkarte: `SCHRIFT` (Text über dem Bild), `STIMME` (Sprachaufnahme mit Startzeit), `daemmerung` (blaues Abendlicht, damit die Schrift gut lesbar ist).
 ```
 bash   tools/einrichten.sh [ordner] [app|stimme]             # neue Sitzung startklar machen: Python-Umgebung, wahlweise echte App (Port 8766) oder Sprecher
@@ -47,6 +48,9 @@ python tools/film/mach.py <projekt> bilder                   # alle Bilder rechn
 python tools/stimme.py <projekt> [zeile …] [n=4]             # Sprecher: <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav (Stimmen: stimme/README.md)
 python tools/film/schrift.py <projekt> 29 aus.jpg            # Endkarte als Standbild ansehen
 python tools/film/mach.py <projekt> schnitt && python tools/film/mach.py <projekt> pruefen   # Ton + MP4 -> ausgabe/<name>.mp4 ("schnitt ohne" = ohne Schrift); Tonspuren einzeln in ausgabe/<name>_spuren/
+python tools/film/untertitel.py <projekt> liste|blatt        # mitlaufender Sprechertext: Seiten, Zeiten, Höhe ansehen (Text und Zeiten kommen aus der Aufnahme)
+python tools/film/mach.py <projekt> schnitt text             # zweite Fassung mit Sprechertext im Bild (ca. 5 min) -> ausgabe/<name>_mit_text.mp4
+python tools/film/sprechertext.py <projekt>                  # Sprechertext als Word-Dokument mit Startzeiten -> ausgabe/<name>_sprechertext.docx
 python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/Geräusche: tauscht den Ton im fertigen Video in ca. 10 s, ohne neu zu rechnen; mit SCHLUSS: zweite Fassung nur mit dem Schlusssatz
 ```
 | Datei | Zweck |
@@ -58,6 +62,8 @@ python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/G
 | `tools/film/clips.py`, `lebendig.py`, `<projekt>/clips.json` | Foto → kurzes Video (lokales Modell); `lebendig.py` nimmt daraus nur die Bewegung, die Pixel kommen vom Foto (`neu` = Augen/Mund, `gesicht`, `nur_farbe`) |
 | `tools/film/klang.py` | dezente Geräusche und Umgebung, bildgenau aus `TON`/`AMB`, komplett hier erzeugt (lizenzfrei); mischt `STIMME` studioartig dazu und gleicht leise und laute Sätze behutsam an (`AUSGLEICH`) |
 | `tools/film/schrift.py` | Endkarten-Schrift (Inter), weich eingeblendet |
+| `tools/film/untertitel.py` | Sprechertext im Bild für stummes Ansehen: Milchglas-Fläche, Wörter leuchten beim Sprechen auf, weicht hervorgehobenen Karten von selbst aus und bleibt über dem Bereich, den TikTok/Instagram verdecken; Ausnahmen in `regie.py`: `UNTERTITEL`, `SCHREIBWEISE` |
+| `tools/film/sprechertext.py` | Word-Dokument mit dem Sprechertext; Überschriften in `regie.py`: `KAPITEL` |
 | `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `mensch` (echte, gespendete Stimme als Vorlage) und `mensch_froh` (Schluss); misst selbst, wie natürlich eine Aufnahme ist |
 
 Einrichtung: `tools/einrichten.sh`. Nur für neue Kurzvideos bzw. ein neues Set zusätzlich: `clips.py`: `torch diffusers transformers` und Modell FastWan2.2-TI2V-5B (Apache-2.0, ca. 24 GB, von Hugging Face,

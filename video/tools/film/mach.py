@@ -1,7 +1,8 @@
 """Endfertigung eines Film-Projekts.
   python mach.py <projekt> bilder [von_s bis_s] [prozesse]   Einzelbilder rechnen (setzt fort, überspringt Vorhandenes)  -> build/film/bilder/0000.png
   python mach.py <projekt> neu <von_s> <bis_s>               Bilder in diesem Zeitraum verwerfen (z. B. nach einer Änderung)
-  python mach.py <projekt> schnitt [ohne]                    Ton erzeugen und fertiges Video schreiben -> ausgabe/<name>.mp4 + Tonspuren einzeln; "ohne": ohne die Schrift aus SCHRIFT -> <name>_ohne_schrift.mp4
+  python mach.py <projekt> schnitt [ohne | text]             Ton erzeugen und fertiges Video schreiben -> ausgabe/<name>.mp4 + Tonspuren einzeln; "ohne": ohne die Schrift aus SCHRIFT -> <name>_ohne_schrift.mp4;
+                                                             "text": mit mitlaufendem Sprechertext (siehe untertitel.py) -> <name>_mit_text.mp4
   python mach.py <projekt> ton [LISTE]                       nur Stimme/Geräusche neu: ersetzt den Ton in den fertigen Videos in Sekunden, das Bild bleibt; mit LISTE eine zweite Fassung mit anderem Sprecher,
                                                              z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4
   python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
@@ -57,17 +58,26 @@ if m == "schnitt":
     fehlt = [i for i in range(N) if not os.path.exists(f"{Z}/{i:04d}.png")]
     if fehlt: sys.exit("es fehlen noch %d Bilder (ab %d)" % (len(fehlt), fehlt[0]))
     subprocess.run([sys.executable, T + "/klang.py", P], check=True); ton = os.path.join(P, "build", "film", "ton"); crf = os.environ.get("CRF", "18")
-    sch = None; ohne = "ohne" in sys.argv[3:]; F = os.path.join(P, "build", "film", "folge"); shutil.rmtree(F, ignore_errors=True); os.makedirs(F); ziel = f"{A}/{NAME}{'_ohne_schrift' if ohne else ''}.mp4"
-    if getattr(RG, "SCHRIFT", None) and not ohne: sys.path.insert(0, T); import cv2; from schrift import Schrift; sch = Schrift(RG.SCHRIFT, os.path.join(P, "build", "film", "schrift"))
-    for i in range(N):                                            # Bilder ohne Schrift nur verknüpfen, mit Schrift neu schreiben
-        q, z = f"{Z}/{i:04d}.png", f"{F}/{i:04d}.png"
-        if sch and i / FPS > sch.ab: cv2.imwrite(z, sch(cv2.imread(q), i / FPS), [cv2.IMWRITE_PNG_COMPRESSION, 1])
-        else: os.symlink(q, z)
-    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(FPS), "-i", F + "/%04d.png", "-i", ton + "/mischung.wav", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-maxrate", "24M", "-bufsize", "36M", "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", ziel], check=True)
+    import cv2; cv2.setNumThreads(1); from collections import deque; from concurrent.futures import ProcessPoolExecutor; import multiprocessing; sys.path.insert(0, T); art = (sys.argv[3:] + [""])[0]; ziel = f"{A}/{NAME}{dict(ohne='_ohne_schrift', text='_mit_text').get(art, '')}.mp4"; drauf = []
+    if getattr(RG, "SCHRIFT", None) and art != "ohne": from schrift import Schrift; sch = Schrift(RG.SCHRIFT, os.path.join(P, "build", "film", "schrift")); drauf.append(lambda b, t: sch(b, t) if t > sch.ab else b)
+    if art == "text": from untertitel import Untertitel; drauf.append(Untertitel(RG, P))
+    # (cv2.setNumThreads(1) steht oben, vor dem ersten cv2-Aufruf: sonst hängen die abgespaltenen Prozesse)
+    def fertig(i):                                                # ein Bild lesen, Schrift darauf setzen, roh weiterreichen (nichts landet auf der Platte)
+        b = cv2.imread(f"{Z}/{i:04d}.png")
+        for d in drauf: b = d(b, i / FPS)
+        return b.tobytes()
+    globals()["fertig"] = fertig; h, w = cv2.imread(f"{Z}/0000.png").shape[:2]
+    v = subprocess.Popen(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-framerate", str(FPS), "-i", "-", "-i", ton + "/mischung.wav", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-maxrate", "24M", "-bufsize", "36M", "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", ziel + ".neu.mp4"], stdin=subprocess.PIPE)
+    with ProcessPoolExecutor(os.cpu_count(), mp_context=multiprocessing.get_context("fork")) as ex:
+        offen, i = deque(), 0
+        while i < N or offen:
+            while i < N and len(offen) < 16: offen.append(ex.submit(fertig, i)); i += 1
+            v.stdin.write(offen.popleft().result())
+    v.stdin.close(); v.wait() and sys.exit("ffmpeg: Fehler"); os.replace(ziel + ".neu.mp4", ziel)
     spuren(ton); print(ziel, os.path.getsize(ziel) // 1024 // 1024, "MB")
 if m == "ton":                                                    # Bild bleibt, wie es ist (wird nur kopiert): neue Stimme oder Geräusche in Sekunden
     nur = sys.argv[3] if len(sys.argv) > 3 else ""; subprocess.run([sys.executable, T + "/klang.py", P], env={**os.environ, "SPRECHER": nur or "STIMME"}, check=True); ton = os.path.join(P, "build", "film", "ton"); nur or spuren(ton)
-    for v, z in [(f"{A}/{NAME}.mp4", f"{A}/{NAME}_{nur.lower()}.mp4")] if nur else [(x, x) for x in (f"{A}/{NAME}.mp4", f"{A}/{NAME}_ohne_schrift.mp4") if os.path.exists(x)]:
+    for v, z in [(f"{A}/{NAME}.mp4", f"{A}/{NAME}_{nur.lower()}.mp4")] if nur else [(x, x) for x in (f"{A}/{NAME}.mp4", f"{A}/{NAME}_ohne_schrift.mp4", f"{A}/{NAME}_mit_text.mp4") if os.path.exists(x)]:
         ff("-i", v, "-i", ton + "/mischung.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", z + ".neu.mp4"); os.replace(z + ".neu.mp4", z); print(z, "neuer Ton")
 if m == "pruefen":
     import cv2, numpy as np
