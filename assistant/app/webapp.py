@@ -3669,6 +3669,18 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         up = form.get("file")
         voice = str(form.get("voice") or "") == "1"
         context = str(form.get("context") or "")[:6000]
+        from . import livechat
+        if (loc := livechat.parse_loc(str(form.get("loc") or ""))):
+            from . import onboarding, wxplaces
+            place = wxplaces.names.get(loc, "")
+            if not place:
+                try:
+                    place = await asyncio.wait_for(onboarding.reverse_city(*loc), 4)
+                    if place and len(wxplaces.names) < 500:
+                        wxplaces.names[loc] = place
+                except Exception:  # noqa: BLE001 – dann eben nur Koordinaten
+                    place = ""
+            livechat.HERE.set({"lat": loc[0], "lon": loc[1], "name": place or ""})
         if svc.guest and str(form.get("own") or "") != "1":
             context = ""  # Einrichtungshilfe betrifft nur die Dienste des Besitzers (eigene Hinweise wie Foto/Gespräch sind ok)
         data, mime, name = None, None, None

@@ -3025,6 +3025,33 @@ function wxBody(W, label, here){
     <div class="sec">Nächste Tage</div><div class="group">${W.days.map((x, i) => `<div class="cell wx-d"><span class="wx-dn">${WD(x.date, i)}</span><span class="wx-di">${wxArt(x.icon)}</span><span class="small wx-rp">${x.p >= 20 ? "💧" + x.p + " %" : ""}</span><span class="muted">${x.lo}°</span><span class="wx-bar"><i style="left:${(x.lo - lo) / span * 100}%;right:${100 - (x.hi - lo) / span * 100}%"></i></span><b>${x.hi}°</b></div>`).join("")}</div>`;
 }
 const wxLoc = () => localStorage.getItem("ypa-wx-loc");  // "yes" | "no" | null (noch nicht gefragt)
+/* Aktueller Standort (auf ca. 1 km gerundet), 10 Min. gemerkt – nur wenn erlaubt */
+let _hereC = null;
+function hereLoc(wait){
+  if (wxLoc() !== "yes" || !navigator.geolocation) return Promise.resolve(null);
+  if (_hereC && Date.now() - _hereC.t < 10 * 60000) return Promise.resolve(_hereC);
+  return new Promise(res => { let done = false; const fin = v => { if (!done){ done = true; res(v); } };
+    setTimeout(() => fin(null), wait || 5000);
+    navigator.geolocation.getCurrentPosition(p => { _hereC = {lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), t: Date.now()}; fin(_hereC); },
+      err => { if (err && err.code === 1) localStorage.setItem("ypa-wx-loc", "no"); fin(null); },
+      {enableHighAccuracy: false, maximumAge: 10 * 60000, timeout: wait || 5000}); });
+}
+const LOC_ASK = "Darf die App deinen Standort für Wetter und Fragen zur Umgebung verwenden? Er wird auf etwa 1 km gerundet, nur zum Abrufen genutzt und nicht gespeichert.";
+const LOC_Q = /(wetter|regen|regnet|schnee|gewitter|temperatur|grad\b|\bhier\b|in der n[äa]he|umgebung|wo bin ich|wie komme ich|\bweg nach|route|abfahrt|\bbus\b|\bbahn\b|\bzug\b|haltestelle|apotheke|restaurant|caf[eé]\b|supermarkt|tankstelle|ge[öo]ffnet|öffnungszeit)/i;
+/* Heute: Wetter-Karte zeigt den aktuellen Ort, wenn der Standort erlaubt ist */
+async function todayHereWx(){
+  if (wxLoc() !== "yes") return;
+  const L = await hereLoc(8000); if (!L) return;
+  let W2; try { W2 = await api("/app/api/weather/at?" + new URLSearchParams({lat: L.lat, lon: L.lon, name: "", here: 1})); } catch(_){ return; }
+  if (!W2 || W2.now == null) return;
+  const sub = `📍 ${W2.ort || "Hier"} · ${W2.now}° ${W2.txt} · ${W2.lo}°/${W2.hi}° · ${W2.rain}`;
+  const el = document.querySelector('#today .tbar[onclick="wxPage()"], #today .tbar[onclick="goSetup(\'wetter\')"]');
+  if (el){ el.setAttribute("onclick", "wxPage()");
+    const b = el.querySelector(".badge"); if (b){ b.className = "badge b-blue wxbadge"; b.innerHTML = wxArt(W2.icon, "wxb"); }
+    const g = el.querySelector(".grow"); if (g) g.innerHTML = `Wetter<div class="small muted">${esc(sub)}</div>`; }
+  const line = document.querySelector("#today .v4w");  // Wetter-Zeile unter dem Datum
+  if (line){ line.setAttribute("onclick", "wxPage()"); line.textContent = sub + " ›"; }
+}
 const wxSaved = () => { try { return JSON.parse(localStorage.getItem("ypa-wxp") || "[]"); } catch(_){ return []; } };
 /* Seiten: [Standort] · Wohnort · eigene Orte – wischen wie beim Kalender, man startet immer beim Standort */
 function wxDraw(pg){
@@ -3056,7 +3083,8 @@ function wxHere(pg){
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(pos => {
     if (!document.body.contains(pg)) return;
-    const x = {here: true, label: "Dein Standort", lat: pos.coords.latitude.toFixed(3), lon: pos.coords.longitude.toFixed(3), foot: "Dein aktueller Standort · wird nicht gespeichert"};
+    const x = {here: true, label: "Dein Standort", lat: pos.coords.latitude.toFixed(2), lon: pos.coords.longitude.toFixed(2), foot: "Dein aktueller Standort · wird nicht gespeichert"};
+    _hereC = {lat: +x.lat, lon: +x.lon, t: Date.now()};
     const moved = pg._i > 0 || pg.querySelector(".wx-pager").scrollLeft > 4;
     pg._pages.unshift(x); pg._i = moved ? pg._i + 1 : 0; wxDraw(pg); wxFill(pg, x);
   }, err => { if (err && err.code === 1){ localStorage.setItem("ypa-wx-loc", "no"); toast("Standort nicht freigegeben – unter Orte (Lupe) wieder einschaltbar"); } },
@@ -3079,7 +3107,7 @@ window.wxPage = async () => {
   api("/app/api/weather/places").then(r => { const a = JSON.stringify(r.places || []); if (a !== JSON.stringify(wxSaved())){ localStorage.setItem("ypa-wxp", a); wxRebuild(pg); } }).catch(() => {});
   // Standort: beim ersten Mal fragen, danach merken
   let ok = wxLoc();
-  if (ok === null){ ok = (await glassAsk("Darf die App deinen Standort fürs Wetter verwenden? Er wird nur zum Abrufen genutzt und nicht gespeichert.", "Erlauben", "Nicht erlauben", false)) ? "yes" : "no";
+  if (ok === null){ ok = (await glassAsk(LOC_ASK, "Erlauben", "Nicht erlauben", false)) ? "yes" : "no";
     localStorage.setItem("ypa-wx-loc", ok); }
   if (ok === "yes") wxHere(pg);
 };
@@ -3821,6 +3849,7 @@ async function renderTodayInner(d, td){
     h += bar("✅","green","Heute steht an", bf + sub, o || "", "todayPage('heute')"); }
   // Wetter ganz oben (nur mit Wohnort)
   const W = d.wetter;
+  if (wxLoc() === "yes") setTimeout(() => { let n = 0; const t = () => document.querySelector("#today .v4w, #today .tbar") ? setTimeout(todayHereWx, 50) : (++n < 20 && setTimeout(t, 200)); t(); }, 0);
   if (W && W.now != null) h += bar(wxArt(W.icon, "wxb"),"blue wxbadge","Wetter", `${W.now}° ${esc(W.txt)} · ${W.lo}°/${W.hi}° · ${esc(W.rain)}`, "", "wxPage()");
   else if (W === null && (!isGuest || myFeatures.includes("wetter"))) h += bar("🌤️","blue","Wetter", "Wohnort eintragen – dann siehst du hier das Wetter", "", "goSetup('wetter')");
   if (!isGuest) h += bar("💡","yellow","Licht", d.lights ? "Szenen, Farbe und Helligkeit" : "Nicht verbunden – tippe zum Einrichten", "", "show('light','today')");
@@ -4155,6 +4184,10 @@ async function sendChat(text, file, voice){
   stopPolling();
   const liveStop = liveStart();
   const fd = new FormData();
+  if (text && LOC_Q.test(text) && navigator.geolocation){  // Orts-Frage: aktuellen Standort (gerundet) mitschicken
+    if (wxLoc() === null) localStorage.setItem("ypa-wx-loc", (await glassAsk(LOC_ASK, "Erlauben", "Nicht erlauben", false)) ? "yes" : "no");
+    const L = await hereLoc(4000); if (L) fd.append("loc", L.lat + "," + L.lon);
+  }
   fd.append("text", text||"");
   if (file) fd.append("file", file, file.name || (voice?"aufnahme.m4a":"datei"));
   if (voice) fd.append("voice","1");

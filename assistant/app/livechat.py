@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from contextvars import ContextVar
 
+HERE: ContextVar = ContextVar("ypa_here", default=None)  # aktueller Standort (gerundet), nur für diese Nachricht
 SINK: ContextVar = ContextVar("ypa_live_sink", default=None)
 STREAM: ContextVar = ContextVar("ypa_live_stream", default=False)  # nur die eigentliche Chat-Antwort wird gestreamt
 BOARD: dict = {}
@@ -69,6 +70,27 @@ def delta_fn():
     """Wohin gestreamte Text-Stücke gehen – None, wenn gerade nicht gestreamt wird."""
     s = SINK.get()
     return s.add if s is not None and STREAM.get() else None
+
+
+def parse_loc(raw: str) -> tuple[float, float] | None:
+    """„52.52,13.40“ → auf 2 Stellen (ca. 1 km) gerundet; sonst None."""
+    try:
+        lat, lon = (float(x) for x in str(raw or "").split(",")[:2])
+    except ValueError:
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
+        return None
+    return round(lat, 2), round(lon, 2)
+
+
+def here_block() -> str:
+    h = HERE.get()
+    if not h:
+        return ""
+    name = f"{h['name']} " if h.get("name") else ""
+    return (f"Aktueller Standort des Nutzers (gerade jetzt, auf ca. 1 km gerundet): {name}({h['lat']}, {h['lon']}). "
+            "Für Wetter, „hier“, „in der Nähe“ und Wege ab hier diesen Ort statt des Wohnorts nehmen"
+            + (f" (get_weather mit city=\"{h['name']}\")" if h.get("name") else "") + ". Den Standort nicht merken.")
 
 
 def status_for(names: list[str]) -> str:

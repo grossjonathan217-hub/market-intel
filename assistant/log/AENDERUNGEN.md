@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.50** (`app/web/sw.js`). Tests: 442 grün (`python -m pytest -q`).
+- App-Version: **v2.51** (`app/web/sw.js`). Tests: 446 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 25.12.2026 – v2.51 Aktueller Standort
+- Heute: Wetter zeigt den aktuellen Ort, wenn der Standort erlaubt ist
+- Chat: bei Orts-Fragen geht der Standort (ca. 1 km gerundet) nur für diese Nachricht mit, nicht gespeichert
+- Wetter-Seite rundet jetzt auch auf ca. 1 km; neue Erlaubnis-Frage
+- Datenschutzerklärung ergänzt (Stand 2026-12-25)
 
 ### 25.12.2026 – v2.50 Schnellere Antworten im Chat
 - Antwort erscheint Stück für Stück, während sie geschrieben wird (OpenAI und Gemini)

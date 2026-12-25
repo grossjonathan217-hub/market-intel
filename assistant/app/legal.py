@@ -236,7 +236,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-22"
+PRIVACY_VERSION = "2026-12-25"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -369,8 +369,11 @@ Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit durch Ausschalten wi
 Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, db.transport.rest, Frankfurter, Wikipedia,
 Google News, tagesschau.de, Yahoo Finance, OpenLigaDB für Fußball-Ergebnisse). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
 Name, deine E-Mail oder deine IP-Adresse.
-Wenn du es in der App erlaubst, schickt dein Gerät beim Öffnen des Wetters deinen Standort (auf etwa 1 km gerundet)
-an den Server, damit er das Wetter und den Ortsnamen abruft. Der Standort wird nicht gespeichert; du kannst ihn im
+Wenn du es in der App erlaubst, schickt dein Gerät deinen Standort (auf etwa 1 km gerundet) an den Server – beim
+Öffnen von „Heute“ und des Wetters, damit er das Wetter und den Ortsnamen abruft, und bei Chat-Nachrichten, die nach
+dem Ort fragen (z. B. „Wetter“, „hier“, „in der Nähe“, „wie komme ich nach …“). Bei solchen Nachrichten geht der
+gerundete Standort mit dem Ortsnamen zusammen mit der Nachricht an den KI-Anbieter (siehe „Künstliche Intelligenz“),
+nur für diese eine Antwort. Der Standort wird nicht gespeichert und steht nicht im Chatverlauf; du kannst ihn im
 Wetter unter „Orte“ (Lupe) jederzeit ausschalten. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
 <p>Die Finanz-Übersicht (Premium) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
 zu einer Bank. Schickst du ein Foto eines Belegs oder einen Screenshot einer Überweisung, wird das Bild wie jede
