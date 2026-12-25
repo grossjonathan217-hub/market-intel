@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.49** (`app/web/sw.js`). Tests: 438 grün (`python -m pytest -q`).
+- App-Version: **v2.50** (`app/web/sw.js`). Tests: 442 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 25.12.2026 – v2.50 Schnellere Antworten im Chat
+- Antwort erscheint Stück für Stück, während sie geschrieben wird (OpenAI und Gemini)
+- Statt „Assisting…“ steht da, was die KI gerade tut (Wetter, Suche, Kalender …)
+- Pro/Premium: bei normalen Fragen kürzer nachdenken, bei schweren gründlich
+- Leerer Chat: erste Nachricht rutscht nicht mehr unter die Kopfleiste
 
 ### 25.12.2026 – v2.49 Warteliste für wartende Anmeldungen
 - Anmeldung ohne Code wartet auf Freigabe → steht automatisch auf der Warteliste und sieht ihren Platz (aktualisiert sich selbst)

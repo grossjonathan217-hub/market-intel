@@ -4064,6 +4064,39 @@ function addMsg(m){
     const w = document.createElement("div"); w.className = "aiwarn"; w.textContent = "Dein Assistent kann Fehler machen.";
     box.appendChild(w); if (div.offsetWidth && w.offsetWidth > div.offsetWidth - 13) w.remove(); }
 }
+/* Chat nach unten: nur so weit, dass das Letzte knapp über der Eingabe steht (leerer Chat rutscht nicht unter die Kopfleiste) */
+function chatEdge(){
+  const c = $("#composer"), r = c && c.getBoundingClientRect(), lim = (r && r.height && r.top > 0 ? r.top : innerHeight) - 12;
+  let b = 0;
+  for (const el of [$("#msgs"), $("#typing"), $("#chips")]) if (el && !el.classList.contains("hidden") && el.offsetHeight) b = Math.max(b, el.getBoundingClientRect().bottom);
+  return [b, lim];
+}
+function chatBottom(){ const [b, lim] = chatEdge(); if (b) window.scrollTo(0, Math.max(0, window.scrollY + b - lim)); }
+const chatAtBottom = () => { const [b, lim] = chatEdge(); return !b || b <= lim + 90; };
+/* Live: Antwort erscheint Stück für Stück, vorher steht da, was die KI gerade tut */
+function liveStart(){
+  let on = true, el = null, busy = false;
+  const tick = async () => {
+    if (!on || busy) return; busy = true;
+    try {
+      const r = await fetch("/app/api/chat/live", {credentials:"same-origin"});
+      if (r.ok && on){ const d = await r.json(), t = $("#typing");
+        const bottom = chatAtBottom();
+        if (d.text){
+          if (!el){ el = document.createElement("div"); el.className = "msg model live"; $("#msgs").appendChild(el); }
+          el.innerHTML = md(d.text); t.classList.add("hidden");
+        } else {
+          if (el){ el.remove(); el = null; }
+          t.classList.remove("hidden"); t.textContent = d.status || "Assisting…";
+        }
+        if (bottom) chatBottom();
+      }
+    } catch(_){}
+    busy = false;
+  };
+  const iv = setInterval(tick, 450); setTimeout(tick, 200);
+  return (keep) => { on = false; clearInterval(iv); $("#typing").textContent = "Assisting…"; if (el && !keep){ el.remove(); el = null; } };
+}
 async function loadMessages(initial){
   try {
     const seen = current === "chat" && !document.hidden ? 1 : 0;
@@ -4071,7 +4104,7 @@ async function loadMessages(initial){
     if (typeof r.unread === "number") setUnread(r.unread);
     if (typeof r.title === "string") $("#qchat").textContent = r.title.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[*_]/g, "").trim();
     if (initial){ $("#msgs").innerHTML=""; lastTs=null; }
-    const atBottom = initial || (window.innerHeight + window.scrollY >= document.body.scrollHeight - 80);
+    const atBottom = initial || chatAtBottom();
     const fresh = r.messages.filter(m => initial || m.id > lastId);
     if (fresh.length) document.querySelectorAll("#msgs .msg.pending").forEach(el => el.remove());  // Platzhalter weg, echte Nachrichten sind da
     if (initial && !r.messages.length) $("#msgs").innerHTML = `<div class="chat-empty"><div style="font-size:40px">💬</div><b>Neuer Chat</b><div class="small muted">Frag mich etwas oder erzähl mir, was du vorhast. Deine früheren Chats findest du oben links im Verlauf.</div></div>`;
@@ -4082,7 +4115,7 @@ async function loadMessages(initial){
     if (lastM && fresh.length){ const k = lastM.role !== "user" && /\[\[\s*Kn(?:ö|oe)pfe\s*:([^\]]*)\]\]\s*$/i.exec(lastM.text || "");
       $("#chips").innerHTML = k ? k[1].split("|").map(b => b.trim()).filter(Boolean).slice(0, 3)
         .map(b => `<button class="chip" onclick="quick(this.textContent)">${esc(b)}</button>`).join("") : $("#chips").innerHTML; }
-    if (r.messages.length && atBottom) window.scrollTo(0, document.body.scrollHeight);
+    if (r.messages.length && atBottom) chatBottom();
   } catch(_){}
 }
 /* Ungelesene Bot-Nachrichten in anderen Chats: rotes Symbol unten bei „Chat“ und am Verlauf-Knopf */
@@ -4117,9 +4150,10 @@ async function sendChat(text, file, voice){
   if (text && !voice) { addMsg({role:"user", text, ts:new Date().toISOString()}); }
   if (file && !voice) addMsg({role:"user", text:(file.type.startsWith("image/")?"📸 ":"📎 ")+(file.name||"Datei")+(text?"\n"+text:""), ts:new Date().toISOString()});
   if (voice) addMsg({role:"user", text:"🎤 Sprachnachricht …", ts:new Date().toISOString()});
-  window.scrollTo(0, document.body.scrollHeight);
+  chatBottom();
   $("#typing").classList.remove("hidden");
   stopPolling();
+  const liveStop = liveStart();
   const fd = new FormData();
   fd.append("text", text||"");
   if (file) fd.append("file", file, file.name || (voice?"aufnahme.m4a":"datei"));
@@ -4129,8 +4163,10 @@ async function sendChat(text, file, voice){
   if (oneCtx) fd.append("own", "1");
   try {
     const r = await api("/app/api/chat", {method:"POST", body:fd});
+    liveStop(true);
     setQuota(r.limit);
     await loadMessages(true);
+    liveStop();
     if (premF && premF.has && premF.assistant && premF.assistant.vorlesen && r.reply){ const b = [...document.querySelectorAll("#msgs .say")].pop(); if (b) sayMsg(b); }
     if (r.queued){  // Server ausgelastet: Nachricht ist gespeichert, Antwort kommt per Abfrage + Mitteilung
       if (text) addMsg({role:"user", text, ts:new Date().toISOString(), pending:true});
@@ -4138,6 +4174,7 @@ async function sendChat(text, file, voice){
     }
     if (r.buttons && r.buttons.length) $("#chips").innerHTML = r.buttons.map(b=>`<button class="chip" onclick="quick(this.textContent)">${esc(b)}</button>`).join("");
   } catch(e){
+    liveStop();
     if (e.message==="offline" && text && !file && !voice){
       outbox.push({kind:"chat", text}); saveOutbox();
       const plan = /erinner|to-?do|aufgabe|notier|merk dir|wecker|termin|eintragen|hausaufgabe/i.test(text);
@@ -4147,7 +4184,7 @@ async function sendChat(text, file, voice){
     else if (e.message!=="login") addMsg({role:"model", text:"⚠️ "+e.message, ts:new Date().toISOString()});
   }
   $("#typing").classList.add("hidden");
-  window.scrollTo(0, document.body.scrollHeight);
+  chatBottom();
   startPolling();
 }
 window.quick = (t) => { show("chat"); sendChat(t); };

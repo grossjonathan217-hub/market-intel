@@ -661,12 +661,18 @@ class Gemini:
         oai_model = openai_ai.CHAT_MODEL
         if self._oai_big and model == self.pro_model:      # Premium, schwere Frage: großes Modell
             oai_model, effort = openai_ai.BIG_MODEL, "low"
-        elif model == self.mid_model and model != self.model and effort != "minimal":  # Pro/Premium: mehr Nachdenken
+        elif (model == self.mid_model and model != self.model and effort != "minimal"
+              and getattr(self, "_hard_now", False)):  # Pro/Premium: bei schweren Fragen mehr Nachdenken
             effort = "medium"
+        from . import livechat as live
+        on_delta = live.delta_fn()
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
-                status, data = await openai_ai.generate(self.client, oai_key, body, effort, oai_model)
+                if on_delta is not None:
+                    status, data = await openai_ai.generate(self.client, oai_key, body, effort, oai_model, on_delta=on_delta)
+                else:
+                    status, data = await openai_ai.generate(self.client, oai_key, body, effort, oai_model)
             except httpx.TransportError:
                 if delay is None:
                     raise
@@ -686,6 +692,15 @@ class Gemini:
         self.calls += 1
         if oai_key := openai_ai.key():
             return await self._send_openai(oai_key, model, body)
+        from . import livechat as live
+        if (on_delta := live.delta_fn()) is not None:
+            try:  # Antwort Stück für Stück; bei Fehlern unten ganz normal
+                r = await self._gemini_stream(model, body, on_delta)
+                if r is not None:
+                    self._track(model, r)
+                    return r
+            except httpx.HTTPError:
+                pass
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
@@ -701,6 +716,40 @@ class Gemini:
             log.warning("Gemini %s antwortet %s – neuer Versuch in %ss", model, r.status_code, delay)
             await self._sleep(delay)
         return r
+
+    async def _gemini_stream(self, model: str, body: dict, on_delta) -> httpx.Response | None:
+        """Gemini mit Live-Text (SSE). Gibt None bei Fehler-Status zurück (dann normaler Weg mit Wiederholungen)."""
+        url = API.format(model=model).replace(":generateContent", ":streamGenerateContent") + "?alt=sse"
+        parts: list[dict] = []
+        usage: dict = {}
+        calls = False
+        async with self.client.stream("POST", url, json=body, headers={"x-goog-api-key": self.api_key}) as r:
+            if r.status_code >= 400:
+                await r.aread()
+                return None
+            async for line in r.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    ev = json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                usage = ev.get("usageMetadata") or usage
+                for p in ((ev.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []:
+                    if "functionCall" in p:
+                        calls = True
+                    last = parts[-1] if parts else None
+                    if ("text" in p and not p.get("thought") and last is not None and "text" in last
+                            and not last.get("thought") and "functionCall" not in last):
+                        last["text"] += p["text"]
+                        if p.get("thoughtSignature"):
+                            last["thoughtSignature"] = p["thoughtSignature"]
+                    else:
+                        parts.append(dict(p))
+                    if "text" in p and not p.get("thought") and not calls:
+                        on_delta(p["text"])
+        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": parts}}],
+                                         "usageMetadata": usage})
 
     async def _post(self, body: dict, attr: str = "model", kind: str = "Chat") -> dict:
         """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird.
@@ -955,6 +1004,7 @@ class Gemini:
                                store.get("persona"),
                                active_rules(svc), extra, groups=self._groups)
         self._effort = effort_for(message, self._groups, bool(attachments))
+        self._hard_now = is_hard(message, bool(attachments))
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")
         text = None
@@ -1028,8 +1078,13 @@ class Gemini:
             contents.append({"role": "user", "parts": [{"text": message}]})
         for a in attachments or []:
             contents[-1]["parts"].append({"inlineData": {"mimeType": a["mime"], "data": _b64(a["data"])}})
+        from . import livechat as live
         for _ in range(steps):
-            data = await self._generate(contents, system, attr=attr)
+            tok = live.STREAM.set(True)
+            try:
+                data = await self._generate(contents, system, attr=attr)
+            finally:
+                live.STREAM.reset(tok)
             cands = data.get("candidates") or []
             if not cands:
                 return "Darauf kann ich gerade nicht antworten (keine Antwort von Gemini)."
@@ -1041,6 +1096,7 @@ class Gemini:
                 text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                 return text or "👍"
             contents.append(content)  # unverändert zurückgeben (enthält ggf. Gedanken-Signaturen)
+            live.tools_running([c.get("name", "") for c in calls if c.get("name") != "load_tools"])
             responses = []
             if len(calls) > 1 and all(_read_only(c["name"]) for c in calls):  # nur lesen: alle gleichzeitig holen
                 results = await asyncio.gather(*(self.tools.run(c["name"], c.get("args") or {}) for c in calls),

@@ -3610,8 +3610,24 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         svc.store.set("app_hidden", merged)
         return {"ok": True}
 
+    @app.get("/app/api/chat/live")
+    async def chat_live(request: Request):
+        """Während eine Antwort entsteht: bisheriger Text + was die KI gerade tut (nur im Speicher)."""
+        from . import livechat as live
+        uid = user_of(request)
+        return live.view(uid)
+
     @app.post("/app/api/chat")
     async def chat(request: Request):
+        from . import livechat as live
+        uid, _, _ = ctx(request)
+        sink = live.open_for(uid)
+        try:
+            return await chat_outer(request)
+        finally:
+            live.close(uid, sink)
+
+    async def chat_outer(request: Request):
         from .db import CHAT
         _, svc, _ = ctx(request)
         fixed = str((await request.form()).get("chat") or "")

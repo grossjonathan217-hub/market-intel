@@ -253,8 +253,48 @@ def _safe_error(status: int, r: httpx.Response) -> dict:
     return {"error": {"message": msg, "code": code}}
 
 
-async def generate(client: httpx.AsyncClient, k: str, body: dict, effort: str = "low", model: str = "") -> tuple[int, dict]:
-    """Eine Gemini-Anfrage über OpenAI ausführen. Gibt (HTTP-Status, Antwort im Gemini-Format) zurück."""
+async def _stream(client: httpx.AsyncClient, k: str, req: dict, on_delta) -> tuple[int, dict]:
+    """Wie eine normale Anfrage, aber Text-Stücke gehen schon während des Schreibens an on_delta."""
+    req = {**req, "stream": True, "stream_options": {"include_usage": True}}
+    content: list[str] = []
+    tcs: dict[int, dict] = {}
+    usage: dict = {}
+    async with client.stream("POST", f"{BASE}/chat/completions", json=req, timeout=120,
+                             headers={"Authorization": f"Bearer {k}"}) as r:
+        if r.status_code >= 400:
+            await r.aread()
+            return r.status_code, _safe_error(r.status_code, r)
+        async for line in r.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            raw = line[5:].strip()
+            if raw == "[DONE]":
+                break
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            if ev.get("usage"):
+                usage = ev["usage"]
+            for ch in ev.get("choices") or []:
+                delta = ch.get("delta") or {}
+                if delta.get("content"):
+                    content.append(delta["content"])
+                    if not tcs:
+                        on_delta(delta["content"])
+                for tc in delta.get("tool_calls") or []:
+                    e = tcs.setdefault(int(tc.get("index") or 0), {"function": {"name": "", "arguments": ""}})
+                    fn = tc.get("function") or {}
+                    e["function"]["name"] += fn.get("name") or ""
+                    e["function"]["arguments"] += fn.get("arguments") or ""
+    msg = {"content": "".join(content) or None, "tool_calls": [tcs[i] for i in sorted(tcs)]}
+    return 200, _to_gemini({"choices": [{"message": msg}], "usage": usage})
+
+
+async def generate(client: httpx.AsyncClient, k: str, body: dict, effort: str = "low", model: str = "",
+                   on_delta=None) -> tuple[int, dict]:
+    """Eine Gemini-Anfrage über OpenAI ausführen. Gibt (HTTP-Status, Antwort im Gemini-Format) zurück.
+    on_delta: Antwort Stück für Stück weitergeben (Live-Anzeige im Chat)."""
     gc = body.get("generationConfig") or {}
     if gc.get("responseModalities") and gc["responseModalities"] != ["TEXT"]:
         raise Unsupported("Bild- oder Tonausgabe über diesen Weg gibt es mit OpenAI nicht")
@@ -269,6 +309,8 @@ async def generate(client: httpx.AsyncClient, k: str, body: dict, effort: str = 
         req["tools"] = tools
     if gc.get("responseMimeType") == "application/json":
         req["response_format"] = {"type": "json_object"}
+    if on_delta is not None and not req.get("response_format"):
+        return await _stream(client, k, req, on_delta)
     r = await client.post(f"{BASE}/chat/completions", json=req, headers={"Authorization": f"Bearer {k}"}, timeout=120)
     if r.status_code >= 400:
         return r.status_code, _safe_error(r.status_code, r)
