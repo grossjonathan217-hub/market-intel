@@ -60,3 +60,15 @@ def test_admin_sets_premium_budget(svc, settings):
     assert owner.post("/app/api/admin/aicost", json={"prem_budget": "5,50"}).json()["prem_budget"] == 5.5
     assert owner.post("/app/api/admin/aicost", json={"prem_budget": "abc"}).status_code == 400
     assert owner.get("/app/api/admin/aicost").json()["prem_budget"] == 5.5
+
+
+async def test_reply_time_is_measured_and_read_tools_run_together(svc, berlin):
+    from app import load
+    from app.llm import _read_only
+    load.REPLIES.clear()
+    seen = []
+    await _g(svc, "pro", seen).chat([], "Erklär mir Brüche", berlin(2026, 12, 16, 12))
+    st = load.reply_stats()
+    assert st["n"] == 1 and st["slow"][0]["model"] == "mittel" and st["slow"][0]["calls"] >= 1
+    assert _read_only("get_weather") and _read_only("web_search") and not _read_only("add_todo")
+    assert not _read_only("load_tools")

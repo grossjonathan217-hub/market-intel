@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.47** (`app/web/sw.js`). Tests: 436 grün (`python -m pytest -q`).
+- App-Version: **v2.48** (`app/web/sw.js`). Tests: 437 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 25.12.2026 – v2.48 Vorlesen repariert, schnellere Antworten
+- Vorlesen: Ton wird beim Antippen freigeschaltet (iPhone blockierte das Abspielen), erster Satz sofort, Rest lädt währenddessen, Ersatz mit Gerätestimme
+- Antworten schneller: mehrere Infos (z. B. Wetter + Termine) werden gleichzeitig geholt; Selbstkontrolle nur noch bei Rechnungen
+- Admin › Auslastung: Antwortzeit im Chat (Durchschnitt + die 5 langsamsten mit Grund)
 
 ### 22.12.2026 – v2.47 Chat: Tab-Leiste kommt zuverlässig zurück
 - iPhone: Tastatur weggewischt → Tab-Leiste wieder sichtbar (blieb vorher manchmal versteckt, man kam schwer aus dem Chat)

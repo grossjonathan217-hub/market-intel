@@ -73,6 +73,12 @@ _HARD = re.compile(r"erklär|warum|wieso|weshalb|beweis|herleit|leite .*her|aufs
 PREM_BUDGET_EUR = 8.0   # Standard-KI-Budget je Premium-Konto und Monat (Admin kann es ändern)
 
 
+def _read_only(tool: str) -> bool:
+    """Werkzeuge, die nur lesen – mehrere davon dürfen gleichzeitig laufen (schneller)."""
+    return tool != "load_tools" and (tool.startswith(("get_", "search_", "list_", "read_", "find_"))
+                                     or tool in {"web_search", "deep_research", "calculate", "summarize_youtube"})
+
+
 def is_hard(message: str, attachments: bool = False) -> bool:
     m = message or ""
     return attachments or len(m) > 300 or bool(_HARD.search(m))
@@ -967,11 +973,19 @@ class Gemini:
             # Chat-Modell je Tarif: Kostenlos sparsam, Pro mittel, Premium mittel + stark bei schweren Fragen
             attr = self.chat_attr(message, bool(attachments), light)
             self._oai_big = attr == "pro_model"
+            t0, calls0 = time.monotonic(), self.calls
             try:
                 text = await self._gemini_chat(history, message, attachments, system, attr, used)
             finally:
                 self._effort = None
                 self._oai_big = False
+                try:
+                    from . import load as _load, openai_ai as _oai
+                    _load.reply_time(time.monotonic() - t0, self.calls - calls0,
+                                     ({"pro_model": "stark", "mid_model": "mittel"}.get(attr, "sparsam"))
+                                     + (" · OpenAI" if _oai.on() else ""), [n for n, _ in used])
+                except Exception:  # noqa: BLE001 – Messen darf nie stören
+                    pass
         self.last_tools = [n for n, _ in used]
         if self._groups is not None:
             from . import toolsel
@@ -1028,6 +1042,17 @@ class Gemini:
                 return text or "👍"
             contents.append(content)  # unverändert zurückgeben (enthält ggf. Gedanken-Signaturen)
             responses = []
+            if len(calls) > 1 and all(_read_only(c["name"]) for c in calls):  # nur lesen: alle gleichzeitig holen
+                results = await asyncio.gather(*(self.tools.run(c["name"], c.get("args") or {}) for c in calls),
+                                               return_exceptions=True)
+                for call, result in zip(calls, results):
+                    if isinstance(result, BaseException):
+                        result = {"error": str(result)[:300]}
+                    used.append((call["name"], result))
+                    log.info("Tool %s(%s) -> %s", call["name"], call.get("args"), str(result)[:300])
+                    responses.append({"functionResponse": {"name": call["name"], "response": result}})
+                contents.append({"role": "user", "parts": responses})
+                continue
             for call in calls:
                 if call["name"] == "load_tools":
                     result = self._load_tools((call.get("args") or {}).get("group", ""))
@@ -1060,11 +1085,8 @@ class Gemini:
         from . import load
         if getattr(svc, "guest", False) and load.busy():  # bei Überlastung: Nutzerkonten ohne zweite Prüf-Anfrage
             return answer
-        names = {n for n, _ in used}
         mathy = re.search(r"\d\s*[-+*/^=:×]\s*\d|prozent|%|wurzel|rechne", message or "", re.I)
-        if self.stage() != "voll" and not mathy:  # Spar/Mittel: zweiter Blick nur noch bei Rechnungen
-            return answer
-        if not (names & CHECK_TOOLS or mathy):
+        if not mathy:  # zweiter Blick (eine ganze KI-Anfrage mehr) nur noch bei Rechnungen – Antworten kommen schneller
             return answer
         facts = "\n".join(f"- {n}: {json.dumps(r, ensure_ascii=False, default=str)[:700]}" for n, r in used[-8:])
         prompt = ("Prüfe die ANTWORT eines Assistenten auf sachliche Fehler: falsche Rechnungen, falsche "

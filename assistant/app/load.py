@@ -21,6 +21,22 @@ NOTE_MERGE = 60          # gleicher Grund innerhalb dieser Sekunden -> nur Zähl
 _ai_busy_at = 0.0
 _ai_busy_src = ""
 EVENTS: deque = deque(maxlen=40)   # [{"t": Zeitstempel, "text": Grund, "n": Anzahl}] – neueste zuletzt
+REPLIES: deque = deque(maxlen=200)  # Antwortzeiten seit dem Neustart: {"t", "s", "calls", "model", "tools"}
+
+
+def reply_time(seconds: float, calls: int, model: str, tools: list[str]) -> None:
+    """Wie lange eine Chat-Antwort gedauert hat (nur Zahlen, keine Inhalte) – für Admin › Auslastung."""
+    REPLIES.append({"t": time.time(), "s": round(seconds, 1), "calls": calls, "model": model,
+                    "tools": sorted(set(tools))[:6]})
+
+
+def reply_stats() -> dict:
+    xs = list(REPLIES)
+    if not xs:
+        return {"n": 0}
+    ss = sorted(x["s"] for x in xs)
+    return {"n": len(xs), "avg": round(sum(ss) / len(ss), 1), "median": ss[len(ss) // 2],
+            "slow": sorted(xs, key=lambda x: -x["s"])[:5]}
 
 
 def note(text: str) -> None:
@@ -135,7 +151,7 @@ def level() -> str:
 def report() -> dict:
     """Für den Admin: Zustand jetzt + gemerkte Gründe (neueste zuerst)."""
     return {"level": level(), "now": reasons(), "cpu": round(cpu_ratio(), 2), "cores": os.cpu_count() or 1,
-            "window": AI_BUSY_WINDOW,
+            "window": AI_BUSY_WINDOW, "replies": reply_stats(),
             "events": [{"t": int(e["t"]), "last": int(e["last"]), "text": e["text"], "n": e["n"]}
                        for e in reversed(EVENTS)]}
 

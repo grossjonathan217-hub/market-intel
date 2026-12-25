@@ -7251,6 +7251,12 @@ window.adminLoad = async () => {
   const list = ev.length ? ev.map(e => `<div class="cell" style="display:block"><div class="row" style="justify-content:space-between"><span>${esc(e.text)}</span><b>${e.n}×</b></div>
       <div class="small muted">${hm(e.t)}${e.last - e.t > 59 ? ` – ${hm(e.last)}` : ""} Uhr</div></div>`).join("") : `<div class="cell small muted">Seit dem letzten Neustart nichts.</div>`;
   sheet("Auslastung", `<div class="sec">Jetzt</div><div class="group">${now}<div class="cell small muted">Prozessor: ${String(L.cpu ?? 0).replace(".", ",")} je Kern · ${L.cores || 1} Kerne</div></div>
+    <div class="sec">Antwortzeit im Chat (seit Neustart)</div><div class="group">${(() => { const R = L.replies || {}, f = (x) => String(x).replace(".", ",");
+      if (!R.n) return `<div class="cell small muted">Noch keine Antworten gemessen.</div>`;
+      return `<div class="cell" style="display:block"><b>Ø ${f(R.avg)} s</b> · meist ${f(R.median)} s<div class="small muted">${R.n} Antworten gemessen</div></div>`
+        + (R.slow || []).map(x => `<div class="cell" style="display:block"><div class="row" style="justify-content:space-between"><span>${hm(x.t)} Uhr · KI ${esc(x.model)}</span><b>${f(x.s)} s</b></div>
+          <div class="small muted">${x.calls} KI-Anfrage${x.calls === 1 ? "" : "n"}${x.tools.length ? " · " + esc(x.tools.join(", ")) : ""}</div></div>`).join(""); })()}</div>
+    <p class="foot" style="margin-top:-4px">Die langsamsten 5 stehen unten. Viele KI-Anfragen = die KI hat mehrere Schritte gebraucht (Werkzeuge). „stark“ = Premium-Modell für schwere Fragen (gründlicher, aber langsamer).</p>
     <div class="sec">Gründe seit dem letzten Neustart</div><div class="group">${list}</div>
     <p class="foot">„KI-Anbieter: Limit“ heißt: Google bzw. OpenAI hat zu viele Anfragen pro Minute abgelehnt – das liegt nicht am Server. Dann zeigt die App ${L.window || 60} Sekunden lang „ausgelastet“. Fehler beim Abschreiben, bei der Stimme und der Internetsuche lösen keinen Hinweis aus („ohne Hinweis“). „Prozessor voll“ heißt: der Server rechnet wirklich zu viel.</p>`, async () => {}, "Fertig");
 };
@@ -7757,19 +7763,50 @@ window.iconSheet = () => {
 };
 window.pickIcon = (v) => { applyIcon(v); if (window._iconDraw) window._iconDraw(); toast(`${ICON_NAMES[v]} gewählt ✓`); };
 window.copyIconLink = async (link) => { try { await navigator.clipboard.writeText(link); toast("Link kopiert ✓"); } catch(_){ prompt("Diesen Link in Safari öffnen:", link); } };
-window.sayMsg = async (btn) => {
-  if (btn.classList.contains("busy")) return;
-  if (window._audio){ window._audio.pause(); window._audio = null; if (btn.dataset.on){ delete btn.dataset.on; btn.textContent = "🔊 Vorlesen"; return; } }
-  document.querySelectorAll(".say[data-on]").forEach(b => { delete b.dataset.on; b.textContent = "🔊 Vorlesen"; });
-  const text = btn.parentNode.innerText.replace(/🔊 Vorlesen|⏹ Stopp|… lädt/g, "").trim();
-  btn.classList.add("busy"); btn.textContent = "… lädt";
-  try { const r = await fetch("/app/api/speak", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text})});
-    if (!r.ok){ let m = "Vorlesen ging nicht"; try { m = (await r.json()).detail || m; } catch(_){} throw new Error(m); }
-    const a = new Audio(URL.createObjectURL(await r.blob())); window._audio = a; btn.dataset.on = "1"; btn.textContent = "⏹ Stopp";
-    a.onended = () => { delete btn.dataset.on; btn.textContent = "🔊 Vorlesen"; window._audio = null; };
-    await a.play();
-  } catch(e){ toast(e.message); btn.textContent = "🔊 Vorlesen"; }
-  btn.classList.remove("busy");
+/* Vorlesen: Ton beim Antippen freischalten (iPhone blockiert sonst das spätere Abspielen), erster Satz sofort,
+   der Rest lädt währenddessen. Klappt die Server-Stimme nicht, liest die Gerätestimme vor. */
+const SAY_SILENT = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+const sayParts = (t) => { const S = t.replace(/\s+/g, " ").match(/[^.!?…]+[.!?…]+["“”»)]*\s*|[^.!?…]+$/g) || [t], out = [];
+  let cur = ""; for (const x of S){ const lim = out.length ? 600 : 160;
+    if (cur && (cur + x).length > lim){ out.push(cur.trim()); cur = ""; } cur += x; }
+  if (cur.trim()) out.push(cur.trim()); return out; };
+function sayReset(btn){ if (btn){ delete btn.dataset.on; btn.classList.remove("busy"); btn.textContent = "🔊 Vorlesen"; } }
+function sayStop(){ const S = window._say; window._say = null;
+  if (S){ S.stop = true; sayReset(S.btn); }
+  if (window._sayEl){ try { window._sayEl.pause(); } catch(_){} }
+  try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch(_){} }
+function sayDevice(S, text){  // Ersatz: Stimme des Geräts
+  if (!("speechSynthesis" in window)) return false;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE";
+  try { const v = speechSynthesis.getVoices().find(x => /^de(-|_|$)/i.test(x.lang)); if (v) u.voice = v; } catch(_){}
+  u.onend = u.onerror = () => { if (window._say === S){ window._say = null; sayReset(S.btn); } };
+  speechSynthesis.speak(u); return true; }
+window.sayMsg = (btn) => {
+  const mine = window._say && window._say.btn === btn; sayStop(); if (mine) return;   // zweiter Tipp = Stopp
+  const text = btn.parentNode.innerText.replace(/🔊 Vorlesen|⏹ Stopp|… lädt/g, "").trim(); if (!text) return;
+  const a = window._sayEl || (window._sayEl = new Audio()); a.src = SAY_SILENT; a.play().catch(() => {});   // im Tipp freischalten
+  try { if ("speechSynthesis" in window){ const u0 = new SpeechSynthesisUtterance(" "); u0.volume = 0; speechSynthesis.speak(u0); } } catch(_){}
+  const S = window._say = {btn, stop: false}; btn.dataset.on = "1"; btn.classList.add("busy"); btn.textContent = "… lädt";
+  const parts = sayParts(text);
+  const get = (t, i) => fetch("/app/api/speak", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: t, part: String(i + 1)})})
+    .then(async r => { if (!r.ok){ let m = "Vorlesen ging nicht"; try { m = (await r.json()).detail || m; } catch(_){} const e = new Error(m); e.status = r.status; throw e; } return URL.createObjectURL(await r.blob()); });
+  const jobs = []; jobs[0] = get(parts[0], 0);
+  (async () => {
+    for (let i = 0; i < parts.length; i++){
+      if (i + 1 < parts.length && !jobs[i + 1]) jobs[i + 1] = get(parts[i + 1], i + 1);   // nächstes Stück schon holen
+      let url; try { url = await jobs[i]; } catch(e){
+        if (S.stop) return;
+        if (e.status !== 429 && sayDevice(S, parts.slice(i).join(" "))){ btn.classList.remove("busy"); btn.textContent = "⏹ Stopp"; return; }
+        toast(e.message); window._say = null; sayReset(btn); return; }
+      if (S.stop) return;
+      btn.classList.remove("busy"); btn.textContent = "⏹ Stopp";
+      a.src = url;
+      try { await a.play(); } catch(e){ if (!S.stop && sayDevice(S, parts.slice(i).join(" "))) return; toast("Vorlesen ging nicht – tippe nochmal."); window._say = null; sayReset(btn); return; }
+      await new Promise(res => { a.onended = a.onerror = res; a.onpause = () => { if (S.stop) res(); }; });
+      if (S.stop) return;
+    }
+    if (window._say === S){ window._say = null; sayReset(btn); }
+  })();
 };
 window.assistantSheet = () => { const A = premF.assistant;
   const chars = Object.entries(A.charaktere).concat([["eigen","Eigener Stil"]]);
@@ -7782,11 +7819,12 @@ window.assistantSheet = () => { const A = premF.assistant;
     async (bg) => { const f = bg.querySelector("form"), ch = (f.querySelector("input[name=ch]:checked")||{}).value, v = (f.querySelector("input[name=v]:checked")||{}).value;
       premF.assistant = await post("/app/api/assistant", {name: f.name.value, charakter: ch, eigener_stil: f.own.value, stimme: v, vorlesen: f.auto.checked});
       toast("Gespeichert ✓"); loadPremF(); if (current === "more") renderMore(); }); };
-window.voiceTry = async (v, btn) => { btn.disabled = true;
+window.voiceTry = async (v, btn) => { btn.disabled = true; sayStop();
+  const a = window._sayEl || (window._sayEl = new Audio()); a.src = SAY_SILENT; a.play().catch(() => {});   // im Tipp freischalten (iPhone)
   const n = (document.querySelector(".sheet input[name=name]")||{}).value || "YPA";
   try { const r = await fetch("/app/api/speak", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text: `Hallo! Ich bin ${n}, dein persönlicher Assistent. So klinge ich.`, voice: v})});
     if (!r.ok) throw new Error((await r.json()).detail || "Ging nicht");
-    if (window._audio) window._audio.pause(); window._audio = new Audio(URL.createObjectURL(await r.blob())); await window._audio.play(); }
+    a.src = URL.createObjectURL(await r.blob()); await a.play(); }
   catch(e){ toast(e.message); } btn.disabled = false; };
 window.proactiveSheet = () => { const p = premF.proactive;
   sheet("YPA meldet sich", `<div class="group"><label class="cell"><div class="grow">🌙 Abendcheck<div class="small muted">Was morgen wichtig ist – nur, wenn es etwas gibt</div></div><input type="checkbox" name="abend" ${p.abend?"checked":""} style="width:22px;height:22px"></label>
