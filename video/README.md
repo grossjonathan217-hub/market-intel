@@ -51,7 +51,7 @@ python tools/film/mach.py <projekt> schnitt && python tools/film/mach.py <projek
 python tools/film/untertitel.py <projekt> liste|blatt        # mitlaufender Sprechertext: Seiten, Zeiten, Höhe ansehen (Text und Zeiten kommen aus der Aufnahme)
 python tools/film/mach.py <projekt> schnitt text             # zweite Fassung mit Sprechertext im Bild (ca. 5 min) -> ausgabe/<name>_mit_text.mp4
 python tools/film/sprechertext.py <projekt>                  # Sprechertext als Word-Dokument mit Startzeiten -> ausgabe/<name>_sprechertext.docx
-python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/Geräusche: tauscht den Ton im fertigen Video in ca. 10 s, ohne neu zu rechnen; mit SCHLUSS: zweite Fassung nur mit dem Schlusssatz
+python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/Geräusche: tauscht den Ton im fertigen Video in ca. 10 s, ohne neu zu rechnen; mit SCHLUSS: zweite Fassung nur mit dem Schlusssatz; mit OHNE_STIMME: nur Geräusche (für eigene Musik oder eigene Stimme), ca. 30 s -> ausgabe/<name>_ohne_stimme.mp4 und <name>_mit_text_ohne_stimme.mp4
 ```
 | Datei | Zweck |
 |---|---|

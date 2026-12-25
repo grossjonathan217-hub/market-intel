@@ -4,7 +4,8 @@
   python mach.py <projekt> schnitt [ohne | text]             Ton erzeugen und fertiges Video schreiben -> ausgabe/<name>.mp4 + Tonspuren einzeln; "ohne": ohne die Schrift aus SCHRIFT -> <name>_ohne_schrift.mp4;
                                                              "text": mit mitlaufendem Sprechertext (siehe untertitel.py) -> <name>_mit_text.mp4
   python mach.py <projekt> ton [LISTE]                       nur Stimme/Geräusche neu: ersetzt den Ton in den fertigen Videos in Sekunden, das Bild bleibt; mit LISTE eine zweite Fassung mit anderem Sprecher,
-                                                             z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4
+                                                             z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4; "ton OHNE_STIMME" = nur Geräusche -> <name>_ohne_stimme.mp4
+                                                             (beides auch für <name>_mit_text.mp4, wenn es da ist)
   python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
   python mach.py <projekt> sichern | holen                   Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück
   python mach.py <projekt> zurueck [bis_s]                   Einzelbilder aus dem fertigen ausgabe/<name>.mp4 zurückholen (bis zur Schrift am Ende): danach nur geänderte Sekunden mit "neu" verwerfen und "bilder" rechnen"""
@@ -76,8 +77,8 @@ if m == "schnitt":
     v.stdin.close(); v.wait() and sys.exit("ffmpeg: Fehler"); os.replace(ziel + ".neu.mp4", ziel)
     spuren(ton); print(ziel, os.path.getsize(ziel) // 1024 // 1024, "MB")
 if m == "ton":                                                    # Bild bleibt, wie es ist (wird nur kopiert): neue Stimme oder Geräusche in Sekunden
-    nur = sys.argv[3] if len(sys.argv) > 3 else ""; subprocess.run([sys.executable, T + "/klang.py", P], env={**os.environ, "SPRECHER": nur or "STIMME"}, check=True); ton = os.path.join(P, "build", "film", "ton"); nur or spuren(ton)
-    for v, z in [(f"{A}/{NAME}.mp4", f"{A}/{NAME}_{nur.lower()}.mp4")] if nur else [(x, x) for x in (f"{A}/{NAME}.mp4", f"{A}/{NAME}_ohne_schrift.mp4", f"{A}/{NAME}_mit_text.mp4") if os.path.exists(x)]:
+    nur = sys.argv[3].upper() if len(sys.argv) > 3 else ""; nur in ("", "OHNE_STIMME") or hasattr(RG, nur) or sys.exit(f"{nur} gibt es in regie.py nicht"); subprocess.run([sys.executable, T + "/klang.py", P], env={**os.environ, "SPRECHER": nur or "STIMME"}, check=True); ton = os.path.join(P, "build", "film", "ton"); nur or spuren(ton)
+    for v, z in [(f"{A}/{NAME}{x}.mp4", f"{A}/{NAME}{x}_{nur.lower()}.mp4") for x in ("", "_mit_text") if os.path.exists(f"{A}/{NAME}{x}.mp4")] if nur else [(x, x) for x in (f"{A}/{NAME}.mp4", f"{A}/{NAME}_ohne_schrift.mp4", f"{A}/{NAME}_mit_text.mp4") if os.path.exists(x)]:
         ff("-i", v, "-i", ton + "/mischung.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-t", str(RG.DAUER), "-movflags", "+faststart", z + ".neu.mp4"); os.replace(z + ".neu.mp4", z); print(z, "neuer Ton")
 if m == "pruefen":
     import cv2, numpy as np
