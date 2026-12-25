@@ -1933,9 +1933,19 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             return None
         return new_session(request, uid, "🔐 Dein YPA-Konto wurde erstellt.", payload=payload)
 
+    def wl_sync() -> None:
+        """Wartende Anmeldungen stehen automatisch auf der Warteliste (auch ältere)."""
+        from . import waitlist as _wl
+        for r in root.store.query("SELECT id, name, email, created FROM app_users WHERE status = ?", (PENDING,)):
+            if not _wl.by_uid(root, r["id"]):
+                _wl.link_account(root, r["id"], r["email"] or "", r["name"] or "", (r["created"] or "")[:19])
+
     def approve_user(uid: int, name: str, how: str = "freigegeben") -> None:
+        from . import waitlist as _wl
         root.store.execute("UPDATE app_users SET status = NULL, via = ? WHERE id = ? AND status = ?",
                            (f"Registrierung, {how} am " + root.now().strftime("%d.%m.%Y"), uid, PENDING))
+        if tok := _wl.by_uid(root, uid):
+            _wl.mark_invited(root, tok)   # bleibt als „zugelassen“ sichtbar, zählt nicht mehr mit
         welcome(None, uid, name)
         if mail_ready():
             asyncio.create_task(mail_user(uid, "Dein YPA-Konto ist freigeschaltet 🎉", (
@@ -1968,7 +1978,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                 "WHERE s.token_hash = ?", (_h(tok),)) if tok else []
         if not rows:
             raise HTTPException(401, "Nicht angemeldet")
-        return {"status": "wartet" if rows[0]["status"] == PENDING else "aktiv"}
+        if rows[0]["status"] != PENDING:
+            return {"status": "aktiv"}
+        from . import waitlist as _wl
+        wl_sync()
+        uid = root.store.query("SELECT user_id FROM app_sessions WHERE token_hash = ?", (_h(tok),))[0]["user_id"]
+        t = _wl.by_uid(root, uid)
+        return {"status": "wartet", "pos": _wl.position(root, t) if t else 0, "waiting": _wl.waiting(root)}
 
     @app.get("/app/api/admin/pending")
     async def admin_pending(request: Request):
@@ -2012,6 +2028,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                   if datetime.fromisoformat(v["at"]) > root.now() - timedelta(days=7)}
             rm[_h(rows[0]["email"].lower())] = {"at": root.now().isoformat(), "pw": rows[0]["pw_hash"] or ""}
             root.store.set(REJECTED_MAILS_KEY, rm)
+        from . import waitlist as _wl
+        if tok := _wl.by_uid(root, uid):
+            _wl.remove(root, tok)
         folder = tenants_folder(uid)
         forget_user(root, uid)
         if folder and tenants is not None:  # auch der (leere) Datentresor wird gelöscht
@@ -6038,6 +6057,7 @@ Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/wartel
     async def admin_waitlist(request: Request):
         _, svc, _ = ctx(request)
         owner_only(svc)
+        wl_sync()
         return {**WL.admin_view(root), "mail_ok": bool(root.gmail.configured or app_sender(root)), "link": f"{wl_base()}/warteliste",
                 "days": INVITE_DAYS}
 
@@ -6049,9 +6069,18 @@ Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/wartel
         data = await request.json()
         ids = [str(i) for i in (data.get("ids") or [])] or WL.next_up(root, min(int(data.get("next") or 0), 50))
         sent, manual = 0, []
+        approved = 0
         for tok in ids:
             e = WL.get(root, tok)
             if not e or e["invited"]:
+                continue
+            if e.get("uid"):  # hat schon ein Konto (wartet auf Freigabe) → direkt zulassen statt Code schicken
+                rows = root.store.query("SELECT name FROM app_users WHERE id = ? AND status = ?", (e["uid"], PENDING))
+                if rows:
+                    approve_user(e["uid"], rows[0]["name"])
+                    approved += 1
+                else:
+                    WL.mark_invited(root, tok)
                 continue
             code = create_invite(root, f"Warteliste: {e['name'] or e['email']}")
             ok = await mail_to(e["email"], "Dein Platz bei YPA ist frei!", wl_mail_text(
@@ -6063,7 +6092,7 @@ Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/wartel
                 sent += 1
             else:
                 manual.append({"email": e["email"], "code": code, "link": links(code)["user"]})
-        return {"ok": True, "sent": sent, "manual": manual, **WL.admin_view(root)}
+        return {"ok": True, "sent": sent, "approved": approved, "manual": manual, **WL.admin_view(root)}
 
     @app.post("/app/api/admin/waitlist/remove")
     async def admin_waitlist_remove(request: Request):

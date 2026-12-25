@@ -55,6 +55,34 @@ def add(root, email: str, name: str = "", use: str = "") -> tuple[str | None, bo
     return tok, True
 
 
+def link_account(root, uid: int, email: str, name: str = "", at: str = "") -> str | None:
+    """Anmeldung wartet auf Freigabe → steht automatisch auf der Warteliste (gleiche Reihenfolge wie alle).
+    Stand die Adresse schon drauf, bleibt der alte (frühere) Platz. Gibt den Token zurück."""
+    d = _all(root)
+    tok = next((t for t, e in d.items() if e.get("uid") == uid), None) or find_email(root, email or "")
+    if not tok:
+        if len(d) >= MAX:
+            return None
+        tok = secrets.token_urlsafe(18)
+        d[tok] = {"email": (email or "").strip().lower()[:200], "name": re.sub(r"\s+", " ", name or "").strip()[:40],
+                  "use": "", "at": at or root.now().isoformat(timespec="seconds"), "confirmed": "", "invited": ""}
+    e = d[tok]
+    e["uid"] = uid
+    e["confirmed"] = e["confirmed"] or root.now().isoformat(timespec="seconds")
+    e["invited"] = ""
+    _save(root, d)
+    return tok
+
+
+def by_uid(root, uid: int) -> str | None:
+    return next((t for t, e in _all(root).items() if e.get("uid") == uid), None)
+
+
+def waiting(root) -> int:
+    d = _all(root)
+    return sum(1 for t in _queue(d) if d[t]["confirmed"])
+
+
 def get(root, tok: str) -> dict | None:
     return _all(root).get(tok or "")
 
@@ -104,7 +132,7 @@ def next_up(root, n: int) -> list[str]:
 def admin_view(root) -> dict:
     d = _all(root)
     q = _queue(d)
-    items = [{"id": t, "email": e["email"], "name": e["name"], "use": USES.get(e["use"], ""),
+    items = [{"id": t, "email": e["email"], "name": e["name"], "use": USES.get(e["use"], ""), "uid": e.get("uid"),
               "at": e["at"], "confirmed": bool(e["confirmed"]), "invited": e["invited"][:10],
               "pos": q.index(t) + 1 if t in q else 0}
              for t, e in sorted(d.items(), key=lambda x: x[1]["at"])]

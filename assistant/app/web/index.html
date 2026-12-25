@@ -571,7 +571,7 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .group{border-radius:1
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .cell{transition:background .15s}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 button.cell:active{background:color-mix(in srgb,var(--accent) 8%,transparent)!important}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .cell .chev{font-size:17px;opacity:.35}
-html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .sec{font-size:11.5px!important;letter-spacing:1.1px!important;margin:30px 6px 8px!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .sec:not(.btn){font-size:11.5px!important;letter-spacing:1.1px!important;margin:30px 6px 8px!important}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .hero2 b,html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .cell .val,html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .lcode b{font-variant-numeric:tabular-nums}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d2 .sheet .bar h1{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif!important;font-weight:700!important;letter-spacing:-.3px}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v) body.d3 .pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px;opacity:.85}
@@ -602,7 +602,7 @@ html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide:not(details.guid
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide:not(:has(+ details.guide)){border-bottom-left-radius:var(--radius)!important;border-bottom-right-radius:var(--radius)!important;margin-bottom:8px!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 details.guide + details.guide{border-top:.5px solid var(--line)!important}
 body.d2 .quota{justify-content:center;text-align:center}
-html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .sec{color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;font-size:12.5px;font-weight:600;letter-spacing:.6px;margin:26px 4px 8px;background:none!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .sec:not(.btn){color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;font-size:12.5px;font-weight:600;letter-spacing:.6px;margin:26px 4px 8px;background:none!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;font-size:15px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.ok{color:#22a35a!important;-webkit-text-fill-color:#22a35a!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body.d2 .pill.tf-pro{color:#6f7a8a!important;-webkit-text-fill-color:#6f7a8a!important;font-weight:600!important}
@@ -1657,6 +1657,9 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
 html:root:not(.x):not(.y) body:not(.th-on) .btn:not(.sec){background:linear-gradient(135deg,#2450d8,#0b1f63)!important;color:#fff!important}
 html:root:not(.x):not(.y) body .btn{border-radius:14px;min-height:50px;font-size:17px;font-weight:600;box-shadow:0 6px 16px rgba(11,31,99,.18)}
 html:root:not(.x):not(.y) body .btn.sec{background:var(--card2)!important;color:var(--accent)!important;box-shadow:none}
+html:root:not(.x):not(.y) body .btn.sec{text-transform:none;letter-spacing:normal;font-size:17px;font-weight:600;padding:13px 18px;margin:0}
+html:root:not(.x):not(.y) body .btn.small{min-height:40px;font-size:15px;padding:8px 18px;border-radius:12px;box-shadow:none}
+html:root:not(.x):not(.y) body .btn.sec.small{font-size:15px;padding:8px 18px}
 html:root:not(.x):not(.y) body .linkbtn,html:root:not(.x):not(.y) body .tf-link,html:root:not(.x):not(.y) body .tb-adj{color:var(--accent);font-weight:600;font-size:15px;min-height:44px}
 html:root:not(.x):not(.y) body .back,html:root:not(.x):not(.y) body .sheet .bar .bk,html:root:not(.x):not(.y) body .talkpage .bk{display:inline-flex;align-items:center;gap:2px;
   color:var(--accent);font-size:17px;font-weight:500;background:none;border:0;min-height:44px;padding:6px 10px 6px 0;margin-left:-6px}
@@ -1747,7 +1750,8 @@ html:root[data-theme=light]:not(.x):not(.y) body:not(.th-on){--accent:#1a3aa8!im
     <!-- Wartet auf Freigabe durch den Admin -->
     <div id="auth-pending" class="hidden">
       <div class="card" style="text-align:center"><div><i data-g="⏳" class="hero-ig"></i></div>
-        <b>Fast geschafft!</b><p class="muted" style="margin:6px 0 0">Dein Konto ist angelegt und wartet auf die <b>Freigabe durch den Admin</b>. Sobald er bestätigt, geht es hier automatisch weiter – du kannst die App so lange schließen.</p></div>
+        <b>Fast geschafft!</b><p class="muted" style="margin:6px 0 0">Dein Konto ist angelegt und wartet auf die <b>Freigabe durch den Admin</b>. Sobald er bestätigt, geht es hier automatisch weiter – du kannst die App so lange schließen.</p>
+        <div id="pend-pos" class="hidden" style="margin-top:14px"></div></div>
       <div id="pend-don"></div>
       <button type="button" class="linkbtn" onclick="pendingLogout()">Abmelden</button>
     </div>
@@ -2447,6 +2451,9 @@ function showPending(){
     try { const r = await fetch("/app/api/register/status", {credentials:"same-origin"});
       if (r.status === 401){ clearInterval(pendingTimer); authStep("login"); return; }
       const d = await r.json();
+      const pp = $("#pend-pos");
+      if (pp && d.pos){ pp.classList.remove("hidden");
+        pp.innerHTML = `<div class="small muted">Dein Platz auf der Warteliste</div><div style="font-size:40px;font-weight:800;line-height:1.1;color:var(--accent)">${d.pos}</div><div class="small muted">${d.waiting > 1 ? `von ${d.waiting} Wartenden` : "Du bist als Nächstes dran"}</div>`; }
       if (d.status === "aktiv"){ clearInterval(pendingTimer); donPending = false; donCache = null; await freshLogin(); start(); }
       else if (d.status === "abgelehnt"){ clearInterval(pendingTimer); authStep("start");
         authErr("Dein Konto wurde nicht bestätigt und gelöscht. Du kannst jederzeit ein neues Konto erstellen.", "Anmeldung abgelehnt"); fetch("/app/api/logout", {method:"POST"}); }
@@ -6171,23 +6178,31 @@ window.adminWaitlist = async () => {
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
   window._wl = d;
   const day = (x) => esc(dateDE(x, {day:"numeric", month:"short"}));
-  const pill = (it) => it.invited ? `<span class="pill">eingeladen</span>` : it.confirmed ? `<span class="pill todo">Platz ${it.pos}</span>` : `<span class="pill" style="opacity:.7">unbestätigt</span>`;
+  const pill = (it) => it.uid ? (it.invited ? `<span class="pill ok">zugelassen</span>` : `<span class="pill todo">Konto · Platz ${it.pos}</span>`)
+    : it.invited ? `<span class="pill">eingeladen</span>` : it.confirmed ? `<span class="pill todo">Platz ${it.pos}</span>` : `<span class="pill" style="opacity:.7">unbestätigt</span>`;
   sheet("Warteliste", `<div class="card" style="text-align:center"><div style="font-size:30px;font-weight:700">${d.waiting}</div><div class="small muted">warten auf einen Platz · ${d.unconfirmed} unbestätigt · ${d.invited} eingeladen</div></div>
     <div class="sec">Link zum Eintragen</div><div class="group"><button type="button" class="cell ic" onclick="wlCopy()"><span class="badge b-blue">🔗</span><div class="grow small" style="word-break:break-all">${esc(d.link)}</div><span class="val">Kopieren</span></button></div>
     <p class="foot">Diesen Link in die Bio setzen. Interessierte tragen sich ohne Konto ein und bestätigen per E-Mail.</p>
     ${d.mail_ok ? "" : `<p class="foot" style="color:var(--bad)">Kein Postfach verbunden – Bestätigungen und Einladungen können nicht per E-Mail verschickt werden. Einladungscodes zeigt YPA dir dann hier zum Weitergeben.</p>`}
-    ${d.waiting ? `<div class="sec">Plätze freigeben</div><div class="group">${[1,5,10].filter(n => n <= Math.max(1, d.waiting)).map(n => `<button type="button" class="cell ic" onclick="wlInvite({next:${n}})"><span class="badge b-green">✉️</span><div class="grow">${n === 1 ? "Nächste Person" : `Nächste ${n} Personen`} einladen</div><span class="chev">›</span></button>`).join("")}</div>
-    <p class="foot">Jede Person bekommt einen eigenen Einladungscode (gilt ${d.days} Tage) per E-Mail. Wer zuerst bestätigt hat, ist zuerst dran.</p>` : ""}
+    ${d.waiting ? `<div class="sec">Plätze freigeben</div><div class="group">${[1,5,10].filter(n => n <= Math.max(1, d.waiting)).map(n => `<button type="button" class="cell ic" onclick="wlInvite({next:${n}})"><span class="badge b-green">✉️</span><div class="grow">${n === 1 ? "Nächste Person" : `Nächste ${n} Personen`} zulassen/einladen</div><span class="chev">›</span></button>`).join("")}</div>
+    <p class="foot">Wer schon ein Konto hat (wartet auf Freigabe), wird direkt zugelassen. Alle anderen bekommen einen eigenen Einladungscode (gilt ${d.days} Tage) per E-Mail. Wer zuerst da war, ist zuerst dran.</p>` : ""}
     <div class="sec">Einträge</div><div class="group">${d.items.length ? d.items.map((it, i) => `<div class="cell" style="display:block"><div class="row between"><b>${esc(it.name || it.email)}</b>${pill(it)}</div>
       <div class="small muted">${it.name ? esc(it.email) + " · " : ""}${it.use ? esc(it.use) + " · " : ""}seit ${day(it.at)}${it.invited ? " · eingeladen " + day(it.invited) : ""}</div>
-      <div class="row" style="gap:8px;margin-top:8px">${it.invited ? "" : `<button type="button" class="btn sec small" onclick="wlInvite({ids:[window._wl.items[${i}].id]})">Einladen</button>`}<button type="button" class="btn sec small" onclick="wlRemove(${i})">Entfernen</button></div></div>`).join("") : `<div class="cell muted">Noch niemand auf der Warteliste.</div>`}</div>`, async () => {}, "Fertig");
+      <div class="row" style="gap:8px;margin-top:8px">${it.uid ? (it.invited ? "" : `<button type="button" class="btn small" onclick="wlApprove(${i}, true)">Zulassen</button><button type="button" class="btn sec small" onclick="wlApprove(${i}, false)">Ablehnen</button>`)
+        : `${it.invited ? "" : `<button type="button" class="btn sec small" onclick="wlInvite({ids:[window._wl.items[${i}].id]})">Einladen</button>`}<button type="button" class="btn sec small" onclick="wlRemove(${i})">Entfernen</button>`}</div></div>`).join("") : `<div class="cell muted">Noch niemand auf der Warteliste.</div>`}</div>`, async () => {}, "Fertig");
 };
 window.wlCopy = async () => { try { await navigator.clipboard.writeText(window._wl.link); toast("Link kopiert ✓"); } catch(_){ prompt("Link kopieren:", window._wl.link); } };
 window.wlInvite = async (body) => {
-  if (!confirm("Einladung jetzt verschicken?")) return;
+  if (!confirm("Jetzt zulassen bzw. Einladung verschicken?")) return;
   let r; try { r = await post("/app/api/admin/waitlist/invite", body); } catch(e){ toast(e.message); return; }
   if (r.manual && r.manual.length) alert("Diese Einladungen bitte selbst weitergeben (kein Postfach verbunden):\n\n" + r.manual.map(m => `${m.email}: ${m.code}\n${m.link}`).join("\n\n"));
-  else toast(r.sent ? `${r.sent} ${r.sent === 1 ? "Einladung" : "Einladungen"} verschickt ✓` : "Niemand zum Einladen");
+  else toast(r.sent || r.approved ? [r.approved ? `${r.approved} zugelassen` : "", r.sent ? `${r.sent} ${r.sent === 1 ? "Einladung" : "Einladungen"} verschickt` : ""].filter(Boolean).join(", ") + " ✓" : "Niemand zum Einladen");
+  adminWaitlist();
+};
+window.wlApprove = async (i, ok) => { const it = window._wl.items[i];
+  if (!ok && !confirm(`Anmeldung von ${it.name || it.email} ablehnen? Das Konto wird gelöscht.`)) return;
+  try { await post("/app/api/admin/approve", {id: it.uid, ok}); toast(ok ? "Zugelassen ✓ – die Person kann jetzt loslegen" : "Abgelehnt"); }
+  catch(e){ toast(e.message); return; }
   adminWaitlist();
 };
 window.wlRemove = async (i) => { const it = window._wl.items[i];

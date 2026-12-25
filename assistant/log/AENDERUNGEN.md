@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.48** (`app/web/sw.js`). Tests: 437 grün (`python -m pytest -q`).
+- App-Version: **v2.49** (`app/web/sw.js`). Tests: 438 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 25.12.2026 – v2.49 Warteliste für wartende Anmeldungen
+- Anmeldung ohne Code wartet auf Freigabe → steht automatisch auf der Warteliste und sieht ihren Platz (aktualisiert sich selbst)
+- Admin › Warteliste: Konten mit „Zulassen“/„Ablehnen“; „Nächste Person“ lässt Konten direkt zu, sonst Einladungscode
+- Knöpfe: kleine Knöpfe wieder klein, Zweitknöpfe sehen überall wie Knöpfe aus
 
 ### 25.12.2026 – v2.48 Vorlesen repariert, schnellere Antworten
 - Vorlesen: Ton wird beim Antippen freigeschaltet (iPhone blockierte das Abspielen), erster Satz sofort, Rest lädt währenddessen, Ersatz mit Gerätestimme
