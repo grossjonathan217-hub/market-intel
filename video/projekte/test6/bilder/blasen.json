@@ -1,0 +1,50 @@
+{
+ "mathe": {
+  "text": "Mathe\nlernen!",
+  "form": 0,
+  "gr": 142,
+  "dreh": -1
+ },
+ "zahnarzt": {
+  "text": "Zahnarzt\nFr 15 Uhr?",
+  "form": 1,
+  "gr": 128,
+  "dreh": 1
+ },
+ "lena": {
+  "text": "Geschenk\nfür Lena",
+  "form": 2,
+  "gr": 130,
+  "dreh": 1
+ },
+ "referat": {
+  "text": "Bio-Referat\nhochladen",
+  "form": 3,
+  "gr": 118,
+  "dreh": -1
+ },
+ "mama": {
+  "text": "Mama\nanrufen",
+  "form": 4,
+  "gr": 140,
+  "dreh": 1
+ },
+ "vertrag": {
+  "text": "Handyvertrag\nkündigen!",
+  "form": 5,
+  "gr": 106,
+  "dreh": -1
+ },
+ "einkauf": {
+  "text": "Milch, Brot,\nKaffee",
+  "form": 6,
+  "gr": 122,
+  "dreh": -1
+ },
+ "training": {
+  "text": "Training\n18 Uhr",
+  "form": 7,
+  "gr": 138,
+  "dreh": 1
+ }
+}

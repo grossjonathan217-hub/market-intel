@@ -225,6 +225,11 @@ def verschluss(n, h=.56):
 def zeiten(f, t, n_max=28, px=1.3):
     """Unterbilder für Bewegungsunschärfe: so viele, wie die schnellste Ecke Pixel zurücklegt."""
     a, b = f(t - .28 / FPS), f(t + .28 / FPS); w = float(np.abs(a - b).max()) if a is not None and b is not None else 0; return [t + d for d in verschluss(int(min(n_max, max(1, math.ceil(w / px)))))]
+def belichtung(f, t, n_max=44, px=1.7, h=.56):
+    """Wie zeiten(), aber gleichmäßig verteilt und nach außen leichter gewichtet: ([Zeit …], [Gewicht …]). Damit läuft auch Weiß vor dem dunklen Display stufenlos aus."""
+    a, b = f(t - h / FPS), f(t + h / FPS); n = int(min(n_max, max(1, math.ceil(float(np.abs(a - b).max()) / px)))) if a is not None and b is not None else 1
+    if n < 2: return [t], [1.]
+    x = (np.arange(n) + .5) / n * 2 - 1; return [t + float(q) * h / FPS for q in x], list(.5 + .5 * np.cos(np.pi * x))
 
 RGL = GLR = None
 def koerper_ebene(was, farbe, posen):
@@ -281,6 +286,11 @@ def platte(tex, o, Rm, w, h, r, dicke, seite, licht=None, glanz=0.):
 
 @functools.lru_cache(maxsize=16)
 def zettel_tex(p): im = linear(cv2.resize(lies(os.path.join(P, p)), (480, 480), interpolation=cv2.INTER_AREA)); return np.dstack([im, np.ones(im.shape[:2], np.float32)])
+@functools.lru_cache(maxsize=32)
+def blase_tex(p, br=760):
+    """Gedankenblase: fertig beleuchtetes Bild mit Alpha, auf den sichtbaren Teil beschnitten."""
+    im = lies(os.path.join(P, p), True); a = im[..., 3] > 3; ys, xs = np.where(a.any(1))[0], np.where(a.any(0))[0]; im = im[max(0, ys[0] - 2):ys[-1] + 3, max(0, xs[0] - 2):xs[-1] + 3]; a = im[..., 3:].astype(np.float32) / 255; z = np.dstack([linear(im[..., :3]) * a, a]).astype(np.float32); return cv2.resize(z, (br, round(z.shape[0] * br / z.shape[1])), interpolation=cv2.INTER_AREA) if z.shape[1] > br else z
+def flach(tex, o, Rm, w, h): v = ecken(o, Rm, w, h); kas = kasten(v); e = Ebene(*kas); e.ueber(einpassen(tex, v, kas)) if kas[2] > 1 and kas[3] > 1 else None; return e
 def papier(tex, o, Rm, w, h, bieg, n=8):
     """Haftzettel: oben glatt (Klebestreifen), nach unten zum Betrachter gewölbt; aus schmalen, überlappenden Streifen mit eigener Helligkeit."""
     th = tex.shape[0]; v = np.linspace(0, 1, n + 1); a = bieg * np.clip((v - .15) / .85, 0, 1) ** 1.5; m = (a[:-1] + a[1:]) / 2; y = -np.concatenate([[0], np.cumsum(np.sin(m))]) / n * h; z = h / 2 - np.concatenate([[0], np.cumsum(np.cos(m))]) / n * h
@@ -290,10 +300,11 @@ def papier(tex, o, Rm, w, h, bieg, n=8):
         u0, u1 = (.0 if i == 0 else .22), (.0 if i == n - 1 else .06); f = lambda A, k: A[i] + (A[i + 1] - A[i]) * k; eck = np.array([f(L, -u0), f(Q, -u0), f(Q, 1 + u1), f(L, 1 + u1)], np.float32); st = tex[max(0, round((i - u0) / n * th)):min(th, round((i + 1 + u1) / n * th))].copy(); st[..., :3] *= .92 + .24 * math.sin(m[i]); e.ueber(einpassen(st, eck, kas))
     return e
 
-def mittel(ebenen):
+def mittel(ebenen, gew=None):
     if len(ebenen) == 1: return ebenen[0]
+    g = [1 / len(ebenen)] * len(ebenen) if gew is None else [k / sum(gew) for k in gew]
     x0, y0 = min(e.x for e in ebenen), min(e.y for e in ebenen); x1, y1 = max(e.x + e.a.shape[1] for e in ebenen), max(e.y + e.a.shape[0] for e in ebenen); z = Ebene(x0, y0, x1 - x0, y1 - y0)
-    for e in ebenen: z.a[e.y - y0:e.y - y0 + e.a.shape[0], e.x - x0:e.x - x0 + e.a.shape[1]] += e.a / len(ebenen)
+    for e, k in zip(ebenen, g): z.a[e.y - y0:e.y - y0 + e.a.shape[0], e.x - x0:e.x - x0 + e.a.shape[1]] += e.a * k
     return z
 
 # ------------------------------------------------ Ein Bild
@@ -310,7 +321,7 @@ def bild(i):
         if hp is None: g = 1.; o, Rm = p[:3], RG.rot(*p[3:])
         else:
             s0 = RG.schirm_punkt(hp, px, py, .05); q1 = min(1., max(0., q)); o = s0 * (1 - q) + p[:3] * q; a = np.array(hp[3:]) * (1 - q1) + np.array(p[3:]) * q1; Rm = RG.rot(*a); g = (pw / 402 * RG.SB / w) * (1 - q) + q
-        return np.array(o), Rm, w * g, h * g, (.42 if "clip" in k else .06) * g, q
+        return np.array(o), Rm, w * g, h * g, (.42 if "clip" in k else .46 * min(w, h) if "blase" in k else .06) * g, q
     karten = [(n, karten_pose(n, t)) for n in RG.KARTEN]; karten = [(n, z) for n, z in karten if z is not None]; koerper += [(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3], z[4], .1, kraft(n)) for n, z in karten]
     lo = RG.logo(t)
     if lo is not None: lp, lx = lo; koerper.append((np.array(lp[:3], np.float32), RG.rot(*lp[3:]).astype(np.float32), RG.LOGO_GR * lx, RG.LOGO_GR * lx, 1.25 * lx, .9)) if lx > .2 else None
@@ -329,7 +340,7 @@ def bild(i):
             gr = 1 + (RG.HEBEN[id][5] - 1) * q; px = SW / RG.SB; cx, cy = x0 + w / 2 + (.34 * ho + RG.HEBEN[id][6][0] * q) * px, y0 + h / 2 + (.40 * ho - RG.HEBEN[id][6][1] * q) * px; kl = 6; sm = np.zeros((SHO // kl, SW // kl), np.float32); a = [int(round(v / kl)) for v in (cx - w * gr / 2, cy - h * gr / 2, cx + w * gr / 2, cy + h * gr / 2)]; cv2.rectangle(sm, (a[0] + 6, a[1] + 6), (a[2] - 6, a[3] - 6), 1., -1); sm = cv2.GaussianBlur(sm, (0, 0), max(1., (.10 + .26 * ho) * px / kl)); tex = tex * (1 - .74 * min(1, q * 2) * cv2.resize(sm, (SW, SHO), interpolation=cv2.INTER_LINEAR)[..., None])
         for n, z in karten:
             if RG.KARTEN[n]["aus"][0] == k and z[5] < 1.02:                                      # Schatten der herauswachsenden Karte
-                q = min(1., z[5]); px, py = RG.KARTEN[n]["aus"][1]; f = SW / 402 / 6; sm = np.zeros((SHO // 6, SW // 6), np.float32); w, h = z[2] * SW / RG.SB / 6, z[3] * SW / RG.SB / 6; l = RG.rot(*p[3:]).T @ (z[0] - p[:3]); cx, cy = (l[0] / RG.SB + .5) * SW / 6 + 14 * q, (.5 - l[2] / RG.SH) * SHO / 6 + 18 * q; cv2.rectangle(sm, (int(cx - w / 2), int(cy - h / 2)), (int(cx + w / 2), int(cy + h / 2)), 1., -1); tex = tex * (1 - .7 * min(1, q * 3) * cv2.resize(cv2.GaussianBlur(sm, (0, 0), 2 + 16 * q), (SW, SHO))[..., None])
+                q = min(1., z[5]); px, py = RG.KARTEN[n]["aus"][1]; f = SW / 402 / 6; sm = np.zeros((SHO // 6, SW // 6), np.float32); w, h = z[2] * SW / RG.SB / 6, z[3] * SW / RG.SB / 6; l = RG.rot(*p[3:]).T @ (z[0] - p[:3]); cx, cy = (l[0] / RG.SB + .5) * SW / 6 + 14 * q, (.5 - l[2] / RG.SH) * SHO / 6 + 18 * q; (cv2.ellipse(sm, (int(cx), int(cy)), (max(1, int(w * .47)), max(1, int(h * .47))), 0, 0, 360, 1., -1) if "blase" in RG.KARTEN[n] else cv2.rectangle(sm, (int(cx - w / 2), int(cy - h / 2)), (int(cx + w / 2), int(cy + h / 2)), 1., -1)); tex = tex * (1 - .7 * min(1, q * 3) * cv2.resize(cv2.GaussianBlur(sm, (0, 0), 2 + 16 * q), (SW, SHO))[..., None])
         a = schirm_maske()[..., None]; tex = np.dstack([tex * a * RG.HELL, a]).astype(np.float32)
         S = sum(einpassen(tex, eck_t(z), (e.x, e.y, e.a.shape[1], e.a.shape[0])) for z in zs) / len(zs); e.a[..., :3] += S[..., :3] * np.clip(e.a[..., 3:], 0, 1)          # Glasspiegelung + leuchtender Bildschirm
         fern = p[1] - RG.KAM_Y; un = 40 * KL * max(0., 1 - fokus / fern - .02)
@@ -343,6 +354,7 @@ def bild(i):
     for n, z in sorted(karten, key=lambda q: -q[1][0][1]):
         c = RG.KARTEN[n]; f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(karten_pose(n, tt)); zs = zeiten(f, t, *(() if "clip" in c else (24, 1.8))); l = RGL.auf(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3])[..., None]; lf = .80 + l * np.array((.20, .27, .34), np.float32)
         if "zettel" in c: tx = zettel_tex(c["zettel"]); tx = np.dstack([tx[..., :3] * cv2.resize(lf, tx.shape[1::-1], interpolation=cv2.INTER_CUBIC) * 1.07, tx[..., 3:]]).astype(np.float32); lege(can, mittel([papier(tx, *q[:4], c.get("biegung", .5)) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 7)); continue
+        if "blase" in c: tx = blase_tex(c["blase"]); tx = np.dstack([tx[..., :3] * (.55 + .62 * cv2.resize(lf, tx.shape[1::-1], interpolation=cv2.INTER_CUBIC)), tx[..., 3:]]).astype(np.float32); X = [(q, k) for q, k in ((karten_pose(n, y), k) for y, k in zip(*belichtung(f, t))) if q is not None]; lege(can, mittel([flach(tx, *q[:4]) for q, _ in X], [k for _, k in X]), min(1., z[5] * 7)); continue
         im = fuellen(clip_bild(c["clip"], t - c["t"] + c["von"]), 940, 1254, 1.04); m = runde_maske(940, 1254, 940 * .42 / c["gr"][0]).astype(np.float32)[..., None] / 255; tx = np.dstack([linear(im) * m, m]).astype(np.float32)
         lege(can, mittel([platte(tx * RG.HELL, *q[:5], .13, (.62, .66, .70), lf) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 9))
     if lo is not None:

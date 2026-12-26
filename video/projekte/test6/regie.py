@@ -20,7 +20,7 @@ _ende = lambda z, w, n=1: W(z, w, n, ende=True)
 
 # ---------- Zeitplan (Sekunden) ----------
 T = dict(entsperren=_ende("p1", "vorstellen") + .12, icon=W("p1", "dein") - .18, oeffnen=_ende("p1", "Assistent") + .22, frei=W("p1", "kostenlos") - .10, pro=W("p1", "Pro") - .72, premium=W("p1", "Premium") - .88, nah=W("p1", "bei") - .35,
-         chat=W("p1", "Komm") + .20, zettel=W("p2", "hundert") - .55, hinein=W("p2", "Schreib") + .15, tippen=W("p2", "Donnerstag"), senden=_ende("p2", "Geburtstag") + .30, kalender=W("p2", "alles") - .40,
+         chat=W("p1", "Komm") + .20, gedanken=W("p2", "hundert") - .55, hinein=W("p2", "Schreib") + .15, tippen=W("p2", "Donnerstag"), senden=_ende("p2", "Geburtstag") + .30, kalender=W("p2", "alles") - .40,
          lernen=W("p3", "Für") - .45, heute=W("p3", "morgens") - .50, abend=_ende("p3", "Termine") + .55, erinnerung=W("p4", "Und") - .35, probe=W("p4", "Probe") - .55, abos=W("p4", "Dann") - .10,
          bericht=W("p5", "So") - .55, freunde=W("p5", "Menschen") - .45, ruhe=W("p5", "Und") - .75, home=W("p6", "Dein") - 1.35, logo=W("p6", "Dein") - .85)
 DAUER = math.ceil((W.schluss + 2.7) * 10) / 10
@@ -32,7 +32,7 @@ _rx = Spur(15.5, (T["oeffnen"] + .25, 1.6, 5.7), (T["nah"] - .05, 1.3, 15.5, "ab
 _front = Spur((-.6, -17.5, -.3, -9, 3, -60), (-.45, 2.6, (0, -9.2, 0, -3, 0, 4)), (1.1, 2.6, (0, -8.7, 0, -2, 0, 9), "weich"), (T["entsperren"] - .1, 1.7, (0, -10.6, -.35, -3, 0, -4)), (T["oeffnen"] + .15, 1.7, (0, -6.2, -.2, -3, 0, -3)))      # Auftakt: dreht sich mit Schwung nach vorn; nah ans Icon; Platz für alle drei
 _c = Spur((0, -6.2, -.2, -3, 0, -3),
           (T["nah"] - .05, 1.7, (.25, -17.6, -1.9, -4, .8, -10), "weich"), (T["nah"] + 1.5, 2.6, (-.1, -18.2, -1.0, -3, .4, -4), "weich"),                               # Premium genauer: ganz nah, die Funktionen ziehen vorbei
-          (T["chat"] - .15, 1.6, (0, -4.6, .15, -3, 0, 6), "weich"),                                                                                                  # weiter Blick: Platz für die Zettel
+          (T["chat"] - .15, 1.6, (0, -4.6, .15, -3, 0, 6), "weich"),                                                                                                  # weiter Blick: Platz für die Gedankenblasen
           (T["hinein"] + 1.35, 1.9, (.10, -17.4, 2.55, -5, .8, -9), "weich"), (T["tippen"] + .9, 3.2, (-.05, -17.9, 2.35, -4, .5, -4), "weich"),                         # nah an Eingabefeld und Tastatur
           (T["senden"] + .10, 1.6, (.05, -17.0, -2.3, -3, .5, -4), "weich"), (T["senden"] + 1.7, 2.0, (0, -17.3, -2.1, -3, .4, -1), "weich"),                            # das Gespräch
           (T["kalender"] - .1, 1.5, (-.55, -11.6, .35, -3, -1.0, 12), "weich"), (T["kalender"] + 1.5, 3.0, (-.62, -12.0, .45, -3, -.8, 7), "weich"),
@@ -120,25 +120,23 @@ def heb(id, t):
     """0…1: wie weit das Element vom Bildschirm abgehoben ist (feder hinaus, weich zurück)."""
     _, _, a, e, *_ = HEBEN[id]; return abheben(t - a, .72, .86) * (1 - _s((t - e + .55) / .55))
 
-# ---------- Schwebende Karten: Kurzvideos und Haftzettel ----------
-# name: clip oder zettel (Bild), Größe cm (b, h), Start am Handy (Element-Mitte in pt, Breite pt), Startzeit, Ende, Spur der freien Pose; zettel fliegen von außen herein und bei „hinein“ in das Eingabefeld
+# ---------- Schwebende Karten: Kurzvideos und Gedankenblasen ----------
+# name: clip (Kurzvideo), Größe cm (b, h), Start am Handy (Element-Mitte in pt, Breite pt), Startzeit, Ende, Spur der freien Pose; Gedankenblasen ploppen auf und werden bei „hinein“ in das Eingabefeld gesogen
 KARTEN = {
     "geburtstag": dict(clip="geburtstag", gr=(4.7, 6.27), aus=("C", (307, 640), 46), t=T["kalender"] + 1.9, ende=T["lernen"] + 1.35, von=0.,
                        pose=Spur((1.45, -17.2, -3.9, -4, -2, -15), (T["kalender"] + 1.9, 3.6, (1.28, -17.8, -3.6, -3, -1.5, -6), "weich"), (T["lernen"] - .15, 1.7, (11.5, -13.5, -7.2, 0, -10, -44), "weich"))),
     "freunde": dict(clip="freunde", gr=(5.0, 6.67), aus=("C", (337, 292), 62), t=T["freunde"], ende=T["ruhe"] + 1.8, von=0.,
                     pose=Spur((-1.35, -16.6, -4.1, -4, 2, 16), (T["freunde"], 3.8, (-1.15, -17.2, -3.8, -3, 1.5, 6), "weich"), (T["ruhe"] - .15, 2.0, (-11.5, -12, -6.8, 0, 10, 42), "weich"))),
 }
-_ZETTEL = [("mathe", -3.40, 6.2, -9.6, 7), ("zahnarzt", 3.35, 6.9, -8.4, -9), ("lena", -3.50, 1.5, -8.2, -6), ("referat", 3.35, 2.6, -9.8, 8), ("mama", 3.45, -2.0, -8.0, -5), ("vertrag", -3.45, -3.0, -10.0, 9), ("einkauf", 3.3, -6.5, -9.4, 6), ("training", -3.2, -7.2, -8.2, -8)]
-for _i, (_n, _x, _z, _y, _w) in enumerate(_ZETTEL):
-    _a = T["zettel"] + _i * .11; _r = T["hinein"] + .30 + [0, 3, 1, 5, 2, 6, 4, 7][_i] * .17; _seite = 1 if _x > 0 else -1
-    KARTEN[_n] = dict(zettel=f"bilder/zettel/{_n}.jpg", gr=(2.75, 2.75), aus=("C", (201, 500), 26), t=_a, rein=_r, ende=_r + .86, biegung=.62 + .10 * (_i % 3),
-                      pose=Spur((_x + 9.5 * _seite, _y + 3, _z * 1.35, -14, 26 * _seite, 34 * _seite), (_a, 1.5, (_x, _y, _z, -5, _w, -6 * _seite)), (_a + 1.0, 3.4, (_x * .96, _y - .5, _z * .98, 3, _w * .3, 3 * _seite), "weich")))
+_GEDANKEN = [("mathe", -3.02, 6.5, -9.4, 5), ("zahnarzt", 2.98, 7.0, -8.4, -6), ("lena", -2.98, 2.70, -8.3, -5), ("referat", 3.06, 3.20, -9.6, 6), ("mama", 2.95, -.65, -8.2, -5), ("vertrag", -3.06, -1.12, -9.7, 6), ("einkauf", 3.02, -6.25, -9.2, 5), ("training", -2.95, -6.70, -8.3, -6)]      # Lücke über den unteren beiden: Eingabefeld bzw. Sprechertext
+KARTEN.update(gedanken(_GEDANKEN, T["gedanken"], T["hinein"] + .30, sog=[0, 3, 1, 5, 2, 6, 4, 7]))
 def karte(n, t):
-    """(freie Pose, Anteil 0 = am Handy … 1 = frei, Eintrag) der Karte; Clips wachsen aus dem Handy heraus, Zettel fliegen hinein."""
+    """(freie Pose, Anteil 0 = am Handy … 1 = frei, Eintrag) der Karte; Clips wachsen aus dem Handy heraus, Gedankenblasen werden hineingesogen."""
     k = KARTEN[n]
     if t < k["t"] or t > k["ende"]: return None
-    q = wachsen((t - k["t"]) / 1.5) if "rein" not in k else 1 - _s(((t - k["rein"]) / .84) ** 1.15 if t > k["rein"] else 0)
-    return k["pose"](t) + schweb(t, len(n) + (k["gr"][0] < 4) * 3, 1. if "clip" in k else 1.7), q, k
+    if "blase" in k: return gedanke(k, t)
+    q = wachsen((t - k["t"]) / 1.5)
+    return k["pose"](t) + schweb(t, len(n), 1.), q, k
 
 # ---------- Logo-Kachel ----------
 LOGO = Spur((0, -14.5, .9, 7, 0, -46), (T["logo"] + .1, 2.8, (0, -11.6, 1.30, -2, 0, 14)), (T["logo"] + 1.9, 4.2, (0, -12.2, 1.36, -1, 0, -7), "weich"))
@@ -194,6 +192,7 @@ FENSTER = dict(u=(-5.6, 9.5), v=(-11.5, 12.5), sprosse_u=(2.2, 2.75), sprosse_v=
 Z = _szenen(); _t0 = {x[1]: x[2] for L in SCHIRM.values() for x in L}; _tipp = [_t0["chat"] + a + (b - a) * (k + .5) / len(w) for w, a, b in Z["chat"]["worte"] for k in range(0, len(w), 2)]
 _wisch = lambda t, l=-12, r=1: (t - .06, "luft", dict(d=1.0, von=.6 * r, nach=-.5 * r, f=(220, 1300), tief=.7, laut=l))
 _plopp = lambda t, f=390, l=-18, s=0.: (t, "pop", dict(f=f, laut=l, seite=s))
+_LEITER = [1, 1.25, 1.125, 1.5, 1.25, 1.667, 1.5, 2]                 # Tonstufen für die Gedankenblasen: harmonisch, leicht ansteigend
 TON = [
     (-.25, "luft", dict(d=1.9, von=.7, nach=-.1, f=(180, 900), tief=1., laut=-9, spitze=.30)), (1.0, "schimmer", dict(d=1.0, laut=-32)),
     (T["entsperren"] - .04, "tick", dict(laut=-16)), (T["entsperren"], "luft", dict(d=.8, von=0, nach=0, f=(300, 1900), tief=.2, laut=-15)),
@@ -202,8 +201,8 @@ TON = [
     (T["pro"] - .03, "luft", dict(d=1.3, von=.8, nach=-.7, f=(200, 1050), tief=.8, laut=-12)), _plopp(T["pro"] + .94, 410, -17),
     (T["premium"] - .03, "luft", dict(d=1.3, von=.8, nach=-.7, f=(200, 1100), tief=.8, laut=-11.5)), _plopp(T["premium"] + .94, 470, -16), (T["premium"] + .92, "schimmer", dict(d=1.2, laut=-25)),
     (T["nah"] - .05, "luft", dict(d=1.6, von=-.2, nach=.2, f=(160, 800), tief=.9, laut=-13)), *[(T["nah"] + 1.5 + i * .33, "tick", dict(f=2400 + 90 * i, laut=-31, seite=.2)) for i in range(5)],
-    _wisch(T["chat"]), *[(KARTEN[n]["t"] + .05, "luft", dict(d=.55, von=.8 * (1 if x > 0 else -1), nach=.3 * (1 if x > 0 else -1), f=(500, 2600), tief=.1, laut=-21)) for n, x, *_ in _ZETTEL],
-    *[(KARTEN[n]["rein"] + .60, "tick", dict(f=1500 + 160 * i, laut=-22, seite=.25 * (1 if x > 0 else -1))) for i, (n, x, *_) in enumerate(_ZETTEL)], (T["hinein"] - .1, "luft", dict(d=.5, von=0, nach=0, f=(260, 1100), tief=.3, laut=-20)), (T["hinein"] + .35, "luft", dict(d=1.7, von=-.3, nach=.2, f=(240, 1500), tief=.5, laut=-16)),
+    _wisch(T["chat"]), *[_plopp(KARTEN[n]["t"] + d, f * _LEITER[i], l, .55 * (1 if x > 0 else -1)) for i, (n, x, *_) in enumerate(_GEDANKEN) for d, f, l in ((-.17, 660, -33), (.03, 300, -20))],
+    *[_plopp(KARTEN[n]["rein"] + .66, 560 * _LEITER[i], -25, .2 * (1 if x > 0 else -1)) for i, (n, x, *_) in enumerate(_GEDANKEN)], (T["hinein"] - .1, "luft", dict(d=.5, von=0, nach=0, f=(260, 1100), tief=.3, laut=-20)), (T["hinein"] + .35, "luft", dict(d=1.7, von=-.3, nach=.2, f=(240, 1500), tief=.5, laut=-16)),
     *[(t, "tipp", dict(laut=-24)) for t in _tipp], (T["senden"] + .02, "senden", dict(laut=-15)), _plopp(T["senden"] + 1.0, 330, -15, -.2),
     _wisch(T["kalender"]), *[_plopp(T["kalender"] + .62 + i * .26, 380 + 50 * i, -20, -.2) for i in range(3)], (T["kalender"] + 1.88, "luft", dict(d=.8, von=.1, nach=.6, f=(260, 1200), tief=.4, laut=-16)),
     _wisch(T["lernen"]), _plopp(HEBEN["klausur"][2] + .02, 350, -18), *[(_t0["lernen"] + Z["lernen"]["tage"] + .2 + i * .09, "tick", dict(f=2300 + 120 * i, laut=-28, seite=-.3 + .1 * i)) for i in range(7)], _plopp(HEBEN["einheit"][2] + .02, 400, -19),

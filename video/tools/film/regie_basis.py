@@ -40,6 +40,22 @@ def schweb(t, seed, a=1.):
     f = lambda p, q: math.sin(2 * math.pi * (p * t + q * seed))
     return a * np.array([.05 * f(.11, .37), .06 * f(.09, .71), .075 * f(.14, .13), .5 * f(.10, .53), .35 * f(.08, .91), .8 * f(.12, .29)])
 
+# ---------- Gedankenblasen ----------
+def gedanken(liste, auf, rein, sog=None, takt=.15, zug=.17, gr=(3.55, 2.47), handy="C", ziel=(201, 500), ordner="bilder/blasen"):
+    """Einträge für KARTEN: je Gedanke ein kleines Kügelchen, ein größeres und die Wolke, die daraus wächst (tools/blasen.mjs macht die Bilder).
+    liste = [(name, x, z, y, neigung), …] in der Reihenfolge des Aufploppens (cm, freie Lage); auf = Beginn; ab rein werden sie nacheinander in das Handy gesogen (ziel in pt; sog = Reihenfolge)."""
+    aus = {}
+    for i, (n, x, z, y, w) in enumerate(liste):
+        s = 1 if x > 0 else -1; a = auf + i * takt; r = rein + (sog or range(len(liste)))[i] * zug
+        for teil, bild, g, dx, dz, vorn, spaet, pt, eil in ((" perle", "kugel", (.34, .34), -s * .40 * gr[0], -.80 * gr[1], .60, 0., 5, .10), (" kugel", "kugel", (.60, .60), -s * .275 * gr[0], -.62 * gr[1], .40, .08, 8, .05), ("", n, gr, 0., 0., 0., .19, 24, 0.)):
+            t0 = a + spaet; v = 0. if teil else 1.; r1 = r - eil      # die Wolke wächst aus der Kugel heraus an ihren Platz (Kugeln immer knapp davor); danach steigt alles ganz langsam
+            aus[n + teil] = dict(blase=f"{ordner}/{bild}.png", gr=g, aus=(handy, ziel, pt), t=t0, rein=r1, zieht=.84, ende=r1 + .84, phase=3 * i + 1, nach=0. if not teil else .22 if teil == " kugel" else .38,
+                pose=Spur((x + dx - s * v * .275 * gr[0], y - vorn, z + dz - v * .62 * gr[1], 0, -7 * s if not teil else 0, 9 * s if not teil else 0), (t0, .62, (x + dx, y - vorn, z + dz, 0, w, -5 * s if not teil else 0)), (t0 + .55, 4.2, (x * .985 + dx, y - vorn - .45, z + dz + .30, 2, w * .3, 4 * s if not teil else 0), "weich")))
+    return aus
+def gedanke(k, t):
+    """(freie Pose, Anteil 0 = im Handy … 1 = frei, Eintrag) eines Teils aus gedanken(): ploppt federnd auf, atmet leicht, wird mit wachsendem Tempo eingesogen."""
+    x = abheben(t - k["t"], .50, .62) * (1 + .012 * math.sin(2 * math.pi * (.45 * t + .31 * k["phase"]))); q = 1 - _s(((t - k["rein"]) / k["zieht"]) ** 1.35 if t > k["rein"] else 0)
+    return k["pose"](t) + schweb(t - k["nach"], k["phase"], 1.9), q, dict(k, gr=(max(.01, k["gr"][0] * x), max(.01, k["gr"][1] * x)))
 
 # ---------- Kamera ----------
 KAM_Y, F_PX = -52., 1920 * 85 / 36.
