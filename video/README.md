@@ -1,5 +1,7 @@
 # ypa-Werbevideos
 
+Feste Regeln des Nutzers (z. B. für ElevenLabs: nichts verbrauchen, bevor alles freigegeben ist) stehen in `CLAUDE.md`.
+
 Ein Befehl pro Video:
 ```
 python3 video/tools/baue.py video/projekte/<name>            # alles
