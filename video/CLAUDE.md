@@ -9,6 +9,7 @@ Aufbau, Werkzeuge und Ablauf stehen in `README.md`. Mit dem Nutzer kurz und in e
 3. **Englische Wörter englisch aussprechen**, auch YPA („why pee ay“, nicht „üpsilon pe a“).
 
 Technik dazu:
+- `tools/stimmen.py` (Guthaben, Suche, Vorstellung mit Nummern) macht nur kostenlose Abfragen und erzeugt nie etwas.
 - Kostenlos sind nur Leseabfragen, z. B. `GET /v1/voices`, `/v1/shared-voices`, `/v1/models`, `/v1/user/subscription` und das Laden der `preview_url`.
 - Guthaben kostet jede Erzeugung (`POST` auf text-to-speech, text-to-dialogue, text-to-voice, speech-to-speech, sound-generation, music …).
 - Der Schlüssel liegt als Network secret für `api.elevenlabs.io` in der Umgebung (Header `xi-api-key`, wird automatisch eingesetzt). Nie in Dateien, Befehle oder den Chat schreiben.

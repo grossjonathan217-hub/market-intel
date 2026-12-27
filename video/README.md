@@ -50,6 +50,7 @@ python tools/film/komp.py <projekt> t 6.7 aus.jpg            # ein Standbild    
 python tools/film/komp.py <projekt> blatt 3,3.1,3.2          # Kontaktbogen       -> build/film/blatt.jpg
 python tools/film/mach.py <projekt> bilder                   # alle Bilder rechnen (setzt nach Abbruch fort; "neu <von> <bis>" verwirft einen Zeitraum); "bilder 0 73.2 4" = mit 4 Prozessen, etwa 1 s je Bild
 python tools/stimme.py <projekt> [zeile …] [n=4]             # Sprecher: <projekt>/stimme/zeilen.json -> <projekt>/stimme/<zeile>.wav (Stimmen: stimme/README.md)
+python tools/stimmen.py guthaben | suchen m young friendly | vorstellen <projekt>/stimme/auswahl.json <ziel>   # ElevenLabs-Stimmen ohne Verbrauch finden und vorstellen (numerierte MP3s + ein Video); erzeugt nie etwas
 python tools/film/schrift.py <projekt> 29 aus.jpg            # Endkarte als Standbild ansehen
 python tools/film/mach.py <projekt> schnitt && python tools/film/mach.py <projekt> pruefen   # Ton + MP4 -> ausgabe/<name>.mp4 ("schnitt ohne" = ohne Schrift); Tonspuren einzeln in ausgabe/<name>_spuren/
 python tools/film/untertitel.py <projekt> liste|blatt        # mitlaufender Sprechertext: Seiten, Zeiten, Höhe ansehen (Text und Zeiten kommen aus der Aufnahme)
@@ -68,6 +69,7 @@ python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/G
 | `tools/film/schrift.py` | Endkarten-Schrift (Inter), weich eingeblendet |
 | `tools/film/untertitel.py` | Sprechertext im Bild für stummes Ansehen: Milchglas-Fläche, Wörter leuchten beim Sprechen auf, weicht hervorgehobenen Karten von selbst aus und bleibt über dem Bereich, den TikTok/Instagram verdecken; Ausnahmen in `regie.py`: `UNTERTITEL`, `SCHREIBWEISE` |
 | `tools/film/sprechertext.py` | Word-Dokument mit dem Sprechertext; Überschriften in `regie.py`: `KAPITEL` |
+| `tools/stimmen.py`, `stimme/auswahl.json` | ElevenLabs-Stimmen vorstellen, nur kostenlose Leseabfragen; die Liste enthält Kennung, Name und Art der vorgestellten Stimmen |
 | `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `mensch` (echte, gespendete Stimme als Vorlage) und `mensch_froh` (Schluss); misst selbst, wie natürlich eine Aufnahme ist |
 
 Einrichtung: `tools/einrichten.sh`. Nur für neue Kurzvideos bzw. ein neues Set zusätzlich: `clips.py`: `torch diffusers transformers` und Modell FastWan2.2-TI2V-5B (Apache-2.0, ca. 24 GB, von Hugging Face,
