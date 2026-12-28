@@ -4,9 +4,13 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
 
+import design  # noqa: E402
+import erreichbar  # noqa: E402
 import hoch  # noqa: E402
+import kapazitaet  # noqa: E402
 import lies  # noqa: E402
 import start  # noqa: E402
+import wo  # noqa: E402
 
 def t(xs):  # Zeilennummer (7 Zeichen) entfernen
     return [x[7:].rstrip() for x in xs]
@@ -45,3 +49,73 @@ def test_hoch_scan_finds_private_data():
     assert any("E-Mail" in h for h in hits) and any("Zugangsdaten" in h for h in hits)
     assert not any("127.0.0.1" in h or "example.com" in h or alt in h for h in hits)
     assert hoch.scan("+++ b/a.md\n+Version 1.91.2 und 999.1.1.1") == []
+    deko = "\n+" + "@pytest.fixture" + "\n+    " + "@app.get('/x')"
+    assert hoch.scan("+++ b/t.py" + deko) == []  # Dekoratoren sind keine E-Mails
+
+
+def test_design_admin_opens_as_owner():
+    assert design.who_for("admin", "") == "owner" and design.who_for("admin:400", "") == "owner"
+    assert design.who_for("heute", "") == "guest" and design.who_for("admin", "guest") == "guest"
+    assert design.who_for("heute", "owner") == "owner"
+
+
+def test_kapazitaet_reads_limits():
+    assert kapazitaet.wert("X = 3  # k\nMAX_BODY = 21_000\n", "MAX_BODY") == 21000
+    assert kapazitaet.wert("A = 1\n", "B") is None
+    w = kapazitaet.lesen()
+    assert w["GUEST_SLOTS"] and w["MAX_QUEUE"] and w["DAY_LIMIT_MIN"]
+    assert kapazitaet.schaetzung(3, 5) == {"pro_min": 36, "aktiv": 36, "ohne_warten": 3}
+
+
+def test_wo_constants(capsys):
+    out = wo.constants("guest_slots")
+    assert out and out[0].startswith("GUEST_SLOTS = ") and "load.py" in out[0]
+
+
+def test_erreichbar(tmp_path):
+    p = tmp_path / "i.html"
+    p.write_text("<script>\nfunction page(){\n  return `<b onclick=\"sheetA()\">`;\n}\n"
+                 "window.sheetA = () => api('/x/alpha');\nfunction lost(){ api('/x/beta'); }\n"
+                 "const api = (u) => u;\nconst TXT = 'beta';\n</script>\n", encoding="utf-8")
+    out = erreichbar.check(["page"], ["sheetA", "~/x/alpha", "lost", "~beta", "nix"], path=str(p))
+    assert out[0] == "✓ sheetA: page › sheetA" and out[1].startswith("✓ ~/x/alpha")
+    assert out[2].startswith("✗ lost") and out[3].startswith("✗ ~beta: NICHT erreichbar (steht in lost)")
+    assert out[4].startswith("? nix")
+    assert erreichbar.where([6], path=str(p)) == ["6: lost"]
+    assert erreichbar.callers("sheetA", 1, path=str(p)) == ["sheetA ← page"]
+
+
+def test_tarife_matrix_and_app_gates():
+    import importlib
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
+    t = importlib.import_module("tarife")
+    rows = t.matrix()
+    st = next(r for r in rows if r.startswith("Stundenplan"))
+    assert st.split("|")[0].split()[-3:] == ["✓", "✓", "✓"]          # Schüler: immer
+    assert next(r for r in rows if r.startswith("Finanzen buchen")).count("✓") == 3  # nur Premium
+    assert next(r for r in rows if r.startswith("Abos & Fristen")).count("✓") == 5   # Premium + Beruf-/Privat-Pro
+    from app import tenants as T
+    assert T.is_premium.__name__ == "is_premium"                        # danach wieder die echte Logik
+    gates = t.app_gates()
+    assert gates[-1].endswith("Funktionen mit Tarif-Weichen") and any(g.startswith("premiumSheet") or "→Premium" in g for g in gates)
+
+
+def test_zurueck_finds_page_openers():
+    import importlib.util, os
+    spec = importlib.util.spec_from_file_location("zurueck", os.path.join(os.path.dirname(__file__), "..", "dev", "zurueck.py"))
+    Z = importlib.util.module_from_spec(spec); spec.loader.exec_module(Z)
+    html = """window.aPage = async () => { const p = listPage("A"); }
+window.bArg = (x) => { listPage(x); }
+function cSheet(){ sheet("C", "", async () => {}); }
+window.dNone = () => { toast("x"); }"""
+    assert Z.openers(html) == ["aPage", "cSheet"]
+    assert Z.openers(html, "csh") == ["cSheet"]
+
+
+def test_farben_finds_apple_blue(tmp_path):
+    import farben
+    f = tmp_path / "a.css"; f.write_text(".a{color:#007aff}.b{color:#1a3aa8}.c{background:rgba(10,132,255,.5)}\n")
+    out = farben.main(["hellblau", str(f)])
+    assert any("#007aff" in o for o in out) and any("rgba(10,132,255" in o for o in out)
+    assert not any("#1a3aa8" in o for o in out)                       # YPA-Dunkelblau zählt nicht

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -195,20 +196,7 @@ class Assistant:
             return errors.format_list(svc)
         now = svc.now()
         if text and not attachments:
-            # Schnelle Antwort auf die Küchendienst-Frage, ohne KI
-            if kitchen.awaiting_answer(svc, now):
-                decision = kitchen.classify(text)
-                if decision is not None:
-                    return kitchen.answer(svc, now, decision)
-            quick = (alarm.prep_answer(svc, text) or alarm.quick_answer(svc, text, now) or reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
-                     or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
-            if not quick:
-                quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
-                         or await alarm.school_quick(svc, text))
-            if not quick:  # Uhrzeit/Datum brauchen keine KI; Danke/Okay im Sparmodus auch nicht (alle Konten)
-                from .llm import clock_reply
-                quick = clock_reply(text, now) or (_saver_ack(svc, text)
-                                                   if getattr(svc.llm, "saving", lambda: False)() else None)
+            quick = await self.quick_reply(text, now)
             if quick:
                 return quick
         try:
@@ -225,6 +213,32 @@ class Assistant:
             log.exception("Gemini-Fehler")
             return errors.FRIENDLY
         return reply
+
+    async def quick_reply(self, text: str, now=None) -> str | None:
+        """Antworten ganz ohne KI (Erinnerung anlegen, „erledigt“, Wecker, Licht, Uhrzeit …) – kosten nichts."""
+        svc = self.svc
+        now = now or svc.now()
+        if kitchen.awaiting_answer(svc, now):  # Schnelle Antwort auf die Küchendienst-Frage
+            decision = kitchen.classify(text)
+            if decision is not None:
+                return kitchen.answer(svc, now, decision)
+        quick = (alarm.prep_answer(svc, text) or alarm.quick_answer(svc, text, now) or reminders.quick_answer(svc, text, now) or improve.quick_answer(svc, text, now)
+                 or smart.mood_quick(svc, text, now) or await agent.email_quick(svc, text))
+        if not quick:
+            quick = (homework.quick_answer(svc, text) or await lights.quick_answer(svc, text)
+                     or await alarm.school_quick(svc, text))
+        if not quick and len(text) < 200:  # Bundesliga-Ergebnisse, Tabelle, nächster Spieltag – ohne KI
+            from .integrations import fussball
+            try:
+                quick = await fussball.answer(text, now)
+            except Exception:  # noqa: BLE001
+                quick = None
+            quick = ("⚽ " + quick) if quick else None
+        if not quick:  # Uhrzeit/Datum brauchen keine KI; Danke/Okay im Sparmodus auch nicht (alle Konten)
+            from .llm import clock_reply
+            quick = clock_reply(text, now) or (_saver_ack(svc, text)
+                                               if getattr(svc.llm, "saving", lambda: False)() else None)
+        return quick or None
 
     async def _media(self, msg: dict) -> tuple[str | None, list[dict], bool, str | None]:
         """Lädt Sprachnachricht/Foto/PDF. Gibt (Text, Anhänge, war_sprache, Fehlertext) zurück."""
@@ -778,6 +792,16 @@ def create_app(svc: Services | None = None, start_scheduler: bool = True) -> Fas
             llm.usage_hook = lambda model, usage: aicost.record(
                 svc.store, svc.now().strftime("%Y-%m"), tier(svc, gsvc), str(gsvc.settings.data_dir), model, usage)
             llm.pro_pick = lambda: svc.settings.gemini_pro_model if tier(svc, gsvc) != "free" else None
+            llm.mid_model = getattr(svc.settings, "gemini_mid_model", "") or svc.settings.gemini_model
+            llm.tier_fn = lambda: tier(svc, gsvc)
+
+            def budget_ok() -> bool:  # Premium: starkes Modell nur bis zum Monatsbudget
+                from .llm import PREM_BUDGET_EUR
+                lim = float(svc.store.get("ai_prem_budget") or PREM_BUDGET_EUR)
+                used = aicost.per_user(svc.store, svc.now().strftime("%Y-%m")).get(
+                    os.path.basename(str(gsvc.settings.data_dir).rstrip("/")), {}).get("eur", 0)
+                return used < lim
+            llm.budget_ok = budget_ok
             llm.light = lambda: svc.tenants is not None and svc.tenants.light_mode(gsvc)
             llm.route_hook = lambda: tool_stat(None)
             llm.miss_hook = tool_stat

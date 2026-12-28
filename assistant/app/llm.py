@@ -21,7 +21,7 @@ MAX_STEPS = 15
 
 # Gemini-Sparmodus für alle Konten (Admin kann ihn ausschalten): weniger Anfragen und kleinere Anfragen
 SAVER_STEPS = 6           # höchstens so viele Werkzeug-Runden pro Nachricht
-SAVER_HISTORY = 10        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
+SAVER_HISTORY = 12        # so viele letzte Nachrichten gehen mit (gespeichert bleibt alles)
 SAVER_OLD_CHARS = 1200    # ältere lange Nachrichten werden gekürzt mitgeschickt
 SAVER_MEMORIES = 20       # Gemerktes: die zur Nachricht passenden zuerst, dann die neuesten
 
@@ -29,8 +29,8 @@ SAVER_MEMORIES = 20       # Gemerktes: die zur Nachricht passenden zuerst, dann 
 # history: letzte Nachrichten, old_chars: ältere lange Texte kürzen (None = nie), memories: Gemerktes, steps: Werkzeug-Runden
 PROFILES = {
     "spar": {"history": SAVER_HISTORY, "old_chars": SAVER_OLD_CHARS, "memories": SAVER_MEMORIES, "steps": SAVER_STEPS},
-    "mittel": {"history": 15, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 40, "steps": 10},
-    "voll": {"history": 15, "old_chars": None, "memories": 80, "steps": MAX_STEPS},
+    "mittel": {"history": 20, "old_chars": 2 * SAVER_OLD_CHARS, "memories": 40, "steps": 10, "full": 4},
+    "voll": {"history": 24, "old_chars": None, "memories": 80, "steps": MAX_STEPS},
 }
 TOO_MUCH = "Wow, das war etwas viel auf einmal 😅 Ich fange erst mit einem Teil an und mache gleich den anderen."
 TOO_MUCH_NOTE = ("Die Arbeitsschritte für diese Nachricht sind aufgebraucht. Sag in 1–3 kurzen Sätzen, was du schon "
@@ -59,11 +59,36 @@ _TASKY = re.compile(r"\d|\?|erinner|termin|to-?do|liste|kauf|weck|plan|rechne|ha
                     r"hilf|mach|trag|zeig|sag mir|finde|vergiss|ändere|verschieb|licht|lampe", re.I)
 
 
+# Nur reine Begrüßung/Plauderei bekommt „minimal“ – kurze Rückbezüge („das zweite“, „und dann“) brauchen Nachdenken
+_SMALLTALK = re.compile(r"^\s*(hi|hallo|hey|moin|servus|na|yo|guten (morgen|tag|abend)|gute nacht|n8|wie geht'?s|"
+                        r"was geht|alles gut|mir geht'?s|haha+|hehe+|lol|xd|😂|🤣|tschüss|bis später|ciao)\b", re.I)
+
+
+# Premium: diese Fragen bekommen im Chat das starke Modell (solange das Monatsbudget reicht)
+_HARD = re.compile(r"erklär|warum|wieso|weshalb|beweis|herleit|leite .*her|aufsatz|erörter|analys|interpret|vergleich|"
+                   r"zusammenfass|gliederung|referat|präsentation|bewerbung|anschreiben|lebenslauf|plan(e|ung)? |"
+                   r"rechne|berechne|mathe|gleichung|funktion|ableitung|integral|wahrscheinlich|physik|chemie|"
+                   r"programmier|code|fehler im|übersetz|korrigier|verbesser|strategie|pro und contra|vor- und nachteil",
+                   re.I)
+PREM_BUDGET_EUR = 8.0   # Standard-KI-Budget je Premium-Konto und Monat (Admin kann es ändern)
+
+
+def _read_only(tool: str) -> bool:
+    """Werkzeuge, die nur lesen – mehrere davon dürfen gleichzeitig laufen (schneller)."""
+    return tool != "load_tools" and (tool.startswith(("get_", "search_", "list_", "read_", "find_"))
+                                     or tool in {"web_search", "deep_research", "calculate", "summarize_youtube"})
+
+
+def is_hard(message: str, attachments: bool = False) -> bool:
+    m = message or ""
+    return attachments or len(m) > 300 or bool(_HARD.search(m))
+
+
 def effort_for(message: str, groups: set[str] | None, attachments: bool = False) -> str:
     m = (message or "").strip()
-    if attachments or groups or not m or len(m) > 80 or _TASKY.search(m):
-        return "low"
-    return "minimal"
+    if m and not attachments and not groups and len(m) <= 60 and _SMALLTALK.match(m) and not _TASKY.search(m):
+        return "minimal"
+    return "low"
 
 
 _CLOCK = re.compile(r"^\s*(wie spät ist es|wie viel uhr ist es|wieviel uhr ist es|wie spät|uhrzeit|welche uhrzeit"
@@ -88,13 +113,14 @@ def ack_reply(text: str) -> str | None:
     return "Gern! 😊" if m.group(1) else "👍"
 
 
-def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int | None = SAVER_OLD_CHARS) -> list[dict]:
+def trim_history(history: list[dict], keep: int = SAVER_HISTORY, old_chars: int | None = SAVER_OLD_CHARS,
+                 full: int = 2) -> list[dict]:
     """Nur die letzten Nachrichten, ältere lange Texte gekürzt – spart Gemini-Kontingent."""
     hist = history[-keep:]
     out = []
     for i, h in enumerate(hist):
         text = h["text"]
-        if old_chars is not None and i < len(hist) - 2 and len(text) > old_chars:
+        if old_chars is not None and i < len(hist) - full and len(text) > old_chars:  # die letzten immer ganz
             text = text[:old_chars] + " […]"
         out.append({**h, "text": text})
     return out
@@ -109,6 +135,25 @@ def persona_block(persona: dict | None, tone: bool = True) -> str:
     name = (p.get("name") or "").strip()
     who = f"Du heißt {name}. " if name else ""
     return f"{who}Dein Grundstil: {p.get('style') or DEFAULT_STYLE}.\n" + (TONE_RULES if tone else "")
+
+
+UNDERSTAND_RULES = (
+    "Verstehen, was ich meine (wichtig!):\n"
+    "- Lies jede Nachricht im Zusammenhang des bisherigen Chats. Kurze Nachrichten sind fast immer Rückbezüge: "
+    "„und morgen?“, „das zweite“, „mach das“, „nochmal kürzer“, „und er?“, „warum?“ beziehen sich auf deine letzte "
+    "Antwort bzw. das letzte Thema – setze das Fehlende selbst ein.\n"
+    "- Tippfehler, Umgangssprache, Abkürzungen (z. B. „hü“ = Hausübung/Hausaufgabe, „ka“ = keine Ahnung, „mo“ = "
+    "Montag, „bio“ = Biologie), fehlende Satzzeichen und Fehler aus der Spracheingabe (ähnlich klingende Wörter) "
+    "deutest du stillschweigend richtig – nie darauf hinweisen.\n"
+    "- Nutze, was du über mich weißt (Schule/Klasse, Beruf, Wohnort, Gemerktes, Termine, Listen), um die "
+    "wahrscheinlichste Bedeutung zu wählen. Beispiel: „wann hab ich mathe“ = Stundenplan/Termine prüfen.\n"
+    "- Mehrdeutig? Nimm die wahrscheinlichste Deutung, antworte darauf und nenne die Annahme in einem Halbsatz "
+    "(„Ich geh davon aus, du meinst …“). Nur wenn eine falsche Deutung etwas Wichtiges kaputtmachen würde "
+    "(löschen, senden, bezahlen, Termin bei unklarem Datum), stell vorher genau EINE kurze Rückfrage mit 2–3 "
+    "konkreten Möglichkeiten.\n"
+    "- Sag nie nur „Ich verstehe nicht“ oder „Was meinst du?“ – immer mit deinem besten Vorschlag.\n"
+    "- Beantworte die eigentliche Frage zuerst (in Satz 1), Zusatzinfos danach.\n"
+)
 
 
 TONE_RULES = (
@@ -182,9 +227,9 @@ def system_prompt(now: datetime, calendars: list[str] | None = None,
 
 
 _STATIC_RULES = (
-        "Du bist mein persönlicher Assistent im Chat (Telegram/WhatsApp). Antworte auf Deutsch, kurz und "
+        "Du bist YPA, mein persönlicher Assistent im Chat der YPA-App. Antworte auf Deutsch, kurz und "
         "chat-tauglich (*fett* statt Markdown-Überschriften, keine Tabellen).\n"
-        + TONE_RULES +
+        + UNDERSTAND_RULES + TONE_RULES +
         "Regeln:\n"
         "- Das machst du automatisch (ohne dass ich frage): Morgenbrief um 06:45 bzw. zur Weckzeit, wenn ein "
         "Wecker gestellt ist (auf Wunsch vorgelesen); Abendcheck 21:00; Wochenvorschau sonntags 18:00; "
@@ -213,7 +258,8 @@ _STATIC_RULES = (
         "search_chat_history, bevor du sagst, dass du es nicht weißt.\n"
         "- Bei mehrteiligen Aufgaben: erst alle nötigen Infos mit Tools holen, dann EINE durchdachte Antwort. "
         "Wenn etwas unklar ist und es wichtig ist, stell genau eine kurze Rückfrage.\n"
-        "- Sei ehrlich, wenn du dir unsicher bist, statt zu raten. Korrigiere dich selbst, wenn ein Tool etwas "
+        "- Bei Fakten: sei ehrlich, wenn du dir unsicher bist, statt etwas zu erfinden. (Was ich *meine*, erschließt "
+        "du dagegen aus dem Zusammenhang – siehe „Verstehen“.) Korrigiere dich selbst, wenn ein Tool etwas "
         "anderes sagt als du dachtest.\n"
         "- Du lernst jede Nacht von selbst Fakten über mich dazu (auto_learn).\n"
         "- Schwere Aufgaben (Mathe-Beweise/Herleitungen, Aufsätze/Erörterungen schreiben, komplexe Planung, "
@@ -475,6 +521,18 @@ RETRY_STATUS = {500, 502, 503, 504}
 RETRY_DELAYS = (2, 5, 10)
 # Ausweich-Modelle, wenn das Hauptmodell überlastet ist oder sein Gratis-Kontingent aufgebraucht hat
 FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest")
+QUIET_KINDS = {"Abschreiben"}
+
+
+def _now_local() -> datetime:
+    """Jetzt in deutscher Zeit (für Suchen ohne Services-Objekt)."""
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Europe/Berlin"))
+
+
+def _today_de() -> str:
+    n = _now_local()
+    return f"{['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][n.weekday()]}, {n:%d.%m.%Y}"  # Fehler hier bremsen den Chat nicht -> kein „ausgelastet“-Hinweis (nur gemerkt)
 
 
 # Bei diesen Tools prüft die Selbstkontrolle die Antwort noch einmal
@@ -516,9 +574,14 @@ class Gemini:
         self._api_key, self.model, self.tools, self.tts_model = api_key, model, tools, tts_model
         self._pro_model = pro_model
         self.pro_pick = None  # Nutzerkonten: liefert bei Premium/Pro das starke Modell, sonst None
+        self.mid_model = model  # Chat bei Pro/Premium (z. B. Gemini Flash); Standard = Chat-Modell
+        self.tier_fn = None     # Nutzerkonten: "free" | "pro" | "premium"
+        self.budget_ok = None   # Premium: Monatsbudget für das starke Modell noch nicht aufgebraucht?
+        self._oai_big = False
         self.image_model = "gemini-2.5-flash-image"
         self.client = client or httpx.AsyncClient(timeout=60)
         self.fallbacks = FALLBACK_MODELS
+        self.calls = 0  # Anzahl KI-Aufrufe – so erkennt der Chat Antworten ganz ohne KI (zählen nicht als Nachricht)
         self._sleep = asyncio.sleep
         self.saver = None  # Funktion, die sagt, ob der Gemini-Sparmodus an ist (Admin-Schalter)
         self.usage_hook = None  # Funktion(model, usageMetadata): echte Kosten zählen (Admin-Ansicht)
@@ -595,10 +658,21 @@ class Gemini:
         from . import openai_ai
         # Starkes Modell (schwere Aufgaben) „medium“, Chat „low“, kurze Plauderei „minimal“
         effort = "medium" if model == self.pro_model and model != self.model else (getattr(self, "_effort", None) or "low")
+        oai_model = openai_ai.CHAT_MODEL
+        if self._oai_big and model == self.pro_model:      # Premium, schwere Frage: großes Modell
+            oai_model, effort = openai_ai.BIG_MODEL, "low"
+        elif (model == self.mid_model and model != self.model and effort != "minimal"
+              and getattr(self, "_hard_now", False)):  # Pro/Premium: bei schweren Fragen mehr Nachdenken
+            effort = "medium"
+        from . import livechat as live
+        on_delta = live.delta_fn()
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
-                status, data = await openai_ai.generate(self.client, oai_key, body, effort)
+                if on_delta is not None:
+                    status, data = await openai_ai.generate(self.client, oai_key, body, effort, oai_model, on_delta=on_delta)
+                else:
+                    status, data = await openai_ai.generate(self.client, oai_key, body, effort, oai_model)
             except httpx.TransportError:
                 if delay is None:
                     raise
@@ -606,7 +680,7 @@ class Gemini:
                 continue
             r = httpx.Response(status, json=data)
             if status not in RETRY_STATUS or delay is None:
-                self._track(openai_ai.CHAT_MODEL, r)
+                self._track(oai_model, r)
                 return r
             log.warning("OpenAI antwortet %s – neuer Versuch in %ss", status, delay)
             await self._sleep(delay)
@@ -615,8 +689,18 @@ class Gemini:
     async def _send(self, model: str, body: dict) -> httpx.Response:
         """Ein Aufruf mit bis zu 3 Wiederholungen, wenn Google kurz überlastet ist."""
         from . import openai_ai
+        self.calls += 1
         if oai_key := openai_ai.key():
             return await self._send_openai(oai_key, model, body)
+        from . import livechat as live
+        if (on_delta := live.delta_fn()) is not None:
+            try:  # Antwort Stück für Stück; bei Fehlern unten ganz normal
+                r = await self._gemini_stream(model, body, on_delta)
+                if r is not None:
+                    self._track(model, r)
+                    return r
+            except httpx.HTTPError:
+                pass
         r = None
         for delay in (*RETRY_DELAYS, None):
             try:
@@ -633,8 +717,43 @@ class Gemini:
             await self._sleep(delay)
         return r
 
-    async def _post(self, body: dict, attr: str = "model") -> dict:
-        """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird."""
+    async def _gemini_stream(self, model: str, body: dict, on_delta) -> httpx.Response | None:
+        """Gemini mit Live-Text (SSE). Gibt None bei Fehler-Status zurück (dann normaler Weg mit Wiederholungen)."""
+        url = API.format(model=model).replace(":generateContent", ":streamGenerateContent") + "?alt=sse"
+        parts: list[dict] = []
+        usage: dict = {}
+        calls = False
+        async with self.client.stream("POST", url, json=body, headers={"x-goog-api-key": self.api_key}) as r:
+            if r.status_code >= 400:
+                await r.aread()
+                return None
+            async for line in r.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    ev = json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                usage = ev.get("usageMetadata") or usage
+                for p in ((ev.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []:
+                    if "functionCall" in p:
+                        calls = True
+                    last = parts[-1] if parts else None
+                    if ("text" in p and not p.get("thought") and last is not None and "text" in last
+                            and not last.get("thought") and "functionCall" not in last):
+                        last["text"] += p["text"]
+                        if p.get("thoughtSignature"):
+                            last["thoughtSignature"] = p["thoughtSignature"]
+                    else:
+                        parts.append(dict(p))
+                    if "text" in p and not p.get("thought") and not calls:
+                        on_delta(p["text"])
+        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": parts}}],
+                                         "usageMetadata": usage})
+
+    async def _post(self, body: dict, attr: str = "model", kind: str = "Chat") -> dict:
+        """attr: welches Modell-Attribut benutzt (und bei Abschaltung automatisch ersetzt) wird.
+        kind: wofür (für die Admin-Ansicht „Auslastung“); „Abschreiben“ löst keinen „ausgelastet“-Hinweis aus."""
         from . import openai_ai
         oai = openai_ai.on()
         model = getattr(self, attr)
@@ -642,7 +761,7 @@ class Gemini:
         if oai and r.status_code >= 400:
             if r.status_code in RETRY_STATUS or r.status_code == 429:
                 from . import load
-                load.mark_ai_busy()
+                load.mark_ai_busy(f"OpenAI, {kind}", busy=kind not in QUIET_KINDS)
             msg = (r.json().get("error") or {}).get("message") or f"OpenAI-Fehler {r.status_code}"
             if r.status_code in RETRY_STATUS:
                 raise GeminiBusy(msg)
@@ -669,7 +788,7 @@ class Gemini:
                     return r2.json()
         if r.status_code == 429 or r.status_code in RETRY_STATUS:
             from . import load
-            load.mark_ai_busy()
+            load.mark_ai_busy(f"Google {r.status_code}, {kind}", busy=kind not in QUIET_KINDS)
         if r.status_code == 429:
             raise RuntimeError("Gemini-Gratis-Kontingent gerade ausgeschöpft – bitte gleich nochmal versuchen.")
         if r.status_code in RETRY_STATUS:
@@ -731,6 +850,15 @@ class Gemini:
         hit = cache.get(key)
         if hit and time.monotonic() - hit[0] < 1800:
             return hit[1]
+        from .integrations import fussball  # Bundesliga & Co.: fertige Antwort ohne KI (kostet nichts)
+        try:
+            foot = await fussball.answer(query, _now_local())
+        except Exception:  # noqa: BLE001
+            foot = None
+        if foot:
+            res = {"answer": foot, "sources": [{"title": "OpenLigaDB", "url": "https://www.openligadb.de"}]}
+            cache[key] = (time.monotonic(), res)
+            return res
         try:
             res = await self._google_search(query)
         except Exception as e:  # noqa: BLE001
@@ -745,23 +873,32 @@ class Gemini:
         if not material:
             return {"answer": "Dazu habe ich gerade nichts gefunden.", "sources": []}
         data = await self._post({"contents": [{"role": "user", "parts": [{"text": (
-            "Beantworte die Frage sachlich auf Deutsch NUR anhand dieses Materials. Wenn es die Frage nicht "
-            f"beantwortet, sag das ehrlich.\n\nFrage: {query}\n\nMaterial:\n{material}")}]}],
+            f"Heute ist {_today_de()}. Beantworte die Frage sachlich auf Deutsch NUR anhand dieses Materials. "
+            f"Wenn es die Frage nicht beantwortet, sag das ehrlich.\n\nFrage: {query}\n\nMaterial:\n{material}")}]}],
             "generationConfig": {"temperature": 0.2}})
         return {"answer": self._text(data) or "Keine Antwort gefunden.", "sources": sources[:5],
                 "quelle": "Wikipedia/Google News (Google-Suche war gerade nicht verfügbar)"}
 
     async def _google_search(self, query: str) -> dict:
+        """Google-Suche über Gemini. Auch wenn OpenAI antwortet: dann geht NUR die Suchfrage direkt an Google
+        (eigener Gemini-Schlüssel), kein Verlauf und nichts Gemerktes."""
         from . import openai_ai
-        if openai_ai.on():
-            raise openai_ai.Unsupported("Google-Suche nur mit Gemini")
-        data = await self._post({
+        body = {
             "contents": [{"role": "user", "parts": [{"text": (
-                "Recherchiere im Internet und antworte sachlich auf Deutsch. Nenne nur, was die Quellen belegen; "
-                "wenn sich Quellen widersprechen oder nichts zu finden ist, sag das.\n\nFrage: " + query)}]}],
+                f"Heute ist {_today_de()}. Recherchiere im Internet (Google-Suche) und antworte sachlich auf "
+                "Deutsch. Zeitangaben wie „letzte“, „gestern“, „am Wochenende“ oder „aktuell“ beziehen sich auf "
+                "HEUTE – such gezielt nach den neuesten Meldungen dazu, auch wenn das Ereignis schon vorbei ist. "
+                "Nenne konkrete Ergebnisse, Zahlen und Daten aus den Quellen. Nur wenn wirklich nichts zu finden "
+                "ist, sag das.\n\nFrage: " + query)}]}],
             "tools": [{"google_search": {}}],
             "generationConfig": {"temperature": 0.2},
-        })
+        }
+        if openai_ai.on():
+            if not self.api_key:
+                raise openai_ai.Unsupported("Google-Suche braucht einen Gemini-Schlüssel")
+            data = await self._gemini_direct(body)
+        else:
+            data = await self._post(body)
         cand = (data.get("candidates") or [{}])[0]
         sources = []
         for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []) or []:
@@ -770,9 +907,31 @@ class Gemini:
                 sources.append({"title": web.get("title", ""), "url": web["uri"]})
         return {"answer": self._text(data) or "Keine Ergebnisse gefunden.", "sources": sources[:5]}
 
+    async def _gemini_direct(self, body: dict) -> dict:
+        """Direkt an Gemini (an OpenAI vorbei), mit Ersatzmodellen bei Überlastung – nur für die Google-Suche."""
+        self.calls += 1
+        r = None
+        for model in dict.fromkeys((self.model if self.model.startswith("gemini") else FALLBACK_MODELS[-1],
+                                    *self.fallbacks)):
+            try:
+                r = await self.client.post(API.format(model=model), json=body, timeout=30,
+                                           headers={"x-goog-api-key": self.api_key})
+            except httpx.TransportError:
+                continue
+            if r.status_code < 400:
+                self._track(model, r)
+                return r.json()
+            if r.status_code not in RETRY_STATUS and r.status_code != 429:
+                break
+        if r is not None and (r.status_code == 429 or r.status_code in RETRY_STATUS):
+            from . import load
+            load.mark_ai_busy(f"Google {r.status_code}, Internetsuche", busy=False)
+        raise RuntimeError(f"Google-Suche: Fehler {r.status_code if r is not None else 'Verbindung'}")
+
     async def transcribe(self, audio: bytes, mime: str = "audio/ogg") -> str:
         """Schreibt eine Sprachnachricht wortgetreu ab."""
         from . import openai_ai
+        self.calls += 1
         if k := openai_ai.key():
             text = await openai_ai.transcribe(self.client, k, audio, mime)
             return "" if text in ("", "(unverständlich)") else text
@@ -785,13 +944,14 @@ class Gemini:
                          "genau '(unverständlich)' zurück."},
                 {"inlineData": {"mimeType": mime, "data": _b64(audio)}}]}],
             "generationConfig": {"temperature": 0},
-        })
+        }, kind="Abschreiben")
         text = self._text(data)
         return "" if text in ("", "(unverständlich)") else text
 
     async def speak(self, text: str, voice: str = "Kore") -> bytes:
         """Text -> Sprache. Liefert rohes PCM (24 kHz, 16 Bit, mono)."""
         from . import openai_ai
+        self.calls += 1
         if k := openai_ai.key():
             return await openai_ai.speak(self.client, k, text, voice)
         # Ein einziger Versuch ohne Wartepausen: klappt es nicht, spricht sofort die Gerätestimme in der App.
@@ -802,6 +962,9 @@ class Gemini:
                                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                                            "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}})
         if r.status_code >= 400:
+            if r.status_code == 429 or r.status_code in RETRY_STATUS:
+                from . import load
+                load.mark_ai_busy(f"Google {r.status_code}, Stimme", busy=False)
             raise RuntimeError(f"Stimme: Google antwortet {r.status_code}")
         self._track(self.tts_model, r)
         data = r.json()
@@ -825,7 +988,8 @@ class Gemini:
         from . import agent, coach, toolsel
         from .improve import active_rules
         from . import about as _about
-        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc), cal_import_block(svc), fin_block(svc)) if x)
+        from . import livechat as _lc
+        extra = "\n".join(x for x in (coach.mode_block(svc), agent.summary_block(svc), guest_block(svc), _about.summary(svc), cal_import_block(svc), fin_block(svc), _lc.here_block()) if x)
         self._light_now = light = self.lighting()
         self.last_tools = []
         # alle Konten (auch Admin): nur passende Werkzeuge mitschicken
@@ -835,12 +999,13 @@ class Gemini:
         if light:
             extra = (extra + "\n" + LIGHT_NOTE).strip()
         prof = PROFILES[self.stage()]
-        history = trim_history(history, prof["history"], prof["old_chars"])
+        history = trim_history(history, prof["history"], prof["old_chars"], prof.get("full", 2))
         mem_limit = min(prof["memories"], MEMORY_MAX)
         system = system_prompt(now, await self.tools.calendar_names(), select_memories(store.memories(), message, mem_limit),
                                store.get("persona"),
                                active_rules(svc), extra, groups=self._groups)
         self._effort = effort_for(message, self._groups, bool(attachments))
+        self._hard_now = is_hard(message, bool(attachments))
         used: list[tuple[str, dict]] = []
         choice = store.get("ai_model", "gratis")
         text = None
@@ -856,11 +1021,22 @@ class Gemini:
                 log.warning("Claude nicht verfügbar (%s) – nutze Gemini", e)
                 text = None
         if text is None:
-            # Chat immer mit dem sparsamen Modell; das starke Modell nur für schwere Aufgaben (deep, json_task)
+            # Chat-Modell je Tarif: Kostenlos sparsam, Pro mittel, Premium mittel + stark bei schweren Fragen
+            attr = self.chat_attr(message, bool(attachments), light)
+            self._oai_big = attr == "pro_model"
+            t0, calls0 = time.monotonic(), self.calls
             try:
-                text = await self._gemini_chat(history, message, attachments, system, "model", used)
+                text = await self._gemini_chat(history, message, attachments, system, attr, used)
             finally:
                 self._effort = None
+                self._oai_big = False
+                try:
+                    from . import load as _load, openai_ai as _oai
+                    _load.reply_time(time.monotonic() - t0, self.calls - calls0,
+                                     ({"pro_model": "stark", "mid_model": "mittel"}.get(attr, "sparsam"))
+                                     + (" · OpenAI" if _oai.on() else ""), [n for n, _ in used])
+                except Exception:  # noqa: BLE001 – Messen darf nie stören
+                    pass
         self.last_tools = [n for n, _ in used]
         if self._groups is not None:
             from . import toolsel
@@ -868,6 +1044,23 @@ class Gemini:
         if light:
             return text
         return await self._self_check(message, text, used)
+
+    def chat_attr(self, message: str, attachments: bool, light: bool) -> str:
+        """Welches Modell-Attribut der Chat nutzt: "model" (sparsam), "mid_model" oder "pro_model" (stark)."""
+        try:
+            t = self.tier_fn() if self.tier_fn else None
+        except Exception:  # noqa: BLE001
+            t = None
+        if light or t not in ("pro", "premium"):
+            return "model"
+        if t == "premium" and is_hard(message, attachments):
+            try:
+                ok = self.budget_ok() if self.budget_ok else True
+            except Exception:  # noqa: BLE001
+                ok = False
+            if ok:
+                return "pro_model"
+        return "mid_model"
 
     async def _gemini_chat(self, history, message, attachments, system, attr, used) -> str:
         steps = LIGHT_STEPS if self._light_now else PROFILES[self.stage()]["steps"]
@@ -886,8 +1079,13 @@ class Gemini:
             contents.append({"role": "user", "parts": [{"text": message}]})
         for a in attachments or []:
             contents[-1]["parts"].append({"inlineData": {"mimeType": a["mime"], "data": _b64(a["data"])}})
+        from . import livechat as live
         for _ in range(steps):
-            data = await self._generate(contents, system, attr=attr)
+            tok = live.STREAM.set(True)
+            try:
+                data = await self._generate(contents, system, attr=attr)
+            finally:
+                live.STREAM.reset(tok)
             cands = data.get("candidates") or []
             if not cands:
                 return "Darauf kann ich gerade nicht antworten (keine Antwort von Gemini)."
@@ -899,7 +1097,19 @@ class Gemini:
                 text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                 return text or "👍"
             contents.append(content)  # unverändert zurückgeben (enthält ggf. Gedanken-Signaturen)
+            live.tools_running([c.get("name", "") for c in calls if c.get("name") != "load_tools"])
             responses = []
+            if len(calls) > 1 and all(_read_only(c["name"]) for c in calls):  # nur lesen: alle gleichzeitig holen
+                results = await asyncio.gather(*(self.tools.run(c["name"], c.get("args") or {}) for c in calls),
+                                               return_exceptions=True)
+                for call, result in zip(calls, results):
+                    if isinstance(result, BaseException):
+                        result = {"error": str(result)[:300]}
+                    used.append((call["name"], result))
+                    log.info("Tool %s(%s) -> %s", call["name"], call.get("args"), str(result)[:300])
+                    responses.append({"functionResponse": {"name": call["name"], "response": result}})
+                contents.append({"role": "user", "parts": responses})
+                continue
             for call in calls:
                 if call["name"] == "load_tools":
                     result = self._load_tools((call.get("args") or {}).get("group", ""))
@@ -932,11 +1142,8 @@ class Gemini:
         from . import load
         if getattr(svc, "guest", False) and load.busy():  # bei Überlastung: Nutzerkonten ohne zweite Prüf-Anfrage
             return answer
-        names = {n for n, _ in used}
         mathy = re.search(r"\d\s*[-+*/^=:×]\s*\d|prozent|%|wurzel|rechne", message or "", re.I)
-        if self.stage() != "voll" and not mathy:  # Spar/Mittel: zweiter Blick nur noch bei Rechnungen
-            return answer
-        if not (names & CHECK_TOOLS or mathy):
+        if not mathy:  # zweiter Blick (eine ganze KI-Anfrage mehr) nur noch bei Rechnungen – Antworten kommen schneller
             return answer
         facts = "\n".join(f"- {n}: {json.dumps(r, ensure_ascii=False, default=str)[:700]}" for n, r in used[-8:])
         prompt = ("Prüfe die ANTWORT eines Assistenten auf sachliche Fehler: falsche Rechnungen, falsche "

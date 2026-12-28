@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.17** (`assistant/app/web/sw.js`)
-- Tests: 368 grün
+- App-Version: **v2.51** (`assistant/app/web/sw.js`)
+- Tests: 446 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
-  - 28.12.2026 – Gespräch: echte Google-Suche
-  - 19.12.2026 – Gespräch: Internetsuche und Wissen
-  - 19.12.2026 – v2.17 Gespräch: kleinere Tonpakete + Messung der Antwortzeit
-  - 19.12.2026 – v2.16 Gespräch in Echtzeit (Gemini Live), nur Premium; Aufnehmen-Knopf klarer
-  - 19.12.2026 – v2.15 Listen für alle: Einkaufs- und Wunschliste, Ideen vom Assistenten
+  - 25.12.2026 – v2.51 Aktueller Standort
+  - 25.12.2026 – v2.50 Schnellere Antworten im Chat
+  - 25.12.2026 – v2.49 Warteliste für wartende Anmeldungen
+  - 25.12.2026 – v2.48 Vorlesen repariert, schnellere Antworten
+  - 22.12.2026 – v2.47 Chat: Tab-Leiste kommt zuverlässig zurück
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,10 +28,12 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.17"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.51"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
+
+- **Newsletter führen:** Nach größeren Updates (für Nutzer sichtbare Neuerungen) einen Entwurf `assistant/app/newsletter/JJJJ-MM-thema.md` anlegen: 1. Zeile `Betreff: …`, 2. Zeile `Vorschau: …`, dann kurzer Text auf Deutsch (Du-Form, `{name}` = Vorname, `{adresse}` = App-Adresse – die Domain nie selbst ins Repo schreiben), Zeile `[Knopf: YPA öffnen]`. Keine Mail-Adressen, keine persönlichen Daten. Verschicken tut nur der Besitzer (Admin → Newsletter).
 
 ## 3. Zu Beginn jeder Aufgabe
 1. `cd assistant && python dev/start.py` – holt den neuesten Stand, zeigt Branch (voraus/hinter), Version, Tests,
@@ -40,6 +42,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 3. Fragt der Nutzer „Was ist noch zu tun?“: `assistant/OFFEN.md` lesen und die Punkte nennen.
 
 ## 4. Werkzeuge (in `assistant/`, immer zuerst nutzen – spart Zeit)
+- **Arbeitsweise bei großen Aufgaben: erst Werkzeuge, dann Arbeit.** Bevor eine Aufgabe angefangen wird, die viele Token kosten würde (viele Dateien lesen, viel suchen, lange Ausgaben, Schritte, die sich wiederholen), zuerst überlegen, welche Schritte teuer sind, und dafür zuerst ein sparsames Werkzeug in `assistant/dev/` bauen oder ein bestehendes erweitern (kurze Ausgabe, Test, hier eintragen). Erst dann die Aufgabe mit den Werkzeugen erledigen. Dem Nutzer kurz sagen, welches Werkzeug gebaut wurde.
 - **Grundregel: Werkzeuge statt normaler Befehle.** Für alles, was öfter vorkommt, ein sparsames Werkzeug in `assistant/dev/`
   nutzen – und wenn es keins gibt, **eins bauen** (kurze Ausgabe, mit Test in `tests/test_dev_tools.py`, hier und in
   `CLAUDE.md` eintragen). Normale Befehle (`cat`, `grep`, `git …`) nur, wenn kein Werkzeug passt.
@@ -49,12 +52,18 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/hoch.py "Commit-Nachricht"` sicher hochladen: prüft auf persönliche Daten (IP, E-Mail, Zugangsdaten),
   Tests, Commit, mischt den neuesten Stand ein, Push ohne `--force` (nie auf `main`);
   `--einbauen` lädt zusätzlich in den Arbeits-Branch `claude/busy-feynman-xxgifi` (dann hat ihn auch der Besitzer).
-- `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte.
+- `python dev/wo.py <muster>` Fundstellen · `python dev/wo.py -s <name>` nur diese Funktion · `python dev/wo.py -e [muster]` API-Endpunkte · `python dev/wo.py -k [muster]` Grenzen/Einstellwerte.
 - `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
   dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
 - `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel) – **nach jeder Design-Änderung**.
+- `python dev/design.py gliederung <seite|"<JS>"> [--wer guest]` zeigt den Aufbau einer Seite als kurze Gliederung (Abschnitte, ▸ zu / ▾ offen) statt Bild – für Reihenfolge und Unterordnung.
 - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
+- `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
+- `python dev/erreichbar.py <start> ziel…` Kommt man von einer Seite zu einer Funktion? (Weg oder „NICHT erreichbar“; `~text` = Code mit diesem Text) · `-v name` wer ruft das auf · `-z zeile` in welcher Funktion. Seiten: Einrichtung (Gast) = `renderGuestSetup,aboutBar,loadMyLinks`, Profil = `renderMore`, Heute = `renderToday`.
+  - `python dev/tarife.py` Was darf welcher Tarif (kostenlos/Pro/Premium) in welchem Modul (Schüler/Beruf/Privat)? Tabelle aus der echten Server-Logik · `python dev/tarife.py app [wort]` = alle Stellen in der App, die nach Tarif sperren oder „Premium“ zeigen.
+  - `python dev/zurueck.py [guest|owner|free|pro] [muster | heute|einrichtung|profil|listen]` Prüft alle Zurück-Pfeile: öffnet jede Seite/jedes Blatt (bzw. alles, was man auf einem Tab antippen kann), tippt auf ‹ und meldet nur, was nicht zugeht oder verdeckt ist. Startet den Test-Server selbst.
+  - `python dev/farben.py [alle|hellblau] [datei] [-z]` Farben im Code nach Farbton (z. B. alles Apple-Hellblau finden) · `python dev/design.py knoepfe [seiten]` Knöpfe nach Aussehen gruppiert + hellblaue Stellen als Text – für einheitliches Design.
 
 ## 5. So wird gearbeitet
 - **Design/Aussehen:** erst ein Entwurf, den der Nutzer sieht, dann einbauen.

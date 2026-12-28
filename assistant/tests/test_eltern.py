@@ -125,7 +125,7 @@ def test_parents_pay_with_paypal(svc, settings, monkeypatch, pp):
     r = api(step="buy", method_id=mid, name="Mia Mama", parent=True, agb=True, waiver=True)
     assert r.status_code == 200, r.text
     assert [m["To"] for m in sent[n0:]] == ["mama@example.org"]                 # Bestätigung nur an die Eltern
-    assert pp.charges[-1][1] == "10.00"                                          # Pro, von den Eltern bezahlt
+    assert pp.charges[-1][1] == "7.00"                                           # Schüler-Pro (−30 %), von den Eltern bezahlt
     assert t.get("/app/api/me").json()["pro"]["active"]
     assert sent[-1]["To"] == "mama@example.org" and "Abo-Nummer" in sent[-1].get_content()
     assert api(step="setup", type="paypal").status_code == 404                   # Link verbraucht
@@ -158,7 +158,7 @@ def test_parent_address_rules_and_change(svc, settings, monkeypatch):
     r = t.post("/app/api/parent/email", json={"email": "neu@example.org", "code": code})
     assert r.status_code == 200 and t.get("/app/api/pay/config").json()["parent_email"] == "neu@example.org"
     import time
-    for _ in range(40):  # Info-Mail geht im Hintergrund raus – kurz darauf warten
+    for _ in range(200):  # Info-Mail geht im Hintergrund raus – kurz darauf warten (bis 10 s)
         if any(m["To"] == "neu@example.org" for m in sent):
             break
         time.sleep(0.05)
@@ -179,7 +179,7 @@ def test_adult_buy_activates_and_mails_cancel_number(svc, settings, monkeypatch,
     assert r.status_code == 200 and r.json()["premium"]["active"]                 # sofort aktiv
     m = sent[-1]
     assert m["To"] == "ada@example.org" and r.json()["number"] in m["Subject"]
-    assert r.json()["number"] in m.get_content() and "Verträge hier kündigen" in m.get_content()
+    assert r.json()["number"] in m.get_body(("plain",)).get_content() and "Verträge hier kündigen" in m.get_body(("plain",)).get_content()
 
 
 def test_code_resume_after_reload(svc, settings, monkeypatch):

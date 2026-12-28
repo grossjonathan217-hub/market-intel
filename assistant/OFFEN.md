@@ -6,8 +6,30 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## ⏰ GANZ OBEN (Nutzer-Wunsch)
 - [ ] Kurzbefehle für den Wecker prüfen und anpassen: alte Automation von 21:05 auf 20:00 ändern, Kontroll-Automation 5 Min. vor dem Wecker neu anlegen (Anleitung in der App unter Einrichtung → Wecker).
 
+## 📰 Newsletter (v2.42)
+- [ ] Besitzer: bei checkdomain im Postfach die Adresse `newsletter` anlegen („Weitere E-Mail-Adresse“)
+- [ ] Besitzer: Anbieter-Angaben vollständig (sonst kein Versand) · ersten Entwurf ansehen, Test an sich senden, dann senden
+- [ ] Besitzer: Datenschutz-Abschnitt 10a (Newsletter) bei der Rechtsprüfung mit ansehen lassen
+
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
-- (nichts)
+
+## 💎 Premium-Einrichtung (Prüfung 21.12.2026, mit `dev/erreichbar.py`)
+- [x] „Abos & Fristen“-Übersicht (`premWatch`/`watchSheet`) wird nirgends angezeigt – nur „Hinzufügen“ über Finanzen › Abos erreichbar.
+- [x] „Zeit gespart“ (`premSaved`/`savedSheet`) wird nirgends angezeigt.
+- [x] Morgenbrief: keine Einstellung (kommt fest um 6:30 bzw. zur Weckzeit, nicht abschaltbar).
+- [x] Routinen und Beobachtungen: Übersicht mit Löschen (Anlegen weiter im Chat).
+- [x] Premium-Einstellungen (Mein Assistent, YPA meldet sich, Nicht stören, App-Symbol) stehen nur im Profil, nicht in der Einrichtung – Abschnitt „Premium“ in der Einrichtung? (Entwurf mit Bildern zuerst)
+ → erledigt in v2.21 (Einrichtung nach Pyramiden-Prinzip)
+
+## 🏷️ Tarife Kostenlos · Pro · Premium je Modul (v2.31)
+- [x] Zuordnung, Server-Sperren, Heute, Einrichtung, „Tarife vergleichen“, „Neu“ nach Upgrade, Kontingent 30 (21.12.)
+- [ ] Besitzer: Server aktualisieren und mit den Testkonten (kostenlos / Pro / Premium) einmal durchtippen
+- [x] Wetter-Zeile auf „Heute“: Größe bleibt so (Besitzer, 21.12.) – Hinweis von design.py pruef ignorieren
+
+## 💶 Schülerpreise + Jahresabo (v2.30)
+- [x] Entwurf freigegeben und eingebaut (21.12.)
+- [ ] Besitzer: AGB §5/§6 (Jahresabo, Schülerpreis) rechtlich prüfen lassen
+- [x] Test `test_nightly_backup_includes_every_guest` schlägt manchmal fehl – behoben in v2.41 (gelöschte Konten werden von laufender Sicherung nicht zurückgebracht)
 
 ## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)
 - [ ] GitHub-Repo privat machen (vorher Zugang für den Server einrichten, damit Updates weiter gehen). Grund: Fehlerberichte stehen sonst öffentlich, wenn auch ohne persönliche Daten.
@@ -25,6 +47,9 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
     Nachweis (Name, E-Mail, PayPal-Adresse, Zeit, Erklärung). Echter Altersnachweis (eID/Video-Ident) wäre kostenpflichtig – reicht das so?
 
 ## OpenAI-Umstieg (v1.39)
+- [ ] Besitzer prüfen (19.12.): Internetsuche läuft jetzt immer über Google, auch wenn OpenAI antwortet (nur die Suchfrage geht an Google).
+      Datenschutz ergänzt (Abschnitt 6 + Empfänger „Google (Internetsuche)“) – im OpenAI-Betrieb bestätigen alle Nutzer die Datenweitergabe einmal neu. Ok so?
+- [ ] Datenschutz: Das Live-Gespräch (Gemini Live) schickt Sprache an Google – auch wenn OpenAI an ist. Steht im OpenAI-Text noch nicht drin.
 - [ ] Bei OpenAI: eigenes Projekt „YPA“, monatliches Budget-Limit, Schlüssel mit eingeschränkten Rechten; Datenverarbeitungsvertrag (DPA) von OpenAI annehmen.
 - [ ] Im Admin → „KI-Anbieter: OpenAI“ Schlüssel eintragen (vorher im Profil ein Admin-Passwort festlegen), einschalten, einmal chatten, Foto und Sprachnachricht testen.
 - [x] YPA ab 16 (v1.40). Werbung, Poster, Warteliste und Pitch-Texte auf „ab 16“ prüfen.
@@ -32,7 +57,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 
 ## ⚠️ ZUERST
 - [ ] Kurzbefehl-Vorlagen Fokus-An / Fokus-Aus als iCloud-Link erstellen und unter Administrator → Kurzbefehl-Vorlagen eintragen (sonst können Nutzer „Nicht stören“ nicht mit einem Tipp holen).
-- [ ] ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
+- [x] (läuft laut Besitzer, 21.12.) ERINNERUNG: „Nicht stören“ schaltet in der Schulzeit nicht mehr automatisch: Ausgabe des Diagnose-Befehls und Screenshot der Fehlermeldung abwarten.
 
 ## Vor dem Start (Release)
 - [ ] Zahlungen einrichten: Anbieter empfehlen (PayPal oder besser), dann „Kostenlos upgraden“ im Admin ausschalten.
@@ -43,7 +68,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
       Danach mit Testkonto „Passwort vergessen“ testen. (Ersetzt den Gmail-Weg und löst die AVV-Frage.)
       Ab dann gilt automatisch: Code per E-Mail bei Anmeldung, Passwort ändern und Konto löschen; Eltern-Links für Abos.
       Testen: neues Konto (unter 18, mit Eltern-Adresse) → Code kommt → Premium → „Link an Eltern senden“ → Link öffnen.
-- [ ] Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
+- [x] (läuft laut Besitzer, 21.12.) Prüfen, dass im Admin ein Gmail-Postfach verbunden ist – sonst gehen keine Bestätigungs-E-Mails und keine
       „Passwort vergessen“-Codes raus (App-Passwort ging beim privaten Konto nicht → eigene Gmail nur für YPA anlegen).
 - [x] KI-Sparen für alle (11.12.): Sparmodus + Werkzeugauswahl für alle Stufen und Admin; Chat immer sparsames Modell, starkes nur bei schweren Aufgaben. Tageslimits unverändert.
   KI-Stufen: kostenlos = Spar, Pro + Admin = Mittel, Premium = Voll (Verlauf 15). Bei zu vielen Schritten: „Wow, das war etwas viel …“ + „weiter“.

@@ -102,11 +102,22 @@ PRO_EXTRAS: dict[str, dict] = {
                                                                            "background_tasks_status"}},
     "beobachten": {"name": "Webseiten & Preise beobachten", "tools": {"watch_webpage", "list_watches", "delete_watch"}},
     "morgenbrief": {"name": "Persönlicher Morgenbrief", "tools": {"get_briefing"}},
+    # Seit v2.31: Premium-Funktionen, die ins Pro-Paket des passenden Moduls gehören (fast ohne KI-Kosten)
+    "tagesplan": {"name": "Tagesplan", "tools": {"plan_my_day"}},
+    "ziele": {"name": "Ziele rückwärts planen", "tools": {"plan_backwards"}},
+    "schulweg": {"name": "Schulweg-Wächter", "tools": set()},
+    "abos": {"name": "Abos & Fristen", "tools": {"add_contract", "add_deadline", "list_contracts", "close_contract"}},
+    "listen": {"name": "Gemeinsame Listen", "tools": set()},
+    "monatsbericht": {"name": "Monatsbericht", "tools": set()},
+    "geraete": {"name": "Alle Geräte aus der Home-App", "tools": set()},
 }
 PRO_PLANS = {
-    "schueler": {"name": "Schüler-Pro", "extras": ["routinen", "hintergrund", "morgenbrief"]},
-    "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten"]},
-    "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief"]},
+    "schueler": {"name": "Schüler-Pro", "extras": ["routinen", "hintergrund", "morgenbrief", "tagesplan", "ziele",
+                                                  "schulweg", "listen", "monatsbericht", "geraete"]},
+    "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten", "tagesplan", "abos",
+                                                    "listen", "monatsbericht", "geraete"]},
+    "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief", "abos", "listen",
+                                                "monatsbericht", "geraete"]},
 }
 # Familien-Abos: Premium für mehrere Konten. Das Hauptkonto bezahlt und verschickt Einladungslinks; jeder Link gilt
 # genau für EINE Anmeldung. Mitglieder haben Premium, solange das Familien-Abo des Hauptkontos läuft.
@@ -292,8 +303,24 @@ def pro_extras(root, svc) -> set[str]:
     if t == "premium":
         return set(PRO_EXTRAS)
     if t == "pro":
-        return set(PRO_PLANS.get(usage(svc) or "", {}).get("extras", []))
+        st = getattr(svc, "store", None)
+        keep = {k for k in ((st.get(PRO_KEEP_KEY) if st else None) or []) if k in PRO_EXTRAS}  # aus altem Privat-Modul
+        return set(PRO_PLANS.get(usage(svc) or "", {}).get("extras", [])) | keep
     return set()
+
+
+PRO_KEEP_KEY = "pro_keep"
+
+
+def migrate_privat(store) -> bool:
+    """Das Modul „Privat“ gibt es nicht mehr: alte Privat-Konten werden zu „Berufstätig“.
+    Pro-Extras, die es nur bei Privat-Pro gab, bleiben erhalten (niemand verliert Bezahltes)."""
+    if store.get(USAGE_KEY) != "privat":
+        return False
+    old = set(PRO_PLANS["privat"]["extras"]) - set(PRO_PLANS["beruf"]["extras"])
+    store.set(PRO_KEEP_KEY, sorted(old | set(store.get(PRO_KEEP_KEY) or [])))
+    store.set(USAGE_KEY, "beruf")
+    return True
 
 
 LOCK_MSG = "⏳ Warte auf Zahlungsbestätigung zum Freischalten."
@@ -339,7 +366,7 @@ def guest_denied(svc: Services) -> set[str]:
     for k in pro_extras(_ROOT, svc):
         allowed |= PRO_EXTRAS[k]["tools"]
     premium = _ROOT is not None and is_premium(_ROOT, svc)
-    return (GUEST_DENY - allowed) | (set() if premium else PREMIUM_TOOLS)
+    return (GUEST_DENY - allowed) | (set() if premium else PREMIUM_TOOLS - allowed)
 
 
 # --- Verschlüsselung der Zugangsdaten --------------------------------------------------------------------
@@ -465,7 +492,8 @@ class GuestMessenger:
         return True
 
     async def send_buttons(self, text: str, buttons: list[str]) -> bool:
-        self.store.add_message("model", text)
+        from .buttons import stored
+        self.store.add_message("model", stored(text, buttons))
         return True
 
     def mark_inbound(self, *_a) -> None:
@@ -489,6 +517,7 @@ class Tenants:
         self.root, self.root_assistant = root, root_assistant
         self.make_llm, self.make_assistant = make_llm, make_assistant
         self.loaded: OrderedDict[str, tuple[Services, object]] = OrderedDict()
+        self.deleted: set[str] = set()  # gelöschte Konten: eine gerade laufende Sicherung darf sie nicht zurückbringen
         self.quiet: dict[str, object] = {}  # Konto -> bis dann ist im Minutentakt nichts fällig
         root.tenants = self
         global _ROOT
@@ -536,6 +565,7 @@ class Tenants:
         r = self.root
         store = Store(os.path.join(d, "assistant.sqlite3"))
         migrate_features(r.settings.data_dir, store, folder)  # alte Passwörter auf den Konto-Schlüssel umstellen
+        migrate_privat(store)
         try:
             store.sort_old_into_topics()  # einmalig: alte Bot-Nachrichten in Themen-Chats
         except Exception:  # noqa: BLE001 – nie das Öffnen des Kontos verhindern
@@ -579,13 +609,16 @@ class Tenants:
 
     def delete(self, folder: str) -> None:
         """Alle Daten eines Gastkontos endgültig löschen."""
+        self.deleted.add(folder)
         self.loaded.pop(folder, None)
         d = self.path(folder)
         if os.path.isdir(d):
             shutil.rmtree(d)
         b = os.path.join(self.root.settings.data_dir, "backups", "users", folder)
-        if os.path.isdir(b):  # auch die Sicherungen dieses Kontos (Datenschutz)
-            shutil.rmtree(b)
+        for _ in range(3):  # auch die Sicherungen dieses Kontos (Datenschutz) – nochmal, falls gerade eine Sicherung lief
+            if not os.path.isdir(b):
+                break
+            shutil.rmtree(b, ignore_errors=True)
 
     def daily_limit(self) -> int:
         """Vom Admin einstellbar (Profil → Administrator)."""

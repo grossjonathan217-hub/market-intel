@@ -50,6 +50,10 @@ def test_effort_and_answers_without_ai():
     assert llm.effort_for("haha voll lustig", set()) == "minimal"
     assert llm.effort_for("Erinnere mich morgen an Sport", set()) == "low"
     assert llm.effort_for("na du", {"schule"}) == "low"
+    for kurz in ("das zweite", "nochmal kürzer", "und er", "mach das"):   # Rückbezüge: nachdenken, nicht „minimal“
+        assert llm.effort_for(kurz, set()) == "low", kurz
+    p = llm.system_prompt(NOW)
+    assert "Verstehen, was ich meine" in p and "wahrscheinlichste Deutung" in p
     assert llm.clock_reply("Wie spät ist es?", NOW) == "Es ist 12:05 Uhr 🕐"
     assert "Mittwoch, der 16.12.2026" in llm.clock_reply("welcher Tag ist heute", NOW)
     assert llm.clock_reply("Wie spät ist es in New York?", NOW) is None

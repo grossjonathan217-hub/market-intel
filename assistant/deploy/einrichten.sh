@@ -52,7 +52,7 @@ random_if_empty() {
 
 section_server() {
   echo; echo "━━ Server ━━"
-  ask DOMAIN "Deine DuckDNS-Adresse" "z. B. meinassistent.duckdns.org (ohne https://)"
+  ask DOMAIN "Deine Domain" "z. B. meine-app.de oder meinassistent.duckdns.org (ohne https://)"
   random_if_empty WHATSAPP_VERIFY_TOKEN
   random_if_empty FOCUS_TOKEN
 }

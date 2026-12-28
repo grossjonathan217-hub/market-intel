@@ -237,7 +237,11 @@ def test_limit_errors_and_onboarding(svc, settings, monkeypatch):
     assert "alle 12 Nachrichten" in r["reply"] and r["limit"]["left"] == 0
     gsvc.store.set("daily_msgs", {gsvc.now().date().isoformat(): 6})
     assert "Noch 6 von 12" in tenants.limit_notice(gsvc) and tenants.limit_notice(gsvc) == ""
-    # Admin hat kein Limit, sieht aber, wie viele Nachrichten er heute geschrieben hat
+    # Admin hat kein Limit, sieht aber, wie viele Nachrichten er heute geschrieben hat (KI-Antwort nachgespielt)
+    async def fake_chat(self, *a, **k):
+        self.calls += 1
+        return "Hallo!"
+    monkeypatch.setattr(type(svc.llm), "chat", fake_chat)
     lim = owner.post("/app/api/chat", data={"text": "Hallo"}).json().get("limit")
     assert lim["unlimited"] and lim["used"] == 1 and owner.get("/app/api/me").json()["limit"]["used"] == 1
 
@@ -615,21 +619,41 @@ def test_minute_tick_skips_quiet_accounts(svc, settings):
     assert folder not in svc.tenants.quiet
 
 
-def test_minute_tick_skips_admin_test_accounts(svc, settings):
+def test_minute_tick_admin_test_accounts_only_reminders(svc, settings):
     import asyncio
+    from datetime import timedelta
 
-    from app import jobs
+    from app import jobs, reminders
     owner, _ = _owner(svc, settings)
     assert owner.post("/app/api/admin/view", json={"module": "schueler"}).json()["ok"]
     test_folder = svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")[0]["folder"]
-    opened = []
-    real_open = svc.tenants.open
-    svc.tenants.open = lambda f, tick=False: (opened.append(f), real_open(f, tick))[1]
+    gsvc, _ = svc.tenants.open(test_folder)
+    rid = reminders.add_reminder(gsvc, "Tee", svc.now() - timedelta(minutes=1))
+    from app import webapp
+    pushed = []
+
+    async def fake_push(s, text, title="Assistent", url="/app/#chat"):
+        if "Tee" in text:   # nur die Erinnerung zählen (das Besitzer-Konto kann je nach Uhrzeit Eigenes schicken)
+            pushed.append((s, title))
+        return 0 if s is gsvc else 1
+    real_push, webapp.push_all = webapp.push_all, fake_push
+    called = []
+    real_tick = reminders.tick
+
+    async def fake_tick(s, now):
+        called.append(s)
+    reminders.tick = fake_tick   # Testkonto: sonst nichts von selbst
     try:
         asyncio.run(jobs.minute_tick(svc))
     finally:
-        svc.tenants.open = real_open
-    assert test_folder not in opened
+        reminders.tick = real_tick
+        webapp.push_all = real_push
+    assert all(c is svc for c in called)
+    # Banner: Testkonto hat kein Gerät -> geht an die Geräte des Besitzers
+    assert [t for _, t in pushed] == ["Assistent", "Testkonto"] and pushed[1][0] is svc   # nur das Besitzer-Konto
+    # selbst angelegte Erinnerung ist zugestellt (nicht mehr aktiv)
+    row = gsvc.store.query("SELECT active FROM reminders WHERE id = ?", (rid,))
+    assert row and not row[0]["active"]
 
 
 def test_admin_unlocks_pro_and_counts_tiers(svc, settings):
@@ -862,7 +886,7 @@ def test_free_upgrade_before_launch(svc, settings, monkeypatch):
     fid = r["free_id"]
     assert r["premium"]["active"] and r["premium"]["free"] and tier(svc, gsvc) == "premium"
     assert r["mail_sent"] and sent[-1]["To"] == "f@example.org" and fid in sent[-1]["Subject"]
-    assert fid in sent[-1].get_content() and "Kündigen" in sent[-1].get_content()
+    assert fid in sent[-1].get_body(("plain",)).get_content() and "Kündigen" in sent[-1].get_body(("plain",)).get_content()
     assert a.get("/app/api/me").json()["premium"]["free_id"] == fid
     assert a.get("/app/api/me").json()["limit"]["unlimited"]
     # Bestätigung nochmal schicken (mit Sperre gegen Dauerklicken)
@@ -915,8 +939,8 @@ def test_password_forgot_and_reset(svc, settings, monkeypatch):
     fresh = TestClient(owner.app, base_url="https://testserver")
     assert fresh.post("/app/api/login/password", json={"email": "vergessen@example.org",  # neues Gerät: Code
                                                       "password": "neuesPasswort9"}).status_code == 412
-    # Höchstens 3 Codes pro Stunde
-    for _ in range(2):
+    # Höchstens 10 Codes pro Stunde
+    for _ in range(9):
         anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"})
     assert anon.post("/app/api/password/forgot", json={"email": "vergessen@example.org"}).status_code == 429
 
@@ -925,9 +949,9 @@ def test_links_home_and_wishes(svc, settings):
     from app import links
     owner, sent = _owner(svc, settings)
     g = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "l@example.org", "Lea")
-    # Ohne Premium: Apple Home gesperrt, keine Wünsche
+    # Kostenlos: Apple Home nur für Licht (Lernmodus ist keine Lampe), keine Wünsche
     d = g.get("/app/api/links").json()
-    assert not d["home_allowed"] and not d["can_wish"]
+    assert d["home_level"] == "licht" and not d["can_wish"]
     assert g.post("/app/api/links/home", json={"name": "Lernmodus"}).status_code == 403
     assert g.post("/app/api/links/wish", json={"name": "Spotify"}).status_code == 400
     # Admin-Endpunkte nur für den Besitzer
@@ -948,11 +972,11 @@ def test_links_home_and_wishes(svc, settings):
     assert adm["new"] == 1 and sp["new"] and sp["accounts"] == 1 and sp["purpose"] == ["Musik beim Lernen"]
     assert owner.get("/app/api/admin").json()["links_new"] == 1
     assert g.get("/app/api/links").json()["wishes"][0]["status"] == "neu"
-    # Admin baut und gibt nur für Privat frei -> Premium-Nutzer noch nicht „bereit“
+    # Admin baut und gibt nur für Berufstätig frei -> Premium-Nutzer noch nicht „bereit“
     assert owner.post("/app/api/admin/links", json={"key": "spotify", "seen": True, "status": "fertig",
-                                                     "modules": ["privat", "quatsch"]}).json()["ok"]
+                                                     "modules": ["beruf", "quatsch"]}).json()["ok"]
     adm = owner.get("/app/api/admin/links").json()
-    assert adm["new"] == 0 and next(i for i in adm["items"] if i["key"] == "spotify")["modules"] == ["privat"]
+    assert adm["new"] == 0 and next(i for i in adm["items"] if i["key"] == "spotify")["modules"] == ["beruf"]
     assert g.get("/app/api/links").json()["wishes"][0]["status"] == "fertig"
     ready = lambda: [m for m in g.get("/app/api/messages").json()["messages"] if "Spotify* ist fertig" in m["text"]
                      or "Spotify ist fertig" in m["text"]]

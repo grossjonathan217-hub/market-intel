@@ -79,6 +79,16 @@ class Recorder:
         return out
 
 
+@pytest.fixture(autouse=True)
+def _reset_ai_provider():
+    """Nach jedem Test: KI-Anbieter zurücksetzen (sonst bleibt OpenAI aus einem Test für die nächsten eingeschaltet)."""
+    yield
+    from app import aikey, openai_ai
+    aikey._ROOT = openai_ai._ROOT = None
+    aikey._cache.clear()
+    openai_ai._cache.clear()
+
+
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     for k in ("FOCUS_TOKEN", "WHATSAPP_APP_SECRET"):

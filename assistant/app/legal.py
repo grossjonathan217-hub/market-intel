@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-17"
+AGB_VERSION = "2026-12-22"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -89,7 +89,7 @@ Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 <p>YPA Premium schaltet im eigenen Konto alle Funktionen des Assistenten frei und hebt das tägliche
 Nachrichtenlimit auf. Pro erweitert das beim Konto gewählte kostenlose Modul (Schüler, Berufstätig oder Privat):
 kein tägliches Nachrichtenlimit, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
-Vorrang im Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
+Vorrang im E-Mail-Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
 des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz ({ai_name()}). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Für Mängel gelten die gesetzlichen Rechte für digitale Produkte (§§ 327 ff. BGB); der Anbieter stellt die dafür
@@ -108,8 +108,10 @@ den Anbieter senden. Diese Anfragen werden vor Anfragen anderer Nutzer bearbeite
 innerhalb von 30 Minuten; dies ist ein Serviceziel und keine garantierte Reaktionszeit (z. B. nachts, an Sonn-
 und Feiertagen, bei Krankheit oder Urlaub kann es länger dauern). Ein Anspruch auf Umsetzung bestimmter
 Einrichtungen oder Funktionen besteht nicht; der Anbieter prüft Machbarkeit, Sicherheit und Aufwand und teilt
-das Ergebnis mit. Anfragen von Pro-Kunden werden nach Premium-Anfragen und vor Anfragen von Nutzern ohne
-Abonnement bearbeitet; eine bestimmte Antwortzeit ist damit nicht verbunden.</p>
+das Ergebnis mit. Pro-Kunden und Nutzer ohne Abonnement erreichen den Support per E-Mail an die im Impressum
+genannte Adresse. Anfragen von Pro-Kunden (erkennbar an der E-Mail-Adresse ihres Kontos) werden nach
+Premium-Anfragen und vor Anfragen von Nutzern ohne Abonnement bearbeitet; eine bestimmte Antwortzeit ist damit
+nicht verbunden.</p>
 <h2>§ 3 Kostenloser Test</h2>
 <p>Premium kann einmalig 7 Tage kostenlos getestet werden. Der Test endet automatisch und geht nicht von
 selbst in ein kostenpflichtiges Abonnement über. Bestellt der Kunde während des Tests ausdrücklich das
@@ -120,9 +122,12 @@ erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
 abonnieren“ und der anschließenden Bestätigung der Zahlung bei PayPal gibt der Kunde ein verbindliches Angebot
 ab. Der Vertrag kommt zustande, wenn das Abonnement in der App freigeschaltet wird.</p>
 <h2>§ 5 Preise und Zahlung</h2>
-<p>Premium kostet 20,00 € pro Monat, Familie 40,00 € pro Monat, Familie Plus 50,00 € pro Monat, Pro 10,00 € pro
-Monat; eine Einrichtungsgebühr fällt nicht an. Beim
-Abschluss wird der erste Monat sofort fällig, danach jeweils der Monatsbeitrag im Voraus für jeden weiteren Monat.
+<p>Premium kostet 20,00 € pro Monat oder als Jahresabo 180,00 € für 12 Monate, Familie 40,00 € pro Monat,
+Familie Plus 50,00 € pro Monat, Pro 10,00 € pro Monat; eine Einrichtungsgebühr fällt nicht an. Wer in der App
+das Modul „Schüler“ nutzt, zahlt für Pro und Premium 30 % weniger (Pro 7,00 € pro Monat, Premium 14,00 € pro Monat
+oder 126,00 € für 12 Monate); für Familien-Abos gilt kein Schülerpreis. Beim Monatsabo wird der erste Monat
+sofort fällig, danach jeweils der Monatsbeitrag im Voraus für jeden weiteren Monat. Beim Jahresabo wird der
+Betrag für 12 Monate sofort im Voraus fällig.
 Wechselt der Kunde während eines laufenden Pro-Monats zu Premium, endet Pro sofort und der nicht genutzte Teil des
 bezahlten Pro-Monats wird taggenau auf den ersten Premium-Monat angerechnet.
 {html.escape(price_note(root))} Bezahlt wird über ein in der App hinterlegtes Zahlungsmittel (PayPal-Konto,
@@ -132,7 +137,13 @@ Hinterlegen wird zur Prüfung der Belastbarkeit kurz 1,00 € reserviert und sof
 nichts abgebucht. Schlägt eine Abbuchung fehl, wird das Abonnement pausiert und an bis zu drei Tagen erneut versucht;
 danach endet das Abonnement.</p>
 <h2>§ 6 Laufzeit und Kündigung</h2>
-<p>Das Abonnement läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
+<p>Das Jahresabo läuft 12 Monate und endet danach automatisch, ohne dass es gekündigt werden muss; es verlängert
+sich nicht von selbst. Der Anbieter erinnert den Kunden etwa 14 Tage vor dem Ende. Der Kunde kann es in den letzten
+30 Tagen vorab um weitere 12 Monate verlängern, die nahtlos anschließen. Eine vorzeitige Kündigung des Jahresabos
+ist möglich, beendet aber nur die Laufzeit nicht früher: Premium bleibt bis zum Ende der 12 Monate aktiv, und der
+im Voraus gezahlte Betrag wird nach Ablauf der Widerrufsfrist nicht – auch nicht anteilig – erstattet, soweit
+gesetzlich nichts anderes gilt.</p>
+<p>Das Monatsabo läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
 über die Schaltfläche „Verträge hier kündigen“ (auch ohne Anmeldung unter <a href="/kuendigen">/kuendigen</a>),
 in der App im Profil oder per E-Mail an den Anbieter. Nach der
 Kündigung bleibt das Abonnement bis zum Ende des bezahlten Monats aktiv; es erfolgt keine weitere Abbuchung.
@@ -225,7 +236,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-17"
+PRIVACY_VERSION = "2026-12-25"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -246,15 +257,22 @@ OPENAI_RECIPIENT = ("✨", "OpenAI (KI, GPT-5 mini)", "Bekommt deine Nachrichten
                     "Übermittlung auch in die USA (EU-Standardvertragsklauseln).")
 
 
+SEARCH_RECIPIENT = ("🔎", "Google (Internetsuche)", "Bekommt nur die Suchfrage, wenn YPA etwas im Internet nachschlägt "
+                    "– ohne Gesprächsverlauf, Gemerktes oder Konto. Übermittlung auch in die USA "
+                    "(EU-US Data Privacy Framework).")
+
+
 def recipients() -> list[tuple[str, str, str]]:
     if not ai_openai():
         return RECIPIENTS
-    return [OPENAI_RECIPIENT if r[1].startswith("Google Gemini") else r for r in RECIPIENTS]
+    out = [OPENAI_RECIPIENT if r[1].startswith("Google Gemini") else r for r in RECIPIENTS]
+    return out[:2] + [SEARCH_RECIPIENT] + out[2:]
 
 
 def ack_version() -> str:
-    """Wechselt der KI-Anbieter, bestätigen alle Nutzer die Datenweitergabe neu."""
-    return DATA_ACK_VERSION + ("-openai" if ai_openai() else "")
+    """Wechselt der KI-Anbieter, bestätigen alle Nutzer die Datenweitergabe neu
+    (Endung „-suche“: Google-Internetsuche kam im OpenAI-Betrieb dazu)."""
+    return DATA_ACK_VERSION + ("-openai-suche" if ai_openai() else "")
 
 
 def _ai_section() -> str:
@@ -266,7 +284,11 @@ OpenAI Ireland Ltd. bzw. OpenAI, L.L.C., USA) – als Auftragsverarbeiter nach A
 aus der API nicht zum Training seiner Modelle und speichert sie höchstens bis zu 30 Tage zur Erkennung von
 Missbrauch. Die Übermittlung in die USA stützt sich auf EU-Standardvertragsklauseln. Rechtsgrundlage: Art. 6
 Abs. 1 lit. b DSGVO. Die Antworten werden automatisch erzeugt und können Fehler enthalten. Es findet keine
-automatisierte Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>"""
+automatisierte Entscheidung mit rechtlicher Wirkung im Sinne von Art. 22 DSGVO statt.</p>
+<p><b>Internetsuche:</b> Muss YPA etwas im Internet nachschlagen (z. B. aktuelle Ereignisse), wird nur die
+Suchfrage – ohne Gesprächsverlauf, gemerkte Fakten oder Kontodaten – vom Server an Google übermittelt (Google Gemini
+API mit Google-Suche; Google Ireland Ltd. bzw. Google LLC, USA; EU-US Data Privacy Framework). Rechtsgrundlage:
+Art. 6 Abs. 1 lit. b DSGVO.</p>"""
     return """<h2>6. Künstliche Intelligenz (Google Gemini)</h2>
 <p>Um deine Nachrichten zu beantworten, werden der Nachrichtentext, der bisherige Gesprächsverlauf, gemerkte
 Fakten und von dir angehängte Dateien an Google übermittelt (Google Gemini API; Google Ireland Ltd. bzw.
@@ -345,10 +367,13 @@ Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit durch Ausschalten wi
 <h2>8. Weitere Abrufe ohne Kontodaten</h2>
 <p>Für Wetter, Orte, Bus und Bahn, Wechselkurse, Nachrichten und Aktienkurse fragt der Server öffentliche
 Dienste ab (Open-Meteo, OpenStreetMap/Nominatim, Transitous, db.transport.rest, Frankfurter, Wikipedia,
-Google News, tagesschau.de, Yahoo Finance). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
+Google News, tagesschau.de, Yahoo Finance, OpenLigaDB für Fußball-Ergebnisse). Dabei wird nur die Anfrage selbst (z. B. Ort oder Haltestelle) vom Server aus gesendet – nicht dein
 Name, deine E-Mail oder deine IP-Adresse.
-Wenn du es in der App erlaubst, schickt dein Gerät beim Öffnen des Wetters deinen Standort (auf etwa 1 km gerundet)
-an den Server, damit er das Wetter und den Ortsnamen abruft. Der Standort wird nicht gespeichert; du kannst ihn im
+Wenn du es in der App erlaubst, schickt dein Gerät deinen Standort (auf etwa 1 km gerundet) an den Server – beim
+Öffnen von „Heute“ und des Wetters, damit er das Wetter und den Ortsnamen abruft, und bei Chat-Nachrichten, die nach
+dem Ort fragen (z. B. „Wetter“, „hier“, „in der Nähe“, „wie komme ich nach …“). Bei solchen Nachrichten geht der
+gerundete Standort mit dem Ortsnamen zusammen mit der Nachricht an den KI-Anbieter (siehe „Künstliche Intelligenz“),
+nur für diese eine Antwort. Der Standort wird nicht gespeichert und steht nicht im Chatverlauf; du kannst ihn im
 Wetter unter „Orte“ (Lupe) jederzeit ausschalten. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
 <p>Die Finanz-Übersicht (Premium) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
 zu einer Bank. Schickst du ein Foto eines Belegs oder einen Screenshot einer Überweisung, wird das Bild wie jede
@@ -380,6 +405,14 @@ Familien-Abo sieht das Hauptkonto nur, welche Konten dazugehören (Vorname, E-Ma
 <p>Schaltest du Mitteilungen ein, wird eine Geräte-Adresse gespeichert. Die Zustellung läuft über den
 Push-Dienst deines Geräts bzw. Browsers (z. B. Apple). Der Inhalt ist verschlüsselt. Ausschalten jederzeit in
 den Einstellungen (Art. 6 Abs. 1 lit. a DSGVO).</p>
+
+<h2>10a. Newsletter (E-Mail)</h2>
+<p>Den Newsletter (Tipps und neue Funktionen, etwa einmal im Monat) bekommst du nur, wenn du ausdrücklich zustimmst –
+per Häkchen bei der Anmeldung, im Profil oder im Hinweis in der App. Deine E-Mail-Adresse ist dabei bestätigt
+(Code bei der Anmeldung oder Bestätigungs-Link). Gespeichert werden Zeitpunkt und Weg der Zustimmung als Nachweis.
+Verschickt wird über den Mail-Server unseres Hosters. Es gibt keine Öffnungs- oder Klick-Messung. Abmelden geht
+jederzeit mit dem Link in jeder Mail oder im Profil; danach bekommst du keinen Newsletter mehr. Mit dem Konto werden
+auch diese Angaben gelöscht (Art. 6 Abs. 1 lit. a DSGVO).</p>
 
 <h2>11. Nachrichten an den Entwickler und Fehlerberichte</h2>
 <p>Was du über „Nachricht ans Entwickler-Team“ schickst (Text, Screenshots), sieht nur der Betreiber. Der
@@ -432,11 +465,11 @@ freiwillig.</p>
 verschlüsselt, getrennte Datentresore je Konto, Schutz vor zu vielen Anmeldeversuchen.</p>
 
 <h2>17. Übersicht: alle eingesetzten Dienste</h2>
-<ul><li><b>Immer:</b> Oracle Cloud (Server, Frankfurt) · {ai_name()} (KI) · Google Gmail (E-Mails der App)</li>
+<ul><li><b>Immer:</b> Oracle Cloud (Server, Frankfurt) · {ai_name()} (KI){' · Google (Internetsuche, nur die Suchfrage)' if ai_openai() else ''} · Google Gmail (E-Mails der App)</li>
 <li><b>Nur wenn du es nutzt:</b> PayPal (Bezahlung) · Push-Dienst deines Geräts (Apple, Google oder Mozilla) ·
 Spracherkennung deines Browsers · WebUntis · Gmail-Postfach · iCloud-Kalender</li>
 <li><b>Ohne deine Kontodaten, nur vom Server:</b> Open-Meteo · OpenStreetMap/Nominatim · Transitous ·
-db.transport.rest · Frankfurter · Wikipedia · Google News · tagesschau.de · Yahoo Finance</li>
+db.transport.rest · Frankfurter · Wikipedia · Google News · tagesschau.de · Yahoo Finance · OpenLigaDB (Fußball)</li>
 <li><b>Nur für den Betreiber:</b> Telegram (Hinweise ohne Inhalte) · GitHub (Fehlerberichte ohne persönliche
 Daten, Programmcode)</li>
 <li><b>Nicht eingesetzt:</b> Analyse- oder Tracking-Tools, Werbenetzwerke, Social-Media-Plugins, externe

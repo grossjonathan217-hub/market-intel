@@ -97,3 +97,39 @@ def test_talk_reply_brings_audio(svc, settings, monkeypatch):
     assert r["parts"] == ["Klar, mache ich."] and r.get("audio") and svc.store.unread().get(tid) is None
     r = owner.post("/app/api/chat", data={"text": "Mach das"}).json()     # normaler Chat: keine Stimme
     assert "audio" not in r
+
+
+def test_load_reasons_and_quiet_kinds(monkeypatch):
+    """Admin sieht, warum „ausgelastet“ galt; Fehler beim Abschreiben lösen keinen Hinweis aus."""
+    from app import load
+    monkeypatch.setattr(load, "cpu_ratio", lambda: 0.1)
+    load.EVENTS.clear()
+    load._ai_busy_at = 0.0
+    load.mark_ai_busy("Google 429, Abschreiben", busy=False)
+    assert load.level() == "ok" and load.report()["events"][0]["text"].endswith("ohne Hinweis")
+    load.mark_ai_busy("Google 429, Chat")
+    load.mark_ai_busy("Google 429, Chat")
+    r = load.report()
+    assert r["level"] == "busy" and "Chat" in r["now"][0] and r["events"][0]["n"] == 2 and r["window"] == 60
+    load._ai_busy_at = 0.0
+    monkeypatch.setattr(load, "cpu_ratio", lambda: 1.8)
+    assert load.level() == "busy" and load.report()["events"][0]["text"] == "Prozessor voll"
+    load.EVENTS.clear()
+
+
+async def test_transcribe_429_does_not_mark_busy(svc, monkeypatch):
+    import httpx
+    from app import load
+    monkeypatch.setattr(load, "cpu_ratio", lambda: 0.1)
+    from app.llm import Gemini
+    from app.tools import ToolRunner
+    load._ai_busy_at = 0.0
+    g = Gemini("k", "gemini-x", ToolRunner(svc), httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: httpx.Response(429, json={}))))
+    g.fallbacks = ()
+    try:
+        await g.transcribe(b"x" * 100)
+    except RuntimeError:
+        pass
+    assert not load.busy() and "Abschreiben" in load.report()["events"][0]["text"]
+    load.EVENTS.clear()

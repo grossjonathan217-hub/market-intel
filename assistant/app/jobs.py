@@ -291,6 +291,8 @@ def backup_guests(tenants, backup_dir: str, day: str) -> int:
     keep = set()
     n = 0
     for folder in tenants.guest_folders():
+        if folder in getattr(tenants, "deleted", ()):
+            continue
         keep.add(folder)
         src = os.path.join(tenants.path(folder), "assistant.sqlite3")
         if not os.path.exists(src):
@@ -305,6 +307,9 @@ def backup_guests(tenants, backup_dir: str, day: str) -> int:
             finally:
                 tgt.close()
                 con.close()
+            if folder in getattr(tenants, "deleted", ()) or not os.path.isdir(tenants.path(folder)):  # währenddessen gelöscht
+                shutil.rmtree(d, ignore_errors=True)
+                continue
             n += 1
         except Exception:  # noqa: BLE001 – ein kaputtes Konto darf die anderen nicht aufhalten
             log.exception("Sicherung von %s fehlgeschlagen", folder)
@@ -439,6 +444,35 @@ async def morning_at_alarm(svc: Services, now: datetime) -> None:
         await job_morning(svc, at_alarm=True)
 
 
+class _TestPush:
+    """Testkonto: Nachricht in seinen Chat, Banner auf die eigenen Geräte – hat es keine, auf die des Besitzers
+    (der Besitzer schaut das Testkonto ja auf seinem Handy an)."""
+
+    def __init__(self, wa, gsvc, root):
+        self._inner, self._gsvc, self._root = getattr(wa, "_inner", wa), gsvc, root
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    async def _push(self, text: str) -> None:
+        from .webapp import push_all
+        try:
+            if not await push_all(self._gsvc, text):
+                await push_all(self._root, text, "Testkonto")
+        except Exception:  # noqa: BLE001
+            log.exception("Push für Testkonto fehlgeschlagen")
+
+    async def send(self, text: str, *a, **kw) -> bool:
+        ok = await self._inner.send(text, *a, **kw)
+        await self._push(text)
+        return ok
+
+    async def send_buttons(self, text: str, buttons: list[str]) -> bool:
+        ok = await self._inner.send_buttons(text, buttons)
+        await self._push(text)
+        return ok
+
+
 async def minute_tick(svc: Services) -> None:
     now = svc.now()
     for name, fn, key in (("Küchendienst", kitchen.tick, "mitteilungen"), ("Erinnerungen", reminders.tick, "todos"),
@@ -463,7 +497,17 @@ async def minute_tick(svc: Services) -> None:
         from .errors import CURRENT_USER
         tests = {r["folder"] for r in svc.store.query("SELECT folder FROM app_users WHERE test IS NOT NULL")}
         for uid, folder in tenants.guest_accounts():
-            if folder in tests:  # Admin-Testkonten bekommen keine Nachrichten von selbst
+            if folder in tests:  # Admin-Testkonten: nichts von selbst – aber selbst angelegte Erinnerungen kommen an
+                try:
+                    gsvc, _ = tenants.open(folder, tick=True)
+                    real_wa, gsvc.wa = gsvc.wa, _TestPush(gsvc.wa, gsvc, svc)
+                    try:
+                        with topic_for("todos"):
+                            await reminders.reminders_tick(gsvc, now)
+                    finally:
+                        gsvc.wa = real_wa
+                except Exception:  # noqa: BLE001
+                    log.exception("Erinnerungen eines Testkontos fehlgeschlagen")
                 continue
             token = CURRENT_USER.set(uid)  # Fehler dieses Kontos tauchen beim Admin unter seinem Namen auf
             quiet = tenants.quiet.get(folder)
@@ -483,8 +527,8 @@ async def minute_tick(svc: Services) -> None:
                 await premium.tick(svc, gsvc, now)  # Abendcheck & Wochenrückblick (Premium)
                 with topic_for("unterwegs"):
                     await ab.tick(gsvc, now)  # A nach B: unterwegs begleiten
-                    if premium.has(svc, gsvc):
-                        await ab.watch_tick(gsvc, now)  # Schulweg-Wächter
+                    if premium.feature(svc, gsvc, "schulweg"):
+                        await ab.watch_tick(gsvc, now)  # Schulweg-Wächter (Premium, Schüler-Pro)
                 if premium.has(svc, gsvc):
                     with topic_for("mitteilungen"):
                         await geschenke.tick(gsvc, now)  # 14 Tage vor einem Geburtstag: Geschenk-Ideen

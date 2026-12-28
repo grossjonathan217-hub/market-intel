@@ -16,7 +16,8 @@ ALLOWED = {
     "anrede": {"w", "m", "d", "x"},
     "taetig": {"schule", "ausbildung", "beruf", "anderes"},
     "vergessen": {"staendig", "manchmal", "selten", "nie"},
-    "hilfe": {"termine", "lernen", "todos", "mails", "zuhause", "geburtstage"},
+    "hilfe": {"termine", "lernen", "todos", "mails", "zuhause", "geburtstage", "bahn"},
+    "wunsch": {"free", "pro", "premium", "familie"},
     "zahlt": {"selbst", "eltern", "teilen", "kostenlos"},
     "wert": {"nichts", "bis10", "bis25", "bis40", "mehr"},
     "familie": {"ich", "geschwister", "eltern", "alle"},
@@ -29,6 +30,7 @@ PTS = {
     "wert": {"nichts": 0, "bis10": 8, "bis25": 18, "bis40": 22, "mehr": 24},
     "familie": {"ich": 0, "geschwister": 6, "eltern": 6, "alle": 10},
     "tempo": {"sofort": 12, "woche": 7, "schauen": 0},
+    "wunsch": {"free": 0, "pro": 30, "premium": 40, "familie": 45},
 }
 ANREDE = {"w": "weiblich (sie)", "m": "männlich (er)", "d": "divers"}
 SOURCES = {"tiktok": "📱 TikTok", "instagram": "📸 Instagram", "freunde": "🧑‍🤝‍🧑 Freunde", "schule": "🏫 Schule",
@@ -56,13 +58,15 @@ def clean(raw) -> dict:
 def score(a: dict) -> int:
     """Wie wahrscheinlich zahlt jemand? 0 (nie) bis 100 (sehr wahrscheinlich)."""
     s = sum(PTS[k].get(a.get(k, ""), 0) for k in PTS) + min(12, 3 * len(a.get("hilfe") or []))
-    if a.get("zahlt") == "kostenlos" or a.get("wert") == "nichts":
+    if a.get("zahlt") == "kostenlos" or a.get("wert") == "nichts" or a.get("wunsch") == "free":
         s = min(s, OPEN_MIN - 5)  # will ausdrücklich nur kostenlos
     return max(0, min(100, s))
 
 
 def plan(a: dict) -> str:
     """Empfohlener Tarif: familie, premium, pro oder free."""
+    if a.get("wunsch"):  # neue Umfrage (4 Fragen): Wunsch direkt übernehmen
+        return a["wunsch"]
     if not a or a.get("zahlt") == "kostenlos" or a.get("wert") == "nichts":
         return "free"
     big = a.get("wert") in ("bis25", "bis40", "mehr")

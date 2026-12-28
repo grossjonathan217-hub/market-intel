@@ -205,7 +205,7 @@ def test_premium_support_priority(svc, settings, monkeypatch):
     owner, sent = _owner(svc, settings)
     free = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "f@example.org", "Fred")
     prem = _guest(owner.app, owner.post("/app/api/invite").json()["code"], "p@example.org", "Pia")
-    free.post("/app/api/usage", json={"usage": "privat"})
+    free.post("/app/api/usage", json={"usage": "beruf"})
     prem.post("/app/api/usage", json={"usage": "premium"})              # Test läuft = Premium aktiv
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
     assert free.post("/app/api/feedback", data={"kind": "idee", "text": "Dunkler Modus bitte"},
@@ -232,9 +232,9 @@ def test_premium_end_keeps_account_and_offers_modules(svc, settings):
     allp[fa]["until"] = "2000-01-01"
     svc.store.set("premium_accounts", allp)
     assert a.get("/app/api/me").json()["locked"]
-    assert a.post("/app/api/usage", json={"usage": "privat"}).status_code == 200
+    assert a.post("/app/api/usage", json={"usage": "beruf"}).status_code == 200
     me = a.get("/app/api/me").json()
-    assert not me["locked"] and me["usage"] == "privat" and not me["premium_ended"]
+    assert not me["locked"] and me["usage"] == "beruf" and not me["premium_ended"]
     assert a.get("/app/api/todos").status_code == 200
     assert a.post("/app/api/usage", json={"usage": "beruf"}).status_code == 409   # freie Module bleiben fest
     # b) Privat + Premium-Test: Modul bleibt, nach Ablauf einmal nachfragen

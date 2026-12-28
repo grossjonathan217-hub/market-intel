@@ -8,13 +8,16 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
   python dev/design.py heute --klasse d2,d3         Klassen am <body> setzen
   python dev/design.py heute:400                    vorher 400 px scrollen
   python dev/design.py stil ".hero2 .hg" heute      berechnete Stile als Text (statt Bild)
+  python dev/design.py gliederung einrichtung --wer guest   Seite als kurze Gliederung (Abschnitte, ▸ zu/▾ offen, Zeilen) – für Aufbau/Reihenfolge
   python dev/design.py pruef [seiten] [--beide]     Darstellungsfehler finden (Streifen oben, zu breit, abgeschnitten,
                                                     kleine Tippflächen, unter Leiste versteckt, Kontrast) – mit Lösung
+  python dev/design.py knoepfe [seiten]              Knöpfe nach Aussehen gruppiert + alle hellblauen Stellen (Text) –
+                                                    für einheitliches Design und Farbwechsel
   python dev/design.py "show('more')"               eigenes JS statt Seitenname
 
 Seiten: heute, chat, listen, einrichtung, profil, liste, personen, bearbeiten, leeren, planung, admin
 Ausgabe: <name>.png (groß, für den Nutzer) und <name>_klein.png (halbe Größe, spart Token beim Ansehen).
-Weitere Schalter: --name NAME, --wer owner|guest, --lassen (Server läuft weiter), --nur-klein
+Weitere Schalter: --name NAME, --wer owner|guest (Standard: Admin als Besitzer, sonst Gast), --lassen (Server läuft weiter), --nur-klein
 """
 import json, os, socket, subprocess, sys, tempfile, time
 
@@ -80,8 +83,18 @@ def board(items, out):
         os.remove(png)
 
 
+OWNER_PAGES = {"admin"}  # nur der Besitzer darf sie sehen (Gast bekäme HTTP 403)
+
+
+def who_for(page: str, wer: str | None) -> str:
+    """Welches Test-Konto die Seite öffnet: --wer gilt, sonst Admin-Seiten als Besitzer, alles andere als Gast."""
+    if wer:
+        return wer
+    return "owner" if page.split(":")[0] in OWNER_PAGES else "guest"
+
+
 def main(argv):
-    opt = {"css": "", "klasse": "", "name": "", "wer": "guest"}; flags = set(); args = []
+    opt = {"css": "", "klasse": "", "name": "", "wer": ""}; flags = set(); args = []
     it = iter(argv)
     for a in it:
         if a.startswith("--") and a[2:] in opt:
@@ -90,11 +103,15 @@ def main(argv):
             flags.add(a[2:])
         else:
             args.append(a)
-    stil = None; pruef = False
+    stil = None; pruef = False; glied = False; knoe = False
     if args and args[0] == "stil":
         stil = args[1]; args = args[2:] or ["heute"]
+    elif args and args[0] == "gliederung":
+        glied = True; args = args[1:] or ["heute"]
+    elif args and args[0] == "knoepfe":
+        knoe = True; args = args[1:] or ["heute", "chat", "listen", "einrichtung", "profil"]
     elif args and args[0] == "pruef":
-        pruef = True; args = args[1:] or [k for k in PAGES if k != "admin" or opt["wer"] == "owner"]
+        pruef = True; args = args[1:] or [k for k in PAGES if k not in OWNER_PAGES or opt["wer"] != "guest"]
     if not args:
         sys.exit(__doc__)
     css = open(opt["css"]).read() if opt["css"] else ""
@@ -107,8 +124,8 @@ def main(argv):
         for dark in themes:
             for vname, vcss, vcls in variants:
                 lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
-                out = None if (stil or pruef) else os.path.join(SHOTS, f"_t{len(shots)}.png")
-                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": opt["wer"], "out": out, "stil": stil, "pruef": pruef})
+                out = None if (stil or pruef or glied or knoe) else os.path.join(SHOTS, f"_t{len(shots)}.png")
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef, "gliederung": glied, "knoepfe": knoe})
     pr = server()
     try:
         job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")
@@ -127,6 +144,16 @@ def main(argv):
             for pr_ in x.get("pruef") or []:
                 n += 1; print(f"✗ {x['label']}: {pr_['art']} – {pr_['info']}\n    Lösung: {pr_['loesung']}")
         print(f"{n} Auffälligkeiten" if n else "✓ keine Auffälligkeiten")
+    elif knoe:
+        for x in res:
+            print(f"== {x['label']} – Knöpfe (Anzahl × Klasse | Hintergrund | Schrift | Rundung | Höhe)")
+            print("\n".join("  " + k for k in (x.get("knoepfe") or ["(keine)"])))
+            print("  -- hellblau:")
+            print("\n".join("  " + k for k in (x.get("hellblau") or ["(keine)"])))
+    elif glied:
+        for x in res:
+            print(f"== {x['label']}")
+            print("\n".join(x.get("gliederung") or ["  (leer)"]))
     elif stil:
         for x in res:
             print(f"== {x['label']}")

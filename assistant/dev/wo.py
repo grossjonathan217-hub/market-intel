@@ -3,6 +3,7 @@
 python dev/wo.py <muster>          -> Fundstellen (Datei:Zeile + Kopfzeile) von Funktionen/Endpunkten/JS-Funktionen
 python dev/wo.py -s <name>         -> Quelltext genau dieser Funktion (Python def/async def, JS function/window.x =)
 python dev/wo.py -e [muster]       -> alle API-Endpunkte (Methode Pfad Datei:Zeile)
+python dev/wo.py -k [muster]       -> Einstellwerte/Grenzen (GROSS = Wert) mit Kommentar, z. B. -k limit
 """
 import os
 import re
@@ -72,12 +73,34 @@ def endpoints(pat=""):
                 print(f"{m.group(1).upper():6} {m.group(2):45} {rel(p)}:{i}")
 
 
+KONST = re.compile(r"^([A-Z][A-Z0-9_]{2,})\s*=\s*(.+)$")
+
+
+def constants(pat=""):
+    """Modul-Konstanten (z. B. GUEST_SLOTS = 3  # Kommentar), eine Zeile je Treffer, lange Werte gekürzt."""
+    rx, out = re.compile(pat, re.I), []
+    for p in FILES:
+        if not p.endswith(".py"):
+            continue
+        for i, ln in enumerate(lines(p), 1):
+            m = KONST.match(ln)
+            if m and rx.search(ln):
+                val, _, note = m.group(2).partition("#")
+                val = val.strip()
+                val = val if len(val) <= 40 else val[:37] + "…"
+                out.append(f"{m.group(1)} = {val}  {rel(p)}:{i}" + (f"  # {note.strip()[:70]}" if note else ""))
+    print("\n".join(out[:80]) + (f"\n… {len(out) - 80} weitere, Muster genauer" if len(out) > 80 else ""))
+    return out
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
         print(__doc__)
     elif a[0] == "-s":
         source(a[1])
+    elif a[0] == "-k":
+        constants(a[1] if len(a) > 1 else "")
     elif a[0] == "-e":
         endpoints(a[1] if len(a) > 1 else "")
     else:

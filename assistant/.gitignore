@@ -8,3 +8,4 @@ dev/.cookies.json
 dev/shots/
 /dev/design.css
 node_modules/
+dev/.zurueck.js

@@ -19,7 +19,7 @@ from stand import BRANCH  # noqa: E402
 
 # Muster, die nie ins öffentliche Repo dürfen (in neu hinzugefügten Zeilen)
 BAD = [(re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "IP-Adresse"),
-       (re.compile(r"[\w.+-]+@(?!example\.|beispiel\.|noreply|users\.noreply)[\w-]+\.[a-z]{2,}", re.I), "E-Mail-Adresse"),
+       (re.compile(r"(?<![\w.+-])[A-Za-z0-9][\w.+-]*@(?!example\.|beispiel\.|noreply|users\.noreply)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}\b", re.I), "E-Mail-Adresse"),
        (re.compile(r"(?i)(passw(or)?d|token|secret|api[_-]?key)\s*[:=]\s*['\"][^'\"]{8,}"), "Zugangsdaten"),
        (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "privater Schlüssel")]
 OK_IP = {"127.0.0.1", "0.0.0.0", "255.255.255.255"}
@@ -39,7 +39,7 @@ def scan(diff: str) -> list[str]:
             f = ln[6:]
         elif ln.startswith("+") and not ln.startswith("+++"):
             for rx, what in BAD:
-                for m in rx.finditer(ln):
+                for m in rx.finditer(ln[1:]):
                     v = m.group(0)
                     if what == "IP-Adresse" and (v in OK_IP or v.startswith(("10.", "192.168.")) or
                                                   not all(int(p) < 256 for p in v.split("."))):

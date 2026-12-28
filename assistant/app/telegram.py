@@ -109,7 +109,8 @@ class Telegram:
         if chat is None:
             log.warning("Noch kein Telegram-Chat gekoppelt – Nachricht verworfen")
             return False
-        self.store.add_message("model", text)
+        from .buttons import stored
+        self.store.add_message("model", stored(text, buttons))  # App zeigt die Knöpfe auch
         keyboard = {
             "keyboard": [[{"text": b} for b in buttons[:3]]],
             "resize_keyboard": True,

@@ -27,14 +27,14 @@ def _reg(owner, email, name, birth, usage=None, mails=None):
 def test_birthday_greeting_on_today_and_in_chat(svc, settings):
     owner, _ = _owner(svc, settings)
     today = svc.now().date()
-    g = _reg(owner, "b@example.org", "Bea Beispiel", f"{today.year - 20}-{today:%m-%d}", "privat")
+    g = _reg(owner, "b@example.org", "Bea Beispiel", f"{today.year - 20}-{today:%m-%d}", "beruf")
     d = g.get("/app/api/today").json()
     assert d["birthday"] == {"name": "Bea", "age": 20}
     g.get("/app/api/today")
     msgs = [t for t in all_texts(g) if "Geburtstag" in t]
     assert len(msgs) == 1 and "20. Geburtstag, Bea" in msgs[0]                 # nur einmal gratuliert
     other = _reg(owner, "c@example.org", "Cem", "1990-01-01" if f"{today:%m-%d}" != "01-01" else "1990-02-02",
-                 "privat")
+                 "beruf")
     assert other.get("/app/api/today").json()["birthday"] is None
 
 
@@ -55,7 +55,7 @@ def test_important_mails_on_today_can_be_ticked_off(svc, settings):
 
 def test_multiple_chats_new_switch_delete(svc, settings):
     owner, _ = _owner(svc, settings)
-    g = _reg(owner, "c2@example.org", "Cleo", "1990-05-01", "privat")
+    g = _reg(owner, "c2@example.org", "Cleo", "1990-05-01", "beruf")
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     first = g.get("/app/api/messages").json()["chat"]
     gsvc.store.add_message("user", "Rezept für Pfannkuchen?")
@@ -90,7 +90,7 @@ def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F81
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     r = g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"})
     assert r.status_code == 200, r.text
-    assert pp.charges[-1][1] == "10.00"
+    assert pp.charges[-1][1] == "7.00"                                   # Schülerpreis (−30 %)
     me = g.get("/app/api/me").json()
     assert me["pro"]["active"] and not me["premium"]["active"] and me["limit"]["unlimited"]
     assert tier(svc, gsvc) == "pro" and me["sub"]["plan"] == "pro"
@@ -99,18 +99,18 @@ def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F81
     assert "watch_webpage" in denied                                            # nicht im Schüler-Pro
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 409
     assert g.post("/app/api/premium/trial").status_code == 409                  # Test nicht neben Pro
-    # Monatsabbuchung für Pro: 10 €
+    # Monatsabbuchung für Pro: 7 € (Schülerpreis)
     folder = svc.tenants.folder_of(uid)
     allp = svc.store.get("premium_accounts")
     allp[folder]["until"] = svc.now().date().isoformat()
     svc.store.set("premium_accounts", allp)
     assert asyncio.run(svc.run_billing()) == {"ok": 1}
-    assert pp.charges[-1][1] == "10.00"
+    assert pp.charges[-1][1] == "7.00"
     # Wechsel zu Premium: ungenutzter Pro-Monat wird angerechnet
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "premium"})
     r = g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "premium"})
     assert r.status_code == 200, r.text
-    assert 10.0 <= float(pp.charges[-1][1]) < 20.0
+    assert 7.0 <= float(pp.charges[-1][1]) < 14.0                           # Schüler-Premium 14 € minus Pro-Rest
     me = g.get("/app/api/me").json()
     assert me["premium"]["active"] and not me["pro"]["active"] and tier(svc, gsvc) == "premium"
     assert "watch_webpage" not in guest_denied(gsvc)                            # Premium: alle Extras
@@ -128,19 +128,17 @@ def test_premium_module_cannot_buy_pro_and_support_order(svc, settings, pp):  # 
     mid2 = _add_method(pro, "paypal").json()["method"]["id"]
     pro.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     assert pro.post("/app/api/pay/buy", json={"method_id": mid2, "plan": "pro"}).status_code == 200
-    free = _reg(owner, "s@example.org", "Sam", "1990-05-01", "privat")
+    free = _reg(owner, "s@example.org", "Sam", "1990-05-01", "beruf")
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
-    for c in (free, pro):
+    for c in (free, pro):  # Kostenlos & Pro: Support per E-Mail (Adresse aus dem Impressum), nicht in der App
         r = c.post("/app/api/feedback", data={"kind": "frage", "text": "Wie geht das bitte?"},
                    files=[("files", ("s.png", png, "image/png"))])
-        assert r.status_code == 200, r.text
-    assert pro.post("/app/api/feedback", data={"kind": "frage", "text": "Noch eine Frage hier"},
-                    files=[("files", ("s.png", png, "image/png"))]).json()["level"] == "pro"
+        assert r.status_code == 403 and "E-Mail" in r.json()["detail"], r.text
     prem.post("/app/api/premium/trial")
-    prem.post("/app/api/feedback", data={"kind": "frage", "text": "Premium fragt etwas"})
+    r = prem.post("/app/api/feedback", data={"kind": "frage", "text": "Premium fragt etwas"})
+    assert r.status_code == 200 and r.json()["level"] == "premium"
     items = owner.get("/app/api/admin/feedback").json()["items"]
-    names = [i["name"] for i in items]
-    assert names[0] == "Quinn" and names.index("Rik") < names.index("Sam")      # Premium, dann Pro, dann frei
+    assert [i["name"] for i in items] == ["Quinn"]                                # nur Premium direkt in der App
 
 
 def test_read_url_blocks_internal_addresses():
@@ -177,7 +175,7 @@ def test_pro_morning_brief_for_guest(svc, settings, pp):  # noqa: F811
     from app import pro
     owner, _ = _owner(svc, settings)
     _setup_shop(owner)
-    g = _reg(owner, "t@example.org", "Tom", "1990-05-01", "privat")
+    g = _reg(owner, "t@example.org", "Tom", "1990-05-01", "beruf")
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     gsvc.store.add_todo("Müll rausbringen", svc.now().date().isoformat())
     now = svc.now().replace(hour=6, minute=45)
@@ -221,7 +219,7 @@ def test_pro_to_premium_and_back_keeps_data(svc, settings, pp):  # noqa: F811
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
     me = g.get("/app/api/me").json()
-    assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "10.00"
+    assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "7.00"
 
 
 def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):
@@ -249,7 +247,7 @@ def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):
     assert m["list"] == [] and not m["pending"] and not m.get("setup")            # „Keine wichtigen …“
     mails = []
     monkeypatch.setattr(webapp, "MAIL_SEND", lambda u, pw, msg: mails.append(msg))
-    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "privat", mails)
+    g = _reg(owner, "w@example.org", "Wim", "1990-05-01", "beruf", mails)
     assert "Konto bestätigen" in mails[0]["Subject"]
     assert g.get("/app/api/today").json()["mails"]["setup"]                       # Gast: eigenes Postfach
     assert g.post("/app/api/admin/mail", json={"off": True}).status_code in (403, 400)
@@ -307,7 +305,7 @@ def test_admin_services_connect_in_app(svc, settings, monkeypatch):
     assert owner.post("/app/api/admin/services", json={"key": "licht", "off": True}).status_code == 200
     assert not svc.govee.configured
     # Gäste bekommen davon nichts
-    g = _reg(owner, "x@example.org", "Xa", "1990-05-01", "privat")
+    g = _reg(owner, "x@example.org", "Xa", "1990-05-01", "beruf")
     assert g.get("/app/api/admin/services").status_code in (400, 403)
     gsvc, _ = svc.tenants.get(g.get("/app/api/me").json()["user_id"])
     assert getattr(gsvc.calendar, "local", False) and gsvc.settings.home_stop == ""  # eigener App-Kalender and gsvc.settings.school_stop == ""

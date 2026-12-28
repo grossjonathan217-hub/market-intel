@@ -9,7 +9,7 @@ import hashlib
 import os
 
 # (Eingabe, Ausgabe) in USD pro 1 Mio. Tokens – die erste passende Teilzeichenkette gewinnt
-PRICES = [("gpt-5-mini", 0.25, 2.00), ("tts", 0.50, 10.0), ("image", 0.30, 30.0), ("flash-lite", 0.10, 0.40), ("pro", 2.00, 12.00),
+PRICES = [("gpt-5-mini", 0.25, 2.00), ("gpt-5", 1.25, 10.00), ("tts", 0.50, 10.0), ("image", 0.30, 30.0), ("flash-lite", 0.10, 0.40), ("pro", 2.00, 12.00),
           ("flash", 0.30, 2.50)]
 USD_EUR = 0.92
 CACHE_FACTOR = 0.10  # zwischengespeicherte Eingabe kostet bei OpenAI (GPT-5 mini) und Gemini rund 10 %

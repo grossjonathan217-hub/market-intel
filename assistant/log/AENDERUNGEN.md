@@ -6,16 +6,239 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.17** (`app/web/sw.js`). Tests: 368 grün (`python -m pytest -q`).
+- App-Version: **v2.51** (`app/web/sw.js`). Tests: 446 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
 
-### 28.12.2026 – Gespräch: echte Google-Suche
-- Live-Gespräch nutzt Googles eigene Suche direkt
-- Falls Google das ablehnt: automatisch eigene Suche
-- Log zeigt, ob gesucht wurde
+### 25.12.2026 – v2.51 Aktueller Standort
+- Heute: Wetter zeigt den aktuellen Ort, wenn der Standort erlaubt ist
+- Chat: bei Orts-Fragen geht der Standort (ca. 1 km gerundet) nur für diese Nachricht mit, nicht gespeichert
+- Wetter-Seite rundet jetzt auch auf ca. 1 km; neue Erlaubnis-Frage
+- Datenschutzerklärung ergänzt (Stand 2026-12-25)
+
+### 25.12.2026 – v2.50 Schnellere Antworten im Chat
+- Antwort erscheint Stück für Stück, während sie geschrieben wird (OpenAI und Gemini)
+- Statt „Assisting…“ steht da, was die KI gerade tut (Wetter, Suche, Kalender …)
+- Pro/Premium: bei normalen Fragen kürzer nachdenken, bei schweren gründlich
+- Leerer Chat: erste Nachricht rutscht nicht mehr unter die Kopfleiste
+
+### 25.12.2026 – v2.49 Warteliste für wartende Anmeldungen
+- Anmeldung ohne Code wartet auf Freigabe → steht automatisch auf der Warteliste und sieht ihren Platz (aktualisiert sich selbst)
+- Admin › Warteliste: Konten mit „Zulassen“/„Ablehnen“; „Nächste Person“ lässt Konten direkt zu, sonst Einladungscode
+- Knöpfe: kleine Knöpfe wieder klein, Zweitknöpfe sehen überall wie Knöpfe aus
+
+### 25.12.2026 – v2.48 Vorlesen repariert, schnellere Antworten
+- Vorlesen: Ton wird beim Antippen freigeschaltet (iPhone blockierte das Abspielen), erster Satz sofort, Rest lädt währenddessen, Ersatz mit Gerätestimme
+- Antworten schneller: mehrere Infos (z. B. Wetter + Termine) werden gleichzeitig geholt; Selbstkontrolle nur noch bei Rechnungen
+- Admin › Auslastung: Antwortzeit im Chat (Durchschnitt + die 5 langsamsten mit Grund)
+
+### 22.12.2026 – v2.47 Chat: Tab-Leiste kommt zuverlässig zurück
+- iPhone: Tastatur weggewischt → Tab-Leiste wieder sichtbar (blieb vorher manchmal versteckt, man kam schwer aus dem Chat)
+- Tipp auf die Nachrichten oder Wischen nach unten schließt die Tastatur
+- Beim Tab-Wechsel und Zurückkehren in die App wird die Leiste immer zurückgesetzt
+
+### 22.12.2026 – v2.46 Bessere KI für Pro und Premium
+- Chat-Modell je Tarif: Kostenlos Flash-Lite, Pro Flash (OpenAI: mehr Nachdenken), Premium Flash + bei schweren Fragen das starke Modell (Gemini Pro bzw. GPT-5)
+- Kostenbremse: KI-Budget je Premium-Konto (Standard 8 €/Monat), danach Flash – im Admin unter KI-Kosten einstellbar
+- Kostenzählung rechnet mit dem wirklich genutzten OpenAI-Modell
+
+### 22.12.2026 – v2.45 Kaufbeleg per E-Mail, „Mitschriften“ auf Heute
+- Nach jedem Abo-Abschluss Kaufbeleg per E-Mail (Text + HTML): Abo-ID zum Kündigen hervorgehoben, Beleg-Nr., Datum, Leistung, Betrag, Zahlungsart, Steuerhinweis, Anbieter
+- Auch beim Abschluss über ein PayPal-Abo (fehlte bisher) und beim kostenlosen Upgrade
+- Heute: Schnellknopf „Aufnehmen“ heißt jetzt „Mitschriften“
+
+### 22.12.2026 – KI versteht Fragen besser
+- Neue Regeln „Verstehen, was ich meine“: Rückbezüge aus dem Chat ergänzen, Tippfehler/Abkürzungen/Spracheingabe richtig deuten, wahrscheinlichste Bedeutung wählen statt „verstehe nicht“
+- Nur reine Plauderei mit kleinster Denkstufe – kurze Rückfragen wie „das zweite“ werden durchdacht
+- Mehr Gesprächsverlauf: Kostenlos 12, Pro 20, Premium 24 Nachrichten
+
+### 22.12.2026 – v2.44 Einheitliches YPA-Dunkelblau, alle Knöpfe gleich
+- 143 Apple-Hellblau-Stellen durch YPA-Dunkelblau ersetzt (Dunkel-Modus: helles YPA-Blau für Schrift)
+- Hauptknopf, Zweitknopf, Textknopf überall gleich gebaut
+- Alle Zurück-Knöpfe mit demselben Pfeil, gleicher Größe und Farbe
+
+### 22.12.2026 – v2.43 Support nach Tarif, Kauf-Fenster zeigt Funktionen
+- Kostenlos & Pro: Support per E-Mail (Pro mit Vorrang, Betreff [Pro]); Premium: direkt in der App mit Vorrang + E-Mail
+- Server lehnt In-App-Nachrichten von Kostenlos/Pro ab (Hinweis auf E-Mail); AGB §2/§2a angepasst
+- Kauf-Fenster nach der Anmeldung: „Das ist drin“ – die wichtigsten Funktionen sichtbar, alle aufklappbar
+- Tarif-Vergleich: neue Zeile „Support“
+
+### 22.12.2026 – v2.42 Newsletter
+- Häkchen bei der Registrierung (nie vorausgefüllt), Schalter im Profil, einmaliger Hinweis nach 7 Tagen bzw. für bisherige Nutzer
+- Bestätigungs-Link per Mail, Abmelden mit einem Klick (auch direkt in Gmail/iPhone-Mail), Nachweis der Zustimmung
+- Admin → Newsletter: Abonnenten, Entwürfe von Claude (app/newsletter/), Vorschau, Test an mich, langsamer Versand im Hintergrund (60/Std.)
+- Erster Entwurf: Dezember-Neuerungen; Datenschutzerklärung Abschnitt 10a
+
+### 22.12.2026 – v2.41 Privat-Konten umgestellt, Support-Mail in der App
+- Alte Privat-Konten werden beim Öffnen automatisch zu „Berufstätig“; Privat-Pro behält „Eigene KI-Routinen“
+- Profil → Hilfe & Kontakt: Zeile „Per E-Mail“ mit der Adresse aus den Anbieter-Angaben
+- App-Mails: Leerzeichen im Server-Namen werden ignoriert
+
+### 22.12.2026 – v2.40 Fehler aus der App-Prüfung behoben
+- Verlauf: bei Störung Meldung mit „Nochmal versuchen“ statt endlosem Laden
+- Wetter-Zeile auf Heute leichter antippbar (44 px)
+- „aktiv“-Schild in der Einrichtung besser lesbar
+- Gelöschtes Konto: Sicherungen werden sicher mitgelöscht, auch wenn gerade eine Sicherung läuft; Eltern-Mail-Test wartet länger
+
+### 22.12.2026 – Eigene Domain möglich, alte Adresse leitet weiter
+- Caddy: OLD_DOMAIN in der .env leitet die alte Adresse (z. B. DuckDNS) auf die neue Domain weiter
+- Geprüft mit caddy adapt (mit und ohne alte Adresse)
+
+### 22.12.2026 – App-Mails: weniger Spam-verdächtig
+- App-Mails haben jetzt Datum, Absendername YPA, Message-ID und Kennzeichen „automatisch“
+
+### 22.12.2026 – Passwort-Grenzen wieder wie vorher
+- Anmelden mit Passwort: wieder 5 Versuche, dann 15 Minuten warten (Mail-Codes bleiben gelockert)
+
+### 22.12.2026 – v2.39 Anmelden und Bestätigungs-Mails gelockert
+- Anmelden: 10 falsche Passwörter, dann nur 5 Minuten warten (vorher 5 / 15 Min.)
+- Codes per E-Mail: 10 pro Stunde (vorher 3–5), gelten 15 Minuten (vorher 5), 8 Eingabeversuche
+- Bestätigungs-E-Mail erneut senden nach 30 Sekunden (vorher 2 Minuten), Eltern-Links 5 pro Stunde
+
+### 22.12.2026 – v2.38 Modul Privatperson entfernt
+- Fragen am Anfang: nur noch Schule, Ausbildung/Studium, Beruf
+- Neue Konten wählen nur Schüler oder Berufstätig (plus Premium/Familie); Privat nicht mehr wählbar oder wechselbar
+- Bestehende Privat-Konten laufen unverändert weiter
+
+### 22.12.2026 – v2.37 Tour und Hilfe-Fragezeichen
+- Neue Konten: Frage nach einer App-Tour (12 Schritte, Weiter oben rechts oder Tippen, Zurück oben links)
+- App-Tour jederzeit unter Profil → Hilfe & Kontakt
+- Verstecktes ? (Variante A) ganz unten auf Heute, Einrichtung, Profil, Admin und in den Fenstern – erklärt den Bereich
+
+### 22.12.2026 – v2.36 Anmeldung: 4 Fragen, Empfehlung, Kauf am Schluss
+- Nur noch 4 Fragen (Tätigkeit, Wobei helfen, Wunsch-Umfang, Herkunft)
+- Vor der Anmeldung: Unsere Empfehlung + Anderes Modul wählen
+- Nach der Anmeldung: Modul gesetzt, Gewähltes oben auf Heute, letzter Schritt nur Kaufen (unter 18: Link an Eltern)
+- Zurück überall; Modul in den ersten 24 h vor dem Kauf noch änderbar
+
+### 22.12.2026 – v2.35 Einrichtung und Profil als Pyramide mit Fenstern
+- Einrichtung: 4 Zeilen öffnen Fenster, Anleitungen öffnen eigene Fenster (nichts klappt mehr auf)
+- Profil: Dein Assistent, Hilfe & Kontakt, Über YPA & Rechtliches als Fenster
+- Suche im Profil findet auch Einträge in Fenstern
+
+### 22.12.2026 – v2.34 Admin-Heute: Umschalter Mein Tag | Admin
+- Heute im Admin-Konto: Umschalter Mein Tag / Admin (merkt sich die Wahl)
+- Admin: Übersicht, Braucht dich (nur was zu tun ist), alle Bereiche als Fenster – Updates ganz oben
+- Profil → Administrator führt zur Admin-Seite auf Heute
+
+### 21.12.2026 – v2.33 Listen löschen per Wischen + Werkzeug für Zurück-Pfeile
+- Listen-Übersicht: nach links wischen → Löschen (Ersteller) bzw. Verlassen (Mitglied)
+- Fehlertext Umbenennen/Einladen: mit Pro oder Premium
+- Neues Werkzeug dev/zurueck.py prüft alle Zurück-Pfeile automatisch
+
+### 21.12.2026 – v2.32 Upgrade-Wege und kürzere Tarif-Listen
+- Heute bei Pro: eigener Balken Mehr mit Premium; Finanzen/Mitschrift öffnen direkt Premium
+- Preise erst beim Bestellen (Heute, Einrichtung, Profil, Tarife vergleichen, Modul erweitern, Empfehlung)
+- Premium-Liste 8 statt 22 Punkte, Pro-Liste je Modul 5–6 Punkte (neue Pro-Funktionen erscheinen automatisch)
+
+### 21.12.2026 – v2.31 Tarife je Modul: Kostenlos · Pro · Premium
+- Server-Sperren nach Tarif und Modul (Pro-Pakete erweitert, Licht kostenlos, Geräte Pro, Zeitpläne Premium)
+- Heute: Pro-Hinweis für Kostenlos, Läuft für dich nur mit Pro-Teilen, Aufnehmen-Knopf nur Premium
+- Einrichtung: Bereich Pro & Premium mit Schildern ab Pro/Premium
+- Neue Seite Tarife vergleichen (Daten vom Server), Links in Profil, Pro, Premium, Erweitern
+- Neu-Markierung nach Upgrade bis zum ersten Antippen
+- Profil: Kontingent 30 ausführliche Antworten
+
+### 21.12.2026 – Tarife Punkt 2: Sperren im Server
+- Pro-Pakete je Modul erweitert: Schüler-Pro + Tagesplan, Ziele, Schulweg-Wächter; Beruf-Pro + Tagesplan, Abos & Fristen; Privat-Pro + Abos & Fristen; alle Pro + gemeinsame Listen, Monatsbericht, alle Home-Geräte
+- Apple Home: kostenlos Licht (alle Module), Pro alle Geräte, Zeitpläne nur Premium; Admin-Schalter gilt weiter
+- Neu: premium.feature(), feature_only(); Werkzeug dev/tarife.py prüft Pro-Extras direkt
+
+### 21.12.2026 – v2.30 Schülerpreise −30 % + Premium-Jahresabo
+- Schüler (Modul Schüler) zahlen 30 % weniger: Pro 7 €, Premium 14 €/Monat oder 126 €/Jahr; Eltern-Zahlung ebenso
+- Premium-Jahresabo 180 € (15 € × 12): endet nach 12 Monaten von selbst, Erinnerung 14 Tage vorher, in den letzten 30 Tagen nahtlos verlängern
+- Kasse: Umschalter Monatlich/Jährlich, Schülerpreis-Hinweis, Jahresabo-Text im Widerrufs-Häkchen (wird als Nachweis gespeichert)
+- Wertersatz beim Widerruf rechnet beim Jahresabo mit 365 Tagen; AGB §5/§6 ergänzt (Stand 21.12.2026)
+
+### 21.12.2026 – v2.29 Heute: Ziele in „Läuft für dich“, E-Mails als letzter Balken
+- Ziele als erste Zeile in „Läuft für dich“ (nicht mehr unter „Mehr“)
+- E-Mails steht immer als unterster Balken in „Dein Tag“, direkt über „Mehr“
+
+### 21.12.2026 – v2.28 Heute: Balken „Läuft für dich“
+- Ganz unten auf Heute ein aufklappbarer Balken mit Abos & Fristen, Routinen & Beobachtungen, YPA meldet sich von selbst (Zeit gespart bleibt nur in der Einrichtung)
+- Heute-Daten zählen Routinen/Beobachtungen und liefern die Melde-Einstellungen mit (ohne KI)
+
+### 21.12.2026 – v2.27 Morgenbrief in „Heute steht an“
+- Heute: Balken „Heute steht an“ zeigt „☀️ Morgenbrief“, wenn er heute kam
+- Seite „Heute steht an“: Morgenbrief ganz oben (eingeklappt, „Ganz lesen“), sonst wann er kommt + „Jetzt ansehen“
+- Neu: /app/api/premium/brief/now, gesendeter Brief wird gespeichert
+
+### 21.12.2026 – v2.26 Licht: Szenen direkt entfernen
+- Seite „Licht“: rotes ✕ neben jeder Szene, mit Rückfrage
+
+### 21.12.2026 – v2.25 Nicht stören: Zeiten erklärt + Banner im Testkonto
+- Automationen-Liste zeigt bei jeder Uhrzeit wofür (Schlafen gehen, Aufstehen, Schule beginnt/aus)
+- Schlafenszeit geändert: gelber Hinweis, welche iPhone-Automation umzustellen ist, neue Zeile markiert
+- Erinnerung im Testkonto: Banner auf die Geräte des Besitzers, wenn das Testkonto selbst keins hat
+
+### 21.12.2026 – v2.24 Licht für Premium + Erinnerungen im Testkonto
+- Gäste mit Apple Home: Kachel „💡 Licht“ auf Heute, Seite „Licht“ mit Szenen, Einrichtung › Premium › Zuhause
+- Admin-Testkonten bekommen ihre selbst angelegten Erinnerungen (vorher übersprungen)
+- Erinnerungen-Seite: vergangene, noch offene Erinnerung als „überfällig“ markiert
+
+### 21.12.2026 – v2.23 Uhrzeit-Rad: drehen durch Wischen
+- Rad folgt dem Finger direkt – langsam wischen = Zahl für Zahl, schnell wischen = mit Schwung weiter, rastet immer ein
+- Antippen dreht zur Zahl; Mausrad/Trackpad am Computer geht auch
+- Gilt für alle Uhrzeit-Räder (Nicht stören, Bus & Bahn)
+
+### 21.12.2026 – v2.22 Uhrzeit-Rad rastet zuverlässig ein
+- Rad für Uhrzeiten (Nicht stören, Bus & Bahn) springt nach dem Loslassen immer auf die nächste Zahl – auch auf dem iPhone
+- Gespeichert wird genau die Zahl in der Mitte; Antippen einer Zahl dreht das Rad dorthin
+- Schritt-Nummern auf „Nicht stören“ im dunklen Design besser lesbar
+
+### 21.12.2026 – v2.21 Einrichtung nach Pyramiden-Prinzip
+- Oben „Als Nächstes“: Fortschritt + die 3 wichtigsten offenen Schritte (Tippen klappt den passenden Block auf)
+- Darunter aufklappbare Balken: Verbindungen, iPhone & Kurzbefehle, Premium (Persönlich/Automatisch/Übersichten), Apple Home & Wünsche
+- Neu: Morgenbrief-Einstellungen (an/aus, Weckzeit, Uhrzeit, Tage, Inhalte) und Seite Routinen & Beobachtungen
+- Abos & Fristen und Zeit gespart sind jetzt erreichbar
+
+### 21.12.2026 – design.py gliederung
+- Neuer Modus: Seite als kurze Text-Gliederung (Abschnitte, Klapp-Balken, Zeilen) statt Bild
+
+### 21.12.2026 – Prüfung Premium-Einrichtung + Werkzeug erreichbar.py
+- dev/erreichbar.py: zeigt, ob man von einer Seite zu einer Funktion kommt (Weg, Aufrufer, Zeile → Funktion)
+- Lücken der Premium-Einrichtung in OFFEN.md eingetragen
+
+### 21.12.2026 – v2.20 Erinnerungen direkt in der App
+- Neue Seite „Erinnerungen“: anlegen (Heute/Morgen/Datum/In 1 Std., Uhrzeit, Wiederholen), kommende ansehen und löschen
+- Eintrag „Erinnerungen“ auf Heute mit der nächsten Erinnerung
+- Ohne KI – kostet keine Nachricht; sieht in jeder Stufe (Kostenlos, Pro, Premium) und hell/dunkel wie der Rest der App aus
+
+### 21.12.2026 – Arbeitsweise: erst Werkzeuge, dann Arbeit
+- Feste Regel in CLAUDE.md und Copilot-Regeln: vor teuren Aufgaben zuerst sparsame Werkzeuge bauen
+- wo.py -k [muster]: Grenzen und Einstellwerte mit Kommentar finden statt grep
+
+### 21.12.2026 – Bundesliga & Suche: vergangene Spieltage ohne KI
+- Fußball-Ergebnisse, Tabelle und nächste Spiele direkt von OpenLigaDB (kostenlos, ohne KI, auch im Sprachmodus)
+- Internetsuche kennt das heutige Datum: „letzte/gestern“ wird richtig gesucht
+- Ausweich-Suche sucht mit Stichworten statt dem ganzen Satz
+- Neues Werkzeug dev/kapazitaet.py: Wie viele Leute die App gleichzeitig nutzen können
+
+### 21.12.2026 – v2.19 Erinnerungen ohne KI, Knöpfe unter Erinnerungen
+- „Erinnere mich morgen um 8 an Mathe“, „in 20 Minuten …“, „jeden Montag um 7 …“ werden ohne KI angelegt
+- Antworten ohne KI (Erinnerung, erledigt, Wecker, Uhrzeit …) zählen nicht mehr als Nachricht – auch nach dem Tageslimit
+- Unter jeder Erinnerung Knöpfe „✅ Erledigt“ und „⏰ In 10 Min nochmal“; Knöpfe von YPA-Nachrichten erscheinen jetzt auch in der App
+- Admin: größere Tippfläche bei „Testkonto neu starten“
+- Test-App (dev/server.py) beantwortet Sätze ohne KI wie der echte Server
+
+### 21.12.2026 – design.py: Admin-Seite ohne 403
+- design.py öffnet die Admin-Seite automatisch als Besitzer, alle anderen Seiten als Gast (--wer ändert das)
+- pruef ohne Seiten prüft jetzt auch die Admin-Seite
+
+### 19.12.2026 – v2.18 Weniger Last bei der Sprachfunktion, Auslastung im Admin
+- Admin → Auslastung: warum der Server als ausgelastet galt (KI-Limit, Prozessor, Warteschlange) mit Uhrzeit und Anzahl
+- Google-Limit beim Abschreiben, bei der Stimme und der Suche löst keinen ausgelastet-Hinweis mehr aus; Hinweis nur noch 60 statt 180 Sekunden
+- Live-Gespräch: Ton alle 40 ms und als Bytes statt Text (halb so viele Nachrichten, ein Drittel weniger Daten)
+- Kostenlose Konten: Mikrofon im Chat schreibt auf dem Gerät ab statt über Google (sonst wie bisher Aufnahme)
+
+### 19.12.2026 – Internetsuche immer über Google
+- Auch wenn OpenAI antwortet, sucht YPA über Google (nur die Suchfrage, mit Gemini-Schlüssel)
+- Bei Überlastung Ersatzmodelle, danach Wikipedia/News wie bisher
+- Datenschutz: Empfänger Google (Internetsuche) im OpenAI-Betrieb
+- Tests: OpenAI-Einstellung bleibt nicht mehr für spätere Tests an (Ursache der zufällig roten Tests)
+- test.py meldet Testdateien, die es nicht gibt
 
 ### 19.12.2026 – Gespräch: Internetsuche und Wissen
 - Live-Gespräch hat eigene Funktion internet (Google-Suche, schnell)
