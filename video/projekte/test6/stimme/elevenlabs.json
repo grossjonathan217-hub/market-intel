@@ -3,6 +3,7 @@
  "modell": "eleven_v4",
  "einstellungen": {"stability": 0.45, "similarity_boost": 0.75},
  "durchgaenge": 2,
+ "fassung": {"p1": 2, "p2": 2, "p3": 1, "p4": 1, "p5": 1, "p6": 1},
  "texte": {"p6": "Dein Assistent von YPA! | Jetzt im App Store!"},
  "art": {
   "p1": "warm, inviting, smiling",

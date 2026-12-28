@@ -11,11 +11,11 @@ VORRAT_VON = "../test5"                                            # gleiches Se
 
 # ---------- Sprecher: (Zeile, Stück, Zusatzpause davor); Texte: stimme/zeilen.json ----------
 W = Sprechzeit(os.path.join(HIER, "stimme"), [
-    ("p1", 1, 0), ("p1", 2, .10), ("p1", 3, .52), ("p1", 4, .72), ("p1", 5, .68), ("p1", 6, .55), ("p1", 7, .56), ("p1", 8, .78),   # Guten Morgen! | Darf ich … | Das ist dein Assistent. | kostenlos, | als Pro, | und als Premium. | Und bei Premium … | Komm, ich zeig's dir mal.
-    ("p2", 1, .95), ("p2", 2, .25), ("p2", 3, .28), ("p2", 4, 2.00),                                                     # hundert Sachen | Schreib sie ihm | Donnerstag … | Und, siehst du? Steht schon alles im Kalender.
-    ("p3", 1, 2.80), ("p3", 2, .60), ("p3", 3, 1.30), ("p3", 4, .80),                                                    # Lernplan | Jeden Tag … einfach abhaken | Und morgens | Stundenplan, Hausaufgaben, Termine
-    ("p4", 1, 1.50), ("p4", 2, .60), ("p4", 3, 1.15), ("p5", 1, 1.45), ("p5", 2, .95),                                   # bevor du was vergisst | Probe-Abo | Abos im Monat | mehr Zeit | Kopf frei
-    ("p6", 1, 2.4), ("p6", 2, .45)], start=.60)
+    ("p1", 1, 0), ("p1", 2, .18), ("p1", 3, .42), ("p1", 4, .60), ("p1", 5, .64), ("p1", 6, .52), ("p1", 7, .50), ("p1", 8, .60),   # Guten Morgen! | Darf ich … | Das ist dein Assistent. | kostenlos, | als Pro, | und als Premium. | Und bei Premium … | Komm, ich zeig's dir mal.
+    ("p2", 1, .82), ("p2", 2, .24), ("p2", 3, .28), ("p2", 4, 1.65),                                                     # hundert Sachen | Schreib sie ihm | Donnerstag … | Und, siehst du? Steht schon alles im Kalender.
+    ("p3", 1, 2.70), ("p3", 2, .55), ("p3", 3, 1.15), ("p3", 4, .68),                                                    # Lernplan | Jeden Tag … einfach abhaken | Und morgens | Stundenplan, Hausaufgaben, Termine
+    ("p4", 1, 1.35), ("p4", 2, .55), ("p4", 3, 1.00), ("p5", 1, 1.30), ("p5", 2, .85),                                   # bevor du was vergisst | Probe-Abo | Abos im Monat | mehr Zeit | Kopf frei
+    ("p6", 1, 2.2), ("p6", 2, .60)], start=.60)                                                                          # Dein Assistent von YPA! | Jetzt im App Store!
 _ende = lambda z, w, n=1: W(z, w, n, ende=True)
 
 # ---------- Zeitplan (Sekunden) ----------
@@ -155,11 +155,12 @@ daemmerung = Spur(0, (T["logo"] - .1, 2.3, 1, "weich"))   # die Sonne geht, blau
 auftakt = Spur(1, (-.5, 2.8, 0))                    # 1 -> 0: die Sonne wandert herein
 
 # ---------- Endkarte (liegt über dem fertigen Bild, siehe tools/film/schrift.py) ----------
-SCHRIFT = [dict(text="Dein Assistent.", y=1268, gr=104, dicke=600, spur=-.026, von=W("p6", "Dein") + .20), dict(text="Jetzt im App Store", y=1378, gr=60, dicke=500, spur=-.014, deck=.9, von=W("p6", "Jetzt") + .05)]
+SCHRIFT = [dict(text="Dein Assistent", y=1256, gr=104, dicke=600, spur=-.026, von=W("p6", "Dein") + .16), dict(text="von YPA", y=1372, gr=104, dicke=600, spur=-.02, von=W("p6", "von") + .02),      # jede Zeile erscheint, wenn sie gesagt wird
+           dict(text="Jetzt im App Store", y=1510, gr=56, dicke=500, spur=-.012, deck=.88, von=W("p6", "Jetzt") + .05)]
 SCHREIBWEISE = {"p1.5": "als Pro"}                                     # gesprochen mit Pause ("als Pro, und als Premium"), geschrieben ohne Komma
 # Word-Dokument mit dem Sprechertext (sprechertext.py)
 KAPITEL = {"p1.1": "Begrüßung", "p1.4": "Kostenlos, Pro und Premium", "p2.1": "Einfach alles aufschreiben", "p3.1": "Lernplan zum Abhaken", "p3.3": "Der Tag auf einen Blick", "p4.1": "Erinnerungen und Abos", "p5.1": "Mehr Zeit, Kopf frei", "p6.1": "Schluss"}
-SPRECHERTEXT = dict(titel="Sprechertext", zeile="YPA-Werbevideo „Dein Assistent“, 73 Sekunden, mit Startzeit für jeden Abschnitt")
+SPRECHERTEXT = dict(titel="Sprechertext", zeile=f"YPA-Werbevideo „Dein Assistent“, {round(DAUER)} Sekunden, mit Startzeit für jeden Abschnitt")
 # Fassung mit mitlaufendem Sprechertext (mach.py … schnitt text): Text und Zeiten kommen aus der Aufnahme, hier nur Ausnahmen
 UNTERTITEL = dict(farben={"Premium": (118, 208, 246)}, umbruch={"p2.4": "Und, siehst du? // Steht schon alles im Kalender.", "p3.2": "Jeden Tag ein kleines Stück, // und wenn du's geschafft hast: // einfach abhaken."},
                   hoehe={"p2.4": 1500, "p3.2": [1285, 1165, 1165]})     # 30 s: neue Termine bleiben frei; 38 s: gleitet mit dem Handy hoch, Klausur-Karte und "Erledigt" bleiben frei
@@ -214,7 +215,7 @@ TON = [
     _wisch(T["bericht"]), (_t0["bericht"] + .12, "zaehler", dict(laut=-25)), _plopp(T["bericht"] + 1.77, 390, -19),
     (T["freunde"] - .02, "luft", dict(d=.8, von=-.1, nach=-.6, f=(260, 1200), tief=.4, laut=-16)), (T["ruhe"] - .02, "luft", dict(d=1.9, von=.3, nach=-.2, f=(150, 640), tief=.9, laut=-14, spitze=.45)),
 ]                                                                 # ab dem Logo bewusst kein Geräusch mehr (Wunsch): nur leise Abendluft und die Stimme
-STIMME = W.liste(laut=1., druck=.3, farbe=.2, p6=dict(laut=1.5, druck=.45))
+STIMME = W.liste(laut=1., druck=.3, farbe=0., zisch=7., p6=dict(laut=1.5, druck=.45))      # farbe 0: Katjas eigener Klang bleibt, wie sie ausgesucht wurde; zisch: ihre scharfen S-Laute etwas weicher
 SCHLUSS = [x for x in STIMME if "/p6" in x[1]]
 AMB = [(0, dict(wind=.05, voegel=.6)), (1.5, dict(wind=.07, voegel=1.)), (T["entsperren"] + 1, dict(wind=.05, voegel=.45)), (T["abend"], dict(wind=.05, voegel=.4)), (T["abend"] + 1.8, dict(wind=.07, voegel=0, grillen=.5)), (T["bericht"], dict(wind=.05, voegel=0, grillen=.35)), (T["ruhe"] + 1, dict(wind=.08, voegel=0, grillen=.9)), (DAUER, dict(wind=.07, voegel=0, grillen=.8))]
 
