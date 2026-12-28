@@ -169,6 +169,24 @@
      ],
      "do": [
       {
+       "act": "eyes",
+       "who": "theo",
+       "state": "closed",
+       "at": -0.2
+      },
+      {
+       "act": "eyes",
+       "who": "theo",
+       "state": "one",
+       "at": "opens"
+      },
+      {
+       "act": "eyes",
+       "who": "theo",
+       "state": "open",
+       "at": "burning."
+      },
+      {
        "act": "taste",
        "at": "puts",
        "who": "theo"

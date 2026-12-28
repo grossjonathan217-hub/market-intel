@@ -32,7 +32,7 @@ Lava only: `high` (everyone on blocks), `low` (who stands on the ground), `lava`
 Shots: drone, aerial, crowd, street, orbit, pullout, rooftop, wide, hero:x, closeup:x, medium:x, low:x, behind:x, walk:x, two:a:b, ots:a:b (camera behind b, looking at a),
 up:x, topdown:x, jump:x, hand:x, balloon:x, chain:x, balloons, clock, npc:n, npcsad:n, queue, queue_back, lava, soup:x, pot, room_wide, room_corner.
 `do`: things that happen exactly on a word: `{"act": "pop", "at": "pops", "who": "nia"}`. `at` = a word of the line, or seconds; `"after": true` counts from the end of the line.
-Acts: clock (`time`: [9, 0]), mood (`mood`), npc (`npc`), sfx (`name`, `gain`), step (`dx`), pop, release, return, free, drop, wobble, lava (`level`, `dur`, `frm`), jump (`to`: [x, z]), npcjump, soup, taste, drink, spoon, boil.
+Acts: eyes (`state`: closed, one, open), clock (`time`: [9, 0]), mood (`mood`), npc (`npc`), sfx (`name`, `gain`), step (`dx`), pop, release, return, free, drop, wobble, lava (`level`, `dur`, `frm`), jump (`to`: [x, z]), npcjump, soup, taste, drink, spoon, boil.
 
 ## Checks
 `tools/validate_story.py`, `tools/storyboard.py stories/x.json --at 1,3,5,...` (stills in about 15 s), `tools/produce.sh`, `tools/review.py`.

@@ -294,6 +294,7 @@ function placeCast(t, b, f) {
     const st = { t, mouth, mood: moodOf(b, id), walk, action: cact, honk: a.kind === 'goose' && honk, dance: world.env === 'party' && b.energy === 'high' && mouth < .05 && moodOf(b, id) === 'neutral' };
     if (concept) {
       if (concept.type === 'balloon') { st.hold = concept.holding(id, t); const rl = concept.last('release', id, t); st.open = !!rl && rl.beat === b.index; st.openT = rl ? t - rl.t + (rl.who === 'all' ? .9 : 0) : 0; st.lookUp = st.open && t - rl.t > .5; }
+      st.eyes = (actIn(b, 'eyes', id) || {}).state;
       if (bp.air) st.action = 'flail';
       if (actIn(b, 'drink', id)) st.action = 'drink';
       const ta = actIn(b, 'taste', id); if (ta && t - ta.t < 3 && !actIn(b, 'soup')) st.action = 'taste';

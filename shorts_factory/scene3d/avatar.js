@@ -147,7 +147,7 @@ export class Avatar {
     const hairC = s.hair_style === 'bald' ? (s.beard || '#6b5a4a') : (s.hair || '#2b1b0e');
     for (const ex of [38, 90]) {
       const L = ex < 64;
-      if (blink) { g.fillStyle = '#1a1a1a'; g.fillRect(ex - 10, ey + 4, 20, 5); }
+      if (blink === true || (blink === 'one' && L)) { g.fillStyle = '#1a1a1a'; g.fillRect(ex - 10, ey + 4, 20, 5); }
       else {
         const eh = mood === 'shock' ? 32 : 25, ew = mood === 'shock' ? 21 : 17;
         g.fillStyle = '#16181d'; g.beginPath(); g.roundRect(ex - ew / 2, ey - eh / 2, ew, eh, 8); g.fill();
@@ -205,7 +205,7 @@ export class Avatar {
       this.body.position.y = mood === 'happy' ? Math.abs(Math.sin(t * 8)) * .4 : 0;
       return;
     }
-    const blink = st.action === 'sleep' || ((t * 1.0) % 3.4) < .13;
+    const blink = st.eyes === 'closed' ? true : st.eyes === 'one' ? 'one' : st.action === 'sleep' || ((t * 1.0) % 3.4) < .13;
     this.drawFace(m, ['cheer', 'laugh'].includes(st.action) ? 'happy' : st.action === 'flail' ? 'shock' : st.action === 'panic' ? 'shock' : st.action === 'hungry' ? 'sad' : mood, blink);
     let y = 0, armL = [0, 0], armR = [0, 0], legSwing = 0, headX = 0, headY = 0, torsoX = 0, rootRZ = 0;
     const breathe = Math.sin(t * 2.2) * .025;
