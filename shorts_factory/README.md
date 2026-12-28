@@ -31,6 +31,8 @@ Each story produces `output/<id>.mp4`, `<id>.srt` (subtitles) and `<id>_script.t
 | `scene3d/` | **3D engine** (three.js in headless Chromium): a blocky toy-style town with a plaza, park, power station and interior rooms (kitchen, bakery, living room, gym), plus day, night, party, snow, dawn and blackout lighting. Characters walk, talk with gestures, jump, dance and react, and a crowd of extras fills the scenes. |
 | `scene3d/director.js` | **Automatic camera director**: cuts every 2 to 3.5 s and never uses the same shot twice in a row. Shots: drone dive, aerial, flyby, street level, close-up, medium, low angle (hero), over-the-shoulder, two-shot, orbit, crane, follow from behind and pull-out. Picks shots by who is speaking, adds handheld drift, a punch-in on every cut and shake on hits. |
 | `render3d.js` | Renders the frames in parallel browser workers and muxes the video with the audio. |
+| `tools/captions.py` | Burns the spoken words into a finished clean video as an extra file (`output/<id>_words.mp4`), no 3D render. |
+| `scene3d/post.js` | Film look for the two-part stories: ambient occlusion, depth of field, glow, colour grade. |
 | `make_short.py` | Builds the timeline, mixes the audio (voice at the front, music ducked to −27 dB under speech, SFX at −19 dB under speech and −11 dB in gaps, loudnorm to −14 LUFS), and renders word-by-word captions, chapter cards, a progress bar, punch-in zooms, camera shake on hits and flash transitions, then encodes the MP4. |
 | `contact_sheet.py` | Two 3D frames per beat, for a quick visual check. |
 

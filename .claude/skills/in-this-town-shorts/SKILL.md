@@ -10,7 +10,7 @@ Rendering, voice, music, SFX and QC are local tools, so keep the main conversati
 2. Delegate rendering: Agent `shorts-producer` with the story paths. It runs `tools/produce.sh` (validate, render, QC) and returns PASS/FAIL lines.
 3. Optionally open each `output/<id>_qc.png` once, then send the `output/<id>.mp4` files and the post caption from `output/<id>_script.txt`.
 
-Defaults: English only, two episodes per idea (part 1 ends on a cliffhanger, part 2 solves it), longer than 60 s each, ElevenLabs narrator "brian", see `stories/TWO_PART_GUIDE.md`.
+Defaults: English only, no text in the picture (`tools/captions.py` adds the spoken words as an extra file when wanted), two episodes per idea (part 1 ends on a cliffhanger, part 2 solves it), longer than 60 s each, ElevenLabs narrator "brian", see `stories/TWO_PART_GUIDE.md`.
 ElevenLabs: the key is a network secret of the cloud environment, never in files. HTTP 401/403 means the secret is missing: call `request_credential` for api.elevenlabs.io (header xi-api-key).
 Finished takes live in `takes/` and are committed; re-rendering costs no credits.
 

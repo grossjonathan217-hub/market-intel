@@ -17,7 +17,7 @@ Do not copy existing videos, games or characters. Invent the town.
 
 ## Story keys
 `"voice_engine": "eleven"`, `"eleven": {"voice": "brian"}` (brian, liam, chris, adam, george, eric, bill), `"concept": "balloon" | "lava"`,
-`"part": 1, "parts": 2` (badge at the start, "PART 2" card at the end of part 1), `"npc_tags": false`, `"auto_stickers": false`, `"auto_actions": false`.
+`"part": 1, "parts": 2` (used in the post caption; nothing is written into the picture), `"npc_tags": false`, `"auto_stickers": false`, `"auto_actions": false`.
 The narrator speaks every line in one take. Takes are stored in `takes/`; only changed text costs credits (about 1,000 characters per episode).
 So: finish the script first, then render.
 
@@ -36,3 +36,8 @@ Acts: eyes (`state`: closed, one, open), clock (`time`: [9, 0]), mood (`mood`), 
 
 ## Checks
 `tools/validate_story.py`, `tools/storyboard.py stories/x.json --at 1,3,5,...` (stills in about 15 s), `tools/produce.sh`, `tools/review.py`.
+
+## Picture rules
+- **No text in the picture**: no title cards, name tags, speech bubbles, badges or progress bar. The narrator introduces everybody by name, so say who somebody is.
+  `"titles": true` in a story brings them back. `tools/captions.py stories/x.json` makes a second file `output/<id>_words.mp4` with the spoken words (about 1 minute, no 3D render).
+- Stories with a `concept` render in real 1080x1920 with the film look (`scene3d/post.js`): soft contact shadows, blurred background in close shots, glow. About 10 minutes per episode.
