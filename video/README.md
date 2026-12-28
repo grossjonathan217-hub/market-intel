@@ -70,6 +70,7 @@ python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/G
 | `tools/film/untertitel.py` | Sprechertext im Bild für stummes Ansehen: Milchglas-Fläche, Wörter leuchten beim Sprechen auf, weicht hervorgehobenen Karten von selbst aus und bleibt über dem Bereich, den TikTok/Instagram verdecken; Ausnahmen in `regie.py`: `UNTERTITEL`, `SCHREIBWEISE` |
 | `tools/film/sprechertext.py` | Word-Dokument mit dem Sprechertext; Überschriften in `regie.py`: `KAPITEL` |
 | `tools/stimmen.py`, `stimme/auswahl.json` | ElevenLabs-Stimmen vorstellen, nur kostenlose Leseabfragen; die Liste enthält Kennung, Name und Art der vorgestellten Stimmen |
+| `tools/sprecher_el.py`, `stimme/elevenlabs.json` | Aufnahme bei ElevenLabs mit Sparschutz: `zeigen` (kostenlos: Text mit Regieanweisungen, Zeichenzahl), `aufnehmen … go=<zeichen>` (kostet, nur nach Freigabe, sichert das Original sofort, verweigert Wiederholungen) |
 | `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `mensch` (echte, gespendete Stimme als Vorlage) und `mensch_froh` (Schluss); misst selbst, wie natürlich eine Aufnahme ist |
 
 Einrichtung: `tools/einrichten.sh`. Nur für neue Kurzvideos bzw. ein neues Set zusätzlich: `clips.py`: `torch diffusers transformers` und Modell FastWan2.2-TI2V-5B (Apache-2.0, ca. 24 GB, von Hugging Face,

@@ -10,6 +10,8 @@ Aufbau, Werkzeuge und Ablauf stehen in `README.md`. Mit dem Nutzer kurz und in e
 
 Technik dazu:
 - `tools/stimmen.py` (Guthaben, Suche, Vorstellung mit Nummern) macht nur kostenlose Abfragen und erzeugt nie etwas.
+- `tools/sprecher_el.py zeigen <projekt>` (kostenlos) zeigt den genauen Text und die Zeichenzahl. `… aufnehmen <projekt> go=<zeichen>` ist der einzige Weg, Guthaben auszugeben: nur nach dem ausdrücklichen „Go“, nie wiederholen, nie daran vorbei.
+- Gewählte Stimme (28.12.): Katja, Einstellungen in `projekte/test6/stimme/elevenlabs.json`.
 - Kostenlos sind nur Leseabfragen, z. B. `GET /v1/voices`, `/v1/shared-voices`, `/v1/models`, `/v1/user/subscription` und das Laden der `preview_url`.
 - Guthaben kostet jede Erzeugung (`POST` auf text-to-speech, text-to-dialogue, text-to-voice, speech-to-speech, sound-generation, music …).
 - Der Schlüssel liegt als Network secret für `api.elevenlabs.io` in der Umgebung (Header `xi-api-key`, wird automatisch eingesetzt). Nie in Dateien, Befehle oder den Chat schreiben.
