@@ -134,6 +134,7 @@ def stimme(R):
     for z, y, p, laut in L:
         y = y * db(laut + float(np.clip((mitte - p) * getattr(RG, "AUSGLEICH", .6), -3, 3)))
         h = huelle(y, 3, 40); i = int(z * SR) - int(np.flatnonzero(h > h.max() * .05)[0]); a, e = max(0, i), min(N, i + len(y)); aus[a:e] += y[a - i:e - i, None] * .7071
+    aus = np.repeat(grenze(aus[:, 0], -2.4)[:, None], 2, 1) if L else aus      # einzelne laute Silben weich abfangen, damit die ganze Stimme lauter sein darf
     return aus + (np.stack([fftconvolve(aus[:, k], R[:, k])[:N] for k in (0, 1)], 1) * .045 * raum_ if raum_ else 0.)
 
 if __name__ == "__main__":

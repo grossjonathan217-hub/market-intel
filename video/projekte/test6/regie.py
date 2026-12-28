@@ -215,7 +215,7 @@ TON = [
     _wisch(T["bericht"]), (_t0["bericht"] + .12, "zaehler", dict(laut=-25)), _plopp(T["bericht"] + 1.77, 390, -19),
     (T["freunde"] - .02, "luft", dict(d=.8, von=-.1, nach=-.6, f=(260, 1200), tief=.4, laut=-16)), (T["ruhe"] - .02, "luft", dict(d=1.9, von=.3, nach=-.2, f=(150, 640), tief=.9, laut=-14, spitze=.45)),
 ]                                                                 # ab dem Logo bewusst kein Geräusch mehr (Wunsch): nur leise Abendluft und die Stimme
-STIMME = W.liste(laut=1., druck=.3, farbe=0., zisch=7., p6=dict(laut=1.5, druck=.45))      # farbe 0: Katjas eigener Klang bleibt, wie sie ausgesucht wurde; zisch: ihre scharfen S-Laute etwas weicher
+STIMME = W.liste(laut=3., druck=.3, farbe=0., zisch=7., p6=dict(laut=3.5, druck=.45))      # farbe 0: Katjas eigener Klang bleibt, wie sie ausgesucht wurde; zisch: ihre scharfen S-Laute etwas weicher
 SCHLUSS = [x for x in STIMME if "/p6" in x[1]]
 AMB = [(0, dict(wind=.05, voegel=.6)), (1.5, dict(wind=.07, voegel=1.)), (T["entsperren"] + 1, dict(wind=.05, voegel=.45)), (T["abend"], dict(wind=.05, voegel=.4)), (T["abend"] + 1.8, dict(wind=.07, voegel=0, grillen=.5)), (T["bericht"], dict(wind=.05, voegel=0, grillen=.35)), (T["ruhe"] + 1, dict(wind=.08, voegel=0, grillen=.9)), (DAUER, dict(wind=.07, voegel=0, grillen=.8))]
 

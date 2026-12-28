@@ -43,14 +43,14 @@ def schneide(P, o, orig, wahl):
     """Original -> je Zeile eine WAV (48 kHz) mit dem gewünschten Durchgang und eine JSON mit grenzen (Mitte der Stille zwischen den Stücken), beginn/ende (erster/letzter Laut) und worte."""
     import numpy as np, soundfile as sf; SR = 48000; d = json.load(open(orig + ".json")); z = d["zeiten"]; C, A, E = "".join(z["characters"]), z["character_start_times_seconds"], z["character_end_times_seconds"]; Z = {k: o.get("texte", {}).get(k, v["text"]) for k, v in json.load(open(P + "/stimme/zeilen.json")).items()}
     y = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", orig + ".mp3", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32); e = np.sqrt(np.convolve(y ** 2, np.ones(240) / 240, "same") + 1e-12)[::240]; db = 20 * np.log10(e / np.percentile(e, 99)); buch = lambda w: [i for i, c in enumerate(w) if c.isalnum() or c in "ˌˈː"]
-    i, L = 0, []                                                      # alle Stücke der ganzen Aufnahme, der Reihe nach: (durchgang, zeile, nr, [[wort, von, bis] …])
+    i, L, AU = 0, [], o.get("aussprache") or [{}]                     # alle Stücke der ganzen Aufnahme, der Reihe nach: (durchgang, zeile, nr, [[wort, von, bis] …])
     for dg, k in d["plan"]:
         i = C.index("]", i) + 1
         for n, st in enumerate(Z[k].split(" | "), 1):
             W = []
             for w in st.split():
                 q = w
-                for a, b in (o.get("aussprache") or [{}])[dg].items(): q = q.replace(a, b)
+                for a, b in AU[dg % len(AU)].items(): q = q.replace(a, b)
                 u = C.index(q, i); i = u + len(q); b = buch(q); W.append([w, A[u + b[0]], E[u + b[-1]]])
             L.append((dg, k, n, W))
     G = []                                                            # Stille vor jedem Stück: längste Ruhe zwischen letztem Wort davor und erstem Wort danach
@@ -70,7 +70,7 @@ def schneide(P, o, orig, wahl):
             else: w[1] = max(w[1] - .06, V[1] + .05); V[2] = min(V[2], w[1])
     laut = np.flatnonzero(db > -44) / 200; G = [(max(0, laut[0] - .2), laut[0])] + G + [(laut[-1] + .005, len(y) / SR)]; erg = {}
     for k in Z:
-        dg = wahl.get(k, 1) - 1; N = [n for n, l in enumerate(L) if l[:2] == (dg, k)]; von, bis = max(G[N[0]][0], G[N[0]][1] - .06), min(G[N[-1] + 1][1], G[N[-1] + 1][0] + .10); x = y[round(von * SR):round(bis * SR)].copy(); c = SR // 200; x[:c] *= np.linspace(0, 1, c); m = min(len(x) // 4, int(.05 * SR)); x[-m:] *= np.cos(np.linspace(0, np.pi / 2, m)) ** 2; r = lambda t: round(float(t - von), 3)
+        dg = wahl.get(k, 1) - 1; N = [n for n, l in enumerate(L) if l[:2] == (dg, k)] or sys.exit(f"{k} gibt es im {dg + 1}. Durchgang nicht"); von, bis = max(G[N[0]][0], G[N[0]][1] - .06), min(G[N[-1] + 1][1], G[N[-1] + 1][0] + .10); x = y[round(von * SR):round(bis * SR)].copy(); c = SR // 200; x[:c] *= np.linspace(0, 1, c); m = min(len(x) // 4, int(.05 * SR)); x[-m:] *= np.cos(np.linspace(0, np.pi / 2, m)) ** 2; r = lambda t: round(float(t - von), 3)
         gr = [0.] + [r(sum(G[n]) / 2) for n in N[1:]] + [round(len(x) / SR, 3)]; be, en = [r(G[n][1]) for n in N], [r(G[n + 1][0]) for n in N]; W = [[w, max(r(a), 0.), r(b)] for n in N for w, a, b in L[n][3]]; j = 0
         for q, n in enumerate(N): l = len(L[n][3]); W[j][1] = be[q]; W[j + l - 1][2] = en[q]; j += l                                                                      # erstes und letztes Wort jedes Stücks genau am hörbaren Laut
         for a, b in zip(W, W[1:]): b[1] = max(b[1], a[1] + .03); a[2] = min(max(a[2], a[1] + .03), max(b[1], a[1] + .03))
