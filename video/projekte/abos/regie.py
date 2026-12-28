@@ -48,7 +48,7 @@ licht = stimmung(dict(stand=.05, sonne=(1.25, 1.08, .84), himmel=(1.05, 1.06, 1.
 WEDEL_LAGE = [(-11.5, 15.5, -42, 34, -10), (11, 9, 196, 52, -7)]; WEDEL = [(19, 17, .95, 1), (13, 14, .8, 4)]
 LOGO_HOEHE = 1.9; SCHLUSS_HOCH = 62; SCHLUSS_ZEILE = "p9"; NACHLAUF = 1.9; FUSSNOTE = "Abos & Fristen: in Pro und Premium"
 SPRECHERTEXT = dict(titel="Abos")
-UNTERTITEL = dict(hoehe={"p1.1": 1352, "p1.2": 1352, "p1.3": 1352, "p2.1": 566, "p2.2": 566, "p2.3": 566, "p3.1": 566})      # ab p2 in der Lücke zwischen Zahl und Handy: verdeckt nichts
+UNTERTITEL = dict(hoehe={"p1.1": 1352, "p1.2": 1352, "p1.3": 1352, "p2.1": 566, "p2.2": 566, "p2.3": 566, "p3.1": 566}, halten={"p3.1": .25})      # ab p2 in der Lücke zwischen Zahl und Handy: verdeckt nichts
 def _szenen():
     t0, s = szenenzeiten(SCHIRM, globals().get("DAUER", 99)); r = lambda n, t: round(t - t0[n], 3)
     return dict(abos=dict(sek=s["abos"], zaehl=[r("abos", T["rechnet"]) - .35, r("abos", T["rechnet"]) + .55]), sperre=dict(sek=s["sperre"], uhr=[0, .01], banner=r("sperre", T["melden"])), weniger=dict(sek=s["weniger"], weg=[r("weniger", N0) - .10, r("weniger", N0) + .55]))

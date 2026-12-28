@@ -24,7 +24,8 @@ HEBEN = {
 }
 # ---------- Licht: Lampe an -> aus -> Mond -> Sonnenaufgang ----------
 _l = stimmung(dict(stand=1., sonne=(0, 0, 0), himmel=(.02, .022, .03), ding=(.045, .045, .06)), (T["aus"] + .25, 2.4, dict(sonne=(.24, .36, .66), himmel=(.052, .082, .175), ding=(.15, .21, .37))),
-              (T["morgen"], 1.1, dict(sonne=(.75, .34, .30), himmel=(.40, .33, .42), ding=(.62, .50, .56))), (T["morgen"] + .75, 1.5, dict(sonne=(1.45, .98, .60), himmel=(.80, .76, .80), ding=(1.06, .97, .86))), (T["morgen"] - .1, 2.9, dict(stand=0.)))
+              (T["morgen"], 1.1, dict(sonne=(.75, .34, .30), himmel=(.40, .33, .42), ding=(.62, .50, .56))), (T["morgen"] + .75, 1.5, dict(sonne=(1.45, .98, .60), himmel=(.80, .76, .80), ding=(1.06, .97, .86))), (T["morgen"] - .1, 2.9, dict(stand=0.)),
+              (T["home"] + .1, 2.2, dict(sonne=(.58, .36, .25), himmel=(.53, .49, .57), ding=(.96, .88, .83))))      # Endkarte etwas ruhiger, damit die kleinen Zeilen gut lesbar sind
 AN = .13                                                         # erstes Bild: dunkles Zimmer – klick, Lampe an
 def licht(t):
     a = licht_aus(t, T["aus"]) * (0. if t < AN else 1 - math.exp(-(t - AN) / .055) + .22 * math.exp(-(t - AN) / .16) * (1 - math.exp(-(t - AN) / .03))); return {**_l(t), "lampe": (1.05 * a, 1.0 * a, .95 * a), "glanz": (a, a, a)}
@@ -32,7 +33,7 @@ WEDEL_LAGE = [(-11.5, 15.5, -42, 34, -10), (10.5, -14.5, 128, 38, 9)]; WEDEL = [
 FENSTER = dict(u=(-3.6, 6.2), v=(-9.5, 7.5), sprosse_u=(1.0, 1.55), sprosse_v=(-1.6, -1.0))
 LOGO_HOEHE, LOGO_GR = .92, 4.5; SCHLUSS_ZEILE = "p9"; NACHLAUF = 1.9; SCHLUSS_HOCH = 50; FUSSNOTE = "Licht schalten: mit smarten Lampen"
 SPRECHERTEXT = dict(titel="Gute Nacht")
-UNTERTITEL = dict(hoehe={"p1.1": 905, "p1.2": 905, "p1.3": 1566, "p1.4": 1566, "p2.1": 1330, "p2.2": 1330})
+UNTERTITEL = dict(hoehe={"p1.1": 905, "p1.2": 905, "p1.3": 1566, "p1.4": 1566, "p2.1": 1330, "p2.2": 1330, "p2.3": 1306}, halten={"p2.3": .15})
 def _szenen():
     t0, s = szenenzeiten(SCHIRM, globals().get("DAUER", 99)); r = lambda n, t: round(t - t0[n], 3)
     return dict(chat=dict(sek=s["chat"], runden=[dict(worte=getippt("Gute Nacht", T["tippen"], T["senden"] - .16), tast=[-1., T["senden"] + .06], senden=T["senden"], denkt=T["senden"] + .16, antwort=T["senden"] + .42)], tipp=T["aus"]),

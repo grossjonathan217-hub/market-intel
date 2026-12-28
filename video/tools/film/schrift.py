@@ -33,6 +33,14 @@ class Schrift:
             else: z += (.16 * k * np.clip(sch * 1.5, 0, 1))[..., None] * (255 - z)
             z += (a * k)[..., None] * (np.array(c[::-1] if c else (255, 252, 249), np.float32) - z)
         return np.clip(f + .5, 0, 255).astype(np.uint8)
+    def kontrast(s, bild, t):
+        """Lesbarkeit: je Zeile das Verhältnis Schrift zu Hintergrund direkt um die Buchstaben, an der hellsten (bei dunkler Schrift dunkelsten) Stelle -> [(Text, Verhältnis)]; ab 3 gut lesbar."""
+        f = s(bild, t).astype(np.float32) / 255; f = np.where(f <= .04045, f / 12.92, ((f + .055) / 1.055) ** 2.4); hell = f @ np.float32([.0722, .7152, .2126]); aus = []
+        for l in s.z:
+            a = cv2.resize(l["m"], (B, 400), interpolation=cv2.INTER_AREA); a = np.roll(a, int(round(l["x"] - B / 2)), 1); y0 = int(round(l["y"] - 200)); q = hell[max(0, y0):y0 + 400]; a = a[max(0, -y0):][:len(q)]
+            ring = (cv2.dilate(a, np.ones((17, 17), np.uint8)) > .5) & (cv2.dilate(a, np.ones((5, 5), np.uint8)) < .1); x = np.flatnonzero(ring.any(0)); st = [float(np.mean(q[:, c][ring[:, c]])) for c in np.array_split(x, 12)]; v = float(np.mean(q[a > .9]))
+            aus.append((l["text"], round(min((max(v, h) + .05) / (min(v, h) + .05) for h in st), 1)))
+        return aus
 
 if __name__ == "__main__":                                       # python schrift.py <projekt> <zeit> <aus.jpg>: Probe auf einem fertigen Bild
     import sys, importlib.util

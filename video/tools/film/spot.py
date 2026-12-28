@@ -92,8 +92,8 @@ def bau(G):
         if handy(hk, t) is None or q >= 1: return frei, 1.
         h0 = handy(hk, tl); p = np.concatenate([schirm_punkt(h0, ic[0], ic[1], .42 * k0), h0[3:]]); return p * (1 - q) + frei * q, k0 + (1 - k0) * q
     neu["logo"] = logo; z = G.get("SCHLUSS_ZEILE", "p9"); ho = G.get("SCHLUSS_HOCH", 0); fa = dict(farbe=G["SCHLUSS_FARBE"]) if G.get("SCHLUSS_FARBE") else {}      # SCHLUSS_HOCH: Schrift so viele Pixel höher, SCHLUSS_FARBE: (r, g, b) statt Weiß
-    neu["SCHRIFT"] = [dict(text="Dein Assistent", y=1256 - ho, gr=104, dicke=600, spur=-.026, von=W(z, "Dein") + .16, **fa), dict(text="von YPA", y=1372 - ho, gr=104, dicke=600, spur=-.02, von=W(z, "von") + .02, **fa), dict(text="Jetzt im App Store", y=1510 - ho, gr=56, dicke=500, spur=-.012, deck=.88, von=W(z, "Jetzt") + .05, **fa)]
-    if G.get("FUSSNOTE"): neu["SCHRIFT"].append(dict(text=G["FUSSNOTE"], y=1612 - ho, gr=33, dicke=450, spur=0., deck=.70, von=W(z, "Jetzt") + .45, **fa))
+    neu["SCHRIFT"] = [dict(text="Dein Assistent", y=1256 - ho, gr=104, dicke=600, spur=-.026, von=W(z, "Dein") + .16, **fa), dict(text="von YPA", y=1372 - ho, gr=104, dicke=600, spur=-.02, von=W(z, "von") + .02, **fa), dict(text="Jetzt im App Store", y=1510 - ho, gr=56, dicke=540, spur=-.012, deck=.96, von=W(z, "Jetzt") + .05, **fa)]
+    if G.get("FUSSNOTE"): neu["SCHRIFT"].append(dict(text=G["FUSSNOTE"], y=1612 - ho, gr=33, dicke=520, spur=0., deck=.88, von=W(z, "Jetzt") + .45, **fa))
     neu["schattenkraft"] = lambda k, t: _s((t - KA[k]["t"]) / .5 + (KA[k]["t"] <= 0)) * (1 - _s((t - (KA[k]["ende"] - .55)) / .52)) if k in KA else (_s((t - G["AUFTRITT"].get(k, -9)) / .7) if "AUFTRITT" in G else 1.) * (1 - _s((t - (tl + .70)) / .62))
     neu["BLATT"] = sorted({0., .5, 1.2, 2., *(round(v + d, 2) for v in T.values() for d in (0., .4, 1.0, 1.7) if 0 <= v + d < DAUER), round(DAUER - .1, 2)})
     echt = not any(j.get("geschaetzt") for j in W.j.values()); neu["STIMME"] = W.liste(**G.get("STIMMKLANG", dict(laut=3., druck=.3, farbe=0., zisch=7.))) if echt else []

@@ -5,7 +5,8 @@ Text und Zeiten kommen aus stimme/*.json und W = Sprechzeit(…) in regie.py –
   python mach.py <projekt> schnitt text                 fertiges Video -> ausgabe/<name>_mit_text.mp4
   python untertitel.py <projekt> pruefen                beide fertigen Videos vergleichen: gleicher Ton, Bild außerhalb des Textes gleich, jede Seite zur richtigen Zeit da
 Wahlweise in regie.py: UNTERTITEL = dict(y=1400, gr=60, farben={"Premium": (106, 201, 240)}, umbruch={"p3.2": "Jeden Tag / ein kleines Stück, // …"}, hoehe={"p3.2": 1120}, ersetzen={"Why P. A.": "YPA"})
-  y = Mitte (TikTok und Instagram verdecken alles unter etwa 1550 und rechts ab etwa 950), farben BGR, umbruch: / = neue Zeile, // = neue Seite, hoehe = feste Mitte für diesen Satz, als Liste je Seite (die Fläche gleitet dann mit)"""
+  y = Mitte (TikTok und Instagram verdecken alles unter etwa 1550 und rechts ab etwa 950), farben BGR, umbruch: / = neue Zeile, // = neue Seite, hoehe = feste Mitte für diesen Satz, als Liste je Seite (die Fläche gleitet dann mit);
+  halten={"p2.5": 0} = so viele Sekunden bleibt die Fläche nach dem letzten Wort stehen (normal 0,55), z. B. damit sie weg ist, bevor das Handy dahinter hochkommt"""
 import os, sys, json, math, hashlib, subprocess, numpy as np, cv2
 B, H, F = 1080, 1920, 3; FAM = "'Inter Display','Inter',system-ui,sans-serif"
 JS = """const { chromium } = require('playwright'); (async () => { const a = JSON.parse(process.argv[1]); const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 500 }, deviceScaleFactor: %d });
@@ -28,7 +29,7 @@ def worte(RG, z, k):
 
 class Untertitel:
     def __init__(s, RG, P):
-        o = dict(dict(y=1400, gr=60, breite=790, farben={}, umbruch={}, hoehe={}, ersetzen={}), **getattr(RG, "UNTERTITEL", {})); s.o, s.RG, W = o, RG, RG.W; ordner = os.path.join(P, "build", "film", "untertitel"); os.makedirs(ordner, exist_ok=True); s.zh = round(o["gr"] * 1.24)
+        o = dict(dict(y=1400, gr=60, breite=790, farben={}, umbruch={}, hoehe={}, halten={}, ersetzen={}), **getattr(RG, "UNTERTITEL", {})); s.o, s.RG, W = o, RG, RG.W; ordner = os.path.join(P, "build", "film", "untertitel"); os.makedirs(ordner, exist_ok=True); s.zh = round(o["gr"] * 1.24)
         ende = min([l["von"] for l in getattr(RG, "SCHRIFT", None) or []] or [1e9]) - .6; saetze = []
         for z, k, _ in W.plan:
             w = worte(RG, z, k)
@@ -95,7 +96,7 @@ class Untertitel:
                 if i and abs(q["y"] - neu[-1][-1]["y"]) <= 200: neu[-1].append(q)
                 else: neu.append([q])
         s.lauf = neu
-        for i, l in enumerate(s.lauf): n = s.lauf[i + 1][0]["von"] - .42 if i + 1 < len(s.lauf) else 1e9; l[0]["auf"], l[-1]["zu"] = l[0]["von"] - .14, max(l[-1]["bis"] + .08, min(l[-1]["bis"] + .55, n))
+        for i, l in enumerate(s.lauf): h = s.o["halten"].get(l[-1]["satz"], .55); n = s.lauf[i + 1][0]["von"] - .42 if i + 1 < len(s.lauf) else 1e9; l[0]["auf"], l[-1]["zu"] = l[0]["von"] - .14, max(l[-1]["bis"] + min(.08, h), min(l[-1]["bis"] + h, n))
     def __call__(s, bild, t):
         for l in s.lauf:
             if l[0]["auf"] <= t <= l[-1]["zu"] + .3: return s.male(bild, l, t)

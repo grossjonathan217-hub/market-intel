@@ -123,6 +123,7 @@ if m == "pruefen":
         a_, b_ = max(0, i - 6), min(len(feld), i + 7); x = feld[i] - np.median(feld[a_:b_], 0) - 14; n = int((x > 0).sum())
         if n >= 6: y_, x_ = np.unravel_index(x.argmax(), x.shape); blitz.append((round(float(np.maximum(x, 0).sum())), i + 1, n, (int(x_) * 40, int(y_) * 40)))
     print("Auffällige Helligkeitssprünge (Stärke, Bild, Felder, Ort), stärkste zuerst – bitte ansehen:", sorted(blitz, reverse=True)[:14] or "keine")
+    if getattr(RG, "SCHRIFT", None): sys.path.insert(0, T); from schrift import Schrift; k = Schrift(RG.SCHRIFT, P + "/build/film/schrift").kontrast(cv2.imread(f"{Z}/{N - 1:04d}.png"), RG.DAUER); print("Endkarte, Kontrast je Zeile:", k, "| ZU SCHWACH, am Ende das Licht dimmen (letzte Stufe in stimmung(…))" if min(x[1] for x in k) < 2.8 else "| gut lesbar")
     print("Bilder", N, "| Standbilder:", doppelt or "keine", "| dunkel:", dunkel or "keine", "| Schnitte/Sprünge:", sprung or "keine")
     v = f"{A}/{NAME}.mp4"; print(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate,duration,bit_rate", "-of", "csv=p=0", v], capture_output=True, text=True).stdout.strip())
     e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", v, "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"], capture_output=True, text=True).stderr; print("Ton:", " ".join(x.strip() for x in e[e.rfind("Summary"):].splitlines() if "I:" in x or "Peak:" in x))

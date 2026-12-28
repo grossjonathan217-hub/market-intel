@@ -60,9 +60,16 @@ class Licht:
                 z = rest.copy(); z[:a.shape[0]] = a * gw[:a.shape[0]] + rest[:a.shape[0]] * (1 - gw[:a.shape[0]]); return z
             a_, d_, ph_ = r(g("A")[..., :3], B, H, cv2.INTER_CUBIC, s.A, w), r(g("D")[..., :3], B, H, cv2.INTER_CUBIC, s.D[0], w), r(g("P")[..., 2::-1].copy(), B // 2, H // 2, cv2.INTER_NEAREST, s.Ph, (w[::2] > .5).astype(np.float32) if ob < 1 else 1.)
             i_ = np.maximum(0, r(g("I")[..., :3], B, H, cv2.INTER_CUBIC, s.I[0] + s.D[0], w) - d_) if os.path.exists(f"{s.d}/folge/I{n:04d}.exr") else None
-            if i_ is None and "indirekt" in s.fo:                   # Streulicht: wo dieselbe Fläche zu sehen ist wie im Standbild, von dort; sonst (Gegenstand fehlt noch oder fliegt gerade) wie auf dem leeren Set
-                if s.__dict__.get("rho") is None: s.rho = 0; q = s.platten_nr(s.fo["nr"].index(s.fo["indirekt"])); s.rho = q[3] / (q[0] + .004)
-                m = 1 - smooth((np.linalg.norm(ph_ - s.Ph, axis=2) - .10) / .8); m = cv2.GaussianBlur(cv2.resize(m.astype(np.float32), (B, H), interpolation=cv2.INTER_LINEAR), (0, 0), 1.2)[..., None]; i_ = m * s.I[0] * ((a_ + .004) / (s.A + .004)) + (1 - m) * a_ * s.rho
+            if i_ is None and "indirekt" in s.fo:                   # Streulicht: feste Flächen (Wand, Brett) gleiten mit der Zahl der liegenden Dinge vom leeren zum vollen Set, Gelandetes nimmt es aus dem Standbild, Fliegendes weich vom leeren Set. So bleibt kein Umriss von Dingen stehen, die noch nicht da sind
+                gleich = lambda a, b: 1 - smooth((np.linalg.norm(a - b, axis=2) - .10) / .8).astype(np.float32); auf = lambda m: cv2.GaussianBlur(cv2.resize(m, (B, H), interpolation=cv2.INTER_LINEAR), (0, 0), 1.2)[..., None]
+                if s.__dict__.get("rho") is None:
+                    s.rho = 0; q = s.platten_nr(s.fo["nr"].index(s.fo["indirekt"])); s.leer = q[2]; s.rho = q[3] / (q[0] + .004); s.voll = s.I[0] / (s.A + .004); s.rho_w = cv2.GaussianBlur(s.rho, (0, 0), 30)
+                    m = gleich(s.Ph, s.leer); s.neu = max(1., float((1 - m).sum())); m = cv2.erode(m, np.ones((5, 5), np.uint8)); k = max(1, H // 480); g = lambda a: cv2.resize(a, (B // k, H // k), interpolation=cv2.INTER_AREA)
+                    m1 = cv2.resize(m, (B // k, H // k), interpolation=cv2.INTER_AREA); m1 = (m1 > .99).astype(np.float32); q1 = np.clip(g(s.voll) / (g(s.rho) + 1e-3), .2, 5.); fu = np.ones_like(q1)      # Verhältnis voll zu leer, hinter den Dingen glatt weitergeführt
+                    for sg in (120, 60, 30, 15, 7, 3): w1 = cv2.GaussianBlur(m1, (0, 0), sg)[..., None]; fu += (cv2.GaussianBlur(q1 * m1[..., None], (0, 0), sg) / np.maximum(w1, 1e-4) - fu) * smooth(w1 / .25)
+                    m = auf(m); s.voll_w = s.voll * m + s.rho * cv2.resize(fu, (B, H), interpolation=cv2.INTER_LINEAR) * (1 - m)
+                r0, r1 = gleich(ph_, s.leer), gleich(ph_, s.Ph); r1 = r1 * (1 - r0); u = min(1., float(r1.sum()) / s.neu); r0, r1 = auf(r0), auf(r1)
+                i_ = (a_ + .004) * (r0 * (s.rho * (1 - u) + s.voll_w * u) + r1 * s.voll + np.maximum(0, 1 - r0 - r1) * s.rho_w)
             s.fo_da[n] = a_, d_, ph_, i_
         return s.fo_da[n]
     def umrisse(s, dinge, ex, ez, n, m0):
