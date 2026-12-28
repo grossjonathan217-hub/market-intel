@@ -24,14 +24,15 @@ So: finish the script first, then render.
 ## Beat keys
 `bg`: plaza_day, plaza_sunset, plaza_dusk, factory (or any older one). `npc` (crowd): stand, scared, laugh, away, panic, panic_still, run, queue, cheer, soup_party.
 `mood`: neutral, happy_calm, happy (jumps), sad, shock, angry. `pos`: `{"theo": [x, z]}`.
+`clock`: `[8, 50]` sets the town hall clock (it must match what the narrator says).
 Lava only: `high` (everyone on blocks), `low` (who stands on the ground), `lava` (level, -1 = dry), `soup`.
 
 ## Line keys
 `shots`: what the camera shows, in order, cut on spoken words. `npc`: crowd mode from this line on.
 Shots: drone, aerial, crowd, street, orbit, pullout, rooftop, wide, hero:x, closeup:x, medium:x, low:x, behind:x, walk:x, two:a:b, ots:a:b (camera behind b, looking at a),
-up:x, topdown:x, jump:x, hand:x, balloon:x, chain:x, balloons, npc:n, npcsad:n, queue, queue_back, lava, soup:x, pot, room_wide, room_corner.
+up:x, topdown:x, jump:x, hand:x, balloon:x, chain:x, balloons, clock, npc:n, npcsad:n, queue, queue_back, lava, soup:x, pot, room_wide, room_corner.
 `do`: things that happen exactly on a word: `{"act": "pop", "at": "pops", "who": "nia"}`. `at` = a word of the line, or seconds; `"after": true` counts from the end of the line.
-Acts: mood (`mood`), npc (`npc`), sfx (`name`, `gain`), step (`dx`), pop, release, return, free, drop, wobble, lava (`level`, `dur`, `frm`), jump (`to`: [x, z]), npcjump, soup, taste, drink, spoon, boil.
+Acts: clock (`time`: [9, 0]), mood (`mood`), npc (`npc`), sfx (`name`, `gain`), step (`dx`), pop, release, return, free, drop, wobble, lava (`level`, `dur`, `frm`), jump (`to`: [x, z]), npcjump, soup, taste, drink, spoon, boil.
 
 ## Checks
 `tools/validate_story.py`, `tools/storyboard.py stories/x.json --at 1,3,5,...` (stills in about 15 s), `tools/produce.sh`, `tools/review.py`.

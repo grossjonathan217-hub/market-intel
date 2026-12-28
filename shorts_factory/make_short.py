@@ -544,7 +544,7 @@ def mouth_tracks(tl):
 def export_timeline(story, tl, path):
     """Everything the 3D page needs, as JSON."""
     keep = ("index", "start", "end", "bg", "label", "sub", "label_color", "energy", "on_screen", "focus",
-            "enter", "mood", "icons", "particles", "bikes", "npc", "high", "low", "lava", "soup", "pos")
+            "enter", "mood", "icons", "particles", "bikes", "npc", "high", "low", "lava", "soup", "pos", "clock")
     data = dict(
         fps=FPS, total=tl["total"], seed=story.get("music", {}).get("seed", 1),
         cast={k: {**v, "name": v.get("name", k)} for k, v in story["cast"].items()},

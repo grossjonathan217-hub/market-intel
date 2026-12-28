@@ -116,7 +116,8 @@
      "who": "narrator",
      "text": "Nobody opens the door. Nobody throws a rope.",
      "shots": [
-      "low:theo"
+      "crowd",
+      "closeup:theo"
      ]
     }
    ]
@@ -131,6 +132,7 @@
      "who": "narrator",
      "text": "At eight fifty, the siren goes off, and everybody runs.",
      "shots": [
+      "clock",
       "street",
       "crowd"
      ],
@@ -142,6 +144,10 @@
       }
      ]
     }
+   ],
+   "clock": [
+    8,
+    50
    ]
   },
   {
@@ -171,6 +177,14 @@
        "act": "sfx",
        "at": "nine,",
        "name": "lava_rise"
+      },
+      {
+       "act": "clock",
+       "at": "nine,",
+       "time": [
+        9,
+        0
+       ]
       }
      ]
     },
@@ -181,6 +195,10 @@
       "aerial"
      ]
     }
+   ],
+   "clock": [
+    8,
+    55
    ]
   },
   {
@@ -290,7 +308,7 @@
      "who": "narrator",
      "text": "Until tonight. It is eight fifty-nine, and Theo hears something.",
      "shots": [
-      "closeup:theo",
+      "clock",
       "closeup:theo"
      ],
      "do": [
@@ -312,7 +330,11 @@
      ]
     }
    ],
-   "lava": -1
+   "lava": -1,
+   "clock": [
+    8,
+    59
+   ]
   },
   {
    "bg": "plaza_dusk",
@@ -362,7 +384,11 @@
      ]
     }
    ],
-   "lava": -1
+   "lava": -1,
+   "clock": [
+    8,
+    59
+   ]
   },
   {
    "bg": "plaza_dusk",
@@ -444,6 +470,14 @@
        "after": true,
        "name": "splash",
        "gain": -12
+      },
+      {
+       "act": "clock",
+       "at": "jumps.",
+       "time": [
+        9,
+        0
+       ]
       }
      ],
      "pause": 0.6
@@ -474,6 +508,10 @@
      ],
      "npc": "scared"
     }
+   ],
+   "clock": [
+    8,
+    59
    ]
   }
  ]

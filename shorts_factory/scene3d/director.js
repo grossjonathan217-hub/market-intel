@@ -203,6 +203,7 @@ export class Director {
       case 'room_corner': { pos = S.clone().add(V(15 * sd, 11, 13 - u * 3)); look = G.clone().add(V(0, 2.5, -2)); fov = 44; break; }
       case 'room_dolly': { pos = S.clone().add(V(lerp(10, -10, u) * sd, 4.5, 8)); look = S.clone().add(V(0, 4, -12)); fov = 44; break; }
       // ---- shots for town concepts (chosen in the script: "shots": ["hand:milo", "up:milo"])
+      case 'clock': { pos = V(4 * sd * (1 - u * .4), 17.6, lerp(-16.5, -19.5, u)); look = V(0, 18.6, -30); fov = 40; roll = .05 * sd * (1 - u); break; }
       case 'balloons': { const a = sd * (.55 - u * .5); pos = V(S.x + Math.sin(a) * 20, 3.2 + u * 1.5, S.z + Math.cos(a) * 17); look = V(S.x, 7.2, S.z - 9); fov = 54; break; }
       case 'hand': { const h = this.cast[s.target].hand.getWorldPosition(V(0, 0, 0)); pos = h.clone().add(V(1.0 * sd + .6, .5, lerp(5.6, 4.4, u))); look = h.clone().add(V(-.35, .75, 0)); fov = 42; break; }
       case 'balloon': { const R = bal.spec.size, d = 4.4 + R * 3.4; pos = bal.pos.clone().add(V(sd * d * .32, -.5 - R * .3, lerp(d * 1.12, d, u))); look = bal.pos.clone().add(V(-.3, -R * .55, 0)); fov = 46; break; }

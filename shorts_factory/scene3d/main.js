@@ -373,7 +373,7 @@ window.renderFrame = (f) => {
   placeCast(t, b, f);
   placeNPCs(t, b);
   applyLights(t, b);
-  if (concept) { scene.updateMatrixWorld(); if (concept.type === 'balloon') concept.updateBalloons(t, b); else concept.updateLava(t, b, stage, spots); concept.end(); }
+  if (concept) { concept.setClock((actIn(b, 'clock') || {}).time || b.clock || (concept.type === 'lava' ? [9, 0] : [10, 10])); scene.updateMatrixWorld(); if (concept.type === 'balloon') concept.updateBalloons(t, b); else concept.updateLava(t, b, stage, spots); concept.end(); }
   const cam = director.camera(t, b);
   // keep the camera out of buildings/props: pull it in front of the first obstacle
   const blocked = () => { const d = cam.pos.clone().sub(cam.look), l = d.length(); if (l < .5) return null; d.normalize(); ray.set(cam.look, d); ray.far = l; const h = ray.intersectObjects(solids, false)[0]; return h ? { h, d } : null; };

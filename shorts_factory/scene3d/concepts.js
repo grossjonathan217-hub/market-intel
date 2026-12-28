@@ -27,6 +27,8 @@ export class Concept {
   last(act, who, t) { let q = null; for (const a of this.acts) if (a.t <= t && a.act === act && (who === undefined || a.who === who || (a.who === 'all' && who !== null))) q = a; return q; }
   first(act, who) { return this.acts.find(a => a.act === act && (a.who === who || a.who === 'all')); }
 
+  setClock([h, m]) { this.hands[0].rotation.z = -((h % 12) + m / 60) * Math.PI / 6; this.hands[1].rotation.z = -m * Math.PI / 30; }
+
   // friendly landmark behind the plaza
   buildTownHall() {
     const M = (c, e) => new THREE.MeshStandardMaterial({ color: c, roughness: .5, emissive: e || '#000', emissiveIntensity: e ? .9 : 0 });
@@ -40,8 +42,10 @@ export class Concept {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(7, 7, 4), M('#ffd23f')); roof.rotation.y = Math.PI / 4; roof.position.set(0, 26.8, -35); roof.castShadow = true; this.g.add(roof);
     const clock = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, .4, 28), M('#ffffff', lava ? '#fff0c0' : '#000')); clock.rotation.x = Math.PI / 2; clock.position.set(0, 19, -30.4); this.g.add(clock);
     // nine o'clock in lava town, ten past ten in balloon town
-    const hand = (len, a, w) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, len, .16), M('#16181d')); q.position.set(Math.sin(a) * len / 2, 19 + Math.cos(a) * len / 2, -30.1); q.rotation.z = -a; this.g.add(q); };
-    hand(1.4, lava ? -Math.PI / 2 : -1.05, .42); hand(2.1, lava ? 0 : 1.05, .28);
+    const hand = (len, w, z) => { const g = new THREE.BoxGeometry(w, len, .14); g.translate(0, len * .42, 0); const q = new THREE.Mesh(g, M('#16181d')); q.position.set(0, 19, z); this.g.add(q); return q; };
+    this.hands = [hand(1.5, .42, -30.12), hand(2.2, .26, -29.98)];
+    if (lava) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, q = new THREE.Mesh(new THREE.BoxGeometry(.14, i % 3 ? .3 : .55, .1), M('#16181d')); q.position.set(Math.sin(a) * 2.2, 19 + Math.cos(a) * 2.2, -30.14); q.rotation.z = -a; this.g.add(q); }
+    this.setClock(lava ? [9, 0] : [10, 10]);
   }
 
   // ------------------------------------------------------------ balloons --
