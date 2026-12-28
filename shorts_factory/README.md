@@ -1,8 +1,10 @@
 # Shorts Factory: "In this town…" story videos
 
 Takes a small JSON story and builds a finished **1080×1920 YouTube Short / TikTok**
-with voice, captions, sound effects and music. Everything runs locally. There are
-no API calls, so making more videos costs no tokens.
+with voice, captions, sound effects and music. Rendering runs locally and costs no tokens.
+New stories use an ElevenLabs narrator (about 1,000 credits per episode); older ones use the free local voice.
+
+**New format:** two episodes per idea, see [`stories/TWO_PART_GUIDE.md`](stories/TWO_PART_GUIDE.md).
 
 ```bash
 ./setup.sh                                   # once: deps + Kokoro voice model (~350 MB)
@@ -19,6 +21,9 @@ Each story produces `output/<id>.mp4`, `<id>.srt` (subtitles) and `<id>_script.t
 
 | File | Job |
 |---|---|
+| `factory/eleven.py` | ElevenLabs narrator. The whole episode is one take, cut into lines at the real pauses, with word times checked twice (API timestamps, then the offline recognizer). Takes are stored in `takes/`. On your own computer set `ELEVENLABS_API_KEY`; in the cloud the key is a network secret of the environment. |
+| `factory/asr.py` | What a listener understands: Parakeet speech recognition, offline. Used by `review.py` for every line, with and without music. |
+| `scene3d/concepts.js` | Town ideas made visible: balloon town (pop, let go, follow, drop) and lava town (rising lava, jumps, soup). Each event happens on the spoken word. |
 | `factory/voice.py` | Kokoro TTS (54 voices). Trims silence so pacing is tighter than a human read. Light studio chain (rumble cut, presence, soft compression). Estimates word timings for captions. Layers voices for crowd chants ("Huss! Huss! Huss!"). Results are cached in `cache/tts`. |
 | `factory/sfx.py` | 19 synthesized effects: whoosh, pop, ding, sparkle, boom, thud, bounce, riser, record scratch, sad trombone, crowd cheer, clap, power down/up, goose honk, bark, bell, clock tick, snow chime. No licensing issues. |
 | `factory/music.py` | Background beat that follows the story's energy: `low` (problem), `mid`, `high` (hook/plan) and `happy` (major key for the ending). |

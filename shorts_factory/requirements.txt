@@ -1,1 +1,3 @@
 pocketsphinx
+sherpa-onnx
+num2words

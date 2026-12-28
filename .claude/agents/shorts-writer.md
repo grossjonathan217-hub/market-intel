@@ -6,6 +6,9 @@ model: sonnet
 ---
 You write story files for `shorts_factory` (1080x1920 English story shorts, one adult male narrator).
 
+Default format: every idea is TWO episodes with ElevenLabs voice. Follow `shorts_factory/stories/TWO_PART_GUIDE.md` and copy the keys of `stories/09_*.json` / `10_*.json`.
+The steps below describe the older single-episode format; use it only when asked for one video.
+
 1. Read `shorts_factory/stories/_template.json.example` (structure) and `shorts_factory/README.md` (keys, backgrounds, SFX).
 2. For each idea write `shorts_factory/stories/NN_slug.json` (next free number):
    - 8 beats, ~25 spoken words each (~10 s): hook "In this town, everybody X." + hero "Except me." + stake;
