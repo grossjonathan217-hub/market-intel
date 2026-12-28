@@ -32,7 +32,7 @@ licht = stimmung(dict(stand=0., sonne=(1.12, .98, .84), himmel=(.92, .95, 1.04))
 WEDEL_LAGE = [(-13.5, 18.5, -34, 34, -10), (15.5, 14, 205, 52, -7)]; WEDEL = [(19, 17, .95, 1), (13, 14, .8, 4)]
 LOGO_HOEHE = 4.55; LOGO_GR = 4.4; SCHLUSS_HOCH = 420; SCHLUSS_ZEILE = "p9"; NACHLAUF = 1.9
 SPRECHERTEXT = dict(titel="Klausur")
-UNTERTITEL = dict(hoehe={"p1.1": 420, "p1.2": 420, "p2.1": 320, "p2.4": 420, "p2.5": 420})
+UNTERTITEL = dict(hoehe={"p1.1": 420, "p1.2": 420, "p2.1": 320, "p2.2": 310, "p2.3": 310, "p2.4": 420, "p2.5": 420})
 def _szenen():
     t0, s = szenenzeiten(SCHIRM, globals().get("DAUER", 99)); r = lambda n, t: round(t - t0[n], 3)
     return dict(chat=dict(sek=s["chat"], runden=[dict(worte=[[w, round(a - T["handy"], 3), round(b - T["handy"], 3)] for w, a, b in getippt("Montag ist Mathe-Klausur. Machst du mir einen Lernplan?", T["tippen"], T["senden"] - .12)], tast=[r("chat", T["handy"]) - 1, r("chat", T["senden"]) + .06], senden=r("chat", T["senden"]), denkt=r("chat", T["senden"]) + .16, antwort=r("chat", T["plan"]))]),

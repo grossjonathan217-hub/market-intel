@@ -33,6 +33,7 @@ class Licht:
             gross = lambda a, f=cv2.INTER_CUBIC: a if a.shape[:2] == (H, B) else cv2.resize(a, (B, H), interpolation=f)
             s.A = gross(exr(d + "/A.exr")[..., :3]); s.P = gross(exr(d + "/P.exr")[..., 2::-1].copy(), cv2.INTER_LINEAR); n = len([f for f in os.listdir(d) if f.startswith("D")]); s.D = [gross(exr(f"{d}/D{i}.exr")[..., :3]) for i in range(n)]; i0, i1 = gross(exr(f"{d}/I0.exr")[..., :3]), gross(exr(f"{d}/I{n - 1}.exr")[..., :3])
             s.Z = gross(exr(d + "/Z.exr")[..., :3]) if os.path.exists(d + "/Z.exr") else None; s.fo = json.load(open(d + "/folge/folge.json")) if os.path.exists(d + "/folge/folge.json") and hasattr(RG, "folge") else None; s.d = d; s.fo_da = {}
+            if s.fo is None and hasattr(RG, "folge") and "folge" in json.load(open(P + "/set.json")): raise SystemExit("bewegte Platten fehlen: <bpy-python> tools/film/platten.py <projekt> 16 810 folge")
             s.I = [np.maximum(0, (i0 * (1 - i / max(1, n - 1)) + i1 * i / max(1, n - 1)) - s.D[i]) if i in (0, n - 1) else None for i in range(n)]; s.I = [x if x is not None else s.I[0] * (1 - i / (n - 1)) + s.I[-1] * i / (n - 1) for i, x in enumerate(s.I)]       # nur der indirekte Anteil
         else:                                                   # Platzhalter: glatte Wand
             yy, xx = np.mgrid[0:H, 0:B].astype(np.float32); dd = SET.WAND_Y - RG.KAM_Y; k = dd / RG.F_PX / KL

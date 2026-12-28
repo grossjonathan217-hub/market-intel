@@ -93,6 +93,7 @@ python <projekt>/regie.py                                    # Ablauf ansehen, Z
 <bpy-python> tools/film/platten.py <projekt> 24 540 probe    # Vorschau des Sets in etwa 15 Sekunden (dahinter wahlweise eine Sekunde: Stand der bewegten Dinge); erst wenn sie überzeugt, ohne „probe“ richtig rechnen (96 810, 10–30 min)
 YPA_APP=<app> node tools/app_film.mjs <projekt> --sicher     # App filmen; dann app_pruefen.py, regie_pruefen.py, komp.py … blatt, mach.py … bilder, schnitt, schnitt text, pruefen, untertitel.py … pruefen (wie oben)
 python tools/film/sprechertext.py <projekt> <projekt> … aus.docx   # Sprechertexte mehrerer Spots in einem Word-Dokument
+python tools/film/mach.py <projekt> folge                    # nur bei bewegten Gegenständen (klausur): welche Platten der Film zeigt; danach rechnet <bpy-python> tools/film/platten.py <projekt> 16 810 folge nur diese (130 Bilder, etwa 45 min; sie liegen nicht im Git)
 python tools/film/mach.py <projekt> ansicht                  # 12 Bilder des fertigen Videos auf einem Blatt -> <projekt>/ansicht.jpg (liegt für jeden Spot im Git: zuerst dort nachsehen, wie er aussieht)
 python tools/film/mach.py <projekt> sichern set              # nur die Set-Bilder ins Git legen (4–30 MB je Spot); App-Aufnahmen und Einzelbilder entstehen nach der Sprachaufnahme ohnehin neu
 ```

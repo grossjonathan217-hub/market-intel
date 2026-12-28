@@ -7,6 +7,7 @@
                                                              z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4; "ton OHNE_STIMME" = nur Geräusche -> <name>_ohne_stimme.mp4
                                                              (beides auch für <name>_mit_text.mp4, wenn es da ist)
   python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
+  python mach.py <projekt> folge                             schreibt auf, welche bewegten Platten der Film wirklich zeigt (folge/nur.json); platten.py rechnet dann nur diese, bei neuen Zeiten nur die fehlenden
   python mach.py <projekt> ansicht                           12 Bilder aus dem fertigen Video (mit Text, wenn vorhanden) auf einem Blatt -> <projekt>/ansicht.jpg: das ganze Video auf einen Blick
   python mach.py <projekt> sichern [set] | holen             Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück; "set": nur die Set-Bilder (die teuerste Rechnung), z. B. solange die Stimme noch fehlt
   python mach.py <projekt> zurueck [bis_s]                   Einzelbilder aus dem fertigen ausgabe/<name>.mp4 zurückholen (bis zur Schrift am Ende): danach nur geänderte Sekunden mit "neu" verwerfen und "bilder" rechnen"""
@@ -18,6 +19,7 @@ def ff(*a): subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"
 def platten_klein(q, z):                                            # Licht-Ebenen mit DWAB (Abweichung im Mittel 0,002, ein Drittel der Größe); Ort (P…) und schon Gepacktes unverändert
     import OpenEXR; dwa = (OpenEXR.DWAA_COMPRESSION, OpenEXR.DWAB_COMPRESSION)
     for d, _, fs in os.walk(q):
+        if d.endswith("/folge") and len(fs) > 90: print(f"nicht gesichert: {len(fs)} bewegte Platten (zu groß fürs Git); bei Bedarf neu rechnen: platten.py <projekt> 16 810 folge"); continue
         o = os.path.normpath(os.path.join(z, os.path.relpath(d, q))); os.makedirs(o, exist_ok=True)
         for f in fs:
             e = OpenEXR.File(f"{d}/{f}") if f.endswith(".exr") and f[0] != "P" else None
@@ -62,6 +64,12 @@ if m == "zurueck":                                               # neue Sitzung,
     if getattr(RG, "SCHRIFT", None): sys.path.insert(0, T); from schrift import Schrift; bis = min(N, int(Schrift(RG.SCHRIFT, os.path.join(P, "build", "film", "schrift")).ab * FPS))
     if len(sys.argv) > 3: bis = min(bis, round(float(sys.argv[3]) * FPS))
     ff("-i", f"{A}/{NAME}.mp4", "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-frames:v", bis, "-start_number", 0, "-compression_level", 1, Z + "/%04d.png"); print(len(glob.glob(Z + "/*.png")), "von", N, "Bildern da; der Rest entsteht mit: bilder")
+if m == "folge":
+    d = P + "/build/film/platten/folge/"; nr = json.load(open(d + "folge.json")); L = nr["nr"]; N_ = {nr["indirekt"]} if "indirekt" in nr else set()
+    for i in range(round(RG.DAUER * RG.FPS) + 1):
+        n = RG.folge(i / RG.FPS); n, w = n if isinstance(n, tuple) else (n, 0 if n is None else 1)
+        if w > .001: N_.add(L[min(len(L) - 1, max(0, int(round(n))))])
+    json.dump(sorted(N_), open(d + "nur.json", "w")); print("gebraucht:", len(N_), "von", len(set(L)), "| fehlen noch:", len([n for n in N_ if not all(os.path.exists(f"{d}{k}{n:04d}.exr") for k in "ADP")]))
 if m == "ansicht":
     q = next(f for f in (f"{A}/{NAME}_mit_text.mp4", f"{A}/{NAME}.mp4") if os.path.exists(f)); ff("-i", q, "-vf", f"fps=12/{RG.DAUER - .1:.3f}:round=near,scale=300:-2:flags=area,tile=6x2:padding=6:color=white", "-frames:v", 1, "-q:v", 4, P + "/ansicht.jpg"); print(P + "/ansicht.jpg")
 if m == "neu":
