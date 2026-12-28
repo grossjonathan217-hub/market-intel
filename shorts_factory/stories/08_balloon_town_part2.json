@@ -245,7 +245,8 @@
      "who": "narrator",
      "text": "the mayor screams. But Milo has a question.",
      "shots": [
-      "ots:milo:mayor"
+      "crowd",
+      "medium:milo"
      ]
     },
     {
@@ -256,7 +257,21 @@
       "two:milo:mayor"
      ]
     }
-   ]
+   ],
+   "pos": {
+    "milo": [
+     -2.4,
+     1
+    ],
+    "mayor": [
+     1.5,
+     0
+    ],
+    "pike": [
+     5.6,
+     -1.5
+    ]
+   }
   },
   {
    "bg": "plaza_sunset",
@@ -518,14 +533,14 @@
      "shots": [
       "up:milo",
       "aerial",
-      "orbit"
+      "balloons"
      ]
     },
     {
      "who": "narrator",
      "text": "In this town, everyone is still born with a balloon. But nobody has to hold on anymore.",
      "shots": [
-      "balloons",
+      "crowd",
       "medium:milo",
       "pullout"
      ]

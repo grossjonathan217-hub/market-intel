@@ -115,7 +115,7 @@ def review(path):
         long_ = [s for s in shots if s > 2.6]
         if len(long_) > 3: flag(3, "editing", f"{len(long_)} shots longer than 2.6 s")
     if len(st["cast"]) < 3: flag(5, "story", "fewer than 3 characters")
-    if not any(b.get("energy") == "happy" for b in st["beats"]) and st.get("part", 2) == st.get("parts", 2):  # part 1 = cliffhanger flag(8, "story", "no happy ending beat")
+    if not any(b.get("energy") == "happy" for b in st["beats"]) and st.get("part", 2) == st.get("parts", 2): flag(8, "story", "no happy ending beat")  # part 1 = cliffhanger
 
     # ---------- picture follows script ----------
     vis = tl["vis"]
