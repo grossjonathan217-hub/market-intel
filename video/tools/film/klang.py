@@ -36,6 +36,8 @@ def senden(seite=.2):
 def klack(seite=0.): t = zeit(.35); y = np.sin(2 * np.pi * np.cumsum(62 + 40 * np.exp(-t / .02)) / SR) * np.exp(-t / .075) + modal(t, [(1240, .10, .012, 0), (2710, .06, .007, 0)]); return pan(norm(y) * .9, seite)
 def brumm(seite=0.): t = zeit(.24); y = np.sin(2 * np.pi * 158 * t + .7 * np.sin(2 * np.pi * 79 * t)) * np.sin(np.pi * np.clip(t / .22, 0, 1)) ** .7; return pan(filt(norm(y), "lowpass", 420) * .8, seite)
 def holz(f, d=.42): t = zeit(1.6); return (modal(t, [(f, 1, d, 0), (f * 3.93, .22, d * .22, .4), (f * 9.1, .07, d * .07, 1)]) + filt(r.standard_normal(len(t)), "bandpass", (600, 2600)) * np.exp(-t / .006) * .05) * (1 - np.exp(-t / .0009))
+def buch(f=88, seite=0.): t = zeit(.9); y = np.sin(2 * np.pi * np.cumsum(f * (1 + .9 * np.exp(-t / .018))) / SR) * np.exp(-t / .11) + modal(t, [(f * 2.15, .42, .15, 0), (f * 3.6, .26, .09, .7)]); y += .72 * norm(filt(r.standard_normal(len(t)), "bandpass", (180, 1500))) * np.exp(-t / .024) + .16 * norm(filt(r.standard_normal(len(t)), "bandpass", (1500, 5200))) * np.exp(-t / .007); return pan(norm(y) * .9, seite)      # schweres Buch schlägt auf ein Brett
+def pappe(seite=0.): t = zeit(.3); y = filt(r.standard_normal(len(t)), "bandpass", (480, 3600)) * (np.exp(-t / .011) + .45 * np.exp(-((t - .055) / .012) ** 2)); return pan(norm(y) * .8, seite)      # Karton klappt um
 def hinweis(seite=0.):
     y = np.zeros(int(2.1 * SR))
     for s, f, a in ((0, 783.99, .8), (.135, 1174.66, 1.)): z = holz(f) * a; i = int(s * SR); y[i:i + len(z)] += z[:len(y) - i]
@@ -55,7 +57,7 @@ def logo():
     for f, a, s, v in ((146.83, .55, 0, 0), (220., .42, -.25, .02), (293.66, .34, .25, .05), (440., .20, -.4, .09), (659.26, .13, .4, .13), (880., .07, 0, .17)):
         i = int(v * SR); z = sum(np.sin(2 * np.pi * f * (1 + dt) * t + 1.3 * k) for k, dt in enumerate((-.0011, 0, .0013))) / 3 * huell * a; y[i:] += pan(z[:len(z) - i], s)
     k = klack(); y[:len(k)] += k * .5; return norm(y) * .9
-ARTEN = {k: v for k, v in globals().items() if callable(v) and k in ("luft", "tick", "tipp", "pop", "senden", "klack", "hinweis", "glocke", "schimmer", "zaehler", "brumm", "logo")}
+ARTEN = {k: v for k, v in globals().items() if callable(v) and k in ("luft", "tick", "tipp", "pop", "senden", "klack", "hinweis", "glocke", "schimmer", "zaehler", "brumm", "logo", "buch", "pappe")}; ARTEN["holz"] = lambda f=112., seite=0.: pan(norm(holz(f)) * .8, seite)
 
 def raum():
     """Heller, mittelgroßer Raum (ca. 1,1 s), links/rechts unabhängig, Höhen klingen schneller aus."""

@@ -75,5 +75,31 @@ python tools/film/mach.py <projekt> ton [SCHLUSS]            # nur neue Stimme/G
 | `tools/sprecher_el.py`, `stimme/elevenlabs.json` | Aufnahme bei ElevenLabs mit Sparschutz: `zeigen` (kostenlos: Text mit Regieanweisungen, Zeichenzahl), `aufnehmen … go=<zeichen>` (kostet, nur nach Freigabe, sichert das Original sofort, verweigert Wiederholungen), `schneiden` (kostenlos: Sprachdateien mit Wortzeiten für den Film) |
 | `tools/stimme.py`, `stimme/` | Sprecher mit Selbstkontrolle (VoxCPM2 / Higgs TTS 2); Standard `mensch` (echte, gespendete Stimme als Vorlage) und `mensch_froh` (Schluss); misst selbst, wie natürlich eine Aufnahme ist |
 
+## Kurz-Spots (15–20 s, je ein Thema)
+
+Beispiele: `projekte/nacht` (zwei Worte, das Licht im Bild geht aus), `preis` (Preisschild klappt im Zeitraffer um), `klausur` (Bücherstapel fällt ins Regal und hebt wieder ab), `abos` (goldene 3D-Zahl). Gleiche Technik wie beim langen Film, aber alles, was sich wiederholt, steckt in einem Baukasten – ein neuer Spot ist fünf kleine Dateien:
+
+| Datei im Projekt | Inhalt |
+|---|---|
+| `stimme/zeilen.json` | Sprechertext (`p1` Einstieg, `p2`/`p3` Mitte, `p9` = „Dein Assistent von YPA! … Jetzt im App Store!“) |
+| `regie.py` | `from spot import *`; nur noch Zeiten `T`, Handy-Fahrt, Bildschirme `SCHIRM`, abhebende Elemente `HEBEN`, Licht `stimmung(…)`; am Ende `globals().update(bau(globals()))` |
+| `app_film.mjs` | was die echte App zeigt, zusammengesetzt aus `tools/app_szenen.mjs` (`chat`, `sperrbild`, `zuhause`) |
+| `set.json` | Farbe der Wand, Nische, Gegenstände (`tools/film/requisiten.py`: Hängelampe, Podest, Kopfhörer, Regalbrett, fallende Bücher) |
+| `bilder/` | nur wenn der Spot eigene Karten braucht (Preisschild) |
+
+```
+python tools/sprechzeit_schaetzen.py <projekt>               # kostenlos: Sprechzeiten schätzen (Katjas Tempo), damit das Video ohne Aufnahme entsteht; überschreibt nie eine echte Aufnahme
+python <projekt>/regie.py                                    # Ablauf ansehen, Zeiten für die App-Aufnahme schreiben
+<bpy-python> tools/film/platten.py <projekt> 24 540 probe    # Vorschau des Sets in etwa 15 Sekunden (dahinter wahlweise eine Sekunde: Stand der bewegten Dinge); erst wenn sie überzeugt, ohne „probe“ richtig rechnen (96 810, 10–30 min)
+YPA_APP=<app> node tools/app_film.mjs <projekt> --sicher     # App filmen; dann app_pruefen.py, regie_pruefen.py, komp.py … blatt, mach.py … bilder, schnitt, schnitt text, pruefen, untertitel.py … pruefen (wie oben)
+python tools/film/sprechertext.py <projekt> <projekt> … aus.docx   # Sprechertexte mehrerer Spots in einem Word-Dokument
+python tools/film/mach.py <projekt> ansicht                  # 12 Bilder des fertigen Videos auf einem Blatt -> <projekt>/ansicht.jpg (liegt für jeden Spot im Git: zuerst dort nachsehen, wie er aussieht)
+python tools/film/mach.py <projekt> sichern set              # nur die Set-Bilder ins Git legen (4–30 MB je Spot); App-Aufnahmen und Einzelbilder entstehen nach der Sprachaufnahme ohnehin neu
+```
+Solange die Sprechzeiten geschätzt sind, enthält das Video keine Stimme (nur Geräusche). Nach der Freigabe: `sprecher_el.py aufnehmen` + `schneiden`, dann `regie.py` → App filmen → Bilder rechnen; an den Dateien selbst ändert sich nichts.
+
+Was der Baukasten kann (Muster in den vier Spots): `licht(t)` = freies Licht (Lampe an/aus, Mond, Sonnenaufgang, Zeitraffer über Tage), `fokus(t, nah)` = Schärfe wandert zwischen Gegenstand und Handy, `folge(t)` = bewegte Gegenstände aus Blender mit echter Bewegungsunschärfe (`"folge"` in `set.json`), `dinge(t)` = 3D-Zahlen in Echtzeit (`netze_ziffern.npz`, neu formen mit `ziffern.py`), `haengt(…)` = Karte am Faden, die pendelt und umklappt, `SCHLUSS_HOCH`/`SCHLUSS_FARBE`/`FUSSNOTE` = Schrift am Ende, `KANTEN` = saubere Umrisse scharfer Gegenstände, `"glanz": 1` in `set.json` = helle Lichtflächen nur im Spiegelbild, damit Goldfolie und Metall aufblitzen, wenn sich etwas bewegt. Verschwindet ein Gegenstand (`folge(t)` = (Bild, Anteil)), dann nur in dem Zeitfenster, in dem ihn das Handy ganz verdeckt.
+Funktionen, die es nur in Pro/Premium gibt, bekommen eine `FUSSNOTE`.
+
 Einrichtung: `tools/einrichten.sh`. Nur für neue Kurzvideos bzw. ein neues Set zusätzlich: `clips.py`: `torch diffusers transformers` und Modell FastWan2.2-TI2V-5B (Apache-2.0, ca. 24 GB, von Hugging Face,
 Ordner in `WAN`), braucht ca. 11 GB RAM – dabei nichts anderes Großes laufen lassen (gilt auch für `stimme.py`); `platten.py`/`netz.py`: Python-Paket `bpy`.

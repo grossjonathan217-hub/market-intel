@@ -20,7 +20,9 @@ def karte(n):
     def f(t):
         z = G.karte(n, t)
         if z is None: return None
-        p, q, _ = z; hk, (px, py), pw = k["aus"]; hp = G.handy(hk, t); w, h = k["gr"]
+        p, q, _ = z; w, h = k["gr"]
+        if "aus" not in k: return ecken(p[:3], G.rot(*p[3:]), w, h)                # hängt oder steht frei im Raum
+        hk, (px, py), pw = k["aus"]; hp = G.handy(hk, t)
         if hp is None: return ecken(p[:3], G.rot(*p[3:]), w, h)
         s0 = G.schirm_punkt(hp, px, py, .05); q1 = min(1., max(0., q)); g = (pw / 402 * G.SB / w) * (1 - q) + q; return ecken(s0 * (1 - q) + p[:3] * q, G.rot(*(np.array(hp[3:]) * (1 - q1) + np.array(p[3:]) * q1)), w * g, h * g)
     return f

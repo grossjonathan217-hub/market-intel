@@ -1,6 +1,6 @@
 """Schrift über dem fertigen Bild (Endkarte): gestochen scharf gesetzt mit Chromium, weich eingeblendet, mit zartem Leuchten.
 In <projekt>/regie.py:  SCHRIFT = [dict(text="Dein Assistent.", y=1262, gr=96, dicke=600, von=26.9)]
-  y = Mitte der Zeile, gr = Schriftgröße (beides px bei 1080 x 1920), dicke = Schriftstärke, von = Beginn (s); dazu wahlweise deck (0…1), spur (Laufweite in em), dauer (s), x, familie"""
+  y = Mitte der Zeile, gr = Schriftgröße (beides px bei 1080 x 1920), dicke = Schriftstärke, von = Beginn (s); dazu wahlweise deck (0…1), spur (Laufweite in em), dauer (s), x, familie, farbe (r, g, b; dunkle Schrift auf hellem Grund bekommt einen hellen statt dunklen Hof)"""
 import os, json, subprocess, hashlib, numpy as np, cv2
 B, H, F = 1080, 1920, 3
 JS = """const { chromium } = require('playwright'); (async () => { const z = JSON.parse(process.argv[1]); const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: %d, height: 400 }, deviceScaleFactor: %d });
@@ -28,7 +28,10 @@ class Schrift:
             M = np.float32([[F, 0, (B / 2 - l["x"]) * F + (F - 1) / 2], [0, F, (y0 + h / 2 - l["y"] - dy) * F + (F - 1) / 2]])
             a = cv2.warpAffine(cv2.blur(m, (F, F)), M, (B, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=0); k = p * l["deck"]
             z = f[y0:y0 + h]; q = slice(max(0, -y0), h); sch = cv2.GaussianBlur(a, (0, 0), 16); gl = cv2.GaussianBlur(a, (0, 0), 9)
-            z *= 1 - (.34 * k * np.clip(sch * 1.5, 0, 1))[..., None]; z += (gl * .10 * k)[..., None] * np.array((255, 236, 214), np.float32); z += (a * k)[..., None] * (np.array((255, 252, 249), np.float32) - z)
+            c = l.get("farbe"); hell = c is None or sum(c) > 380
+            if hell: z *= 1 - (.34 * k * np.clip(sch * 1.5, 0, 1))[..., None]; z += (gl * .10 * k)[..., None] * np.array((255, 236, 214), np.float32)
+            else: z += (.16 * k * np.clip(sch * 1.5, 0, 1))[..., None] * (255 - z)
+            z += (a * k)[..., None] * (np.array(c[::-1] if c else (255, 252, 249), np.float32) - z)
         return np.clip(f + .5, 0, 255).astype(np.uint8)
 
 if __name__ == "__main__":                                       # python schrift.py <projekt> <zeit> <aus.jpg>: Probe auf einem fertigen Bild

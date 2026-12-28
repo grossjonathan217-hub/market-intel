@@ -1,0 +1,33 @@
+{
+ "stimme": {
+  "name": "Katja",
+  "id": "19XBIXVDTRBpMrO8uObd",
+  "besitzer": "67e654f75add445e054676bcd7f04514a9fbe78e6945a55f3e3187c6d2d368e6"
+ },
+ "modell": "eleven_v4",
+ "einstellungen": {
+  "stability": 0.45,
+  "similarity_boost": 0.75
+ },
+ "durchgaenge": 2,
+ "fassung": {
+  "p1": 1,
+  "p2": 1,
+  "p3": 1,
+  "p9": 1
+ },
+ "art": {
+  "p1": "playful, confiding",
+  "p2": "relaxed, friendly",
+  "p3": "pleased, lively",
+  "p9": "happy, enthusiastic"
+ },
+ "aussprache": [
+  {
+   "YPA": "/ˌwaɪpiːˈeɪ/"
+  },
+  {
+   "YPA": "Why Pee Ay"
+  }
+ ]
+}

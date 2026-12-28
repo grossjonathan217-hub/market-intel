@@ -1,0 +1,53 @@
+{
+ "farbe": [
+  0.86,
+  0.3,
+  0.18
+ ],
+ "himmel": [
+  0.8,
+  0.88,
+  1.0
+ ],
+ "himmel_staerke": 0.6,
+ "sonne_staerke": 5.2,
+ "sonnen": 10,
+ "nische": {
+  "form": "kreis",
+  "r": 6.3,
+  "mitte": 3.6
+ },
+ "dinge": [
+  {
+   "art": "podest",
+   "ort": [
+    0,
+    3.6,
+    -1.0
+   ],
+   "r": 4.7,
+   "hoch": 16,
+   "farbe": [
+    0.9,
+    0.42,
+    0.28
+   ]
+  },
+  {
+   "art": "kopfhoerer",
+   "ort": [
+    0,
+    3.4,
+    -1.0
+   ],
+   "mass": 0.88,
+   "dreh": -30,
+   "weg": 1
+  }
+ ],
+ "folge": {
+  "bis": 0,
+  "proben": 96,
+  "indirekt": 1
+ }
+}

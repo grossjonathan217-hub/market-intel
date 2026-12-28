@@ -32,12 +32,48 @@ class Licht:
         if s.da:
             gross = lambda a, f=cv2.INTER_CUBIC: a if a.shape[:2] == (H, B) else cv2.resize(a, (B, H), interpolation=f)
             s.A = gross(exr(d + "/A.exr")[..., :3]); s.P = gross(exr(d + "/P.exr")[..., 2::-1].copy(), cv2.INTER_LINEAR); n = len([f for f in os.listdir(d) if f.startswith("D")]); s.D = [gross(exr(f"{d}/D{i}.exr")[..., :3]) for i in range(n)]; i0, i1 = gross(exr(f"{d}/I0.exr")[..., :3]), gross(exr(f"{d}/I{n - 1}.exr")[..., :3])
+            s.Z = gross(exr(d + "/Z.exr")[..., :3]) if os.path.exists(d + "/Z.exr") else None; s.fo = json.load(open(d + "/folge/folge.json")) if os.path.exists(d + "/folge/folge.json") and hasattr(RG, "folge") else None; s.d = d; s.fo_da = {}
             s.I = [np.maximum(0, (i0 * (1 - i / max(1, n - 1)) + i1 * i / max(1, n - 1)) - s.D[i]) if i in (0, n - 1) else None for i in range(n)]; s.I = [x if x is not None else s.I[0] * (1 - i / (n - 1)) + s.I[-1] * i / (n - 1) for i, x in enumerate(s.I)]       # nur der indirekte Anteil
         else:                                                   # Platzhalter: glatte Wand
             yy, xx = np.mgrid[0:H, 0:B].astype(np.float32); dd = SET.WAND_Y - RG.KAM_Y; k = dd / RG.F_PX / KL
-            s.P = np.dstack([(xx - B / 2) * k, np.full_like(xx, SET.WAND_Y), (H / 2 - yy) * k]).astype(np.float32); f = np.array((.62, .47, .36), np.float32); s.A = np.ones((H, B, 3), np.float32) * f * .33; s.D = [np.ones((H, B, 3), np.float32) * f * np.array((.62, .85, 1.05), np.float32)] * 2; s.I = [s.A * .15] * 2
+            s.P = np.dstack([(xx - B / 2) * k, np.full_like(xx, SET.WAND_Y), (H / 2 - yy) * k]).astype(np.float32); f = np.array((.62, .47, .36), np.float32); s.A = np.ones((H, B, 3), np.float32) * f * .33; s.D = [np.ones((H, B, 3), np.float32) * f * np.array((.62, .85, 1.05), np.float32)] * 2; s.I = [s.A * .15] * 2; s.Z = s.fo = None
         s.Ph = cv2.resize(s.P, (B // 2, H // 2), interpolation=cv2.INTER_NEAREST)
         s.blatt = [[np.array([(p[0], p[1] * .82 + p[2] * .25) for p in q], np.float32) for q in SET.wedel(l, paare=n_, breite=br, hang=.5, seed=sd)] for l, n_, br, sd in RG.WEDEL]
+    def bewegt(s, t):
+        """Platten dieses Augenblicks (A, D oder None, Ph, I oder None, Anteil): regie.folge(t) = Bildnummer der bewegten Platten (z. B. fallende Bücher), None = alles in Ruhe."""
+        n = RG.folge(t) if s.fo else None
+        if n is None: return s.A, None, s.Ph, None, 0.
+        if isinstance(n, tuple):                                    # (Bildnummer, Anteil): weich zwischen Standbild und bewegter Platte überblenden
+            n, w = n; w = float(w)
+            if w <= .001: return s.A, None, s.Ph, None, 0.
+            if w < .999: a, d, ph, i = s.platten_nr(n); return s.A * (1 - w) + a * w, d, ph if w > .5 else s.Ph, i, w
+        return *s.platten_nr(n), 1.
+    def platten_nr(s, n):
+        n = s.fo["nr"][min(len(s.fo["nr"]) - 1, max(0, int(round(n))))]
+        if n not in s.fo_da:
+            if len(s.fo_da) > 1: s.fo_da.pop(next(iter(s.fo_da)))
+            ob = s.fo.get("oben", 1.); g = lambda k: exr(f"{s.d}/folge/{k}{n:04d}.exr"); w = np.clip((ob * H - np.arange(H)) / 60., 0, 1)[:, None, None].astype(np.float32) if ob < 1 else 1.      # unterhalb von „oben“ (weich über 60 Zeilen) bleibt das Standbild
+            def r(a, bb, hh, f, rest, gw):
+                a = cv2.resize(a, (bb, round(hh * ob)), interpolation=f)
+                if ob >= 1: return a
+                z = rest.copy(); z[:a.shape[0]] = a * gw[:a.shape[0]] + rest[:a.shape[0]] * (1 - gw[:a.shape[0]]); return z
+            a_, d_, ph_ = r(g("A")[..., :3], B, H, cv2.INTER_CUBIC, s.A, w), r(g("D")[..., :3], B, H, cv2.INTER_CUBIC, s.D[0], w), r(g("P")[..., 2::-1].copy(), B // 2, H // 2, cv2.INTER_NEAREST, s.Ph, (w[::2] > .5).astype(np.float32) if ob < 1 else 1.)
+            i_ = np.maximum(0, r(g("I")[..., :3], B, H, cv2.INTER_CUBIC, s.I[0] + s.D[0], w) - d_) if os.path.exists(f"{s.d}/folge/I{n:04d}.exr") else None
+            if i_ is None and "indirekt" in s.fo:                   # Streulicht: wo dieselbe Fläche zu sehen ist wie im Standbild, von dort; sonst (Gegenstand fehlt noch oder fliegt gerade) wie auf dem leeren Set
+                if s.__dict__.get("rho") is None: s.rho = 0; q = s.platten_nr(s.fo["nr"].index(s.fo["indirekt"])); s.rho = q[3] / (q[0] + .004)
+                m = 1 - smooth((np.linalg.norm(ph_ - s.Ph, axis=2) - .10) / .8); m = cv2.GaussianBlur(cv2.resize(m.astype(np.float32), (B, H), interpolation=cv2.INTER_LINEAR), (0, 0), 1.2)[..., None]; i_ = m * s.I[0] * ((a_ + .004) / (s.A + .004)) + (1 - m) * a_ * s.rho
+            s.fo_da[n] = a_, d_, ph_, i_
+        return s.fo_da[n]
+    def umrisse(s, dinge, ex, ez, n, m0):
+        """Schatten der freien 3D-Dinge (Zahlen) an der Wand: ihr Umriss in der Ebene quer zur Sonne, je nach Abstand weich. Dafür zählt nur 30 % ihrer Dicke: so bleiben die Löcher offen und der Schatten ist als Zahl zu lesen."""
+        K, w, h = s.K, s.UB * s.K, s.VB * s.K; aus = np.ones((h, w), np.float32)
+        for was, _, q, *st in dinge:
+            st = st[0] if st else 1.
+            if st < .01: continue
+            X = (np.array(q[:3]) + (netz_umriss(was) * np.float32((1, .3, 1)) * q[6]) @ RG.rot(*q[3:6]).T).astype(np.float32) - m0; tief = max(.5, (SET.WAND_Y - q[1]) / max(.2, abs(float(n[1])))); m = np.zeros((h, w), np.uint8); z = np.stack([(X @ ex + s.UB / 2) * K, (s.VB / 2 - X @ ez) * K], 1).reshape(-1, 3, 2) * 16
+            for d in z.astype(np.int32): cv2.fillConvexPoly(m, d, 255, cv2.LINE_AA, 4)
+            aus *= 1 - st * .94 * cv2.GaussianBlur(m, (0, 0), max(.6, tief * .0157 * K * .42)).astype(np.float32) / 255
+        return aus
     def richtung(s, e):
         a, b = SET.SONNE["morgen"], SET.SONNE["abend"]; return np.array(SET.sonnenrichtung(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e), np.float32)
     def ebene(s, n):
@@ -69,19 +105,32 @@ class Licht:
             qx, qz = np.abs(lx) - (w / 2 - r), np.abs(lz) - (h / 2 - r); d = np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(np.maximum(qx, qz), 0) - r
             pw = np.maximum(.06, l * .0125 * weich); m = np.where(l > 0, smooth(.5 - d / (2 * pw)), 0); aus = m if aus is None else np.maximum(aus, m)
         return aus.astype(np.float32)
-    def wand(s, t, koerper, unschaerfe):
-        e, ru = RG.abend(t), RG.ruhe(t); n = s.richtung(e); ex, ez = s.ebene(n); m0 = np.array((0, SET.WAND_Y, 0), np.float32); g = s.gobo(t, e, ru); V = s.lese(g, s.Ph, ex, ez, m0); ao = np.ones_like(V)
+    def wand(s, t, koerper, unschaerfe, dinge=()):
+        frei = RG.licht(t) if hasattr(RG, "licht") else None; A, Df, Ph, If, wf = s.bewegt(t); e, ru = (frei["stand"] if frei else RG.abend(t)), RG.ruhe(t); n = s.richtung(e); ex, ez = s.ebene(n); m0 = np.array((0, SET.WAND_Y, 0), np.float32); g = s.gobo(t, e, ru); V = s.lese(g, Ph, ex, ez, m0)
+        if dinge: V = V * (1 - (1 - s.lese(s.umrisse(dinge, ex, ez, n, m0), Ph, ex, ez, m0)) * smooth((Ph[..., 1] - min(q[1] for _, _, q, *_ in dinge) + .1) / .3))      # Schatten nur auf Flächen, die hinter den Zahlen liegen
+        ao = np.ones_like(V)
         for (o, Rm, w, h, r, dicke, *st) in koerper:
             st = st[0] if st else 1.
             if st < .003: continue
-            V *= 1 - st * s.schatten(s.Ph, n, o, Rm, w, h, r, dicke); ab = np.maximum(s.Ph[..., 1] - o[1], .2); dx, dz = np.abs(s.Ph[..., 0] - o[0]) - w * abs(Rm[0, 0]) / 2, np.abs(s.Ph[..., 2] - o[2]) - h * abs(Rm[2, 2]) / 2; br = 1.2 + .75 * ab
+            V *= 1 - st * s.schatten(Ph, n, o, Rm, w, h, r, dicke); ab = np.maximum(Ph[..., 1] - o[1], .2); dx, dz = np.abs(Ph[..., 0] - o[0]) - w * abs(Rm[0, 0]) / 2, np.abs(Ph[..., 2] - o[2]) - h * abs(Rm[2, 2]) / 2; br = 1.2 + .75 * ab
             ao *= 1 - .50 * st * np.exp(-ab / 9.) * smooth(.5 - dx / br) * smooth(.5 - dz / br)
         V, ao = (cv2.resize(x, (B, H), interpolation=cv2.INTER_LINEAR)[..., None] for x in (V, ao)); k = e * (len(s.D) - 1); i = min(int(k), len(s.D) - 2) if len(s.D) > 1 else 0; f = k - i; D, I = (s.D[i], s.I[i]) if f == 0 else (s.D[i] * (1 - f) + s.D[i + 1] * f, s.I[i] * (1 - f) + s.I[i + 1] * f)
-        s.sonne, s.himmel = farben(e); s.ding = farben(e, "ding")[0]; s.n, s.g, s.ex, s.ez, s.m0 = n, g, ex, ez, m0
-        u = float(RG.daemmerung(t)) if hasattr(RG, "daemmerung") else 0.
+        if Df is not None: D = Df if wf == 1 else D * (1 - wf) + Df * wf; I = I * ((A + .004) / (s.A + .004)) if If is None else I * (1 - wf) + If * wf      # indirektes Sonnenlicht der bewegten Platten: aus dem Standbild übertragen, wenn es nicht eigens gerechnet ist („indirekt“ in set.json)
+        s.sonne, s.himmel = farben(e); s.ding = farben(e, "ding")[0]; s.n, s.g, s.ex, s.ez, s.m0 = n, g, ex, ez, m0; s.lampe = np.zeros(3, np.float32); s.papier = np.ones(3, np.float32)
+        if frei: s.sonne, s.himmel, s.ding, s.lampe, s.papier = (np.array(frei.get(k, w), np.float32)[::-1] for k, w in (("sonne", 0), ("himmel", 0), ("ding", 0), ("glanz", (0, 0, 0)), ("papier", (1, 1, 1))))      # BGR
+        u = float(RG.daemmerung(t)) if hasattr(RG, "daemmerung") and not frei else 0.
         if u > 0: s.sonne, s.himmel, s.ding = [a * (1 + (np.array(b[::-1], np.float32) - 1) * u) for a, b in ((s.sonne, RG.LICHT["sonne_daemmerung"]), (s.himmel, RG.LICHT["himmel_daemmerung"]), (s.ding, RG.LICHT["ding_daemmerung"]))]      # die Sonne geht, blaue Stunde
-        L = s.A * s.himmel * ao + I * s.sonne * (.35 + .65 * float(V.mean() * 1.6)) * ao + D * s.sonne * V
+        L = A * s.himmel * ao + I * s.sonne * (.35 + .65 * float(V.mean() * 1.6)) * ao + D * s.sonne * V
+        if frei and s.Z is not None and max(frei["lampe"]) > .0005: L += s.Z * np.array(frei["lampe"], np.float32)[::-1] * (.4 + .6 * ao)
+        if getattr(RG, "KANTEN", False): L = s.kanten(L.astype(np.float32), Ph)
         return cv2.GaussianBlur(L, (0, 0), unschaerfe * KL) if unschaerfe * KL > .3 else L
+    def kanten(s, L, Ph):
+        """Saubere Umrisse scharfer Gegenstände: Wo ein Gegenstand vor der Wand endet, mischt ein Bildpunkt beide; Licht und Schatten passen dort nicht zusammen (helle, zackige Säume). Nur dort: Median, danach ein Hauch Weichheit."""
+        if Ph is not s.__dict__.get("ka_von"):
+            y = Ph[..., 1]; k = np.ones((3, 3), np.uint8); e = ((cv2.dilate(y, k) - cv2.erode(y, k)) > .22).astype(np.float32); e = np.minimum(1, cv2.GaussianBlur(cv2.resize(e, (B, H), interpolation=cv2.INTER_LINEAR), (0, 0), .8) * 1.3); z = np.where(e.max(1) > .02)[0]; s.ka_von, s.ka = Ph, (e[..., None], (max(0, z[0] - 3), min(H, z[-1] + 4)) if len(z) else None)
+        e, z = s.ka
+        if z is None: return L
+        a, b = z; T = L[a:b]; w = e[a:b]; m = cv2.GaussianBlur(cv2.medianBlur(T, 5), (0, 0), .65); L = L.copy(); L[a:b] = T * (1 - w) + m * w; return L
     def auf(s, o, Rm, w, h, koerper=(), nz=24):
         """Licht auf einer Karte (nz x nz Raster, BGR-Faktor relativ zu vollem Sonnenlicht)."""
         a = (np.arange(nz, dtype=np.float32) + .5) / nz - .5; X = o[None, None] + np.outer(-a, np.ones(nz))[..., None] * h * Rm[:, 2] + np.outer(np.ones(nz), a)[..., None] * w * Rm[:, 0]; X = X.astype(np.float32); V = s.lese(s.g, X, s.ex, s.ez, s.m0)
@@ -232,11 +281,13 @@ def belichtung(f, t, n_max=44, px=1.7, h=.56):
     x = (np.arange(n) + .5) / n * 2 - 1; return [t + float(q) * h / FPS for q in x], list(.5 + .5 * np.cos(np.pi * x))
 
 RGL = GLR = None
+@functools.lru_cache(maxsize=24)
+def netz_umriss(was): z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "netze_ziffern.npz"))[was + "/ziffer"][:, :3]; q = z.reshape(-1, 3, 3); return q[np.ptp(q, 1).max(1) > .02].reshape(-1, 3)      # ohne die winzigen Dreiecke der Fasen
 def koerper_ebene(was, farbe, posen):
     """3D-Körper (Metall, Glas, Spiegelungen) mit Bewegungsunschärfe über die Posen; posen = [(x, y, z, rx, ry, rz[, maßstab])]."""
     global GLR
-    if GLR is None: GLR = gl.Rendern(RG.KAM_Y, RG.F_PX * KL, B, H, linear(lies(os.path.join(P, "bilder", "komet_gross.png"))[..., ::-1]), RG.HELL, RG.GLANZ)
-    z = GLR.koerper(was, farbe, [(p[:3], RG.rot(*p[3:6]), p[6] if len(p) > 6 else 1.) for p in posen], RGL.ding[::-1])
+    if GLR is None: GLR = gl.Rendern(RG.KAM_Y, RG.F_PX * KL, B, H, linear(lies(os.path.join(P, getattr(RG, "LOGO_BILD", "bilder/komet_gross.png")))[..., ::-1]), RG.HELL, RG.GLANZ, ziffern=hasattr(RG, "dinge"), lampe=getattr(RG, "WELT2", "lampenwelt" if hasattr(RG, "licht") and RGL.Z is not None else ""))
+    z = GLR.koerper(was, farbe, [(p[:3], RG.rot(*p[3:6]), p[6] if len(p) > 6 else 1.) for p in posen], RGL.ding[::-1], ton2=RG.ZAHLENLICHT(posen) if was[0] == "z" and hasattr(RG, "ZAHLENLICHT") else RGL.lampe[::-1])
     if z is None: return None
     e = Ebene(z[0], z[1], z[2].shape[1], z[2].shape[0]); e.a[...] = z[2]; return e
 
@@ -300,6 +351,24 @@ def papier(tex, o, Rm, w, h, bieg, n=8):
         u0, u1 = (.0 if i == 0 else .22), (.0 if i == n - 1 else .06); f = lambda A, k: A[i] + (A[i + 1] - A[i]) * k; eck = np.array([f(L, -u0), f(Q, -u0), f(Q, 1 + u1), f(L, 1 + u1)], np.float32); st = tex[max(0, round((i - u0) / n * th)):min(th, round((i + 1 + u1) / n * th))].copy(); st[..., :3] *= .92 + .24 * math.sin(m[i]); e.ueber(einpassen(st, eck, kas))
     return e
 
+@functools.lru_cache(maxsize=32)
+def bild_tex(p, br=900):
+    """Bild einer Karte (PNG mit Alpha), vormultipliziert und linear."""
+    im = lies(os.path.join(P, p), True); im = im if im.shape[2] == 4 else np.dstack([im, np.full(im.shape[:2], 255, np.uint8)]); a = im[..., 3:].astype(np.float32) / 255; z = np.dstack([linear(im[..., :3]) * a, a]).astype(np.float32); return cv2.resize(z, (br, round(z.shape[0] * br / z.shape[1])), interpolation=cv2.INTER_AREA) if z.shape[1] > br else z
+def pappe(vorn, hinten, o, Rm, w, h, licht, dicke=.05):
+    """Karte aus Pappe mit zwei Seiten: zeigt je nach Drehung Vorder- oder Rückseite; Umriss kommt aus dem Alpha des Bilds."""
+    vs = float(Rm[:, 1] @ (o - np.array((0, RG.KAM_Y, 0)))) > 0; tx = vorn if vs else hinten; e = None
+    for y in ((dicke, dicke / 2, 0.) if vs else (0., dicke / 2, dicke)):
+        v = ecken(o, Rm, w, h, y); v = v if vs else v[[1, 0, 3, 2]]
+        if e is None: kas = kasten(np.vstack([ecken(o, Rm, w, h, q) for q in (0., dicke)])); e = Ebene(*kas)
+        if kas[2] <= 1 or kas[3] <= 1: return e
+        z = einpassen(tx, v, kas); z[..., :3] = z[..., :3] * licht if y == (0. if vs else dicke) else z[..., 3:] * np.array((.52, .60, .66), np.float32) * licht; e.ueber(z)
+    return e
+def faden(p, q, dicke, farbe):
+    """Schnur zwischen zwei Weltpunkten."""
+    (a, b), d = RG.projiziere(np.array([p, q])); br = dicke * RG.F_PX * KL / float(d.mean()); kas = kasten(np.array([a, b], np.float32), 8); e = Ebene(*kas); m = np.zeros((kas[3], kas[2]), np.uint8); n = np.array((b[1] - a[1], a[0] - b[0])); n = n / max(1e-6, np.linalg.norm(n)) * br / 2; cv2.fillConvexPoly(m, np.round((np.array([a + n, b + n, b - n, a - n]) - kas[:2]) * 16).astype(np.int32), 255, cv2.LINE_AA, 4)
+    m = (m.astype(np.float32) / 255)[..., None]; e.a[...] = np.dstack([m * np.array(farbe, np.float32), m]); return e
+
 def mittel(ebenen, gew=None):
     if len(ebenen) == 1: return ebenen[0]
     g = [1 / len(ebenen)] * len(ebenen) if gew is None else [k / sum(gew) for k in gew]
@@ -317,7 +386,9 @@ def bild(i):
     def karten_pose(n, tt):
         z = RG.karte(n, tt)
         if z is None: return None
-        p, q, k = z; hk, (px, py), pw = k["aus"]; hp = RG.handy(hk, tt); w, h = k["gr"]
+        p, q, k = z; w, h = k["gr"]
+        if "aus" not in k: return np.array(p[:3], float), RG.rot(*p[3:]), w * q, h * q, .1, q
+        hk, (px, py), pw = k["aus"]; hp = RG.handy(hk, tt)
         if hp is None: g = 1.; o, Rm = p[:3], RG.rot(*p[3:])
         else:
             s0 = RG.schirm_punkt(hp, px, py, .05); q1 = min(1., max(0., q)); o = s0 * (1 - q) + p[:3] * q; a = np.array(hp[3:]) * (1 - q1) + np.array(p[3:]) * q1; Rm = RG.rot(*a); g = (pw / 402 * RG.SB / w) * (1 - q) + q
@@ -326,8 +397,20 @@ def bild(i):
     lo = RG.logo(t)
     if lo is not None: lp, lx = lo; koerper.append((np.array(lp[:3], np.float32), RG.rot(*lp[3:]).astype(np.float32), RG.LOGO_GR * lx, RG.LOGO_GR * lx, 1.25 * lx, .9)) if lx > .2 else None
     nah = (min(p[1] for _, p in handys) if handys else -11.5) if lo is None else (lambda q: (1 - q) * (min([p[1] for _, p in handys if p[2] > -9] + [-8.4])) + q * -11.5)(min(1., max(0., (lo[1] - .25) / .5))); fokus = nah - RG.KAM_Y - .5
-    can = RGL.wand(t, koerper, 1.2 + 9. * (1 - fokus / (SET.WAND_Y - RG.KAM_Y)))
+    if hasattr(RG, "fokus"): nah = RG.fokus(t, nah); fokus = nah - RG.KAM_Y - .5
+    dg = RG.dinge(t) if hasattr(RG, "dinge") else {}
+    can = RGL.wand(t, koerper, getattr(RG, "GRUNDSCHAERFE", 1.2) + 9. * abs(1 - fokus / (SET.WAND_Y - RG.KAM_Y)), list(dg.values()))
     can += RGL.staub(t, fokus)
+    def ding(id):                                                          # freies 3D-Ding (Zahl): dinge(t) = {id: (netz, farbe, (x, y, z, rx, ry, rz, größe)[, schattenkraft])}
+        was, farbe, p = dg[id][:3]; f = lambda tt: (lambda q: None if q is None or q[0] != was else ecken(np.array(q[2][:3]), RG.rot(*q[2][3:6]), q[2][6] * .8, q[2][6]))(RG.dinge(tt).get(id)); e = koerper_ebene(was, farbe, [q[2] for q in (RG.dinge(z).get(id) for z in zeiten(f, t)) if q is not None and q[0] == was] or [p])
+        if e is not None: lege(can, e)
+    def bildkarte(n, z):
+        c = RG.KARTEN[n]; f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(karten_pose(n, tt)); X = [(q, k) for q, k in ((karten_pose(n, y), k) for y, k in zip(*belichtung(f, t, 30, 1.6))) if q is not None]; l = RGL.auf(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3]).mean(); lf = (.72 + float(l) * np.array((.24, .33, .42), np.float32)) * RGL.papier; vb, hb = bild_tex(c["bild"] if isinstance(c["bild"], str) else c["bild"](t)), bild_tex(c.get("rueck") if isinstance(c.get("rueck"), str) else c["rueck"](t) if "rueck" in c else c["bild"] if isinstance(c["bild"], str) else c["bild"](t))
+        if "faden" in c: lege(can, mittel([faden(*c["faden"](y), .055, np.array((.20, .30, .42)) * lf) for y in zeiten(f, t)][:12]))
+        lege(can, mittel([pappe(vb, hb, *q[:4], lf) for q, _ in X], [k for _, k in X]), min(1., z[5] * 7))
+    hinten = max([p[1] for _, p in handys]) if handys else 99.
+    for id in sorted([i for i in dg if dg[i][2][1] >= hinten or not handys], key=lambda i: -dg[i][2][1]): ding(id)      # hinter dem Handy
+    for n, z in sorted([(n, z) for n, z in karten if "bild" in RG.KARTEN[n] and z[0][1] >= hinten], key=lambda q: -q[1][0][1]): bildkarte(n, z)
     for k, p in handys:
         eck_t = lambda tt: (lambda pp: None if pp is None else ecken(pp[:3] + RG.rot(*pp[3:]) @ np.array((0, -(RG.HD / 2 + .006), 0)), RG.rot(*pp[3:]), RG.SB, RG.SH))(RG.handy(k, tt)); zs = [z for z in zeiten(eck_t, t) if RG.handy(k, z) is not None] or [t]
         e = koerper_ebene("handy", RG.HANDYS[k], [RG.handy(k, z) for z in zs])
@@ -339,7 +422,7 @@ def bild(i):
             if id not in RG.OHNE_LOCH: x0, y0, w, h = max(0, x0 - 5), y0 - 5, w + 10, h + 10; w = min(w, SW - x0); m = runde_maske(w, h, r["r"] * f + 5).astype(np.float32) / 255 * min(1, q * 8); m[5:-5, 5:-5] = np.maximum(m[5:-5, 5:-5], runde_maske(w - 10, h - 10, r["r"] * f).astype(np.float32) / 255); m = m[..., None]; g = tex[max(0, y0 - 14):max(1, y0 - 6), x0 + w // 3:x0 + 2 * w // 3].reshape(-1, 3).mean(0) * .8; tex[y0:y0 + h, x0:x0 + w] = tex[y0:y0 + h, x0:x0 + w] * (1 - m) + g * m
             gr = 1 + (RG.HEBEN[id][5] - 1) * q; px = SW / RG.SB; cx, cy = x0 + w / 2 + (.34 * ho + RG.HEBEN[id][6][0] * q) * px, y0 + h / 2 + (.40 * ho - RG.HEBEN[id][6][1] * q) * px; kl = 6; sm = np.zeros((SHO // kl, SW // kl), np.float32); a = [int(round(v / kl)) for v in (cx - w * gr / 2, cy - h * gr / 2, cx + w * gr / 2, cy + h * gr / 2)]; cv2.rectangle(sm, (a[0] + 6, a[1] + 6), (a[2] - 6, a[3] - 6), 1., -1); sm = cv2.GaussianBlur(sm, (0, 0), max(1., (.10 + .26 * ho) * px / kl)); tex = tex * (1 - .74 * min(1, q * 2) * cv2.resize(sm, (SW, SHO), interpolation=cv2.INTER_LINEAR)[..., None])
         for n, z in karten:
-            if RG.KARTEN[n]["aus"][0] == k and z[5] < 1.02:                                      # Schatten der herauswachsenden Karte
+            if RG.KARTEN[n].get("aus", " ")[0] == k and z[5] < 1.02:                                      # Schatten der herauswachsenden Karte
                 q = min(1., z[5]); px, py = RG.KARTEN[n]["aus"][1]; f = SW / 402 / 6; sm = np.zeros((SHO // 6, SW // 6), np.float32); w, h = z[2] * SW / RG.SB / 6, z[3] * SW / RG.SB / 6; l = RG.rot(*p[3:]).T @ (z[0] - p[:3]); cx, cy = (l[0] / RG.SB + .5) * SW / 6 + 14 * q, (.5 - l[2] / RG.SH) * SHO / 6 + 18 * q; (cv2.ellipse(sm, (int(cx), int(cy)), (max(1, int(w * .47)), max(1, int(h * .47))), 0, 0, 360, 1., -1) if "blase" in RG.KARTEN[n] else cv2.rectangle(sm, (int(cx - w / 2), int(cy - h / 2)), (int(cx + w / 2), int(cy + h / 2)), 1., -1)); tex = tex * (1 - .7 * min(1, q * 3) * cv2.resize(cv2.GaussianBlur(sm, (0, 0), 2 + 16 * q), (SW, SHO))[..., None])
         a = schirm_maske()[..., None]; tex = np.dstack([tex * a * RG.HELL, a]).astype(np.float32)
         S = sum(einpassen(tex, eck_t(z), (e.x, e.y, e.a.shape[1], e.a.shape[0])) for z in zs) / len(zs); e.a[..., :3] += S[..., :3] * np.clip(e.a[..., 3:], 0, 1)          # Glasspiegelung + leuchtender Bildschirm
@@ -352,20 +435,23 @@ def bild(i):
             f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(element_pose(id, tt, bn)); zs = zeiten(f, t)
             lege(can, mittel([platte(tx * RG.HELL, *q[:5], .10 * min(1, q[5] * 4), RG.SEITE.get(id, (.16, .07, .035)), lf) for q in (element_pose(id, y, bn) for y in zs) if q is not None]))
     for n, z in sorted(karten, key=lambda q: -q[1][0][1]):
-        c = RG.KARTEN[n]; f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(karten_pose(n, tt)); zs = zeiten(f, t, *(() if "clip" in c else (24, 1.8))); l = RGL.auf(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3])[..., None]; lf = .80 + l * np.array((.20, .27, .34), np.float32)
+        c = RG.KARTEN[n]
+        if "bild" in c: z[0][1] < hinten and bildkarte(n, z); continue
+        f = lambda tt: (lambda q: None if q is None else ecken(q[0], q[1], q[2], q[3]))(karten_pose(n, tt)); zs = zeiten(f, t, *(() if "clip" in c else (24, 1.8))); l = RGL.auf(np.array(z[0], np.float32), z[1].astype(np.float32), z[2], z[3])[..., None]; lf = .80 + l * np.array((.20, .27, .34), np.float32)
         if "zettel" in c: tx = zettel_tex(c["zettel"]); tx = np.dstack([tx[..., :3] * cv2.resize(lf, tx.shape[1::-1], interpolation=cv2.INTER_CUBIC) * 1.07, tx[..., 3:]]).astype(np.float32); lege(can, mittel([papier(tx, *q[:4], c.get("biegung", .5)) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 7)); continue
         if "blase" in c: tx = blase_tex(c["blase"]); tx = np.dstack([tx[..., :3] * (.55 + .62 * cv2.resize(lf, tx.shape[1::-1], interpolation=cv2.INTER_CUBIC)), tx[..., 3:]]).astype(np.float32); X = [(q, k) for q, k in ((karten_pose(n, y), k) for y, k in zip(*belichtung(f, t))) if q is not None]; lege(can, mittel([flach(tx, *q[:4]) for q, _ in X], [k for _, k in X]), min(1., z[5] * 7)); continue
         im = fuellen(clip_bild(c["clip"], t - c["t"] + c["von"]), 940, 1254, 1.04); m = runde_maske(940, 1254, 940 * .42 / c["gr"][0]).astype(np.float32)[..., None] / 255; tx = np.dstack([linear(im) * m, m]).astype(np.float32)
         lege(can, mittel([platte(tx * RG.HELL, *q[:5], .13, (.62, .66, .70), lf) for q in (karten_pose(n, y) for y in zs) if q is not None]), min(1., z[5] * 9))
+    for id in sorted([i for i in dg if handys and dg[i][2][1] < hinten], key=lambda i: -dg[i][2][1]): ding(id)                    # vor dem Handy
     if lo is not None:
-        f = lambda tt: (lambda q: None if q is None else ecken(q[0][:3], RG.rot(*q[0][3:]), RG.LOGO_GR * q[1], RG.LOGO_GR * q[1]))(RG.logo(tt)); e = koerper_ebene("logo", "", [(*q[0], q[1]) for q in (RG.logo(z) for z in zeiten(f, t)) if q is not None])
+        f = lambda tt: (lambda q: None if q is None else ecken(q[0][:3], RG.rot(*q[0][3:]), RG.LOGO_GR * q[1], RG.LOGO_GR * q[1]))(RG.logo(tt)); e = koerper_ebene("logo", "", [(*q[0], q[1] * RG.LOGO_GR / 5.6) for q in (RG.logo(z) for z in zeiten(f, t)) if q is not None])
         if e is not None: lege(can, e)
     return fertig(can, i)
 
 _vig = None
 def fertig(L, i):
     """Objektiv und Film: Überstrahlen, Vignette, sanfte Schulter, feines Korn."""
-    global _vig
+    global _vig; L = np.maximum(L, 0)                             # scharfes Vergrößern schwingt neben dunklen Kanten leicht unter null; ohne das würden daraus weiße Punkte
     if _vig is None: yy, xx = np.mgrid[0:H, 0:B].astype(np.float32); _vig = (1 - .17 * smooth((np.hypot((xx - B / 2) / B, (yy - H / 2) / H * 1.1) - .30) / .62))[..., None]
     k = cv2.resize(np.maximum(L - .82, 0), (B // 6, H // 6), interpolation=cv2.INTER_AREA); L = L + .16 * cv2.resize(cv2.GaussianBlur(k, (0, 0), 9 * KL) + .6 * cv2.GaussianBlur(k, (0, 0), 28 * KL), (B, H), interpolation=cv2.INTER_LINEAR); L = L * _vig
     p = L.max(-1, keepdims=True); s, d = .78, .22; q = np.where(p > s, 1 - d * d / np.maximum(p + d - s, 1e-3), p); L = L * (q / np.maximum(p, 1e-6)); g = 1 - 1 / (.18 * np.maximum(p - q, 0) + 1); L = L * (1 - g) + q * g          # farbtreue Schulter (wie Khronos Neutral)

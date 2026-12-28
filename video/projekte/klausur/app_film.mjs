@@ -1,0 +1,19 @@
+// Spot „Klausur“: echte App, Konto „Mia“. Plan im Chat (create_study_plan), Abfrage im Chat, Seite „Lernen“ mit einem Plan aus „Für Klausur planen“.
+import {film, chat, zuhause, mit, warte, neuHeute, HIMMEL} from '../../tools/app_szenen.mjs';
+const um = '2027-01-12T16:20:00+01:00';
+export default film(import.meta.url, {zeit: um, status: {n: ['16:20', true], home: ['16:21', false]}, szenen: Z => ({
+  chat: chat(Z.chat, {um, texte: ['Na klar, das schaffst du! 💪\n\n📚 **Dein Plan bis Montag**\n• Mi: Ableitungen\n• Do: Integrale\n• Fr: Funktionen\n• Sa: Vektoren\n• So: Stochastik\n\nJeden Tag 30 Minuten, ich erinnere dich.']}),
+  quiz: (s => ({...s, heben: Object.fromEntries(Object.entries(s.heben).map(([k, v]) => ['q_' + k, v]))}))(chat(Z.quiz, {um: '2027-01-13T16:32:00+01:00', vorher: [{role: 'user', text: 'Frag mich ab!'}, {role: 'model', text: '🎓 **Frage 1 von 10**\n\nWas ist die Ableitung von x³?'}], texte: ['✅ **Richtig!**\n\nWeiter geht’s mit Frage 2.']})),
+  // Seite „Lernen“: den Plan legt die App selbst an (5 Tage vor der Klausur je eine Einheit); danach vergehen die Tage, jeden Tag wird eine Einheit erledigt
+  lernen: {wer: 'guest', sek: Z.lernen.sek, css: '.ln-u .ln-card,.ln-ok{transition:none!important}.ln-del{visibility:hidden}.ln-ring::before,.ln-ring{transition:none!important}', vor: `(async () => { ${neuHeute} ${warte(400)} const P = d => post('/app/api/lernen', d), alt = await api('/app/api/lernen'); for (const u of [...Object.values(alt.days).flat(), ...alt.exams]) await P({action: 'delete', id: u.id});
+      await P({action: 'exam', date: '2027-01-18', fach: 'Mathe', thema: 'Ableitungen', time: '16:30', min: 30, tage: 5}); let d = await api('/app/api/lernen'); const U = Object.keys(d.days).sort().flatMap(k => d.days[k]); for (const u of U) await P({action: 'delete', id: u.id});
+      const T = ['Ableitungen', 'Integrale', 'Funktionen', 'Vektoren', 'Stochastik']; for (let i = 0; i < U.length; i++) await P({action: 'unit', date: U[i].date, time: '16:30', fach: 'Mathe', thema: T[i], min: 30}); lernPage(); ${warte(900)} window.PG = [...document.querySelectorAll('.sheet-bg')].reverse().find(x => x._lern); window.L0 = JSON.parse(JSON.stringify(lernData)); window.TAGE = U.map(u => u.date);
+      window.stand = k => { const L = JSON.parse(JSON.stringify(L0)), i = Math.min(k, TAGE.length - 1), h = k === 0 ? TAGE[0] : TAGE[i]; L.today = h; L.exams[0].tage = Math.round((Date.parse(L.exams[0].date) - Date.parse(h)) / 864e5); Object.values(L.days).flat().forEach(u => { u.done = TAGE.indexOf(u.date) < k; }); L.woche = {...L.woche, done: k, min: 30 * k}; L.serie = k; L.exams[0].geplant = Math.max(1, TAGE.length - i); lernData = L; PG._day = h; lernDraw(PG); const r = document.querySelector('.ln-head'); if (r) r.id = 'ringkarte'; }; stand(0); })()`,
+    bild: mit(Z.lernen, (t, Z, s5) => {
+      const k = Z.ab.filter(a => t >= a).length; if (window.K0 !== k) { window.K0 = k; stand(k); }
+      const p = Z.ab.reduce((q, a, i) => q + 20 * s5(K.seg(t, a, a + .36)), 0), r = document.querySelector('.ln-ring'); if (r) r.style.setProperty('--p', p.toFixed(2));
+      const b = document.querySelector('.ln-ring b'), l = Z.ab.filter(a => t >= a).at(-1); if (b) { const x = l === undefined ? 1 : K.seg(t, l, l + .34); b.style.display = 'inline-block'; b.style.transform = `scale(${1 + .32 * Math.sin(Math.PI * x)})`; }
+      const c = document.querySelector('.ln-cd'); if (c && l !== undefined) c.style.transform = `scale(${1 + .16 * Math.sin(Math.PI * K.seg(t, l, l + .3))})`;
+      if (t < .9) [...document.querySelectorAll('.ln-week, .ln-exam, .ln-list')].forEach((e, i) => { const x = K.seg(t, .15 + i * .1, .8 + i * .1); e.style.opacity = K.seg(x, 0, .35); e.style.transform = x < 1 ? `translateY(${(1 - K.aus(x)) * 40}px)` : ''; });
+    }), heben: {ringkarte: {sel: '#ringkarte', live: [.5, Z.lernen.sek]}}},
+  home: zuhause(HIMMEL.tag), home_leer: zuhause(HIMMEL.tag, true)})});

@@ -39,16 +39,29 @@ def studio(w=1536, h=768):
     s = sonnenrichtung(*SONNE["morgen"]); wi = np.degrees(np.arccos(np.clip(x * s[0] + y * s[1] + z * s[2], -1, 1))); g += np.clip(1.5 - wi / 5, 0, 1)[..., None] * c(16., 13., 9.)
     hinten = np.clip(y / .12, 0, 1)[..., None]; hell = np.clip(.62 + .38 * np.sin(x * 5 + z * 2.2) + .25 * z, .18, 1.)[..., None]; return (g * (1 - hinten) + hinten * c(.36, .42, .60) * (.30 + .95 * hell)).astype(np.float32)
 
+def lampenwelt(w=1536, h=768, lampe=(0., .42, .91)):
+    """Spiegelwelt am Abend: nur eine warme Hängelampe hinter und über den Dingen, der Raum davor ist dunkel. Wird je nach Lampenlicht (gl.py: ton2) zur Fensterwelt dazugerechnet."""
+    import numpy as np
+    u = (np.arange(w) + .5) / w; v = (np.arange(h) + .5) / h; ph, t = np.meshgrid(-(u - .5) * 2 * np.pi, (v - .5) * np.pi); x, y, z = np.cos(t) * np.cos(ph), np.cos(t) * np.sin(ph), np.sin(t); c = lambda *f: np.array(f)
+    l = np.array(lampe) / np.linalg.norm(lampe); wi = np.degrees(np.arccos(np.clip(x * l[0] + y * l[1] + z * l[2], -1, 1))); hinten = np.clip(y / .5 + .5, 0, 1)[..., None]
+    g = c(.030, .016, .009) * (1 + .6 * np.clip(z, -.5, 1))[..., None] + hinten * c(1., .47, .19) * (.10 + 1.05 * np.exp(-(wi / 42) ** 1.4))[..., None]; g += np.clip(1.5 - wi / 9, 0, 1)[..., None] * c(15., 8.6, 4.) + np.exp(-(wi / 24) ** 2)[..., None] * c(1.5, .75, .30); return g.astype(np.float32)
+
+def softboxwelt(w=1536, h=768):
+    """Spiegelwelt für goldene Zahlen: große Lichtwannen vor den Dingen, wie beim Schmuckfotografen – sonst spiegelt die Vorderseite nur den dunklen Raum hinter der Kamera."""
+    import numpy as np
+    u = (np.arange(w) + .5) / w; v = (np.arange(h) + .5) / h; ph, t = np.meshgrid(-(u - .5) * 2 * np.pi, (v - .5) * np.pi); x, y, z = np.cos(t) * np.cos(ph), np.cos(t) * np.sin(ph), np.sin(t); az = np.degrees(np.arctan2(x, -y)); el = np.degrees(np.arcsin(np.clip(z, -1, 1)))
+    b = lambda a, m, s: np.exp(-((a - m) / s) ** 2); vorn = np.clip(-y * 2 + .3, 0, 1); g = .10 + vorn * (.95 * b(az + .55 * el, -21, 15) + .42 * b(az + .55 * el, 30, 9) + 1.25 * b(el, 46, 14) * np.clip(1.5 - np.abs(az) / 60, 0, 1) + .40 * b(el, -40, 12)); return (g[..., None] * np.array((1., .955, .88))).astype(np.float32)
+
 # ------------------------------------------------ Blender-Teile (nur dort benutzt)
 def kamera(sc):
     import bpy
     cam = bpy.data.cameras.new("k"); cam.lens = KAM["brennweite"]; cam.sensor_fit = "VERTICAL"; cam.sensor_height = KAM["sensor"]; co = bpy.data.objects.new("k", cam); sc.collection.objects.link(co)
     co.location = KAM["ort"]; co.rotation_euler = (math.pi / 2, 0, 0); sc.camera = co; return co
 
-def putz(farbe):
+def putz(farbe, name="putz"):
     """Feiner, von Hand geglätteter Putz: große weiche Wolken, feines Korn, leichte Kellenspuren."""
     import iphone
-    m = iphone.mat("putz", farbe, 0, .92, spec=.25); nt = m.node_tree; b = nt.nodes["Principled BSDF"]; N = nt.nodes.new; tc = N("ShaderNodeTexCoord")
+    m = iphone.mat(name, farbe, 0, .92, spec=.25); nt = m.node_tree; b = nt.nodes["Principled BSDF"]; N = nt.nodes.new; tc = N("ShaderNodeTexCoord")
     def rausch(sk, det, rau, dehn=None):
         n = N("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = sk; n.inputs["Detail"].default_value = det; n.inputs["Roughness"].default_value = rau
         if dehn: mp = N("ShaderNodeMapping"); mp.inputs["Scale"].default_value = dehn; mp.inputs["Rotation"].default_value = (0, .5, 0); nt.links.new(tc.outputs["Object"], mp.inputs["Vector"]); nt.links.new(mp.outputs["Vector"], n.inputs["Vector"])
@@ -59,17 +72,22 @@ def putz(farbe):
     bu = N("ShaderNodeBump"); bu.inputs["Strength"].default_value = .8; bu.inputs["Distance"].default_value = .16; nt.links.new(h, bu.inputs["Height"]); nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
     mix = N("ShaderNodeMix"); mix.data_type = "RGBA"; mix.inputs[6].default_value = (*[c * .90 for c in farbe], 1); mix.inputs[7].default_value = (*[min(1, c * 1.07) for c in farbe], 1); nt.links.new(rausch(.13, 6, .6), mix.inputs[0]); nt.links.new(mix.outputs[2], b.inputs["Base Color"]); return m
 
-def baue_set(farbe):
-    """Wand mit Rundbogen-Nische und Fensterbank."""
+def baue_set(farbe, J=None):
+    """Wand mit Nische, dazu die Gegenstände aus requisiten.py. J = Inhalt von set.json: "nische": {"form": "bogen" (Standard) | "kreis" (r, mitte) | "eckig" (halb, unten, oben, ecke) | "keine"}, "dinge": [...]"""
     import bpy
-    m = putz(farbe); N = NISCHE; col = bpy.context.scene.collection; halb, u, bo = N["halb"], N["unten"], N["bogen"]
-    bogen = [(-halb, u), (halb, u)] + [(halb * math.cos(math.radians(a)), bo + halb * math.sin(math.radians(a))) for a in range(0, 181, 2)]
-    cu = bpy.data.curves.new("wand", "CURVE"); cu.dimensions = "2D"; cu.fill_mode = "BOTH"; cu.extrude = N["tiefe"] / 2; cu.bevel_depth = .16; cu.bevel_resolution = 5
-    for pts in ([(-150, -150), (150, -150), (150, 150), (-150, 150)], bogen):
-        sp = cu.splines.new("POLY"); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
-        for p, (x, z) in zip(sp.points, pts): p.co = (x, z, 0, 1)
-    o = bpy.data.objects.new("wand", cu); col.objects.link(o); o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, WAND_Y + N["tiefe"] / 2 + .16, 0); cu.materials.append(m)
-    bpy.ops.mesh.primitive_plane_add(size=300, location=(0, WAND_Y + N["tiefe"], 0), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(m)
+    J = J or {}; m = putz(farbe); N = {**NISCHE, **J.get("nische", {})}; form = N.get("form", "bogen"); col = bpy.context.scene.collection; halb, u, bo = N["halb"], N["unten"], N["bogen"]
+    if form == "kreis": bogen = [(N["r"] * math.cos(math.radians(a)), N["mitte"] + N["r"] * math.sin(math.radians(a))) for a in range(0, 360, 2)]
+    elif form == "eckig": e = N.get("ecke", .8); bogen = [(cx + e * math.cos(math.radians(a0 + 90 * i / 12)), cz + e * math.sin(math.radians(a0 + 90 * i / 12))) for cx, cz, a0 in ((halb - e, N["oben"] - e, 0), (-halb + e, N["oben"] - e, 90), (-halb + e, u + e, 180), (halb - e, u + e, 270)) for i in range(13)]
+    else: bogen = [(-halb, u), (halb, u)] + [(halb * math.cos(math.radians(a)), bo + halb * math.sin(math.radians(a))) for a in range(0, 181, 2)]
+    if form == "keine": bpy.ops.mesh.primitive_plane_add(size=300, location=(0, WAND_Y, 0), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(m)
+    else:
+        cu = bpy.data.curves.new("wand", "CURVE"); cu.dimensions = "2D"; cu.fill_mode = "BOTH"; cu.extrude = N["tiefe"] / 2; cu.bevel_depth = .16; cu.bevel_resolution = 5
+        for pts in ([(-150, -150), (150, -150), (150, 150), (-150, 150)], bogen):
+            sp = cu.splines.new("POLY"); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
+            for p, (x, z) in zip(sp.points, pts): p.co = (x, z, 0, 1)
+        o = bpy.data.objects.new("wand", cu); col.objects.link(o); o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, WAND_Y + N["tiefe"] / 2 + .16, 0); cu.materials.append(m)
+        bpy.ops.mesh.primitive_plane_add(size=300, location=(0, WAND_Y + N["tiefe"], 0), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(m)
+    if J.get("dinge"): import requisiten; requisiten.baue(J["dinge"], m)
 
 if __name__ == "__main__":      # Ausprobieren: python set.py <variante> <samples> <breite> <ausgabe.png>
     import sys, os, time, bpy, bmesh

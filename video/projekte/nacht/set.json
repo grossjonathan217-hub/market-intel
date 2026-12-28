@@ -1,0 +1,33 @@
+{
+ "farbe": [
+  0.62,
+  0.41,
+  0.33
+ ],
+ "himmel": [
+  0.8,
+  0.88,
+  1.0
+ ],
+ "himmel_staerke": 0.6,
+ "sonne_staerke": 5.2,
+ "sonnen": 4,
+ "dinge": [
+  {
+   "art": "haengelampe",
+   "ort": [
+    -0.2,
+    6.6,
+    7.9
+   ],
+   "r": 2.15,
+   "kraft": 11.0,
+   "sichtbar": 0.17
+  }
+ ],
+ "probe": {
+  "himmel": 0.03,
+  "sonne": 0,
+  "lampe": 1.0
+ }
+}

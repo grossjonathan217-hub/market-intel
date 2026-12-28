@@ -7,15 +7,26 @@
                                                              z. B. "ton SCHLUSS" = SCHLUSS statt STIMME aus regie.py -> <name>_schluss.mp4; "ton OHNE_STIMME" = nur Geräusche -> <name>_ohne_stimme.mp4
                                                              (beides auch für <name>_mit_text.mp4, wenn es da ist)
   python mach.py <projekt> pruefen                           fehlende/schwarze/doppelte Bilder, Blitzer, Länge, Lautheit
-  python mach.py <projekt> sichern | holen                   Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück
+  python mach.py <projekt> ansicht                           12 Bilder aus dem fertigen Video (mit Text, wenn vorhanden) auf einem Blatt -> <projekt>/ansicht.jpg: das ganze Video auf einen Blick
+  python mach.py <projekt> sichern [set] | holen             Set-Bilder, Kurzvideos und App-Aufnahmen klein nach <projekt>/vorrat packen (kommt ins Git) bzw. von dort nach build/ zurück; "set": nur die Set-Bilder (die teuerste Rechnung), z. B. solange die Stimme noch fehlt
   python mach.py <projekt> zurueck [bis_s]                   Einzelbilder aus dem fertigen ausgabe/<name>.mp4 zurückholen (bis zur Schrift am Ende): danach nur geänderte Sekunden mit "neu" verwerfen und "bilder" rechnen"""
 import os, sys, json, math, subprocess, importlib.util, glob, shutil
 T = os.path.dirname(os.path.abspath(__file__)); P = os.path.abspath(sys.argv[1]); m = sys.argv[2]; Z = os.path.join(P, "build", "film", "bilder"); os.makedirs(Z, exist_ok=True); NAME = os.path.basename(P); A = os.path.abspath(os.path.join(T, "..", "..", "ausgabe")); os.makedirs(A, exist_ok=True)
 sp = importlib.util.spec_from_file_location("regie", os.path.join(P, "regie.py")); RG = importlib.util.module_from_spec(sp); sp.loader.exec_module(RG); FPS, N = RG.FPS, round(RG.DAUER * RG.FPS)
 V, U = os.path.join(P, "vorrat"), os.path.join(P, "build"); G = os.path.join(P, RG.VORRAT_VON, "vorrat") if hasattr(RG, "VORRAT_VON") else V      # VORRAT_VON = "../test5" in regie.py: Set-Bilder und Kurzvideos von dort benutzen, nicht doppelt speichern
 def ff(*a): subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *map(str, a)], check=True)
+def platten_klein(q, z):                                            # Licht-Ebenen mit DWAB (Abweichung im Mittel 0,002, ein Drittel der Größe); Ort (P…) und schon Gepacktes unverändert
+    import OpenEXR; dwa = (OpenEXR.DWAA_COMPRESSION, OpenEXR.DWAB_COMPRESSION)
+    for d, _, fs in os.walk(q):
+        o = os.path.normpath(os.path.join(z, os.path.relpath(d, q))); os.makedirs(o, exist_ok=True)
+        for f in fs:
+            e = OpenEXR.File(f"{d}/{f}") if f.endswith(".exr") and f[0] != "P" else None
+            if e is None or e.header().get("compression") in dwa: shutil.copy(f"{d}/{f}", o); continue
+            OpenEXR.File({"compression": OpenEXR.DWAB_COMPRESSION, "dwaCompressionLevel": 25., "type": OpenEXR.scanlineimage}, {"RGB": next(iter(e.channels().values())).pixels[..., :3].copy()}).write(f"{o}/{f}")
+if m == "sichern" and sys.argv[3:] == ["set"]:
+    shutil.rmtree(V + "/platten", ignore_errors=True); platten_klein(U + "/film/platten", V + "/platten"); print("gesichert:", round(sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(V) for f in fs) / 1e6, 1), "MB"); sys.exit()
 if m == "sichern":                                                # Bildfolgen als fast verlustfreies Video (4:4:4), alles andere als Kopie
-    shutil.rmtree(V, ignore_errors=True); os.makedirs(V + "/clips"); os.makedirs(V + "/app"); G != V or shutil.copytree(U + "/film/platten", V + "/platten"); folge = lambda q, z, crf: ff("-framerate", FPS, "-start_number", min(int(f[:4]) for f in os.listdir(os.path.dirname(q)) if f[:4].isdigit()), "-i", q, "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-pix_fmt", "yuv444p", "-vf", "scale=out_color_matrix=bt709:out_range=pc", "-color_range", "pc", "-colorspace", "bt709", z)
+    shutil.rmtree(V, ignore_errors=True); os.makedirs(V + "/clips"); os.makedirs(V + "/app"); G != V or platten_klein(U + "/film/platten", V + "/platten"); folge = lambda q, z, crf: ff("-framerate", FPS, "-start_number", min(int(f[:4]) for f in os.listdir(os.path.dirname(q)) if f[:4].isdigit()), "-i", q, "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-pix_fmt", "yuv444p", "-vf", "scale=out_color_matrix=bt709:out_range=pc", "-color_range", "pc", "-colorspace", "bt709", z)
     for d in {c.get("ordner") or (n + "_foto" if os.path.isdir(f"{U}/clips/{n}_foto") else n) for n, c in RG.CLIPS.items()}: glob.glob(f"{G}/clips/{d}.*.mkv") or folge(f"{U}/clips/{d}/%04d.png", f"{V}/clips/{d}.{min(int(f[:4]) for f in os.listdir(f'{U}/clips/{d}') if f[:4].isdigit())}.mkv", 10)
     for d in sorted(os.listdir(U + "/app")):
         q = f"{U}/app/{d}"
@@ -51,6 +62,8 @@ if m == "zurueck":                                               # neue Sitzung,
     if getattr(RG, "SCHRIFT", None): sys.path.insert(0, T); from schrift import Schrift; bis = min(N, int(Schrift(RG.SCHRIFT, os.path.join(P, "build", "film", "schrift")).ab * FPS))
     if len(sys.argv) > 3: bis = min(bis, round(float(sys.argv[3]) * FPS))
     ff("-i", f"{A}/{NAME}.mp4", "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-frames:v", bis, "-start_number", 0, "-compression_level", 1, Z + "/%04d.png"); print(len(glob.glob(Z + "/*.png")), "von", N, "Bildern da; der Rest entsteht mit: bilder")
+if m == "ansicht":
+    q = next(f for f in (f"{A}/{NAME}_mit_text.mp4", f"{A}/{NAME}.mp4") if os.path.exists(f)); ff("-i", q, "-vf", f"fps=12/{RG.DAUER - .1:.3f}:round=near,scale=300:-2:flags=area,tile=6x2:padding=6:color=white", "-frames:v", 1, "-q:v", 4, P + "/ansicht.jpg"); print(P + "/ansicht.jpg")
 if m == "neu":
     for i in range(round(float(sys.argv[3]) * FPS), min(N, round(float(sys.argv[4]) * FPS))):
         if os.path.exists(f"{Z}/{i:04d}.png"): os.remove(f"{Z}/{i:04d}.png")

@@ -1,0 +1,21 @@
+{
+ "farbe": [
+  0.03,
+  0.15,
+  0.095
+ ],
+ "himmel": [
+  0.8,
+  0.88,
+  1.0
+ ],
+ "himmel_staerke": 0.6,
+ "sonne_staerke": 5.2,
+ "sonnen": 3,
+ "nische": {
+  "form": "bogen",
+  "halb": 6.4,
+  "unten": -22,
+  "bogen": 4.6
+ }
+}
