@@ -1,0 +1,488 @@
+{
+ "title": "In this town, everyone is born with a balloon (Part 1)",
+ "caption": "In this town, everyone is born with a balloon. And you can NEVER let go. 🎈 What would you do? Part 2 is on my page! #inthistown #storytime #part1 #fyp",
+ "part": 1,
+ "parts": 2,
+ "voice_engine": "eleven",
+ "eleven": {
+  "voice": "brian"
+ },
+ "concept": "balloon",
+ "npc_tags": false,
+ "auto_stickers": false,
+ "auto_actions": false,
+ "pace": {
+  "line_gap": 0.13,
+  "beat_gap": 0.16,
+  "cut": 1.7,
+  "swish_db": -32
+ },
+ "music": {
+  "bpm": 104,
+  "key": "C",
+  "seed": 31
+ },
+ "cast": {
+  "milo": {
+   "name": "Milo",
+   "skin": "#f1c27d",
+   "hair": "#7a4a21",
+   "hair_style": "messy",
+   "shirt": "#3fa9f5",
+   "pants": "#2d3a5a",
+   "acc": [
+    "jacket"
+   ],
+   "jacket": "#1f6fd6",
+   "balloon": {
+    "size": 0.55,
+    "color": "#ffd23f"
+   },
+   "caption": "#8fd3ff"
+  },
+  "nia": {
+   "name": "Nia",
+   "skin": "#8d5524",
+   "hair": "#241208",
+   "hair_style": "curly",
+   "shirt": "#ff7eb6",
+   "pants": "#ffffff",
+   "acc": [
+    "blush"
+   ],
+   "balloon": {
+    "size": 1.05,
+    "color": "#ff3b4e"
+   },
+   "caption": "#ffb3d1"
+  },
+  "mayor": {
+   "name": "Mayor Goldie",
+   "skin": "#ffdbac",
+   "hair": "#f4f4f4",
+   "hair_style": "bun",
+   "shirt": "#6c2bd9",
+   "pants": "#3b1a7a",
+   "acc": [
+    "glasses",
+    "chain"
+   ],
+   "balloon": {
+    "size": 2.1,
+    "color": "#ffc400",
+    "gold": true,
+    "chain": true
+   },
+   "caption": "#d9b8ff"
+  },
+  "pike": {
+   "name": "Officer Pike",
+   "skin": "#e0ac69",
+   "hair": "#3b2a1a",
+   "hair_style": "police",
+   "shirt": "#2a4fa8",
+   "pants": "#1b2a52",
+   "acc": [
+    "badge",
+    "beard"
+   ],
+   "balloon": {
+    "size": 0.95,
+    "color": "#3d7bff"
+   },
+   "caption": "#a9c6ff"
+  }
+ },
+ "beats": [
+  {
+   "bg": "plaza_day",
+   "energy": "high",
+   "on_screen": [
+    "milo"
+   ],
+   "focus": "milo",
+   "npc": "stand",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "In this town, everyone is born with a balloon.",
+     "shots": [
+      "drone",
+      "balloons"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And it is strictly forbidden to ever let go.",
+     "shots": [
+      "hand:milo",
+      "closeup:milo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "If your balloon pops, you have until sunset to leave. Forever.",
+     "shots": [
+      "npc:4",
+      "npcsad:4"
+     ],
+     "do": [
+      {
+       "act": "pop",
+       "at": "pops",
+       "who": "npc4"
+      },
+      {
+       "act": "sfx",
+       "at": "pops",
+       "name": "balloon_pop"
+      }
+     ],
+     "npc": "scared"
+    }
+   ]
+  },
+  {
+   "bg": "plaza_day",
+   "label": "MAYOR GOLDIE",
+   "sub": "Biggest balloon in town",
+   "label_color": "#6c2bd9",
+   "energy": "mid",
+   "on_screen": [
+    "mayor"
+   ],
+   "focus": "mayor",
+   "npc": "stand",
+   "mood": {
+    "mayor": "happy_calm"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "The bigger your balloon, the more important you are. This is Mayor Goldie.",
+     "shots": [
+      "crowd",
+      "hero:mayor"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "Hers is solid gold, and nobody is allowed to touch it.",
+     "shots": [
+      "balloon:mayor",
+      "chain:mayor"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "Big balloons go to the front of every line. Small balloons go to the back.",
+     "shots": [
+      "queue",
+      "queue_back"
+     ],
+     "npc": "queue"
+    }
+   ]
+  },
+  {
+   "bg": "plaza_day",
+   "label": "MILO",
+   "sub": "Smallest balloon in town",
+   "label_color": "#1f8fe6",
+   "energy": "mid",
+   "on_screen": [
+    "milo",
+    "nia"
+   ],
+   "focus": "milo",
+   "npc": "laugh",
+   "mood": {
+    "milo": "sad"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "And this is Milo. Smallest balloon in town.",
+     "shots": [
+      "hero:milo",
+      "balloon:milo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "Everybody laughs at him. Everybody except Nia, his best friend.",
+     "shots": [
+      "crowd",
+      "two:nia:milo"
+     ],
+     "do": [
+      {
+       "act": "mood",
+       "at": "except",
+       "who": "milo",
+       "mood": "happy_calm"
+      },
+      {
+       "act": "npc",
+       "at": "except",
+       "npc": "stand"
+      }
+     ]
+    }
+   ],
+   "pos": {
+    "milo": [
+     -1.8,
+     1
+    ],
+    "nia": [
+     1.9,
+     -0.2
+    ]
+   }
+  },
+  {
+   "bg": "plaza_day",
+   "energy": "low",
+   "on_screen": [
+    "milo",
+    "nia"
+   ],
+   "focus": "nia",
+   "npc": "scared",
+   "mood": {
+    "milo": "shock",
+    "nia": "shock"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Then, on Tuesday morning, the whole town hears it.",
+     "shots": [
+      "wide:nia",
+      "balloon:nia"
+     ],
+     "do": [
+      {
+       "act": "pop",
+       "at": 1.0,
+       "after": true,
+       "who": "nia"
+      },
+      {
+       "act": "sfx",
+       "at": 1.0,
+       "after": true,
+       "name": "balloon_pop"
+      }
+     ],
+     "pause": 0.75
+    },
+    {
+     "who": "narrator",
+     "text": "Nia's balloon is gone.",
+     "shots": [
+      "closeup:nia"
+     ],
+     "do": [
+      {
+       "act": "mood",
+       "at": 0,
+       "who": "nia",
+       "mood": "sad"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_day",
+   "label": "OFFICER PIKE",
+   "sub": "Never breaks a rule",
+   "label_color": "#2a4fa8",
+   "energy": "mid",
+   "on_screen": [
+    "pike",
+    "nia",
+    "milo"
+   ],
+   "focus": "pike",
+   "enter": [
+    "pike"
+   ],
+   "npc": "away",
+   "mood": {
+    "milo": "shock",
+    "nia": "sad",
+    "pike": "angry"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Officer Pike is there in ten seconds.",
+     "shots": [
+      "hero:pike"
+     ]
+    },
+    {
+     "who": "pike",
+     "text": "Rules are rules. You leave at sunset.",
+     "shots": [
+      "closeup:pike"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "The whole town turns around. Nobody helps her.",
+     "shots": [
+      "crowd",
+      "closeup:nia"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_day",
+   "energy": "mid",
+   "on_screen": [
+    "milo",
+    "mayor",
+    "nia"
+   ],
+   "focus": "milo",
+   "npc": "stand",
+   "mood": {
+    "nia": "sad"
+   },
+   "lines": [
+    {
+     "who": "milo",
+     "text": "Take mine!",
+     "shots": [
+      "low:milo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "says Milo. But the mayor only laughs.",
+     "shots": [
+      "ots:mayor:milo"
+     ],
+     "do": [
+      {
+       "act": "mood",
+       "at": "only",
+       "who": "mayor",
+       "mood": "happy_calm"
+      }
+     ]
+    },
+    {
+     "who": "mayor",
+     "text": "One balloon. One person. Forever.",
+     "shots": [
+      "closeup:mayor"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_sunset",
+   "energy": "low",
+   "on_screen": [
+    "nia"
+   ],
+   "focus": "nia",
+   "npc": "stand",
+   "mood": {
+    "nia": "sad"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "The sun goes down. Nia walks to the gate, all alone.",
+     "shots": [
+      "aerial",
+      "walk:nia"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "Nobody who walked out of that gate has ever come back.",
+     "shots": [
+      "behind:nia",
+      "closeup:nia"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_sunset",
+   "energy": "high",
+   "on_screen": [
+    "milo",
+    "mayor",
+    "nia"
+   ],
+   "focus": "milo",
+   "npc": "scared",
+   "mood": {
+    "mayor": "shock",
+    "nia": "shock",
+    "milo": "angry"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "And then, Milo does the one thing nobody has ever done.",
+     "shots": [
+      "low:milo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "He opens his hand.",
+     "shots": [
+      "hand:milo",
+      "medium:milo"
+     ],
+     "do": [
+      {
+       "act": "release",
+       "at": "opens",
+       "who": "milo"
+      }
+     ],
+     "pause": 0.25
+    },
+    {
+     "who": "narrator",
+     "text": "The whole town screams. The balloon goes up, and up, and up.",
+     "shots": [
+      "crowd",
+      "up:milo",
+      "up:milo"
+     ],
+     "npc": "panic"
+    },
+    {
+     "who": "narrator",
+     "text": "And then, it stops. And the mayor turns white. Because now, it is coming back.",
+     "shots": [
+      "balloon:milo",
+      "closeup:mayor",
+      "up:milo"
+     ],
+     "do": [
+      {
+       "act": "return",
+       "at": "coming",
+       "who": "milo"
+      }
+     ],
+     "npc": "scared"
+    }
+   ]
+  }
+ ]
+}

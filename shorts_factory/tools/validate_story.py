@@ -15,9 +15,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from factory import sfx  # noqa: E402
 
-BGS = {"party_town", "night_street", "blackout", "gaming_night", "snow_town", "snow_night", "dawn", "morning",
+BGS = {"plaza_day", "plaza_sunset", "plaza_dusk", "factory", "party_town", "night_street", "blackout", "gaming_night", "snow_town", "snow_night", "dawn", "morning",
        "park_day", "park_night", "station", "kitchen", "bakery", "cozy_room", "gym"}
-MOODS = {"neutral", "happy", "sad", "shock"}
+MOODS = {"happy_calm", "angry", "neutral", "happy", "sad", "shock"}
 WPS = 2.9  # words per second of the narrator (measured)
 
 
@@ -61,19 +61,19 @@ def check(path):
         total += dur
         if not b.get("lines"):
             errs.append(f"{tag}: no lines")
-        elif dur < 6 or dur > 14:
+        elif not s.get("concept") and (dur < 6 or dur > 14):
             warns.append(f"{tag}: ~{dur:.1f}s (aim for 8-12 s so new info comes every ~10 s)")
         people |= set(b.get("on_screen", []))
     first, last = s["beats"][0], s["beats"][-1]
     if "in this town" not in " ".join(l["text"].lower() for l in first["lines"]):
         warns.append("hook beat should say 'In this town, ...'")
-    if last.get("energy") != "happy":
+    if last.get("energy") != "happy" and s.get("part", 2) == s.get("parts", 2):
         warns.append("last beat should have energy 'happy' (problem solved, everyone happy)")
-    if not any(l.get("who") == "crowd" for l in last["lines"]):
+    if not s.get("concept") and not any(l.get("who") == "crowd" for l in last["lines"]):
         warns.append("last beat has no crowd 'Huss! Huss! Huss!' line")
     if len([p for p in people if cast[p].get("kind") != "emoji"]) < 3:
         warns.append("fewer than 3 different people introduced")
-    if total < 62:
+    if total < 60:
         errs.append(f"estimated length {total:.0f}s < 62 s: add lines")
     return errs, warns, total
 

@@ -27,9 +27,16 @@ export const BG = {
   bakery:       { zone: 'room', env: 'interior', room: 'bakery' },
   cozy_room:    { zone: 'room', env: 'interior', room: 'cozy' },
   gym:          { zone: 'room', env: 'interior', room: 'gym' },
+  factory:      { zone: 'room', env: 'interior', room: 'factory' },
+  plaza_day:    { zone: 'plaza', env: 'vivid' },
+  plaza_sunset: { zone: 'plaza', env: 'sunset' },
+  plaza_dusk:   { zone: 'plaza', env: 'dusk' },
 };
 
 const ENV = {
+  vivid:    { top: '#0a6ff0', bottom: '#8ed8ff', fog: '#a9ddff', sun: '#fff1d6', sunI: 3.1, sunDir: [45, 60, 38], hemi: ['#cfe9ff', '#b79a6a', 1.25], win: 0.0, winCol: '#ffd27a', ground: '#63c553', clouds: true, lamps: false, exposure: 1.0, tile: '#ffe3b0' },
+  sunset:   { top: '#3a3fc4', bottom: '#ff9a52', fog: '#ffab74', sun: '#ffb25e', sunI: 3.0, sunDir: [70, 34, 46], hemi: ['#ffc9b0', '#7a4a6a', 1.25], win: 0.5, winCol: '#ffd27a', ground: '#7fae52', clouds: true, lamps: true, exposure: 1.05, tile: '#ffd3a0' },
+  dusk:     { top: '#120f45', bottom: '#8a2f7a', fog: '#5a2360', sun: '#c9b2ff', sunI: 1.5, sunDir: [-30, 60, 46], hemi: ['#9a90e8', '#ff7a2a', 1.5], win: 1.2, winCol: '#ffd06a', ground: '#4f5a7a', stars: true, lamps: true, exposure: 1.15, tile: '#a9a0c8' },
   day:      { top: '#2f7fe6', bottom: '#cfe8ff', fog: '#cfe4f7', sun: '#fff4e0', sunI: 2.6, sunDir: [40, 70, 30], hemi: ['#d8ecff', '#7c8a6a', 1.2], win: 0.0, winCol: '#ffd27a', ground: '#c9c2b0', clouds: true, lamps: false, exposure: 1.0 },
   dawn:     { top: '#4256c4', bottom: '#ffb27a', fog: '#f2b48e', sun: '#ffb070', sunI: 2.0, sunDir: [80, 25, -40], hemi: ['#ffd2b0', '#5a4a6a', 1.0], win: 0.35, winCol: '#ffd27a', ground: '#bfae9c', clouds: true, lamps: true, exposure: 1.0 },
   snow:     { top: '#5d9cf0', bottom: '#eaf4ff', fog: '#e8f0fb', sun: '#ffffff', sunI: 2.2, sunDir: [40, 60, 30], hemi: ['#eef6ff', '#9aa8c0', 1.4], win: 0.25, winCol: '#ffe1a0', ground: '#f4f8ff', clouds: true, lamps: false, snow: true, exposure: 1.0 },
@@ -47,6 +54,7 @@ const ROOMS = {
   bakery: { wall: '#ffe6c0', floor: '#8a5a3a', accent: '#d9822b' },
   cozy: { wall: '#e8a99a', floor: '#6e4436', accent: '#3a7d44' },
   gym: { wall: '#2d3e66', floor: '#c98b4f', accent: '#f2b632' },
+  factory: { wall: '#8a5a48', floor: '#5b5f6e', accent: '#e63946' },
 };
 
 export function rng(seed) {
@@ -329,7 +337,7 @@ export class World {
       const cx = (r() - .5) * 900, cz = -100 - r() * 500, cy = 60 + r() * 60;
       for (let k = 0; k < 6; k++) { const g = new THREE.IcosahedronGeometry(6 + r() * 7, 0); g.translate(cx + (r() - .5) * 22, cy + (r() - .5) * 5, cz + (r() - .5) * 12); cl.push(g); }
     }
-    this.clouds = new THREE.Mesh(mergeGeometries(cl), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, fog: false }));
+    this.clouds = new THREE.Mesh(mergeGeometries(cl), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, fog: false, emissive: '#ffffff', emissiveIntensity: .35 }));
     s.add(this.clouds);
     // stars
     const sp = [];
@@ -389,6 +397,13 @@ export class World {
       box(8, 9, 2, '#8b6b5a', 11, 4.5, -14), box(5, 4, 1, '#1a1a1a', 11, 2.5, -13), box(4, 2.5, 1.2, '#ff7a2a', 11, 1.6, -12.9, '#ff6a00'),
       box(12, 1, 8, '#c0392b', 0, .05, -2),
       spr('🎄', -15, 5, -11, 9), spr('🧶', -6, 4, -10, 1.6), spr('🧶', -3, 4, -10, 1.4));
+    const cyl = (r0, r1, h, c, x, y, z, seg = 28) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), new THREE.MeshStandardMaterial({ color: c })); m.position.set(x, y, z); return m; };
+    this.potSoup = cyl(5.2, 5.2, .5, '#e8391c', 5, 8.0, -7.5); this.potDrips = [];
+    for (let i = 0; i < 9; i++) { const a = -1.5 + i * .37, d = box(1.0, 1, .5, '#e8391c', 5 + Math.sin(a) * 5.75, 8, -7.5 + Math.cos(a) * 5.75); d.rotation.y = a; this.potDrips.push(d); }
+    add('factory', box(60, 34, .6, '#7d4c3b', 0, 17, -15.6), box(60, 1.2, .8, '#5b3428', 0, 16.4, -15.2), cyl(5.6, 5.0, 7.6, '#c9ced8', 5, 4, -7.5), cyl(5.9, 5.9, .6, '#eef1f6', 5, 7.7, -7.5), this.potSoup, ...this.potDrips,
+      cyl(.8, .8, 16, '#d08a3a', -13, 8, -13), cyl(.8, .8, 16, '#d08a3a', -10.5, 8, -13), cyl(.7, .7, 14, '#b5532a', 15, 8, -13),
+      box(8, 1.1, 1.1, '#d08a3a', -9, 11, -13), box(9, 5, 3, '#3f6fb5', -13, 2.5, -9), box(9.2, .4, 3.2, '#ffd23f', -13, 5.1, -9), box(8, .3, .3, '#ff6a00', 5, .3, -2, '#ff5a00'),
+      spr('🍅', -15, 6.3, -9, 2), spr('🍅', -12.6, 6.3, -9, 2), spr('🧅', -10.4, 6.2, -9, 1.7), spr('🥫', 5, 4.4, -1.2, 3.2));
     add('gym',
       box(4, 10, .6, '#ffffff', 0, 9, -14.4), box(10, 6, .4, '#ffffff', 0, 11, -14.2), box(3, .3, 3, '#ff6a2a', 0, 9.5, -12.6),
       box(38, 1.2, 4, '#7a7a8a', 0, 1, -12.5), box(38, 1.2, 4, '#7a7a8a', 0, 2.2, -14), spr('🏀', 4, 1, -6, 1.6));
@@ -460,11 +475,12 @@ export class World {
     this.groundMat.color.set(E.ground);
     const night = !!E.stars;
     this.roadMat.color.set(E.snow ? '#b9c2d0' : night ? '#2c2f38' : '#4a4e58');
-    this.plazaMat.color.set(E.snow ? '#f4f8ff' : '#ffffff');
+    this.plazaMat.color.set(E.snow ? '#f4f8ff' : E.tile || '#ffffff');
     this.grassMat.color.set(E.snow ? '#eef4ff' : night ? '#2f5a34' : '#62b84a');
     this.snowCaps.visible = !!E.snow;
     this.clouds.visible = !!E.clouds;
-    this.clouds.material.color.set(bg.env === 'dawn' ? '#ffd6c0' : '#ffffff');
+    this.clouds.material.emissive.set(bg.env === 'sunset' ? '#ff9db0' : '#dfeeff'); this.clouds.material.emissiveIntensity = bg.env === 'sunset' ? .62 : bg.env === 'vivid' ? .55 : .3;
+    this.clouds.material.color.set(bg.env === 'dawn' ? '#ffd6c0' : bg.env === 'sunset' ? '#ffc3a6' : '#ffffff');
     this.stars.visible = night; this.moon.visible = night;
     this.pools.visible = !!E.lamps; this.lampHeadMat.color.set(E.lamps ? '#fff0c0' : '#555a66');
     this.beams.visible = !!E.beams; this.disco.visible = !!E.beams;
@@ -479,7 +495,7 @@ export class World {
     if (pk && this.parts[pk]) this.parts[pk].visible = true;
     if (beat && beat.energy === 'happy' && pk !== 'confetti') this.parts.confetti.visible = true;
     this.exposure = E.exposure;
-    const keyI = { day: .7, dawn: .9, snow: .5, night: 1.9, party: 1.9, gaming: 1.9, blackout: 1.4, snow_night: 1.6, firework_night: 1.9, interior: .6 };
+    const keyI = { vivid: .55, sunset: .9, dusk: 1.5, day: .7, dawn: .9, snow: .5, night: 1.9, party: 1.9, gaming: 1.9, blackout: 1.4, snow_night: 1.6, firework_night: 1.9, interior: .6 };
     this.key.intensity = keyI[bg.env] ?? 1;
     this.key.color.set(E.stars ? '#dfe6ff' : '#fff6ea');
     return ZONES[bg.zone];

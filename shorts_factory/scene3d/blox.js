@@ -28,13 +28,13 @@ const STUD_FRAG = `
 `;
 
 const studded = new WeakSet();
-function addStuds(m, size = 1) {
+export function addStuds(m, size = 1) {
   if (studded.has(m)) return;
   studded.add(m);
   m.onBeforeCompile = sh => {
     sh.uniforms.uStud = { value: size };
     sh.vertexShader = STUD_VERT_DECL + sh.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\n vBW = (modelMatrix * vec4(transformed, 1.)).xyz; vBN = normalize(mat3(modelMatrix) * objectNormal);');
+      '#include <worldpos_vertex>\n vec4 bp = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n bp = instanceMatrix * bp;\n#endif\n vBW = (modelMatrix * bp).xyz; vBN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = 'uniform float uStud;\n' + STUD_VERT_DECL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + STUD_FRAG);
   };
   m.customProgramCacheKey = () => 'stud' + size;

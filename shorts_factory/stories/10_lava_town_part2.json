@@ -1,0 +1,606 @@
+{
+ "title": "In this town, the ground turns into lava at 9 PM (Part 2)",
+ "caption": "The puppy was DRINKING it. 🥄 Did you see the clue in Part 1? #inthistown #storytime #part2 #fyp",
+ "part": 2,
+ "parts": 2,
+ "voice_engine": "eleven",
+ "eleven": {
+  "voice": "brian"
+ },
+ "concept": "lava",
+ "npc_tags": false,
+ "auto_stickers": false,
+ "auto_actions": false,
+ "pace": {
+  "line_gap": 0.13,
+  "beat_gap": 0.16,
+  "cut": 1.7,
+  "swish_db": -32
+ },
+ "music": {
+  "bpm": 112,
+  "key": "D",
+  "seed": 44
+ },
+ "cast": {
+  "theo": {
+   "name": "Theo",
+   "skin": "#c68642",
+   "hair": "#1d120a",
+   "hair_style": "cap",
+   "cap": "#e63946",
+   "shirt": "#e63946",
+   "pants": "#2d3047",
+   "acc": [
+    "pizzabag"
+   ],
+   "caption": "#ffb0a8"
+  },
+  "stone": {
+   "name": "Captain Stone",
+   "skin": "#ffdbac",
+   "hair": "#9a9a9a",
+   "hair_style": "police",
+   "shirt": "#3a4354",
+   "pants": "#22262f",
+   "acc": [
+    "badge",
+    "beard"
+   ],
+   "beard": "#c9c9c9",
+   "caption": "#c7d2e8"
+  },
+  "otis": {
+   "name": "Grandpa Otis",
+   "skin": "#6b4226",
+   "hair": "#f0f0f0",
+   "hair_style": "bald",
+   "shirt": "#3aa76d",
+   "pants": "#6b4a2b",
+   "acc": [
+    "glasses",
+    "beard"
+   ],
+   "beard": "#f0f0f0",
+   "caption": "#b6f2cf"
+  },
+  "pup": {
+   "name": "Crouton",
+   "kind": "dog",
+   "fur": "#d99a4e"
+  }
+ },
+ "beats": [
+  {
+   "bg": "plaza_dusk",
+   "energy": "high",
+   "on_screen": [
+    "theo",
+    "pup"
+   ],
+   "focus": "theo",
+   "npc": "scared",
+   "high": true,
+   "low": [
+    "pup",
+    "theo"
+   ],
+   "lava": 0.75,
+   "pos": {
+    "pup": [
+     1.5,
+     9
+    ],
+    "theo": [
+     -1.5,
+     8
+    ]
+   },
+   "mood": {
+    "theo": "shock"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "In this town, the ground turns into lava every night. And Theo just jumped into it.",
+     "shots": [
+      "drone",
+      "medium:theo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "But the puppy is drinking it.",
+     "shots": [
+      "closeup:pup"
+     ],
+     "do": [
+      {
+       "act": "drink",
+       "at": 0,
+       "who": "pup"
+      },
+      {
+       "act": "sfx",
+       "at": "drinking",
+       "name": "slurp"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "mid",
+   "on_screen": [
+    "theo",
+    "pup"
+   ],
+   "focus": "theo",
+   "npc": "scared",
+   "high": true,
+   "low": [
+    "pup",
+    "theo"
+   ],
+   "lava": 0.75,
+   "pos": {
+    "pup": [
+     1.5,
+     9
+    ],
+    "theo": [
+     -1.5,
+     8
+    ]
+   },
+   "mood": {
+    "theo": "neutral"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Theo opens one eye. He is not burning. It is warm. It is red. He puts one finger in his mouth.",
+     "shots": [
+      "closeup:theo",
+      "medium:theo",
+      "lava",
+      "medium:theo"
+     ],
+     "do": [
+      {
+       "act": "taste",
+       "at": "puts",
+       "who": "theo"
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "It is tomato soup.",
+     "shots": [
+      "soup:theo"
+     ],
+     "do": [
+      {
+       "act": "soup",
+       "at": "tomato"
+      },
+      {
+       "act": "sfx",
+       "at": "tomato",
+       "name": "bass_drop",
+       "gain": -16
+      },
+      {
+       "act": "mood",
+       "at": "soup.",
+       "who": "theo",
+       "mood": "happy_calm"
+      }
+     ],
+     "pause": 0.35
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "mid",
+   "on_screen": [
+    "theo",
+    "otis"
+   ],
+   "focus": "otis",
+   "npc": "stand",
+   "high": true,
+   "low": [
+    "theo"
+   ],
+   "lava": 0.75,
+   "soup": true,
+   "pos": {
+    "theo": [
+     -4,
+     7
+    ],
+    "otis": [
+     2,
+     0
+    ]
+   },
+   "mood": {
+    "otis": "happy_calm"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "The whole town goes quiet. A hundred years of running, from soup?",
+     "shots": [
+      "crowd",
+      "aerial"
+     ]
+    },
+    {
+     "who": "otis",
+     "text": "I told you! It smells like lunch!",
+     "shots": [
+      "low:otis",
+      "closeup:otis"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "low",
+   "on_screen": [
+    "stone",
+    "theo"
+   ],
+   "focus": "stone",
+   "npc": "stand",
+   "high": true,
+   "low": [
+    "theo"
+   ],
+   "lava": 0.75,
+   "soup": true,
+   "pos": {
+    "theo": [
+     -4,
+     7
+    ],
+    "stone": [
+     2,
+     0
+    ]
+   },
+   "mood": {
+    "stone": "sad"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "And then everybody looks at Captain Stone. And Captain Stone starts to cry.",
+     "shots": [
+      "crowd",
+      "closeup:stone"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "factory",
+   "label": "THE SECRET",
+   "sub": "Right under the town",
+   "label_color": "#c0392b",
+   "energy": "mid",
+   "on_screen": [
+    "stone"
+   ],
+   "focus": "stone",
+   "mood": {
+    "stone": "sad"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Under the town, there is a giant soup factory. His family built it a hundred years ago.",
+     "shots": [
+      "room_wide",
+      "pot"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And every night, at nine, the pot boils over. They were so embarrassed, they told everyone it was lava.",
+     "shots": [
+      "room_corner",
+      "pot",
+      "pot",
+      "closeup:stone"
+     ],
+     "do": [
+      {
+       "act": "boil",
+       "at": "boils"
+      },
+      {
+       "act": "sfx",
+       "at": "boils",
+       "name": "lava_rise",
+       "gain": -24
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "low",
+   "on_screen": [
+    "stone",
+    "theo"
+   ],
+   "focus": "stone",
+   "npc": "stand",
+   "high": true,
+   "low": [
+    "theo"
+   ],
+   "lava": 0.75,
+   "soup": true,
+   "pos": {
+    "theo": [
+     -4,
+     7
+    ],
+    "stone": [
+     2,
+     0
+    ]
+   },
+   "mood": {
+    "stone": "sad"
+   },
+   "lines": [
+    {
+     "who": "theo",
+     "text": "Why didn't you just tell us?",
+     "shots": [
+      "low:theo"
+     ]
+    },
+    {
+     "who": "stone",
+     "text": "I was scared you would all be angry.",
+     "shots": [
+      "closeup:stone"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "mid",
+   "on_screen": [
+    "otis",
+    "stone",
+    "theo"
+   ],
+   "focus": "otis",
+   "npc": "stand",
+   "high": true,
+   "low": [
+    "theo"
+   ],
+   "lava": 0.75,
+   "soup": true,
+   "pos": {
+    "theo": [
+     -5,
+     8
+    ],
+    "otis": [
+     0,
+     1
+    ],
+    "stone": [
+     4,
+     0
+    ]
+   },
+   "mood": {
+    "stone": "shock",
+    "otis": "happy_calm"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Nobody says a word. Then, Grandpa Otis pulls out a spoon.",
+     "shots": [
+      "crowd",
+      "low:otis"
+     ],
+     "do": [
+      {
+       "act": "spoon",
+       "at": "pulls",
+       "who": "otis"
+      },
+      {
+       "act": "sfx",
+       "at": "spoon.",
+       "name": "ding"
+      }
+     ],
+     "pause": 0.25
+    },
+    {
+     "who": "narrator",
+     "text": "And he jumps.",
+     "shots": [
+      "jump:otis"
+     ],
+     "do": [
+      {
+       "act": "jump",
+       "at": "jumps.",
+       "who": "otis",
+       "to": [
+        1,
+        8
+       ]
+      },
+      {
+       "act": "sfx",
+       "at": "jumps.",
+       "name": "slide_down",
+       "gain": -20
+      },
+      {
+       "act": "sfx",
+       "at": 0.45,
+       "after": true,
+       "name": "splash",
+       "gain": -12
+      }
+     ],
+     "pause": 0.6
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "happy",
+   "on_screen": [
+    "otis",
+    "stone",
+    "theo",
+    "pup"
+   ],
+   "focus": "stone",
+   "npc": "soup_party",
+   "high": true,
+   "low": [
+    "otis",
+    "theo",
+    "pup"
+   ],
+   "lava": 0.75,
+   "soup": true,
+   "pos": {
+    "theo": [
+     -3.6,
+     7.2
+    ],
+    "pup": [
+     -1.0,
+     8.8
+    ],
+    "otis": [
+     2.2,
+     7.2
+    ],
+    "stone": [
+     6.2,
+     1.5
+    ]
+   },
+   "mood": {
+    "stone": "sad",
+    "theo": "happy_calm",
+    "otis": "happy"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Then the baker brings the bread. And then, the whole town jumps.",
+     "shots": [
+      "crowd",
+      "aerial"
+     ],
+     "do": [
+      {
+       "act": "npcjump",
+       "at": 1.6
+      },
+      {
+       "act": "spoon",
+       "at": 0,
+       "who": "all"
+      },
+      {
+       "act": "sfx",
+       "at": "jumps.",
+       "name": "splash",
+       "gain": -12
+      },
+      {
+       "act": "sfx",
+       "at": 0.2,
+       "after": true,
+       "name": "cheer",
+       "gain": -20
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And for the first time ever, Captain Stone smiles.",
+     "shots": [
+      "closeup:stone"
+     ],
+     "do": [
+      {
+       "act": "mood",
+       "at": "smiles.",
+       "who": "stone",
+       "mood": "happy_calm"
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And the puppy? Theo kept him. His name is Crouton.",
+     "shots": [
+      "closeup:pup",
+      "two:theo:pup"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "In this town, the siren still goes off every night. And everybody still runs. But now, they bring a spoon.",
+     "shots": [
+      "aerial",
+      "crowd",
+      "pullout"
+     ],
+     "do": [
+      {
+       "act": "sfx",
+       "at": 0,
+       "name": "siren",
+       "gain": -30
+      },
+      {
+       "act": "jump",
+       "at": 0,
+       "who": "stone",
+       "to": [
+        6,
+        7
+       ]
+      },
+      {
+       "act": "mood",
+       "at": 0,
+       "who": "stone",
+       "mood": "happy"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

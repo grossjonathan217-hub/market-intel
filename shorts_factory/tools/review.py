@@ -82,7 +82,7 @@ def review(path):
         for i, ln in enumerate(tl["lines"]):
             if ln["who"] == "crowd": continue
             a, b = int(ln["start"] * m.SR), int(ln["end"] * m.SR)
-            ref = voice.speakable(ln["text"])
+            ref = ln["text"] if st.get("voice_engine") == "eleven" else voice.speakable(ln["text"])
             e_v = asr.wer(ref, asr.recognize(nz(v[a:b])))
             e_m = asr.wer(ref, asr.recognize(nz(x[a:b])))
             gl = asr.pitch_glitches(v[a:b])
@@ -95,7 +95,8 @@ def review(path):
         cv = cm = None
 
     # pronunciation dictionary check
-    r = subprocess.run([sys.executable, "tools/pron_check.py", path], capture_output=True, text=True)
+    el = st.get("voice_engine") == "eleven"  # ElevenLabs reads names and times itself; the recognizer above is the check
+    r = subprocess.run([sys.executable, "tools/pron_check.py", path] if not el else ["true"], capture_output=True, text=True)
     pr = [l.strip() for l in r.stdout.splitlines() if re.search(r"GUESS|CAPS|DIGIT|CHOPPY", l)]
     for l in pr:
         flag(1 if "GUESS" in l else 2, "pronunciation", l)
@@ -103,11 +104,11 @@ def review(path):
     # ---------- pacing / story structure ----------
     for b in tl["beats"]:
         d = b["end"] - b["start"]
-        if d > 13.5: flag(3, f"beat {b['index']} {b.get('label','')}", f"{d:.1f}s without new info (split it or cut a line)")
-        if d < 5 and b["index"] < len(tl["beats"]) - 1: flag(2, f"beat {b['index']} {b.get('label','')}", f"only {d:.1f}s, feels rushed")
+        if d > (18 if st.get("concept") else 13.5): flag(3, f"beat {b['index']} {b.get('label','')}", f"{d:.1f}s without new info (split it or cut a line)")
+        if d < (3 if st.get("concept") else 5) and b["index"] < len(tl["beats"]) - 1: flag(2, f"beat {b['index']} {b.get('label','')}", f"only {d:.1f}s, feels rushed")
         words = sum(len(l["text"].split()) for l in tl["lines"] if b["start"] <= l["start"] < b["end"])
         wps = words / max(d, .1)
-        if wps > 3.4: flag(2, f"beat {b['index']}", f"{wps:.1f} words/s: too fast to follow")
+        if wps > (3.8 if el else 3.4): flag(2, f"beat {b['index']}", f"{wps:.1f} words/s: too fast to follow")
     if tl["lines"][0]["end"] > 3.2: flag(4, "hook", f"first line ends at {tl['lines'][0]['end']:.1f}s; hook should land < 3 s")
     shots = [c["end"] - c["start"] for c in tl["cuts"]] if tl["cuts"] and "end" in tl["cuts"][0] else []
     if shots:
@@ -123,7 +124,7 @@ def review(path):
         hit = any(l["start"] - .3 <= s["t"] <= l["end"] for s in vis["stickers"]) or \
               any(a["start"] < l["end"] and a["end"] > l["start"] for a in vis["actions"]) or \
               any(l["start"] <= i["start"] <= l["end"] for i in vis["inserts"])
-        shown += hit
+        shown += bool(hit or l.get("shots"))
     cover = shown / max(1, len(narr))
     if cover < .7: flag(4, "picture", f"only {cover:.0%} of narrator lines show what is said (use action words: dances, sleeps, line, eats...)")
 

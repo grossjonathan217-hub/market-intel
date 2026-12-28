@@ -1,0 +1,480 @@
+{
+ "title": "In this town, the ground turns into lava at 9 PM (Part 1)",
+ "caption": "In this town, the ground turns into lava every night at 9 PM. 🌋 What is the puppy doing?? Part 2 is on my page! #inthistown #storytime #part1 #fyp",
+ "part": 1,
+ "parts": 2,
+ "voice_engine": "eleven",
+ "eleven": {
+  "voice": "brian"
+ },
+ "concept": "lava",
+ "npc_tags": false,
+ "auto_stickers": false,
+ "auto_actions": false,
+ "pace": {
+  "line_gap": 0.13,
+  "beat_gap": 0.16,
+  "cut": 1.7,
+  "swish_db": -32
+ },
+ "music": {
+  "bpm": 112,
+  "key": "D",
+  "seed": 44
+ },
+ "cast": {
+  "theo": {
+   "name": "Theo",
+   "skin": "#c68642",
+   "hair": "#1d120a",
+   "hair_style": "cap",
+   "cap": "#e63946",
+   "shirt": "#e63946",
+   "pants": "#2d3047",
+   "acc": [
+    "pizzabag"
+   ],
+   "caption": "#ffb0a8"
+  },
+  "stone": {
+   "name": "Captain Stone",
+   "skin": "#ffdbac",
+   "hair": "#9a9a9a",
+   "hair_style": "police",
+   "shirt": "#3a4354",
+   "pants": "#22262f",
+   "acc": [
+    "badge",
+    "beard"
+   ],
+   "beard": "#c9c9c9",
+   "caption": "#c7d2e8"
+  },
+  "otis": {
+   "name": "Grandpa Otis",
+   "skin": "#6b4226",
+   "hair": "#f0f0f0",
+   "hair_style": "bald",
+   "shirt": "#3aa76d",
+   "pants": "#6b4a2b",
+   "acc": [
+    "glasses",
+    "beard"
+   ],
+   "beard": "#f0f0f0",
+   "caption": "#b6f2cf"
+  },
+  "pup": {
+   "name": "?",
+   "kind": "dog",
+   "fur": "#d99a4e"
+  }
+ },
+ "beats": [
+  {
+   "bg": "plaza_dusk",
+   "energy": "high",
+   "on_screen": [
+    "theo"
+   ],
+   "focus": "theo",
+   "npc": "stand",
+   "high": true,
+   "lava": 0.9,
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "In this town, the ground turns into lava, every night, at nine PM.",
+     "shots": [
+      "drone",
+      "lava"
+     ],
+     "do": [
+      {
+       "act": "lava",
+       "at": "lava",
+       "level": 0.9,
+       "dur": 0.8,
+       "frm": -0.6
+      },
+      {
+       "act": "sfx",
+       "at": "lava",
+       "name": "lava_rise"
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And it is strictly forbidden to help anyone who is too late.",
+     "shots": [
+      "crowd",
+      "topdown:theo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "Nobody opens the door. Nobody throws a rope.",
+     "shots": [
+      "low:theo"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_sunset",
+   "energy": "high",
+   "on_screen": [],
+   "npc": "run",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "At eight fifty, the siren goes off, and everybody runs.",
+     "shots": [
+      "street",
+      "crowd"
+     ],
+     "do": [
+      {
+       "act": "sfx",
+       "at": 0,
+       "name": "siren"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "high",
+   "on_screen": [],
+   "npc": "stand",
+   "high": true,
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "At eight fifty-five, everybody climbs. And at nine, the whole town holds its breath.",
+     "shots": [
+      "crowd",
+      "rooftop",
+      "lava"
+     ],
+     "do": [
+      {
+       "act": "lava",
+       "at": "nine,",
+       "level": 0.9,
+       "dur": 1.2,
+       "frm": -0.6
+      },
+      {
+       "act": "sfx",
+       "at": "nine,",
+       "name": "lava_rise"
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "Every single night, for a hundred years.",
+     "shots": [
+      "aerial"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "label": "CAPTAIN STONE",
+   "sub": "Guards the siren",
+   "label_color": "#3a4354",
+   "energy": "mid",
+   "on_screen": [
+    "stone"
+   ],
+   "focus": "stone",
+   "npc": "stand",
+   "high": true,
+   "lava": 0.9,
+   "mood": {
+    "stone": "angry"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "This is Captain Stone. He guards the siren, and nobody has ever seen him smile.",
+     "shots": [
+      "hero:stone",
+      "closeup:stone"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "label": "GRANDPA OTIS",
+   "sub": "91 · nobody listens to him",
+   "label_color": "#2a8f5a",
+   "energy": "mid",
+   "on_screen": [
+    "otis"
+   ],
+   "focus": "otis",
+   "npc": "stand",
+   "high": true,
+   "lava": 0.9,
+   "mood": {
+    "otis": "happy_calm"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "This is Grandpa Otis. He says the lava smells like lunch. Nobody listens to Grandpa Otis.",
+     "shots": [
+      "hero:otis",
+      "closeup:otis",
+      "crowd"
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "plaza_dusk",
+   "label": "THEO",
+   "sub": "Fastest pizza in town",
+   "label_color": "#e63946",
+   "energy": "high",
+   "on_screen": [
+    "theo"
+   ],
+   "focus": "theo",
+   "npc": "stand",
+   "high": true,
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "And this is Theo. He delivers pizza from roof to roof, and he has never touched the ground after nine.",
+     "shots": [
+      "hero:theo",
+      "behind:theo",
+      "medium:theo"
+     ]
+    }
+   ],
+   "lava": 0.9
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "low",
+   "on_screen": [
+    "theo",
+    "pup"
+   ],
+   "focus": "theo",
+   "npc": "stand",
+   "high": true,
+   "low": [
+    "pup"
+   ],
+   "pos": {
+    "pup": [
+     1.5,
+     9
+    ]
+   },
+   "mood": {
+    "theo": "shock"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Until tonight. It is eight fifty-nine, and Theo hears something.",
+     "shots": [
+      "closeup:theo",
+      "closeup:theo"
+     ],
+     "do": [
+      {
+       "act": "sfx",
+       "at": 0.05,
+       "after": true,
+       "name": "bark"
+      }
+     ],
+     "pause": 0.35
+    },
+    {
+     "who": "narrator",
+     "text": "Down on the street sits a tiny puppy. All alone.",
+     "shots": [
+      "topdown:pup",
+      "closeup:pup"
+     ]
+    }
+   ],
+   "lava": -1
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "mid",
+   "on_screen": [
+    "stone",
+    "theo",
+    "pup"
+   ],
+   "focus": "theo",
+   "npc": "stand",
+   "high": true,
+   "low": [
+    "pup"
+   ],
+   "pos": {
+    "pup": [
+     1.5,
+     9
+    ]
+   },
+   "mood": {
+    "theo": "shock",
+    "stone": "angry"
+   },
+   "lines": [
+    {
+     "who": "theo",
+     "text": "Somebody help him!",
+     "shots": [
+      "low:theo"
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "But nobody moves. Captain Stone just shakes his head.",
+     "shots": [
+      "crowd",
+      "closeup:stone"
+     ]
+    },
+    {
+     "who": "stone",
+     "text": "Those are the rules.",
+     "shots": [
+      "ots:stone:theo"
+     ]
+    }
+   ],
+   "lava": -1
+  },
+  {
+   "bg": "plaza_dusk",
+   "energy": "high",
+   "on_screen": [
+    "theo",
+    "pup"
+   ],
+   "focus": "theo",
+   "npc": "scared",
+   "high": true,
+   "low": [
+    "pup"
+   ],
+   "pos": {
+    "pup": [
+     1.5,
+     9
+    ]
+   },
+   "mood": {
+    "theo": "angry"
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Five seconds left. The puppy looks up at Theo.",
+     "shots": [
+      "topdown:pup",
+      "closeup:pup"
+     ],
+     "do": [
+      {
+       "act": "sfx",
+       "at": 0,
+       "name": "tick",
+       "gain": -18
+      },
+      {
+       "act": "lava",
+       "at": 0.6,
+       "level": 0.35,
+       "dur": 3.5,
+       "frm": -0.6
+      }
+     ]
+    },
+    {
+     "who": "narrator",
+     "text": "And Theo jumps.",
+     "shots": [
+      "jump:theo"
+     ],
+     "do": [
+      {
+       "act": "jump",
+       "at": "jumps.",
+       "who": "theo",
+       "to": [
+        -1.5,
+        8
+       ]
+      },
+      {
+       "act": "lava",
+       "at": "jumps.",
+       "level": 0.75,
+       "dur": 0.6
+      },
+      {
+       "act": "sfx",
+       "at": "jumps.",
+       "name": "slide_down",
+       "gain": -20
+      },
+      {
+       "act": "sfx",
+       "at": 0.45,
+       "after": true,
+       "name": "splash",
+       "gain": -12
+      }
+     ],
+     "pause": 0.6
+    },
+    {
+     "who": "narrator",
+     "text": "The whole town screams. He lands right in the middle of the lava.",
+     "shots": [
+      "crowd",
+      "medium:theo"
+     ],
+     "do": [
+      {
+       "act": "mood",
+       "at": 0,
+       "who": "theo",
+       "mood": "shock"
+      }
+     ],
+     "npc": "panic_still"
+    },
+    {
+     "who": "narrator",
+     "text": "Then he looks at the puppy. And he cannot believe what the puppy is doing.",
+     "shots": [
+      "closeup:theo",
+      "ots:theo:pup"
+     ],
+     "npc": "scared"
+    }
+   ]
+  }
+ ]
+}

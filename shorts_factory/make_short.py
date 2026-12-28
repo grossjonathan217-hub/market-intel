@@ -23,7 +23,7 @@ import soundfile as sf
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from factory import autosfx, music, scenes, sfx, visualizer, voice  # noqa: E402
+from factory import autosfx, eleven, music, scenes, sfx, visualizer, voice  # noqa: E402
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "output")
@@ -57,6 +57,10 @@ def build_timeline(story):
     voice_track = np.zeros(int(SR * 400), np.float32)
     owner = np.full(int(SR * 400), -1, np.int16)  # which cast member is talking
     cast_ids = list(cast)
+    acts, explicit = [], []   # stage directions with exact times; explicit crowd actions
+    use_el = story.get("voice_engine") == "eleven"
+    spoken = iter(eleven.episode([l.get("say", l["text"]) for b in story["beats"] for l in b["lines"] if l.get("who") != "crowd"],
+                                 story.get("eleven"))) if use_el else None
     for bi, b in enumerate(story["beats"]):
         start = t
         if bi > 0:
@@ -65,7 +69,10 @@ def build_timeline(story):
             events.append((e["name"], t + e.get("at", 0.0), e.get("gain")))
         for ln in b["lines"]:
             who = ln.get("who", "narrator")
-            if who == "crowd":
+            el = next(spoken) if use_el and who != "crowd" else None
+            if el:
+                audio = el["audio"]
+            elif who == "crowd":
                 audio = voice.crowd_chant(ln["text"], ln.get("voices", CROWD))
             elif who == "narrator" or single:
                 audio = voice.synth_best(ln.get("say", ln["text"]), narr["voice"], narr.get("speed", 1.04))
@@ -76,7 +83,7 @@ def build_timeline(story):
                 audio = voice.synth(ln["text"], c["voice"], c.get("speed", 1.04))
             t += ln.get("pre", 0.0)
             nwords = len(ln["text"].split())
-            if (who == "narrator" or single) and who != "crowd" and lines and nwords >= 8 and story.get("breaths", True):
+            if (who == "narrator" or single) and who != "crowd" and lines and nwords >= 8 and not use_el and story.get("breaths", True):
                 t += 0.12  # room for a breath, like a real narrator
                 br = voice.breath(len(lines))
                 j = int((t - 0.03) * SR) - len(br)
@@ -85,8 +92,24 @@ def build_timeline(story):
             voice_track[i:i + len(audio)] += audio
             if who in cast:
                 owner[i:i + len(audio)] = cast_ids.index(who)
-            words = voice.word_timings(ln.get("caption", ln["text"]), audio, t)
-            lines.append(dict(who=who, text=ln["text"], start=t, end=t + len(audio) / SR, words=words))
+            words = [(w, t + a, t + e) for w, a, e in el["words"]] if el else voice.word_timings(ln.get("caption", ln["text"]), audio, t)
+            lines.append(dict(who=who, text=ln["text"], start=t, end=t + len(audio) / SR, words=words, shots=ln.get("shots")))
+            for d in ln.get("do", []):  # stage direction: "at" = spoken word (exact), or seconds; "after" = from line end
+                at = d.get("at", 0)
+                if isinstance(at, str):
+                    key = re.sub(r"\W", "", at.lower())
+                    hit = [a for w, a, _ in words if re.sub(r"\W", "", w.lower()) == key]
+                    if not hit:
+                        raise SystemExit(f"stage direction word {at!r} is not in line {ln['text']!r}")
+                    when = hit[0]
+                else:
+                    when = (t + len(audio) / SR if d.get("after") else t) + at
+                if d["act"] == "sfx":
+                    events.append((d["name"], when, d.get("gain", -15)))
+                else:
+                    acts.append({**{k: v for k, v in d.items() if k not in ("at", "after")}, "t": round(float(when), 3), "beat": bi})
+            if ln.get("npc"):
+                acts.append(dict(act="npc", npc=ln["npc"], t=round(t - .05, 3), beat=bi))
             for e in ln.get("sfx", []):
                 at = e.get("at", 0.0)
                 when = t + len(audio) / SR + at if e.get("after") else t + at
@@ -101,9 +124,14 @@ def build_timeline(story):
     total = t + 0.4
     n = int(total * SR)
     tl = dict(total=total, beats=beats, lines=lines, events=events,
-              voice=voice_track[:n], owner=owner[:n], cast_ids=cast_ids)
+              voice=voice_track[:n], owner=owner[:n], cast_ids=cast_ids,
+              acts=sorted(acts, key=lambda a: a["t"]))
     tl["cuts"] = plan_cuts(tl, pace["cut"])
     tl["vis"] = visualizer.analyze(lines, beats)
+    if not story.get("auto_actions", True):  # the story directs the crowd itself ("npc", "do", "shots")
+        tl["vis"].update(actions=[], inserts=[], lights=[])
+    if not story.get("auto_stickers", True):
+        tl["vis"]["stickers"] = []
     auto = autosfx.place(lines, beats, tl["events"], cast_ids) if story.get("auto_sfx", True) else []
     tl["events"] += auto
     for st in tl["vis"]["stickers"]:
@@ -125,6 +153,24 @@ def plan_cuts(tl, target=1.6, min_len=0.8):
             if l["start"] - pts[-1][0] > min_len:
                 pts.append((l["start"], l["who"]))
         words = [w[1] for l in ls for w in l["words"]]
+        if any(l.get("shots") for l in ls):  # the script says exactly what to show
+            seq = []
+            for i, l in enumerate(ls):
+                st = b["start"] if i == 0 else l["start"] - .04
+                en = ls[i + 1]["start"] - .04 if i + 1 < len(ls) else b["end"]
+                sh = l.get("shots") or [None]
+                prev = st
+                for k, name in enumerate(sh):
+                    if k == len(sh) - 1:
+                        cut = en
+                    else:
+                        goal = st + (en - st) * (k + 1) / len(sh)
+                        cands = [w[1] for w in l["words"] if prev + .55 <= w[1] <= en - .5] or [goal]
+                        cut = min(cands, key=lambda w: abs(w - goal)) - .03
+                    seq.append(dict(start=round(prev, 3), end=round(cut, 3), who=l["who"], beat=b["index"], shot=name))
+                    prev = cut
+            cuts += seq
+            continue
         for i, (st, who) in enumerate(pts):
             en = pts[i + 1][0] if i + 1 < len(pts) else b["end"]
             n = max(1, round((en - st) / target))
@@ -300,7 +346,7 @@ class Renderer:
             if len(o) and (o >= 0).any():
                 cid = tl["cast_ids"][int(np.bincount(o[o >= 0]).argmax())]
                 self.mouth[cid][f] = min(1.0, float(np.sqrt(np.mean(v[seg] ** 2))) * 6)
-        self.booms = [w for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down")]
+        self.booms = [w for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down", "clonk_big", "splash", "balloon_pop")]
 
     def beat_at(self, t):
         if t < self.tl["beats"][0]["start"]:
@@ -498,7 +544,7 @@ def mouth_tracks(tl):
 def export_timeline(story, tl, path):
     """Everything the 3D page needs, as JSON."""
     keep = ("index", "start", "end", "bg", "label", "sub", "label_color", "energy", "on_screen", "focus",
-            "enter", "mood", "icons", "particles", "bikes")
+            "enter", "mood", "icons", "particles", "bikes", "npc", "high", "low", "lava", "soup", "pos")
     data = dict(
         fps=FPS, total=tl["total"], seed=story.get("music", {}).get("seed", 1),
         cast={k: {**v, "name": v.get("name", k)} for k, v in story["cast"].items()},
@@ -507,9 +553,10 @@ def export_timeline(story, tl, path):
         lines=[dict(who=l["who"], start=round(l["start"], 3), end=round(l["end"], 3),
                     words=[[w, round(a, 3), round(e, 3)] for w, a, e in l["words"]]) for l in tl["lines"]],
         mouth={k: [round(float(x), 2) for x in v] for k, v in mouth_tracks(tl).items()},
-        hits=[round(w, 3) for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down")],
+        hits=[round(w, 3) for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down", "clonk_big", "splash", "balloon_pop")],
         honks=[round(w, 3) for n, w, _ in tl["events"] if n == "honk"],
-        cuts=tl["cuts"],
+        cuts=tl["cuts"], acts=tl.get("acts", []), concept=story.get("concept"), part=story.get("part"), parts=story.get("parts"),
+        npc_tags=story.get("npc_tags", True),
         **tl["vis"],
     )
     with open(path, "w") as f:

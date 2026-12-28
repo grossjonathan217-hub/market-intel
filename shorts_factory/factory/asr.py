@@ -1,4 +1,5 @@
-"""Offline listening helpers (pocketsphinx): clarity score, pitch glitches, clicks."""
+"""Offline listening helpers: what a listener would understand (Parakeet; pocketsphinx as fallback), pitch glitches, clicks."""
+import os
 import re
 
 import numpy as np
@@ -10,8 +11,41 @@ NUM = {"0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "fiv
        "8": "eight", "9": "nine", "10": "ten", "11": "eleven", "58": "fifty eight", "500": "five hundred"}
 
 
+_pk = None
+PK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "parakeet")
+
+
+def parakeet(y, threads=3):
+    """Accurate recognizer (~20x faster than real time). Returns (text, [(word, start_seconds)]) or None if not installed."""
+    global _pk
+    if _pk is None:
+        try:
+            import sherpa_onnx
+            f = lambda n: os.path.join(PK, n)  # noqa: E731
+            _pk = sherpa_onnx.OfflineRecognizer.from_transducer(
+                encoder=f("encoder.int8.onnx"), decoder=f("decoder.int8.onnx"), joiner=f("joiner.int8.onnx"),
+                tokens=f("tokens.txt"), num_threads=threads, model_type="nemo_transducer") if os.path.exists(f("tokens.txt")) else False
+        except ImportError:
+            _pk = False
+    if not _pk:
+        return None
+    st = _pk.create_stream()
+    st.accept_waveform(16000, resample_poly(np.asarray(y, np.float64), 160, 441).astype(np.float32))
+    _pk.decode_stream(st)
+    ws = []
+    for tok, t in zip(st.result.tokens, st.result.timestamps):
+        if tok.startswith(" ") or not ws:
+            ws.append([tok.strip(), t])
+        else:
+            ws[-1][0] += tok
+    return st.result.text, [tuple(w) for w in ws]
+
+
 def recognize(y):
     global _dec
+    r = parakeet(y)
+    if r:
+        return r[0]
     from pocketsphinx import Decoder
     if _dec is None:
         _dec = Decoder(samprate=16000, loglevel="FATAL")
@@ -24,13 +58,23 @@ def recognize(y):
     return h.hypstr if h else ""
 
 
+def _spell(m):
+    from num2words import num2words
+    return " " + " ".join(num2words(int(x)) for x in re.split(r"[.:]", m.group()) if x).replace("-", " ") + " "
+
+
 def words(t):
+    t = re.sub(r"\b([ap])\.?\s?m\b\.?", r"\1m", t.lower())
+    try:
+        t = re.sub(r"\d+(?:[.:]\d+)?", _spell, t).replace("-", " ")
+    except ImportError:
+        pass
     t = re.sub(r"\d+", lambda m: NUM.get(m.group(), m.group()), t.lower())
     return re.findall(r"[a-z']+", t)
 
 
 def wer(ref, hyp):
-    r, h = words(ref), hyp.lower().split()
+    r, h = words(ref), words(hyp)
     d = np.arange(len(h) + 1)
     for i in range(1, len(r) + 1):
         prev, d[0] = d.copy(), i

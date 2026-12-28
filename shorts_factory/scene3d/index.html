@@ -26,10 +26,13 @@
          box-shadow: 0 6px 0 rgba(0,0,0,.18); }
   #bub::after { content: ''; position: absolute; left: 50%; bottom: -14px; margin-left: -14px; border: 14px solid transparent;
          border-top-color: #fff; border-bottom: 0; }
+  #part { position: absolute; left: 50%; top: 122px; opacity: 0; font-weight: 700; font-size: 46px; color: #fff; background: #ff2d55; padding: 10px 34px; border-radius: 22px;
+          white-space: nowrap; box-shadow: 0 7px 0 rgba(0,0,0,.28); }
+  #part.big { top: 330px; font-size: 92px; padding: 20px 54px; border-radius: 34px; border: 7px solid #fff; }
   #stk { position: absolute; left: 0; right: 0; top: 0; height: 0; font-family: 'Noto Color Emoji'; }
   #stk span { position: absolute; top: 640px; font-size: 128px; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
   #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
-  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.38) 100%); }
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.24) 100%); }
 </style>
 <script type="importmap">
 { "imports": { "three": "/node_modules/three/build/three.module.js",
@@ -42,6 +45,7 @@
   <div id="vig"></div>
   <div id="barbg"></div><div id="bar"></div>
   <div id="card"></div>
+  <div id="part"></div>
   <div id="icons"></div>
   <div id="bub"></div><div id="stk"></div>
   <div id="who"></div>

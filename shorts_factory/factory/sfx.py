@@ -409,8 +409,90 @@ def footsteps(n=6, gap=.17):
         i = int(SR * gap * k); out[i:i + len(x)] += x * (.8 + .2 * (k % 2))
     return _norm(out)
 
+
+# ---------------- town-concept effects ----------------
+def balloon_pop():
+    n = int(SR * .35)
+    x = _rng.standard_normal(n) * np.exp(-np.arange(n) / SR * 75)
+    x = _hp(x, 300) + .8 * _sweep(420, 90, .35) * np.exp(-np.arange(n) / SR * 30)
+    tail = _band(_rng.standard_normal(n), 900, 5000) * np.exp(-np.arange(n) / SR * 16) * .12
+    return _norm(np.tanh(3 * x) + tail)
+
+
+def _metal(f0, dur, dec):
+    t = _t(dur)
+    x = sum(a * np.sin(2 * np.pi * f0 * r * t) * np.exp(-t * dec * k) for r, a, k in
+            [(1, 1, 1), (2.76, .7, 1.4), (5.4, .45, 2), (8.93, .25, 3), (1.51, .5, 1.2)])
+    n = int(SR * .012)
+    x[:n] += _rng.standard_normal(n) * .8 * np.linspace(1, 0, n)
+    return x
+
+
+def clonk():
+    one = _metal(430, .5, 13)
+    out = np.zeros(int(SR * .95))
+    for at, g in ((0, 1), (.24, .9)):
+        i = int(SR * at); out[i:i + len(one)] += one[:len(out) - i] * g
+    return _norm(out)
+
+
+def clonk_big():
+    a = _metal(190, 1.3, 5) + 1.2 * np.pad(_sweep(120, 40, .4) * _env(int(SR * .4), .002, 3), (0, int(SR * 1.3) - int(SR * .4)))
+    out = np.zeros(int(SR * 1.9))
+    lead = _sweep(900, 300, .5) * np.linspace(.0, .25, int(SR * .5))   # falling whistle
+    out[:len(lead)] += lead
+    for at, g in ((.62, 1), (1.02, .35)):
+        i = int(SR * at); k = min(len(a), len(out) - i); out[i:i + k] += a[:k] * g
+    return _norm(np.tanh(out * 1.3))
+
+
+def lava_rise():
+    n = int(SR * 2.2)
+    u = np.linspace(0, 1, n)
+    x = _lp(_rng.standard_normal(n), 220) * 5 * np.sin(np.pi * u) ** .8
+    for k in range(26):
+        at = int(n * (.08 + .8 * _rng.random())); d = .05 + .09 * _rng.random()
+        b = _sweep(120 + 160 * _rng.random(), 320 + 300 * _rng.random(), d) * _env(int(SR * d), .01, 2) * (.3 + .5 * _rng.random())
+        m = min(len(b), n - at); x[at:at + m] += b[:m]
+    x += _band(_rng.standard_normal(n), 3000, 9000) * .10 * np.sin(np.pi * u) ** 2
+    return _norm(np.tanh(x))
+
+
+def siren():
+    t = _t(3.0)
+    f = 420 + 330 * (1 - np.cos(2 * np.pi * t / 1.5)) / 2
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph) + .45 * np.sin(2 * ph) + .3 * np.sin(3 * ph)
+    e = np.minimum(1, np.minimum(t / .2, (3.0 - t) / .6))
+    out = _lp(x, 2600) * e
+    echo = np.zeros_like(out); k = int(SR * .19); echo[k:] = out[:-k] * .35
+    return _norm(out + echo)
+
+
+def splash():
+    n = int(SR * 1.1); u = np.arange(n) / SR
+    x = _band(_rng.standard_normal(n), 350, 6500) * np.exp(-u * 6.5) * np.minimum(1, u / .012)
+    x += .9 * np.pad(_sweep(170, 60, .3) * _env(int(SR * .3), .003, 3), (0, n - int(SR * .3)))
+    for k in range(16):
+        at = int(SR * (.12 + .7 * _rng.random())); d = .03 + .04 * _rng.random()
+        b = _sweep(500 + 900 * _rng.random(), 1400 + 900 * _rng.random(), d) * _env(int(SR * d), .004, 2) * .22
+        m = min(len(b), n - at); x[at:at + m] += b[:m]
+    return _norm(x)
+
+
+def slurp():
+    n = int(SR * .9); u = np.linspace(0, 1, n)
+    out = np.zeros(n)
+    for k in range(4):
+        i = int(n * k / 4); m = int(n * .2)
+        v = np.linspace(0, 1, m)
+        out[i:i + m] += _band(_rng.standard_normal(m), 700, 2600) * np.sin(np.pi * v) * (.6 + .4 * np.sin(2 * np.pi * 38 * v)) + .3 * _sweep(350, 900, m / SR)[:m] * np.sin(np.pi * v)
+    return _norm(out)
+
+
 LIBRARY = {
     "swish": swish,
+    "balloon_pop": balloon_pop, "clonk": clonk, "clonk_big": clonk_big, "lava_rise": lava_rise, "siren": siren, "splash": splash, "slurp": slurp,
     "coin": coin, "level_up": level_up, "tada": tada, "boing": boing, "bass_drop": bass_drop,
     "airhorn": airhorn, "ka_ching": ka_ching, "error_buzz": error_buzz, "notify": notify, "bubble": bubble,
     "slide_up": slide_up, "slide_down": slide_down, "pew": pew, "rimshot": rimshot, "drumroll": drumroll,
