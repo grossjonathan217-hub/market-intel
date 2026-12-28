@@ -99,7 +99,8 @@ def f0_track(x):
 
 def pitch_glitches(x):
     """Sudden pitch jumps (> ~5 semitones between neighbouring voiced frames) = warble/crack."""
-    f = f0_track(x)
+    from scipy.signal import medfilt
+    f = medfilt(f0_track(x), 5)  # single-frame octave flips are tracker errors, not something you hear
     v = (f[1:] > 0) & (f[:-1] > 0)
     r = np.abs(np.log2(np.where(v, f[1:], 1) / np.where(v, f[:-1], 1))) * 12
     return int(np.sum(r[v] > 5))

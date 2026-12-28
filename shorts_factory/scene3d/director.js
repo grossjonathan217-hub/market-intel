@@ -68,6 +68,7 @@ export class Director {
   }
 
   shotAt(t) {
+    if (this.shots.length && t < this.shots[0].start) return this.shots[0];
     for (const s of this.shots) if (t >= s.start && t < s.end) return s;
     return this.shots[this.shots.length - 1];
   }
@@ -88,7 +89,7 @@ export class Director {
     const s = this.curShot;
     if (!s || s.type !== 'walk' || s.target !== id) return null;
     const left = s.end - t;
-    return { offset: V(0, 0, -left * 2.6), yaw: 0 };
+    return { offset: V(0, 0, -left * (this.concept ? 1.5 : 2.6)), yaw: 0 };
   }
 
   // ------------------------------------------------------------- framing --
@@ -110,7 +111,7 @@ export class Director {
   camera(t, b) {
     const s = this.shotAt(t);
     if (this.insertSprite) this.insertSprite.visible = s.type === 'insert';
-    const T = t - s.start, D = Math.max(.5, s.end - s.start), u = ease(T / D), sd = s.side;
+    const T = Math.max(0, t - s.start), D = Math.max(.5, s.end - s.start), u = ease(T / D), sd = s.side;
     const S = this.stage, G = this.groupCenter();
     const gl = G.clone().add(V(0, 3.2, 0));
     let pos, look, fov = 42, roll = 0;
@@ -120,7 +121,8 @@ export class Director {
     const yawOf = id => (this.cast[id] ? this.cast[id].root.rotation.y : 0);
     const fwd = id => V(Math.sin(yawOf(id)), 0, Math.cos(yawOf(id)));
     switch (s.type) {
-      case 'drone': { // high aerial establishing shot diving down to the hero
+      case 'drone': {
+        if (cz) { const a = sd * lerp(.62, .12, u); const Q = G.z > S.z + 4 ? G : S, far = Q === G ? 20 : 25; pos = V(Q.x + Math.sin(a) * lerp(far, 12.5, u), gy + lerp(13, 4.2, u), Q.z + Math.cos(a) * lerp(far, 12.5, u)); look = gl.clone().add(V(0, lerp(2.2, 1.6, u), lerp(-3, 0, u))); fov = lerp(56, 50, u); break; } // high aerial establishing shot diving down to the hero
         const a = sd * .5 + u * .6 * sd;
         pos = V(S.x + Math.sin(a) * lerp(70, 9, u), lerp(58, 5.5, Math.pow(u, .8)) + gy * u, S.z + Math.cos(a) * lerp(90, 13, u));
         look = S.clone().lerp(tgt, u).add(V(0, lerp(0, -.5, u), 0)); fov = lerp(55, 40, u); break;
@@ -185,11 +187,12 @@ export class Director {
       }
       case 'behind': { // from behind the character, looking over them at the town
         const f = fwd(s.target);
-        if (cz) { pos = tgt.clone().addScaledVector(f, -lerp(11, 9, u)).add(V(1.6 * sd, .9, 0)); look = tgt.clone().addScaledVector(f, 4).add(V(0, -.6, 0)); fov = 46; break; }
+        if (cz) { pos = tgt.clone().addScaledVector(f, -lerp(5.6, 6.6, u)).add(V(1.3 * sd, .7, 0)); look = tgt.clone().addScaledVector(f, 4).add(V(0, -.7, 0)); fov = 58; break; }
         pos = tgt.clone().addScaledVector(f, -lerp(10, 8, u)).add(V(2.4 * sd, 1.6, 0)); look = tgt.clone().addScaledVector(f, 14).add(V(0, -.5, 0)); fov = 46; break;
       }
       case 'walk': { // follow cam behind a walking character
         const f = fwd(s.target);
+        if (cz) { pos = tgt.clone().addScaledVector(f, lerp(9, 7.5, u)).add(V(1.6 * sd, -.6, 0)); look = tgt.clone().add(V(0, -1.1, 0)); fov = 46; break; }
         pos = tgt.clone().addScaledVector(f, -7).add(V(.8 * sd, .6, 0)); look = tgt.clone().addScaledVector(f, 10).add(V(0, -.8, 0)); fov = 44; break;
       }
       case 'pullout': {
