@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.17** (`app/web/sw.js`). Tests: 367 grün (`python -m pytest -q`).
+- App-Version: **v2.17** (`app/web/sw.js`). Tests: 368 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 28.12.2026 – Gespräch: echte Google-Suche
+- Live-Gespräch nutzt Googles eigene Suche direkt
+- Falls Google das ablehnt: automatisch eigene Suche
+- Log zeigt, ob gesucht wurde
 
 ### 19.12.2026 – Gespräch: Internetsuche und Wissen
 - Live-Gespräch hat eigene Funktion internet (Google-Suche, schnell)

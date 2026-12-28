@@ -117,9 +117,45 @@ def test_live_internet_tool(svc, settings, monkeypatch):
                 break
             if "error" in m or m.get("turn"):
                 break
-    names = [f["name"] for f in sent[0]["setup"]["tools"][0]["functionDeclarations"]]
-    assert "internet" in names and "ypa" in names
+    assert {"google_search": {}} in sent[0]["setup"]["tools"]  # Google-Suche direkt im Gespräch
     resp = [m for m in sent if "toolResponse" in m]
     assert resp and "Bayern" in json.dumps(resp[0])
     prompt = sent[0]["setup"]["systemInstruction"]["parts"][0]["text"]
     assert "internet" in prompt and "Mathe-Hausaufgabe" in prompt
+
+
+def test_live_falls_back_to_own_search(svc, settings, monkeypatch):
+    """Nimmt Google die Suche im Gespräch nicht an (Verbindung zu vor „bereit“), geht es mit eigener Suche weiter."""
+    owner, _ = _owner(svc, settings)
+    sent, conns = [], []
+
+    @asynccontextmanager
+    async def connect(url, **k):
+        fg = FakeGoogle(sent)
+        if not conns:
+            fg.msgs = []  # erste Verbindung: sofort zu
+        conns.append(fg)
+        yield fg
+
+    async def model(_svc):
+        return "live-test"
+    real = talklive.bridge
+    monkeypatch.setattr(talklive, "find_model", model)
+    monkeypatch.setattr(talklive, "bridge", lambda ws, s, c, key: real(ws, s, c, key, connect=connect))
+    import app.aikey
+    monkeypatch.setattr(app.aikey, "current", lambda k: "testkey")
+    tid = owner.post("/app/api/chats/talk").json()["id"]
+    got = []
+    with owner.websocket_connect(f"/app/api/talk/live?chat={tid}", headers=_ck(owner)) as ws:
+        while True:
+            try:
+                m = json.loads(ws.receive_text())
+            except WebSocketDisconnect:
+                break
+            got.append(m)
+            if "error" in m or m.get("turn"):
+                break
+    setups = [m["setup"] for m in sent if "setup" in m]
+    assert {"google_search": {}} in setups[0]["tools"]
+    names = [f["name"] for f in setups[1]["tools"][0]["functionDeclarations"]]
+    assert "internet" in names and "ypa" in names and got[0]["ready"]
