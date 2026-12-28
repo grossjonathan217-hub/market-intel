@@ -43,7 +43,7 @@ if pos < total:
 graph = ";".join(parts) + ";" + "".join(f"[p{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1[v]"
 tmp = os.path.join(m.OUT, sid + ".patched.mp4")
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[v]", "-map", "0:a", "-c:v", "libx264",
-                "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-r", str(m.FPS), "-c:a", "copy", "-movflags", "+faststart", tmp], check=True)
+                "-preset", "medium", "-crf", "17", "-maxrate", "7500k", "-bufsize", "15000k", "-pix_fmt", "yuv420p", "-r", str(m.FPS), "-c:a", "copy", "-movflags", "+faststart", tmp], check=True)
 os.replace(tmp, mp4)
 for k in range(len(rs)):
     os.remove(os.path.join(m.OUT, f"{sid}.patch{k}.mp4"))

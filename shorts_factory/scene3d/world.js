@@ -67,7 +67,7 @@ function canvasTex(w, h, draw, srgb = true) {
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -152,18 +152,28 @@ export class World {
     // window textures (map + emissive)
     const lit = [];
     for (let i = 0; i < 16; i++) lit.push(r() < 0.62);
-    this.wallTex = canvasTex(256, 256, (g) => {
-      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    this.wallTex = canvasTex(1024, 1024, (g) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 1024);
+      const R = (c, x, y, w, h, r = 0) => { g.fillStyle = c; g.beginPath(); r ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill(); };
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-        g.fillStyle = '#e9e9e9'; g.fillRect(i * 64, j * 64 + 58, 64, 6);
-        g.fillStyle = '#6f84a8'; g.fillRect(i * 64 + 16, j * 64 + 14, 32, 38);
-        g.fillStyle = '#9fb3d4'; g.fillRect(i * 64 + 18, j * 64 + 16, 12, 34);
+        const x = i * 256, y = j * 256;
+        R('#dedede', x, y + 232, 256, 24); R('#f6f6f6', x, y + 232, 256, 6);
+        for (let k = 0; k < 5; k++) { const bx = x + ((k * 97 + i * 53 + j * 31) % 216), by = y + ((k * 71 + j * 47) % 200); if (bx > x + 200 || bx < x + 30) R('#efefef', bx, by, 34, 14, 3); }
+        R('#cfcfcf', x + 54, y + 48, 148, 172, 8); R('#ffffff', x + 54, y + 44, 148, 168, 8);
+        const gr = g.createLinearGradient(x + 64, y + 56, x + 192, y + 208); gr.addColorStop(0, '#a9c8ee'); gr.addColorStop(.5, '#7396c9'); gr.addColorStop(1, '#5a78ab');
+        g.fillStyle = gr; g.fillRect(x + 66, y + 56, 124, 144);
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(x + 70, y + 150); g.lineTo(x + 140, y + 58); g.lineTo(x + 166, y + 58); g.lineTo(x + 70, y + 186); g.fill();
+        R('#ffffff', x + 124, y + 56, 8, 144); R('#ffffff', x + 66, y + 120, 124, 8);
+        R('#e4e4e4', x + 44, y + 206, 168, 16, 5); R('#ffffff', x + 44, y + 202, 168, 10, 5);
       }
     });
     this.wallTex.wrapS = this.wallTex.wrapT = THREE.RepeatWrapping;
-    this.emTex = canvasTex(256, 256, (g) => {
-      g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (lit[i * 4 + j]) { g.fillStyle = '#fff'; g.fillRect(i * 64 + 16, j * 64 + 14, 32, 38); }
+    this.emTex = canvasTex(1024, 1024, (g) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (lit[i * 4 + j]) {
+        const x = i * 256, y = j * 256, gr = g.createRadialGradient(x + 128, y + 120, 10, x + 128, y + 128, 110); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#a88');
+        g.fillStyle = gr; for (const [a, b] of [[66, 56], [132, 56]]) { g.fillRect(x + a, y + b, 58, 64); g.fillRect(x + a, y + b + 72, 58, 72); }
+      }
     });
     this.emTex.wrapS = this.emTex.wrapT = THREE.RepeatWrapping;
     this.bldMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: this.wallTex, emissiveMap: this.emTex, emissive: new THREE.Color('#ffcf70'), emissiveIntensity: 0, roughness: .85 });
@@ -379,7 +389,7 @@ export class World {
     this.roomSets = {};
     const add = (name, ...objs) => { const g = new THREE.Group(); objs.forEach(o => g.add(o)); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.room.add(g); this.roomSets[name] = g; };
     const box = (w, h, d, c, x, y, z, em) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c, emissive: em || '#000', emissiveIntensity: em ? 1 : 0 })); m.position.set(x, y, z); return m; };
-    const spr = (ch, x, y, z, sc = 2) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(ch) })); m.position.set(x, y, z); m.scale.set(sc, sc, 1); return m; };
+    const spr = (ch, x, y, z, sc = 2) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(ch), depthWrite: false })); m.position.set(x, y, z); m.scale.set(sc, sc, 1); return m; };
     // kitchen
     add('kitchen',
       box(30, 4, 4, '#e85d4a', 0, 2, -12.5), box(30.4, .5, 4.4, '#f4f4f4', 0, 4.2, -12.5),

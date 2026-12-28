@@ -5,7 +5,8 @@ import { World, ZONES, BG, rng, emojiTexture } from './world.js';
 import { Avatar, randomSpec } from './avatar.js';
 import { Director } from './director.js';
 import { Concept } from './concepts.js';
-import { applyBlox, plasticAvatar, nameTag, username } from './blox.js';
+import { Post } from './post.js';
+import { applyBlox, plasticAvatar, nameTag, username, RIM } from './blox.js';
 
 const W = 720, H = 1280;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
@@ -24,6 +25,7 @@ let solids = [], insertSprite;
 const bubbles = [], _v = new THREE.Vector3();
 const STYLE = new URLSearchParams(location.search).get('style') || 'blox';
 const ray = new THREE.Raycaster();
+let post = null; const TITLES = () => TL.titles !== false; // no titles = only the spoken word on screen
 let concept = null; const live = {}, spots = [];
 let TL, world, director, cast = {}, npcs = [], curBeat = -1, stage = new THREE.Vector3(), layout = {};
 
@@ -44,7 +46,7 @@ async function setup() {
   }
   if (STYLE === 'blox') {
     const ru = rng(7 + (TL.seed || 0));
-    for (const [id, a] of Object.entries(cast)) { plasticAvatar(a.root); if (a.kind === 'dog') { a.tagY = 3.6; continue; } a.tagY = a.kind === 'human' ? 6.15 : a.headHeight + 1.3; const tg = nameTag(TL.cast[id].name); tg.position.y = a.tagY; a.root.add(tg); }
+    for (const [id, a] of Object.entries(cast)) { plasticAvatar(a.root); if (a.kind === 'dog') { a.tagY = 3.6; continue; } a.tagY = a.kind === 'human' ? 6.15 : a.headHeight + 1.3; if (!TITLES()) continue; const tg = nameTag(TL.cast[id].name); tg.position.y = a.tagY; a.root.add(tg); }
     for (const a of npcs) { plasticAvatar(a.root); a.tagY = 6.15; if (TL.npc_tags === false) continue; const tg = nameTag(username(ru), '#e8f1ff'); tg.position.y = a.tagY; tg.material.opacity = .7; tg.scale.multiplyScalar(.8); a.root.add(tg); }
     // chat bubbles for every spoken character line
     for (const ln of TL.lines) {
@@ -55,6 +57,11 @@ async function setup() {
   }
   director = new Director(TL, cast);
   if (TL.concept) { world.neon.visible = false; concept = new Concept(TL, scene, cast, npcs, world); renderer.toneMapping = THREE.NeutralToneMapping; }
+  if (TL.concept) { // film quality: real 1080x1920 pixels plus post processing
+    renderer.setPixelRatio(1.5); renderer.setSize(W, H, false); post = new Post(renderer, W * 1.5, H * 1.5);
+    world.sun.shadow.mapSize.set(2048, 2048);
+  }
+  if (!TITLES()) for (const id of ['bar', 'barbg', 'card', 'part', 'who', 'bub', 'icons', 'stk', ...(TL.words ? [] : ['word'])]) $(id).style.display = 'none';
   director.live = live; director.concept = concept; director.npcs = npcs;
   insertSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🍜') }));
   insertSprite.visible = false; scene.add(insertSprite); director.insertSprite = insertSprite;
@@ -90,6 +97,7 @@ function moodOf(b, id) {
 function enterBeat(b) {
   stage = world.applyEnv(b.bg, b).clone(); if (concept) world.neon.visible = false;
   renderer.toneMappingExposure = world.exposure || 1;
+  { const E = world.env || ''; RIM.value.set(E === 'dusk' ? '#ff8a4a' : E === 'sunset' ? '#ffc08a' : '#cfe8ff').multiplyScalar(E === 'dusk' ? .5 : .34); }
   if (STYLE === 'blox') { const e = world.env || ''; scene.environmentIntensity = e === 'blackout' ? 0 : /night|party|gaming|firework|snow_night/.test(e) ? .04 : /vivid|sunset/.test(e) ? .22 : .12; }
   const on = b.on_screen || [];
   layout = {};
@@ -395,10 +403,14 @@ window.renderFrame = (f) => {
   scene.updateMatrixWorld();
   for (const a of [...Object.values(cast), ...npcs]) { const tg = a.root.children.find(c => c.isSprite && c.renderOrder === 10); if (!tg) continue; _v.setFromMatrixPosition(tg.matrixWorld); _v.project(camera); tg.visible = camera.position.distanceTo(a.root.position) > 9 && (-_v.y * .5 + .5) * H > 290; }
   world.update(t, stage, camera.position, cam.look);
-  renderer.render(scene, camera);
+  if (post) {
+    const B = { closeup: 12, medium: 8.5, low: 7, hero: 6, two: 7.5, ots: 9, hand: 12, balloon: 9, chain: 11, behind: 6, npc: 9, npcsad: 12, walk: 9, soup: 12, clock: 3, jump: 4, topdown: 5, up: 4, queue: 5, queue_back: 5, pot: 5, wide: 4 };
+    const E = world.env || '', night = /dusk|night|interior/.test(E);
+    post.render(scene, camera, { focus: Math.max(2, cam.pos.distanceTo(cam.look) - .5), blur: B[sh && sh.type] || 0, glow: night ? .36 : .16, thr: night ? 1.0 : 1.5 });
+  } else renderer.render(scene, camera);
   overlay(t, b);
   stickers(t);
-  chat(t);
+  if (TITLES()) chat(t);
   return true;
 };
 

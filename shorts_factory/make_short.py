@@ -556,7 +556,7 @@ def export_timeline(story, tl, path):
         hits=[round(w, 3) for n, w, _ in tl["events"] if n in ("boom", "thud", "scratch", "power_down", "clonk_big", "splash", "balloon_pop")],
         honks=[round(w, 3) for n, w, _ in tl["events"] if n == "honk"],
         cuts=tl["cuts"], acts=tl.get("acts", []), concept=story.get("concept"), part=story.get("part"), parts=story.get("parts"),
-        npc_tags=story.get("npc_tags", True),
+        npc_tags=story.get("npc_tags", True), titles=story.get("titles", not story.get("concept")), words=story.get("words", not story.get("concept")),
         **tl["vis"],
     )
     with open(path, "w") as f:

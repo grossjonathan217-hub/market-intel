@@ -58,11 +58,24 @@ export function applyBlox(scene, renderer, world, skip) {
   });
 }
 
+// a soft light edge around characters and balloons separates them from the background
+export const RIM = { value: new THREE.Color('#000000') };
+export function addRim(m) {
+  if (studded.has(m)) return;
+  studded.add(m);
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRim = RIM;
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);\n outgoingLight += uRim * rimF * (.5 + .5 * smoothstep(-.2, .7, normal.y));\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'rim';
+  m.needsUpdate = true;
+}
+
 // plastic look for characters (no studs, a bit glossier)
 export function plasticAvatar(root) {
   root.traverse(o => {
     if (!o.isMesh) return;
-    for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial) { m.roughness = Math.min(m.roughness, .38); m.metalness = 0; }
+    for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial) { m.roughness = Math.min(m.roughness, .38); m.metalness = 0; addRim(m); }
   });
 }
 

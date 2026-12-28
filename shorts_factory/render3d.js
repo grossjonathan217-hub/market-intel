@@ -43,11 +43,11 @@ async function renderRange(port, a, b, segOut, id) {
   for (const w of [Math.max(0, a - 1), a]) { await page.evaluate(f => window.renderFrame(f), w); await page.screenshot({ type: 'jpeg' }); }
   const fps = JSON.parse(fs.readFileSync(tlPath)).fps;
   const enc = ff(['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', preview ? '28' : '18', '-pix_fmt', 'yuv420p', segOut]);
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', preview ? '28' : '17', '-maxrate', '7500k', '-bufsize', '15000k', '-pix_fmt', 'yuv420p', segOut]);
   const t0 = Date.now();
   for (let f = a; f < b; f++) {
     await page.evaluate(f => window.renderFrame(f), f);
-    const buf = await page.screenshot({ type: 'jpeg', quality: 92 });
+    const buf = await page.screenshot({ type: 'jpeg', quality: 96 });
     if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
     if ((f - a) % 150 === 0) console.log(`  [w${id}] ${f - a}/${b - a}  ${((Date.now() - t0) / Math.max(1, f - a)).toFixed(0)} ms/frame`);
   }

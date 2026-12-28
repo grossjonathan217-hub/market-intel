@@ -7,7 +7,7 @@ const matCache = {};
 function mat(c) { return matCache[c] || (matCache[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .75 })); }
 const geoCache = {};
 // soft toy edges on every part (shared geometries, so it stays fast)
-function rbox(w, h, d, r = .09, seg = 2) {
+function rbox(w, h, d, r = .11, seg = 3) {
   const k = [w, h, d, r].map(v => v.toFixed(3)).join();
   return geoCache[k] || (geoCache[k] = Math.min(w, h, d) < .2 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) * .45)));
 }
@@ -59,12 +59,12 @@ export class Avatar {
     this.legs = [];
     for (const [x, z] of [[-.35, .6], [.35, .6], [-.35, -.6], [.35, -.6]]) { const l = new THREE.Group(); l.position.set(x, .8, z); l.add(box(.32, .8, .34, F, 0, -.4, 0)); l.add(box(.34, .2, .42, L, 0, -.72, .04)); g.add(l); this.legs.push(l); }
     this.head = new THREE.Group(); this.head.position.set(0, 1.75, .85); g.add(this.head);
-    this.head.add(box(1.25, 1.1, 1.0, F, 0, .25, .1)); this.head.add(box(.62, .45, .5, L, 0, .02, .75)); this.head.add(box(.26, .2, .14, '#1a1a1a', 0, .2, 1.0));
+    this.head.add(box(1.25, 1.1, 1.0, F, 0, .25, .1)); this.head.add(box(.62, .45, .5, L, 0, .02, .75)); this.head.add(box(.28, .21, .21, '#1a1a1a', 0, .2, 1.0));
     for (const sx of [-1, 1]) {
       this.head.add(box(.3, .75, .5, D, sx * .72, .3, .05));
-      this.head.add(box(.2, .27, .06, '#141414', sx * .3, .4, .61)); this.head.add(box(.07, .08, .03, '#ffffff', sx * .3 + .04, .47, .65));
+      const ball = (r, c, x, y, z, k = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), mat(c)); m.scale.set(1, k, .5); m.position.set(x, y, z); this.head.add(m); }; ball(.17, '#141414', sx * .31, .4, .6, 1.2); ball(.06, '#ffffff', sx * .31 + .05, .48, .68); ball(.035, '#ffffff', sx * .31 - .05, .33, .68);
     }
-    this.tongue = box(.26, .08, .42, '#ff6b81', 0, -.2, .95); this.head.add(this.tongue);
+    this.tongue = box(.26, .2, .42, '#ff6b81', 0, -.2, .95); this.head.add(this.tongue);
     g.add(box(1.0, .16, 1.0, '#e63946', 0, 1.5, .55));
     this.tail = new THREE.Group(); this.tail.position.set(0, 1.5, -.85); this.tail.add(box(.22, .8, .22, F, 0, .35, 0)); g.add(this.tail);
     this.headHeight = 2.7;
@@ -78,7 +78,7 @@ export class Avatar {
     this.legs = [];
     for (const sx of [-1, 1]) {
       const p = new THREE.Group(); p.position.set(sx * .5, 2, 0);
-      p.add(box(.95, 1.7, .95, pants, 0, -.85, 0)); p.add(box(1.0, .35, 1.1, '#222', 0, -1.83, .05));
+      p.add(box(.95, 1.7, .95, pants, 0, -.85, 0)); p.add(box(1.0, .3, 1.12, s.shoes || '#262a33', 0, -1.78, .06)); p.add(box(1.04, .14, 1.18, '#f2f2f2', 0, -1.95, .07));
       this.hips.add(p); this.legs.push(p);
     }
     this.torso = new THREE.Group(); this.torso.position.y = 2; this.hips.add(this.torso);
@@ -91,6 +91,12 @@ export class Avatar {
       torsoMat = new THREE.MeshStandardMaterial({ map: t, roughness: .9 });
     }
     this.torso.add(box(2, 2, 1, torsoMat, 0, 1, 0));
+    // clothing details: collar, belt with buckle, pocket, sleeve cuffs, white shoe soles
+    const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+    this.torso.add(box(1.0, .2, 1.06, shade(shirt, .62), 0, 1.93, 0)); this.torso.add(box(2.04, .24, 1.05, shade(pants, .5), 0, .12, 0)); this.torso.add(box(.36, .26, .1, '#e8c25a', 0, .12, .52));
+    if (!acc.includes('apron') && !acc.includes('jacket') && !acc.includes('sweater') && !acc.includes('badge') && !acc.includes('pizzabag')) this.torso.add(box(.46, .44, .06, shade(shirt, .8), .5, 1.38, .51));
+    if (acc.includes('jacket')) for (const sx of [-1, 1]) { this.torso.add(box(.4, .34, .08, shade(s.jacket || '#1f6fd6', .78), sx * .68, .62, .56)); this.torso.add(box(.12, 1.95, .06, '#f4f7ff', sx * .36, 1, .55)); }
+    if (acc.includes('badge')) { for (const y of [1.55, 1.1, .65]) this.torso.add(box(.12, .12, .06, '#e8c25a', 0, y, .52)); for (const sx of [-1, 1]) this.torso.add(box(.5, .1, .8, '#e8c25a', sx * .74, 2.02, 0)); }
     if (acc.includes('jacket')) for (const sx of [-1, 1]) this.torso.add(box(.68, 2.06, 1.1, s.jacket || '#1f6fd6', sx * .68, 1, 0));
     if (acc.includes('pizzabag')) { this.torso.add(box(1.9, 1.8, 1.0, '#c1121f', 0, 1.05, -1.05)); this.torso.add(box(1.95, .22, 1.05, '#ffffff', 0, 1.35, -1.05)); for (const sx of [-1, 1]) this.torso.add(box(.22, 2.04, 1.12, '#7a0a14', sx * .6, 1, 0)); }
     if (acc.includes('chain')) { for (const sx of [-1, 1]) { const q = box(.13, .85, .1, '#ffc400', sx * .27, 1.62, .55); q.rotation.z = -sx * .55; this.torso.add(q); } const md = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .14, 20), mat('#ffc400')); md.rotation.x = Math.PI / 2; md.position.set(0, 1.12, .58); this.torso.add(md); }
@@ -100,7 +106,7 @@ export class Avatar {
     this.arms = [];
     for (const sx of [-1, 1]) {
       const p = new THREE.Group(); p.position.set(sx * 1.5, 1.85, 0);
-      p.add(box(.95, 1.1, .95, shirt, 0, -.5, 0)); p.add(box(.9, .95, .9, skin, 0, -1.5, 0));
+      p.add(box(.95, 1.1, .95, shirt, 0, -.5, 0)); p.add(box(.9, .95, .9, skin, 0, -1.5, 0)); p.add(box(1.0, .2, 1.0, shade(shirt, .72), 0, -1.0, 0));
       this.torso.add(p); this.arms.push(p);
     }
     if (s.prop) {
@@ -109,10 +115,10 @@ export class Avatar {
     }
     this.neckP = new THREE.Group(); this.neckP.position.y = 2; this.torso.add(this.neckP);
     // face texture on the +z side of the head
-    this.faceCanvas = document.createElement('canvas'); this.faceCanvas.width = this.faceCanvas.height = 128;
-    this.faceTex = new THREE.CanvasTexture(this.faceCanvas); this.faceTex.colorSpace = THREE.SRGBColorSpace;
+    this.faceCanvas = document.createElement('canvas'); this.faceCanvas.width = this.faceCanvas.height = 512;
+    this.faceTex = new THREE.CanvasTexture(this.faceCanvas); this.faceTex.colorSpace = THREE.SRGBColorSpace; this.faceTex.anisotropy = 8;
     const sm = mat(skin), fm = new THREE.MeshStandardMaterial({ map: this.faceTex, roughness: .8 });
-    const head = new THREE.Mesh(rbox(1.3, 1.3, 1.3, .3, 4), [sm, sm, sm, sm, fm, sm]);
+    const head = new THREE.Mesh(rbox(1.3, 1.3, 1.3, .3, 7), [sm, sm, sm, sm, fm, sm]);
     head.position.y = .68; head.castShadow = true; this.neckP.add(head);
     const H = (w, h, d, x, y, z, c = hair) => this.neckP.add(box(w, h, d, c, x, .68 + y, z));
     const st = s.hair_style || 'short';
@@ -141,7 +147,7 @@ export class Avatar {
     const key = `${q}|${mood}|${blink}`;
     if (key === this.faceKey || !this.faceCanvas) return;
     this.faceKey = key;
-    const g = this.faceCanvas.getContext('2d'), s = this.spec, acc = s.acc || [];
+    const g = this.faceCanvas.getContext('2d'); g.setTransform(4, 0, 0, 4, 0, 0); const s = this.spec, acc = s.acc || [];
     g.fillStyle = s.skin || '#f1c27d'; g.fillRect(0, 0, 128, 128);
     const ey = mood === 'sad' ? 58 : 54;
     const hairC = s.hair_style === 'bald' ? (s.beard || '#6b5a4a') : (s.hair || '#2b1b0e');

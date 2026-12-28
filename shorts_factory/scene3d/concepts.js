@@ -4,7 +4,9 @@
 // Everything is a pure function of time, so parallel render workers agree on every frame.
 import * as THREE from 'three';
 import { rng } from './world.js';
-import { addStuds } from './blox.js';
+import { addStuds, addRim } from './blox.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cl = x => Math.max(0, Math.min(1, x));
@@ -19,13 +21,36 @@ export class Concept {
     this.g = new THREE.Group(); scene.add(this.g);
     if (this.type === 'balloon') this.buildBalloons(r);
     if (this.type === 'lava') this.buildLava(r);
-    this.buildTownHall();
+    this.buildTownHall(); this.buildDecor();
     this.buildChunks();
     this.g.traverse(o => { o.userData.nc = true; });
   }
 
   last(act, who, t) { let q = null; for (const a of this.acts) if (a.t <= t && a.act === act && (who === undefined || a.who === who || (a.who === 'all' && who !== null))) q = a; return q; }
   first(act, who) { return this.acts.find(a => a.act === act && (a.who === who || a.who === 'all')); }
+
+  // flowers, trees and bunting; one merged mesh, so it costs almost nothing
+  buildDecor() {
+    const lava = this.type === 'lava', geos = [], r = rng(21), C = ['#ff3b4e', '#ffc61a', '#1f8fff', '#ff5fa2', '#ffffff', '#8f4dff', '#19c55f'];
+    const put = (g, c, x, y, z, ry = 0, rz = 0) => { g = g.toNonIndexed(); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); g.translate(x, y, z); const n = g.attributes.position.count, k = new THREE.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); geos.push(g); };
+    const B = (w, h, d, c, x, y, z, ry, rz) => put(new THREE.BoxGeometry(w, h, d), c, x, y, z, ry, rz);
+    B(7.4, .5, 2.6, '#f3ead9', 0, .25, -26.2); B(6.2, 1.0, 1.6, '#fff8ea', 0, .5, -26.7);
+    if (!lava) for (const s of [-1, 1]) {
+      B(8.6, 1.3, 1.7, '#2f9e44', s * 8.6, .75, -26.4); B(9, .5, 2.1, '#c98b5a', s * 8.6, .25, -26.4);
+      for (let i = 0; i < 16; i++) B(.34, .34, .34, C[i % 5], s * 8.6 + (r() - .5) * 8, 1.5 + r() * .12, -26.4 + (r() - .5) * 1.4, r());
+    }
+    const tree = (x, z, k = 1) => { B(2.6 * k, 1.1, 2.6 * k, '#e8e1d3', x, .55, z); B(.7, 2.6 * k, .7, '#8a5a34', x, 1.9 * k, z); [[3.4, 1.7, 3.9], [2.8, 1.5, 5.3], [1.7, 1.2, 6.5]].forEach(([w, h, y], i) => B(w * k, h * k, w * k, ['#2f9e44', '#37b34f', '#49c763'][i], x, y * k, z, i * .4)); };
+    for (const [x, z, k] of [[-16.5, -24, 1.1], [16.5, -24, 1.1], [-23, -14, 1.25], [23, -13, 1.2], [-24.5, -2, 1.1], [24.5, 1, 1.15]]) tree(x, z, k);
+    // bunting from the town hall to the sides of the plaza
+    for (const s of [-1, 1]) for (const [ex, ey, ez] of [[24, 10.5, -8], [20, 9.5, -20]]) {
+      B(.28, ey, .28, '#f3ead9', s * ex, ey / 2, ez);
+      const a = V(s * 12.5, 14.2, -27), b = V(s * ex, ey, ez), n = 12;
+      for (let i = 1; i < n; i++) { const u = i / n, p = a.clone().lerp(b, u); p.y -= Math.sin(u * Math.PI) * 2.0; const g = new THREE.ConeGeometry(.55, 1.05, 3, 1); g.scale(1, 1, .12); g.rotateZ(Math.PI); put(g, C[i % C.length], p.x, p.y - .5, p.z, Math.atan2(-(b.z - a.z), b.x - a.x)); }
+      for (let i = 0; i < n; i++) { const u = i / n, w = (i + 1) / n, p = a.clone().lerp(b, u), q = a.clone().lerp(b, w); p.y -= Math.sin(u * Math.PI) * 2; q.y -= Math.sin(w * Math.PI) * 2; const g = new THREE.CylinderGeometry(.035, .035, p.distanceTo(q), 4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, q.clone().sub(p).normalize())); put(g, '#ffffff', (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); }
+    }
+    const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; this.g.add(m);
+    if (lava) { this.beacon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 12, 0, 6.3, 0, 1.7), new THREE.MeshStandardMaterial({ color: '#ff2030', emissive: '#ff2030', emissiveIntensity: 1 })); this.beacon.position.set(8, 15.3, -29); this.g.add(this.beacon); }
+  }
 
   setClock([h, m]) { this.hands[0].rotation.z = -((h % 12) + m / 60) * Math.PI / 6; this.hands[1].rotation.z = -m * Math.PI / 30; }
 
@@ -53,10 +78,10 @@ export class Concept {
     const g = new THREE.Group(), R = spec.size;
     const m = spec.gold ? new THREE.MeshStandardMaterial({ color: '#ffb800', metalness: .75, roughness: .22, envMap: this.scene.environment, envMapIntensity: 1.6, emissive: '#7a4a00', emissiveIntensity: .55 })
       : new THREE.MeshStandardMaterial({ color: spec.color, roughness: .16, metalness: 0, envMap: this.scene.environment, envMapIntensity: .55, emissive: spec.color, emissiveIntensity: .16 });
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 22, 16), m); ball.scale.y = 1.14; ball.castShadow = true; g.add(ball);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), m); if (!spec.gold) addRim(m); ball.scale.y = 1.14; ball.castShadow = true; g.add(ball);
     const knot = new THREE.Mesh(new THREE.ConeGeometry(R * .16, R * .24, 8), m); knot.position.y = -R * 1.2; knot.userData.knot = true; g.add(knot);
     if (spec.gold) for (const [x, y] of [[-.2, .42], [.2, .42], [0, .08]]) { const h = new THREE.Mesh(new THREE.SphereGeometry(R * .11, 12, 8), new THREE.MeshBasicMaterial({ color: '#14100a' })); h.position.set(x * R, y * R * 1.14, R * Math.sqrt(1 - x * x - y * y) * .97); h.userData.hole = true; h.visible = false; g.add(h); }
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(R * .2, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75 }));
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(R * .2, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75 }));
     shine.scale.set(1, 1.5, .4); shine.position.set(-R * .42, R * .52, R * .72); shine.rotation.z = .6; g.add(shine);
     return g;
   }
@@ -140,15 +165,24 @@ export class Concept {
         float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
         void main(){
-          vec2 p = floor(w.xz * 2.5) / 2.5;                       // chunky, blocky flow
-          vec2 q = p * .16 + vec2(n(p * .1 + t * .12), n(p * .1 - t * .1)) * 1.6;
-          float a = n(q * 1.6 + t * .12) * .6 + n(q * 3.7 - t * .2) * .4;
-          vec3 lava = mix(vec3(.16, .012, .008), vec3(.95, .10, .005), smoothstep(.30, .52, a));
-          lava = mix(lava, vec3(1., .55, .03), smoothstep(.62, .82, a)); lava *= 1.05 + .12 * sin(t * 2.);
+          vec2 p = w.xz + (vec2(n(w.xz * .35 + t * .15), n(w.xz * .35 - t * .13)) - .5) * 2.2;
+          // crust plates: distance to the nearest cell border
+          vec2 g = p * .17 + t * .03, ip = floor(g), fp = fract(g); float d1 = 9., d2 = 9.;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y), k = o + vec2(h(ip + o), h(ip + o + 7.3)) * .8 + .1 - fp; float d0 = dot(k, k); if (d0 < d1) { d2 = d1; d1 = d0; } else if (d0 < d2) d2 = d0; }
+          float edge = sqrt(d2) - sqrt(d1), fl = n(p * .5 - t * .25) * .6 + n(p * 1.3 + t * .3) * .4;
+          float crust = smoothstep(.16, .42, edge + (fl - .5) * .35);
+          vec3 hot = mix(vec3(.95, .13, .008), vec3(1.25, .50, .04), smoothstep(.35, .75, fl)); hot = mix(hot, vec3(1.7, 1.05, .28), smoothstep(.10, .0, edge) * .7);
+          vec3 rock = mix(vec3(.23, .030, .014), vec3(.42, .055, .016), n(p * 1.9)) + vec3(.55, .07, .0) * smoothstep(.5, .16, edge) * .6;
+          vec3 lava = mix(hot, rock, crust * .92) * (1.04 + .08 * sin(t * 2.));
           vec2 qs = w.xz * .12 + vec2(n(w.xz * .15 + t * .1), n(w.xz * .15 - t * .08)) * 1.4;
           float s = n(qs * 2.);
-          vec3 tomato = mix(vec3(.72, .06, .02), vec3(.95, .17, .05), smoothstep(.3, .7, s));
-          tomato = mix(tomato, vec3(1., .62, .35), smoothstep(.70, .76, s) * .55);
+          vec3 tomato = mix(vec3(.66, .045, .012), vec3(.93, .15, .035), smoothstep(.25, .75, s));
+          float cream = smoothstep(.012, .0, abs(n(qs * 1.5 + 9.) - .5) - .018) * smoothstep(.45, .7, n(w.xz * .06 + 3.));
+          tomato = mix(tomato, vec3(1., .62, .38), cream * .5);
+          // soft moving light on the wet surface
+          vec2 e = vec2(.12, 0.); float hh = n(w.xz * .8 + t * .5); vec3 nn = normalize(vec3(hh - n((w.xz + e.xy) * .8 + t * .5), .32, hh - n((w.xz + e.yx) * .8 + t * .5)));
+          float spec = pow(max(0., dot(reflect(normalize(w - cameraPosition), nn), normalize(vec3(.3, .8, -.5)))), 40.);
+          tomato += vec3(1., .8, .6) * spec * .5;
           vec3 c = mix(lava, tomato, soup);
           float d = length(w - cameraPosition);
           c = mix(c, fogC, smoothstep(90., 420., d) * .9);
@@ -160,12 +194,12 @@ export class Concept {
     this.lava = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), this.lavaMat); this.lava.rotation.x = -Math.PI / 2; this.g.add(this.lava);
     const PC = ['#ffc61a', '#1f8fff', '#ff3b4e', '#19c55f', '#8f4dff', '#ff7a1a', '#ff5fa2', '#e8edf5'];
     const pm = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .4 }); addStuds(pm, .65);
-    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, .5, 0);
+    const geo = new RoundedBoxGeometry(1, 1, 1, 3, .045); geo.translate(0, .5, 0);
     this.pillars = new THREE.InstancedMesh(geo, pm, 48); this.pillars.castShadow = this.pillars.receiveShadow = true; this.pillars.frustumCulled = false; this.g.add(this.pillars);
     for (let i = 0; i < 48; i++) this.pillars.setColorAt(i, new THREE.Color(PC[(i * 5 + (i >> 3)) % PC.length]));
     // floating things: embers in lava, croutons + basil in soup
     const fm = new THREE.MeshStandardMaterial({ roughness: .7 });
-    this.floats = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), fm, 90); this.floats.frustumCulled = false; this.floats.castShadow = true; this.g.add(this.floats);
+    this.floats = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, .14), fm, 90); this.floats.frustumCulled = false; this.floats.castShadow = true; this.g.add(this.floats);
     const rr = rng(77); this.fs = Array.from({ length: 90 }, (_, i) => ({ x: (rr() - .5) * 60, z: (rr() - .5) * 60, h: rr(), leaf: i % 5 === 0, s: .55 + rr() * .6 }));
     this.fs.forEach((f, i) => this.floats.setColorAt(i, new THREE.Color(f.leaf ? '#2fae4a' : ['#e9b45e', '#d99a3e', '#f2c878'][i % 3])));
   }
@@ -191,6 +225,7 @@ export class Concept {
   updateLava(t, b, stage, spots) {
     const lv = this.level = this.lavaLevel(t, b), on = lv > -.5 && this.world.zone !== 'room';
     const sp = this.last('soup', undefined, t), soup = b.soup ? 1 : sp && sp.beat === b.index ? cl((t - sp.t) / .25) : 0;
+    if (this.beacon) this.beacon.material.emissiveIntensity = b.npc === 'run' || (b.clock && b.clock[0] === 8) ? .6 + 3 * Math.max(0, Math.sin(t * 9)) : .8;
     this.lava.visible = on; this.lava.position.set(stage.x, lv, stage.z);
     this.lavaMat.uniforms.t.value = t; this.lavaMat.uniforms.soup.value = soup; this.lavaMat.uniforms.fogC.value.copy(this.scene.fog.color);
     if (on) { this.world.hemi.groundColor.set(soup > .5 ? '#ff6a4a' : '#ff8a3a'); this.world.hemi.intensity = 1.5 + .5 * cl(lv + .5); }
