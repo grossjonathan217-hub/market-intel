@@ -4237,15 +4237,18 @@ function kbReset(){
   const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   window.scrollTo(0, Math.min(window.scrollY, max));
 }
-document.addEventListener("focusin", e => { if (isField(e.target)) { clearTimeout(kbTimer); document.body.classList.add("kb"); } });
+let kbSeen = false;  // war die Tastatur seit dem Antippen wirklich offen (Höhe deutlich kleiner)?
+document.addEventListener("focusin", e => { if (isField(e.target)) { clearTimeout(kbTimer); kbSeen = false; document.body.classList.add("kb"); } });
 document.addEventListener("focusout", e => { if (isField(e.target)) { clearTimeout(kbTimer); kbTimer = setTimeout(kbReset, 150); } });
 // iOS: Tastatur weggewischt, das Feld bleibt aber „aktiv“ → Leiste blieb versteckt. Jetzt: Tastatur zu = Leiste wieder da.
 let kbMax = window.visualViewport ? visualViewport.height : 0;
 if (window.visualViewport) visualViewport.addEventListener("resize", () => {
   kbMax = Math.max(kbMax, visualViewport.height);
-  const closed = visualViewport.height >= Math.min(window.innerHeight, kbMax) - 60;
-  if (!closed) return;
-  if (isField(document.activeElement) && document.body.classList.contains("kb")) document.activeElement.blur();
+  const full = Math.min(window.innerHeight, kbMax);
+  if (visualViewport.height < full - 150){ kbSeen = true; return; }   // Tastatur ist offen
+  if (visualViewport.height < full - 60) return;
+  // Erst wenn die Tastatur wirklich offen war und jetzt zu ist (nicht schon beim Hochfahren schließen)
+  if (isField(document.activeElement) && document.body.classList.contains("kb")){ if (!kbSeen) return; kbSeen = false; document.activeElement.blur(); }
   kbReset(); });
 // Tipp auf die Nachrichten oder Wischen im Chat schließt die Tastatur (dann ist die Tab-Leiste wieder da)
 const kbClose = (e) => { const a = document.activeElement;
