@@ -7,10 +7,11 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
 - App-Version: **v2.52** (`assistant/app/web/sw.js`)
-- Tests: 446 grün
+- Tests: 448 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
   - 29.12.2026 – v2.52 Tastatur bleibt offen
+  - 28.12.2026 – Gespräch: echte Google-Suche
   - 25.12.2026 – v2.51 Aktueller Standort
   - 25.12.2026 – v2.50 Schnellere Antworten im Chat
   - 25.12.2026 – v2.49 Warteliste für wartende Anmeldungen

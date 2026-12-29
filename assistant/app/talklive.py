@@ -30,11 +30,6 @@ MAX_RECONNECT = 6           # so oft wird eine lange Sitzung nahtlos erneuert
 READY_TIMEOUT = 8
 
 TOOL = {"functionDeclarations": [{
-    "name": "internet",
-    "description": ("Sucht aktuell im Internet (Google) – für Nachrichten, Ereignisse, Sport, Preise, Öffnungszeiten, "
-                    "Fakten, Geschichte und alles, was du nicht sicher weißt. Lieber einmal suchen als raten."),
-    "parameters": {"type": "OBJECT", "properties": {"frage": {"type": "STRING", "description": "Suchfrage als ganzer Satz"}},
-                   "required": ["frage"]}}, {
     "name": "ypa",
     "description": ("Erledigt etwas mit YPAs normalen Funktionen oder holt aktuelle Infos: To-dos, Erinnerungen, "
                     "Termine/Kalender, Stundenplan, Hausaufgaben, Listen, Wetter, Bus & Bahn, Licht, Notizen, "
@@ -68,6 +63,21 @@ def _add_secs(svc, secs: float) -> None:
         k = _day_key(svc)
         svc.store.set(k, int((svc.store.get(k) or 0) + secs))
 
+
+INTERNET = {
+    "name": "internet",
+    "description": ("Sucht aktuell im Internet (Google) – für Nachrichten, Ereignisse, Sport, Preise, Öffnungszeiten, "
+                    "Fakten, Geschichte und alles, was du nicht sicher weißt. Lieber einmal suchen als raten."),
+    "parameters": {"type": "OBJECT", "properties": {"frage": {"type": "STRING", "description": "Suchfrage als ganzer Satz"}},
+                   "required": ["frage"]}}
+GOOGLE = {"google_search": {}}  # Googles eigene Suche direkt im Live-Gespräch (schnell, ohne Umweg)
+
+
+def tools(native: bool) -> list:
+    """Mit Google-Suche direkt im Gespräch; kennt das Modell sie nicht, die eigene Suchfunktion „internet“."""
+    if native:
+        return [TOOL, GOOGLE]
+    return [{"functionDeclarations": [INTERNET] + TOOL["functionDeclarations"]}]
 
 async def context_block(svc) -> str:
     """Was YPA im Gespräch sofort wissen soll (ohne erst nachzuschauen): Termine der letzten 14 und nächsten
@@ -131,7 +141,8 @@ def system_prompt(svc, chat: int, ctx: str = "") -> str:
             "Wenn ich etwas erledigt haben will (To-do, Erinnerung, Termin, Liste, Licht …) oder aktuelle Infos "
             "brauche (Wetter, Stundenplan, Bahn, Termine außerhalb der Liste unten), rufe die Funktion „ypa“ auf. "
             "Für alles aus der Welt – Nachrichten, Ereignisse (auch vergangene), Sport, Preise, Fakten, was demnächst "
-            "ansteht – rufe „internet“ auf, statt zu raten. Sag kurz „Moment, ich schau nach“, bevor du suchst. "
+            "ansteht – such mit der Google-Suche (Werkzeug Google-Suche bzw. Funktion „internet“), statt zu raten oder "
+            "zu sagen, dass du es nicht weißt. Sag kurz „Moment, ich schau nach“, bevor du suchst. "
             "Erfinde nie, dass du etwas erledigt hast, und erfinde keine Fakten.\n"
             f"Jetzt ist {now:%A, %d.%m.%Y, %H:%M} Uhr.\n"
             + (f"Über mich: {about}\n" if about else "")
@@ -155,7 +166,8 @@ async def web(svc, frage: str) -> str:
     except Exception as e:  # noqa: BLE001
         log.warning("Gespräch: Suche fehlgeschlagen: %s", str(e)[:120])
         return "Die Suche hat gerade nicht geklappt."
-    log.info("Gespräch (live): Internetsuche %.1fs", time.monotonic() - t0)
+    log.info("Gespräch (live): eigene Suche %.1fs, %s", time.monotonic() - t0,
+             res.get("quelle") or f"Google, {len(res.get('sources') or [])} Quellen")
     return str(res.get("answer") or "Nichts gefunden.")[:2500]
 
 
@@ -236,7 +248,7 @@ async def bridge(ws, svc, chat: int, key: str, connect=None, binary: bool = Fals
 
     reader = asyncio.create_task(from_app())
     ctx = await context_block(svc)
-    handle, sent_ready, tries = None, False, 0
+    handle, sent_ready, tries, native = None, False, 0, True
     try:
         while not closed.is_set() and tries <= MAX_RECONNECT:
             tries += 1
@@ -245,7 +257,7 @@ async def bridge(ws, svc, chat: int, key: str, connect=None, binary: bool = Fals
                 "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                     "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": svc.settings.gemini_tts_voice}}}},
                 "systemInstruction": {"parts": [{"text": system_prompt(svc, chat, ctx)}]},
-                "tools": [TOOL],
+                "tools": tools(native),
                 "inputAudioTranscription": {}, "outputAudioTranscription": {},
                 "contextWindowCompression": {"slidingWindow": {}},
                 "sessionResumption": {"handle": handle} if handle else {},
@@ -288,6 +300,8 @@ async def bridge(ws, svc, chat: int, key: str, connect=None, binary: bool = Fals
                             await g.send(json.dumps({"toolResponse": {"functionResponses": res}}))
                             continue
                         sc = msg.get("serverContent") or {}
+                        if sc.get("groundingMetadata"):
+                            log.info("Gespräch (live): Google-Suche benutzt")
                         if t := (sc.get("inputTranscription") or {}).get("text"):
                             you.append(t)
                             t_you = time.monotonic()
@@ -324,6 +338,10 @@ async def bridge(ws, svc, chat: int, key: str, connect=None, binary: bool = Fals
                         log.warning("Gespräch (live): %s", str(t.exception())[:200])
             if closed.is_set():
                 break
+            if native and not sent_ready:
+                log.warning("Gespräch (live): Google-Suche im Gespräch nicht angenommen – nutze eigene Suche")
+                native = False
+                continue
             if not (go_away and handle) and not handle:
                 await send_app({"error": "Die Verbindung zu Google ist abgebrochen."})
                 break
