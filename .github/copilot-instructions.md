@@ -15,7 +15,6 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
   - 25.12.2026 – v2.51 Aktueller Standort
   - 25.12.2026 – v2.50 Schnellere Antworten im Chat
   - 25.12.2026 – v2.49 Warteliste für wartende Anmeldungen
-  - 25.12.2026 – v2.48 Vorlesen repariert, schnellere Antworten
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
