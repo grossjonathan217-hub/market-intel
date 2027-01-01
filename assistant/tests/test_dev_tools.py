@@ -129,3 +129,5 @@ def test_entwurf_lists_screens():
     html = '<section class="screen a" data-name="Heute"></section><div></div><section class="screen" data-name="Chat">'
     assert m.screens(html) == ["Heute", "Chat"]
     assert "Chat" in m.board_html("x.html", [(1, "Chat")], "T") and "x.html#1" in m.board_html("x.html", [(1, "Chat")], "T")
+    mixed = m.board_html("", [("a.html", 2, "A"), ("b.html", 2, "B")], "Vergleich")
+    assert "a.html#2" in mixed and "b.html#2" in mixed
