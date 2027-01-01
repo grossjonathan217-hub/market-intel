@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.59** (`app/web/sw.js`). Tests: 452 grün (`python -m pytest -q`).
+- App-Version: **v2.60** (`app/web/sw.js`). Tests: 454 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.60 Wetter-Himmel auf Heute, Symbole geprüft
+- Heute-Blase zeigt das Wetter als Himmel: Regen fällt, Sonne strahlt (Strahlen drehen sich), Wolken ziehen, Schnee, Gewitter, Nebel, Nacht mit Sternen
+- Beim Standort-Wetter wechselt der Himmel mit
+- Alle Symbole geprüft: letzte Emoji durch Linien-Symbole ersetzt (Glas, Verbindungen, Auslastung, Support, Mitschrift, Familie, App-Tour, Monatsbericht …)
+- Werkzeug: design.py symbole (Emoji/zu klein/zu dünn/zu blass) · pruef ignoriert Wetter-Animation
 
 ### 01.01.2027 – v2.59 Glas-Kopfleiste, Farben B, Kostenlos/Pro
 - Kopfleiste auf jeder Seite aus echtem Glas, eckig; Stärke unter Ich › Anpassen › Glas (Regler + Wenig/Mittel/Stark)

@@ -153,3 +153,11 @@ def test_design_kennt_neue_seiten():
 def test_shot_kann_lange_ausgabe():
     js = (Path(__file__).resolve().parents[1] / "dev" / "shot.js").read_text(encoding="utf-8")
     assert "SHOT_MAX" in js and "[js, +(process.env.SHOT_MAX || 300)]" in js
+
+
+def test_design_kennt_symbol_pruefung():
+    root = Path(__file__).resolve().parents[1] / "dev"
+    assert "symbole" in (root / "design.py").read_text(encoding="utf-8")
+    js = (root / "design.js").read_text(encoding="utf-8")
+    for art in ("Emoji statt Linien-Symbol", "zu klein", "Linie zu dünn", "zu blass"):
+        assert art in js

@@ -11,13 +11,34 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     const p = await c.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${r.url().replace('http://127.0.0.1:8765', '')}`); }); p.on('dialog', d => d.accept());
     await p.goto('http://127.0.0.1:8765/app/'); await p.waitForFunction(() => typeof show === 'function', null, {timeout: 15000}).catch(() => {}); await p.waitForTimeout(800);
-    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef, gliederung, knoepfe}) => {
+    const res = await p.evaluate(async ({css, cls, js, stil, pruef: s_pruef, gliederung, knoepfe, symbole}) => {
       localStorage.setItem('ypa-onb-hide', '1');
       if (cls) document.body.classList.add(...cls.split(',').filter(Boolean));
       if (css) { const st = document.createElement('style'); st.id = 'dz'; st.textContent = css; document.body.appendChild(st); }
       const wait = (ms) => new Promise(r => setTimeout(r, ms));
       try { const AF = Object.getPrototypeOf(async function(){}).constructor; await new AF('wait', js)(wait); } catch (e) { return {err: 'FEHLER im Seiten-JS: ' + e.message}; }
       await wait(500);
+      if (symbole) {  // Alle Symbole: Emoji statt Linien-Symbol, zu klein, zu dünn, zu blass (Text statt Bild)
+        const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight * 3 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; };
+        const rgb = (c) => { const m = (c || '').match(/rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:,? \/? ?([\d.]+))?/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+        const lum = (v) => { const f = (x) => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }; return .2126 * f(v[0]) + .7152 * f(v[1]) + .0722 * f(v[2]); };
+        const bgOf = (e) => { for (let x = e; x; x = x.parentElement) { const v = rgb(getComputedStyle(x).backgroundColor); if (v && v[3] > .5) return v; } return [255, 255, 255, 1]; };
+        const label = (e) => { const c = e.closest('button, a, .cell, .tbar, [onclick], li, .row') || e.parentElement; return ((c && (c.innerText || c.getAttribute('aria-label'))) || '').trim().replace(/\s+/g, ' ').slice(0, 28) || e.tagName.toLowerCase(); };
+        const P = {}, add = (k, e) => { (P[k] = P[k] || new Set()).add(label(e)); };
+        let n = 0;
+        for (const b of document.querySelectorAll('.badge:not(.logo), .h6i, nav.tabs button, .ich-t > span:first-child, .p2-qi > span:first-child')) {
+          if (!vis(b)) continue; n++;
+          const sv = b.querySelector('svg'), t = (b.textContent || '').trim();
+          if (!sv) { if (/\p{Extended_Pictographic}/u.test(t)) add('Emoji statt Linien-Symbol', b); continue; }
+          const r = sv.getBoundingClientRect(), cs = getComputedStyle(sv);
+          if (r.width < 14 || r.height < 14) add('zu klein (unter 14 px)', b);
+          const sw = parseFloat(cs.strokeWidth) || 0, filled = cs.fill && cs.fill !== 'none';
+          if (!filled && sw > 0 && sw < 1.6 && r.width < 30) add('Linie zu dünn (unter 1.6)', b);
+          const col = rgb(cs.stroke !== 'none' && !filled ? cs.stroke : cs.color) || rgb(cs.color);
+          if (col) { const a = lum(col), bb = lum(bgOf(sv)), k = (Math.max(a, bb) + .05) / (Math.min(a, bb) + .05); if (k < 2.6) add('zu blass (Kontrast ' + k.toFixed(1) + ')', b); }
+        }
+        return {symbole: [n + ' Symbole geprüft'].concat(Object.entries(P).map(([k, v]) => `✗ ${k}: ${[...v].slice(0, 12).join(' · ')}${v.size > 12 ? ' …' : ''}`))};
+      }
       if (knoepfe) {  // Knöpfe nach Aussehen gruppieren + hellblaue Stellen finden (Text statt Bild)
         const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
         const rgb = (c) => { const m = (c || '').match(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?/); return m && (m[4] === undefined || +m[4] > 0.05) ? [+m[1], +m[2], +m[3]] : null; };
@@ -102,7 +123,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
         const fixedUp = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const ps = getComputedStyle(x).position; if (ps === 'fixed' || ps === 'sticky') return true; } return false; };
         const card = (e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); if (r.height < 30 || r.width < 60 || parseFloat(cs.borderTopLeftRadius) < 8) return false;
           const bg = lum(cs.backgroundColor); return (bg && bg.a > .3) || cs.backgroundImage.includes('gradient'); };
-        const cards = [...(sh || document.querySelector('.view.active') || document.body).querySelectorAll('*')].filter(e => vis(e) && card(e) && !fixedUp(e)).slice(0, 300).map(e => [e, e.getBoundingClientRect()]);
+        const cards = [...(sh || document.querySelector('.view.active') || document.body).querySelectorAll('*')].filter(e => vis(e) && card(e) && !fixedUp(e) && !e.closest(".wx-fx")).slice(0, 300).map(e => [e, e.getBoundingClientRect()]);
         const kb = [];
         for (let i = 0; i < cards.length && kb.length < 5; i++) for (let j = 0; j < cards.length && kb.length < 5; j++) { if (i === j) continue; const [e1, r1] = cards[i], [e2, r2] = cards[j];
           if (e1.contains(e2) || e2.contains(e1) || r2.top < r1.top) continue;
@@ -126,7 +147,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
     }, s);
     if (process.env.DZ_DEBUG) console.error('scrollY vor Bild', await p.evaluate(() => scrollY));
     if (s.out) await p.screenshot({path: s.out});
-    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef, gliederung: res.gliederung, knoepfe: res.knoepfe, hellblau: res.hellblau}));
+    console.log(JSON.stringify({label: s.label, out: s.out, errs: errs.concat(res.err ? [res.err] : []), stil: res.stil, pruef: res.pruef, gliederung: res.gliederung, knoepfe: res.knoepfe, hellblau: res.hellblau, symbole: res.symbole}));
     await c.close();
   }
   await b.close();

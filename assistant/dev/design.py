@@ -11,6 +11,7 @@ Startet den Test-Server selbst (und beendet ihn wieder). Bilder: dev/shots/ (nic
   python dev/design.py gliederung einrichtung --wer guest   Seite als kurze Gliederung (Abschnitte, ▸ zu/▾ offen, Zeilen) – für Aufbau/Reihenfolge
   python dev/design.py pruef [seiten] [--beide]     Darstellungsfehler finden (Streifen oben, zu breit, abgeschnitten,
                                                     kleine Tippflächen, unter Leiste versteckt, Kontrast) – mit Lösung
+  python dev/design.py symbole [seiten] [--beide]      Alle Symbole prüfen: Emoji statt Linien-Symbol, zu klein, zu dünn, zu blass (Text)
   python dev/design.py knoepfe [seiten]              Knöpfe nach Aussehen gruppiert + alle hellblauen Stellen (Text) –
                                                     für einheitliches Design und Farbwechsel
   python dev/design.py "show('more')"               eigenes JS statt Seitenname
@@ -117,13 +118,15 @@ def main(argv):
             flags.add(a[2:])
         else:
             args.append(a)
-    stil = None; pruef = False; glied = False; knoe = False
+    stil = None; pruef = False; glied = False; knoe = False; symb = False
     if args and args[0] == "stil":
         stil = args[1]; args = args[2:] or ["heute"]
     elif args and args[0] == "gliederung":
         glied = True; args = args[1:] or ["heute"]
     elif args and args[0] == "knoepfe":
         knoe = True; args = args[1:] or ["heute", "chat", "listen", "einrichtung", "profil"]
+    elif args and args[0] == "symbole":
+        symb = True; args = args[1:] or [k for k in PAGES if k not in OWNER_PAGES or opt["wer"] != "guest"]
     elif args and args[0] == "pruef":
         pruef = True; args = args[1:] or [k for k in PAGES if k not in OWNER_PAGES or opt["wer"] != "guest"]
     if not args:
@@ -138,8 +141,8 @@ def main(argv):
         for dark in themes:
             for vname, vcss, vcls in variants:
                 lab = " · ".join(x for x in (label, vname, "dunkel" if dark else "") if x)
-                out = None if (stil or pruef or glied or knoe) else os.path.join(SHOTS, f"_t{len(shots)}.png")
-                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef, "gliederung": glied, "knoepfe": knoe})
+                out = None if (stil or pruef or glied or knoe or symb) else os.path.join(SHOTS, f"_t{len(shots)}.png")
+                shots.append({"label": lab, "js": js, "dark": dark, "css": vcss, "cls": vcls, "who": who_for(a, opt["wer"]), "out": out, "stil": stil, "pruef": pruef, "gliederung": glied, "knoepfe": knoe, "symbole": symb})
     pr = server()
     try:
         job = os.path.join(tempfile.gettempdir(), "ypa-design-job.json")
@@ -158,6 +161,13 @@ def main(argv):
             for pr_ in x.get("pruef") or []:
                 n += 1; print(f"✗ {x['label']}: {pr_['art']} – {pr_['info']}\n    Lösung: {pr_['loesung']}")
         print(f"{n} Auffälligkeiten" if n else "✓ keine Auffälligkeiten")
+    elif symb:
+        bad = 0
+        for x in res:
+            L = x.get("symbole") or []
+            bad += len(L) - 1 if L else 0
+            if len(L) > 1: print(f"== {x['label']} ({L[0]})\n" + "\n".join("  " + k for k in L[1:]))
+        print(f"{bad} Arten von Problemen" if bad else "✓ alle Symbole gut sichtbar")
     elif knoe:
         for x in res:
             print(f"== {x['label']} – Knöpfe (Anzahl × Klasse | Hintergrund | Schrift | Rundung | Höhe)")
