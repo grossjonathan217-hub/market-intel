@@ -6,7 +6,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
   const ck = JSON.parse(fs.readFileSync(path.join(__dirname, '.cookies.json')));
   const b = await chromium.launch();
   for (const s of job.shots) {
-    const c = await b.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, colorScheme: s.dark ? 'dark' : 'light'});
+    const c = await b.newContext({viewport: {width: +(process.env.SHOT_W || 390), height: 844}, hasTouch: true, isMobile: true, colorScheme: s.dark ? 'dark' : 'light'});
     await c.addCookies(Object.entries(ck[s.who || 'guest']).map(([name, value]) => ({name, value, url: 'http://127.0.0.1:8765'})));
     const p = await c.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${r.url().replace('http://127.0.0.1:8765', '')}`); }); p.on('dialog', d => d.accept());
@@ -77,10 +77,27 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
         const hdr = sh ? sh.querySelector('.bar') : document.querySelector('header');
         if (hdr) { const hb2 = hdr.getBoundingClientRect().bottom, first = [...(sh ? sh.querySelectorAll('[data-body] > *') : document.querySelectorAll('.view.active > *'))].find(e => vis(e));
           if (first && first.getBoundingClientRect().top < hb2 - 2 && !hdr.contains(first)) P.push({art: 'Unter der Leiste versteckt', info: name(first) + ` beginnt bei ${Math.round(first.getBoundingClientRect().top)}px, Leiste endet bei ${Math.round(hb2)}px`, loesung: 'Abstand oben am Inhalt vergrößern'}); }
-        const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b] = m.slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return {L: .2126 * r + .7152 * g + .0722 * b, a: m[3] === undefined ? 1 : +m[3]}; };
+        const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const k = c.startsWith('color(') ? 1 : 255; const [r, g, b] = m.slice(0, 3).map(v => { v /= k; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return {L: .2126 * r + .7152 * g + .0722 * b, a: m[3] === undefined ? 1 : +m[3]}; };
         const bgOf = (e) => { for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.backgroundImage !== 'none') return null; const l = lum(cs.backgroundColor); if (l && l.a > .9) return l.L; } return null; };
         const low = [...(sh || document.body).querySelectorAll('*')].filter(e => vis(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => { const f = lum(getComputedStyle(e).color), b = bgOf(e); if (!f || b === null || f.a < .9) return false; const r = (Math.max(f.L, b) + .05) / (Math.min(f.L, b) + .05); return r < 3; }).slice(0, 3);
         if (low.length) P.push({art: 'Schwacher Kontrast', info: low.map(name).join(', '), loesung: 'Schrift dunkler/heller (Verhältnis mind. 3:1)'});
+        // Leiste beim Scrollen: bleibt sie oben und verdeckt sie den Inhalt (nicht durchsichtig)?
+        if (hdr) { const sc = sh ? sh.querySelector('.sheet') : null; if (sc) sc.scrollTop = 320; else scrollTo(0, 320); await wait(250);
+          const hr = hdr.getBoundingClientRect(), hc = getComputedStyle(hdr), a = lum(hc.backgroundColor), blur = (hc.backdropFilter || hc.webkitBackdropFilter || 'none') !== 'none';
+          const moved = (sc ? sc.scrollTop : scrollY) > 50;
+          if (moved && hr.top > 1 && hr.bottom > 5) P.push({art: 'Lücke über der Leiste', info: name(hdr) + ` beginnt beim Scrollen erst bei ${Math.round(hr.top)}px – darüber scheint Inhalt durch`, loesung: 'top:0, margin-top:0, Abstand als padding-top (env(safe-area-inset-top))'});
+          if (moved && hr.bottom < 5) P.push({art: 'Leiste scrollt weg', info: name(hdr) + ' bleibt beim Scrollen nicht oben', loesung: 'position:sticky;top:0 (bzw. fixed)'});
+          else if (moved && (!a || a.a < .8) && !(blur && a && a.a >= .5) && hc.backgroundImage === 'none') P.push({art: 'Leiste durchsichtig', info: name(hdr) + ` – Hintergrund ${hc.backgroundColor}${blur ? ' mit Unschärfe' : ''}: Inhalt scheint beim Scrollen durch`, loesung: 'Hintergrund fast deckend (Alpha ≥ .8) oder Alpha ≥ .5 + backdrop-filter:blur()'});
+          if (sc) sc.scrollTop = 0; else scrollTo(0, 0); await wait(150); }
+        // Überlappende Texte (zwei Textstellen liegen übereinander)
+        const tx = [...(sh || document.querySelector('.view.active') || document.body).querySelectorAll('*')].filter(e => vis(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).slice(0, 400).map(e => [e, e.getBoundingClientRect()]);
+        const ov = [];
+        for (let i = 0; i < tx.length && ov.length < 4; i++) for (let j = i + 1; j < tx.length && ov.length < 4; j++) { const [e1, r1] = tx[i], [e2, r2] = tx[j];
+          if (e1.contains(e2) || e2.contains(e1)) continue;
+          const rnd = (e) => getComputedStyle(e).borderRadius === '50%'; if (rnd(e1) && rnd(e2)) continue;  // gestapelte Profilbilder sind gewollt
+          const w = Math.min(r1.right, r2.right) - Math.max(r1.left, r2.left), h = Math.min(r1.bottom, r2.bottom) - Math.max(r1.top, r2.top);
+          if (w > 6 && h > 6) ov.push(name(e1) + ' ↔ ' + name(e2)); }
+        if (ov.length) P.push({art: 'Überlappung', info: ov.join(' · '), loesung: 'Höhe/Abstand prüfen (feste height, negative margin, position:absolute)'});
         return {pruef: P};
       }
       if (!stil) return {};

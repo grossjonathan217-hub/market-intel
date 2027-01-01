@@ -154,7 +154,7 @@ html:root:not(.q1):not(.q2):not(.q3) body #composer#composer{background:transpar
 .ext-on{color:var(--ok);font-weight:700;font-size:13px;margin:-2px 4px 6px}
 html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) .badge:not(.logo){color:var(--accent)!important;background:radial-gradient(130% 120% at 25% 0%,color-mix(in srgb,#fff 70%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 8%,var(--card)),color-mix(in srgb,var(--accent) 24%,var(--card)))!important;border-color:color-mix(in srgb,var(--accent) 25%,transparent)!important}
 html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) div.sec{color:var(--accent)!important}
-html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) #sparks{display:none!important}
+html:root:not(.t1):not(.t2):not(.t3):not(.t4):not(.t5) body.th-on:not(.t6):not(.t7) #sparks{mix-blend-mode:luminosity;opacity:.6}  /* Sterne auch mit eigener Farbe (v2.56) */
 .thgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
 .thgrid button{border:0;background:var(--card2);border-radius:14px;padding:12px 6px 10px;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;font-weight:600;box-shadow:0 0 0 2px transparent inset}
 .thgrid button.rec{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;text-align:left;position:relative}.thgrid .rt{display:flex;flex-direction:column;gap:2px;flex:1}.thgrid .rt b{font-size:16px}.thgrid .rt small{font-weight:500;color:var(--muted);font-size:12.5px}.thgrid .rb{position:absolute;top:-8px;right:10px;background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#3b2600;font-size:11px;font-weight:800;padding:3px 8px;border-radius:10px}
@@ -1681,8 +1681,8 @@ body.d2 header .left > div{text-align:left!important;flex:1;min-width:0}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-today #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-admin #title{font-size:22px!important;font-weight:700!important;letter-spacing:-.4px!important;text-align:left!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.d2 header .brand,#hbrand{display:none!important}
 body.d2 header .hbtn,body.d2 .havatar{width:38px!important;height:38px!important;margin:0!important;flex:none;border-radius:50%}
-body.d2 header .hbtn{background:var(--card)!important;color:#2450d8;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
-:root[data-theme=dark] body.d2 header .hbtn{color:#9db4ff;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+body.d2 header .hbtn{background:var(--card)!important;color:var(--accent);box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
+:root[data-theme=dark] body.d2 header .hbtn{color:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 body.d2 header .hbtn.hidden,body.d2 .havatar.hidden{display:none!important}
 body.d2 header .hbtn svg{width:19px;height:19px}
 body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurück steht jetzt oben links */
@@ -1692,17 +1692,17 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .ck-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
 .ck-t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:0;border-radius:20px;padding:14px;min-height:104px;color:var(--text);box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05);cursor:pointer}
 .ck-t b{font-size:16px;font-weight:650;margin-top:auto}.ck-t small{font-size:12.5px;color:var(--muted);line-height:1.3}
-.ck-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);margin-bottom:10px}.ck-ic svg{width:19px;height:19px}
+.ck-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:var(--g5);margin-bottom:10px}.ck-ic svg{width:19px;height:19px}
 .ck-q{display:flex;flex-wrap:wrap;gap:8px}.ck-q button{border:0;border-radius:999px;padding:9px 14px;background:var(--card);color:var(--text);font-size:14px;font-weight:600;box-shadow:0 0 0 1px rgba(17,22,42,.06);cursor:pointer}
-.ck-pro{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;border:0;border-radius:20px;padding:13px 14px;text-align:left;color:var(--text);background:linear-gradient(135deg,#eef2ff,#e3e9ff);box-shadow:0 0 0 1px rgba(36,80,216,.14);cursor:pointer}
-:root[data-theme=dark] .ck-pro{background:linear-gradient(135deg,rgba(42,86,224,.22),rgba(20,47,143,.22))}
+.ck-pro{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;border:0;border-radius:20px;padding:13px 14px;text-align:left;color:var(--text);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,var(--card)),color-mix(in srgb,var(--accent) 16%,var(--card)));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 14%,transparent);cursor:pointer}
+:root[data-theme=dark] .ck-pro{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent) 22%,transparent))}
 .ck-pro .g{flex:1}.ck-pro b{display:block;font-size:15px}.ck-pro small{color:var(--muted);font-size:12.5px}
-.ck-pi{display:flex}.ck-pi svg{width:26px;height:26px;padding:5px;border-radius:9px;background:#2450d8;color:#fff;margin-right:-6px;box-shadow:0 0 0 2px var(--card)}
-.ck-tag{font-size:11px;font-weight:800;letter-spacing:.06em;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);border-radius:999px;padding:4px 9px}
+.ck-pi{display:flex}.ck-pi svg{width:26px;height:26px;padding:5px;border-radius:9px;background:var(--accent);color:#fff;margin-right:-6px;box-shadow:0 0 0 2px var(--card)}
+.ck-tag{font-size:11px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--g5);border-radius:999px;padding:4px 9px}
 
 /* Heute (neues Design) */
-.hero2.v5{align-items:stretch!important;text-align:left!important;background:linear-gradient(180deg,#dfe9ff,rgba(223,233,255,0))!important;border-radius:24px;padding:16px 16px 6px!important;margin:0 0 4px}
-:root[data-theme=dark] .hero2.v5{background:linear-gradient(180deg,rgba(42,86,224,.28),rgba(42,86,224,0))!important}
+.hero2.v5{align-items:stretch!important;text-align:left!important;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 14%,var(--bg)),transparent)!important;border-radius:24px;padding:16px 16px 6px!important;margin:0 0 4px}
+:root[data-theme=dark] .hero2.v5{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 15%,transparent),transparent)!important}
 .hero2.v5 .hd{order:-1;text-align:left!important;font-size:13px!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--muted)!important}
 .hero2.v5 > .hs{display:none}
 .v5w{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
@@ -1713,17 +1713,17 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .v5r{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:12px 14px;border-bottom:1px solid var(--sep);color:var(--text);cursor:pointer}
 .v5r:last-child{border-bottom:0}
 .v5h{width:44px;flex:none;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
-.v5p{width:9px;height:9px;border-radius:50%;background:#2450d8;flex:none}
+.v5p{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
 .v5c{flex:1;min-width:0}.v5c b{display:block;font-size:15.5px;font-weight:600}.v5c small{font-size:12.5px;color:var(--muted)}
 .v5r.past b,.v5r.past small,.v5r.past .v5h{color:var(--muted);text-decoration:line-through;font-weight:500}.v5r.past .v5p{background:#c3c8d4}
-.v5r.now{background:#eef2ff}:root[data-theme=dark] .v5r.now{background:rgba(42,86,224,.18)}.v5r.now small{color:#2450d8;font-weight:600}
-.v5r.now .v5p{box-shadow:0 0 0 4px rgba(36,80,216,.18)}
+.v5r.now{background:color-mix(in srgb,var(--accent) 9%,var(--card))}:root[data-theme=dark] .v5r.now{background:color-mix(in srgb,var(--accent) 18%,transparent)}.v5r.now small{color:var(--accent);font-weight:600}
+.v5r.now .v5p{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
 .v5r.canc .v5p{background:none;border:2px dashed #e8590c}.v5r.canc small{color:#c2620f}
-.v5bar{display:block;height:3px;border-radius:3px;background:rgba(36,80,216,.15);margin-top:6px;overflow:hidden}.v5bar i{display:block;height:100%;background:#2450d8}
-.v5e{padding:18px;text-align:center;color:var(--muted)}.v5e button{margin-top:8px;border:0;background:none;color:#2450d8;font-weight:650;font-size:15px}
+.v5bar{display:block;height:3px;border-radius:3px;background:color-mix(in srgb,var(--accent) 15%,transparent);margin-top:6px;overflow:hidden}.v5bar i{display:block;height:100%;background:var(--accent)}
+.v5e{padding:18px;text-align:center;color:var(--muted)}.v5e button{margin-top:8px;border:0;background:none;color:var(--accent);font-weight:650;font-size:15px}
 .v5s{margin-top:12px}.v5s .hs{display:flex!important;gap:10px;margin:0!important;width:100%}
 .v5s .hs button{flex:1!important;display:flex!important;flex-direction:column!important;gap:2px;max-width:none!important;align-items:flex-start!important;text-align:left;background:var(--card)!important;border-radius:18px!important;padding:12px 14px!important;box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05)!important}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero2.v5{background:linear-gradient(180deg,rgba(42,86,224,.28),rgba(42,86,224,0))!important}:root:not([data-theme=light]) .v5r.now{background:rgba(42,86,224,.18)}:root:not([data-theme=light]) .ck-pro{background:linear-gradient(135deg,rgba(42,86,224,.22),rgba(20,47,143,.22))}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero2.v5{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 15%,transparent),transparent)!important}:root:not([data-theme=light]) .v5r.now{background:color-mix(in srgb,var(--accent) 18%,transparent)}:root:not([data-theme=light]) .ck-pro{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent) 22%,transparent))}}
 .v5s .hs b{font-size:24px!important}.v5s .hs span{font-size:12.5px;color:var(--muted)}.v5s .hs b.hw-n{color:#e8590c}
 
 /* Gesprächsmodus (neues Design): hell, Kreis mit Balken, 3 Knöpfe */
@@ -1732,12 +1732,12 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .talkpage .t-time{color:#5a6478!important;font-size:15px!important;font-weight:600}.talkpage .t-time:before{content:"Gespräch mit YPA · "}
 .talkpage h1{display:none!important}
 .talkpage .t-state{color:#5a6478!important;letter-spacing:.02em!important;text-transform:none!important;font-size:15px!important;order:2;margin-top:8px!important}
-.talkpage .t-state.on:before{color:#2450d8!important}
+.talkpage .t-state.on:before{color:var(--accent)!important}
 .talkpage .t-orbw{order:1}
 .talkpage .t-heard{order:3;color:#5a6478!important}.talkpage .t-say{order:4;color:#11162a!important;font-weight:650}
 .talkpage .t-ctl{order:5;margin-bottom:26px}
-.t-orb{width:190px!important;height:190px!important;border:0!important;background:linear-gradient(135deg,#2a56e0,#142f8f)!important;box-shadow:0 0 0 26px rgba(36,80,216,.08),0 20px 40px rgba(36,80,216,.35)!important}
-.t-orb:before{background:radial-gradient(circle,rgba(36,80,216,calc(.08 + var(--l)*.25)) 30%,rgba(36,80,216,0) 70%)!important}
+.t-orb{width:190px!important;height:190px!important;border:0!important;background:var(--g5)!important;box-shadow:0 0 0 26px color-mix(in srgb,var(--accent) 8%,transparent),0 20px 40px color-mix(in srgb,var(--accent) 35%,transparent)!important}
+.t-orb:before{background:radial-gradient(circle,rgba(36,80,216,calc(.08 + var(--l)*.25)) 30%,color-mix(in srgb,var(--accent) 0%,transparent) 70%)!important}
 .t-orb .t-bars{position:absolute;inset:27%;width:46%;height:46%;filter:none!important;fill:#fff}
 .t-bars rect{transform-box:fill-box;transform-origin:center}
 .talkpage[data-st=speak] .t-bars rect{animation:tbar .9s ease-in-out infinite}
@@ -1750,45 +1750,78 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .talkpage .t-ctl button.off{visibility:hidden}
 
 /* Assistent (neues Design) */
-body.d2 header .hbtn.talk{background:linear-gradient(135deg,#2a56e0,#142f8f)!important;color:#fff!important;box-shadow:0 4px 10px rgba(36,80,216,.25)!important}
+body.d2 header .hbtn.talk{background:var(--g5)!important;color:#fff!important;box-shadow:0 4px 10px color-mix(in srgb,var(--accent) 25%,transparent)!important}
 #btn-talk{display:none!important}
-html:root:not(.x):not(.y):not(.z):not(.w) body .msg.user{background:linear-gradient(135deg,#2a56e0,#142f8f)!important;color:#fff!important;border:0!important;border-radius:20px 20px 6px 20px!important;box-shadow:0 4px 12px rgba(36,80,216,.18)!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body .msg.user{background:var(--g5)!important;color:#fff!important;border:0!important;border-radius:20px 20px 6px 20px!important;box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 18%,transparent)!important}
 html:root:not(.x):not(.y):not(.z):not(.w) body .msg.model{background:var(--card)!important;color:var(--text)!important;border:1px solid var(--sep)!important;border-radius:20px 20px 20px 6px!important;box-shadow:0 2px 8px rgba(17,22,42,.04)!important}
 .ce5{display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:96px 2px 8px!important;max-width:none!important;width:100%!important;margin:0!important;min-height:calc(100dvh - 250px);box-sizing:border-box}
-.ce5-i{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);box-shadow:0 10px 24px rgba(36,80,216,.3);margin-bottom:10px}.ce5-i svg{width:30px;height:30px}
+.ce5-i{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;background:var(--g5);box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 30%,transparent);margin-bottom:10px}.ce5-i svg{width:30px;height:30px}
 .ce5 > b{font-size:24px;letter-spacing:-.4px}
 .ce5-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:auto;padding-top:24px}
 .ce5-g button{text-align:left;border:0;border-radius:16px;padding:11px 12px;background:var(--card);color:var(--text);box-shadow:0 0 0 1px rgba(17,22,42,.06);cursor:pointer}
-.nc5{display:block;width:100%;margin-top:6px;border:0;border-radius:16px;padding:14px;font-size:16px;font-weight:650;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);box-shadow:0 6px 16px rgba(36,80,216,.25);cursor:pointer}
+.nc5{display:block;width:100%;margin-top:6px;border:0;border-radius:16px;padding:14px;font-size:16px;font-weight:650;color:#fff;background:var(--g5);box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 25%,transparent);cursor:pointer}
 .ce5-g b{display:block;font-size:14px}.ce5-g small{font-size:12px;color:var(--muted)}
 
 /* Unterseiten (neues Design): gleiche Kopfleiste wie oben – runder Zurück-Pfeil, Titel links 22 px, rechts runder Knopf */
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{display:flex!important;align-items:center;gap:10px;min-height:44px;margin:6px -4px 10px!important;padding:4px 2px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--bg) 85%,transparent)!important}
-html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bk{width:38px;height:38px;flex:none;border-radius:50%;margin:0!important;padding:0!important;display:grid!important;place-items:center;background:var(--card)!important;color:#2450d8!important;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bk{width:38px;height:38px;flex:none;border-radius:50%;margin:0!important;padding:0!important;display:grid!important;place-items:center;background:var(--card)!important;color:var(--accent)!important;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bk svg{width:20px;height:20px}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar h1{flex:1;min-width:0;font-size:22px!important;font-weight:700!important;letter-spacing:-.4px!important;text-align:left!important}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr{width:38px;height:38px;flex:none;border-radius:50%;margin:0!important;padding:0!important;background:var(--card)!important;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr svg{width:19px!important;height:19px!important}
 /* Symbole überwiegend Blau */
-html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){--g:#2450d8;background:#eef2ff!important;border:0!important;box-shadow:none!important;color:#2450d8!important;filter:none!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){--g:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card))!important;border:0!important;box-shadow:none!important;color:var(--accent)!important;filter:none!important}
 html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo)::before,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo)::after{display:none!important}
-html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:#2450d8!important;stroke:currentColor;filter:none!important}
-html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){background:rgba(42,86,224,.22)!important;color:#9db4ff!important}
-html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:#9db4ff!important}
-@media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){background:rgba(42,86,224,.22)!important;color:#9db4ff!important}html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:#9db4ff!important}}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:var(--accent)!important;stroke:currentColor;filter:none!important}
+html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){background:color-mix(in srgb,var(--accent) 22%,transparent)!important;color:var(--accent)!important}
+html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:var(--accent)!important}
+@media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){background:color-mix(in srgb,var(--accent) 22%,transparent)!important;color:var(--accent)!important}html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:var(--accent)!important}}
 
 .cell.lesson.ls-past,.cell.lesson.ls-past .s,.cell.lesson.ls-past .t{color:var(--muted)!important;text-decoration:line-through}
-.cell.lesson.ls-now{background:#eef2ff!important;box-shadow:inset 3px 0 0 #2450d8}
-:root[data-theme=dark] .cell.lesson.ls-now{background:rgba(42,86,224,.18)!important}
+.cell.lesson.ls-now{background:color-mix(in srgb,var(--accent) 9%,var(--card))!important;box-shadow:inset 3px 0 0 var(--accent)}
+:root[data-theme=dark] .cell.lesson.ls-now{background:color-mix(in srgb,var(--accent) 18%,transparent)!important}
 .cell.lesson.cancel:not(.ls-past){background:#fff4e8!important}
-.mt-rec:not(.on){background:linear-gradient(135deg,#2a56e0,#142f8f)!important;border-color:rgba(36,80,216,.18)!important;box-shadow:0 10px 24px rgba(36,80,216,.3)}
+.mt-rec:not(.on){background:var(--g5)!important;border-color:color-mix(in srgb,var(--accent) 18%,transparent)!important;box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 30%,transparent)}
 
 /* Tarife: Pro in Blau statt Gold */
-html:root body .tf-head.tf-h-premium{background:linear-gradient(135deg,#2a56e0,#142f8f)!important;color:#fff!important}
+html:root body .tf-head.tf-h-premium{background:var(--g5)!important;color:#fff!important}
 html:root body .tf-head.tf-h-premium .small,html:root body .tf-head.tf-h-premium .tf-name{color:#fff!important}
 
 /* Gummiband beim Scrollen (iPhone-typisch) überall erlauben */
 html,body{overscroll-behavior-y:auto}
+
+
+body.th-on .havatar:not(.pic),body.th-on .p2-me .avatar:not([style]){background:var(--me)!important}
+.calm{isolation:isolate;-webkit-mask-image:-webkit-radial-gradient(white,black)}.calm-vp{transform:translateZ(0)}  /* iPhone: Nachbarmonate sauber abschneiden */
+/* Ich (neues Design, Entwurf Seite 13): Name, Tarif, 4 Kacheln, Anpassen, 3 Zeilen, Abmelden */
+.ich-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ich-t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:0;border-radius:20px;padding:14px;min-height:104px;color:var(--text);box-shadow:0 0 0 1px rgba(17,22,42,.05),0 3px 10px rgba(17,22,42,.04);cursor:pointer;min-width:0}
+.ich-t b{font-size:16px;font-weight:650;margin-top:auto}.ich-t small{font-size:12.5px;color:var(--muted);line-height:1.3}
+.ich-i,.ich-ri{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card));margin-bottom:10px}
+.ich-ri{margin:0}.ich-i svg,.ich-ri svg{width:19px;height:19px}
+.ich-r .grow{font-size:16px}
+.ich-out{display:block;width:100%;margin:22px 0 0;border:0;background:none;color:var(--bad);font-size:17px;font-weight:600;padding:12px;cursor:pointer}
+#more .p2-q{margin-top:0}
+.ich-pro{display:block;width:100%;text-align:left;margin-top:12px;border:1.5px solid color-mix(in srgb,var(--accent) 22%,transparent);border-radius:20px;background:var(--card);padding:14px 16px;color:var(--text);cursor:pointer}
+.ich-pro .row{display:flex;align-items:center;gap:10px}.ich-pro b{font-size:17px}.ich-pro .chev{color:var(--accent)}
+.ich-pl{font-size:12px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--g5);border-radius:999px;padding:4px 10px}
+.ich-bar{display:block;height:6px;border-radius:3px;background:var(--sep);margin:12px 0 8px;overflow:hidden}.ich-bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.ich-pro small{font-size:13px;color:var(--muted)}
+
+/* Einrichtung (Entwurf Seite 14) */
+.su5-h{margin:6px 2px 12px}.su5-h b{font-size:15px;color:var(--muted);font-weight:600}
+.su5-seg{display:flex;gap:6px;margin-top:8px}.su5-seg i{flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--text) 12%,transparent)}.su5-seg i.on{background:var(--g5)}
+.su5-next{display:flex;flex-direction:column;gap:3px;border-radius:22px;padding:16px;margin-bottom:12px;background:color-mix(in srgb,var(--accent) 9%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 16%,transparent)}
+.su5-next small{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.su5-next b{font-size:20px;letter-spacing:-.3px}.su5-next span{font-size:14px;color:var(--muted)}
+.su5-go{margin-top:12px;border:0;border-radius:16px;padding:14px;font-size:17px;font-weight:650;color:#fff;background:var(--g5);box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 25%,transparent);cursor:pointer}
+/* Kopfleiste fest oben (v2.56): keine Lücke über der Leiste, Inhalt scheint nicht durch */
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header,html.pwa:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header{position:sticky!important;top:0!important;margin:0!important;padding:calc(env(safe-area-inset-top) + 8px) 18px 8px!important;background:color-mix(in srgb,var(--bg) 94%,transparent)!important;backdrop-filter:blur(20px) saturate(180%)!important;-webkit-backdrop-filter:blur(20px) saturate(180%)!important;border:0!important;border-radius:0!important;box-shadow:none!important;z-index:30!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2.scrolled header{box-shadow:0 1px 0 color-mix(in srgb,var(--text) 8%,transparent)!important}
+body.offline:not(.updating) html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header{padding-top:calc(env(safe-area-inset-top) + 74px)!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar,html.pwa:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar{position:sticky!important;top:calc(-1 * env(safe-area-inset-top))!important;margin:calc(-1 * env(safe-area-inset-top)) -16px 10px!important;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px!important;background:color-mix(in srgb,var(--bg) 94%,transparent)!important;backdrop-filter:blur(20px) saturate(180%)!important;-webkit-backdrop-filter:blur(20px) saturate(180%)!important;z-index:20!important}
+
+body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -2438,9 +2471,10 @@ const hqObs = new MutationObserver((ms) => ms.forEach(m => { const el = m.target
   if (el.lastElementChild && el.lastElementChild.classList.contains("hq")) return;
   const k = el.id === "today" && !isGuest && admTab() === "adm" ? "admin" : el.id;
   if (!el.children.length || !HELP[k]) return;
+  if (el.id === "today" && k !== "admin") return;  // neues Design: Heute ohne „?“ (Hilfe steht unter Ich)
   const old = el.querySelector(":scope > .hq"); if (old) old.remove();
   el.insertAdjacentHTML("beforeend", hqBtn(k)); }));
-["today", "setup", "more"].forEach(id => { const el = document.getElementById(id); if (el) hqObs.observe(el, {childList: true}); });
+["today", "setup"].forEach(id => { const el = document.getElementById(id); if (el) hqObs.observe(el, {childList: true}); });
 window.helpOpen = (key, btn) => {
   let t, x, el = null;
   if (key.startsWith("w:")){ t = key.slice(2); x = HELP_W[t]; const pg = btn.closest(".sheet-bg"); el = pg && pg.querySelector("[data-body]"); if (el && el.getBoundingClientRect().height > innerHeight * .55) el = el.querySelector(".group") || el; }
@@ -3991,22 +4025,21 @@ async function renderTodayInner(d, td){
     window._pendN = pend.length; if (window._admNeedN == null && pend.length) window._admNeedN = pend.length;
     h += admSeg("tag");
   }
-  let onbLater = "";
+  let onbLater = "", onbCard = "";
   if (isGuest){ await checkPush();
     const steps = [["🔔","Mitteilungen einschalten", pushOn, "appGuide()"], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter"), "goSetup('wetter')"], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker"), "goSetup('wecker')"]];
     const done = steps.filter(x=>x[2]).length;
     if (done < steps.length && localStorage.getItem("ypa-onb-hide")) onbLater = `<p class="foot" style="text-align:center;margin-top:14px"><a href="#" onclick="localStorage.removeItem('ypa-onb-hide');loadToday();scrollTo({top:0,behavior:'smooth'});return false">Erste Schritte wieder einblenden (${done} von ${steps.length})</a></p>`;
-    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) h += `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok,go])=>`<button class="cell ic" onclick="${go}"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
+    if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) onbCard = `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok,go])=>`<button class="cell ic" onclick="${go}"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
   if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
   const PR = d.prem || null, D2 = document.body.classList.contains("d2");
+  if (!D2) h += onbCard;  // neues Design: „Erste Schritte“ unten statt über dem Tag
   let tail = "";
   if (D2){
     h += hero2(d, td);
     tail += await safePart("monatsbericht", monthBar);
-    const D = await donData().catch(() => null);
-    if (D && D.enabled) tail += `<button type="button" class="don2" onclick="donOpen()">🤍 YPA unterstützen</button>`;
   } else {
   h += await safePart("spenden", donCard);
   h += await safePart("pro", () => proBar()) + await safePart("premium", () => premCard(d, td));
@@ -4083,9 +4116,10 @@ async function renderTodayInner(d, td){
     if (L) h += bar("🎯","purple","Deine Ziele", L.length ? `${esc(L[0].titel)}${L[0].naechster ? " · " + esc(L[0].naechster.text) : ""}` : "Ziel rückwärts planen", L.length || "", "todayPage('ziele')");
   }
   h += `</div>`;
-  h += (typeof tail === "string" ? tail : "") + onbLater;
-  h += d.tier === "free" ? proTeaser(d.pro_preview) : premMore(PR, d) + (d.tier === "pro" ? premTeaser() : "");
-  h += `<div class="tb-foot"><button type="button" class="tb-adj" onclick="tbEditOn()">Anpassen</button></div>`;
+  // neues Design: unten nur noch der Monatsbericht – Spenden, Pro-Werbung, „Anpassen“ und „Erste Schritte“ stehen unter Ich
+  h += D2 ? (typeof tail === "string" ? tail : "") + onbCard : (typeof tail === "string" ? tail : "") + onbLater
+    + (d.tier === "free" ? proTeaser(d.pro_preview) : premMore(PR, d) + (d.tier === "pro" ? premTeaser() : ""))
+    + `<div class="tb-foot"><button type="button" class="tb-adj" onclick="tbEditOn()">Anpassen</button></div>`;
   el.innerHTML = h;
   tbApply();
 }
@@ -5653,9 +5687,11 @@ function setupPyramid(s, F){
     ["screen","indigo","📱","Bildschirmzeit","Erinnert bei zu viel TikTok & Co."],["email","red","✉️","E-Mails verbinden","Wichtige Mails im Blick"]]
     .filter(n => n[0] === "push" || keys.includes(n[0]));
   const done = NEXT.filter(n => n[0] === "push" ? n[5] : on(n[0])).length, todo = NEXT.filter(n => !(n[0] === "push" ? n[5] : on(n[0]))).slice(0, 3);
-  let h = `<div class="sec">${todo.length ? "Als Nächstes" : "Alles eingerichtet"} · ${done} von ${NEXT.length} erledigt</div>
-    <div class="card pyr-bar"><div><div style="width:${Math.round(done / Math.max(NEXT.length, 1) * 100)}%"></div></div></div>`;
-  h += todo.length ? `<div class="group">${todo.map(([k,c,e,t,sub]) => `<button class="cell ic" onclick="openFeat('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${sub}</div></div><span class="chev">›</span></button>`).join("")}</div>`
+  // Entwurf Seite 14: Fortschritt in Stücken, „Nächster Schritt“ groß, danach die übrigen offenen Schritte
+  const N1 = todo[0];
+  let h = `<div class="su5-h"><b>${done} von ${NEXT.length} fertig</b><div class="su5-seg">${NEXT.map((_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></div>`;
+  h += N1 ? `<div class="su5-next"><small>Nächster Schritt</small><b>${N1[3]}</b><span>${N1[4]}</span><button type="button" class="su5-go" onclick="openFeat('${N1[0]}')">${N1[0] === "push" ? "Einschalten" : N1[0] === "wetter" ? "Eintragen" : N1[0] === "wecker" ? "Einrichten" : "Verbinden"}</button></div>`
+      + (todo.length > 1 ? `<div class="group">${todo.slice(1).map(([k,c,e,t,sub]) => `<button class="cell ic" onclick="openFeat('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small muted">${sub}</div></div><span class="chev">›</span></button>`).join("")}</div>` : "")
     : `<div class="tip" style="margin:6px 0 4px"><i data-g="ok"></i> Die wichtigsten Schritte sind erledigt.</div>`;
   const grp = (k, c, e, t, sub, ks, extra = "", extraN = 0) => { const L = ks.filter(x => F[x]); if (!L.length && !extra) return "";
     const a = L.filter(on).length, n = L.length;
@@ -7742,6 +7778,10 @@ function aboCard(me){
   const tier = P.active ? (P.trial ? "Pro-Test" : fam ? `Pro · ${fam}` : "Pro") : R.active ? (R.name || "Pro") : "Kostenlos";
   const sub = P.active && P.trial && P.until ? `Test bis ${esc(dateDE(P.until, {day: "numeric", month: "long"}))}` : P.active || R.active ? `Modul: ${esc(mod)}${!P.active || P.trial ? "" : ` · ${esc(extendHint())} möglich`}` : `${esc(mod)} · Pro 7 Tage gratis`;
   const cls = P.active ? "prem" : R.active ? "pro" : "free";
+  if (cls === "free" && document.body.classList.contains("d2")){  // Entwurf Seite 13: „PRO · Alles freischalten“ mit Tagesverbrauch
+    const L = me.limit || {}, S = L.soft || L.limit || 0, U = L.soft != null ? Math.min(L.soft_used || 0, S) : (L.used || 0), pct = S ? Math.min(100, Math.round(U / S * 100)) : 0;
+    return `<button type="button" class="ich-pro" data-sb="Pro Upgrade freischalten Tarif Kontingent Limit" onclick="premiumSheet()"><div class="row"><span class="ich-pl">PRO</span><b class="grow">Alles freischalten</b><span class="chev">›</span></div>
+      ${S && !L.unlimited ? `<span class="ich-bar"><i style="width:${pct}%"></i></span><small>Heute ${U} von ${S} Antworten genutzt · ${P.trial_used ? "ohne Limit mit Pro" : "7 Tage Pro gratis"}</small>` : `<small>${esc(mod)} · ${P.trial_used ? "Kein Limit, beste KI, alles drin" : "7 Tage Pro gratis testen"}</small>`}</button>`; }
   return `<div class="p2-abo ${cls}"><div class="grow"><div class="p2-tier">${P.active ? "⭐ " : R.active ? "🚀 " : ""}${esc(tier)}${mod && (P.active || R.active) ? ` · ${esc(mod)}` : ""}</div><div class="small">${sub}</div></div>
     <button type="button" class="p2-sm" data-sb="Modul erweitern Pro Familien-Abo Upgrade" onclick="extendPage()">${P.active || R.active ? "Erweitern" : "Upgrade"}</button></div>`;
 }
@@ -7752,21 +7792,24 @@ function quickTiles(){
   const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   // [Schlüssel, Symbol, Farbe, Name, Status, Zustand: on/off/auto]
   const tiles = [["dark", dark ? "🌙" : "☀️", "indigo", "Hell/Dunkel", {auto: "Auto", dark: "Dunkel", light: "Hell"}[t] || "Auto", t === "auto" ? "auto" : "on"],
-    ["push", "🔔", "red", "Mitteilungen", pushOn ? "An" : "Aus", pushOn ? "on" : "off"],
-    ["design", "🎨", "purple", "App-Design", th, "auto"],
-    prem ? ["stars", "✨", "blue", "Sterne", starsOn() ? "An" : "Aus", starsOn() ? "on" : "off"]
-         : ["app", "📲", "teal", "Installieren", app ? "Fertig" : "Offen", app ? "on" : "off"]];
+    ["design", "🎨", "purple", "Farben", th, "auto"],
+    prem ? ["stars", "✨", "blue", "Sterne", starsOn() ? "An" : "Aus", starsOn() ? "on" : "off"] : ["stars", "✨", "blue", "Sterne", "Pro", "off"],
+    ["app", "📲", "teal", "Installieren", app ? "Fertig" : "Offen", app ? "on" : "off"]];
   return `<div class="p2-q">${tiles.map(([k, e, c, n, v, z]) => `<button type="button" class="p2-qi" onclick="quickTap('${k}')"><span class="badge b-${c}">${e}</span><b>${n}</b><small class="p2-st ${z}">${esc(v)}</small></button>`).join("")}</div>`;
 }
 window.quickTap = async (k) => {
   if (k === "dark"){ const t = localStorage.getItem("ypa-theme") || "auto", nx = {auto: "dark", dark: "light", light: "auto"}[t] || "auto"; setTheme(nx); toast({auto: "Hell/Dunkel: automatisch", dark: "Dunkel an", light: "Hell an"}[nx]); }
   else if (k === "push"){ await pushToggle(); }
   else if (k === "design") return designPage();
+  else if (k === "stars" && !(document.body.classList.contains("tier-premium") || !isGuest)) return premiumSheet();
   else if (k === "stars"){ setStars(!starsOn()); toast(starsOn() ? "Sterne an ✨" : "Sterne aus"); }
   else if (k === "app") return installGuide();
   const q = $("#more .p2-q"); if (q) q.outerHTML = quickTiles();
 };
 window.statusPage = () => { const p = listPage("Läuft alles?"); p.querySelector("[data-body]").innerHTML = `<div class="card"><pre class="status small" id="status"></pre></div>`; loadStatus(); };
+window.ichSub = (k, title) => { const W = window._ichW || {}; const p = listPage(title); p.querySelector("[data-body]").innerHTML = W[k] || '<p class="foot">Nichts da.</p>';
+  p.querySelectorAll("[data-body] .group").forEach(g => { if (!g.children.length) g.remove(); });
+  if (k === "mit" && !pushOn) p.querySelector("[data-body]").insertAdjacentHTML("afterbegin", `<button type="button" class="btn full" style="margin:6px 0 12px" onclick="appGuide()">Mitteilungen einschalten</button>`); };
 async function renderMoreInner(){
   const el = $("#more");
   // alles gleichzeitig laden statt nacheinander
@@ -7792,37 +7835,61 @@ async function renderMoreInner(){
       next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
   }
   h += isGuest ? aboCard(me) + tfLink() : "";
-  h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis" onclick="show('setup','more')"><span class="badge b-blue">⚙️</span><div class="grow"><b>Einrichtung</b><div class="small muted">Kalender, Schule, E-Mail verbinden</div></div><span class="chev">›</span></button></div>`;
-  h += quickTiles();
+  const tilesAt = h.length;  // hier kommen später die 4 Kacheln + „Anpassen“ hin
   if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Pro vergeben" onclick="localStorage.setItem('ypa-adm-tab','adm');show('today')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
-  if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
+  if (isGuest && me.limit && !me.limit.unlimited && !document.body.classList.contains("d2")){  // nur mit Tageslimit wichtig (neues Design: steht in der Pro-Karte) – ohne Limit steht es im Monatsbericht
     const L = me.limit, S = L.soft || L.limit, U = L.soft != null ? Math.min(L.soft_used || 0, S) : L.used, left = Math.max(0, S - U), pct = Math.min(100, Math.round(U / Math.max(S, 1) * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${U} von ${S} ausführlichen Antworten heute</b><span class="small muted" style="white-space:nowrap">noch ${left}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--sep);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${left<=5?"var(--bad)":"var(--accent)"}"></div></div>
       <div class="small muted" style="margin-top:8px">${L.light ? "Jetzt kurze Antworten bis Mitternacht." : "Danach antwortet YPA kürzer bis Mitternacht."} To-dos, Termine & Co. zählen nicht mit. <a href="#" onclick="proSheet();return false">Ohne Limit mit Pro</a></div></div>`; }
   if (isGuest) api("/app/api/family").then(F => { window._fam = F; }).catch(() => {});
-  h += `<div class="sec">Mitteilungen</div><div class="group">${pushOn ? `<div class="cell ic"><span class="badge b-gray">✉️</span><div class="grow">Test-Mitteilung<div class="small muted">So sieht eine Mitteilung aus</div></div><button class="btn small" onclick="testPush()">Senden</button></div>` : ""}
-    <button class="cell ic" data-sb="Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe" onclick="fokusPage()"><span class="badge b-indigo">🌙</span><div class="grow">Nicht stören<div class="small muted">In der Schule und beim Schlafen automatisch</div></div><span class="chev">›</span></button>
+  const W = {}; let h0 = h; h = "";
+  h += `<div class="group">${pushOn ? `<div class="cell ic"><span class="badge b-gray">✉️</span><div class="grow">Test-Mitteilung<div class="small muted">So sieht eine Mitteilung aus</div></div><button class="btn small" onclick="testPush()">Senden</button></div>` : ""}
     ${me.newsletter ? `<button class="cell ic" data-sb="Newsletter E-Mail Tipps Neuigkeiten" onclick="nlToggle(this)"><span class="badge b-orange">📰</span><div class="grow">YPA-Newsletter<div class="small muted">${NL_SUB[me.newsletter.status] || NL_SUB[""]}</div></div><span class="tgl ${["on","pending"].includes(me.newsletter.status) ? "on" : ""}"></span></button>` : ""}</div>
     ${isGuest ? "" : `<div class="sec">Mitteilungen kommen über</div><div class="group">${["beide","app","telegram"].map(v=>`<label class="cell" style="cursor:pointer"><span class="grow">${ {beide:"App und Telegram",app:"Nur App (Telegram stumm)",telegram:"Nur Telegram"}[v]}</span><input type="radio" name="nv" value="${v}" style="accent-color:var(--accent);width:20px;height:20px" ${ (st.notify_via||"beide")===v?"checked":""} onchange="setNotify(this.value)"></label>`).join("")}</div>`}`;
-  h += `<div class="sec">Dein Assistent</div><div class="group">
+  W.mit = h; h = "";
+  h += `<div class="group">
     <button class="cell ic" data-sb="Persönlich Darstellung Einstellungen Hell Dunkel Pro Funktionen App-Symbol Logo Gold Silber Assistent Stimme Charakter Abendcheck Wochenrückblick Dokumente Lernfortschritt" onclick="premiumPage()"><span class="badge b-indigo spark">⚙️</span><div class="grow"><b>Persönlich & Darstellung</b><div class="small muted">Hell/Dunkel, Mein Assistent, App-Symbol, Dokumente …</div></div><span class="chev">›</span></button>
     <button class="cell ic" data-sb="Was dein Assistent kann Funktionen Hilfe Chat Organisation Lernen Gedächtnis Kreatives" onclick="featuresPage()"><span class="badge b-blue">✨</span><div class="grow"><b>Was dein Assistent kann</b><div class="small muted">Alle Funktionen auf einen Blick</div></div><span class="chev">›</span></button>
     ${premRows().groups[1][1]}</div>`;
   const supIn = isGuest && (isPrem() || !me.support_email);   // Pro: direkt in der App (mit Vorrang); ohne Support-Adresse: Rückfall
   const supHref = me.support_email ? `mailto:${encodeURIComponent(me.support_email)}?subject=${encodeURIComponent("YPA Support" + (isPrem() ? " [Pro]" : proOnly() ? " [Pro]" : ""))}&body=${encodeURIComponent("\n\n\n—\nKonto: " + ((acc && acc.email) || "") + "\nTarif: " + (isPrem() ? "Pro" : proOnly() ? "Pro" : "Kostenlos"))}` : "";
-  h += `<div class="sec">Hilfe</div><div class="group">${supIn ? `
+  W.ass = h; h = "";
+  h += `<div class="group">${supIn ? `
     <button class="cell ic" onclick="feedbackSheet()"><span class="badge b-green">✉️</span><div class="grow" style="color:var(--accent)">${isPrem()?"Direkt zum Entwickler":"Nachricht ans Entwickler-Team"}<div class="small muted">${isPrem()?"Wünsche & individuelle Einrichtung · Antwort meist in 30 Min.":"Ideen, Fehler oder Fragen – mit Screenshot"}</div></div>${isPrem()?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#183fbf);color:#fff;font-size:11px">Vorrang</span>`:""}<span class="chev">›</span></button>
     <button class="cell ic" onclick="myFeedback()"><span class="badge b-gray">📨</span><span class="grow">Meine Nachrichten & Antworten</span><span class="chev">›</span></button>` : ""}
     ${isGuest && me.support_email ? `<a class="cell ic" data-sb="E-Mail Support Kontakt Mail Hilfe Fehler Frage" href="${supHref}" style="text-decoration:none;color:inherit"><span class="badge b-blue">📧</span><div class="grow">${isPrem() ? "Per E-Mail" : "Support per E-Mail"}<div class="small muted">${proOnly() && !isPrem() ? "Pro: wird vor kostenlosen Anfragen beantwortet" : esc(me.support_email)}</div></div>${proOnly() && !isPrem() ? `<span class="pill" style="font-size:11px">Pro</span>` : ""}<span class="chev">›</span></a>` : ""}
     ${isGuest ? `<button class="cell ic" data-sb="Tour Tutorial Hilfe Anleitung Erklärung" onclick="tourStart()"><span class="badge b-indigo">🧭</span><div class="grow">App-Tour<div class="small muted">Die App in 2 Minuten erklärt</div></div><span class="chev">›</span></button>` : ""}
     <button class="cell ic" data-sb="Status Läuft alles Verbindungen prüfen" onclick="statusPage()"><span class="badge b-green">✓</span><div class="grow">Läuft alles?<div class="small muted">Verbindungen prüfen</div></div><span class="chev">›</span></button></div>`;
+  W.hilfe = h; h = "";
   if (isGuest){ const D = await donData();  // „YPA & du“: fest, nicht wegklickbar (nicht beim Admin)
-    h += `<div class="sec">Über YPA</div><div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
+    h += `<div class="group ydu">${D && D.enabled ? `<button class="cell ic" onclick="donPage()"><span class="badge b-blue">💙</span><div class="grow">Unsere Unterstützer<div class="small muted">${D.count ? `${D.count} ${D.count === 1 ? "Mensch glaubt" : "Menschen glauben"} an YPA` : "Sei als Erstes dabei"}</div></div><span class="chev">›</span></button>` : ""}
       <button class="cell ic" onclick="aboutPage()"><span class="badge b-orange">📖</span><div class="grow">Über YPA<div class="small muted">Die Geschichte hinter der App</div></div><span class="chev">›</span></button></div>`; }
-  if (acc) h += `<div class="sec">Datenschutz & Rechtliches</div><div class="group"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${acc.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button>`;
+  W.ueber = h; h = "";
+  if (acc) h += `<div class="group"><button class="cell ic" data-sb="Datenschutz Geräte abmelden Daten herunterladen Konto löschen Privater Speicher" onclick="privacyPage()"><span class="badge b-green">🔒</span><div class="grow"><b>Datenschutz</b><div class="small muted">${acc.guest ? "Deine Daten, Geräte und Konto löschen" : "Geräte und Datenschutzerklärung"}</div></div><span class="chev">›</span></button>`;
   if (acc) h += `<button class="cell ic" data-sb="Rechtliches Impressum AGB Widerruf Widerrufsbelehrung Kündigen Verträge" onclick="legalPage()"><span class="badge b-gray">⚖️</span><div class="grow"><b>Rechtliches</b><div class="small muted">Impressum, AGB, Widerruf und Kündigen</div></div><span class="chev">›</span></button></div>`;
-  h += `<div class="group" style="margin-top:22px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="logout()">Abmelden</button></div>`;
+  W.recht = h; h = h0;
+  // Rechtliches gehört zu „Über YPA & Rechtliches“, Datenschutz bleibt eigene Zeile
+  const legalRow = (W.recht.match(/<button class="cell ic" data-sb="Rechtliches[\s\S]*?<\/button>/) || [""])[0];
+  W.ueber = W.ueber.replace(/<\/div>\s*$/, legalRow + "</div>") || `<div class="group">${legalRow}</div>`;
+  window._ichW = W;
+  const sb = (x) => esc((x || "").replace(/<[^>]+>/g, " ").replace(/data-sb="([^"]*)"/g, " $1 ") + " " + [...(x || "").matchAll(/data-sb="([^"]*)"/g)].map(m => m[1]).join(" ")).replace(/\s+/g, " ").slice(0, 600);
+  const IC = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const I = {set: IC('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    spark: IC('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/>'),
+    bell: IC('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+    moon: IC('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>'),
+    help: IC('<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
+    shield: IC('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+    book: IC('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>')};
+  const tile = (ic, t, u, go, words) => `<button type="button" class="ich-t" data-sb="${esc(words || "")}" onclick="${go}"><span class="ich-i">${ic}</span><b>${t}</b><small>${u}</small></button>`;
+  const row = (ic, t, go, words) => `<button type="button" class="cell ic ich-r" data-sb="${words}" onclick="${go}"><span class="ich-ri">${ic}</span><span class="grow">${t}</span><span class="chev">›</span></button>`;
+  const tiles = isGuest ? `<div class="ich-g">${tile(I.set, "Einrichtung", "Kalender, Schule, E-Mail", "show('setup','more')", "Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis")}${tile(I.spark, "Dein Assistent", "Stimme, Charakter", "ichSub('ass','Dein Assistent')", sb(W.ass))}
+    ${tile(I.bell, "Mitteilungen", pushOn ? "An · Newsletter" : "Aus · jetzt einschalten", "ichSub('mit','Mitteilungen')", sb(W.mit))}${tile(I.moon, "Nicht stören", "Schule & Schlafen", "fokusPage()", "Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe")}</div>
+    <div class="sec">Anpassen</div>${quickTiles()}` : `<div class="group" style="margin-top:12px">${row(I.set, "Einrichtung", "show('setup','more')", "Einrichtung")}${row(I.spark, "Dein Assistent", "ichSub('ass','Dein Assistent')", sb(W.ass))}${row(I.bell, "Mitteilungen", "ichSub('mit','Mitteilungen')", sb(W.mit))}</div><div class="sec">Anpassen</div>${quickTiles()}`;
+  h = h.slice(0, tilesAt) + tiles + h.slice(tilesAt);
+  h += `<div class="group" style="margin-top:14px">${row(I.help, "Hilfe & Support", "ichSub('hilfe','Hilfe & Support')", sb(W.hilfe))}${acc ? row(I.shield, "Datenschutz & Konto", "privacyPage()", sb(W.recht)) : ""}${row(I.book, isGuest ? "Über YPA & Rechtliches" : "Rechtliches", "ichSub('ueber','Über YPA & Rechtliches')", sb(W.ueber))}</div>`;
+  h += `<button type="button" class="ich-out" onclick="logout()">Abmelden</button>`;
   h += `<p class="foot" style="text-align:center;margin-top:22px">Your Personal Assistant</p>`;
   el.innerHTML = h; secWins(el, PROF_WINS);
 }

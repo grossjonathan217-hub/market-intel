@@ -5,7 +5,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
 (async () => {
   const [who = 'owner', js = '', name = 'shot', theme, full] = process.argv.slice(2); const dark = theme === 'dark';
   const b = await chromium.launch();
-  const c = await b.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, colorScheme: dark ? 'dark' : 'light'});
+  const c = await b.newContext({viewport: {width: +(process.env.SHOT_W || 390), height: 844}, hasTouch: true, isMobile: true, colorScheme: dark ? 'dark' : 'light'});
   const ck = JSON.parse(fs.readFileSync(path.join(__dirname, '.cookies.json')));
   await c.addCookies(Object.entries(ck[who]).map(([name, value]) => ({name, value, url: 'http://127.0.0.1:8765'})));
   const p = await c.newPage(); const errs = [];
