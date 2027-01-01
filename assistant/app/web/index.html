@@ -1699,6 +1699,32 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .ck-pro .g{flex:1}.ck-pro b{display:block;font-size:15px}.ck-pro small{color:var(--muted);font-size:12.5px}
 .ck-pi{display:flex}.ck-pi svg{width:26px;height:26px;padding:5px;border-radius:9px;background:#2450d8;color:#fff;margin-right:-6px;box-shadow:0 0 0 2px var(--card)}
 .ck-tag{font-size:11px;font-weight:800;letter-spacing:.06em;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);border-radius:999px;padding:4px 9px}
+
+/* Heute (neues Design) */
+.hero2.v5{align-items:stretch!important;text-align:left!important;background:linear-gradient(180deg,#dfe9ff,rgba(223,233,255,0))!important;border-radius:24px;padding:16px 16px 6px!important;margin:0 0 4px}
+:root[data-theme=dark] .hero2.v5{background:linear-gradient(180deg,rgba(42,86,224,.28),rgba(42,86,224,0))!important}
+.hero2.v5 .hd{order:-1;text-align:left!important;font-size:13px!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--muted)!important}
+.hero2.v5 > .hs{display:none}
+.v5w{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.v5g .hg{font-size:27px!important;text-align:left!important;line-height:1.15!important;margin:2px 0 0!important}
+.v5t{display:flex;align-items:center;gap:6px;flex:none}.v5t b{font-size:34px;font-weight:300;letter-spacing:-1px;color:var(--text)}.v5t .v5i,.v5t svg{width:30px;height:30px}
+.v5l{font-size:14px;color:var(--muted);margin:4px 0 2px;text-align:left}
+.v5d{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05)}
+.v5r{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:12px 14px;border-bottom:1px solid var(--sep);color:var(--text);cursor:pointer}
+.v5r:last-child{border-bottom:0}
+.v5h{width:44px;flex:none;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+.v5p{width:9px;height:9px;border-radius:50%;background:#2450d8;flex:none}
+.v5c{flex:1;min-width:0}.v5c b{display:block;font-size:15.5px;font-weight:600}.v5c small{font-size:12.5px;color:var(--muted)}
+.v5r.past b,.v5r.past small,.v5r.past .v5h{color:var(--muted);text-decoration:line-through;font-weight:500}.v5r.past .v5p{background:#c3c8d4}
+.v5r.now{background:#eef2ff}:root[data-theme=dark] .v5r.now{background:rgba(42,86,224,.18)}.v5r.now small{color:#2450d8;font-weight:600}
+.v5r.now .v5p{box-shadow:0 0 0 4px rgba(36,80,216,.18)}
+.v5r.canc .v5p{background:none;border:2px dashed #e8590c}.v5r.canc small{color:#c2620f}
+.v5bar{display:block;height:3px;border-radius:3px;background:rgba(36,80,216,.15);margin-top:6px;overflow:hidden}.v5bar i{display:block;height:100%;background:#2450d8}
+.v5e{padding:18px;text-align:center;color:var(--muted)}.v5e button{margin-top:8px;border:0;background:none;color:#2450d8;font-weight:650;font-size:15px}
+.v5s{margin-top:12px}.v5s .hs{display:flex!important;gap:10px;margin:0!important;width:100%}
+.v5s .hs button{flex:1!important;display:flex!important;flex-direction:column!important;gap:2px;max-width:none!important;align-items:flex-start!important;text-align:left;background:var(--card)!important;border-radius:18px!important;padding:12px 14px!important;box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05)!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero2.v5{background:linear-gradient(180deg,rgba(42,86,224,.28),rgba(42,86,224,0))!important}:root:not([data-theme=light]) .v5r.now{background:rgba(42,86,224,.18)}:root:not([data-theme=light]) .ck-pro{background:linear-gradient(135deg,rgba(42,86,224,.22),rgba(20,47,143,.22))}}
+.v5s .hs b{font-size:24px!important}.v5s .hs span{font-size:12.5px;color:var(--muted)}.v5s .hs b.hw-n{color:#e8590c}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -2730,6 +2756,30 @@ function tbApply(){
 const TD_COL = {"Heute steht an":"--c1","Termine":"--c4","To-dos":"--c1","Hausaufgaben":"--c3","Stundenplan":"--c2","Lernen":"--c3","Listen":"--c1","Erinnerungen":"--c2","Finanzen":"--c2","E-Mails":"--c4","Deine Ziele":"--c3","Mitschrift":"--c3","A nach B":"--c2","Geschenke":"--c4","Licht":"--c3","Wetter":"--c1"};
 const TD_QUICK = [["To-dos","To-do"],["Termine","Termin"],["Mitschrift","Mitschriften"],["A nach B","A nach B"]];
 const TD_DAY = ["Stundenplan","Hausaufgaben","Termine","To-dos","Lernen"];
+
+/* „Dein Tag“: Termine, Schule und To-dos von heute als Zeitleiste – Vergangenes grau und durchgestrichen, Laufendes hellblau */
+function dayLine(d, td){
+  const iso = new Date().toLocaleDateString("sv-SE"), day = (d.days || []).find(x => x.date === iso) || {};
+  const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(t || ""); return x ? +x[1] * 60 + +x[2] : null; };
+  const it = [];
+  const S = d.school;
+  if (S && S.lessons && S.label === "Heute"){ const act = S.lessons.filter(l => !l.cancelled);
+    if (act.length) it.push({s: m(act[0].start), e: m(act[act.length - 1].end), t: "Schule", sub: `${act[0].start}–${act[act.length - 1].end} · ${act.length} Std.`, go: "todayPage('schule')"});
+    S.lessons.filter(l => l.cancelled).forEach(l => it.push({s: m(l.start), e: m(l.end), t: "Freistunde", sub: `${l.subject || "Stunde"} fällt aus`, canc: 1, go: "todayPage('schule')"})); }
+  (day.events || []).forEach(ev => { if (ev.all_day) { it.push({s: -1, e: 24 * 60, t: ev.title || "Termin", sub: "Ganztägig", go: "todayPage('termine')"}); return; }
+    const s = m(ev.time); if (s == null) return; const e = m(ev.end) || s + 60;
+    it.push({s, e, t: ev.title || "Termin", sub: ev.location || "Termin", go: "todayPage('termine')"}); });
+  it.sort((a, b) => a.s - b.s);
+  (td.today || []).filter(t => t.kind !== "notiz").slice(0, 6).forEach(t => it.push({s: null, t: String(t.text || "").replace(/^📝\s*/, ""), sub: t.kind === "hausaufgabe" ? "Hausaufgabe" : "To-do · heute", done: !!t.done, go: "todayPage('planung',1)"}));
+  if (!it.length) { const e = document.createElement("div"); e.className = "v4x v5d v5e"; e.innerHTML = `<div>Heute ist nichts geplant.</div><button type="button" onclick="show('chat')">Tag mit YPA planen ›</button>`; return e; }
+  const hm = (x) => x < 0 ? "ganz." : `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
+  const box = document.createElement("div"); box.className = "v4x v5d";
+  box.innerHTML = it.map(x => { const past = x.done || (x.s != null && x.e != null && x.e <= mins), cur = !past && !x.canc && x.s != null && x.s <= mins && mins < x.e;
+    const pct = cur ? Math.round((mins - x.s) / Math.max(1, x.e - x.s) * 100) : 0;
+    return `<button type="button" class="v5r${past ? " past" : ""}${cur ? " now" : ""}${x.canc ? " canc" : ""}" onclick="${x.go}"><span class="v5h">${x.s == null ? "" : hm(x.s)}</span><span class="v5p"></span><div class="v5c"><b>${esc(x.t)}</b><small>${cur ? "Läuft · " : ""}${esc(x.sub || "")}</small>${cur ? `<i class="v5bar"><i style="width:${pct}%"></i></i>` : ""}</div></button>`; }).join("");
+  return box;
+}
 function tdLayout(){
   const T = $("#today"), g = $("#tb-grp"); if (!T || !g) return;
   T.querySelectorAll(".v4x").forEach(e => e.remove());
@@ -2741,31 +2791,17 @@ function tdLayout(){
   const mk = (cls, html) => { const d = document.createElement("div"); d.className = "v4x " + cls; if (html != null) d.innerHTML = html; return d; };
   const head = (t) => { const d = mk("sec"); d.textContent = t; return d; };
   const out = [], used = new Set(["Wetter", ...TD_QUICK.map(x => x[0])]);
-  // Wetter als Zeile unter dem Datum
-  const W = by["Wetter"], hd = T.querySelector(".hero2 .hd");
-  if (W && hd){ const b = document.createElement("button"); b.type = "button"; b.className = "v4w v4x"; b.setAttribute("onclick", W.getAttribute("onclick"));
-    b.textContent = "☁︎ " + ((W.querySelector(".small") || {}).textContent || "Wetter") + " ›"; hd.after(b); } else used.delete("Wetter");
-  // Schnellzugriff
-  const Q = TD_QUICK.filter(([k]) => by[k] && !by[k].querySelector(".val .pill"));   // gesperrt (z. B. Mitschrift ohne Premium) → Knopf weg
-  if (Q.length){ const q = mk("v4q" + (Q.length < 4 ? " v4q3" : "")); Q.forEach(([k, l]) => { const e = by[k], b = document.createElement("button"); b.type = "button"; b.setAttribute("onclick", e.getAttribute("onclick"));
-      const bd = e.querySelector(".badge"), gl = bd && !bd.querySelector("svg") && _GL[_gk(bd.textContent.trim())];
-      b.innerHTML = `<span style="--k:${col(k)}">${gl ? glyphSvg(gl[1]) : bd ? bd.innerHTML : ""}</span>${l}`; q.appendChild(b); }); out.push(q); }
-  // Als Nächstes
-  if (by["Heute steht an"]){ used.add("Heute steht an"); const gr = mk("group v4next"); gr.appendChild(clone(by["Heute steht an"])); out.push(head("Als Nächstes"), gr); }
-  // Dein Tag (Reihenfolge wie unter „Anpassen“)
-  const day = on.filter(e => TD_DAY.includes(e.dataset.k));
-  if (by["E-Mails"]) day.push(by["E-Mails"]);   // E-Mails immer als unterster Balken über „Mehr“
-  if (day.length){ const gr = mk("group"); day.forEach(e => { used.add(e.dataset.k); gr.appendChild(clone(e)); }); out.push(head("Dein Tag"), gr); }
-  // Mehr: kleine Kacheln
-  if (T.querySelector(".pmore")) used.add("Deine Ziele");   // Ziele stehen dann in „Läuft für dich“
-  const more = on.filter(e => !used.has(e.dataset.k) && !TD_DAY.includes(e.dataset.k));
-  if (more.length){ const gr = mk("v4g");
-    more.forEach(e => { const k = e.dataset.k, sm = e.querySelector(".small"), v = e.querySelector(".val"), t = document.createElement("button");
-      t.type = "button"; t.className = "v4t"; t.style.setProperty("--k", col(k)); t.setAttribute("onclick", e.getAttribute("onclick"));
-      const vt = v ? v.innerHTML : "", warn = sm && sm.classList.contains("tb-warn");
-      t.innerHTML = `${(e.querySelector(".badge") || {outerHTML: ""}).outerHTML}${/pill|"nw"/.test(vt) ? `<span class="v4p${/"nw"/.test(vt) ? " v4n" : ""}">${esc(v.textContent.trim())}</span>` : ""}<div class="grow">${esc(k === "Deine Ziele" ? "Ziele" : k)}<small class="${warn ? "tb-warn" : ""}">${vt && !/pill|"nw"/.test(vt) ? vt + " · " : ""}${sm ? sm.innerHTML : ""}</small></div>`;
-      gr.appendChild(t); });
-    out.push(head("Mehr"), gr); }
+  // Neues Design: Wetter im Himmel neben dem Gruß, darunter „Dein Tag“ als Zeitleiste, dann die 3 Zahlen. Alles Weitere steht im Cockpit.
+  const H2 = T.querySelector(".hero2"), D = window._todayD || {}, TD = window._todayTd || {today:[]};
+  if (H2){ H2.classList.add("v5"); const Wd = D.wetter, hg = H2.querySelector(".hg");
+    if (Wd && Wd.now != null && hg){ const w = mk("v5w"); w.setAttribute("onclick", "wxPage()");
+      w.innerHTML = `<div class="v5g"></div><div class="v5t">${wxArt(Wd.icon, "v5i")}<b>${Math.round(Wd.now)}°</b></div>`;
+      hg.after(w); w.querySelector(".v5g").appendChild(hg);
+      const ln = mk("v5l"); ln.textContent = `${Wd.txt || ""} · ${Wd.lo}° / ${Wd.hi}°${Wd.rain ? " · " + Wd.rain : ""}`; w.after(ln); } }
+  const dl = dayLine(D, TD), hs = H2 && H2.querySelector(".hs");
+  out.push(head("Dein Tag"), dl);
+  if (hs){ const box = mk("v5s"); box.appendChild(hs); out.push(box); }
+  T.querySelectorAll(":scope > .sec, :scope > .group:not(#tb-grp)").forEach(e => { if (e.previousElementSibling === g || e === sec) return; });
   g.hidden = true; if (sec && sec.classList.contains("sec")) sec.hidden = true;
   let at = g; out.forEach(e => { at.after(e); at = e; });
   try { iconize(T); } catch(_){}
@@ -6554,7 +6590,8 @@ function hero2(d, td){
   return `<div class="hero2"><div class="hg">${gruss}${myName ? `, ${esc(myName)}` : ""}</div><div class="hd">${esc(datum)}</div>
     <div class="hs"><button class="hs-t" onclick="todayPage('planung')"><b class="${nT ? "" : "zero"}">${nT}</b><span>${nT === 1 ? "Termin" : "Termine"}</span></button>
     <button class="hs-o" onclick="todayPage('planung',1)"><b class="${nO ? "" : "zero"}">${nO}</b><span>${nO === 1 ? "To-do" : "To-dos"}</span></button>
-    <button class="hs-w ${d.alarm ? "" : "off"}" onclick="weckerChat()"><b class="${d.alarm ? "" : "zero"}">${d.alarm ? esc(d.alarm.time) : "aus"}</b><span>${d.alarm ? `Wecker ${esc(d.alarm.day)}` : "Wecker"}</span></button></div></div>`;
+    ${(() => { let nH = 0; try { nH = allHomework(d, td || {today:[]}).filter(t => !t.done).length; } catch(_){}
+      return `<button class="hs-w" onclick="todayPage('hausaufgaben')"><b class="${nH ? "hw-n" : "zero"}">${nH}</b><span>${nH === 1 ? "Hausaufgabe" : "Hausaufgaben"}</span></button>`; })()}</div></div>`;
 }
 // Wecker: in den Chat, Eingabe vorbereitet
 window.weckerChat = () => { show("chat"); setTimeout(() => { if (!input) return; const a = (window._todayD || {}).alarm;
