@@ -8,6 +8,8 @@ Eine Entwurfs-Datei enthält Handy-Bildschirme als <section class="screen" data-
   python dev/entwurf.py dev/entwuerfe/a.html --liste         nur die Namen der Bildschirme (Text)
   python dev/entwurf.py vergleich a.html b.html c.html       je Bildschirm eine Tafel: A, B, C nebeneinander
                                                              (→ dev/shots/vergleich_NN.png, gleiche Reihenfolge nötig)
+  python dev/entwurf.py auswahl dev/entwuerfe/auswahl.txt    gewählte Seiten aus verschiedenen Entwürfen als Tafeln
+                                                             (Zeile: „datei.html N Name“, N ab 0; → <txt-name>_tafelN.png)
 Ausgabe: dev/shots/<datei>_tafelN.png (groß, für den Nutzer) und _klein.png (zum Selbst-Ansehen, spart Token).
 """
 import os, re, sys
@@ -39,6 +41,8 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    if argv[0] == "auswahl":
+        return auswahl(os.path.abspath(argv[1]), int(argv[argv.index("--pro-tafel") + 1]) if "--pro-tafel" in argv else 4)
     if argv[0] == "vergleich":
         return vergleich([os.path.abspath(a) for a in argv[1:] if not a.startswith("--")])
     path = os.path.abspath(argv[0])
@@ -101,6 +105,39 @@ def vergleich(paths: list[str]) -> int:
         jobs += _jobs(board, len(cells), os.path.join(SHOTS, f"vergleich_{i + 1:02d}"))
         out.append(os.path.join(SHOTS, f"vergleich_{i + 1:02d}.png"))
     return _render(jobs, out, tmp, f"{len(paths)} Entwürfe × {count} Seiten → {len(out)} Tafeln: ")
+
+
+def read_auswahl(text: str) -> list[tuple[str, int, str]]:
+    """Zeilen „datei.html N Name“ (# = Kommentar) → [(datei, N, Name)]."""
+    rows = []
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip() if not line.lstrip().startswith("#") else ""
+        if line:
+            f, n, *name = line.split(None, 2)
+            rows.append((f, int(n), name[0] if name else f"{f} {n}"))
+    return rows
+
+
+def auswahl(txt: str, per: int) -> int:
+    """Gewählte Seiten (aus verschiedenen Entwurfs-Dateien) zu Tafeln zusammenstellen."""
+    folder = os.path.dirname(txt); base = os.path.splitext(os.path.basename(txt))[0]
+    rows = read_auswahl(open(txt, encoding="utf-8").read())
+    os.makedirs(SHOTS, exist_ok=True)
+    solos = {}
+    for f, _n, _t in rows:
+        if f not in solos:
+            p = os.path.join(folder, f)
+            solos[f] = make_solo(p, open(p, encoding="utf-8").read(), os.path.splitext(f)[0])
+    jobs, out = [], []
+    total = -(-len(rows) // per)
+    for k in range(0, len(rows), per):
+        n = k // per + 1
+        cells = [(os.path.basename(solos[f]), i, t) for f, i, t in rows[k:k + per]]
+        board = os.path.join(folder, f".{base}_tafel{n}.html")
+        open(board, "w", encoding="utf-8").write(board_html("", cells, f"YPA · neues Design · {n}/{total}"))
+        jobs += _jobs(board, len(cells), os.path.join(SHOTS, f"{base}_tafel{n}"))
+        out.append(os.path.join(SHOTS, f"{base}_tafel{n}.png"))
+    return _render(jobs, out, list(solos.values()), f"{len(rows)} Seiten → {len(out)} Tafeln: ")
 
 
 def _render(jobs: list[dict], out: list[str], tmp: list[str], msg: str) -> int:
