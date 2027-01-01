@@ -11,6 +11,11 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Besitzer: Anbieter-Angaben vollständig (sonst kein Versand) · ersten Entwurf ansehen, Test an sich senden, dann senden
 - [ ] Besitzer: Datenschutz-Abschnitt 10a (Newsletter) bei der Rechtsprüfung mit ansehen lassen
 
+## 🎨 Neues Design + Tarife Kostenlos/Pro (Entwürfe bestätigt, Einbau offen)
+- [ ] Einrichtung überarbeiten und neu bearbeiten (Inhalte, Schritte, Reihenfolge) – Nutzer-Wunsch beim Design-Durchgang
+- [ ] Alle 16 Seiten sind als Entwurf bestätigt (Liste: `dev/entwuerfe/auswahl.txt`, nur lokal). Einbau erst nach „okay mach weiter“
+- [ ] Offen beim Besitzer: neuer Pro-Preis · Umgang mit bisherigen Pro-Kunden · Karte: Apple Maps (Entwicklerkonto) oder freie Karte im Apple-Stil
+
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
 
 ## 💎 Premium-Einrichtung (Prüfung 21.12.2026, mit `dev/erreichbar.py`)
