@@ -1679,7 +1679,7 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header
 body.d2 header .left{display:flex!important;align-items:center;gap:10px;flex:1;min-width:0}
 body.d2 header .left > div{text-align:left!important;flex:1;min-width:0}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-today #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-admin #title{font-size:22px!important;font-weight:700!important;letter-spacing:-.4px!important;text-align:left!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.d2 header .brand,#hbrand{display:none!important}
+body.d2 header .brand.hidden,#hbrand.hidden{display:none!important}
 body.d2 header .hbtn,body.d2 .havatar{width:38px!important;height:38px!important;margin:0!important;flex:none;border-radius:50%}
 body.d2 header .hbtn{background:var(--card)!important;color:var(--accent);box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
 :root[data-theme=dark] body.d2 header .hbtn{color:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.1)}
@@ -1922,6 +1922,34 @@ label.cell>input[type=checkbox]:not([hidden])::after{content:"";position:absolut
 label.cell>input[type=checkbox]:not([hidden]):checked{background:#34c759}label.cell>input[type=checkbox]:not([hidden]):checked::after{transform:translateX(20px)}
 label.cell>input[type=checkbox]:not([hidden]):focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
 
+/* Komet-Logo oben rechts (v2.62): ohne Hintergrund, Stern blinkt, Funken funkeln */
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 header #hbrand{width:60px;height:60px;margin:-10px -10px -10px 0;cursor:pointer;filter:none}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 header #hbrand.hidden{display:none!important}
+#hbrand .klogo{width:46px!important;height:46px!important;overflow:visible}
+.klogo .kstar{transform-origin:497px 200px;transform-box:view-box;animation:kblink 2.6s ease-in-out infinite}
+@keyframes kblink{0%,100%{opacity:1;transform:scale(1)}45%{opacity:.55;transform:scale(.82)}55%{opacity:1;transform:scale(1.08)}}
+.klogo .kglow{animation:kglow 3.2s ease-in-out infinite}@keyframes kglow{50%{opacity:.75}}
+.klogo .ks{animation:ktw 2.4s ease-in-out infinite}.klogo .s2{animation-delay:-.8s}.klogo .s3{animation-delay:-1.6s}@keyframes ktw{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.klogo *{animation:none!important}}
+/* Zahlen (v2.62): blau, exakt mittig, Ziffern gleich breit */
+.h6c{display:inline-flex!important;align-items:center;justify-content:center;line-height:1!important;height:22px!important;min-width:22px!important;padding:0 6px!important;box-sizing:border-box;font:700 12px/1 system-ui!important;font-feature-settings:"tnum" 1,"lnum" 1;top:-6px!important;right:-6px!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .val.vnum{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px 0 11px;border-radius:14px;line-height:1;font:650 14px/1 system-ui;font-feature-settings:"tnum" 1,"lnum" 1;background:color-mix(in srgb,var(--k1) 13%,var(--card));color:var(--k1)!important;margin-left:6px}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .val.vnum::after{content:"›";font-size:18px;font-weight:600;opacity:.65;margin-top:-2px}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .chev.vnum-c{display:none!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .val.vnum.tb-warn{background:color-mix(in srgb,#ff9500 16%,var(--card));color:#c76a00!important}
+/* Geburtstags-Bildschirm */
+.bdscr{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;background:radial-gradient(120% 80% at 50% 20%,color-mix(in srgb,var(--accent) 85%,#6f95ff),#13267a 60%,#0a1440);overflow:hidden;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);animation:bdin .4s ease-out}
+.bdscr.out{opacity:0;transform:scale(1.03);transition:opacity .3s,transform .3s}
+@keyframes bdin{from{opacity:0;transform:scale(.97)}}
+.bd-conf{position:absolute;inset:0;pointer-events:none}.bd-conf i{position:absolute;top:-20px;width:8px;height:14px;border-radius:2px;animation:bdfall linear infinite}
+@keyframes bdfall{to{transform:translateY(110vh) rotate(540deg)}}
+.bd-cake{font-size:86px;filter:drop-shadow(0 10px 30px rgba(0,0,0,.35));animation:bdbob 3s ease-in-out infinite}@keyframes bdbob{50%{transform:translateY(-8px)}}
+.bd-age{margin-top:16px;font:800 64px/1 system-ui;background:linear-gradient(180deg,#fff,#c9d8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bdscr h1{font:800 32px/1.15 -apple-system,system-ui;margin:20px 10px 8px;letter-spacing:-.6px;color:#fff}.bdscr p{opacity:.88;font-size:17px;margin:0 20px;color:#fff}
+.bd-go{position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 44px);border:0;background:#fff;color:#13267a;border-radius:16px;padding:16px;font:700 17px system-ui;cursor:pointer}
+.bd-x{position:absolute;top:calc(env(safe-area-inset-top) + 14px);right:16px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:18px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.bd-conf,.bd-cake{animation:none!important}.bd-conf{display:none}}
+
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
@@ -1935,7 +1963,7 @@ body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 <linearGradient id="wxRain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#183fbf"/></linearGradient>
 <linearGradient id="wxBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe46b"/><stop offset="1" stop-color="#ffab1a"/></linearGradient>
 </defs></svg>
-<header><div class="top"><div class="left"><button type="button" class="havatar hidden" id="havatar" aria-label="Profil" onclick="show('more')"></button><button type="button" class="hbtn hidden" id="hback" aria-label="Zurück" onclick="hBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="img" aria-label="YPA"><svg viewBox="40 40 620 620" class="logo"><defs><linearGradient id="lg-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#1a45d2"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="lg-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#1b49de"/><stop offset="1" stop-color="#1941c7"/></radialGradient><radialGradient id="lg-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#1941c7" stop-opacity="0.6"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/></radialGradient><mask id="lg-cres"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs><circle class="halo" cx="500" cy="195" r="170" fill="url(#lg-halo)"/><rect width="700" height="700" fill="url(#lg-ring)" mask="url(#lg-cres)"/><circle cx="348" cy="350" r="76" fill="url(#lg-dot)"/><g class="star"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#8fb0f0"><path class="tw t1" d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path class="tw t2" d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path class="tw t3" d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g><g fill="#3250b1"><circle class="tw t4" cx="222" cy="77" r="7"/><circle class="tw t2" cx="88" cy="343" r="7"/><circle class="tw t3" cx="628" cy="343" r="7"/><circle class="tw t1" cx="527" cy="616" r="7"/></g></svg></span><button type="button" class="hbtn hidden" id="hact" aria-label="Mitteilungen" onclick="hAct()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
+<header><div class="top"><div class="left"><button type="button" class="havatar hidden" id="havatar" aria-label="Profil" onclick="show('more')"></button><button type="button" class="hbtn hidden" id="hback" aria-label="Zurück" onclick="hBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="button" tabindex="0" aria-label="Über YPA" onclick="ichSub('ueber','Über YPA & Rechtliches')"><svg class="klogo" xmlns="http://www.w3.org/2000/svg" viewBox="90 80 520 520" aria-label="YPA"><defs><radialGradient id="rgK" cx=".5" cy=".5" r=".5"><stop offset=".62" stop-color="#4a8cff" stop-opacity="0"/><stop offset=".8" stop-color="#4a8cff" stop-opacity=".25"/><stop offset="1" stop-color="#4a8cff" stop-opacity="0"/></radialGradient><linearGradient id="riK" x1=".15" y1=".1" x2=".85" y2=".95"><stop offset="0" stop-color="#86c4ff"/><stop offset=".5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="dtK" cx=".42" cy=".4" r=".65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#3f7ff0"/></radialGradient><mask id="crK"><rect x="0" y="0" width="700" height="700" fill="black"/><circle cx="346" cy="348" r="223" fill="white"/><circle cx="379" cy="353" r="190" fill="black"/><polygon points="346,348 600,-60 800,-60 800,405" fill="black"/></mask><filter id="bK" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter><filter id="bK" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs><circle cx="348" cy="348" r="250" fill="url(#rgK)"/><g filter="url(#bK)" opacity=".45"><rect width="700" height="700" fill="#4d8dff" mask="url(#crK)"/></g><rect width="700" height="700" fill="url(#riK)" mask="url(#crK)"/><circle class="kglow" cx="348" cy="350" r="92" fill="#4d8ef5" filter="url(#bK)" opacity=".45"/><circle cx="348" cy="350" r="76" fill="url(#dtK)"/><g class="kstar"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#9cc4ff" filter="url(#bK)" opacity=".9"/><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#7f9fe6"><circle class="ks s1" cx="219" cy="608" r="4.9"/><circle class="ks s1" cx="19" cy="162" r="6.3"/><circle class="ks s1" cx="623" cy="515" r="6.3"/><path class="ks s1" d="M85,241 Q88,260 107,263 Q88,265 85,285 Q82,265 63,263 Q82,260 85,241 Z"/><path class="ks s1" d="M675,216 Q678,235 697,238 Q678,241 675,260 Q672,241 653,238 Q672,235 675,216 Z"/><circle class="ks s1" cx="67" cy="202" r="6.3"/><path class="ks s1" d="M80,234 Q82,248 96,250 Q82,252 80,266 Q78,252 64,250 Q78,248 80,234 Z"/><path class="ks s3" d="M20,242 Q23,262 42,264 Q23,267 20,286 Q18,267 -2,264 Q18,262 20,242 Z"/><circle class="ks s2" cx="491" cy="658" r="6.3"/><path class="ks s1" d="M639,532 Q642,552 661,554 Q642,557 639,576 Q636,557 617,554 Q636,552 639,532 Z"/><path class="ks s2" d="M106,104 Q109,123 128,126 Q109,129 106,148 Q104,129 84,126 Q104,123 106,104 Z"/><path class="ks s2" d="M403,13 Q405,27 419,29 Q405,31 403,45 Q402,31 387,29 Q402,27 403,13 Z"/><circle class="ks s1" cx="236" cy="698" r="6.3"/><path class="ks s3" d="M51,188 Q52,198 63,200 Q52,201 51,212 Q49,201 39,200 Q49,198 51,188 Z"/><circle class="ks s1" cx="23" cy="458" r="4.9"/><path class="ks s1" d="M59,316 Q60,327 71,328 Q60,330 59,340 Q58,330 47,328 Q58,327 59,316 Z"/><circle class="ks s3" cx="641" cy="219" r="4.9"/><path class="ks s2" d="M12,172 Q13,182 24,184 Q13,185 12,196 Q10,185 -0,184 Q10,182 12,172 Z"/><path class="ks s2" d="M233,7 Q236,26 255,29 Q236,31 233,51 Q230,31 211,29 Q230,26 233,7 Z"/><path class="ks s2" d="M603,456 Q605,466 615,468 Q605,469 603,480 Q602,469 591,468 Q602,466 603,456 Z"/><path class="ks s3" d="M257,75 Q259,86 269,87 Q259,89 257,99 Q256,89 245,87 Q256,86 257,75 Z"/></g></svg></span><button type="button" class="hbtn hidden" id="hact" aria-label="Mitteilungen" onclick="hAct()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -2147,6 +2175,8 @@ const _GL = Object.fromEntries(Object.entries(GLYPH).map(([k,v])=>[_gk(k), [k,v]
 const glyphSvg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 function iconize(root){
   if (!root.querySelectorAll) return;
+  root.querySelectorAll(".cell .val, .tbar .val").forEach(v => { const t = v.textContent.trim(); const n = /^\d{1,3}\+?$/.test(t); v.classList.toggle("vnum", n);
+    const c = v.nextElementSibling; if (c && c.classList.contains("chev")) c.classList.toggle("vnum-c", n); });
   root.querySelectorAll(".badge:not(.logo):not(.gl)").forEach(b => { const g = _GL[_gk(b.textContent.trim())]; if (g){ b.innerHTML = glyphSvg(g[1]); b.classList.add("gl"); if (SPARK.has(_gk(g[0]))) b.classList.add("spark"); } });
   root.querySelectorAll("details.guide > summary > span:first-child:not(.gt)").forEach(sp => {
     const t = sp.innerHTML, m = t.match(/^(\S+)\s+/); const g = m && _GL[_gk(m[1])];
@@ -2350,7 +2380,7 @@ function show(v, from){
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
   $("#title").textContent = {today:"Heute",chat:"Assistent",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",cockpit:"Cockpit",more:"Ich",account:"Konto",admin:"Administrator"}[v]||"";
-  $("#hbrand").classList.add("hidden");  // neues Design: kein App-Logo in der App
+  $("#hbrand").classList.toggle("hidden", !["cockpit","more"].includes(v));  // Komet-Logo oben rechts in Cockpit und Ich
   const sub = !["today","chat","cockpit","more","login"].includes(v) || (v === "chat" && !!from && !["today","chat","cockpit","more","history"].includes(from));  // Unterseite: links Zurück (Chat aus der Einrichtung auch)
   $("#btn-hist").classList.toggle("hidden", v!=="chat" || sub);
   $("#hback").classList.toggle("hidden", !sub);
@@ -3002,6 +3032,7 @@ function tdLayout(){
       hg.after(w); w.querySelector(".v5g").appendChild(hg);
       const ln = mk("v5l"); ln.textContent = `${Wd.txt || ""} · ${Wd.lo}° / ${Wd.hi}°${Wd.rain ? " · " + Wd.rain : ""}`; w.after(ln); } }
   if (H2) heroSky(H2, D.wetter);
+  if (H2 && D.birthday){ const hd = H2.querySelector(".hd"); if (hd && !hd.querySelector(".bd-mini")) hd.insertAdjacentHTML("beforeend", ` <span class="bd-mini">· 🎂 dein Geburtstag</span>`); }
   const dl = dayLine(D, TD), hs = H2 && H2.querySelector(".hs");
   out.push(head("Dein Tag"), dl);
   if (hs){ const box = mk("v5s"); box.appendChild(hs); out.push(box); }
@@ -3326,6 +3357,22 @@ function heroSky(H2, W){
   H2.classList.toggle("sky", !!sky);
   if (!sky) return;
   H2.classList.add("wx-" + sky); H2.insertAdjacentHTML("afterbegin", wxFx(sky));
+}
+/* Geburtstag (v2.62): einmal am Tag beim ersten Öffnen ein ganzer Bildschirm – danach nur 🎂 neben dem Datum */
+function bdayScreen(B){
+  document.body.classList.add("bday-on");
+  const k = "ypa-bday-" + new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem(k) || document.querySelector(".bdscr")) return;
+  localStorage.setItem(k, "1");
+  const C = ["#ffd24a", "#ff6a88", "#7fd1ff", "#ffffff", "#9bf0c0"];
+  const conf = Array.from({length: 36}, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${C[i % 5]};animation-duration:${4 + (i % 5)}s;animation-delay:-${((i * 0.7) % 5).toFixed(1)}s"></i>`).join("");
+  const el = document.createElement("div"); el.className = "bdscr"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Alles Gute zum Geburtstag");
+  el.innerHTML = `<div class="bd-conf" aria-hidden="true">${conf}</div><button type="button" class="bd-x" aria-label="Schließen">✕</button>
+    <div class="bd-cake">🎂</div>${B.age ? `<div class="bd-age">${+B.age}</div>` : ""}<h1>Alles Gute zum Geburtstag${B.name ? `, ${esc(B.name)}` : ""}!</h1><p>Wir wünschen dir einen wunderschönen Tag. 🎉</p>
+    <button type="button" class="bd-go">Danke! Los geht’s</button>`;
+  const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 350); };
+  el.querySelector(".bd-x").onclick = close; el.querySelector(".bd-go").onclick = close;
+  document.body.appendChild(el);
 }
 function wxSky(W){ return W.sky || WX_ICON_SKY[W.icon] || "teils"; }
 function wxFx(sky){
@@ -4201,7 +4248,8 @@ async function renderTodayInner(d, td){
     if (done < steps.length && !localStorage.getItem("ypa-onb-hide")) onbCard = `<div class="sec">Erste Schritte · ${done} von ${steps.length}</div><div class="group">${steps.map(([e,t,ok,go])=>`<button class="cell ic" onclick="${go}"><span class="badge b-${ok?"teal":"blue"}${ok?"":" spark"}">${ok?"✓":e}</span><span class="grow" style="${ok?"color:var(--muted);text-decoration:line-through":""}">${t}</span><span class="chev">›</span></button>`).join("")}</div>
       <p class="foot">Dauert ein paar Minuten – vieles geht automatisch. <a href="#" onclick="localStorage.setItem('ypa-onb-hide','1');loadToday();return false">Ausblenden</a></p>`;
   }
-  if (d.birthday) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
+  if (d.birthday) bdayScreen(d.birthday);
+  if (false) h += `<div class="bday"><div class="bday-e">🎂</div><div class="grow"><b>Alles Gute zum ${d.birthday.age}. Geburtstag${d.birthday.name ? `, ${esc(d.birthday.name)}` : ""}!</b><div class="small">Hab einen wunderschönen Tag 🥳</div></div><span class="bday-c">🎉</span></div>`;
   const PR = d.prem || null, D2 = document.body.classList.contains("d2");
   if (!D2) h += onbCard;  // neues Design: „Erste Schritte“ unten statt über dem Tag
   let tail = "";
@@ -5331,7 +5379,7 @@ function listsHtml(d){
     const tot = L.open + L.done, pct = tot ? Math.round(L.done / tot * 100) : 0;
     const sub = WISH(L.kind) ? `${L.open} offen${L.summe ? " · zusammen " + eurS(L.summe) : ""}${L.for_name ? " · für " + esc(L.for_name) : ""}`
       : L.kind === "einkauf" ? `${L.open} offen` : `${L.open} offen${L.mine ? ` · ${L.mine} für dich` : ""}`;
-    return swipe(`<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":WISH(L.kind)?"pink":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}<span class="chev">›</span></button>`, `listDelSw(${L.id}, ${L.owner ? 1 : 0}, ${L.shared ? 1 : 0}, this)`);
+    return swipe(`<button class="cell ic" onclick="openList(${L.id})"><span class="badge b-${L.kind==="einkauf"?"green":L.kind==="todo"?"indigo":WISH(L.kind)?"pink":"orange"}">${L.emoji}</span><div class="grow">${esc(L.name)}<div class="small muted">${sub}${L.shared ? "" : " · nur du"}</div>${tot ? `<div class="lbar"><i style="width:${pct}%"></i></div>` : ""}</div>${L.members.length ? lav(L.members) : ""}${L.open ? `<span class="val vnum">${L.open > 99 ? "99+" : L.open}</span><span class="chev vnum-c">›</span>` : `<span class="chev">›</span>`}</button>`, `listDelSw(${L.id}, ${L.owner ? 1 : 0}, ${L.shared ? 1 : 0}, this)`);
   };
   const wl = d.lists.filter(L => WISH(L.kind));
   h += d.lists.filter(L => !WISH(L.kind)).map(row).join("");

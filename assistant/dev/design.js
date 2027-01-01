@@ -142,10 +142,14 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
           const t = (e.textContent || '').trim(); if (!/^[0-9+]{1,4}$|^(neu|pro)$/i.test(t)) continue;
           const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (r.width > 60 || r.height > 40 || r.height < 12) continue;
           const bga = lum(cs.backgroundColor); if (!((bga && bga.a > .3) || cs.backgroundImage !== 'none')) continue;
+          const af = getComputedStyle(e, '::after').content; if (af && af !== 'none' && af !== 'normal') continue;  // Kapsel mit Pfeil: Zahl steht absichtlich links
           const rg = document.createRange(); rg.selectNodeContents(e); const tr = rg.getBoundingClientRect(); if (!tr.width) continue;
           const dx = (tr.left + tr.right) / 2 - (r.left + r.right) / 2;
           // senkrecht: Mitte der Ziffern (Grundlinie bis Ziffernhöhe ≈ 0.72 em) statt Zeilenbox
-          const fs = parseFloat(cs.fontSize), base = tr.bottom - (tr.height - fs) / 2 - fs * .2, dy = (base - fs * .36) - (r.top + r.bottom) / 2;
+          // senkrecht: echte Tinte der Ziffern messen (Canvas: Oberlänge/Unterlänge über der Grundlinie)
+          const cv = (window._zcv = window._zcv || document.createElement('canvas').getContext('2d')); cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const m = cv.measureText(t), fA = m.fontBoundingBoxAscent, fD = m.fontBoundingBoxDescent;
+          const base = tr.top + (tr.height - (fA + fD)) / 2 + fA, dy = (base - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) - (r.top + r.bottom) / 2;
           if (Math.abs(dx) > 1 || Math.abs(dy) > 1) zc.push(`${name(e)} ${Math.abs(dx) > 1 ? (dx > 0 ? "rechts " : "links ") + Math.abs(dx).toFixed(1) + "px " : ""}${Math.abs(dy) > 1 ? (dy > 0 ? 'tief ' : 'hoch ') + Math.abs(dy).toFixed(1) + 'px' : ''}`); }
         if (zc.length) P.push({art: 'Zahl nicht mittig', info: zc.join(' · '), loesung: 'display:inline-grid;place-items:center; line-height:1; gleiche Höhe und min-width, padding nur seitlich; font-variant-numeric:tabular-nums'});
         if (sw.length) P.push({art: 'An/Aus ohne Schalter', info: sw.slice(0, 8).join(' · '), loesung: '<span class="tgl on"></span> (grau = aus, grün = an) statt Text „An/Aus“ oder zwei Knöpfe'});
