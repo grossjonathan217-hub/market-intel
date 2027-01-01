@@ -2248,8 +2248,8 @@ function show(v, from){
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
   $("#title").textContent = {today:"Heute",chat:"Assistent",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",cockpit:"Cockpit",more:"Ich",account:"Konto",admin:"Administrator"}[v]||"";
   $("#hbrand").classList.add("hidden");  // neues Design: kein App-Logo in der App
-  const sub = !["today","chat","cockpit","more","login"].includes(v);  // Unterseite: links Zurück
-  $("#btn-hist").classList.toggle("hidden", v!=="chat");
+  const sub = !["today","chat","cockpit","more","login"].includes(v) || (v === "chat" && !!from && !["today","chat","cockpit","more","history"].includes(from));  // Unterseite: links Zurück (Chat aus der Einrichtung auch)
+  $("#btn-hist").classList.toggle("hidden", v!=="chat" || sub);
   $("#hback").classList.toggle("hidden", !sub);
   $("#havatar").classList.toggle("hidden", sub || v==="chat" || v==="login");
   const ha = $("#hact"); ha.classList.toggle("hidden", v!=="today" && v!=="chat"); ha.classList.toggle("talk", v==="chat");
@@ -5761,7 +5761,7 @@ window.routinesSheet = async () => {
 
 window.setFeature = async (key, on, btn) => {
   const f = FEAT.find(x=>x.key===key), body = {key, on};
-  if (on && f.fields) for (const [n] of f.fields) body[n] = $(`#f-${key}-${n}`).value;
+  if (on && f.fields) for (const [n] of f.fields) { const el = $(`#f-${key}-${n}`); if (!el){ toast("Bitte zuerst die Angaben ausfüllen."); return; } body[n] = el.value; }
   if (!on && !confirm(`${strip(f.title).trim()} ausschalten?${f.fields && f.fields.some(x=>x[2]==="password") ? " Deine Zugangsdaten werden gelöscht." : ""}`)) return;
   if (btn){ btn.disabled = true; btn.textContent = "Prüfe …"; }
   try { await post("/app/api/features", body); toast(on ? "Freigeschaltet ✓" : "Ausgeschaltet");
@@ -6012,7 +6012,7 @@ window.helpSetup = (key) => {
     `So lautet die Anleitung in der App:\n${steps.map((x,i)=>`${i+1}. ${x}`).join("\n")}\n` +
     `Hilf mir kurz und Schritt für Schritt (iPhone, App Kurzbefehle). Frag nach, wo genau ich stehe, wenn es unklar ist. ` +
     `Schreib nie persönliche Links oder Tokens in den Chat – die kopiere ich in der App unter Einrichtung.` };
-  show("chat");
+  show("chat", current);
   $("#ctx-label").textContent = helpCtx.label; $("#ctx").classList.remove("hidden");
   input.placeholder = "Wo hängst du fest?"; input.focus();
 };
@@ -6885,9 +6885,9 @@ window.chatSearch = (q) => { clearTimeout(srchT); srchT = setTimeout(async () =>
     : `<div class="group" style="margin-top:14px"><div class="cell muted">Nichts gefunden für „${esc(q)}“</div></div>`; }, 250); };
 /* Kalender per Screenshots übertragen: Kalender einschalten (ohne Zugangsdaten) und in den Kalender-Chat */
 window.calImport = async () => { let r; try { r = await post("/app/api/calendar/import/start", {}); } catch(e){ toast(e.message); return; }
-  setupCache = null; lastId = 0; $("#msgs").innerHTML = ""; show("chat"); };
+  setupCache = null; lastId = 0; $("#msgs").innerHTML = ""; show("chat", current); };
 window.openChat = async (id) => { try { await post("/app/api/chats/switch", {id}); } catch(e){ toast(e.message); loadHistory(); return; }
-  lastId = 0; $("#msgs").innerHTML = ""; show("chat"); };
+  lastId = 0; $("#msgs").innerHTML = ""; show("chat", current); };
 window.delChatId = async (id, btn) => {
   if (!confirm("Diesen Chat endgültig löschen?")) { closeSw(btn); return; }
   try { await post("/app/api/chats/delete", {id}); removeRow(btn); lastId = 0; $("#msgs").innerHTML = ""; toast("Gelöscht ✓"); } catch(e){ toast(e.message); }

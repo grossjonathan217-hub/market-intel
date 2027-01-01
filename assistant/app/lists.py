@@ -20,7 +20,7 @@ MAX_LISTS = 30
 MAX_ITEMS = 300
 MAX_MEMBERS = 12
 INVITE_DAYS = 7
-COLORS = ["#1d4fc4", "#e5484d", "#1d9a5b", "#8b5cf6", "#f97316", "#0ea5a4", "#d946ef", "#ca8a04"]
+COLORS = ["#1d4fc4", "#e5484d", "#15803d", "#8b5cf6", "#c2410c", "#0f766e", "#a21caf", "#a16207"]
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS shared_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL,

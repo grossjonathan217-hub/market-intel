@@ -1,5 +1,6 @@
 """Tests für die Entwickler-Werkzeuge in dev/ (start.py, lies.py, hoch.py)."""
 import os
+from pathlib import Path
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dev"))
@@ -136,3 +137,9 @@ def test_entwurf_lists_screens():
     with tempfile.TemporaryDirectory() as d:
         sp = m.make_solo(os.path.join(d, "a.html"), "<head></head><body>x</body>", "a", ".k{color:red}")
         assert ".k{color:red}" in open(sp, encoding="utf-8").read()
+
+
+def test_design_pruef_kennt_leiste_und_ueberlappung():
+    js = (Path(__file__).resolve().parents[1] / "dev" / "design.js").read_text(encoding="utf-8")
+    for art in ("Leiste durchsichtig", "Lücke über der Leiste", "Leiste scrollt weg", "Überlappung", "SHOT_W"):
+        assert art in js

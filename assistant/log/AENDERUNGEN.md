@@ -6,11 +6,20 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.55** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
+- App-Version: **v2.56** (`app/web/sw.js`). Tests: 449 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.56 Korrekturen neues Design
+- Kopfleiste bleibt beim Scrollen fest oben (keine Lücke, Inhalt scheint nicht durch) – auch auf Unterseiten
+- Heute unten aufgeräumt: nur Monatsbericht; Spenden, Pro-Werbung, Anpassen und ? entfernt; Erste Schritte unten
+- Ich wie Entwurf: Name, Pro-Karte mit Tagesverbrauch, 4 Kacheln, Anpassen (Hell/Dunkel, Farben, Sterne, Installieren), 3 Zeilen, Abmelden
+- Farben: neue Teile folgen der gewählten App-Farbe, Sterne auch mit eigener Farbe
+- Einrichtung: Fortschritt + großer „Nächster Schritt“ wie Entwurf
+- Kalender sauber abgeschnitten, Listen-Farben kontrastreicher, Chat aus der Einrichtung mit Zurück-Pfeil
+- Werkzeuge: design.py pruef findet durchsichtige/lückige Kopfleiste und Überlappungen, SHOT_W=375; zurueck.py kennt neuen Zurück-Knopf
 
 ### 01.01.2027 – v2.55 Neues Design + Tarife Kostenlos/Pro (Schritte 3–9)
 - Heute: Wetter im Himmel, Zeitleiste „Dein Tag“, Zahlen Termine/To-dos/Hausaufgaben

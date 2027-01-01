@@ -66,7 +66,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
       const nb = await p.evaluate(() => document.querySelectorAll('.sheet-bg').length);
       if (!nb){ const cur = await p.evaluate(() => current);
         if (cur === TAB){ res.push([n, r0 === 'ok' ? 'leer' : r0]); continue; }
-        const bk = p.locator('#view .back:visible, .back:visible').first();
+        const bk = p.locator('#hback:visible, .back:visible').first();
         if (!(await bk.count())){ res.push([n, 'Seite „' + cur + '“ ohne Zurück-Knopf']); continue; }
         try { await bk.click({timeout: 1500}); } catch(e){ res.push([n, 'Zurück-Knopf nicht antippbar (verdeckt?)']); continue; }
         await p.waitForTimeout(600);
