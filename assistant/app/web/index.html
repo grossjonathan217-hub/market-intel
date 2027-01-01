@@ -1761,6 +1761,24 @@ html:root:not(.x):not(.y):not(.z):not(.w) body .msg.model{background:var(--card)
 .ce5-g button{text-align:left;border:0;border-radius:16px;padding:11px 12px;background:var(--card);color:var(--text);box-shadow:0 0 0 1px rgba(17,22,42,.06);cursor:pointer}
 .nc5{display:block;width:100%;margin-top:6px;border:0;border-radius:16px;padding:14px;font-size:16px;font-weight:650;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);box-shadow:0 6px 16px rgba(36,80,216,.25);cursor:pointer}
 .ce5-g b{display:block;font-size:14px}.ce5-g small{font-size:12px;color:var(--muted)}
+
+/* Unterseiten (neues Design): gleiche Kopfleiste wie oben – runder Zurück-Pfeil, Titel links 22 px, rechts runder Knopf */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar{display:flex!important;align-items:center;gap:10px;min-height:44px;margin:6px -4px 10px!important;padding:4px 2px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--bg) 85%,transparent)!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bk{width:38px;height:38px;flex:none;border-radius:50%;margin:0!important;padding:0!important;display:grid!important;place-items:center;background:var(--card)!important;color:#2450d8!important;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bk svg{width:20px;height:20px}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar h1{flex:1;min-width:0;font-size:22px!important;font-weight:700!important;letter-spacing:-.4px!important;text-align:left!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr{width:38px;height:38px;flex:none;border-radius:50%;margin:0!important;padding:0!important;background:var(--card)!important;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr svg{width:19px!important;height:19px!important}
+/* Symbole überwiegend Blau */
+html:root body.d2 .badge:not(.logo){--g:#2450d8}
+html:root body.d2 .badge:not(.logo) svg{color:#2450d8}
+:root[data-theme=dark] body.d2 .badge:not(.logo) svg{color:#9db4ff}
+
+.cell.lesson.ls-past,.cell.lesson.ls-past .s,.cell.lesson.ls-past .t{color:var(--muted)!important;text-decoration:line-through}
+.cell.lesson.ls-now{background:#eef2ff!important;box-shadow:inset 3px 0 0 #2450d8}
+:root[data-theme=dark] .cell.lesson.ls-now{background:rgba(42,86,224,.18)!important}
+.cell.lesson.cancel:not(.ls-past){background:#fff4e8!important}
+.mt-rec:not(.on){background:linear-gradient(135deg,#2a56e0,#142f8f)!important;border-color:rgba(36,80,216,.18)!important;box-shadow:0 10px 24px rgba(36,80,216,.3)}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -3007,7 +3025,9 @@ function allHomework(d, td){
   return [...m.values()].sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
 }
 function dayWord(iso){ const l = dueLabel(iso); return l.charAt(0).toUpperCase() + l.slice(1); }
-const lessonRow = (l) => `<div class="cell lesson ${l.cancelled?"cancel":""}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
+const lsState = (l) => { if (!window._lsHeute) return ""; const n = new Date(), x = n.getHours() * 60 + n.getMinutes(), m = (t) => { const a = /^(\d{1,2}):(\d{2})/.exec(t || ""); return a ? +a[1] * 60 + +a[2] : null; };
+  const a = m(l.start), b = m(l.end); return b != null && b <= x ? " ls-past" : a != null && a <= x && x < b && !l.cancelled ? " ls-now" : ""; };
+const lessonRow = (l) => `<div class="cell lesson ${l.cancelled?"cancel":""}${lsState(l)}"><div class="t">${esc(l.start)}–${esc(l.end)}</div><div class="grow"><div class="s">${esc(l.subject)}${l.cancelled?" · fällt aus":""}</div>${l.room||l.info?`<div class="small muted">${esc([l.room,l.info].filter(Boolean).join(" · "))}</div>`:""}</div></div>`;
 const eventRow = (e) => `<div class="cell lesson"><div class="t">${e.all_day?"ganztägig":esc(e.time)}</div><div class="grow"><i data-g="📅"></i> ${esc(e.title)}${e.location?`<div class="small muted">${esc(e.location)}</div>`:""}</div></div>`;
 window.planTab = (btn, i) => { const pg = btn.closest("[data-body]");
   pg.querySelectorAll(".seg button").forEach((b, j) => b.classList.toggle("on", j === i));
@@ -3913,7 +3933,8 @@ window.todayPage = (kind, tab) => {
   else if (kind === "schule"){ const S = d.school; title = "Stundenplan";
     if (!S || S.error) b = `<div class="card" style="text-align:center">${S ? "Untis ist gerade nicht erreichbar." : "Keine Schule in den nächsten Tagen 🎉"}</div>`;
     else { const act = S.lessons.filter(l=>!l.cancelled);
-      b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`; }
+      window._lsHeute = (S.label || "").startsWith("Heute");
+      b = `<div class="sec">${esc(S.label)} · ${esc(act[0].start)}–${esc(act[act.length-1].end)}</div><div class="group">${S.lessons.map(lessonRow).join("")}</div>`; window._lsHeute = false; }
     const sw = d.school_switch ?? 20;
     b += `<div class="group" style="margin-top:14px"><button type="button" class="cell ic" onclick="schoolSettings()"><span class="badge b-gray">⚙️</span><span class="grow">Einstellungen</span><span class="chev">›</span></button></div>
       <p class="foot">${sw ? `Ab ${sw} Uhr` : "Gleich nach deiner letzten Stunde"} siehst du hier schon den nächsten Schultag.</p>`; }
