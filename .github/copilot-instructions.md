@@ -56,7 +56,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
   dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
-- `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel; auch durchsichtige Kopfleiste, Lücke über der Leiste, Überlappungen, Kästen ohne Abstand, An/Aus ohne Schalter; `SHOT_W=375` = schmales iPhone) – **nach jeder Design-Änderung**.
+- `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel; auch durchsichtige Kopfleiste, Lücke über der Leiste, Überlappungen, Kästen ohne Abstand, An/Aus ohne Schalter, Zahl nicht mittig; `SHOT_W=375` = schmales iPhone) – **nach jeder Design-Änderung**.
 - `python dev/design.py gliederung <seite|"<JS>"> [--wer guest]` zeigt den Aufbau einer Seite als kurze Gliederung (Abschnitte, ▸ zu / ▾ offen) statt Bild – für Reihenfolge und Unterordnung.
 - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
 - `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
