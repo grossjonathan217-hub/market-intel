@@ -141,7 +141,7 @@ def test_parent_address_rules_and_change(svc, settings, monkeypatch):
     t = _teen(owner, sent, svc)
     y = svc.now().year
     body = lambda **k: {"name": "Sam", "email": "sam@example.org", "password": PW, "accept": True,  # noqa: E731
-                        "birth": f"{y - 16}-03-03", "invite": owner.post("/app/api/invite").json()["code"], **k}
+                        "birth": f"{y - 17}-01-01", "invite": owner.post("/app/api/invite").json()["code"], **k}
     g = TestClient(owner.app, base_url="https://testserver")
     r = g.post("/app/api/register", json=body(parent_email="x@trashmail.de"))
     assert r.status_code == 400 and "Wegwerf" in r.json()["detail"]

@@ -119,3 +119,13 @@ def test_farben_finds_apple_blue(tmp_path):
     out = farben.main(["hellblau", str(f)])
     assert any("#007aff" in o for o in out) and any("rgba(10,132,255" in o for o in out)
     assert not any("#1a3aa8" in o for o in out)                       # YPA-Dunkelblau zählt nicht
+
+
+def test_entwurf_lists_screens():
+    import importlib.util, os
+    spec = importlib.util.spec_from_file_location("entwurf", os.path.join(os.path.dirname(__file__), "..", "dev", "entwurf.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    html = '<section class="screen a" data-name="Heute"></section><div></div><section class="screen" data-name="Chat">'
+    assert m.screens(html) == ["Heute", "Chat"]
+    assert "Chat" in m.board_html("x.html", [(1, "Chat")], "T") and "x.html#1" in m.board_html("x.html", [(1, "Chat")], "T")
