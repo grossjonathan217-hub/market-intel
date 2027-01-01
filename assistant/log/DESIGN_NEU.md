@@ -54,3 +54,5 @@ Dieser Text ist die verbindliche Beschreibung, falls die Entwürfe fehlen.
 7. Ich + Einrichtung + Admin
 8. Tarife im Server: nur Kostenlos/Pro, neue Preise
 9. Willkommen + Tarif wählen, Gummi-Effekt, Newsletter
+
+**Stand:** 1–2 in v2.53/v2.54, 3–9 zusammen in v2.55 (Willkommen-Seite und Zuhause/Finanzen-Feinschliff offen, siehe `OFFEN.md`).

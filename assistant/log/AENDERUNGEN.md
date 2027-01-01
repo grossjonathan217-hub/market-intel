@@ -6,11 +6,19 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.54** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
+- App-Version: **v2.55** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.55 Neues Design + Tarife Kostenlos/Pro (Schritte 3–9)
+- Heute: Wetter im Himmel, Zeitleiste „Dein Tag“, Zahlen Termine/To-dos/Hausaufgaben
+- Assistent: Startseite mit Vorschlägen, Gesprächs-Knopf oben rechts, blaue Sprechblasen, Verlauf mit „Neuer Chat“-Knopf
+- Gesprächsmodus hell mit Balken-Kreis, Stumm/Unterbrechen/Beenden
+- Unterseiten: gleiche Kopfleiste wie oben, Stundenplan zeigt vorbei/läuft, Mitschrift-Knopf blau, Symbole blau
+- Tarife: nur noch Kostenlos und Pro (früher Premium), altes Pro wird nicht mehr verkauft, Pro in Blau
+- Gummi-Effekt beim Scrollen, Newsletter-Entwurf 2027-01-neues-design
 
 ### 01.01.2027 – v2.54 Neues Design Schritt 2: Cockpit
 - Tabs unten: Heute · Assistent · Cockpit · Ich

@@ -11,15 +11,16 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Besitzer: Anbieter-Angaben vollständig (sonst kein Versand) · ersten Entwurf ansehen, Test an sich senden, dann senden
 - [ ] Besitzer: Datenschutz-Abschnitt 10a (Newsletter) bei der Rechtsprüfung mit ansehen lassen
 
-## 🎨 Neues Design + Tarife Kostenlos/Pro (Entwürfe bestätigt, Einbau offen)
+## 🎨 Neues Design + Tarife Kostenlos/Pro (eingebaut in v2.53–v2.55)
 - [ ] Einrichtung überarbeiten und neu bearbeiten (Inhalte, Schritte, Reihenfolge) – Nutzer-Wunsch beim Design-Durchgang
-- [ ] Alle 16 Seiten sind als Entwurf bestätigt (Liste: `dev/entwuerfe/auswahl.txt`, nur lokal). Einbau erst nach „okay mach weiter“
+- [x] Alle 16 Seiten als Entwurf bestätigt und eingebaut (Kopfleiste, Cockpit, Heute, Assistent, Verlauf, Gespräch, Unterseiten, Ich, Tarife)
 - [x] Entschieden: Pro 20 €/Monat · 180 €/Jahr · Schüler 14 €/Monat · keine Alt-Pro-Kunden · Karte: freie Vektorkarte im Apple-Stil
-- [ ] Einheitliches Design: überwiegend Blau, gleiche Kopfleiste auf jeder Seite, App-Logo in der App nicht mehr zeigen
+- [x] Einheitliches Design: überwiegend Blau, gleiche Kopfleiste auf jeder Seite, App-Logo in der App nicht mehr zeigen
+- [ ] Feinschliff nach Test am iPhone: Willkommen/Tarif-Wahl beim ersten Start im neuen Stil, Zuhause/Finanzen genau wie Entwurf (Szenen oben, Geräte einzeln), Admin-Seiten
+- [ ] Texte mit altem „Pro (10 €)“ im Server (`app/legal.py`, Mails) prüfen – in der App heißt Premium jetzt überall „Pro“
 - [ ] Später: echte Apple-Maps-Karte (MapKit JS, braucht Apple-Entwicklerkonto – dasselbe wie „Mit Apple anmelden“)
 
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
-- Claude: Neues Design Schritt für Schritt einbauen (Bauplan `log/DESIGN_NEU.md`)
 
 ## 💎 Premium-Einrichtung (Prüfung 21.12.2026, mit `dev/erreichbar.py`)
 - [x] „Abos & Fristen“-Übersicht (`premWatch`/`watchSheet`) wird nirgends angezeigt – nur „Hinzufügen“ über Finanzen › Abos erreichbar.

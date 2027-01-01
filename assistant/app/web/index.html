@@ -1770,9 +1770,12 @@ html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr{width:38px;height:38px;flex:none;border-radius:50%;margin:0!important;padding:0!important;background:var(--card)!important;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
 html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 .sheet .bar .bclr svg{width:19px!important;height:19px!important}
 /* Symbole überwiegend Blau */
-html:root body.d2 .badge:not(.logo){--g:#2450d8}
-html:root body.d2 .badge:not(.logo) svg{color:#2450d8}
-:root[data-theme=dark] body.d2 .badge:not(.logo) svg{color:#9db4ff}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){--g:#2450d8;background:#eef2ff!important;border:0!important;box-shadow:none!important;color:#2450d8!important;filter:none!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo)::before,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo)::after{display:none!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:#2450d8!important;stroke:currentColor;filter:none!important}
+html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){background:rgba(42,86,224,.22)!important;color:#9db4ff!important}
+html:root[data-theme=dark]:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:#9db4ff!important}
+@media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo){background:rgba(42,86,224,.22)!important;color:#9db4ff!important}html:root:not([data-theme=light]):not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .badge:not(.logo) svg{color:#9db4ff!important}}
 
 .cell.lesson.ls-past,.cell.lesson.ls-past .s,.cell.lesson.ls-past .t{color:var(--muted)!important;text-decoration:line-through}
 .cell.lesson.ls-now{background:#eef2ff!important;box-shadow:inset 3px 0 0 #2450d8}
@@ -1783,6 +1786,9 @@ html:root body.d2 .badge:not(.logo) svg{color:#2450d8}
 /* Tarife: Pro in Blau statt Gold */
 html:root body .tf-head.tf-h-premium{background:linear-gradient(135deg,#2a56e0,#142f8f)!important;color:#fff!important}
 html:root body .tf-head.tf-h-premium .small,html:root body .tf-head.tf-h-premium .tf-name{color:#fff!important}
+
+/* Gummiband beim Scrollen (iPhone-typisch) überall erlauben */
+html,body{overscroll-behavior-y:auto}
 </style>
 </head>
 <body class="d2 d3 on-today">
