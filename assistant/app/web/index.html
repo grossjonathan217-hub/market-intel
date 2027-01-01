@@ -1725,6 +1725,42 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .v5s .hs button{flex:1!important;display:flex!important;flex-direction:column!important;gap:2px;max-width:none!important;align-items:flex-start!important;text-align:left;background:var(--card)!important;border-radius:18px!important;padding:12px 14px!important;box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05)!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero2.v5{background:linear-gradient(180deg,rgba(42,86,224,.28),rgba(42,86,224,0))!important}:root:not([data-theme=light]) .v5r.now{background:rgba(42,86,224,.18)}:root:not([data-theme=light]) .ck-pro{background:linear-gradient(135deg,rgba(42,86,224,.22),rgba(20,47,143,.22))}}
 .v5s .hs b{font-size:24px!important}.v5s .hs span{font-size:12.5px;color:var(--muted)}.v5s .hs b.hw-n{color:#e8590c}
+
+/* Gesprächsmodus (neues Design): hell, Kreis mit Balken, 3 Knöpfe */
+.talkpage{background:linear-gradient(180deg,#f3f6ff,#e9eefc)!important;color:#11162a!important}
+.talkpage .t-top{justify-content:center!important}.talkpage .t-top .bk{display:none!important}
+.talkpage .t-time{color:#5a6478!important;font-size:15px!important;font-weight:600}.talkpage .t-time:before{content:"Gespräch mit YPA · "}
+.talkpage h1{display:none!important}
+.talkpage .t-state{color:#5a6478!important;letter-spacing:.02em!important;text-transform:none!important;font-size:15px!important;order:2;margin-top:8px!important}
+.talkpage .t-state.on:before{color:#2450d8!important}
+.talkpage .t-orbw{order:1}
+.talkpage .t-heard{order:3;color:#5a6478!important}.talkpage .t-say{order:4;color:#11162a!important;font-weight:650}
+.talkpage .t-ctl{order:5;margin-bottom:26px}
+.t-orb{width:190px!important;height:190px!important;border:0!important;background:linear-gradient(135deg,#2a56e0,#142f8f)!important;box-shadow:0 0 0 26px rgba(36,80,216,.08),0 20px 40px rgba(36,80,216,.35)!important}
+.t-orb:before{background:radial-gradient(circle,rgba(36,80,216,calc(.08 + var(--l)*.25)) 30%,rgba(36,80,216,0) 70%)!important}
+.t-orb .t-bars{position:absolute;inset:27%;width:46%;height:46%;filter:none!important;fill:#fff}
+.t-bars rect{transform-box:fill-box;transform-origin:center}
+.talkpage[data-st=speak] .t-bars rect{animation:tbar .9s ease-in-out infinite}
+.talkpage[data-st=speak] .t-bars rect:nth-child(2){animation-delay:.15s}.talkpage[data-st=speak] .t-bars rect:nth-child(3){animation-delay:.3s}.talkpage[data-st=speak] .t-bars rect:nth-child(4){animation-delay:.45s}.talkpage[data-st=speak] .t-bars rect:nth-child(5){animation-delay:.6s}
+@keyframes tbar{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.15)}}
+.talkpage .t-ctl button{color:#11162a!important}
+.talkpage .t-ctl i{background:#fff!important;color:#11162a;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 4px 12px rgba(17,22,42,.08)}
+.talkpage .t-ctl .end i{background:#e5484d!important;color:#fff}
+.talkpage .t-ctl .on i{background:#11162a!important;color:#fff!important}
+.talkpage .t-ctl button.off{visibility:hidden}
+
+/* Assistent (neues Design) */
+body.d2 header .hbtn.talk{background:linear-gradient(135deg,#2a56e0,#142f8f)!important;color:#fff!important;box-shadow:0 4px 10px rgba(36,80,216,.25)!important}
+#btn-talk{display:none!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body .msg.user{background:linear-gradient(135deg,#2a56e0,#142f8f)!important;color:#fff!important;border:0!important;border-radius:20px 20px 6px 20px!important;box-shadow:0 4px 12px rgba(36,80,216,.18)!important}
+html:root:not(.x):not(.y):not(.z):not(.w) body .msg.model{background:var(--card)!important;color:var(--text)!important;border:1px solid var(--sep)!important;border-radius:20px 20px 20px 6px!important;box-shadow:0 2px 8px rgba(17,22,42,.04)!important}
+.ce5{display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:96px 2px 8px!important;max-width:none!important;width:100%!important;margin:0!important;min-height:calc(100dvh - 250px);box-sizing:border-box}
+.ce5-i{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);box-shadow:0 10px 24px rgba(36,80,216,.3);margin-bottom:10px}.ce5-i svg{width:30px;height:30px}
+.ce5 > b{font-size:24px;letter-spacing:-.4px}
+.ce5-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:auto;padding-top:24px}
+.ce5-g button{text-align:left;border:0;border-radius:16px;padding:11px 12px;background:var(--card);color:var(--text);box-shadow:0 0 0 1px rgba(17,22,42,.06);cursor:pointer}
+.nc5{display:block;width:100%;margin-top:6px;border:0;border-radius:16px;padding:14px;font-size:16px;font-weight:650;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);box-shadow:0 6px 16px rgba(36,80,216,.25);cursor:pointer}
+.ce5-g b{display:block;font-size:14px}.ce5-g small{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -2155,7 +2191,9 @@ function show(v, from){
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#hback").classList.toggle("hidden", !sub);
   $("#havatar").classList.toggle("hidden", sub || v==="chat" || v==="login");
-  $("#hact").classList.toggle("hidden", v!=="today");
+  const ha = $("#hact"); ha.classList.toggle("hidden", v!=="today" && v!=="chat"); ha.classList.toggle("talk", v==="chat");
+  ha.setAttribute("aria-label", v==="chat" ? "Mit YPA sprechen" : "Mitteilungen");
+  ha.innerHTML = v==="chat" ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
   $("#quota").classList.toggle("hidden", v!=="chat" || !myQuota);
   $("#subtitle").textContent = "";  // Datum steht auf „Heute“ im Inhalt
   if (v!=="login") history.replaceState(null, "", "#" + v);  // kein Springen zum gleichnamigen Element
@@ -2181,7 +2219,8 @@ $("#btn-hist").onclick = () => show("history");
 window.hBack = () => {  // Zurück oben links: erst den Zurück-Schritt der Seite nehmen (z. B. Chat → Verlauf), sonst eine Ebene hoch
   const b = document.querySelector(".view.active button.back"); if (b) { b.click(); return; }
   show(cameFrom || ({history:"chat",account:"more",admin:"more",setup:"more"})[current] || "today"); };
-window.hAct = () => { if (current === "today") appGuide(); };
+window.hAct = () => { if (current === "today") appGuide(); else if (current === "chat") talkStart(); };
+window.ceAsk = (q) => { const i = $("#input"); if (!i) return; i.value = q; i.dispatchEvent(new Event("input")); if (/ $/.test(q)) { i.focus(); return; } const b = $("#btn-send"); if (b) b.click(); };
 window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e){ toast(e.message); return; }
   lastId = 0; $("#msgs").innerHTML = ""; if (current !== "chat") show("chat"); else loadMessages(true);
   toast("Neuer Chat ✓"); const i = $("#input"); if (i) i.focus(); };
@@ -4241,7 +4280,8 @@ async function loadMessages(initial){
     const atBottom = initial || chatAtBottom();
     const fresh = r.messages.filter(m => initial || m.id > lastId);
     if (fresh.length) document.querySelectorAll("#msgs .msg.pending").forEach(el => el.remove());  // Platzhalter weg, echte Nachrichten sind da
-    if (initial && !r.messages.length) $("#msgs").innerHTML = `<div class="chat-empty"><div style="font-size:40px">💬</div><b>Neuer Chat</b><div class="small muted">Frag mich etwas oder erzähl mir, was du vorhast. Deine früheren Chats findest du oben links im Verlauf.</div></div>`;
+    if (initial && !r.messages.length) $("#msgs").innerHTML = `<div class="chat-empty ce5"><div class="ce5-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></div><b>Was kann ich für dich tun?</b><div class="small muted">Schreib oder halte das Mikrofon gedrückt.</div>
+      <div class="ce5-g">${[["Plan meinen Tag","aus Terminen & To-dos","Plan meinen Tag"],["Wann muss ich los?","zur Schule, mit Bahn","Wann muss ich zur Schule los?"],["Erklär mir …","Hausaufgaben-Hilfe","Erklär mir "],["Erinnere mich …","an alles, jederzeit","Erinnere mich "]].map(([t, u, q]) => `<button type="button" onclick="ceAsk(${esc(JSON.stringify(q))})"><b>${t}</b><small>${u}</small></button>`).join("")}</div></div>`;
     if (fresh.length) document.querySelectorAll("#msgs .chat-empty").forEach(el => el.parentNode.removeChild(el));
     for (const m of fresh){ addMsg(m); lastId = Math.max(lastId, m.id); }
     // Knöpfe einer Nachricht, die YPA von selbst geschickt hat (z. B. Erinnerung: „✅ Erledigt“ / „⏰ In 10 Min nochmal“)
@@ -4473,7 +4513,8 @@ function tkSet(state, label){
   if (!TK) return; TK.state = state; TK.stateAt = performance.now();
   const st = TK.el.querySelector(".t-state"); st.textContent = label; st.classList.toggle("on", state === "listen");
   const b3 = TK.el.querySelector("[data-a=third]");
-  b3.innerHTML = state === "speak" ? `<i>${TI.hand}</i><span>Unterbrechen</span>` : `<i>${TI.chat}</i><span>Als Text</span>`;
+  b3.innerHTML = `<i>${TI.hand}</i><span>Unterbrechen</span>`; b3.classList.toggle("off", state !== "speak");  // neues Design: kein „Als Text“ mehr
+  TK.el.dataset.st = state;
   const bm = TK.el.querySelector("[data-a=mute]"); bm.classList.toggle("on", TK.muted);
   bm.innerHTML = TK.muted ? `<i>${TI.micoff}</i><span>Stumm an</span>` : `<i>${TI.mic}</i><span>Stumm</span>`;
 }
@@ -4714,9 +4755,9 @@ window.talkStart = async () => {
   const el = document.createElement("div"); el.className = "talkpage";
   el.innerHTML = `<div class="t-top"><button type="button" class="bk" data-a="back" aria-label="Zurück">${BACK_SVG}</button><span class="t-time">00:00</span></div>
     <h1>Gespräch</h1><div class="t-state"></div>
-    <div class="t-orbw"><div class="t-orb" data-a="orb">${TK_LOGO}<span>YPA</span></div></div>
+    <div class="t-orbw"><div class="t-orb" data-a="orb"><svg class="t-bars" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="19" width="4" height="10" rx="2"/><rect x="14" y="13" width="4" height="22" rx="2"/><rect x="22" y="8" width="4" height="32" rx="2"/><rect x="30" y="13" width="4" height="22" rx="2"/><rect x="38" y="19" width="4" height="10" rx="2"/></svg></div></div>
     <div class="t-heard"></div><div class="t-say"></div>
-    <div class="t-ctl"><button type="button" data-a="mute"></button><button type="button" class="end" data-a="end"><i>${TI.x}</i><span>Beenden</span></button><button type="button" data-a="third"></button></div>`;
+    <div class="t-ctl"><button type="button" data-a="mute"></button><button type="button" data-a="third"></button><button type="button" class="end" data-a="end"><i>${TI.x}</i><span>Beenden</span></button></div>`;
   document.body.appendChild(el);
   TK = {ac, stream, micAn, outAn, el, orb: el.querySelector(".t-orb"), mbuf: new Float32Array(1024), obuf: new Float32Array(1024),
         state: "idle", stateAt: 0, muted: false, turns: 0, sm: 0, t0: Date.now(), sec: -1, rec: null, src: null, utter: null, say: null, chat, micSrc};
@@ -6748,7 +6789,7 @@ async function loadHistory(){
   catch(e){ el.innerHTML = `<button class="back" onclick="show('chat')">${BACK_SVG}Chat</button><div class="empty" style="margin-top:40px"><div class="big">😕</div><b>Verlauf konnte nicht geladen werden</b><div class="small muted" style="margin:6px 0 14px">${esc((e && e.message) || "Keine Verbindung")}</div><button class="btn" onclick="loadHistory()">Nochmal versuchen</button></div>`; return; }
   const mainC = r.chats.find(c => c.id === r.main) || {id: r.main, title: "💬 Hauptchat", last: "Hier landest du beim Öffnen – schreib einfach los.", ts: "", unread: 0, auto: true};
   let h = `<button class="back" onclick="show('chat')">${BACK_SVG}Chat</button>
-    <div class="group" style="margin-top:10px">${chatRow(mainC, r, true)}<button class="cell ic" onclick="newChat()"><span class="badge b-blue">✏️</span><span class="grow" style="color:var(--accent);font-weight:600">Neuer Chat</span><span class="chev">›</span></button></div><div data-chl>`;
+    <button type="button" class="nc5" onclick="newChat()">＋ Neuer Chat</button><div class="group" style="margin-top:10px">${chatRow(mainC, r, true)}</div><div data-chl>`;
   const talks = r.chats.filter(c => c.talk && c.id !== r.main);
   if (talks.length) h += `<div class="sec">Gespräche</div><div class="group">${talks.slice(0, 30).map(c => swipe(chatRow(c, r), `delChatId(${c.id},this)`)).join("")}</div>`;
   const groups = {};
