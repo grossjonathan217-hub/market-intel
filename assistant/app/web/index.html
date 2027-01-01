@@ -902,16 +902,16 @@ body.tier-admin .badge:not(.logo){color:#bae6fd!important;background:radial-grad
 }
 /* Admin-Überblick (Heute) */
 .xadm{display:block;width:100%;text-align:left;margin:14px 0 8px;padding:14px;border-radius:20px;position:relative;overflow:hidden;color:#e2e8f0;
-  background:linear-gradient(135deg,#17222e,#0d131a);box-shadow:0 0 0 1px rgba(125,211,252,.35),0 18px 40px -22px rgba(24,63,192,.7)}
-.xadm::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#183fc0,#818cf8,#183fc0)}
+  background:radial-gradient(120% 110% at 90% 0%,color-mix(in srgb,var(--accent) 80%,#6f95ff),#0b1a52 72%);box-shadow:0 18px 40px -22px rgba(24,63,192,.7)}
+.xadm::before{display:none}
 .xadm .xh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
-.xadm .xt{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#7dd3fc}
+.xadm .xt{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#fff}
 .xadm .xok{font-size:12.5px;display:flex;align-items:center;gap:6px;color:#cbd5e1;white-space:nowrap}
 .xadm .xok i{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399}.xadm .xok.warn i{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
 .xadm .xg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.xadm .xg div{border-radius:14px;padding:9px 6px;text-align:center;background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.16)}
-.xadm .xg b{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:#e0f2fe}.xadm .xg span{font-size:11.5px;color:#94a3b8}
-.xadm .xg .t-pro b{color:#7dd3fc}.xadm .xg .t-prem b{color:#e8c97f}.xadm .xg .t-err b{color:#fca5a5}
+.xadm .xg div{border-radius:14px;padding:9px 6px;text-align:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+.xadm .xg b{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:#fff}.xadm .xg span{font-size:11.5px;color:#dbe6ff}
+.xadm .xg .t-pro b{color:#fff}.xadm .xg .t-prem b{color:#e8c97f}.xadm .xg .t-err b{color:#fca5a5}
 .stats.s6{grid-template-columns:repeat(3,1fr)}.stats.s6>:nth-child(n+4){border-top:.5px solid var(--line)}.stats button{display:block;width:100%;padding:12px 4px;text-align:center}.stats button:active{background:var(--card2)}
 .pill.tier-pro{background:linear-gradient(135deg,#1436a4,#6366f1);color:#fff;font-size:11px}.pill.tier-free{font-size:11px}
 .badge.upd-busy{overflow:hidden}.upd-spin{width:16px;height:16px;border-radius:50%;border:2.4px solid currentColor;border-right-color:transparent;animation:updrot .8s linear infinite;display:block}
@@ -3167,7 +3167,7 @@ document.addEventListener("click", (e) => { if (tbEdit && e.target.closest("#tb-
   document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 })();
 /* Admin: Heute mit Umschalter „Mein Tag | Admin“ – Admin = Übersicht, „Braucht dich“, alle Bereiche als Fenster */
-const admTab = () => localStorage.getItem("ypa-adm-tab") || "tag";
+const admTab = () => "tag";  // Admin-Bereich liegt unter Ich → Administrator (Heute = wie Pro)
 window.admSetTab = (k) => { localStorage.setItem("ypa-adm-tab", k); scrollTo({top: 0}); loadToday(); };
 const admSeg = (on) => `<div class="seg adm-seg"><button type="button" class="${on === "tag" ? "on" : ""}" onclick="admSetTab('tag')">Mein Tag</button><button type="button" class="${on === "adm" ? "on" : ""}" onclick="admSetTab('adm')">Admin${window._admNeedN ? ` <span class="nw">${window._admNeedN}</span>` : ""}</button></div>`;
 const ADM_SEC = {"Als Nutzer ansehen": ["👀", "blue"], "Updates": ["⬆️", "green"], "Nutzer": ["👥", "blue"], "Bezahlung & KI": ["💶", "teal"], "App-Mails": ["📤", "indigo"], "Newsletter": ["📰", "orange"],
@@ -4238,8 +4238,7 @@ async function renderTodayInner(d, td){
   if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
     let pend = []; try { pend = (await qget("/app/api/admin/pending")).pending || []; } catch(_){}
     window._pendN = pend.length; if (window._admNeedN == null && pend.length) window._admNeedN = pend.length;
-    h += admSeg("tag");
-  }
+  }  // Admin sieht „Heute“ genau wie Pro (kein „Mein Tag / Admin“ mehr) – Admin über Ich
   let onbLater = "", onbCard = "";
   if (isGuest){ await checkPush();
     const steps = [["🔔","Mitteilungen einschalten", pushOn, "appGuide()"], ["📍","Wohnort für Wetter & Bahn", myFeatures.includes("wetter"), "goSetup('wetter')"], ["⏰","Wecker-Kurzbefehl", mySeen.includes("wecker"), "goSetup('wecker')"]];
@@ -8078,7 +8077,7 @@ async function renderMoreInner(){
   }
   h += isGuest ? aboCard(me) + tfLink() : "";
   const tilesAt = h.length;  // hier kommen später die 4 Kacheln + „Anpassen“ hin
-  if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Pro vergeben" onclick="localStorage.setItem('ypa-adm-tab','adm');show('today')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
+  if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Pro vergeben" onclick="show('admin','more')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest && me.limit && !me.limit.unlimited && !document.body.classList.contains("d2")){  // nur mit Tageslimit wichtig (neues Design: steht in der Pro-Karte) – ohne Limit steht es im Monatsbericht
     const L = me.limit, S = L.soft || L.limit, U = L.soft != null ? Math.min(L.soft_used || 0, S) : L.used, left = Math.max(0, S - U), pct = Math.min(100, Math.round(U / Math.max(S, 1) * 100));
     h += `<div class="sec">Dein Kontingent</div><div class="card"><div class="row between"><b>${U} von ${S} ausführlichen Antworten heute</b><span class="small muted" style="white-space:nowrap">noch ${left}</span></div>
@@ -8126,7 +8125,7 @@ async function renderMoreInner(){
     book: IC('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>')};
   const tile = (ic, t, u, go, words) => `<button type="button" class="ich-t" data-sb="${esc(words || "")}" onclick="${go}"><span class="ich-i">${ic}</span><b>${t}</b><small>${u}</small></button>`;
   const row = (ic, t, go, words) => `<button type="button" class="cell ic ich-r" data-sb="${words}" onclick="${go}"><span class="ich-ri">${ic}</span><span class="grow">${t}</span><span class="chev">›</span></button>`;
-  const tiles = true ? `${isGuest ? "" : `<div class="p2-abo prem adm-pro"><div class="grow"><div class="p2-tier">✦ Pro · Administrator</div><div class="small">Alles freigeschaltet · ohne Limit</div></div><button type="button" class="p2-sm" onclick="localStorage.setItem('ypa-adm-tab','adm');show('today')">Admin</button></div>`}<div class="ich-g">${tile(I.set, "Einrichtung", "Kalender, Schule, E-Mail", "show('setup','more')", "Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis")}${tile(I.spark, "Dein Assistent", "Stimme, Charakter", "ichSub('ass','Dein Assistent')", sb(W.ass))}
+  const tiles = true ? `${isGuest ? "" : `<div class="p2-abo prem adm-pro"><div class="grow"><div class="p2-tier">✦ Pro · Administrator</div><div class="small">Alles freigeschaltet · ohne Limit</div></div><button type="button" class="p2-sm" onclick="show('admin','more')">Admin</button></div>`}<div class="ich-g">${tile(I.set, "Einrichtung", "Kalender, Schule, E-Mail", "show('setup','more')", "Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis")}${tile(I.spark, "Dein Assistent", "Stimme, Charakter", "ichSub('ass','Dein Assistent')", sb(W.ass))}
     ${tile(I.bell, "Mitteilungen", pushOn ? "An · Newsletter" : "Aus · jetzt einschalten", "ichSub('mit','Mitteilungen')", sb(W.mit))}${tile(I.moon, "Nicht stören", "Schule & Schlafen", "fokusPage()", "Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe")}</div>
     <div class="sec">Anpassen</div>${quickTiles()}` : `<div class="group" style="margin-top:12px">${row(I.set, "Einrichtung", "show('setup','more')", "Einrichtung")}${row(I.spark, "Dein Assistent", "ichSub('ass','Dein Assistent')", sb(W.ass))}${row(I.bell, "Mitteilungen", "ichSub('mit','Mitteilungen')", sb(W.mit))}</div><div class="sec">Anpassen</div>${quickTiles()}`;
   h = h.slice(0, tilesAt) + tiles + h.slice(tilesAt);
