@@ -84,7 +84,8 @@ def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F81
     gsvc, _ = svc.tenants.get(uid)
     from app.tenants import guest_denied, tier
     me = g.get("/app/api/me").json()
-    assert me["pro"]["available"] and me["pro"]["name"] == "Schüler-Pro" and not me["pro"]["active"]
+    # seit 2027 wird das alte Pro nicht mehr angeboten (nur Kostenlos/Pro = früheres Premium); der Kauf-Weg bleibt technisch erhalten
+    assert not me["pro"]["available"] and me["pro"]["name"] == "Schüler-Pro" and not me["pro"]["active"]
     assert "add_ai_routine" in guest_denied(gsvc) and not me["limit"].get("unlimited")
     mid = _add_method(g, "card").json()["method"]["id"]
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})

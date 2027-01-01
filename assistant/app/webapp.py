@@ -235,6 +235,7 @@ def _lesson_json(x: dict) -> dict:
             "short": x["subject"], "room": x.get("room", ""), "cancelled": x["cancelled"], "info": x.get("info", "")}
 
 
+OLD_PRO_SALE = False  # altes Pro (10 €) nicht mehr verkaufen – es gibt keine Bestandskunden
 TODAY_TTL = {"lessons": 600, "events": 300}  # Sekunden: so lange gilt der Zwischenstand für „Heute“
 EVENTS_KEY = "today_events_cache"
 
@@ -4869,7 +4870,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import PRO_EXTRAS, PRO_PLANS, USAGE_KEY, folder_of_svc, pro_info
         u = svc.store.get(USAGE_KEY) or ""
         p = PRO_PLANS.get(u)
-        return {**pro_info(root, folder_of_svc(svc)), "available": bool(p), "name": p["name"] if p else "",
+        # Neue Tarife (2027): nur Kostenlos und Pro (= früheres Premium). Das alte Pro wird nicht mehr angeboten.
+        return {**pro_info(root, folder_of_svc(svc)), "available": bool(p) and OLD_PRO_SALE, "name": p["name"] if p else "",
                 "price": float(my_price(svc, "pro")),
                 "extras": [{"key": k, "name": PRO_EXTRAS[k]["name"]} for k in (p["extras"] if p else [])]}
 
