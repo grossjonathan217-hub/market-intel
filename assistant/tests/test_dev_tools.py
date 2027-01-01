@@ -141,5 +141,10 @@ def test_entwurf_lists_screens():
 
 def test_design_pruef_kennt_leiste_und_ueberlappung():
     js = (Path(__file__).resolve().parents[1] / "dev" / "design.js").read_text(encoding="utf-8")
-    for art in ("Leiste durchsichtig", "Lücke über der Leiste", "Leiste scrollt weg", "Überlappung", "SHOT_W"):
+    for art in ("Leiste durchsichtig", "Lücke über der Leiste", "Leiste scrollt weg", "Überlappung", "Kästen ohne Abstand", "SHOT_W"):
         assert art in js
+
+
+def test_design_kennt_neue_seiten():
+    for k in ("geburtstag", "wetter", "unterwegs", "zuhause", "finanzen", "tarife", "pro", "hilfe"):
+        assert k in design.PAGES and k in design.TITLES

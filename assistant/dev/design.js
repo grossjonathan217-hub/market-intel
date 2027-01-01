@@ -90,13 +90,27 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
           else if (moved && (!a || a.a < .8) && !(blur && a && a.a >= .5) && hc.backgroundImage === 'none') P.push({art: 'Leiste durchsichtig', info: name(hdr) + ` – Hintergrund ${hc.backgroundColor}${blur ? ' mit Unschärfe' : ''}: Inhalt scheint beim Scrollen durch`, loesung: 'Hintergrund fast deckend (Alpha ≥ .8) oder Alpha ≥ .5 + backdrop-filter:blur()'});
           if (sc) sc.scrollTop = 0; else scrollTo(0, 0); await wait(150); }
         // Überlappende Texte (zwei Textstellen liegen übereinander)
-        const tx = [...(sh || document.querySelector('.view.active') || document.body).querySelectorAll('*')].filter(e => vis(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).slice(0, 400).map(e => [e, e.getBoundingClientRect()]);
+        const clipped = (e) => { const r = e.getBoundingClientRect(); for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.overflow !== 'visible' || cs.display === 'none') { const q = x.getBoundingClientRect(); if (r.bottom <= q.top + 1 || r.top >= q.bottom - 1 || r.right <= q.left + 1 || r.left >= q.right - 1) return true; } } return false; };
+        const tx = [...(sh || document.querySelector('.view.active') || document.body).querySelectorAll('*')].filter(e => vis(e) && !clipped(e) && getComputedStyle(e).transform === 'none' && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).slice(0, 400).map(e => [e, e.getBoundingClientRect()]);
         const ov = [];
         for (let i = 0; i < tx.length && ov.length < 4; i++) for (let j = i + 1; j < tx.length && ov.length < 4; j++) { const [e1, r1] = tx[i], [e2, r2] = tx[j];
           if (e1.contains(e2) || e2.contains(e1)) continue;
           const rnd = (e) => getComputedStyle(e).borderRadius === '50%'; if (rnd(e1) && rnd(e2)) continue;  // gestapelte Profilbilder sind gewollt
           const w = Math.min(r1.right, r2.right) - Math.max(r1.left, r2.left), h = Math.min(r1.bottom, r2.bottom) - Math.max(r1.top, r2.top);
           if (w > 6 && h > 6) ov.push(name(e1) + ' ↔ ' + name(e2)); }
+        // Kästen (Karten mit Hintergrund + runden Ecken) ohne Abstand oder übereinander
+        const fixedUp = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const ps = getComputedStyle(x).position; if (ps === 'fixed' || ps === 'sticky') return true; } return false; };
+        const card = (e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); if (r.height < 30 || r.width < 60 || parseFloat(cs.borderTopLeftRadius) < 8) return false;
+          const bg = lum(cs.backgroundColor); return (bg && bg.a > .3) || cs.backgroundImage.includes('gradient'); };
+        const cards = [...(sh || document.querySelector('.view.active') || document.body).querySelectorAll('*')].filter(e => vis(e) && card(e) && !fixedUp(e)).slice(0, 300).map(e => [e, e.getBoundingClientRect()]);
+        const kb = [];
+        for (let i = 0; i < cards.length && kb.length < 5; i++) for (let j = 0; j < cards.length && kb.length < 5; j++) { if (i === j) continue; const [e1, r1] = cards[i], [e2, r2] = cards[j];
+          if (e1.contains(e2) || e2.contains(e1) || r2.top < r1.top) continue;
+          const w = Math.min(r1.right, r2.right) - Math.max(r1.left, r2.left); if (w < 20) continue;
+          const gap = r2.top - r1.bottom; if (gap >= 8) continue;
+          if (gap < -2 && r2.bottom <= r1.bottom && r2.top >= r1.top && w >= Math.min(r1.width, r2.width) - 1) { kb.push('übereinander: ' + name(e1) + ' / ' + name(e2)); continue; }
+          kb.push((gap < -1 ? `überlappen ${Math.round(-gap)}px: ` : `zu wenig Abstand (${Math.round(gap)}px): `) + name(e1) + ' ↕ ' + name(e2)); }
+        if (kb.length) P.push({art: 'Kästen ohne Abstand', info: kb.join(' · '), loesung: 'margin zwischen den Karten (mind. 10 px), keine negativen Ränder'});
         if (ov.length) P.push({art: 'Überlappung', info: ov.join(' · '), loesung: 'Höhe/Abstand prüfen (feste height, negative margin, position:absolute)'});
         return {pruef: P};
       }

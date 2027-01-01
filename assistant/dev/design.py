@@ -36,9 +36,22 @@ PAGES = {
     "bearbeiten": "show('todos'); await wait(600); openList(1); await wait(700); listSettings(); await wait(500);",
     "leeren": "show('todos'); await wait(600); openList(1); await wait(700); listClearAll(); await wait(500);",
     "planung": RESET + "show('today'); await wait(900); todayPage('planung'); await wait(700);",
+    "geburtstag": RESET + "show('today'); await wait(900); const D=window._todayD; D.birthday={age:27,name:'Test'}; await renderTodayInner(D, window._todayTd); await wait(500);",
+    "verlauf": "show('history'); await wait(800);",
+    "wetter": "show('today'); await wait(800); wxPage(); await wait(900);",
+    "unterwegs": "show('today'); await wait(800); abPage(); await wait(900);",
+    "mitschriften": "show('today'); await wait(800); notesPage(); await wait(800);",
+    "schule": "show('today'); await wait(800); todayPage('schule'); await wait(800);",
+    "termine": "show('today'); await wait(800); todayPage('termine'); await wait(800);",
+    "zuhause": "show('today'); await wait(800); homePage(); await wait(900);",
+    "finanzen": "show('today'); await wait(800); finPage(); await wait(900);",
+    "monatsbericht": "show('today'); await wait(800); monthReport(); await wait(900);",
+    "tarife": "show('more'); await wait(800); tarifPage(); await wait(800);",
+    "pro": "show('more'); await wait(800); premiumSheet(); await wait(800);",
+    "hilfe": "show('more'); await wait(900); ichSub('hilfe','Hilfe & Support'); await wait(500);",
 }
 TITLES = {"heute": "Heute", "chat": "Chat", "listen": "Listen", "einrichtung": "Einrichtung", "cockpit": "Cockpit", "profil": "Profil",
-          "admin": "Admin", "liste": "Liste", "personen": "Teilen & Personen", "bearbeiten": "Bearbeiten", "planung": "Anstehend", "leeren": "Liste leeren"}
+          "admin": "Admin", "liste": "Liste", "personen": "Teilen & Personen", "bearbeiten": "Bearbeiten", "planung": "Anstehend", "leeren": "Liste leeren", "geburtstag": "Heute mit Geburtstag", "verlauf": "Verlauf", "wetter": "Wetter", "unterwegs": "Unterwegs", "mitschriften": "Mitschriften", "schule": "Schule", "termine": "Termine", "zuhause": "Zuhause", "finanzen": "Finanzen", "monatsbericht": "Monatsbericht", "tarife": "Tarife", "pro": "Pro", "hilfe": "Hilfe"}
 
 
 def port_open():

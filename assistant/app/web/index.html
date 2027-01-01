@@ -1815,6 +1815,37 @@ body.th-on .havatar:not(.pic),body.th-on .p2-me .avatar:not([style]){background:
 .su5-next small{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .su5-next b{font-size:20px;letter-spacing:-.3px}.su5-next span{font-size:14px;color:var(--muted)}
 .su5-go{margin-top:12px;border:0;border-radius:16px;padding:14px;font-size:17px;font-weight:650;color:#fff;background:var(--g5);box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 25%,transparent);cursor:pointer}
+
+/* Abstände auf Heute: jede Karte mind. 12 px Luft (v2.57) */
+html:root body.d2 #today > .bday{margin:4px 0 12px!important}
+html:root body.d2 #today > .adm-seg{margin:4px 0 12px!important}
+html:root body.d2 #today > .hero2.v5{margin-top:0!important}
+html:root body.d2 #today > .v5s{margin:12px 0!important}
+html:root body.d2 #today > .mbar{margin:12px 0!important}
+html:root body.d2 #today > .v5f,html:root body.d2 #today > .v5d{margin-bottom:12px!important}
+/* Lesbarkeit im Dunkeln: helle Akzentfläche → dunkle Schrift (v2.57) */
+:root[data-theme=dark] .abd-sw,:root[data-theme=dark] .mr-months .chip.on,:root[data-theme=dark] .tf-m.on{color:#0b1630!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .abd-sw,:root:not([data-theme=light]) .mr-months .chip.on,:root:not([data-theme=light]) .tf-m.on{color:#0b1630!important}}
+.premium-opt > .row .grow{padding-right:64px}  /* „Empfohlen“-Band verdeckt den Text nicht */
+/* Pro-Karte in Blau statt Gold (neues Design, v2.57) */
+html:root:not(.x):not(.y):not(.z) body .premium-opt{background:var(--g5)!important;border:0!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt::before{background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.12))!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt.on{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent),0 10px 30px rgba(23,60,183,.35)!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt .prem-name{background:none!important;-webkit-text-fill-color:#fff!important;color:#fff!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt ul.prem-list li::before{background:#fff!important;filter:none!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt .ribbon{background:#fff!important;color:#142f8f!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt .prem-trial{background:#fff!important;color:#142f8f!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt .badge{background:rgba(255,255,255,.18)!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt .muted,html:root:not(.x):not(.y):not(.z) body .premium-opt .small{color:rgba(255,255,255,.82)!important}
+html:root:not(.x):not(.y):not(.z) body .premium-opt .radio{border-color:#fff!important}html:root:not(.x):not(.y):not(.z) body .premium-opt .radio.on{background:radial-gradient(circle,#fff 45%,transparent 50%)!important}
+/* Heute: „Für dich“ + Anpassen (v2.57) */
+.v5f{margin-top:0}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 #today .v5f .badge,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .h5r .badge{width:32px!important;height:32px!important;border-radius:10px!important;display:grid!important;place-items:center;background:color-mix(in srgb,var(--accent) 12%,var(--card))!important;color:var(--accent)!important;box-shadow:none!important;border:0!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 #today .v5f .badge svg,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .h5r .badge svg{width:18px;height:18px;color:var(--accent)!important}
+.h5-adj{display:block;margin:14px auto 0}
+.h5r .h5b{width:34px;height:34px;border-radius:50%;border:0;font-size:20px;font-weight:600;line-height:1;display:grid;place-items:center;cursor:pointer;margin-left:6px;flex:none}
+.h5b.add{background:var(--accent);color:#fff}.h5b.rm{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.h5b[data-up]{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text);font-size:16px}
 /* Kopfleiste fest oben (v2.56): keine Lücke über der Leiste, Inhalt scheint nicht durch */
 html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header,html.pwa:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header{position:sticky!important;top:0!important;margin:0!important;padding:calc(env(safe-area-inset-top) + 8px) 18px 8px!important;background:color-mix(in srgb,var(--bg) 94%,transparent)!important;backdrop-filter:blur(20px) saturate(180%)!important;-webkit-backdrop-filter:blur(20px) saturate(180%)!important;border:0!important;border-radius:0!important;box-shadow:none!important;z-index:30!important}
 html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2.scrolled header{box-shadow:0 1px 0 color-mix(in srgb,var(--text) 8%,transparent)!important}
@@ -2471,7 +2502,6 @@ const hqObs = new MutationObserver((ms) => ms.forEach(m => { const el = m.target
   if (el.lastElementChild && el.lastElementChild.classList.contains("hq")) return;
   const k = el.id === "today" && !isGuest && admTab() === "adm" ? "admin" : el.id;
   if (!el.children.length || !HELP[k]) return;
-  if (el.id === "today" && k !== "admin") return;  // neues Design: Heute ohne „?“ (Hilfe steht unter Ich)
   const old = el.querySelector(":scope > .hq"); if (old) old.remove();
   el.insertAdjacentHTML("beforeend", hqBtn(k)); }));
 ["today", "setup"].forEach(id => { const el = document.getElementById(id); if (el) hqObs.observe(el, {childList: true}); });
@@ -2902,6 +2932,10 @@ function tdLayout(){
   const dl = dayLine(D, TD), hs = H2 && H2.querySelector(".hs");
   out.push(head("Dein Tag"), dl);
   if (hs){ const box = mk("v5s"); box.appendChild(hs); out.push(box); }
+  // „Für dich“: selbst gewählte Funktionen (Anpassen)
+  const all = {}; [...g.children].forEach(e => { all[e.dataset.k || tbKey(e)] = e; });
+  const pick = h5Show().filter(k => all[k]);
+  if (pick.length){ const grp = mk("group v5f"); pick.forEach(k => { const c = all[k].cloneNode(true); c.querySelectorAll(".badge").forEach(b => b.classList.add("v5b")); grp.appendChild(c); }); out.push(head("Für dich"), grp); }
   T.querySelectorAll(":scope > .sec, :scope > .group:not(#tb-grp)").forEach(e => { if (e.previousElementSibling === g || e === sec) return; });
   g.hidden = true; if (sec && sec.classList.contains("sec")) sec.hidden = true;
   let at = g; out.forEach(e => { at.after(e); at = e; });
@@ -2920,6 +2954,25 @@ function tbHiddenList(){
 window.tbShow = (k) => { TBL.hidden = TBL.hidden.filter(x => x !== k); const e = [...$("#tb-grp").children].find(x => x.dataset.k === k);
   if (e){ e.classList.remove("tb-off"); e.animate([{opacity: 0, transform: "scale(.96)"}, {opacity: 1, transform: "none"}], {duration: 260, easing: "ease-out"}); }
   tbHiddenList(); tbSave(); };
+const H5_NOT = ["Heute steht an", "Wetter"];
+const h5Show = () => Array.isArray(TBL.show) ? TBL.show : ["Erinnerungen", "Listen", "E-Mails"];
+window.h5Edit = () => { const g = $("#tb-grp"); if (!g) return;
+  const keys = [...g.children].map(e => e.dataset.k || tbKey(e)).filter(k => k && !H5_NOT.includes(k));
+  const bg = listPage("Heute anpassen"), body = bg.querySelector("[data-body]");
+  const paint = () => { const on = h5Show().filter(k => keys.includes(k)), off = keys.filter(k => !on.includes(k));
+    const rowOf = (k, isOn, i) => { const src = [...g.children].find(e => (e.dataset.k || tbKey(e)) === k), badge = src ? (src.querySelector(".badge") || {}).outerHTML || "" : "";
+      return `<div class="cell ic h5r">${badge}<span class="grow">${esc(k)}</span>${isOn && i > 0 ? `<button type="button" class="h5b" data-up="${esc(k)}" aria-label="Nach oben">↑</button>` : ""}<button type="button" class="h5b ${isOn ? "rm" : "add"}" data-t="${esc(k)}" aria-label="${isOn ? "Entfernen" : "Hinzufügen"}">${isOn ? "−" : "+"}</button></div>`; };
+    body.innerHTML = `<p class="foot" style="margin-top:0">Wähle, was unter „Dein Tag“ auf Heute stehen soll. Wetter und dein Tag sind immer da.</p>
+      <div class="sec">Auf Heute</div>${on.length ? `<div class="group">${on.map((k, i) => rowOf(k, true, i)).join("")}</div>` : `<p class="foot">Noch nichts – tippe unten auf +.</p>`}
+      ${off.length ? `<div class="sec">Hinzufügen</div><div class="group">${off.map(k => rowOf(k, false, 0)).join("")}</div>` : ""}`;
+    try { iconize(body); } catch(_){} };
+  body.onclick = (e) => { const b = e.target.closest("[data-t],[data-up]"); if (!b) return; let L = h5Show().filter(k => keys.includes(k));
+    if (b.dataset.up){ const i = L.indexOf(b.dataset.up); if (i > 0){ [L[i - 1], L[i]] = [L[i], L[i - 1]]; } }
+    else { const k = b.dataset.t; L = L.includes(k) ? L.filter(x => x !== k) : [...L, k]; }
+    TBL.show = L; try { localStorage.setItem("ypa-tbl", JSON.stringify(TBL)); } catch(_){} post("/app/api/settings", {today_layout: TBL}).catch(() => {});
+    paint(); tdLayout(); };
+  paint();
+};
 window.tbEditOn = () => {
   const g = $("#tb-grp"); if (!g) return; tbEdit = true; document.body.classList.add("tb-edit");
   tdLayout(); g.hidden = false; if (g.previousElementSibling && g.previousElementSibling.classList.contains("sec")) g.previousElementSibling.hidden = false;
@@ -4117,7 +4170,7 @@ async function renderTodayInner(d, td){
   }
   h += `</div>`;
   // neues Design: unten nur noch der Monatsbericht – Spenden, Pro-Werbung, „Anpassen“ und „Erste Schritte“ stehen unter Ich
-  h += D2 ? (typeof tail === "string" ? tail : "") + onbCard : (typeof tail === "string" ? tail : "") + onbLater
+  h += D2 ? (typeof tail === "string" ? tail : "") + onbCard + `<div class="tb-foot"><button type="button" class="tb-adj h5-adj" onclick="h5Edit()">＋ Anpassen</button></div>` : (typeof tail === "string" ? tail : "") + onbLater
     + (d.tier === "free" ? proTeaser(d.pro_preview) : premMore(PR, d) + (d.tier === "pro" ? premTeaser() : ""))
     + `<div class="tb-foot"><button type="button" class="tb-adj" onclick="tbEditOn()">Anpassen</button></div>`;
   el.innerHTML = h;
@@ -6345,7 +6398,7 @@ function featNew(){
 const isNew = (...ks) => ks.some(k => featNewSet.has(k));
 const nwTag = (...ks) => isNew(...ks) ? '<span class="nw">Neu</span>' : "";
 window.seenNew = (...ks) => { ks.forEach(k => featNewSet.delete(k)); localStorage.setItem("ypa-neu", JSON.stringify([...featNewSet])); };
-function applyTier(){ featNew(); document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn()); document.body.classList.toggle("look-free", !!isGuest && !proOnly() && !premOn()); document.body.classList.toggle("tier-admin", !isGuest); }
+function applyTier(){ featNew(); document.body.classList.toggle("tier-pro", !!proOnly()); setTimeout(() => window.starFit && starFit(), 0); document.body.classList.toggle("tier-premium", !!premOn() || !isGuest);  /* Admin sieht aus wie Pro (neues Design, kein Sonder-Design mehr) */ document.body.classList.toggle("look-free", !!isGuest && !proOnly() && !premOn()); document.body.classList.remove("tier-admin"); }
 /* Pro-Design „Smaragd & Gold“: große Pro-Karte auf Heute mit Gruß und dem Wichtigsten auf einen Blick */
 let myName = "";
 /* Unterstützung für den Entwickler: Kasten auf „Heute“ (✕ blendet 30 Tage aus) mit Bestätigung im Kasten */
@@ -6726,7 +6779,7 @@ function proBar(){
     <div class="xc">${(R.extras || []).map(x => { const c = PRO_CHIPS[x.key]; return c ? `<span class="x"><span class="badge b-${c[1]}">${c[0]}</span>${c[2]}</span>` : `<span class="x">${esc(x.name)}</span>`; }).join("")}</div></div><span class="chev">›</span></button>`;
 }
 const TRIAL_TXT = "7 Tage kostenlos testen";
-const PREMIUM_ITEMS = ["<b>Alles aus Pro – in jedem Modul</b> – Schüler und Beruf, nichts ausgeblendet",
+const PREMIUM_ITEMS = ["<b>Alles in jedem Modul</b> – Schüler und Beruf, nichts ausgeblendet",
   "<b>Beste KI & direkter Draht</b> – volle Leistung, Vorrang beim Entwickler (Antwort meist in 30 Min.)",
   "<b>Finanzen</b> – Kontostand, Belege, Sparen, Abos & Fristen",
   "<b>Foto → erledigt</b> – Tafel, Brief oder Rechnung fotografieren: YPA trägt Aufgaben und Fristen ein und findet alles wieder",
@@ -7020,7 +7073,7 @@ window.updateSetupHelp = () => sheet("Updates einrichten", `<p class="small">Ein
   <p class="foot">Der Update-Zeitplan auf dem Server fehlt noch. Einmal einrichten – danach startet „Update“ hier per Knopfdruck.</p>`, async () => {}, "Fertig");
 
 /* Konten-Listen der Admin-Seite: unten nur Konten über Einladungscode, oben jede Kennzahl antippbar */
-const admTier = (u) => u.premium && u.premium.active ? "premium" : u.pro && u.pro.active ? "pro" : "free";
+const admTier = (u) => (u.premium && u.premium.active) || (u.pro && u.pro.active) ? "premium" : "free";  // neue Tarife: nur Kostenlos und Pro
 const admInvited = (u) => /^Einladung/.test(u.via || "");
 const admUserRow = (u) => `<button class="cell ic" onclick="adminUser(${u.id})"><span class="avatar" style="width:34px;height:34px;font-size:13px">${esc(initials(u.name))}</span><div class="grow">${esc(u.name)}${u.premium&&u.premium.active?` <span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#183fbf);color:#fff;font-size:11px">${u.premium.trial?"Pro-Test":"Pro"}</span>`:u.pro&&u.pro.active?` <span class="pill tier-pro">Pro</span>`:` <span class="pill tier-free">Kostenlos</span>`}<div class="small muted">${esc(u.email||"")} · seit ${esc(dateDE(u.created))}</div></div><span class="val small">${u.errors?`<span style="color:var(--bad)"><i data-g="🐞"></i> ${u.errors}</span> `:""}${u.last_seen?esc(ago2(u.last_seen).replace(" aktiv","")):"nie"}</span><span class="chev">›</span></button>`;
 window.admList = (kind) => { const a = window._adm; if (!a) return;
@@ -7039,8 +7092,8 @@ window.admFind = (inp) => { const q = inp.value.trim().toLowerCase(), box = inp.
   box.querySelectorAll("[data-q]").forEach(r => { const on = !q || r.dataset.q.includes(q); r.hidden = !on; if (on) n++; });
   box.querySelector("[data-none]").hidden = n > 0; };
 /* --- Admin: Module wie ein Nutzer ansehen (eigene Testkonten) --- */
-let viewTier = "free";
-const VIEW_MODS = ["schueler","beruf"], VIEW_TIERS = [["free","Kostenlos"],["pro","Pro"],["premium","Pro"]];
+let viewTier = "free";  // „pro“ (altes Pro) gibt es nicht mehr
+const VIEW_MODS = ["schueler","beruf"], VIEW_TIERS = [["free","Kostenlos"],["premium","Pro"]];  // neue Tarife: Pro = früheres Premium
 function viewBar(){
   return `<div class="sec">Als Nutzer ansehen</div><div class="card viewbar">
     <div class="seg" id="seg-vt">${VIEW_TIERS.map(([k,n])=>`<button type="button" data-k="${k}" class="${viewTier===k?"on":""}" onclick="viewTierSet('${k}')">${n}</button>`).join("")}</div>
@@ -7072,7 +7125,7 @@ async function renderAdmin(){
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">${BACK_SVG}Profil</button>
     <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
-      <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('pro')"><b>${(a.tiers||{}).pro||0}</b><span>Pro</span></button><button onclick="admList('premium')"><b>${(a.tiers||{}).premium||0}</b><span>Pro</span></button></div></div>`;
+      <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('premium')" style="grid-column:span 2"><b>${((a.tiers||{}).pro||0) + ((a.tiers||{}).premium||0)}</b><span>Pro</span></button></div></div>`;
   admCache = {t: Date.now(), a};
   const pend = a.pending || [];
   h += viewBar();
@@ -7335,7 +7388,7 @@ window.adminPro = async (id, action, btn) => {
   catch(e){ toast(e.message); btn.disabled = false; }
 };
 const TIER_N = {free: "Kostenlos", pro: "Pro", premium: "Pro"};
-const UF = [["use","🔥 Verbrauch"],["all","Alle"],["premium","Pro"],["pro","Pro"],["free","Kostenlos"],["idle","💤 Inaktiv"],["paused","⏸️ Pausiert"]];
+const UF = [["use","🔥 Verbrauch"],["all","Alle"],["premium","Pro"],["free","Kostenlos"],["idle","💤 Inaktiv"],["paused","⏸️ Pausiert"]];
 let uFilter = "use";
 function usersList(){
   const a = window._adm || {users: []}; let list = [...a.users];
@@ -7435,7 +7488,7 @@ window.adminUser = (id) => { const u = ((window._adm||{}).users||[]).find(x=>x.i
 };
 /* --- Nachrichten an das Entwickler-Team (Nutzer) und Posteingang (Admin) --- */
 const FB_KINDS_ALL = [["einrichtung",'<i data-g="🛠️"></i> Einrichtung'],["idee",'<i data-g="💡"></i> Idee'],["fehler",'<i data-g="🐞"></i> Fehler'],["frage",'<i data-g="❓"></i> Frage'],["sonstiges",'<i data-g="💬"></i> Sonstiges']];
-const isPrem = () => !!(myPremium && myPremium.active);
+const isPrem = () => !isGuest || !!(myPremium && myPremium.active);  // Besitzer hat alles wie Pro
 const fbKinds = () => FB_KINDS_ALL.filter(k => k[0] !== "einrichtung" || isPrem());
 async function shrinkImage(file){  // Screenshots verkleinern: schneller hochgeladen, weniger Speicher auf dem Server
   try {
@@ -8274,7 +8327,7 @@ async function start(){
     setQuota(me.limit); myFeatures = me.features || []; mySeen = me.seen || []; document.body.classList.toggle("guest", isGuest);
     refreshUnread(); loadPremF();
     applyTab3(isGuest ? "todos" : ((me.settings||{}).tab3 || "light"));
-    const tl = (me.settings||{}).today_layout; if (tl && !tbEdit){ TBL = tbFix({order: tl.order || [], hidden: tl.hidden || []}); if (!localStorage.getItem("ypa-tbl-licht") && (tl.hidden || []).includes("Licht")) tbSave(); try { localStorage.setItem("ypa-tbl-licht", "1"); } catch(_){} try { localStorage.setItem("ypa-tbl", JSON.stringify(TBL)); } catch(_){} tbApply(); }
+    const tl = (me.settings||{}).today_layout; if (tl && !tbEdit){ TBL = tbFix({order: tl.order || [], hidden: tl.hidden || [], ...(Array.isArray(tl.show) ? {show: tl.show} : {})}); if (!localStorage.getItem("ypa-tbl-licht") && (tl.hidden || []).includes("Licht")) tbSave(); try { localStorage.setItem("ypa-tbl-licht", "1"); } catch(_){} try { localStorage.setItem("ypa-tbl", JSON.stringify(TBL)); } catch(_){} tbApply(); }
     const ok = !(me.locked || me.paused || (isGuest && (!myUsage || (me.age||{}).birth_missing || (me.age||{}).too_young || (me.age||{}).needs_parent)));
     try { if (ok) localStorage.setItem("ypa-me", JSON.stringify(me)); else localStorage.removeItem("ypa-me"); } catch(_){} } catch(_){ return; }
   $("#tabs").classList.remove("hidden");

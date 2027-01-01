@@ -346,3 +346,13 @@ def test_inbox_view_and_marking_important(svc, settings, monkeypatch):
     g.post("/app/api/mails/done", json={"uid": "2"})
     assert g.get("/app/api/today").json()["mails"]["list"] == []
     assert g.get("/app/api/mails/read", params={"uid": "x;1"}).status_code == 400
+
+
+def test_today_layout_keeps_chosen_cards(svc, settings):
+    """Heute anpassen: „Für dich“-Auswahl (show) wird gespeichert und bereinigt."""
+    owner, _ = _owner(svc, settings)
+    g = _reg(owner, "h@example.org", "Hanna", "1990-05-01", "beruf")
+    r = g.post("/app/api/settings", json={"today_layout": {"order": ["Wetter"], "hidden": [], "show": ["Listen", "E-Mails", 5]}})
+    assert r.status_code == 200
+    tl = g.get("/app/api/me").json()["settings"]["today_layout"]
+    assert tl["show"] == ["Listen", "E-Mails"] and tl["order"] == ["Wetter"]

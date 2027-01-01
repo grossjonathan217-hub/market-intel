@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.56** (`app/web/sw.js`). Tests: 449 grün (`python -m pytest -q`).
+- App-Version: **v2.57** (`app/web/sw.js`). Tests: 451 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.57 Abstände, Heute anpassen, Admin als Pro
+- Kästen haben überall mind. 12 px Abstand (Geburtstag/Begrüßung, Zahlen/Monatsbericht, Admin-Umschalter)
+- Heute: „＋ Anpassen“ – Funktionen unter „Für dich“ hinzufügen, entfernen, sortieren; Hilfe-„?“ wieder da; kein Spendenlink
+- Admin/Besitzer: sieht aus wie Pro, hat alle Pro-Funktionen, Zahlen und „Als Nutzer ansehen“ nur Kostenlos/Pro
+- Pro-Karte blau statt gold, bessere Lesbarkeit im Dunkeln
+- Werkzeug: design.py pruef findet Kästen ohne Abstand; 13 weitere Seiten prüfbar
 
 ### 01.01.2027 – v2.56 Korrekturen neues Design
 - Kopfleiste bleibt beim Scrollen fest oben (keine Lücke, Inhalt scheint nicht durch) – auch auf Unterseiten

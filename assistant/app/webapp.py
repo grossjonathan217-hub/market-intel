@@ -7165,6 +7165,8 @@ else paypal.Buttons({{fundingSource:paypal.FUNDING.PAYPAL,style:{{shape:"pill",l
             tl = data["today_layout"]
             clean = lambda v: [str(x)[:40] for x in (v if isinstance(v, list) else []) if isinstance(x, str)][:40]
             cur["today_layout"] = {"order": clean(tl.get("order")), "hidden": clean(tl.get("hidden"))}
+            if isinstance(tl.get("show"), list):  # neues Design: was unter „Für dich“ auf Heute steht
+                cur["today_layout"]["show"] = clean(tl.get("show"))
         if data.get("school_switch") in SCHOOL_SWITCH_CHOICES:
             cur["school_switch"] = data["school_switch"]
         svc.store.set("app_settings", cur)
