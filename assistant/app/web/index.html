@@ -1910,6 +1910,18 @@ html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8
 @keyframes wxsnowh{to{transform:translate(20px,280px)}}
 @media (prefers-reduced-motion:reduce){html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 #today .hero2.v5.sky .wx-fx *{animation:none!important}}
 
+/* An/Aus-Schalter wie in den iPhone-Einstellungen (v2.61): grau = aus, grün = an */
+.tgl{flex:none;width:51px;height:31px;border-radius:16px;background:rgba(120,120,128,.32)!important;position:relative;transition:background .25s ease!important;cursor:pointer}
+.tgl::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:transform .3s cubic-bezier(.3,1.4,.5,1),width .2s ease!important}
+.tgl.on{background:#34c759!important}.tgl.on::after{transform:translateX(20px)}
+.cell:active .tgl::after,.p2-qi:active .tgl::after{width:33px}.cell:active .tgl.on::after,.p2-qi:active .tgl.on::after{transform:translateX(14px)}
+.tgl.mini{width:38px;height:23px;border-radius:12px}.tgl.mini::after{width:19px;height:19px}.tgl.mini.on::after{transform:translateX(15px)}
+.p2-qi:active .tgl.mini::after{width:23px}.p2-qi:active .tgl.mini.on::after{transform:translateX(11px)}
+label.cell>input[type=checkbox]:not([hidden]){-webkit-appearance:none;appearance:none;flex:none;width:51px!important;height:31px!important;margin:0;border-radius:16px;background:rgba(120,120,128,.32);position:relative;transition:background .25s ease;cursor:pointer;outline:0}
+label.cell>input[type=checkbox]:not([hidden])::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+label.cell>input[type=checkbox]:not([hidden]):checked{background:#34c759}label.cell>input[type=checkbox]:not([hidden]):checked::after{transform:translateX(20px)}
+label.cell>input[type=checkbox]:not([hidden]):focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
@@ -7013,6 +7025,7 @@ window.glassMark = (fromBtn) => { const t = glassT(), pg = [...document.querySel
 window.setGlass = (v) => { const t = Math.max(0, Math.min(95, +v)); localStorage.setItem("ypa-glass", t); applyGlass(t); const l = $("#glass-val"); if (l) l.textContent = t + " %"; };
 const starsOn = () => localStorage.getItem("ypa-stars") !== "0";
 document.body.classList.toggle("nostars", !starsOn());
+window.tglTap = (el) => { const t = el && el.querySelector(".tgl"); if (t) t.classList.toggle("on"); };
 window.setStars = (on) => { localStorage.setItem("ypa-stars", on ? "1" : "0"); document.body.classList.toggle("nostars", !on);
   document.querySelectorAll("#seg-stars button").forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === on)); };
 window.setTheme = (t) => { localStorage.setItem("ypa-theme", t); applyTheme(t); applyAppTheme(appTheme()); document.querySelectorAll("#seg-theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===t)); };
@@ -7158,7 +7171,7 @@ function updateRow(u){
 function updateSection(u){
   if (!u) return "";
   let h = `<div class="sec">Updates</div><div class="group" id="upd-group">${updateRow(u)}`;
-  h += `<button class="cell ic" onclick="updateAuto()"><span class="badge b-gray">⚙️</span><div class="grow">Automatisch installieren<div class="small muted">Neue Versionen ohne Nachfrage einspielen</div></div><span class="val">${u.auto ? "An" : "Aus"}</span><span class="chev">›</span></button>`;
+  h += `<button class="cell ic" onclick="tglTap(this);updateAuto()"><span class="badge b-gray">⚙️</span><div class="grow">Automatisch installieren<div class="small muted">Neue Versionen ohne Nachfrage einspielen</div></div><span class="tgl ${u.auto ? "on" : ""}"></span></button>`;
   h += `</div>`;
   if ((u.available || []).length && !u.updating) h += `<p class="foot"><a href="#" onclick="updateList();return false">Änderungen ansehen</a></p>`;
   setTimeout(() => updatePoll(u), 0);
@@ -7186,7 +7199,7 @@ window.updateList = () => { const u = window._upd;
     async () => { updateStart(); }, "Jetzt installieren");
 };
 window.updateAuto = async () => { const u = window._upd;
-  try { await post("/app/api/admin/update", {auto: !u.auto}); toast(!u.auto ? "Automatisch: An ✓" : "Automatisch: Aus ✓"); renderAdmin(); } catch(e){ toast(e.message); } };
+  try { await post("/app/api/admin/update", {auto: !u.auto}); toast(!u.auto ? "Automatisch: An ✓" : "Automatisch: Aus ✓"); setTimeout(renderAdmin, 300); } catch(e){ toast(e.message); } };
 window.updateSetupHelp = () => sheet("Updates einrichten", `<p class="small">Einmal in der Oracle Cloud Shell einfügen (antippen zum Kopieren):</p>
   <div class="msg" style="max-width:100%"><code>ssh -o StrictHostKeyChecking=accept-new -i ssh.key ubuntu@${esc(location.hostname)} "cd ~/market-intel/assistant && git pull && ./deploy/einrichten.sh autoupdate"</code></div>
   <p class="foot">Der Update-Zeitplan auf dem Server fehlt noch. Einmal einrichten – danach startet „Update“ hier per Knopfdruck.</p>`, async () => {}, "Fertig");
@@ -7256,7 +7269,7 @@ async function renderAdmin(){
   if (pay) h += `<div class="sec">Bezahlung & KI</div><div class="group">
     <button class="cell ic" onclick="adminPayPal()"><span class="badge b-blue">💶</span><div class="grow">PayPal-Konto (Einnahmen)<div class="small muted">${pay.paypal.ready ? `Verbunden · ${pay.paypal.mode === "live" ? "Live" : "Testmodus"} · ${pay.subs.active} aktive Abos` : "Noch nicht verbunden – Kunden können noch nicht bezahlen"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminProvider()"><span class="badge b-gray">📄</span><div class="grow">Anbieter-Angaben<div class="small muted">${pay.legal_ok ? `Impressum, AGB, Widerruf · ${esc(pay.provider.name)}` : "Fehlen noch – ohne sie ist keine Bezahlung möglich"}</div></div><span class="chev">›</span></button>
-    <button class="cell ic" onclick="adminOpenAI()"><span class="badge b-green">🔐</span><div class="grow">KI-Anbieter: OpenAI (GPT-5 mini)<div class="small muted">${pay.openai && pay.openai.on ? `Aktiv · Schlüssel …${esc(pay.openai.last4)} · Google bekommt nichts mehr` : pay.openai && pay.openai.has_key ? "Schlüssel hinterlegt – noch aus (Gemini aktiv)" : "Noch nicht eingerichtet – Gemini aktiv"}</div></div><span class="val">${pay.openai && pay.openai.on ? "An" : "Aus"}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminOpenAI()"><span class="badge b-green">🔐</span><div class="grow">KI-Anbieter: OpenAI (GPT-5 mini)<div class="small muted">${pay.openai && pay.openai.on ? `Aktiv · Schlüssel …${esc(pay.openai.last4)} · Google bekommt nichts mehr` : pay.openai && pay.openai.has_key ? "Schlüssel hinterlegt – noch aus (Gemini aktiv)" : "Noch nicht eingerichtet – Gemini aktiv"}</div></div><span class="tgl ${pay.openai && pay.openai.on ? "on" : ""}"></span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminGemini()"><span class="badge b-indigo spark">✨</span><div class="grow">Gemini-Tarif<div class="small muted">${pay.gemini.mode === "kostenpflichtig" ? "Kostenpflichtig – höhere Limits, Abrechnung über Google" : "Kostenlos – Umschalten nach Hinterlegen der Karte bei Google"}</div></div><span class="val">${pay.gemini.mode === "kostenpflichtig" ? "Bezahlt" : "Gratis"}</span><span class="chev">›</span></button></div>`;
   const snd = (window._adminSvc || {}).absender || {};
   h += `<div class="sec">App-Mails</div><div class="group"><button class="cell ic" onclick="adminSvc('absender')"><span class="badge b-indigo">📤</span><div class="grow">App-Mails (Absender)<div class="small muted">${snd.from ? `Verbunden · ${esc(snd.from)} · Codes und Bestätigungen gehen von hier raus` : "Noch nicht verbunden – ohne Absender kommen keine Codes per E-Mail an"}</div></div>${snd.from ? `<span class="pill ok">an</span>` : ""}<span class="chev">›</span></button></div>`;
@@ -7268,11 +7281,11 @@ async function renderAdmin(){
     <button class="cell ic" onclick="adminErrors()"><span class="badge b-red">🐞</span><div class="grow">Fehler<div class="small muted">${a.errors_week ? `${a.errors_week} in den letzten 7 Tagen – werden automatisch behoben` : "Keine in den letzten 7 Tagen ✓"}</div></div><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLimit()"><span class="badge b-blue">⏳</span><div class="grow">Tageslimit für Nutzer<div class="small muted">Kostenlos: ${a.soft||30} ausführlich, danach Kurzmodus bis ${a.limit}</div></div><span class="val">${a.soft||30} / ${a.limit}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminToolStats()"><span class="badge b-indigo">🧰</span><div class="grow">Werkzeug-Auswahl<div class="small muted">Wie oft die KI fehlende Werkzeuge nachholen musste</div></div><span class="val">${(() => { const t = a.tool_stats||{}, m = Object.values(t.misses||{}).reduce((x,y)=>x+y,0); return t.routed ? Math.round(m / t.routed * 100) + " %" : "–"; })()}</span><span class="chev">›</span></button>
-    <button class="cell ic" onclick="adminFree()"><span class="badge b-orange">🎁</span><div class="grow">Kostenlos upgraden<div class="small muted">Vor dem Start: Pro ohne Zahlung</div></div><span class="val">${a.free_upgrades ? "An" : "Aus"}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminFree()"><span class="badge b-orange">🎁</span><div class="grow">Kostenlos upgraden<div class="small muted">Vor dem Start: Pro ohne Zahlung</div></div><span class="tgl ${a.free_upgrades ? "on" : ""}"></span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminLoad()"><span class="badge b-orange">🔥</span><div class="grow">Auslastung<div class="small muted">${(() => { const L = a.load || {}, ev = L.events || [];
       return (L.now || []).length ? esc(L.now[0]) : ev.length ? `Zuletzt: ${esc(ev[0].text)}` : "Bisher nichts – alles ruhig ✓"; })()}</div></div><span class="val">${({ok: "OK", busy: "Voll", hoch: "Sehr voll"})[(a.load || {}).level] || "OK"}</span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminCost()"><span class="badge b-blue">📊</span><div class="grow">KI-Kosten (echt)<div class="small muted">Was jede Stufe dich wirklich kostet</div></div><span class="chev">›</span></button>
-    <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="val">${a.saver ? "An" : "Aus"}</span><span class="chev">›</span></button>
+    <button class="cell ic" onclick="adminSaver()"><span class="badge b-green">🌱</span><div class="grow">Gemini-Sparmodus<div class="small muted">Alle Konten (auch deins) verbrauchen weniger Gemini</div></div><span class="tgl ${a.saver ? "on" : ""}"></span><span class="chev">›</span></button>
     <button class="cell ic" onclick="adminTemplates()"><span class="badge b-indigo">⚡</span><div class="grow">Kurzbefehl-Vorlagen<div class="small muted">${Object.keys(a.templates||{}).length ? `${Object.keys(a.templates).length} von 4 hinterlegt – Nutzer richten mit einem Tipp ein` : "Damit Nutzer Kurzbefehle mit einem Tipp hinzufügen"}</div></div><span class="chev">›</span></button></div>`;
   const src = a.sources || [];
   h += `<div class="sec">Woher kommen die Leute?</div>` + (src.length ? `<div class="group">${src.map(x=>`<div class="cell ic"><div class="grow">${esc(x.label)}<div style="height:6px;border-radius:3px;background:var(--line,rgba(127,127,127,.2));margin-top:6px;overflow:hidden"><div style="height:100%;width:${x.pct}%;background:var(--accent)"></div></div></div><span class="val">${x.n} · ${x.pct} %</span></div>`).join("")}</div>` : `<div class="card muted" style="text-align:center">Noch keine Antworten aus der Kennenlern-Umfrage.</div>`);
@@ -7926,7 +7939,7 @@ async function secRefresh(){
   const guest = !!(window._acc && window._acc.guest), html = `<div class="sec">Anmeldung & Sicherheit</div><div class="group">
     <button class="cell ic" onclick="pkAdd()"><span class="badge b-blue">🔑</span><div class="grow">Passkey erstellen<div class="small muted">${pkOk() ? "Anmelden mit Face ID oder Touch ID – ohne Passwort" : "Geht in diesem Browser nicht – öffne die App über Safari oder vom Home-Bildschirm"}</div></div><span class="chev">›</span></button>
     ${d.passkeys.map(k => `<div class="cell ic"><span class="badge b-indigo">🔐</span><div class="grow">${esc(k.name)}<div class="small muted">Erstellt ${esc(dateDE(k.created, {day: "numeric", month: "short", year: "numeric"}))}${k.used ? ` · zuletzt benutzt ${esc(dateDE(k.used, {day: "numeric", month: "short"}))}` : ""}</div></div><button class="linkbtn" style="color:var(--danger,#e5484d)" onclick="pkDel('${esc(k.id)}')">Löschen</button></div>`).join("")}
-    ${guest ? `<button class="cell ic" onclick="twofaToggle(${d.twofa ? 0 : 1})"><span class="badge b-green">✉️</span><div class="grow">Code bei neuen Geräten<div class="small muted">${d.mail ? "Neues Gerät: zusätzlich 6-stelliger Code per E-Mail" : "Startet, sobald der E-Mail-Versand eingerichtet ist"}</div></div><span class="p2-st ${d.twofa ? "on" : "off"}">${d.twofa ? "an" : "aus"}</span></button>` : ""}</div>
+    ${guest ? `<button class="cell ic" onclick="${d.twofa ? "" : "tglTap(this);"}twofaToggle(${d.twofa ? 0 : 1})"><span class="badge b-green">✉️</span><div class="grow">Code bei neuen Geräten<div class="small muted">${d.mail ? "Neues Gerät: zusätzlich 6-stelliger Code per E-Mail" : "Startet, sobald der E-Mail-Versand eingerichtet ist"}</div></div><span class="tgl ${d.twofa ? "on" : ""}"></span></button>` : ""}</div>
     <p class="foot">Mit einem Passkey meldest du dich auf diesem Gerät mit Face ID oder Touch ID an. Er bleibt in deinem iCloud-Schlüsselbund – niemand sonst kann ihn benutzen.</p>`;
   document.querySelectorAll("[data-secgrp]").forEach(el => el.innerHTML = html);
 }
@@ -7972,14 +7985,14 @@ function quickTiles(){
     ["app", "📲", "teal", "Installieren", app ? "Fertig" : "Offen", app ? "on" : "off"]];
   const gt = glassT(); tiles.splice(2, 0, ["glass", "🪟", "blue", "Glas", gt >= 85 ? "Stark" : gt <= 60 ? "Wenig" : "Mittel", "auto"]);
   tiles.push(["heute", "➕", "blue", "Heute", "Anpassen", "auto"]);
-  return `<div class="p2-q p2-q6">${tiles.map(([k, e, c, n, v, z]) => `<button type="button" class="p2-qi" onclick="quickTap('${k}')"><span class="badge b-${c}">${e}</span><b>${n}</b><small class="p2-st ${z}">${esc(v)}</small></button>`).join("")}</div>`;
+  return `<div class="p2-q p2-q6">${tiles.map(([k, e, c, n, v, z]) => `<button type="button" class="p2-qi" onclick="quickTap('${k}')"><span class="badge b-${c}">${e}</span><b>${n}</b>${k === "stars" && prem ? `<span class="tgl mini ${starsOn() ? "on" : ""}"></span>` : `<small class="p2-st ${z}">${esc(v)}</small>`}</button>`).join("")}</div>`;
 }
 window.quickTap = async (k) => {
   if (k === "dark"){ const t = localStorage.getItem("ypa-theme") || "auto", nx = {auto: "dark", dark: "light", light: "auto"}[t] || "auto"; setTheme(nx); toast({auto: "Hell/Dunkel: automatisch", dark: "Dunkel an", light: "Hell an"}[nx]); }
   else if (k === "push"){ await pushToggle(); }
   else if (k === "design") return designPage();
   else if (k === "stars" && !(document.body.classList.contains("tier-premium") || !isGuest)) return premiumSheet();
-  else if (k === "stars"){ setStars(!starsOn()); toast(starsOn() ? "Sterne an ✨" : "Sterne aus"); }
+  else if (k === "stars"){ const t = document.querySelector("#more .p2-qi .tgl.mini"); if (t) t.classList.toggle("on"); setStars(!starsOn()); await new Promise(r => setTimeout(r, 280)); }
   else if (k === "app") return installGuide();
   else if (k === "glass") return glassPage();
   else if (k === "heute") return h5Edit();
@@ -8244,7 +8257,7 @@ window.premiumPage = () => {
   // Darstellung: Hell/Dunkel oben, darunter im selben Block die persönlichen Punkte (Mein Assistent, App-Symbol)
   p.querySelector("[data-body]").innerHTML = `<div class="sec" style="margin-top:4px">Darstellung</div><div class="group"><div class="cell"><div class="seg grow" id="seg-theme" style="margin:0">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([k,n])=>`<button data-t="${k}" class="${theme===k?"on":""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>
     <button type="button" class="cell ic" onclick="designPage()"><span class="badge b-orange">🎨</span><div class="grow">App-Design anpassen<div class="small muted">Farbe von Knöpfen, Links und deinen Chat-Blasen</div></div><span class="val small">${esc((THEMES.find(x => x[0] === appTheme()) || THEMES[0])[1])}</span><span class="chev">›</span></button>
-    ${isPrem() ? `<div class="cell"><span class="grow">Sternenhimmel</span><div class="seg" id="seg-stars" style="margin:0;width:150px">${[["1","An"],["0","Aus"]].map(([v,n]) => `<button type="button" data-v="${v}" class="${(v === "1") === starsOn() ? "on" : ""}" onclick="setStars(${v === "1"})">${n}</button>`).join("")}</div></div>` : ""}<div class="cell glrow" style="display:block"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Glas-Transparenz</span><span class="muted" id="glass-val">${glassT()} %</span></div>
+    ${isPrem() ? `<button type="button" class="cell" onclick="tglTap(this);setStars(!starsOn())"><span class="grow">Sternenhimmel</span><span class="tgl ${starsOn() ? "on" : ""}"></span></button>` : ""}<div class="cell glrow" style="display:block"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Glas-Transparenz</span><span class="muted" id="glass-val">${glassT()} %</span></div>
       <div class="glprev" style="background:${esc(getComputedStyle(document.body).background)}"><div class="msg model">Hi! Wie kann ich dir helfen?</div><div class="msg user">Was steht heute an?</div><div class="msg model">Um 15 Uhr Training.</div><div class="msg user">Danke, super! 👍</div>
         <div class="gb"><span>${($("#btn-attach svg")||{}).outerHTML||"+"}</span><span class="f">${esc(($("#input")||{}).placeholder||"Assistent fragen")}</span><span>${($("#btn-mic svg")||{}).outerHTML||""}</span></div></div>
       <input type="range" min="0" max="95" step="1" value="${glassT()}" oninput="setGlass(this.value)" aria-label="Glas-Transparenz" style="margin-top:10px"></div>${groups[0][1]}</div>` + groups.slice(2).map(([t, rows]) => `<div class="sec">${t}</div><div class="group">${rows}</div>`).join("") +

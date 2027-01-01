@@ -131,6 +131,12 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
           const gap = r2.top - r1.bottom; if (gap >= 8) continue;
           if (gap < -2 && r2.bottom <= r1.bottom && r2.top >= r1.top && w >= Math.min(r1.width, r2.width) - 1) { kb.push('übereinander: ' + name(e1) + ' / ' + name(e2)); continue; }
           kb.push((gap < -1 ? `überlappen ${Math.round(-gap)}px: ` : `zu wenig Abstand (${Math.round(gap)}px): `) + name(e1) + ' ↕ ' + name(e2)); }
+        // An/Aus als Text oder als zwei Knöpfe statt Schalter (wie in den iPhone-Einstellungen)
+        const sw = [];
+        for (const e of document.querySelectorAll('.val, .p2-st, .pill, small, .seg')) { if (!vis(e)) continue;
+          const t = (e.innerText || '').trim().toLowerCase().replace(/\s+/g, ' ');
+          if (e.classList.contains('seg') ? /^(an ?aus|ein ?aus|aus ?an)$/.test(t.replace(/\n/g, ' ')) : /^(an|aus|ein)$/.test(t)) { if (e.closest('.p2-qi') && !/^(an|aus)$/.test(t)) continue; const c = e.closest('.cell, button, .p2-qi') || e; sw.push(((c.innerText || '').trim().split('\n')[0] || t).slice(0, 30)); } }
+        if (sw.length) P.push({art: 'An/Aus ohne Schalter', info: sw.slice(0, 8).join(' · '), loesung: '<span class="tgl on"></span> (grau = aus, grün = an) statt Text „An/Aus“ oder zwei Knöpfe'});
         if (kb.length) P.push({art: 'Kästen ohne Abstand', info: kb.join(' · '), loesung: 'margin zwischen den Karten (mind. 10 px), keine negativen Ränder'});
         if (ov.length) P.push({art: 'Überlappung', info: ov.join(' · '), loesung: 'Höhe/Abstand prüfen (feste height, negative margin, position:absolute)'});
         return {pruef: P};
