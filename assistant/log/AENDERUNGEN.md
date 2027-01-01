@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.57** (`app/web/sw.js`). Tests: 451 grün (`python -m pytest -q`).
+- App-Version: **v2.58** (`app/web/sw.js`). Tests: 451 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.58 Standort nur einmal erlauben
+- Beim ersten Mal: „Immer erlauben“, „Nur dieses Mal“ oder „Nicht erlauben“ – gilt für Wetter, Bahn (A nach B) und Chat
+- Letzte Position bleibt auf dem Gerät kurz gemerkt (bis 6 Std.), damit das iPhone nicht bei jeder Funktion neu fragt
+- Ich › Datenschutz: neue Zeile „Standort“ zum Ändern · Datenschutzerklärung angepasst
 
 ### 01.01.2027 – v2.57 Abstände, Heute anpassen, Admin als Pro
 - Kästen haben überall mind. 12 px Abstand (Geburtstag/Begrüßung, Zahlen/Monatsbericht, Admin-Umschalter)

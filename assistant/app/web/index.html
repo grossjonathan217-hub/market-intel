@@ -3252,19 +3252,41 @@ function wxBody(W, label, here){
     <div class="sec">Stündlich</div><div class="group wx-h">${W.hours.map((x, i) => `<div><span class="small muted">${i ? x.t : "Jetzt"}</span><span class="wx-hi">${wxArt(x.icon)}</span><b>${x.temp}°</b>${x.p >= 30 ? `<span class="wx-p">${x.p} %</span>` : ""}</div>`).join("")}</div>
     <div class="sec">Nächste Tage</div><div class="group">${W.days.map((x, i) => `<div class="cell wx-d"><span class="wx-dn">${WD(x.date, i)}</span><span class="wx-di">${wxArt(x.icon)}</span><span class="small wx-rp">${x.p >= 20 ? "💧" + x.p + " %" : ""}</span><span class="muted">${x.lo}°</span><span class="wx-bar"><i style="left:${(x.lo - lo) / span * 100}%;right:${100 - (x.hi - lo) / span * 100}%"></i></span><b>${x.hi}°</b></div>`).join("")}</div>`;
 }
-const wxLoc = () => localStorage.getItem("ypa-wx-loc");  // "yes" | "no" | null (noch nicht gefragt)
-/* Aktueller Standort (auf ca. 1 km gerundet), 10 Min. gemerkt – nur wenn erlaubt */
-let _hereC = null;
-function hereLoc(wait){
-  if (wxLoc() !== "yes" || !navigator.geolocation) return Promise.resolve(null);
-  if (_hereC && Date.now() - _hereC.t < 10 * 60000) return Promise.resolve(_hereC);
-  return new Promise(res => { let done = false; const fin = v => { if (!done){ done = true; res(v); } };
-    setTimeout(() => fin(null), wait || 5000);
-    navigator.geolocation.getCurrentPosition(p => { _hereC = {lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), t: Date.now()}; fin(_hereC); },
-      err => { if (err && err.code === 1) localStorage.setItem("ypa-wx-loc", "no"); fin(null); },
-      {enableHighAccuracy: false, maximumAge: 10 * 60000, timeout: wait || 5000}); });
+/* Standort (v2.58): einmal fragen – „Immer erlauben“, „Nur dieses Mal“ oder „Nicht erlauben“.
+   Die letzte Position bleibt auf diesem Gerät kurz gemerkt, damit das iPhone nicht bei jeder Funktion neu fragt. */
+const wxLoc = () => localStorage.getItem("ypa-wx-loc") || (sessionStorage.getItem("ypa-wx-loc") === "yes" ? "yes" : null);  // "yes" | "no" | null
+const LOC_C = "ypa-here";
+const locCache = () => { try { return JSON.parse(localStorage.getItem(LOC_C) || "null"); } catch(_){ return null; } };
+const locKeep = (lat, lon) => { const c = {lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3), t: Date.now()}; try { localStorage.setItem(LOC_C, JSON.stringify(c)); } catch(_){} return c; };
+let _locAsking = null;
+function locAllow(){
+  const v = wxLoc(); if (v) return Promise.resolve(v);
+  if (_locAsking) return _locAsking;
+  return _locAsking = new Promise(res => { let done = false; const fin = (x) => { if (!done){ done = true; _locAsking = null; res(x); } };
+    actionBlock(LOC_ASK, [{label: "Immer erlauben", run: () => { localStorage.setItem("ypa-wx-loc", "yes"); fin("yes"); }},
+      {label: "Nur dieses Mal", run: () => { sessionStorage.setItem("ypa-wx-loc", "yes"); fin("yes"); }},
+      {label: "Nicht erlauben", run: () => { localStorage.setItem("ypa-wx-loc", "no"); localStorage.removeItem(LOC_C); fin("no"); }}]);
+    const bg = [...document.querySelectorAll(".ablk-bg")].pop(); if (bg) bg.addEventListener("click", (e) => { if (!e.target.closest(".ablk")) fin(null); }); });
 }
-const LOC_ASK = "Darf die App deinen Standort für Wetter und Fragen zur Umgebung verwenden? Er wird auf etwa 1 km gerundet, nur zum Abrufen genutzt und nicht gespeichert.";
+window.locChoose = () => { localStorage.removeItem("ypa-wx-loc"); sessionStorage.removeItem("ypa-wx-loc"); return locAllow().then(v => { toast(v === "yes" ? "Standort erlaubt ✓" : v === "no" ? "Standort aus" : "Nichts geändert"); if (window._privRe) window._privRe(); }); };
+/* Position holen: frisch gemerkt → sofort; Browser-Erlaubnis da → neu messen; sonst die letzte (bis 6 Std.), statt erneut zu fragen */
+async function locHere(wait, fresh){
+  if (wxLoc() !== "yes" || !navigator.geolocation) return null;
+  const c = locCache(), age = c ? Date.now() - c.t : 1e12;
+  if (c && age < 15 * 60000 && !fresh) return c;
+  let perm = "prompt"; try { perm = (await navigator.permissions.query({name: "geolocation"})).state; } catch(_){}
+  if (perm === "denied") return c && age < 6 * 3600e3 ? c : null;
+  if (perm !== "granted" && c && age < 6 * 3600e3 && !fresh) return c;
+  return new Promise(res => { let done = false; const fin = v => { if (!done){ done = true; res(v); } };
+    setTimeout(() => fin(c && age < 6 * 3600e3 ? c : null), wait || 8000);
+    navigator.geolocation.getCurrentPosition(p => fin(locKeep(p.coords.latitude, p.coords.longitude)),
+      err => { if (err && err.code === 1 && localStorage.getItem("ypa-wx-loc") !== "yes") sessionStorage.removeItem("ypa-wx-loc"); fin(c && age < 6 * 3600e3 ? c : null); },
+      {enableHighAccuracy: false, maximumAge: 15 * 60000, timeout: wait || 8000}); });
+}
+/* Aktueller Standort (auf ca. 1 km gerundet) für Wetter/Chat */
+let _hereC = null;
+async function hereLoc(wait){ const c = await locHere(wait); return c ? (_hereC = {lat: +c.lat.toFixed(2), lon: +c.lon.toFixed(2), t: c.t}) : null; }
+const LOC_ASK = "Darf YPA deinen Standort für Wetter, Bahn und Fragen zur Umgebung verwenden? Er wird auf etwa 1 km gerundet und nur auf diesem Gerät kurz gemerkt.";
 const LOC_Q = /(wetter|regen|regnet|schnee|gewitter|temperatur|grad\b|\bhier\b|in der n[äa]he|umgebung|wo bin ich|wie komme ich|\bweg nach|route|abfahrt|\bbus\b|\bbahn\b|\bzug\b|haltestelle|apotheke|restaurant|caf[eé]\b|supermarkt|tankstelle|ge[öo]ffnet|öffnungszeit)/i;
 /* Heute: Wetter-Karte zeigt den aktuellen Ort, wenn der Standort erlaubt ist */
 async function todayHereWx(){
@@ -3308,15 +3330,11 @@ async function wxFill(pg, x){
     wxSet(pg, i); }
 }
 function wxHere(pg){
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(pos => {
-    if (!document.body.contains(pg)) return;
-    const x = {here: true, label: "Dein Standort", lat: pos.coords.latitude.toFixed(2), lon: pos.coords.longitude.toFixed(2), foot: "Dein aktueller Standort · wird nicht gespeichert"};
-    _hereC = {lat: +x.lat, lon: +x.lon, t: Date.now()};
+  hereLoc(12000).then(c => {
+    if (!c || !document.body.contains(pg) || pg._pages.some(x => x.here)) return;
+    const x = {here: true, label: "Dein Standort", lat: c.lat.toFixed(2), lon: c.lon.toFixed(2), foot: "Dein aktueller Standort · nur auf diesem Gerät kurz gemerkt"};
     const moved = pg._i > 0 || pg.querySelector(".wx-pager").scrollLeft > 4;
-    pg._pages.unshift(x); pg._i = moved ? pg._i + 1 : 0; wxDraw(pg); wxFill(pg, x);
-  }, err => { if (err && err.code === 1){ localStorage.setItem("ypa-wx-loc", "no"); toast("Standort nicht freigegeben – unter Orte (Lupe) wieder einschaltbar"); } },
-  {enableHighAccuracy: false, maximumAge: 10 * 60000, timeout: 12000});
+    pg._pages.unshift(x); pg._i = moved ? pg._i + 1 : 0; wxDraw(pg); wxFill(pg, x); });
 }
 function wxPagesBase(){
   const W = (window._todayD || {}).wetter, P = [];
@@ -3334,10 +3352,7 @@ window.wxPage = async () => {
   box.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(box.scrollLeft / Math.max(1, box.clientWidth)); if (i !== pg._i) wxSet(pg, i); }, 90); }, {passive: true});
   api("/app/api/weather/places").then(r => { const a = JSON.stringify(r.places || []); if (a !== JSON.stringify(wxSaved())){ localStorage.setItem("ypa-wxp", a); wxRebuild(pg); } }).catch(() => {});
   // Standort: beim ersten Mal fragen, danach merken
-  let ok = wxLoc();
-  if (ok === null){ ok = (await glassAsk(LOC_ASK, "Erlauben", "Nicht erlauben", false)) ? "yes" : "no";
-    localStorage.setItem("ypa-wx-loc", ok); }
-  if (ok === "yes") wxHere(pg);
+  if ((await locAllow()) === "yes") wxHere(pg);
 };
 function wxRebuild(pg){
   if (!pg || !document.body.contains(pg)) return;
@@ -3375,7 +3390,7 @@ window.wxAdd = async (i) => { const o = (window._wxRes || [])[i]; if (!o) return
     $("#wxq-in").value = ""; $("#wxq-res").innerHTML = ""; wxMy(); } catch(e){ toast(e.message); } };
 window.wxDel = async (i) => {
   try { const r = await post("/app/api/weather/places", {remove: i}); localStorage.setItem("ypa-wxp", JSON.stringify(r.places || [])); wxMy(); } catch(e){ toast(e.message); } };
-window.wxLocToggle = (b) => { const on = wxLoc() !== "yes"; localStorage.setItem("ypa-wx-loc", on ? "yes" : "no"); b.querySelector(".tgl").classList.toggle("on", on);
+window.wxLocToggle = (b) => { const on = wxLoc() !== "yes"; localStorage.setItem("ypa-wx-loc", on ? "yes" : "no"); if (!on){ sessionStorage.removeItem("ypa-wx-loc"); localStorage.removeItem(LOC_C); } b.querySelector(".tgl").classList.toggle("on", on);
   const pg = [...document.querySelectorAll(".sheet-bg.wxs")].pop();
   if (pg){ if (on && !pg._pages.some(x => x.here)) wxHere(pg); else if (!on){ pg._pages = pg._pages.filter(x => !x.here); pg._i = 0; wxDraw(pg); } } };
 /* ---- Lernplan ---- */
@@ -3763,9 +3778,9 @@ window.abSwap = () => { if (!AB.from && !AB.to) return; const t = AB.from; AB.fr
 async function abLocate(pg){
   if (AB.from) return;
   const home = () => { const h = (AB.places || []).find(p => p.k === "home"); if (h && !AB.from){ AB.from = {stop: h.stop, name: "Zuhause", auto: true}; } AB.locating = false; abDraw(pg); };
-  if (!navigator.geolocation){ home(); return; }
+  if (!navigator.geolocation || (await locAllow()) !== "yes"){ home(); return; }
   AB.locating = true; abDraw(pg);
-  const pos = await new Promise(res => navigator.geolocation.getCurrentPosition(p => res(p), () => res(null), {timeout: 20000, maximumAge: 60000, enableHighAccuracy: false}));
+  const c = await locHere(20000), pos = c ? {coords: {latitude: c.lat, longitude: c.lon}} : null;
   if (AB.from){ AB.locating = false; return; }  // du hast inzwischen selbst etwas gewählt
   if (!pos){ home(); return; }
   try { const r = await api(`/app/api/ab/nearby?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
@@ -4448,7 +4463,7 @@ async function sendChat(text, file, voice){
   const liveStop = liveStart();
   const fd = new FormData();
   if (text && LOC_Q.test(text) && navigator.geolocation){  // Orts-Frage: aktuellen Standort (gerundet) mitschicken
-    if (wxLoc() === null) localStorage.setItem("ypa-wx-loc", (await glassAsk(LOC_ASK, "Erlauben", "Nicht erlauben", false)) ? "yes" : "no");
+    await locAllow();
     const L = await hereLoc(4000); if (L) fd.append("loc", L.lat + "," + L.lon);
   }
   fd.append("text", text||"");
@@ -5831,6 +5846,7 @@ window.autoLocate = (btn) => {
   if (!navigator.geolocation) { toast("Standort geht auf diesem Gerät nicht"); return; }
   btn.disabled = true; btn.textContent = "Suche …";
   navigator.geolocation.getCurrentPosition(async (p) => {
+    if (wxLoc() === "yes") locKeep(p.coords.latitude, p.coords.longitude);
     try { const r = await post("/app/api/features/locate", {lat: p.coords.latitude, lon: p.coords.longitude});
       $("#f-wetter-city").value = r.city || ""; $("#f-wetter-stop").value = r.stop || "";
       toast("Gefunden ✓ – prüf kurz und tippe auf „Prüfen & freischalten“"); }
@@ -7771,6 +7787,9 @@ window.privacyPage = async (keep) => {
     <div class="cell ic"><span class="badge b-green">🔒</span><div class="grow">Privater Speicher<div class="small muted">Deine Daten liegen getrennt von allen anderen Konten. Andere Nutzer können sie nicht sehen.</div></div></div>
     <a class="cell ic" href="/app/api/account/export.zip" download="ypa-meine-daten.zip"><span class="badge b-blue">⬇️</span><div class="grow" style="color:var(--accent)">Meine Daten herunterladen<div class="small muted">ZIP: Chat zum Lesen, alle Daten und deine Dateien</div></div></a>
     <button class="cell ic" onclick="deleteAccount()"><span class="badge b-red">🗑️</span><span class="grow" style="color:var(--bad)">Konto und alle Daten löschen</span></button></div>`;
+  const LV = {yes: localStorage.getItem("ypa-wx-loc") === "yes" ? "Immer erlaubt" : "Nur dieses Mal", no: "Nicht erlaubt"}[wxLoc()] || "Noch nicht gefragt";
+  window._privRe = () => { if (document.querySelector(".sheet-bg[data-priv]")) privacyPage(true); };
+  h += `<div class="sec">Standort</div><div class="group"><button class="cell ic" onclick="locChoose()"><span class="badge b-blue">📍</span><div class="grow">Standort für Wetter, Bahn & Fragen<div class="small muted">Auf etwa 1 km gerundet, nur auf diesem Gerät kurz gemerkt</div></div><span class="val">${LV}</span><span class="chev">›</span></button></div>`;
   h += `<div class="group" style="margin-top:12px"><a class="cell ic" href="/datenschutz" target="_blank"><span class="badge b-gray">📄</span><span class="grow">Datenschutzerklärung</span><span class="chev">›</span></a></div>`;
   h += `<div class="sec">Geräte</div><div class="group">${a.sessions.map(x=>`<button class="cell ic" ${x.current?"":`onclick="revokeDevice('${x.id}','${esc(x.device)}')"`}><span class="badge b-blue">${DEV_ICON[x.device]||"📱"}</span><div class="grow">${esc(x.device)}<div class="small muted">${x.current?"Dieses Gerät":esc(ago2(x.last_seen))}</div></div>${x.current?"":`<span class="chev">›</span>`}</button>`).join("")}</div>
     ${a.sessions.length > 1 ? `<div class="group" style="margin-top:10px"><button class="cell" style="justify-content:center;color:var(--bad)" onclick="revokeOthers()">Auf allen anderen Geräten abmelden</button></div>` : ""}
