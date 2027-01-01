@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.64** (`app/web/sw.js`). Tests: 453 grün (`python -m pytest -q`).
+- App-Version: **v2.65** (`app/web/sw.js`). Tests: 454 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.65 Admin aufgeräumt, kein leerer Platz
+- Heute beim Admin: „✦ ADMIN“ statt „✦ PRO“ in der Wetter-Blase
+- Administrator: Nutzeranzeige gleichmäßig (2 × 3 Felder, neu: Fehler), „Als Nutzer ansehen“ über die volle Breite, „Braucht dich“ wieder oben
+- Fehler behoben: „Fehler in 7 Tagen“ öffnete die Nutzernachrichten – jetzt ein Fenster mit Fehlern und Nachrichten
+- Leerer Platz in Ich, Monatsbericht entfernt; neue Prüfung „Leerer Platz“ in design.py pruef
 
 ### 01.01.2027 – v2.64 Admin sieht aus wie Pro
 - Heute beim Admin genau wie bei Pro: kein „Mein Tag / Admin“-Umschalter, keine Titan-Farben mehr

@@ -145,12 +145,27 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
           const af = getComputedStyle(e, '::after').content; if (af && af !== 'none' && af !== 'normal') continue;  // Kapsel mit Pfeil: Zahl steht absichtlich links
           const rg = document.createRange(); rg.selectNodeContents(e); const tr = rg.getBoundingClientRect(); if (!tr.width) continue;
           const dx = (tr.left + tr.right) / 2 - (r.left + r.right) / 2;
-          // senkrecht: Mitte der Ziffern (Grundlinie bis Ziffernhöhe ≈ 0.72 em) statt Zeilenbox
           // senkrecht: echte Tinte der Ziffern messen (Canvas: Oberlänge/Unterlänge über der Grundlinie)
           const cv = (window._zcv = window._zcv || document.createElement('canvas').getContext('2d')); cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
           const m = cv.measureText(t), fA = m.fontBoundingBoxAscent, fD = m.fontBoundingBoxDescent;
           const base = tr.top + (tr.height - (fA + fD)) / 2 + fA, dy = (base - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) - (r.top + r.bottom) / 2;
           if (Math.abs(dx) > 1 || Math.abs(dy) > 1) zc.push(`${name(e)} ${Math.abs(dx) > 1 ? (dx > 0 ? "rechts " : "links ") + Math.abs(dx).toFixed(1) + "px " : ""}${Math.abs(dy) > 1 ? (dy > 0 ? 'tief ' : 'hoch ') + Math.abs(dy).toFixed(1) + 'px' : ''}`); }
+        // Leerer Platz: Raster mit freien Feldern, Reihen die rechts zu früh aufhören, ungleich breite Felder, große Lücken zwischen Blöcken
+        const ep = [], top0 = sh || document.querySelector('.view.active') || document.body;
+        const shown = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !['absolute', 'fixed'].includes(cs.position); };
+        for (const e of top0.querySelectorAll('*')) { if (ep.length >= 12 || !shown(e) || e.closest('svg,[aria-hidden=true]')) continue;
+          const cs = getComputedStyle(e), r = e.getBoundingClientRect(); if (r.width < 200 || !/grid|flex/.test(cs.display)) continue;
+          const kids = [...e.children].filter(shown); if (!kids.length) continue;
+          const inR = r.right - parseFloat(cs.paddingRight), grid = cs.display.includes('grid'), cols = grid ? cs.gridTemplateColumns.split(' ').map(parseFloat).filter(x => x > 0) : [];
+          if (grid && cols.length > 1) {
+            if (Math.max(...cols) - Math.min(...cols) > 6 && Math.max(...cols) < 2 * Math.min(...cols)) ep.push(`${name(e)} Spalten ungleich breit (${cols.map(Math.round).join('/')})`);
+            const rows = {}; kids.forEach(k => { const b = k.getBoundingClientRect(), y = Object.keys(rows).find(y => Math.abs(y - b.top) < 12) || b.top; (rows[y] = rows[y] || []).push(b); });
+            const fr = Object.values(rows).filter(bs => Math.max(...bs.map(b => b.right)) < inR - 24).length; if (fr) ep.push(`${name(e)} ${fr} Reihe(n) nicht voll`);
+          } else if (!grid && cs.flexDirection === 'row' && cs.flexWrap === 'nowrap' && !/center|end|right/.test(cs.justifyContent) && (e.matches('.cell,.card,button,.p2-abo') || cs.backgroundImage !== 'none')) {
+            const gap = inR - Math.max(...kids.map(k => k.getBoundingClientRect().right)); if (gap > 24 && kids.length > 1) ep.push(`${name(e)} rechts ${Math.round(gap)}px leer`); } }
+        const blk = [...((sh && sh.querySelector('[data-body]')) || top0).children].filter(shown);
+        blk.slice(1).forEach((b, i) => { const g = b.getBoundingClientRect().top - blk[i].getBoundingClientRect().bottom; if (g > 44 && ep.length < 14) ep.push(`${Math.round(g)}px Lücke vor ${name(b)}`); });
+        if (ep.length) P.push({art: 'Leerer Platz', info: ep.join(' · '), loesung: 'Felder auf volle Breite (grid-column:span N bzw. repeat(N,minmax(0,1fr)), .grow{flex:1}), Abstände kleiner'});
         if (zc.length) P.push({art: 'Zahl nicht mittig', info: zc.join(' · '), loesung: 'display:inline-grid;place-items:center; line-height:1; gleiche Höhe und min-width, padding nur seitlich; font-variant-numeric:tabular-nums'});
         if (sw.length) P.push({art: 'An/Aus ohne Schalter', info: sw.slice(0, 8).join(' · '), loesung: '<span class="tgl on"></span> (grau = aus, grün = an) statt Text „An/Aus“ oder zwei Knöpfe'});
         if (kb.length) P.push({art: 'Kästen ohne Abstand', info: kb.join(' · '), loesung: 'margin zwischen den Karten (mind. 10 px), keine negativen Ränder'});

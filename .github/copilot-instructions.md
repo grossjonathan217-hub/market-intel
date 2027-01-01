@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.64** (`assistant/app/web/sw.js`)
-- Tests: 453 grün
+- App-Version: **v2.65** (`assistant/app/web/sw.js`)
+- Tests: 454 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 01.01.2027 – v2.65 Admin aufgeräumt, kein leerer Platz
   - 01.01.2027 – v2.64 Admin sieht aus wie Pro
   - 01.01.2027 – v2.63 Admin-Konto im Pro-Design
   - 01.01.2027 – v2.62 Komet-Logo, Zahlen mittig, Geburtstag
   - 01.01.2027 – v2.61 An/Aus-Schalter wie beim iPhone
-  - 01.01.2027 – v2.60 Wetter-Himmel auf Heute, Symbole geprüft
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,7 +28,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.64"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.65"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
@@ -56,7 +56,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/test.py` passende Tests (`alle` = alle) · voll: `python -m pytest -q`.
 - `python dev/server.py &` Test-App mit Beispieldaten auf `http://127.0.0.1:8765/app/` (Konten: owner, guest = Premium-Schüler, free, pro),
   dann `node dev/shot.js owner|guest "<JS>" <name> [dark]` → Screenshot + JS-Fehler (Bilder in `dev/shots/`, nicht ins Repo).
-- `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel; auch durchsichtige Kopfleiste, Lücke über der Leiste, Überlappungen, Kästen ohne Abstand, An/Aus ohne Schalter, Zahl nicht mittig; `SHOT_W=375` = schmales iPhone) – **nach jeder Design-Änderung**.
+- `python dev/design.py pruef [seiten] --beide` findet Darstellungsfehler (hell + dunkel; auch durchsichtige Kopfleiste, Lücke über der Leiste, Überlappungen, Kästen ohne Abstand, An/Aus ohne Schalter, Zahl nicht mittig, leerer Platz (Reihe/Raster nicht voll, große Lücken); `SHOT_W=375` = schmales iPhone) – **nach jeder Design-Änderung**.
 - `python dev/design.py gliederung <seite|"<JS>"> [--wer guest]` zeigt den Aufbau einer Seite als kurze Gliederung (Abschnitte, ▸ zu / ▾ offen) statt Bild – für Reihenfolge und Unterordnung.
 - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
 - `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).

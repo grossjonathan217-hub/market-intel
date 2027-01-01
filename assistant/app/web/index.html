@@ -900,27 +900,15 @@ body.tier-admin .badge:not(.logo){color:#bae6fd!important;background:radial-grad
 :root:not([data-theme=dark]) body.tier-admin div.sec{color:#0369a1}
 :root:not([data-theme=dark]) body.tier-admin .badge:not(.logo){color:#0369a1!important;background:radial-gradient(130% 120% at 25% 0%,#fff,transparent 60%),linear-gradient(160deg,#f1f5f9,#dbeafe)!important;border-color:rgba(3,105,161,.2)!important;box-shadow:0 2px 6px rgba(3,105,161,.12)!important}
 }
-/* Admin-Überblick (Heute) */
-.xadm{display:block;width:100%;text-align:left;margin:14px 0 8px;padding:14px;border-radius:20px;position:relative;overflow:hidden;color:#e2e8f0;
-  background:radial-gradient(120% 110% at 90% 0%,color-mix(in srgb,var(--accent) 80%,#6f95ff),#0b1a52 72%);box-shadow:0 18px 40px -22px rgba(24,63,192,.7)}
-.xadm::before{display:none}
-.xadm .xh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
-.xadm .xt{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#fff}
-.xadm .xok{font-size:12.5px;display:flex;align-items:center;gap:6px;color:#cbd5e1;white-space:nowrap}
-.xadm .xok i{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399}.xadm .xok.warn i{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
-.xadm .xg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.xadm .xg div{border-radius:14px;padding:9px 6px;text-align:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
-.xadm .xg b{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:#fff}.xadm .xg span{font-size:11.5px;color:#dbe6ff}
-.xadm .xg .t-pro b{color:#fff}.xadm .xg .t-prem b{color:#e8c97f}.xadm .xg .t-err b{color:#fca5a5}
-.stats.s6{grid-template-columns:repeat(3,1fr)}.stats.s6>:nth-child(n+4){border-top:.5px solid var(--line)}.stats button{display:block;width:100%;padding:12px 4px;text-align:center}.stats button:active{background:var(--card2)}
+.stats button{display:block;width:100%;padding:12px 4px;text-align:center}.stats button:active{background:var(--card2)}
 .pill.tier-pro{background:linear-gradient(135deg,#1436a4,#6366f1);color:#fff;font-size:11px}.pill.tier-free{font-size:11px}
 .badge.upd-busy{overflow:hidden}.upd-spin{width:16px;height:16px;border-radius:50%;border:2.4px solid currentColor;border-right-color:transparent;animation:updrot .8s linear infinite;display:block}
 @keyframes updrot{to{transform:rotate(360deg)}}
 body .group .badge.upd-ok:not(.logo){color:#fff!important;background:linear-gradient(150deg,#34d399,#16a34a)!important;border:0!important;box-shadow:0 2px 10px rgba(34,197,94,.55)!important;font-weight:800}
 @media (prefers-reduced-motion:reduce){.upd-spin{animation-duration:2.4s}}
-.viewbar{padding:12px}.vmods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.vmods button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border-radius:12px;background:var(--card2);font-size:14px}
-.vmods button:active{opacity:.7}.vmods .vg{font-size:26px;line-height:1}
+.viewbar{padding:12px}.vmods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.vmods button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 8px;border-radius:12px;background:var(--card2);font-size:14px}
+.vmods button:active{opacity:.7}
 .viewbar~.foot a{color:var(--accent)}
 /* Unterstützung für den Entwickler: blauer Kasten auf „Heute“ und Unterstützer-Seite */
 .xdon{position:relative;margin:14px 0 4px;padding:15px 16px;border-radius:18px;color:#fff;background:linear-gradient(140deg,#1539ad,#123093);box-shadow:0 8px 22px rgba(19,49,151,.33);overflow:hidden}
@@ -1818,7 +1806,6 @@ body.th-on .havatar:not(.pic),body.th-on .p2-me .avatar:not([style]){background:
 
 /* Abstände auf Heute: jede Karte mind. 12 px Luft (v2.57) */
 html:root body.d2 #today > .bday{margin:4px 0 12px!important}
-html:root body.d2 #today > .adm-seg{margin:4px 0 12px!important}
 html:root body.d2 #today > .hero2.v5{margin-top:0!important}
 html:root body.d2 #today > .v5s{margin:12px 0!important}
 html:root body.d2 #today > .mbar{margin:12px 0!important}
@@ -1949,6 +1936,14 @@ html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8
 .bd-go{position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 44px);border:0;background:#fff;color:#13267a;border-radius:16px;padding:16px;font:700 17px system-ui;cursor:pointer}
 .bd-x{position:absolute;top:calc(env(safe-area-inset-top) + 14px);right:16px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:18px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.bd-conf,.bd-cake{animation:none!important}.bd-conf{display:none}}
+
+/* Kein leerer Platz (v2.65): Reihen gehen bis zum Rand, Raster sind immer voll, Nutzeranzeige gleichmäßig */
+.p2-me>.grow,.p2-abo>.grow,.mbar>.grow{flex:1 1 0;min-width:0}
+.mr-grid>:last-child:nth-child(odd){grid-column:1/-1}
+.card.adm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;padding:0!important;margin-top:10px;overflow:hidden;text-align:center}
+.adm-stats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:80px;padding:0 4px;box-shadow:0 0 0 .5px var(--line)}
+.adm-stats b{font-size:22px;line-height:1;font-variant-numeric:tabular-nums}.adm-stats b.bad{color:var(--bad)}
+.adm-stats span{font-size:12.5px;line-height:1.2;color:var(--muted);white-space:nowrap}
 
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
@@ -2556,7 +2551,7 @@ function openWant(){
 /* ===== Hilfe: Tour beim ersten Start + verstecktes „?“ ganz unten auf jeder Seite und in jedem Fenster ===== */
 const HELP = {
   today: ["Heute", "Dein Tag auf einer Seite: oben Gruß und Wetter, darunter „Auf einen Blick“ mit Terminen, To-dos und mehr. Tippe auf einen Balken, um ihn zu öffnen. Mit „Anpassen“ legst du fest, was oben steht."],
-  admin: ["Admin", "Oben deine Übersicht und „Braucht dich“ – nur was du erledigen musst. Darunter alle Bereiche des Admin-Zugangs, jeder öffnet ein eigenes Fenster. Oben schaltest du zwischen „Mein Tag“ und „Admin“ um."],
+  admin: ["Admin", "Oben deine Übersicht und „Braucht dich“ – nur was du erledigen musst. Darunter alle Bereiche des Admin-Zugangs, tippe eine Zeile an, um sie zu öffnen."],
   setup: ["Einrichtung", "Hier verbindest du YPA mit deinem Leben. „Als Nächstes“ zeigt die wichtigsten Schritte. Darunter öffnet jede Zeile ein Fenster mit Anleitungen – Schritt für Schritt."],
   more: ["Profil", "Dein Konto, dein Tarif und alle Einstellungen. „Dein Assistent“, „Hilfe & Kontakt“ und „Über YPA“ öffnen jeweils ein Fenster. Oben kannst du suchen."],
 };
@@ -2602,11 +2597,11 @@ const hqBtn = (key, small) => `<div class="hq${small ? " sm" : ""}"><button type
 // Hauptseiten: „?“ immer ganz unten (auch nach jedem Neuaufbau)
 const hqObs = new MutationObserver((ms) => ms.forEach(m => { const el = m.target;
   if (el.lastElementChild && el.lastElementChild.classList.contains("hq")) return;
-  const k = el.id === "today" && !isGuest && admTab() === "adm" ? "admin" : el.id;
+  const k = el.id;
   if (!el.children.length || !HELP[k]) return;
   const old = el.querySelector(":scope > .hq"); if (old) old.remove();
   el.insertAdjacentHTML("beforeend", hqBtn(k)); }));
-["today", "setup"].forEach(id => { const el = document.getElementById(id); if (el) hqObs.observe(el, {childList: true}); });
+["today", "setup", "admin"].forEach(id => { const el = document.getElementById(id); if (el) hqObs.observe(el, {childList: true}); });
 window.helpOpen = (key, btn) => {
   let t, x, el = null;
   if (key.startsWith("w:")){ t = key.slice(2); x = HELP_W[t]; const pg = btn.closest(".sheet-bg"); el = pg && pg.querySelector("[data-body]"); if (el && el.getBoundingClientRect().height > innerHeight * .55) el = el.querySelector(".group") || el; }
@@ -2953,14 +2948,6 @@ async function loadToday(fresh){
 }
 /* Admin-Überblick auf „Heute“: Konten nach Kostenlos / Pro (alte Pro + Premium zusammen), Fehler und Server-Stand (höchstens jede Minute neu geladen) */
 let admCache = null;
-async function adminCard(){
-  if (!admCache || Date.now() - admCache.t > 60000){ try { admCache = {t: Date.now(), a: await qget("/app/api/admin")}; } catch(_){ if (!admCache) return ""; } }
-  const a = admCache.a, T = a.tiers || {free: 0, pro: 0, premium: 0}, E = a.errors_week || 0;
-  const v = (appVersion || "").replace(/^ypa-/, "");
-  return `<button class="xadm" onclick="admList('all')"><div class="xh"><span class="xt">Admin-Überblick</span><span class="xok${E ? " warn" : ""}"><i></i>${E ? `${E} Fehler (7 Tage)` : "Server läuft"}${v ? ` · ${esc(v)}` : ""}</span></div>
-    <div class="xg"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 T.)</span></div><div class="t-err"><b>${E}</b><span>Fehler</span></div>
-    <div><b>${T.free}</b><span>Kostenlos</span></div><div class="t-pro" style="grid-column:span 2"><b>${(T.pro || 0) + (T.premium || 0)}</b><span>Pro</span></div></div></button>`;
-}
 function reportErr(where, e){  // Fehler in der App an den Server melden (einmal je Fehler und Sitzung)
   try { const k = where + "|" + (e && e.message); window._errSent = window._errSent || {}; if (window._errSent[k]) return; window._errSent[k] = 1;
     fetch("/app/api/client-error", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
@@ -3051,7 +3038,7 @@ function tdLayout(){
   more.innerHTML = `<span class="h6i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="h6n">Weitere</span>`; grp.appendChild(more);
   out.push(head("Für dich"), grp);
   // Kostenlos / Pro deutlich unterscheiden: Schild im Kopf
-  if (H2 && !H2.querySelector(".v5chip")){ const c = mk("v5chip"); c.textContent = isPrem() ? "✦ PRO" : "KOSTENLOS"; H2.prepend(c); }
+  if (H2 && !H2.querySelector(".v5chip")){ const c = mk("v5chip"); c.textContent = !isGuest ? "✦ ADMIN" : isPrem() ? "✦ PRO" : "KOSTENLOS"; H2.prepend(c); }
   document.body.classList.toggle("is-pro", isPrem());
   T.querySelectorAll(":scope > .sec, :scope > .group:not(#tb-grp)").forEach(e => { if (e.previousElementSibling === g || e === sec) return; });
   g.hidden = true; if (sec && sec.classList.contains("sec")) sec.hidden = true;
@@ -3166,71 +3153,30 @@ document.addEventListener("click", (e) => { if (tbEdit && e.target.closest("#tb-
   };
   document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 })();
-/* Admin: Heute mit Umschalter „Mein Tag | Admin“ – Admin = Übersicht, „Braucht dich“, alle Bereiche als Fenster */
-const admTab = () => "tag";  // Admin-Bereich liegt unter Ich → Administrator (Heute = wie Pro)
-window.admSetTab = (k) => { localStorage.setItem("ypa-adm-tab", k); scrollTo({top: 0}); loadToday(); };
-const admSeg = (on) => `<div class="seg adm-seg"><button type="button" class="${on === "tag" ? "on" : ""}" onclick="admSetTab('tag')">Mein Tag</button><button type="button" class="${on === "adm" ? "on" : ""}" onclick="admSetTab('adm')">Admin${window._admNeedN ? ` <span class="nw">${window._admNeedN}</span>` : ""}</button></div>`;
-const ADM_SEC = {"Als Nutzer ansehen": ["👀", "blue"], "Updates": ["⬆️", "green"], "Nutzer": ["👥", "blue"], "Bezahlung & KI": ["💶", "teal"], "App-Mails": ["📤", "indigo"], "Newsletter": ["📰", "orange"],
-  "Posteingang": ["📨", "orange"], "Fehler & Limits": ["🛠️", "gray"], "Woher kommen die Leute?": ["🧭", "purple"], "Mitteilung an alle": ["📣", "red"], "Einladen & Links": ["🔗", "green"]};
-function admSections(){   // Bereiche aus der Admin-Seite (#admin): Überschrift + folgende Blöcke
-  const out = []; let cur = null;
-  [...$("#admin").children].forEach(e => { if (e.classList.contains("sec")){ cur = {name: e.textContent.trim(), nodes: []}; out.push(cur); } else if (cur && !e.classList.contains("back")) cur.nodes.push(e); });
-  return out.filter(x => x.nodes.length);
-}
-const admNice = (n) => { const k = Object.keys(ADM_SEC).find(x => x.toLowerCase() === n.toLowerCase()); if (k) return k;
-  const m = n.match(/einladungscode\s*\((\d+)\)/i); return m ? `Alle Konten (${m[1]})` : n.charAt(0) + n.slice(1).toLowerCase(); };
-const admIcon = (n) => ADM_SEC[admNice(n)] || (/einladung/i.test(n) ? ["👤", "blue"] : /premium|anfrage/i.test(n) ? ["💎", "indigo"] : ["•", "gray"]);
-const ADM_ORDER = ["Updates", "Nutzer", "Posteingang", "Bezahlung & KI", "Fehler & Limits", "App-Mails", "Einladen & Links", "Mitteilung an alle", "Newsletter", "Als Nutzer ansehen", "Woher kommen die Leute?"];
-const ADM_SUBTXT = {"Als Nutzer ansehen": "Die App wie ein Nutzer testen – Kostenlos, Pro, Pro"};
-function admSub(sec){ if (ADM_SUBTXT[admNice(sec.name)]) return ADM_SUBTXT[admNice(sec.name)]; const t = sec.nodes.map(e => [...e.querySelectorAll(".cell .grow")].map(g => (g.firstChild && g.firstChild.textContent || "").trim()).filter(Boolean)).flat();
-  return t.length ? t.slice(0, 3).join(", ") + (t.length > 3 ? " …" : "") : (sec.nodes[0].textContent || "").trim().slice(0, 60); }
-window.admOpen = (name) => {
-  const sec = admSections().find(x => x.name === name); if (!sec) return;
-  const pg = listPage(admNice(name)); pg.dataset.admsec = name;
-  pg.querySelector("[data-x]").onclick = () => { pg.remove(); if (current === "today") loadToday(); };
-  sec.nodes.forEach(n => pg.querySelector("[data-body]").appendChild(n));
-};
-function admRefreshOpen(){   // nach Änderungen (renderAdmin) offenes Fenster neu füllen
-  const pg = document.querySelector(".sheet-bg[data-admsec]"); if (!pg) return;
-  const sec = admSections().find(x => x.name === pg.dataset.admsec); if (!sec) return;
-  const b = pg.querySelector("[data-body]"); b.innerHTML = ""; sec.nodes.forEach(n => b.appendChild(n));
-}
+/* „Braucht dich“ oben auf der Admin-Seite: nur, was wirklich auf den Admin wartet */
 function admNeeds(){   // was wirklich auf den Admin wartet
   const a = window._adm || {}, P = window._pay, U = window._upd || {}, S = (window._adminSvc || {}).absender || {}, F = window._admFb || [];
-  const row = (txt) => { const c = [...$("#admin").querySelectorAll(".cell")].find(e => e.textContent.includes(txt)); return c ? c.getAttribute("onclick") || "" : ""; };
   const N = [];
   const pend = (a.pending || []).length, fb = F.filter(x => !x.reply && x.status !== "erledigt").length, pr = (a.premium_requests || []).length;
   if (pend) N.push(["🙋", "blue", `${pend} ${pend === 1 ? "Anmeldung wartet" : "Anmeldungen warten"}`, "Annehmen oder ablehnen", "pendingList()", pend]);
-  if (fb) N.push(["📨", "orange", `${fb} ${fb === 1 ? "neue Nachricht" : "neue Nachrichten"}`, "Von Nutzern – Fehler, Wünsche, Fragen", row("Nachrichten von Nutzern"), fb]);
-  if (pr) N.push(["💎", "indigo", `${pr} Pro-${pr === 1 ? "Anfrage" : "Anfragen"}`, "Freischalten, wenn bezahlt", "admOpen(" + JSON.stringify(admSections().find(x => /premium/i.test(x.name))?.name || "NUTZER").replace(/"/g, "&quot;") + ")", pr]);
-  if (a.errors_week) N.push(["⚠️", "red", `${a.errors_week} ${a.errors_week === 1 ? "Fehler" : "Fehler"} in 7 Tagen`, "Ansehen und beheben", row("Fehler"), a.errors_week]);
-  if (a.links_new) N.push(["🔗", "green", `${a.links_new} neue Verknüpfungs-Wünsche`, "Pro Modul freigeben", row("Neue Verknüpfungen"), a.links_new]);
-  if ((U.available || []).length) N.push(["⬆️", "green", "Update verfügbar", "Neue Version einspielen", row("Update"), 1]);
+  if (fb) N.push(["📨", "orange", `${fb} ${fb === 1 ? "neue Nachricht" : "neue Nachrichten"}`, "Lesen und beantworten", "adminFeedback()", fb]);
+  if (pr) N.push(["💎", "indigo", `${pr} Pro-${pr === 1 ? "Anfrage" : "Anfragen"}`, "Freischalten, wenn bezahlt", `adminUser(${a.premium_requests[0].id})`, pr]);
+  if (a.errors_week) N.push(["⚠️", "red", `${a.errors_week} Fehler in 7 Tagen`, "Ansehen und beheben", "adminErrors()", a.errors_week]);
+  if (a.links_new) N.push(["🔗", "green", `${a.links_new} neue Verknüpfungs-Wünsche`, "Pro Modul freigeben", "adminLinks()", a.links_new]);
+  if ((U.available || []).length) N.push(["⬆️", "green", "Update verfügbar", "Neue Version einspielen", "document.querySelector('#upd-group .cell').click()", 1]);
   if (P && P.paypal && !P.paypal.ready) N.push(["💳", "blue", "PayPal verbinden", "Ohne PayPal kann niemand bezahlen", "adminPayPal()", 0]);
   if (P && !P.legal_ok) N.push(["📄", "gray", "Anbieter-Angaben eintragen", "Pflicht für Impressum, AGB und Bezahlung", "adminProvider()", 0]);
   if (!S.from) N.push(["📤", "indigo", "App-Mails einrichten", "Ohne Absender kommen keine Codes per E-Mail an", "adminSvc('absender')", 0]);
   return N;
 }
-async function renderAdminHome(){
-  const el = $("#today");
-  if (document.querySelector(".sheet-bg[data-admsec]")) return;   // Fenster offen: nicht umbauen
-  if (!el.querySelector(".adm-home")) el.innerHTML = admSeg("adm") + `<div class="adm-home"><div class="card muted" style="margin-top:14px">Lädt …</div></div>`;
-  await renderAdmin();
-  try { window._admFb = (await api("/app/api/admin/feedback")).items || []; } catch(_){ window._admFb = []; }
-  admCache = null;
-  const N = admNeeds(); window._admNeedN = N.filter(x => x[5]).length || N.length;
-  const cell = ([e, c, t, sub, fn, n]) => `<button class="cell ic" onclick="${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${n ? "muted" : "tb-warn"}">${sub}</div></div>${n ? `<span class="nw">${n}</span>` : ""}<span class="chev">›</span></button>`;
-  let h = admSeg("adm") + `<div class="adm-home">` + await safePart("admin", adminCard);
-  h += `<div class="sec">${N.length ? `Braucht dich · ${N.length}` : "Braucht dich"}</div>` + (N.length ? `<div class="group">${N.map(cell).join("")}</div>` : `<div class="tip"><i data-g="ok"></i> Alles ruhig – nichts zu tun.</div>`);
-  const rk = (x) => { const i = ADM_ORDER.indexOf(admNice(x.name)); return i < 0 ? 50 : i; };
-  const S = admSections().sort((a, b) => rk(a) - rk(b));
-  h += `<div class="sec">Alles aus dem Admin-Zugang</div><div class="group">${S.map(x => { const [e, c] = admIcon(x.name);
-    return `<button class="cell ic" onclick="admOpen(${JSON.stringify(x.name).replace(/"/g, "&quot;")})"><span class="badge b-${c}">${e}</span><div class="grow">${esc(admNice(x.name))}<div class="small muted">${esc(admSub(x))}</div></div><span class="chev">›</span></button>`; }).join("")}</div></div>`;
-  if (admTab() === "adm" && current === "today") el.innerHTML = h;
+function admNeedsHtml(){
+  const N = admNeeds();
+  return `<div class="sec">Braucht dich${N.length ? ` · ${N.length}` : ""}</div><div class="group">${N.map(([e, c, t, sub, fn, n]) => `<button class="cell ic" onclick="${fn}"><span class="badge b-${c}">${e}</span><div class="grow">${t}<div class="small ${n ? "muted" : "tb-warn"}">${sub}</div></div>${n ? `<span class="nw">${n}</span>` : ""}<span class="chev">›</span></button>`).join("")
+    || `<div class="cell"><i data-g="ok"></i> <span class="grow">Alles ruhig – nichts zu tun.</span></div>`}</div>`;
 }
 async function renderToday(d, td){
   if (tbEdit) return;  // beim Anpassen nicht neu zeichnen
-  try { if (!isGuest && admTab() === "adm") await renderAdminHome(); else await renderTodayInner(d, td); }
+  try { await renderTodayInner(d, td); }
   catch(e){ console.error(e); reportErr("Heute", e);
     $("#today").innerHTML = `<div class="group"><div class="cell"><i data-g="⚠️"></i> Ein Teil von „Heute“ konnte nicht geladen werden. Der Fehler wurde automatisch gemeldet.</div>
       <button class="cell" onclick="localStorage.removeItem(TODAY_KEY);$('#today').innerHTML='';loadToday(true)"><span class="grow" style="color:var(--accent)">Neu laden</span></button></div>`; }
@@ -4237,7 +4183,7 @@ async function renderTodayInner(d, td){
   let h = "";
   if (!isGuest){  // Admin: neue Anmeldungen direkt hier annehmen oder ablehnen
     let pend = []; try { pend = (await qget("/app/api/admin/pending")).pending || []; } catch(_){}
-    window._pendN = pend.length; if (window._admNeedN == null && pend.length) window._admNeedN = pend.length;
+    window._pendN = pend.length;
   }  // Admin sieht „Heute“ genau wie Pro (kein „Mein Tag / Admin“ mehr) – Admin über Ich
   let onbLater = "", onbCard = "";
   if (isGuest){ await checkPush();
@@ -6028,7 +5974,7 @@ async function loadSetup(){
   window._adminSvc = sv;
   let h = `<div data-profil style="margin-top:12px"></div><div class="sec" style="margin-top:12px">Meine Dienste</div><div class="group">${ADMIN_SVC.map(([k,e,c,t]) => { const x = sv[k] || {};
     const sub = k==="email" ? x.user : k==="kalender" ? (x.user || "") : k==="stundenplan" ? (x.school || "") : k==="licht" ? (x.lamps || "") : k==="absender" ? (x.from ? `${x.name || "YPA"} <${x.from}>` : "") : (x.city ? `${x.city}${x.stop ? " · " + x.stop : ""}` : "");
-    return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> an</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>`;
+    return `<button class="cell ic" onclick="adminSvc('${k}')"><span class="badge b-${c}">${e}</span><div class="grow">${t}${x.on && sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div>${x.on ? `<span class="pill ok"><i data-g="✓"></i> verbunden</span>` : `<span class="pill">verbinden</span>`}<span class="chev">›</span></button>`; }).join("")}</div>`;
   const gOpen = [], gDone = [];
   for (const g of GUIDES.filter(x => x.key !== "app" && (!isGuest || x.always))){
     const link = s.links[g.key];
@@ -7276,7 +7222,7 @@ const VIEW_MODS = ["schueler","beruf"], VIEW_TIERS = [["free","Kostenlos"],["pre
 function viewBar(){
   return `<div class="sec">Als Nutzer ansehen</div><div class="card viewbar">
     <div class="seg" id="seg-vt">${VIEW_TIERS.map(([k,n])=>`<button type="button" data-k="${k}" class="${viewTier===k?"on":""}" onclick="viewTierSet('${k}')">${n}</button>`).join("")}</div>
-    <div class="vmods">${VIEW_MODS.map(m=>`<button type="button" onclick="viewAs('${m}')"><span class="vg">${USAGES[m].g}</span><b>${USAGES[m].name}</b></button>`).join("")}</div></div>
+    <div class="vmods">${VIEW_MODS.map(m=>`<button type="button" onclick="viewAs('${m}')"><span class="badge b-blue">${{schueler: "🎓", beruf: "💼"}[m]}</span><b>${USAGES[m].name}</b></button>`).join("")}</div></div>
     <p class="foot">Öffnet ein eigenes Testkonto, das du wie ein Nutzer verwendest – dein Admin-Konto bleibt unverändert. Kalender, E-Mails, Stundenplan und Wohnort werden übernommen. Zurück geht's im Profil. Testkonten zählen nirgends mit · <a href="#" class="tap-link" onclick="viewReset();return false">Testkonto neu starten</a></p>`;
 }
 window.viewTierSet = k => { viewTier = k; document.querySelectorAll("#seg-vt button").forEach(b=>b.classList.toggle("on", b.dataset.k===k)); };
@@ -7300,15 +7246,17 @@ async function renderAdmin(){
   const el = $("#admin");
   let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">${BACK_SVG}Profil</button><div class="card muted">${esc(e.message)}</div>`; return; }
   window._adm = a;
-  const [pay, upd, svc] = await Promise.all(["/app/api/admin/pay", "/app/api/admin/update", "/app/api/admin/services"].map(u => api(u).catch(() => null)));
-  window._upd = upd;
+  const [pay, upd, svc, fbk] = await Promise.all(["/app/api/admin/pay", "/app/api/admin/update", "/app/api/admin/services", "/app/api/admin/feedback"].map(u => api(u).catch(() => null)));
+  window._upd = upd; window._admFb = (fbk || {}).items || [];
   if (svc) window._adminSvc = svc;
   window._pay = pay;
   let h = `<button class="back" onclick="show('more')">${BACK_SVG}Profil</button>
-    <div class="card" style="padding:0;margin-top:10px"><div class="stats s6"><button onclick="admList('all')"><b>${a.count}</b><span>Konten</span></button><button onclick="admList('active')"><b>${a.active_week}</b><span>aktiv (7 Tage)</span></button><button onclick="admList('invites')"><b>${a.invites.length}</b><span>offene Einladungen</span></button>
-      <button onclick="admList('free')"><b>${(a.tiers||{}).free||0}</b><span>Kostenlos</span></button><button onclick="admList('premium')" style="grid-column:span 2"><b>${((a.tiers||{}).pro||0) + ((a.tiers||{}).premium||0)}</b><span>Pro</span></button></div></div>`;
+    <div class="card adm-stats">${[["all", a.count, "Konten"], ["active", a.active_week, "aktiv (7 Tage)"], ["invites", a.invites.length, "Einladungen"],
+      ["free", (a.tiers||{}).free||0, "Kostenlos"], ["premium", ((a.tiers||{}).pro||0) + ((a.tiers||{}).premium||0), "Pro"], ["", a.errors_week||0, "Fehler"]]
+      .map(([k, n, t]) => `<button type="button" onclick="${k ? `admList('${k}')` : "adminErrors()"}"><b${!k && n ? ' class="bad"' : ""}>${n}</b><span>${t}</span></button>`).join("")}</div>`;
   admCache = {t: Date.now(), a};
   const pend = a.pending || [];
+  h += admNeedsHtml();
   h += viewBar();
   h += updateSection(upd);
   h += `<div class="sec">Nutzer</div>` + pendBar(pend.length, a.app_open).replace('style="margin-top:12px"', 'style="margin-bottom:10px"')
@@ -7351,7 +7299,7 @@ async function renderAdmin(){
     : `<div class="cell muted">Noch niemand ist über einen Einladungscode beigetreten.</div>`;
   h += `</div><p class="foot">Alle Konten siehst du oben – einfach auf „Konten“, „Pro“ usw. tippen.</p><p class="foot"><i data-g="🔒"></i> Du siehst nur Name, E-Mail und Datum – nie Chats, To-dos oder Notizen. Jedes Konto ist vom anderen getrennt.</p>`;
   if (a.invites.length) h += `<div class="sec">Offene Einladungen</div><div class="group">${a.invites.map(i=>`<div class="cell"><div class="grow">${esc(i.note||"Ohne Namen")}<div class="small muted">erstellt ${esc(dateDE(i.created))} · gilt bis ${esc(dateDE(i.expires,{day:"numeric",month:"short"}))}</div></div></div>`).join("")}</div>`;
-  el.innerHTML = h; admRefreshOpen();
+  el.innerHTML = h;
 }
 /* Neue Anmeldungen: ein Balken, darin die Liste – jede einzeln annehmen oder ablehnen (nur Admin) */
 const pendBar = (n, open) => `<div class="group" style="margin-top:12px"><button class="cell ic pend-bar" onclick="pendingList()"><span class="badge b-blue spark">🙋</span><div class="grow"><b>Neue Anmeldungen</b><div class="small muted">${n ? "Tippen, um sie anzunehmen oder abzulehnen" : "Neue Nutzer und Kauf-Wert ansehen"}${open === undefined ? "" : ` · App ${open ? "offen 🟢" : "zu"}`}</div></div>${n ? `<span class="pill" style="background:var(--accent);color:#fff">${n}</span>` : ""}<span class="chev">›</span></button></div>`;
@@ -7714,14 +7662,27 @@ window.myFeedback = async () => {
       ${x.reply?`<div class="tip" style="margin-top:8px"><i data-g="💬"></i> <b>Antwort:</b> ${esc(x.reply)}</div>`:""}</div>`).join("")}</div>`
     : `<div class="card muted">Noch keine Nachrichten.</div>`, async () => {}, "Fertig");
 };
-window.adminFeedback = async () => {
-  let r; try { r = await api("/app/api/admin/feedback"); } catch(e){ toast(e.message); return; }
-  window._fb = r.items;
+/* Fehler der App und Nachrichten von Nutzern in einem Fenster (first = was oben steht) */
+async function adminInbox(first){
+  const [F, E] = await Promise.all(["/app/api/admin/feedback", "/app/api/admin/errors"].map(u => api(u).catch(e => ({fail: e.message}))));
+  window._fb = F.items || [];
   const pill = (s) => s==="neu" ? `<span class="pill" style="background:var(--accent);color:#fff">neu</span>` : `<span class="pill ok">${esc(s)}</span>`;
-  sheet("Nachrichten von Nutzern", r.items.length ? `<div class="group">${r.items.map(x=>`<button type="button" class="cell" onclick="this.closest('.sheet-bg').remove();adminFeedbackOpen(${x.id})"><div class="grow"><div class="row between"><b>${x.priority?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#183fbf);color:#fff;font-size:11px">💎 Pro</span> `:""}${esc(x.kind_label)}</b>${pill(x.status)}</div>
+  const when = (iso) => iso ? new Date(iso).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
+  const state = (e) => e.transient ? `<span class="pill">Dienst überlastet – geht von allein weg</span>` : e.issue ? `<span class="pill ok">an Entwickler gemeldet (#${esc(e.issue)})</span>` : `<span class="pill">wird gemeldet</span>`;
+  const bad = (x) => `<div class="card muted">Konnte nicht geladen werden: ${esc(x.fail)}</div>`;
+  const msgs = F.fail ? bad(F) : F.items.length ? `<div class="group">${F.items.map(x=>`<button type="button" class="cell" onclick="this.closest('.sheet-bg').remove();adminFeedbackOpen(${x.id})"><div class="grow"><div class="row between"><b>${x.priority?`<span class="pill" style="background:linear-gradient(135deg,#3b5bdb,#183fbf);color:#fff;font-size:11px">💎 Pro</span> `:""}${esc(x.kind_label)}</b>${pill(x.status)}</div>
       <div class="small muted">${esc(x.name)} · ${esc(dateDE(x.ts))} · <i data-g="📸"></i> ${x.files.length}</div><div class="small" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.text)}</div></div><span class="chev">›</span></button>`).join("")}</div>`
-    : `<div class="card muted">Noch keine Nachrichten.</div>`, async () => {}, "Fertig");
-};
+    : `<div class="card muted">Noch keine Nachrichten.</div>`;
+  const errs = E.fail ? bad(E) : E.errors.length ? `<div class="group">${E.errors.map(e=>`<details class="cell" style="display:block"><summary style="list-style:none;cursor:pointer"><div><b>${esc(e.type)}</b> · ${esc(when(e.last))}${e.count>1?` · ${e.count}×`:""}</div>
+      <div class="small muted">${e.users.length ? "Bei: "+esc(e.users.join(", ")) : "System / Hintergrund"}</div><div class="small" style="margin-top:4px;overflow-wrap:anywhere">${esc(String(e.msg || "").split("\n")[0].slice(0, 140))}</div><div class="row between" style="margin-top:4px">${state(e)}<span class="small" style="color:var(--accent)">Details</span></div></summary>
+      <div class="small" style="margin-top:8px;white-space:pre-wrap;word-break:break-word"><b>Wo:</b> ${esc(e.where)}\n<b>Meldung:</b> ${esc(e.msg)}\n<b>Zuerst:</b> ${esc(when(e.first))}</div><button class="cell" style="padding-left:0" onclick="adminErrDel('${esc(e.fp)}',this)"><span class="grow" style="color:var(--bad)">Fehler löschen</span></button></details>`).join("")}</div>
+      <p class="foot">Nutzer sehen nur „Es gab einen Fehler, wird automatisch behoben“. Gemeldete Fehler behebt Claude etwa stündlich, der Server holt sich das Update von selbst. Persönliche Daten werden vorher entfernt.</p>`
+    : `<div class="card" style="text-align:center"><i data-g="ok"></i> Keine Fehler aufgezeichnet.</div>`;
+  const A = [`<div class="sec">Fehler in der App${E.errors ? ` · ${E.errors.length}` : ""}</div>${errs}`, `<div class="sec">Nachrichten von Nutzern${F.items ? ` · ${F.items.length}` : ""}</div>${msgs}`];
+  sheet("Fehler & Nachrichten", (first === "msg" ? A.reverse() : A).join(""), async () => {}, "Fertig");
+}
+window.adminFeedback = () => adminInbox("msg");
+window.adminErrors = () => adminInbox("err");
 window.adminFeedbackOpen = async (id) => {
   const x = (window._fb||[]).find(f=>f.id===id); if (!x) return;
   if (x.status === "neu") { post(`/app/api/admin/feedback/${id}`, {status:"gelesen"}).catch(()=>{}); x.status = "gelesen"; }
@@ -7738,16 +7699,6 @@ window.adminFeedbackOpen = async (id) => {
 };
 window.adminFeedbackDone = async (id, btn) => {
   try { await post(`/app/api/admin/feedback/${id}`, {status:"erledigt"}); toast("Erledigt ✓"); btn.closest(".sheet-bg").remove(); renderAdmin(); } catch(e){ toast(e.message); }
-};
-window.adminErrors = async () => {
-  let r; try { r = await api("/app/api/admin/errors"); } catch(e){ toast(e.message); return; }
-  const when = (iso) => iso ? new Date(iso).toLocaleString("de-DE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
-  const state = (e) => e.transient ? `<span class="pill">Dienst überlastet – geht von allein weg</span>` : e.issue ? `<span class="pill ok">an Entwickler gemeldet (#${esc(e.issue)})</span>` : `<span class="pill">wird gemeldet</span>`;
-  sheet("Fehler", r.errors.length ? `<div class="group">${r.errors.map(e=>`<details class="cell" style="display:block"><summary style="list-style:none;cursor:pointer"><div><b>${esc(e.type)}</b> · ${esc(when(e.last))}${e.count>1?` · ${e.count}×`:""}</div>
-      <div class="small muted">${e.users.length ? "Bei: "+esc(e.users.join(", ")) : "System / Hintergrund"}</div><div style="margin-top:4px">${state(e)}</div></summary>
-      <div class="small" style="margin-top:8px;white-space:pre-wrap;word-break:break-word"><b>Wo:</b> ${esc(e.where)}\n<b>Meldung:</b> ${esc(e.msg)}\n<b>Zuerst:</b> ${esc(when(e.first))}</div><button class="cell" style="padding-left:0" onclick="adminErrDel('${esc(e.fp)}',this)"><span class="grow" style="color:var(--bad)">Fehler löschen</span></button></details>`).join("")}</div>
-      <p class="foot">Nutzer sehen nur „Es gab einen Fehler, wird automatisch behoben“. Gemeldete Fehler behebt Claude etwa stündlich, der Server holt sich das Update von selbst. Persönliche Daten werden vorher entfernt.</p>`
-    : `<div class="card" style="text-align:center"><i data-g="ok"></i> Keine Fehler aufgezeichnet.</div>`, async () => {}, "Fertig");
 };
 window.adminErrDel = async (fp, btn) => {
   if (!confirm("Diesen Fehler aus der Liste löschen? Tritt er wieder auf, erscheint er neu.")) return;
