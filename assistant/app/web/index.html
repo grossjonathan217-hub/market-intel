@@ -1672,6 +1672,20 @@ html:root[data-theme=dark]:not(.x):not(.y) body:not(.th-on){--accent:#9aaeff!imp
 @media (prefers-color-scheme:dark){html:root:not([data-theme=light]):not(.x):not(.y) body:not(.th-on){--accent:#9aaeff!important;--ok:#9aaeff!important}}
 html:root[data-theme=light]:not(.x):not(.y) body:not(.th-on){--accent:#1a3aa8!important;--ok:#1a3aa8!important}
 @media (prefers-color-scheme:light){html:root:not([data-theme=dark]):not(.x):not(.y) body:not(.th-on){--accent:#1a3aa8!important;--ok:#1a3aa8!important}}
+
+/* Neues Design: einheitliche Kopfleiste – links rund, Titel links, rechts rund; ohne Logo, ohne Kasten */
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header{margin:calc(env(safe-area-inset-top) + 4px) 0 0!important;padding:6px 18px 8px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--bg) 82%,transparent)!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 header .top{display:flex!important;align-items:center;gap:10px;min-height:44px}
+body.d2 header .left{display:flex!important;align-items:center;gap:10px;flex:1;min-width:0}
+body.d2 header .left > div{text-align:left!important;flex:1;min-width:0}
+html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2 #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-today #title,html:root:not(.x):not(.y):not(.z):not(.w):not(.v):not(.u):not(.t) body.d2.on-admin #title{font-size:22px!important;font-weight:700!important;letter-spacing:-.4px!important;text-align:left!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.d2 header .brand,#hbrand{display:none!important}
+body.d2 header .hbtn,body.d2 .havatar{width:38px!important;height:38px!important;margin:0!important;flex:none;border-radius:50%}
+body.d2 header .hbtn{background:var(--card)!important;color:#2450d8;box-shadow:0 0 0 1px rgba(17,22,42,.06),0 2px 8px rgba(17,22,42,.06)}
+:root[data-theme=dark] body.d2 header .hbtn{color:#9db4ff;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+body.d2 header .hbtn.hidden,body.d2 .havatar.hidden{display:none!important}
+body.d2 header .hbtn svg{width:19px;height:19px}
+body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurück steht jetzt oben links */
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -1684,7 +1698,7 @@ html:root[data-theme=light]:not(.x):not(.y) body:not(.th-on){--accent:#1a3aa8!im
 <linearGradient id="wxRain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#183fbf"/></linearGradient>
 <linearGradient id="wxBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe46b"/><stop offset="1" stop-color="#ffab1a"/></linearGradient>
 </defs></svg>
-<header><div class="top"><div class="left"><button type="button" class="havatar hidden" id="havatar" aria-label="Profil" onclick="show('more')"></button><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="img" aria-label="YPA"><svg viewBox="40 40 620 620" class="logo"><defs><linearGradient id="lg-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#1a45d2"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="lg-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#1b49de"/><stop offset="1" stop-color="#1941c7"/></radialGradient><radialGradient id="lg-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#1941c7" stop-opacity="0.6"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/></radialGradient><mask id="lg-cres"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs><circle class="halo" cx="500" cy="195" r="170" fill="url(#lg-halo)"/><rect width="700" height="700" fill="url(#lg-ring)" mask="url(#lg-cres)"/><circle cx="348" cy="350" r="76" fill="url(#lg-dot)"/><g class="star"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#8fb0f0"><path class="tw t1" d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path class="tw t2" d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path class="tw t3" d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g><g fill="#3250b1"><circle class="tw t4" cx="222" cy="77" r="7"/><circle class="tw t2" cx="88" cy="343" r="7"/><circle class="tw t3" cx="628" cy="343" r="7"/><circle class="tw t1" cx="527" cy="616" r="7"/></g></svg></span></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
+<header><div class="top"><div class="left"><button type="button" class="havatar hidden" id="havatar" aria-label="Profil" onclick="show('more')"></button><button type="button" class="hbtn hidden" id="hback" aria-label="Zurück" onclick="hBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="img" aria-label="YPA"><svg viewBox="40 40 620 620" class="logo"><defs><linearGradient id="lg-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#86c4ff"/><stop offset="0.5" stop-color="#1a45d2"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="lg-dot" cx="0.42" cy="0.4" r="0.65"><stop offset="0" stop-color="#1b49de"/><stop offset="1" stop-color="#1941c7"/></radialGradient><radialGradient id="lg-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#1941c7" stop-opacity="0.6"/><stop offset="1" stop-color="#1b2f80" stop-opacity="0"/></radialGradient><mask id="lg-cres"><rect width="700" height="700" fill="black"/><circle cx="338" cy="342" r="223" fill="white"/><circle cx="357" cy="358" r="192" fill="black"/><polygon points="348,350 600,-40 760,-40 760,384" fill="black"/></mask></defs><circle class="halo" cx="500" cy="195" r="170" fill="url(#lg-halo)"/><rect width="700" height="700" fill="url(#lg-ring)" mask="url(#lg-cres)"/><circle cx="348" cy="350" r="76" fill="url(#lg-dot)"/><g class="star"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#8fb0f0"><path class="tw t1" d="M146,124 Q150,149 174,153 Q150,157 146,182 Q142,157 118,153 Q142,149 146,124 Z"/><path class="tw t2" d="M591,484 Q594,505 615,509 Q594,513 591,534 Q588,513 567,509 Q588,505 591,484 Z"/><path class="tw t3" d="M107,495 Q109,506 120,508 Q109,510 107,521 Q105,510 94,508 Q105,506 107,495 Z"/></g><g fill="#3250b1"><circle class="tw t4" cx="222" cy="77" r="7"/><circle class="tw t2" cx="88" cy="343" r="7"/><circle class="tw t3" cx="628" cy="343" r="7"/><circle class="tw t1" cx="527" cy="616" r="7"/></g></svg></span><button type="button" class="hbtn hidden" id="hact" aria-label="Mitteilungen" onclick="hAct()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
@@ -1800,7 +1814,7 @@ html:root[data-theme=light]:not(.x):not(.y) body:not(.th-on){--accent:#1a3aa8!im
   <button data-v="light" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
   <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
-  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Profil</button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Ich</button>
 </nav>
 <div id="toast"></div><div id="onb" class="hidden"></div>
 <div id="autherr" role="alert" onclick="this.classList.remove('show')"></div>
@@ -2095,12 +2109,15 @@ function show(v, from){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
-  $("#title").textContent = {today:"Heute",chat:"Assistent",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Profil",account:"Konto",admin:"Administrator"}[v]||"";
-  $("#hbrand").classList.remove("hidden");
+  $("#title").textContent = {today:"Heute",chat:"Assistent",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Ich",account:"Konto",admin:"Administrator"}[v]||"";
+  $("#hbrand").classList.add("hidden");  // neues Design: kein App-Logo in der App
+  const sub = !["today","chat","setup","more","login"].includes(v);  // Unterseite: links Zurück
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
-  $("#havatar").classList.toggle("hidden", v==="chat" || v==="login");
+  $("#hback").classList.toggle("hidden", !sub);
+  $("#havatar").classList.toggle("hidden", sub || v==="chat" || v==="login");
+  $("#hact").classList.toggle("hidden", v!=="today");
   $("#quota").classList.toggle("hidden", v!=="chat" || !myQuota);
-  $("#subtitle").textContent = v==="today" ? new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}) : "";
+  $("#subtitle").textContent = "";  // Datum steht auf „Heute“ im Inhalt
   if (v!=="login") history.replaceState(null, "", "#" + v);  // kein Springen zum gleichnamigen Element
   if (v==="today") loadToday();
   if (v==="chat") { loadMessages(true); startPolling(); } else stopPolling();
@@ -2120,6 +2137,10 @@ window.addEventListener("unhandledrejection", (ev) => { const r = ev.reason; if 
 const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
 const backBtn = () => cameFrom==="today" ? `<button class="back" onclick="show('today')">${BACK_SVG}Heute</button>` : "";
 $("#btn-hist").onclick = () => show("history");
+window.hBack = () => {  // Zurück oben links: erst den Zurück-Schritt der Seite nehmen (z. B. Chat → Verlauf), sonst eine Ebene hoch
+  const b = document.querySelector(".view.active button.back"); if (b) { b.click(); return; }
+  show(({history:"chat",account:"more",admin:"more"})[current] || cameFrom || "today"); };
+window.hAct = () => { if (current === "today") appGuide(); };
 window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e){ toast(e.message); return; }
   lastId = 0; $("#msgs").innerHTML = ""; if (current !== "chat") show("chat"); else loadMessages(true);
   toast("Neuer Chat ✓"); const i = $("#input"); if (i) i.focus(); };

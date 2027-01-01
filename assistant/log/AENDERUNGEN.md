@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.52** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
+- App-Version: **v2.53** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.53 Neues Design Schritt 1: einheitliche Kopfleiste
+- Links runder Knopf (Profilbild, Zurück oder Verlauf), Titel links, rechts runder Knopf
+- App-Logo in der App ausgeblendet
+- Zurück oben links statt im Inhalt; Tab „Profil“ heißt jetzt „Ich“
+- Glocke auf Heute öffnet die Mitteilungen
 
 ### 29.12.2026 – v2.52 Tastatur bleibt offen
 - Tastatur schloss sich manchmal direkt beim Öffnen – jetzt gilt sie erst als zu, wenn sie vorher wirklich offen war

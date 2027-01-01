@@ -19,6 +19,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Später: echte Apple-Maps-Karte (MapKit JS, braucht Apple-Entwicklerkonto – dasselbe wie „Mit Apple anmelden“)
 
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
+- Claude: Neues Design Schritt für Schritt einbauen (Bauplan `log/DESIGN_NEU.md`)
 
 ## 💎 Premium-Einrichtung (Prüfung 21.12.2026, mit `dev/erreichbar.py`)
 - [x] „Abos & Fristen“-Übersicht (`premWatch`/`watchSheet`) wird nirgends angezeigt – nur „Hinzufügen“ über Finanzen › Abos erreichbar.
@@ -119,6 +120,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [ ] Goldenes App-Symbol auf dem iPhone testen: auswählen → „Link kopieren“ → YPA entfernen → Link in Safari öffnen → Teilen → Zum Home-Bildschirm.
 
 ## Fehler / Prüfen
+- [ ] Test `test_feedback_to_admin` schlägt selten fehl (Ordner für Feedback-Bilder fehlt), allein läuft er grün – Ursache suchen
 - [x] Test `test_free_slots` läuft wieder (alle 267 Tests grün).
 
 ## Startup Teens (Dokument „YPA – Startup Teens Vorbereitung“)
