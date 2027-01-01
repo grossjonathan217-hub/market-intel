@@ -29,6 +29,7 @@ PAGES = {
     "listen": "show('todos'); await wait(700);",
     "einrichtung": "show('setup'); await wait(800);",
     "profil": "show('more'); await wait(800);",
+    "cockpit": "show('today'); await wait(900); show('cockpit'); await wait(700);",
     "admin": "show('admin'); await wait(900);",
     "liste": "show('todos'); await wait(600); openList(1); await wait(700);",
     "personen": "show('todos'); await wait(600); openList(1); await wait(700); listPeople(); await wait(700);",
@@ -36,7 +37,7 @@ PAGES = {
     "leeren": "show('todos'); await wait(600); openList(1); await wait(700); listClearAll(); await wait(500);",
     "planung": RESET + "show('today'); await wait(900); todayPage('planung'); await wait(700);",
 }
-TITLES = {"heute": "Heute", "chat": "Chat", "listen": "Listen", "einrichtung": "Einrichtung", "profil": "Profil",
+TITLES = {"heute": "Heute", "chat": "Chat", "listen": "Listen", "einrichtung": "Einrichtung", "cockpit": "Cockpit", "profil": "Profil",
           "admin": "Admin", "liste": "Liste", "personen": "Teilen & Personen", "bearbeiten": "Bearbeiten", "planung": "Anstehend", "leeren": "Liste leeren"}
 
 

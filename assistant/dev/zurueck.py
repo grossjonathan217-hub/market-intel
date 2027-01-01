@@ -1,7 +1,7 @@
 """Prüft alle Zurück-Pfeile: öffnet jede Seite/jedes Blatt der App, tippt auf ‹ und meldet, was nicht zugeht.
 
     python dev/zurueck.py [owner|guest|free|pro] [muster]
-    python dev/zurueck.py guest heute|einrichtung|profil|listen   alle Antipp-Flächen dieses Tabs durchgehen
+    python dev/zurueck.py guest heute|einrichtung|cockpit|profil|listen  alle Antipp-Flächen dieses Tabs durchgehen
 
 Startet den Test-Server bei Bedarf selbst. Gesucht werden Funktionen ohne Pflicht-Argumente,
 die listPage(…), pageBar(…) oder sheet(…) aufrufen. Ausgabe: nur Fehler + Zusammenfassung.
@@ -105,7 +105,7 @@ def server_up() -> bool:
 def main(argv: list[str]) -> int:
     who = argv[0] if argv and argv[0] in ("owner", "guest", "free", "pro") else "guest"
     muster = next((a for a in argv if a not in ("owner", "guest", "free", "pro")), "")
-    tabs = {"heute": "today", "einrichtung": "setup", "profil": "more", "listen": "todos"}
+    tabs = {"heute": "today", "einrichtung": "setup", "cockpit": "cockpit", "profil": "more", "listen": "todos"}
     names = ["@@" + tabs[muster]] if muster in tabs else openers(open(HTML, encoding="utf-8").read(), muster)
     proc = None
     if not server_up():

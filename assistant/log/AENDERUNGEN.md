@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.53** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
+- App-Version: **v2.54** (`app/web/sw.js`). Tests: 448 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.54 Neues Design Schritt 2: Cockpit
+- Tabs unten: Heute · Assistent · Cockpit · Ich
+- Neue Seite Cockpit: 6 Kacheln mit Stand, Schnell erreichbar, unten 12 weitere Funktionen mit Pro (Pro-Nutzer sehen ihre Pro-Kacheln)
+- Einrichtung jetzt unter Ich (mit Zurück)
 
 ### 01.01.2027 – v2.53 Neues Design Schritt 1: einheitliche Kopfleiste
 - Links runder Knopf (Profilbild, Zurück oder Verlauf), Titel links, rechts runder Knopf

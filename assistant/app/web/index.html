@@ -1686,6 +1686,19 @@ body.d2 header .hbtn{background:var(--card)!important;color:#2450d8;box-shadow:0
 body.d2 header .hbtn.hidden,body.d2 .havatar.hidden{display:none!important}
 body.d2 header .hbtn svg{width:19px;height:19px}
 body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurück steht jetzt oben links */
+
+/* Cockpit */
+#cockpit{padding:4px 16px 110px}
+.ck-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.ck-t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:0;border-radius:20px;padding:14px;min-height:104px;color:var(--text);box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05);cursor:pointer}
+.ck-t b{font-size:16px;font-weight:650;margin-top:auto}.ck-t small{font-size:12.5px;color:var(--muted);line-height:1.3}
+.ck-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);margin-bottom:10px}.ck-ic svg{width:19px;height:19px}
+.ck-q{display:flex;flex-wrap:wrap;gap:8px}.ck-q button{border:0;border-radius:999px;padding:9px 14px;background:var(--card);color:var(--text);font-size:14px;font-weight:600;box-shadow:0 0 0 1px rgba(17,22,42,.06);cursor:pointer}
+.ck-pro{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;border:0;border-radius:20px;padding:13px 14px;text-align:left;color:var(--text);background:linear-gradient(135deg,#eef2ff,#e3e9ff);box-shadow:0 0 0 1px rgba(36,80,216,.14);cursor:pointer}
+:root[data-theme=dark] .ck-pro{background:linear-gradient(135deg,rgba(42,86,224,.22),rgba(20,47,143,.22))}
+.ck-pro .g{flex:1}.ck-pro b{display:block;font-size:15px}.ck-pro small{color:var(--muted);font-size:12.5px}
+.ck-pi{display:flex}.ck-pi svg{width:26px;height:26px;padding:5px;border-radius:9px;background:#2450d8;color:#fff;margin-right:-6px;box-shadow:0 0 0 2px var(--card)}
+.ck-tag{font-size:11px;font-weight:800;letter-spacing:.06em;color:#fff;background:linear-gradient(135deg,#2a56e0,#142f8f);border-radius:999px;padding:4px 9px}
 </style>
 </head>
 <body class="d2 d3 on-today">
@@ -1790,6 +1803,7 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
   <section id="view-todos" class="view"><div id="todos"></div></section>
   <section id="view-light" class="view"><div id="light"></div></section>
   <section id="view-setup" class="view"><div id="setup"></div></section>
+  <section id="view-cockpit" class="view"><div id="cockpit"></div></section>
   <section id="view-account" class="view"><div id="account"></div></section>
   <section id="view-more" class="view"><div id="more"></div></section>
   <section id="view-admin" class="view"><div id="admin"></div></section>
@@ -1813,7 +1827,7 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
   <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12c0-4 3.6-7 8-7s8 3 8 7Z"/></svg>Assistent</button>
   <button data-v="light" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Licht</button>
   <button data-v="todos" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>To-dos</button>
-  <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einrichtung</button>
+  <button data-v="cockpit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Cockpit</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>Ich</button>
 </nav>
 <div id="toast"></div><div id="onb" class="hidden"></div>
@@ -2104,14 +2118,14 @@ function show(v, from){
   document.querySelectorAll(".sheet-bg,.ablk-bg").forEach(el => el.remove());  // offene Fenster beim Tab-Wechsel schließen
   openListPage = null;
   cameFrom = from || null;
-  current = v; document.body.classList.toggle("main-v", ["today","chat","setup","more"].includes(v)); document.body.classList.toggle("on-today", v === "today"); document.body.classList.toggle("on-admin", v === "admin");
+  current = v; document.body.classList.toggle("main-v", ["today","chat","cockpit","more"].includes(v)); document.body.classList.toggle("on-today", v === "today"); document.body.classList.toggle("on-admin", v === "admin");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-"+v));
-  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more"}[v]||v)));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===({history:"chat",account:"more",admin:"more",setup:"more"}[v]||v)));
   $("#composer").classList.toggle("hidden", v!=="chat");
   $("#ctx").classList.toggle("hidden", v!=="chat" || !helpCtx);
-  $("#title").textContent = {today:"Heute",chat:"Assistent",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",more:"Ich",account:"Konto",admin:"Administrator"}[v]||"";
+  $("#title").textContent = {today:"Heute",chat:"Assistent",history:"Verlauf",light:"Licht",todos:"To-dos",setup:"Einrichtung",cockpit:"Cockpit",more:"Ich",account:"Konto",admin:"Administrator"}[v]||"";
   $("#hbrand").classList.add("hidden");  // neues Design: kein App-Logo in der App
-  const sub = !["today","chat","setup","more","login"].includes(v);  // Unterseite: links Zurück
+  const sub = !["today","chat","cockpit","more","login"].includes(v);  // Unterseite: links Zurück
   $("#btn-hist").classList.toggle("hidden", v!=="chat");
   $("#hback").classList.toggle("hidden", !sub);
   $("#havatar").classList.toggle("hidden", sub || v==="chat" || v==="login");
@@ -2124,6 +2138,7 @@ function show(v, from){
   if (v==="light") renderLight();
   if (v==="todos") { if (prevView !== "todos") window._listsTodos = !!window._goMyTodos; window._goMyTodos = false; renderTodos(); }
   if (v==="setup") loadSetup();
+  if (v==="cockpit") renderCockpit();
   sbOn(v);
   if (v==="more") renderMore();
   if (v==="history") loadHistory();
@@ -2139,7 +2154,7 @@ const backBtn = () => cameFrom==="today" ? `<button class="back" onclick="show('
 $("#btn-hist").onclick = () => show("history");
 window.hBack = () => {  // Zurück oben links: erst den Zurück-Schritt der Seite nehmen (z. B. Chat → Verlauf), sonst eine Ebene hoch
   const b = document.querySelector(".view.active button.back"); if (b) { b.click(); return; }
-  show(({history:"chat",account:"more",admin:"more"})[current] || cameFrom || "today"); };
+  show(cameFrom || ({history:"chat",account:"more",admin:"more",setup:"more"})[current] || "today"); };
 window.hAct = () => { if (current === "today") appGuide(); };
 window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e){ toast(e.message); return; }
   lastId = 0; $("#msgs").innerHTML = ""; if (current !== "chat") show("chat"); else loadMessages(true);
@@ -2373,7 +2388,7 @@ const TOUR = () => [
   {el: "#today .tb-foot", t: "Anpassen", x: "Lege selbst fest, was auf Heute oben steht und was ausgeblendet wird."},
   {el: '#tabs [data-v="chat"]', t: "Dein Assistent", x: "Hier schreibst oder sprichst du mit YPA. Sag einfach: „Erinnere mich morgen um 7 an Sport“ – er erledigt den Rest."},
   {before: () => show("chat"), el: "#composer", t: "Schreiben oder sprechen", x: "Tippe deine Frage oder halte das Mikrofon. Du kannst auch Fotos und PDFs schicken – YPA liest und erklärt sie."},
-  {el: '#tabs [data-v="setup"]', t: "Einrichtung", x: "Hier verbindest du YPA mit Wohnort, Kalender, E-Mails und deinem iPhone."},
+  {el: '#tabs [data-v="cockpit"]', t: "Cockpit", x: "Alle Funktionen auf einen Blick: Planen, Schule, Wetter, Unterwegs und mehr. Verbinden kannst du alles unter Ich → Einrichtung."},
   {before: () => show("setup"), el: () => document.querySelector("#setup > .group"), t: "Als Nächstes", x: "Die wichtigsten Schritte zuerst. Jede Zeile führt dich mit einer kurzen Anleitung ans Ziel."},
   {el: () => document.querySelector("#setup .pyr-row"), t: "Alles einrichten", x: "Jede Zeile öffnet ein Fenster mit allem, was dazugehört – nichts klappt auf, nichts wird unübersichtlich."},
   {before: () => show("more"), el: () => document.querySelector("#more .p2-me") || document.querySelector("#more > *"), t: "Dein Profil", x: "Konto, Tarif und alle Einstellungen. Hier kannst du upgraden und Tarife vergleichen."},
@@ -3323,6 +3338,39 @@ async function mtStop(){
   await R.q;
   try { await post(`/app/api/notes/${R.id}`, {finish: Math.round((Date.now() - R.t0) / 60000)}); } catch(e){ toast(e.message); }
   return R.id;
+}
+
+/* Cockpit (neues Design): 6 Kacheln mit Stand, „Schnell erreichbar“ als kleine Knöpfe, unten Pro */
+const CK_IC = {planen:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', schule:'<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+  wetter:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  unterwegs:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2-4M15 21l2-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>',
+  mitschriften:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', wecker:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M19 3l3 3"/>',
+  home:'<path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>', geld:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>', ziel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  routine:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', brief:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>', auge:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'};
+const ckSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${CK_IC[k] || ""}</svg>`;
+async function renderCockpit(){
+  const el = $("#cockpit");
+  let c = null; try { c = JSON.parse(localStorage.getItem(TODAY_KEY) || "null"); } catch(_){}
+  const d = (c && c.d) || {}, td = (c && c.td) || {}, W = d.wetter || null, S = d.school || null;
+  const todos = (td.today || []).length, ev = ((d.days && d.days[0] && d.days[0].events) || []).length;
+  const tiles = [["planen", "Planen", `${ev} ${ev === 1 ? "Termin" : "Termine"} · ${todos} To-dos`, "show('todos','cockpit')"],
+    ["schule", "Schule", S && S.label ? S.label : "Stundenplan & Hausaufgaben", "todayPage('schule')"],
+    ["wetter", "Wetter", W && W.now != null ? `${Math.round(W.now)}°${W.txt ? " · " + W.txt : ""}` : "Heute & nächste Tage", "wxPage()"],
+    ["unterwegs", "Unterwegs", "Bus & Bahn von A nach B", "abPage()"],
+    ["mitschriften", "Mitschriften", "Aufnehmen & zusammenfassen", "notesPage()"],
+    ["wecker", "Wecker", "Wecken mit dem iPhone", "goSetup('wecker')"]];
+  const quick = [["Kalender", "todayPage('termine')"], ["E-Mails", "todayPage('mails')"], ["Erinnerungen", "remPage()"], ["Listen", "todayPage('listen')"],
+    ["Hausaufgaben", "todayPage('hausaufgaben')"], ["Bildschirmzeit", "goSetup('screen')"], ["Alle", "featuresPage()"]];
+  const pro = isPrem();
+  const proTiles = [["home", "Zuhause", "Licht & Geräte", "homePage()"], ["geld", "Finanzen", "Abos & Fristen", "finPage()"], ["ziel", "Ziele", "Schritt für Schritt", "todayPage('ziele')"],
+    ["routine", "Routinen", "Läuft von selbst", "routinesSheet()"], ["brief", "Morgenbrief", "Jeden Morgen", "briefSheet()"], ["auge", "Beobachten", "Webseiten im Blick", "watchSheet()"]];
+  const tile = ([k, n, st, go]) => `<button type="button" class="ck-t" onclick="${go}"><span class="ck-ic">${ckSvg(k)}</span><b>${n}</b><small>${esc(st)}</small></button>`;
+  let h = `<div class="ck-grid">${tiles.map(tile).join("")}</div>`;
+  if (pro) h += `<div class="sec">Pro</div><div class="ck-grid">${proTiles.map(tile).join("")}</div>`;
+  h += `<div class="sec">Schnell erreichbar</div><div class="ck-q">${quick.map(([n, go]) => `<button type="button" onclick="${go}">${n}</button>`).join("")}</div>`;
+  if (!pro) h += `<button type="button" class="ck-pro" onclick="premiumSheet()"><span class="ck-pi">${["home","geld","ziel"].map(ckSvg).join("")}</span><span class="g"><b>12 weitere Funktionen mit Pro</b><small>Zuhause, Finanzen, Ziele …</small></span><span class="ck-tag">PRO</span></button>`;
+  el.innerHTML = h;
+  if (!c) loadToday().then(() => { if (current === "cockpit") renderCockpit(); }).catch(() => {});
 }
 window.notesPage = async () => {
   let d; try { d = await api("/app/api/notes"); } catch(e){ toast(e.message); return; }
@@ -7635,6 +7683,7 @@ async function renderMoreInner(){
       next: S.cancelled ? null : (S.first_due || (onPrem ? P.until : R.until)), cancelled: !!S.cancelled} : null;
   }
   h += isGuest ? aboCard(me) + tfLink() : "";
+  h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis" onclick="show('setup','more')"><span class="badge b-blue">⚙️</span><div class="grow"><b>Einrichtung</b><div class="small muted">Kalender, Schule, E-Mail verbinden</div></div><span class="chev">›</span></button></div>`;
   h += quickTiles();
   if (!isGuest) h += `<div class="group" style="margin-top:12px"><button class="cell ic" data-sb="Admin Nutzer Konten Anfragen Einladungen KI-Kosten Gemini Tarif Tageslimit Kalender Untis Licht Govee Telegram Fehler Spenden Premium vergeben" onclick="localStorage.setItem('ypa-adm-tab','adm');show('today')"><span class="badge b-gray">🛡️</span><div class="grow">Administrator<div class="small muted">Konten, Anfragen, Einladungen, Mitteilungen an alle</div></div>${window._pendN?`<span class="pill" style="background:var(--accent);color:#fff">${window._pendN} neu</span>`:""}<span class="chev">›</span></button></div>`;
   if (isGuest && me.limit && !me.limit.unlimited){  // nur mit Tageslimit wichtig – ohne Limit steht es im Monatsbericht
@@ -8118,7 +8167,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && cu
   window.addEventListener("touchend", e => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
     if (dy > 90){ toast("Aktualisiere …"); loadToday(true).then(() => toast("Aktuell ✓")); } }, {passive:true});
 })();
-const VIEWS = ["today","chat","history","light","todos","setup","more","account","admin"];
+const VIEWS = ["today","chat","history","light","todos","setup","cockpit","more","account","admin"];
 window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (VIEWS.includes(v) && !(v==="admin" && isGuest) && v!==current && !$("#tabs").classList.contains("hidden")) show(v); });
 start();
 </script>
