@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.62** (`app/web/sw.js`). Tests: 453 grün (`python -m pytest -q`).
+- App-Version: **v2.63** (`app/web/sw.js`). Tests: 453 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.63 Admin-Konto im Pro-Design
+- Ich (Admin): gleiche Kacheln wie Pro + dunkelblaue Karte „✦ Pro · Administrator“ mit Knopf zum Admin
+- Admin-Überblick auf Heute: Kostenlos / Pro (kein doppeltes „Pro“ mehr)
+- Admin-Unterseiten (Kostenlos upgraden, Tageslimit, Sparmodus, Vorlagen, Werkzeug-Auswahl) laden ihre Daten selbst – kein Fehler mehr, wenn die Admin-Seite noch nicht offen war
 
 ### 01.01.2027 – v2.62 Komet-Logo, Zahlen mittig, Geburtstag
 - Komet-Logo ohne Hintergrund oben rechts in Cockpit und Ich: Stern blinkt, Funken funkeln, Ende läuft spitz zu

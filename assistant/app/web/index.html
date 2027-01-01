@@ -2951,7 +2951,7 @@ async function loadToday(fresh){
   try { localStorage.setItem(TODAY_KEY, JSON.stringify({d, td})); } catch(_){}
   if (current === "today") await renderToday(d, td);
 }
-/* Admin-Überblick auf „Heute“: Konten nach kostenlos / Pro / Pro, Fehler und Server-Stand (höchstens jede Minute neu geladen) */
+/* Admin-Überblick auf „Heute“: Konten nach Kostenlos / Pro (alte Pro + Premium zusammen), Fehler und Server-Stand (höchstens jede Minute neu geladen) */
 let admCache = null;
 async function adminCard(){
   if (!admCache || Date.now() - admCache.t > 60000){ try { admCache = {t: Date.now(), a: await qget("/app/api/admin")}; } catch(_){ if (!admCache) return ""; } }
@@ -2959,7 +2959,7 @@ async function adminCard(){
   const v = (appVersion || "").replace(/^ypa-/, "");
   return `<button class="xadm" onclick="admList('all')"><div class="xh"><span class="xt">Admin-Überblick</span><span class="xok${E ? " warn" : ""}"><i></i>${E ? `${E} Fehler (7 Tage)` : "Server läuft"}${v ? ` · ${esc(v)}` : ""}</span></div>
     <div class="xg"><div><b>${a.count}</b><span>Konten</span></div><div><b>${a.active_week}</b><span>aktiv (7 T.)</span></div><div class="t-err"><b>${E}</b><span>Fehler</span></div>
-    <div><b>${T.free}</b><span>Kostenlos</span></div><div class="t-pro"><b>${T.pro}</b><span>Pro</span></div><div class="t-prem"><b>${T.premium}</b><span>Pro</span></div></div></button>`;
+    <div><b>${T.free}</b><span>Kostenlos</span></div><div class="t-pro" style="grid-column:span 2"><b>${(T.pro || 0) + (T.premium || 0)}</b><span>Pro</span></div></div></button>`;
 }
 function reportErr(where, e){  // Fehler in der App an den Server melden (einmal je Fehler und Sitzung)
   try { const k = where + "|" + (e && e.message); window._errSent = window._errSent || {}; if (window._errSent[k]) return; window._errSent[k] = 1;
@@ -7295,6 +7295,8 @@ window.viewReset = () => sheet("Testkonto neu starten", `<div class="group">${VI
   async (bg) => { await post("/app/api/admin/view", {module: bg.querySelector("input[name=m]:checked").value, tier: viewTier, reset: true}); await reloadAs("today"); }, "Neu starten");
 window.viewBack = async () => { try { await post("/app/api/view/back"); } catch(_){} await reloadAs("admin"); };
 
+/* Admin-Daten: falls die Admin-Seite noch nicht geladen ist, jetzt holen (statt Fehler) */
+async function admData(){ if (window._adm) return window._adm; try { return (window._adm = await api("/app/api/admin")); } catch(e){ toast(e.message); return null; } }
 async function renderAdmin(){
   const el = $("#admin");
   let a; try { a = await api("/app/api/admin"); } catch(e){ el.innerHTML = `<button class="back" onclick="show('more')">${BACK_SVG}Profil</button><div class="card muted">${esc(e.message)}</div>`; return; }
@@ -7752,25 +7754,25 @@ window.adminErrDel = async (fp, btn) => {
   if (!confirm("Diesen Fehler aus der Liste löschen? Tritt er wieder auf, erscheint er neu.")) return;
   try { await post(`/app/api/admin/errors/${fp}/delete`, {}); btn.closest("details").remove(); toast("Gelöscht ✓"); admCache = null; } catch(e){ toast(e.message); }
 };
-window.adminLimit = () => { const a = window._adm;
+window.adminLimit = async () => { const a = await admData(); if (!a) return;
   sheet("Tageslimit", `<div class="sec">Ausführliche Antworten</div><div class="group"><div class="cell"><input class="field2" name="soft" type="number" inputmode="numeric" min="5" max="2000" value="${a.soft||30}"></div></div>
     <p class="foot">So viele ausführliche Antworten hat ein kostenloses Konto pro Tag (5–2000). Danach antwortet YPA kürzer und ohne teure Werkzeuge wie Recherche oder Bilder. To-dos, Erinnerungen und Wecker zählen nicht mit.</p>
     <div class="sec">Obergrenze</div><div class="group"><div class="cell"><input class="field2" name="limit" type="number" inputmode="numeric" min="10" max="2000" value="${a.limit}"></div></div>
     <p class="foot">Schutz vor Missbrauch: mehr Nachrichten pro Tag gehen auch im Kurzmodus nicht (10–2000). Pro, Pro und du selbst habt kein Limit.</p>`,
     async (bg) => { const f = bg.querySelector("form"); await post("/app/api/admin/settings", {limit: f.limit.value, soft: f.soft.value}); toast("Gespeichert ✓"); renderAdmin(); });
 };
-window.adminToolStats = () => { const t = window._adm.tool_stats || {}, m = Object.entries(t.misses||{}).sort((x,y)=>y[1]-x[1]);
+window.adminToolStats = async () => { const A = await admData(); if (!A) return; const t = A.tool_stats || {}, m = Object.entries(t.misses||{}).sort((x,y)=>y[1]-x[1]);
   const total = m.reduce((x,[,n])=>x+n,0);
   sheet("Werkzeug-Auswahl", `<p class="foot">Damit die KI günstiger ist, bekommen Nutzerkonten nur die passenden Werkzeuge. Fehlt eins, holt die KI die Gruppe selbst nach – das dauert kurz länger. Häufige Gruppen hier bitte melden, dann wird die Auswahl verbessert.</p>
     <div class="group"><div class="cell"><span class="grow">Nachrichten mit Auswahl</span><span class="val">${t.routed||0}</span></div><div class="cell"><span class="grow">Nachforderungen</span><span class="val">${total}${t.routed ? ` (${Math.round(total/t.routed*100)} %)` : ""}</span></div></div>
     ${m.length ? `<div class="sec">Nachgeforderte Gruppen</div><div class="group">${m.map(([g,n])=>`<div class="cell"><span class="grow">${esc(g)}</span><span class="val">${n}</span></div>`).join("")}</div>` : ""}`, async () => {}, "Fertig");
 };
-window.adminFree = () => { const a = window._adm;
+window.adminFree = async () => { const a = await admData(); if (!a) return;
   sheet("Kostenlos upgraden", `<div class="group"><label class="cell"><span class="grow">Pro ohne Zahlung</span><input type="checkbox" name="free" ${a.free_upgrades?"checked":""} style="width:22px;height:22px"></label></div>
     <p class="foot">Solange das an ist, schaltet jeder Nutzer Pro mit einem Tipp frei – ohne Zahlungsmittel und ohne Abbuchung. Vor dem Start ausschalten: Dann läuft wieder die normale Kasse. Schon freigeschaltete Konten behalten ihr Paket, bis du entscheidest, wie es weitergeht.</p>`,
     async (bg) => { await post("/app/api/admin/settings", {free_upgrades: bg.querySelector("form").free.checked}); toast("Gespeichert ✓"); renderAdmin(); });
 };
-window.adminSaver = () => { const a = window._adm;
+window.adminSaver = async () => { const a = await admData(); if (!a) return;
   sheet("Gemini-Sparmodus", `<div class="group"><label class="cell"><span class="grow">Sparmodus für alle Konten</span><input type="checkbox" name="saver" ${a.saver?"checked":""} style="width:22px;height:22px"></label></div>
     <div class="card small"><b>Was er macht</b><ul style="margin:6px 0 0;padding-left:18px">
       <li>„Danke“ und „Okay“ werden ohne KI beantwortet.</li>
@@ -7810,7 +7812,7 @@ window.adminCost = async () => {
     <p class="foot">Modelle im Chat: Kostenlos = sparsam (Flash-Lite), Pro = Flash mit mehr Nachdenken, Pro = Flash und bei schweren Fragen (Erklärungen, Mathe, Aufsätze, Planung, lange Nachrichten, Fotos) das starke Modell.</p>
     <p class="foot">Gezählt werden die Tokens, die Google bei jeder Antwort meldet, umgerechnet mit den Google-Listenpreisen (geschätzt, 1 $ ≈ 0,92 €). Mit dem kostenlosen Gemini-Schlüssel zahlst du tatsächlich 0 € – dann siehst du, was es bezahlt kosten würde.</p>`, async () => {}, "Fertig");
 };
-window.adminTemplates = () => { const t = window._adm.templates || {};
+window.adminTemplates = async () => { const A = await admData(); if (!A) return; const t = A.templates || {};
   const row = (k, name) => `<div class="cell" style="display:block"><div class="small muted">${name}</div><input class="field2" name="${k}" type="url" placeholder="https://www.icloud.com/shortcuts/…" value="${esc(t[k]||"")}"></div>`;
   sheet("Kurzbefehl-Vorlagen", `<p class="foot" style="padding-top:0">Einmal von dir angelegt, können Nutzer die Kurzbefehle mit <b>einem Tipp</b> hinzufügen. Sie fügen dann nur noch ihren eigenen Link ein, der schon kopiert ist.</p>
     <div class="card small"><b>So erstellst du eine Vorlage</b><ol style="margin:6px 0 0;padding-left:18px">
@@ -8124,7 +8126,7 @@ async function renderMoreInner(){
     book: IC('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>')};
   const tile = (ic, t, u, go, words) => `<button type="button" class="ich-t" data-sb="${esc(words || "")}" onclick="${go}"><span class="ich-i">${ic}</span><b>${t}</b><small>${u}</small></button>`;
   const row = (ic, t, go, words) => `<button type="button" class="cell ic ich-r" data-sb="${words}" onclick="${go}"><span class="ich-ri">${ic}</span><span class="grow">${t}</span><span class="chev">›</span></button>`;
-  const tiles = isGuest ? `<div class="ich-g">${tile(I.set, "Einrichtung", "Kalender, Schule, E-Mail", "show('setup','more')", "Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis")}${tile(I.spark, "Dein Assistent", "Stimme, Charakter", "ichSub('ass','Dein Assistent')", sb(W.ass))}
+  const tiles = true ? `${isGuest ? "" : `<div class="p2-abo prem adm-pro"><div class="grow"><div class="p2-tier">✦ Pro · Administrator</div><div class="small">Alles freigeschaltet · ohne Limit</div></div><button type="button" class="p2-sm" onclick="localStorage.setItem('ypa-adm-tab','adm');show('today')">Admin</button></div>`}<div class="ich-g">${tile(I.set, "Einrichtung", "Kalender, Schule, E-Mail", "show('setup','more')", "Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis")}${tile(I.spark, "Dein Assistent", "Stimme, Charakter", "ichSub('ass','Dein Assistent')", sb(W.ass))}
     ${tile(I.bell, "Mitteilungen", pushOn ? "An · Newsletter" : "Aus · jetzt einschalten", "ichSub('mit','Mitteilungen')", sb(W.mit))}${tile(I.moon, "Nicht stören", "Schule & Schlafen", "fokusPage()", "Nicht stören Fokus Schule Schlafenszeit Schlafen Ruhe")}</div>
     <div class="sec">Anpassen</div>${quickTiles()}` : `<div class="group" style="margin-top:12px">${row(I.set, "Einrichtung", "show('setup','more')", "Einrichtung")}${row(I.spark, "Dein Assistent", "ichSub('ass','Dein Assistent')", sb(W.ass))}${row(I.bell, "Mitteilungen", "ichSub('mit','Mitteilungen')", sb(W.mit))}</div><div class="sec">Anpassen</div>${quickTiles()}`;
   h = h.slice(0, tilesAt) + tiles + h.slice(tilesAt);
