@@ -132,3 +132,7 @@ def test_entwurf_lists_screens():
     assert m.read_auswahl("# x\na.html 2 Heute ✓\n\nb.html 0") == [("a.html", 2, "Heute ✓"), ("b.html", 0, "b.html 0")]
     mixed = m.board_html("", [("a.html", 2, "A"), ("b.html", 2, "B")], "Vergleich")
     assert "a.html#2" in mixed and "b.html#2" in mixed
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        sp = m.make_solo(os.path.join(d, "a.html"), "<head></head><body>x</body>", "a", ".k{color:red}")
+        assert ".k{color:red}" in open(sp, encoding="utf-8").read()

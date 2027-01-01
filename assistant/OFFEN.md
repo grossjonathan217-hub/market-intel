@@ -14,7 +14,9 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## 🎨 Neues Design + Tarife Kostenlos/Pro (Entwürfe bestätigt, Einbau offen)
 - [ ] Einrichtung überarbeiten und neu bearbeiten (Inhalte, Schritte, Reihenfolge) – Nutzer-Wunsch beim Design-Durchgang
 - [ ] Alle 16 Seiten sind als Entwurf bestätigt (Liste: `dev/entwuerfe/auswahl.txt`, nur lokal). Einbau erst nach „okay mach weiter“
-- [ ] Offen beim Besitzer: neuer Pro-Preis · Umgang mit bisherigen Pro-Kunden · Karte: Apple Maps (Entwicklerkonto) oder freie Karte im Apple-Stil
+- [x] Entschieden: Pro 20 €/Monat · 180 €/Jahr · Schüler 14 €/Monat · keine Alt-Pro-Kunden · Karte: freie Vektorkarte im Apple-Stil
+- [ ] Einheitliches Design: überwiegend Blau, gleiche Kopfleiste auf jeder Seite, App-Logo in der App nicht mehr zeigen
+- [ ] Später: echte Apple-Maps-Karte (MapKit JS, braucht Apple-Entwicklerkonto – dasselbe wie „Mit Apple anmelden“)
 
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
 

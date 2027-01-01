@@ -10,6 +10,7 @@ Eine Entwurfs-Datei enthält Handy-Bildschirme als <section class="screen" data-
                                                              (→ dev/shots/vergleich_NN.png, gleiche Reihenfolge nötig)
   python dev/entwurf.py auswahl dev/entwuerfe/auswahl.txt    gewählte Seiten aus verschiedenen Entwürfen als Tafeln
                                                              (Zeile: „datei.html N Name“, N ab 0; → <txt-name>_tafelN.png)
+  … auswahl liste.txt --css gemeinsam.css                   dieselben Stile (z. B. einheitliche Kopfleiste) in jede Seite
 Ausgabe: dev/shots/<datei>_tafelN.png (groß, für den Nutzer) und _klein.png (zum Selbst-Ansehen, spart Token).
 """
 import os, re, sys
@@ -42,7 +43,8 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 0
     if argv[0] == "auswahl":
-        return auswahl(os.path.abspath(argv[1]), int(argv[argv.index("--pro-tafel") + 1]) if "--pro-tafel" in argv else 4)
+        css = open(argv[argv.index("--css") + 1], encoding="utf-8").read() if "--css" in argv else ""
+        return auswahl(os.path.abspath(argv[1]), int(argv[argv.index("--pro-tafel") + 1]) if "--pro-tafel" in argv else 4, css)
     if argv[0] == "vergleich":
         return vergleich([os.path.abspath(a) for a in argv[1:] if not a.startswith("--")])
     path = os.path.abspath(argv[0])
@@ -68,8 +70,11 @@ def main(argv: list[str]) -> int:
     return _render(jobs, out, [solo_path], f"{len(names)} Bildschirme → {len(out)} Tafeln: ")
 
 
-def make_solo(path: str, html: str, base: str) -> str:
-    """Einzelansicht: #N zeigt nur Bildschirm N (ohne Rand), damit die Tafel ihn per iframe einbinden kann."""
+def make_solo(path: str, html: str, base: str, css: str = "") -> str:
+    """Einzelansicht: #N zeigt nur Bildschirm N (ohne Rand), damit die Tafel ihn per iframe einbinden kann.
+    css: gemeinsame Stile, die zuletzt geladen werden (gewinnen gegen die Stile der Datei)."""
+    if css:
+        html = html.replace("</body>", f"<style>{css}</style></body>", 1) if "</body>" in html else html + f"<style>{css}</style>"
     solo = html.replace("</head>", """<style>body.solo{margin:0!important;padding:0!important;background:none!important}
 body.solo .screen{display:none!important}body.solo .screen.on{display:block!important;margin:0!important}</style>
 <script>addEventListener('DOMContentLoaded',()=>{if(!location.hash)return;document.body.classList.add('solo');
@@ -118,8 +123,8 @@ def read_auswahl(text: str) -> list[tuple[str, int, str]]:
     return rows
 
 
-def auswahl(txt: str, per: int) -> int:
-    """Gewählte Seiten (aus verschiedenen Entwurfs-Dateien) zu Tafeln zusammenstellen."""
+def auswahl(txt: str, per: int, css: str = "") -> int:
+    """Gewählte Seiten (aus verschiedenen Entwurfs-Dateien) zu Tafeln zusammenstellen; css = gemeinsame Stile."""
     folder = os.path.dirname(txt); base = os.path.splitext(os.path.basename(txt))[0]
     rows = read_auswahl(open(txt, encoding="utf-8").read())
     os.makedirs(SHOTS, exist_ok=True)
@@ -127,7 +132,7 @@ def auswahl(txt: str, per: int) -> int:
     for f, _n, _t in rows:
         if f not in solos:
             p = os.path.join(folder, f)
-            solos[f] = make_solo(p, open(p, encoding="utf-8").read(), os.path.splitext(f)[0])
+            solos[f] = make_solo(p, open(p, encoding="utf-8").read(), os.path.splitext(f)[0], css)
     jobs, out = [], []
     total = -(-len(rows) // per)
     for k in range(0, len(rows), per):
