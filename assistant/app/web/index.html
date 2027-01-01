@@ -1852,6 +1852,45 @@ html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8
 body.offline:not(.updating) html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header{padding-top:calc(env(safe-area-inset-top) + 74px)!important}
 html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar,html.pwa:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar{position:sticky!important;top:calc(-1 * env(safe-area-inset-top))!important;margin:calc(-1 * env(safe-area-inset-top)) -16px 10px!important;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px!important;background:color-mix(in srgb,var(--bg) 94%,transparent)!important;backdrop-filter:blur(20px) saturate(180%)!important;-webkit-backdrop-filter:blur(20px) saturate(180%)!important;z-index:20!important}
 
+/* Kopfleiste aus echtem Glas, eckig (v2.59): Stärke unter Ich › Anpassen › Glas (--glass / --glass-blur) */
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header,html.pwa:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar,html.pwa:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar{background:color-mix(in srgb,var(--bg) var(--glass,22%),transparent)!important;backdrop-filter:blur(var(--glass-blur,4px)) saturate(170%)!important;-webkit-backdrop-filter:blur(var(--glass-blur,4px)) saturate(170%)!important;border-radius:0!important;border-bottom:1px solid color-mix(in srgb,#fff 55%,transparent)!important;box-shadow:0 6px 18px -10px rgba(20,35,90,.35)!important}
+html[data-theme=dark]:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header,html[data-theme=dark]:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar{border-bottom-color:rgba(255,255,255,.12)!important}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]):root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 header,html:not([data-theme=light]):root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8) body.d2 .sheet .bar{border-bottom-color:rgba(255,255,255,.12)!important}}
+
+.p2-q.p2-q6{grid-template-columns:repeat(3,1fr)!important}
+.glp{position:relative;height:170px;border-radius:20px;overflow:hidden;background:var(--g5);margin:4px 0 14px}
+.glp-t{position:absolute;left:16px;right:16px;top:50px;color:#fff;font-weight:700;font-size:18px;line-height:1.35}
+.glp-b{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;gap:10px;padding:0 14px;color:#fff;font-size:17px;background:color-mix(in srgb,var(--bg) var(--glass,22%),transparent);backdrop-filter:blur(var(--glass-blur,4px)) saturate(170%);-webkit-backdrop-filter:blur(var(--glass-blur,4px)) saturate(170%);border-bottom:1px solid color-mix(in srgb,#fff 55%,transparent)}
+:root:not([data-theme=dark]) .glp-b{color:#0b1630}
+.glp-r{width:100%;accent-color:var(--accent)}.glp-l{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:6px 2px 14px}
+.glp-s{display:flex}.glp-s button{flex:1}
+/* Farben B (v2.59): nur 3 Blautöne, aus der gewählten App-Farbe abgeleitet */
+body{--k1:var(--accent);--k2:color-mix(in srgb,var(--accent) 62%,#8fb0ff);--k3:color-mix(in srgb,var(--accent) 35%,#8a94ad)}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge:not(.logo):not(.ich-pl){background:color-mix(in srgb,var(--bc,var(--k1)) 13%,var(--card))!important;color:var(--bc,var(--k1))!important;box-shadow:none!important;border:0!important;text-shadow:none!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge:not(.logo) svg{color:var(--bc,var(--k1))!important;stroke:currentColor;stroke-width:2.2!important;opacity:1!important;filter:none!important;width:19px;height:19px}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-green,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-teal,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-orange,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-yellow,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-pink{--bc:var(--k2)}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-gray,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .badge.b-grey{--bc:var(--k3)}
+/* Heute „Für dich“: Symbol-Raster */
+.h6g{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;margin:0 0 12px}
+.h6t{border:0;background:none;padding:0;font:inherit;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;cursor:pointer}
+.h6i{position:relative;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c);font-size:24px}
+.h6i svg{width:26px;height:26px;stroke:currentColor;stroke-width:2.2;fill:none}
+.h6t.k1{--c:var(--k1)}.h6t.k2{--c:var(--k2)}.h6t.k3{--c:var(--k3)}
+.h6n{font-size:12.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h6c{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:color-mix(in srgb,var(--k1) 72%,#000);color:#fff;font:700 11px/20px system-ui;font-style:normal;border:2px solid var(--bg)}
+.h6m .h6i{--c:var(--muted);background:transparent;border:2px dashed color-mix(in srgb,var(--muted) 45%,transparent)}.h6m .h6n{color:var(--muted)}
+.h6t:active .h6i{transform:scale(.94)}
+/* Kostenlos vs. Pro auf Heute */
+.v5chip{align-self:flex-start;order:-2;font:800 11px system-ui;letter-spacing:.08em;padding:3px 10px;border-radius:999px;margin-bottom:6px;background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2:not(.is-pro) #today .hero2.v5{background:var(--card)!important;border:1px solid color-mix(in srgb,var(--text) 8%,transparent)}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5{background:radial-gradient(120% 110% at 85% 0%,color-mix(in srgb,var(--accent) 80%,#6f95ff),#0b1a52 72%)!important;color:#fff!important;position:relative;overflow:hidden;box-shadow:0 14px 30px -16px rgba(11,26,82,.7)}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.8;background-image:radial-gradient(1.5px 1.5px at 18% 30%,#fff,transparent),radial-gradient(1px 1px at 72% 18%,#fff,transparent),radial-gradient(1.2px 1.2px at 88% 62%,#fff,transparent),radial-gradient(1px 1px at 42% 78%,#fff,transparent),radial-gradient(1.3px 1.3px at 58% 44%,#fff,transparent),radial-gradient(1px 1px at 8% 70%,#fff,transparent)}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5 *{color:#fff!important}html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5 .hg{background:none!important;-webkit-text-fill-color:#fff!important}html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5 .hd,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5 .v5l{color:rgba(255,255,255,.78)!important}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2.is-pro #today .hero2.v5 .v5chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff!important}
+/* Ich: Pro-Karte dunkelblau mit Sternen */
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .p2-abo.prem,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .p2-abo.pro{background:radial-gradient(120% 110% at 90% 0%,color-mix(in srgb,var(--accent) 80%,#6f95ff),#0b1a52 72%)!important;color:#fff!important;border:0!important;position:relative;overflow:hidden}
+html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .p2-abo.prem *,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .p2-abo.pro *{color:#fff!important}html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .p2-abo.prem .p2-sm,html:root:not(.q1):not(.q2):not(.q3):not(.q4):not(.q5):not(.q6):not(.q7):not(.q8):not(.q9) body.d2 .p2-abo.pro .p2-sm{background:rgba(255,255,255,.18)!important;border:1px solid rgba(255,255,255,.35)!important}
+
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
@@ -2935,7 +2974,20 @@ function tdLayout(){
   // „Für dich“: selbst gewählte Funktionen (Anpassen)
   const all = {}; [...g.children].forEach(e => { all[e.dataset.k || tbKey(e)] = e; });
   const pick = h5Show().filter(k => all[k]);
-  if (pick.length){ const grp = mk("group v5f"); pick.forEach(k => { const c = all[k].cloneNode(true); c.querySelectorAll(".badge").forEach(b => b.classList.add("v5b")); grp.appendChild(c); }); out.push(head("Für dich"), grp); }
+  // v2.59: Symbol-Raster in 3 Blautönen (Tag & Schule · Alltag · Sonstiges) + „Weitere“ öffnet Anpassen
+  try { iconize(g); } catch(_){}
+  const grp = mk("v5f h6g");
+  pick.forEach(k => { const e = all[k], sv = e.querySelector(".badge svg"), v = ((e.querySelector(".val") || {}).textContent || "").trim();
+    const b = document.createElement("button"); b.type = "button"; b.className = "h6t " + (H6_K1.includes(k) ? "k1" : H6_K2.includes(k) ? "k2" : "k3");
+    b.setAttribute("onclick", e.getAttribute("onclick") || ""); b.dataset.k = k;
+    b.innerHTML = `<span class="h6i">${sv ? sv.outerHTML : esc(((e.querySelector(".badge") || {}).textContent || "•").trim())}${/^\d+$/.test(v) && +v > 0 ? `<i class="h6c">${+v > 99 ? "99+" : v}</i>` : ""}</span><span class="h6n">${esc(H6_SHORT[k] || k)}</span>`;
+    grp.appendChild(b); });
+  const more = document.createElement("button"); more.type = "button"; more.className = "h6t h6m"; more.setAttribute("onclick", "h5Edit()");
+  more.innerHTML = `<span class="h6i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="h6n">Weitere</span>`; grp.appendChild(more);
+  out.push(head("Für dich"), grp);
+  // Kostenlos / Pro deutlich unterscheiden: Schild im Kopf
+  if (H2 && !H2.querySelector(".v5chip")){ const c = mk("v5chip"); c.textContent = isPrem() ? "✦ PRO" : "KOSTENLOS"; H2.prepend(c); }
+  document.body.classList.toggle("is-pro", isPrem());
   T.querySelectorAll(":scope > .sec, :scope > .group:not(#tb-grp)").forEach(e => { if (e.previousElementSibling === g || e === sec) return; });
   g.hidden = true; if (sec && sec.classList.contains("sec")) sec.hidden = true;
   let at = g; out.forEach(e => { at.after(e); at = e; });
@@ -2955,7 +3007,10 @@ window.tbShow = (k) => { TBL.hidden = TBL.hidden.filter(x => x !== k); const e =
   if (e){ e.classList.remove("tb-off"); e.animate([{opacity: 0, transform: "scale(.96)"}, {opacity: 1, transform: "none"}], {duration: 260, easing: "ease-out"}); }
   tbHiddenList(); tbSave(); };
 const H5_NOT = ["Heute steht an", "Wetter"];
-const h5Show = () => Array.isArray(TBL.show) ? TBL.show : ["Erinnerungen", "Listen", "E-Mails"];
+const h5Show = () => Array.isArray(TBL.show) ? TBL.show : ["Erinnerungen", "Termine", "To-dos", "Stundenplan", "Listen", "E-Mails", "A nach B"];
+const H6_K1 = ["Heute steht an", "Stundenplan", "Hausaufgaben", "Termine", "To-dos", "Erinnerungen", "Lernen", "Mitschrift"];
+const H6_K2 = ["Listen", "Finanzen", "A nach B", "Licht", "E-Mails", "Deine Ziele"];
+const H6_SHORT = {"Erinnerungen": "Erinnern", "Stundenplan": "Stunden", "Hausaufgaben": "Aufgaben", "Deine Ziele": "Ziele", "Heute steht an": "Heute", "A nach B": "Bahn", "Mitschrift": "Notizen"};
 window.h5Edit = () => { const g = $("#tb-grp"); if (!g) return;
   const keys = [...g.children].map(e => e.dataset.k || tbKey(e)).filter(k => k && !H5_NOT.includes(k));
   const bg = listPage("Heute anpassen"), body = bg.querySelector("[data-body]");
@@ -6872,7 +6927,7 @@ const GUEST_FEATURES = [
 ];
 function applyTheme(t){ if (t==="light"||t==="dark") document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
 const glassT = () => { const v = parseInt(localStorage.getItem("ypa-glass"), 10); return isNaN(v) ? 76 : Math.max(0, Math.min(95, v)); };
-const applyGlass = (t) => { const r = document.documentElement.style; r.setProperty("--glass", (100 - t) + "%"); r.setProperty("--glass-blur", Math.round(2 + (100 - t) * 0.18) + "px"); };
+const applyGlass = (t) => { const r = document.documentElement.style; r.setProperty("--glass", (100 - t) + "%"); r.setProperty("--glass-blur", Math.round(1 + (100 - t) * 0.13) + "px"); };
 applyGlass(glassT());
 /* App-Design: eigene Akzentfarbe (Knöpfe, Links, eigene Nachrichten) – „Standard“ = Farben der Stufe */
 const THEMES = [
@@ -6907,6 +6962,21 @@ window.designPage = () => { const p = listPage("App-Design anpassen"), cur = app
     <div class="sec">Farbe wählen</div><div class="group"><div class="thgrid">${THEMES.map(([k, n, T]) => T ? `<button type="button" class="${k === cur ? "on" : ""}" onclick="setAppTheme('${k}',this)"><span class="dot" style="background:${T[2]}"></span>${n}</button>`
       : `<button type="button" class="rec${k === cur ? " on" : ""}" onclick="setAppTheme('${k}',this)"><span class="dot" style="background:conic-gradient(from 200deg,#1d4fc4,#183fbf,#7dd3fc,#1d4fc4)"></span><span class="rt"><b>${n}</b><small>Das typische YPA-Design – passt sich deiner Stufe an</small></span><span class="rb">⭐ Empfohlen</span></button>`).join("")}</div></div>
     <p class="foot">Ändert Knöpfe, Links, Schalter und deine eigenen Chat-Blasen. Das YPA-Design nimmt die Farben deiner Stufe (Kostenlos oder Pro) – so sieht YPA aus, wie es gedacht ist. Gilt nur auf diesem Gerät.</p>`; };
+/* Glas-Transparenz (v2.59): Kopfleiste, Tab-Leiste und Eingabefeld */
+const GLASS_STEPS = [["Wenig", 55], ["Mittel", 78], ["Stark", 92]];
+window.glassPage = () => {
+  const pg = listPage("Glas-Transparenz"), t = glassT();
+  pg.querySelector("[data-body]").innerHTML = `<div class="glp"><div class="glp-t">Hier scheint dein Inhalt durch die Kopfleiste, die Tab-Leiste und das Eingabefeld durch.</div><div class="glp-b"><span class="tab-av">${esc((($(".tab-av") || {}).textContent || "").trim().slice(0, 2))}</span><b>Heute</b></div></div>
+    <input type="range" min="0" max="95" step="1" value="${t}" oninput="setGlass(this.value);glassMark()" aria-label="Glas-Transparenz" class="glp-r">
+    <div class="glp-l"><span>Milchglas</span><span id="glass-val">${t} %</span><span>Klar</span></div>
+    <div class="seg glp-s">${GLASS_STEPS.map(([n, v]) => `<button type="button" data-v="${v}" onclick="setGlass(${v});glassMark(1)">${n}</button>`).join("")}</div>
+    <p class="foot">Gilt auf diesem Gerät für Kopfleiste, Tab-Leiste und Eingabefeld.</p>`;
+  glassMark();
+};
+window.glassMark = (fromBtn) => { const t = glassT(), pg = [...document.querySelectorAll(".sheet-bg")].pop(); if (!pg) return;
+  pg.querySelectorAll(".glp-s button").forEach(b => b.classList.toggle("on", Math.abs(+b.dataset.v - t) <= 6));
+  const r = pg.querySelector(".glp-r"); if (r && fromBtn) r.value = t;
+  const q = $("#more .p2-q"); if (q) q.outerHTML = quickTiles(); };
 window.setGlass = (v) => { const t = Math.max(0, Math.min(95, +v)); localStorage.setItem("ypa-glass", t); applyGlass(t); const l = $("#glass-val"); if (l) l.textContent = t + " %"; };
 const starsOn = () => localStorage.getItem("ypa-stars") !== "0";
 document.body.classList.toggle("nostars", !starsOn());
@@ -7854,7 +7924,7 @@ function aboCard(me){
     const L = me.limit || {}, S = L.soft || L.limit || 0, U = L.soft != null ? Math.min(L.soft_used || 0, S) : (L.used || 0), pct = S ? Math.min(100, Math.round(U / S * 100)) : 0;
     return `<button type="button" class="ich-pro" data-sb="Pro Upgrade freischalten Tarif Kontingent Limit" onclick="premiumSheet()"><div class="row"><span class="ich-pl">PRO</span><b class="grow">Alles freischalten</b><span class="chev">›</span></div>
       ${S && !L.unlimited ? `<span class="ich-bar"><i style="width:${pct}%"></i></span><small>Heute ${U} von ${S} Antworten genutzt · ${P.trial_used ? "ohne Limit mit Pro" : "7 Tage Pro gratis"}</small>` : `<small>${esc(mod)} · ${P.trial_used ? "Kein Limit, beste KI, alles drin" : "7 Tage Pro gratis testen"}</small>`}</button>`; }
-  return `<div class="p2-abo ${cls}"><div class="grow"><div class="p2-tier">${P.active ? "⭐ " : R.active ? "🚀 " : ""}${esc(tier)}${mod && (P.active || R.active) ? ` · ${esc(mod)}` : ""}</div><div class="small">${sub}</div></div>
+  return `<div class="p2-abo ${cls}"><div class="grow"><div class="p2-tier">${P.active || R.active ? "✦ " : ""}${esc(tier)}${mod && (P.active || R.active) ? ` · ${esc(mod)}` : ""}</div><div class="small">${sub}</div></div>
     <button type="button" class="p2-sm" data-sb="Modul erweitern Pro Familien-Abo Upgrade" onclick="extendPage()">${P.active || R.active ? "Erweitern" : "Upgrade"}</button></div>`;
 }
 function quickTiles(){
@@ -7867,7 +7937,9 @@ function quickTiles(){
     ["design", "🎨", "purple", "Farben", th, "auto"],
     prem ? ["stars", "✨", "blue", "Sterne", starsOn() ? "An" : "Aus", starsOn() ? "on" : "off"] : ["stars", "✨", "blue", "Sterne", "Pro", "off"],
     ["app", "📲", "teal", "Installieren", app ? "Fertig" : "Offen", app ? "on" : "off"]];
-  return `<div class="p2-q">${tiles.map(([k, e, c, n, v, z]) => `<button type="button" class="p2-qi" onclick="quickTap('${k}')"><span class="badge b-${c}">${e}</span><b>${n}</b><small class="p2-st ${z}">${esc(v)}</small></button>`).join("")}</div>`;
+  const gt = glassT(); tiles.splice(2, 0, ["glass", "🪟", "blue", "Glas", gt >= 85 ? "Stark" : gt <= 60 ? "Wenig" : "Mittel", "auto"]);
+  tiles.push(["heute", "➕", "blue", "Heute", "Anpassen", "auto"]);
+  return `<div class="p2-q p2-q6">${tiles.map(([k, e, c, n, v, z]) => `<button type="button" class="p2-qi" onclick="quickTap('${k}')"><span class="badge b-${c}">${e}</span><b>${n}</b><small class="p2-st ${z}">${esc(v)}</small></button>`).join("")}</div>`;
 }
 window.quickTap = async (k) => {
   if (k === "dark"){ const t = localStorage.getItem("ypa-theme") || "auto", nx = {auto: "dark", dark: "light", light: "auto"}[t] || "auto"; setTheme(nx); toast({auto: "Hell/Dunkel: automatisch", dark: "Dunkel an", light: "Hell an"}[nx]); }
@@ -7876,6 +7948,8 @@ window.quickTap = async (k) => {
   else if (k === "stars" && !(document.body.classList.contains("tier-premium") || !isGuest)) return premiumSheet();
   else if (k === "stars"){ setStars(!starsOn()); toast(starsOn() ? "Sterne an ✨" : "Sterne aus"); }
   else if (k === "app") return installGuide();
+  else if (k === "glass") return glassPage();
+  else if (k === "heute") return h5Edit();
   const q = $("#more .p2-q"); if (q) q.outerHTML = quickTiles();
 };
 window.statusPage = () => { const p = listPage("Läuft alles?"); p.querySelector("[data-body]").innerHTML = `<div class="card"><pre class="status small" id="status"></pre></div>`; loadStatus(); };

@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.58** (`assistant/app/web/sw.js`)
-- Tests: 451 grün
+- App-Version: **v2.59** (`assistant/app/web/sw.js`)
+- Tests: 452 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 01.01.2027 – v2.59 Glas-Kopfleiste, Farben B, Kostenlos/Pro
   - 01.01.2027 – v2.58 Standort nur einmal erlauben
   - 01.01.2027 – v2.57 Abstände, Heute anpassen, Admin als Pro
   - 01.01.2027 – v2.56 Korrekturen neues Design
   - 01.01.2027 – v2.55 Neues Design + Tarife Kostenlos/Pro (Schritte 3–9)
-  - 01.01.2027 – v2.54 Neues Design Schritt 2: Cockpit
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,7 +28,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.58"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.59"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).

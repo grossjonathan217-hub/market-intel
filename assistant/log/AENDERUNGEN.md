@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.58** (`app/web/sw.js`). Tests: 451 grün (`python -m pytest -q`).
+- App-Version: **v2.59** (`app/web/sw.js`). Tests: 452 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 01.01.2027 – v2.59 Glas-Kopfleiste, Farben B, Kostenlos/Pro
+- Kopfleiste auf jeder Seite aus echtem Glas, eckig; Stärke unter Ich › Anpassen › Glas (Regler + Wenig/Mittel/Stark)
+- Nur noch 3 Blautöne für alle Symbole (aus der App-Farbe), Symbole kräftiger
+- Heute „Für dich“ als Symbol-Raster mit Zahl-Punkten + „Weitere“
+- Pro: dunkelblauer Kopf mit Sternen und Schild ✦ PRO; Kostenlos: hell mit Schild KOSTENLOS
+- Werkzeug: shot.js SHOT_MAX für lange Text-Ausgabe; pruef erlaubt gewolltes Glas
 
 ### 01.01.2027 – v2.58 Standort nur einmal erlauben
 - Beim ersten Mal: „Immer erlauben“, „Nur dieses Mal“ oder „Nicht erlauben“ – gilt für Wetter, Bahn (A nach B) und Chat

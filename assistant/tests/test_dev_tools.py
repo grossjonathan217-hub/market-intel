@@ -148,3 +148,8 @@ def test_design_pruef_kennt_leiste_und_ueberlappung():
 def test_design_kennt_neue_seiten():
     for k in ("geburtstag", "wetter", "unterwegs", "zuhause", "finanzen", "tarife", "pro", "hilfe"):
         assert k in design.PAGES and k in design.TITLES
+
+
+def test_shot_kann_lange_ausgabe():
+    js = (Path(__file__).resolve().parents[1] / "dev" / "shot.js").read_text(encoding="utf-8")
+    assert "SHOT_MAX" in js and "[js, +(process.env.SHOT_MAX || 300)]" in js
