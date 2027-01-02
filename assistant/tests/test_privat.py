@@ -23,7 +23,7 @@ def test_privat_free_light_only_pro_everything(svc, settings):
     assert g.get("/app/api/links").json()["home_level"] == "geraete"
     assert g.post("/app/api/links/home", json={"name": "Heizung an"}).status_code == 200
     r = g.post("/app/api/links/home", json={"name": "Heizung an", "schedule": 1, "time": "06:30"})
-    assert r.status_code == 403 and "Premium" in r.json()["detail"]
+    assert r.status_code == 403 and "Pro" in r.json()["detail"]
     lists = g.get("/app/api/lists").json()                                          # Pro: eigene Listen + einladen
     assert lists["can_create"] is True
     p = g.post("/app/api/lists", json={"create": {"name": "Party", "kind": "frei"}})

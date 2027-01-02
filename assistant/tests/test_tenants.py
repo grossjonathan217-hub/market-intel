@@ -482,10 +482,10 @@ def test_premium_unlocks_everything_without_limit(svc, settings):
     me = g.get("/app/api/me").json()
     assert me["premium"]["active"] and me["premium"]["trial"]                  # 7 Tage kostenlos
     assert me["premium"]["until"] == (svc.now().date() + __import__("datetime").timedelta(days=7)).isoformat()
-    assert any("testet Premium" in m["text"] for m in sent)
+    assert any("testet Pro" in m["text"] for m in sent)
     assert g.post("/app/api/premium/trial").status_code == 409                # Test nur einmal
     g.post("/app/api/premium/request")                                         # „Weiter nutzen“
-    assert any("Premium-Anfrage" in m["text"] for m in sent)
+    assert any("Pro-Anfrage" in m["text"] for m in sent)
     adm = owner.get("/app/api/admin").json()
     uid = adm["users"][0]["id"]
     assert adm["users"][0]["premium"]["trial"]
@@ -588,6 +588,25 @@ def test_nightly_backup_includes_every_guest(svc, settings):
     assert not os.path.exists(os.path.join(d, "users", folder))
 
 
+def test_delete_account_while_something_still_writes(svc, settings, monkeypatch):
+    """Schreibt beim Löschen noch ein Hintergrund-Dienst in den Ordner, wird es erneut versucht."""
+    import shutil
+    owner, _ = _owner(svc, settings)
+    _guest(owner.app, owner.post("/app/api/invite").json()["code"], "w@example.org", "Wanda")
+    folder = svc.tenants.guest_folders()[0]
+    d, echt, n = svc.tenants.path(folder), shutil.rmtree, []
+
+    def rmtree(p, ignore_errors=False, **k):
+        echt(p, ignore_errors=ignore_errors, **k)
+        if p == d and len(n) < 2:  # zweimal taucht sofort wieder eine Datei auf
+            n.append(1)
+            os.makedirs(d)
+            open(os.path.join(d, "assistant.sqlite3-wal"), "w").close()
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+    svc.tenants.delete(folder)
+    assert len(n) == 2 and not os.path.exists(d)
+
+
 def test_minute_tick_skips_quiet_accounts(svc, settings):
     import asyncio
     from datetime import timedelta
@@ -684,7 +703,7 @@ def test_admin_unlocks_pro_and_counts_tiers(svc, settings):
     assert me["premium"]["active"] and not me["pro"]["active"]
     assert owner.get("/app/api/admin").json()["tiers"] == {"free": 0, "pro": 0, "premium": 1}
     r = owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"})
-    assert r.status_code == 400 and "Premium" in r.json()["detail"]
+    assert r.status_code == 400 and "Pro" in r.json()["detail"]
     owner.post("/app/api/admin/premium", json={"id": uid, "action": "end"})
     owner.post("/app/api/admin/pro", json={"id": uid, "action": "month"})
     assert g.get("/app/api/me").json()["pro"]["active"]

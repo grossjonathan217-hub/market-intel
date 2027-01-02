@@ -437,11 +437,11 @@ def guest_block(svc) -> str:
             "(bei App-Listen mit list_name). Für Zutaten eines Gerichts add_recipe_to_list. Rezepte kommen aus der "
             "YPA-Rezeptsammlung; fragt jemand nach einem Rezept, das es dort nicht gibt, erkläre es kurz selbst.")
     if extras:
-        out += ("\nGebuchte Extras (" + ("Premium" if tier(_ROOT, svc) == "premium" else "Pro") + "): "
+        out += ("\nGebuchte Extras (Pro): "
                 + ", ".join(PRO_EXTRAS[k]["name"] for k in PRO_EXTRAS if k in extras)
                 + ". Nutze sie aktiv, wenn es passt (z. B. eine Routine anlegen, eine Seite beobachten).")
         if tier(_ROOT, svc) == "premium":
-            out += ("\nPremium hat außerdem: Abendcheck & Wochenrückblick (Profil → YPA meldet sich), "
+            out += ("\nPro hat außerdem: Abendcheck & Wochenrückblick (Profil → YPA meldet sich), "
                     "Meine Dokumente, Lernfortschritt, eigener Assistent mit Stimme (Profil → Mein Assistent), "
                     "„Foto → Aufgaben“ (Plus-Knopf im Chat) und Apple Home mit Zeitplan (schedule_home_action). "
                     "Neu: Abo- und Fristen-Wächter (add_contract, add_deadline – erwähnt der Nutzer ein Abo, einen "
@@ -452,10 +452,12 @@ def guest_block(svc) -> str:
     else:
         p = PRO_PLANS.get(usage(svc) or "")
         if p:
-            out += (f"\nKein {p['name']} gebucht. Wünscht er sich etwas davon ("
+            from . import paypal
+            preis = paypal.price("premium", "monat", usage(svc) == "schueler").removesuffix(".00").replace(".", ",")
+            out += (f"\nKein Pro gebucht. Wünscht er sich etwas davon ("
                     + ", ".join(PRO_EXTRAS[k]["name"] for k in p["extras"])
-                    + f"), sag ihm freundlich und kurz, dass es das mit {p['name']} (10 € / Monat) unter "
-                      "„Einstellungen“ gibt – aber nicht ungefragt werben.")
+                    + f"), sag ihm freundlich und kurz, dass es das mit Pro ({preis} € / Monat) unter "
+                      "„Profil“ gibt – aber nicht ungefragt werben.")
     return out
 
 

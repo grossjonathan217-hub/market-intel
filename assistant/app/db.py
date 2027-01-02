@@ -168,7 +168,7 @@ _SORT_START: list[tuple[str, tuple[str, ...]]] = [
     ("system", ("⚠️ *Selbsttest", "🧩", "🛠️", "🐞")),
 ]
 _SORT_WORDS: list[tuple[str, tuple[str, ...]]] = [
-    ("konto", ("PREMIUM", "Premium", "Zahlungsmittel", "Abbuchung", "abgebucht", "Kündigung")),
+    ("konto", ("PREMIUM", "Premium", "PRO-Anfrage", "Pro-Anfrage", "Pro-Abo", "Pro-Jahr", "Zahlungsmittel", "Abbuchung", "abgebucht", "Kündigung")),
     ("boerse", ("Börse", "DAX", "Kursalarm", "Marktbericht", "Nasdaq", "S&P")),
     ("todos", ("*Erinnerung:*", "*Noch offen:*")),
     ("lernen", ("Karteikarten", "Vokabel")),

@@ -118,7 +118,7 @@ GROUPS: dict[str, dict] = {
         "kw": r"beleg|kassenzettel|kassenbon|überweisung|sparkonto|gebucht|taschengeld|gehalt|lohn|nebenjob",
     },
     "fristen": {
-        "label": "Premium: Abos, Verträge, Fristen (Kündigung, Rechnung), Tag planen, Rückwärts planen",
+        "label": "Pro: Abos, Verträge, Fristen (Kündigung, Rechnung), Tag planen, Rückwärts planen",
         "tools": ["add_contract", "add_deadline", "list_contracts", "close_contract", "plan_my_day", "plan_backwards"],
         "kw": r"\babo|vertrag|verträge|kündig|probe|testphase|gratis.?monat|frist|rechnung|zahlbar|mahnung|"
               r"überweis|widerspruch|\bbrief|bescheid|tag (planen|plan)|plan(e)? (mir )?(meinen|den) tag|tagesplan|"

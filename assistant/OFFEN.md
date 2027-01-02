@@ -17,7 +17,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 - [x] Entschieden: Pro 20 €/Monat · 213,60 €/Jahr (11 % gespart, seit 02.01.2027) · Schüler 14 €/Monat · keine Alt-Pro-Kunden · Karte: freie Vektorkarte im Apple-Stil
 - [x] Einheitliches Design: überwiegend Blau, gleiche Kopfleiste auf jeder Seite, App-Logo in der App nicht mehr zeigen
 - [ ] Feinschliff nach Test am iPhone: Willkommen im neuen Stil (Tarif-Wahl nach der Anmeldung: fertig in v2.70), Zuhause/Finanzen genau wie Entwurf (Szenen oben, Geräte einzeln), Admin-Seiten
-- [ ] Texte mit altem „Pro (10 €)“ im Server (`app/legal.py`, Mails) prüfen – in der App heißt Premium jetzt überall „Pro“
+- [x] (v2.72) Texte mit altem „Pro (10 €)“ im Server (`app/legal.py`, Mails) prüfen – in der App heißt Premium jetzt überall „Pro“
 - [ ] Später: echte Apple-Maps-Karte (MapKit JS, braucht Apple-Entwicklerkonto – dasselbe wie „Mit Apple anmelden“)
 
 ## 🔧 In Arbeit (Claude/Copilot: große Aufgaben hier kurz eintragen, danach austragen)
@@ -38,6 +38,7 @@ Erledigtes streichen, Neues unten ergänzen. Keine persönlichen Daten, Passwör
 ## 💶 Schülerpreise + Jahresabo (v2.30)
 - [x] Entwurf freigegeben und eingebaut (21.12.)
 - [ ] Besitzer: AGB §5/§6 (Jahresabo, Schülerpreis) rechtlich prüfen lassen
+- [ ] Besitzer: AGB Fassung 2 vom 02.01.2027 durchlesen (nur noch „Pro“, altes 10-€-Paket entfernt)
 - [x] Test `test_nightly_backup_includes_every_guest` schlägt manchmal fehl – behoben in v2.41 (gelöschte Konten werden von laufender Sicherung nicht zurückgebracht)
 
 ## 🔝 GANZ OBEN (aus der Rechtsprüfung v1.38)

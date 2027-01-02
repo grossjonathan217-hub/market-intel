@@ -132,7 +132,7 @@ def test_paid_subscription_unlocks_and_cancel_keeps_until_end(svc, settings, pp)
     me = g.get("/app/api/me").json()
     assert me["limit"]["unlimited"] and me["sub"]["status"] == "ACTIVE"
     msgs = " ".join(all_texts(g))
-    assert "Premium ist aktiv" in msgs and "Widerrufsrechts" in msgs
+    assert "Pro ist aktiv" in msgs and "Widerrufsrechts" in msgs
     # kündigen: bei PayPal beendet, Premium bleibt bis zum bezahlten Ende
     r = g.post("/app/api/pay/cancel")
     assert r.status_code == 200 and pp.cancelled == ["I-ZOE0000001"]
@@ -216,7 +216,7 @@ def test_premium_support_priority(svc, settings, monkeypatch):
     monkeypatch.setattr(_a, "sleep", no_wait)
     r = prem.post("/app/api/feedback", data={"kind": "einrichtung", "text": "Bitte mein Smart Home verbinden"})
     assert r.status_code == 200 and r.json()["priority"]                 # ohne Screenshot erlaubt
-    assert any("PREMIUM" in m["text"] and "30 Min" in m["text"] for m in sent)
+    assert any("PRO –" in m["text"] and "30 Min" in m["text"] for m in sent)
     items = owner.get("/app/api/admin/feedback").json()["items"]
     assert items[0]["name"] == "Pia" and items[0]["priority"]           # Premium ganz oben
     assert not items[1]["priority"]

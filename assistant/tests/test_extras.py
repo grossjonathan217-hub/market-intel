@@ -85,7 +85,7 @@ def test_pro_plan_buy_extras_limits_and_upgrade(svc, settings, pp):  # noqa: F81
     from app.tenants import guest_denied, tier
     me = g.get("/app/api/me").json()
     # seit 2027 wird das alte Pro nicht mehr angeboten (nur Kostenlos/Pro = früheres Premium); der Kauf-Weg bleibt technisch erhalten
-    assert not me["pro"]["available"] and me["pro"]["name"] == "Schüler-Pro" and not me["pro"]["active"]
+    assert not me["pro"]["available"] and me["pro"]["name"] == "Pro" and not me["pro"]["active"]
     assert "add_ai_routine" in guest_denied(gsvc) and not me["limit"].get("unlimited")
     mid = _add_method(g, "card").json()["method"]["id"]
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
@@ -220,7 +220,7 @@ def test_pro_to_premium_and_back_keeps_data(svc, settings, pp):  # noqa: F811
     g.post("/app/api/pay/consent", json={"agb": True, "waiver": True, "adult": True, "plan": "pro"})
     assert g.post("/app/api/pay/buy", json={"method_id": mid, "plan": "pro"}).status_code == 200
     me = g.get("/app/api/me").json()
-    assert me["pro"]["active"] and me["pro"]["name"] == "Schüler-Pro" and pp.charges[-1][1] == "7.00"
+    assert me["pro"]["active"] and me["pro"]["name"] == "Pro" and pp.charges[-1][1] == "7.00"
 
 
 def test_admin_today_mails_connect_in_app(svc, settings, monkeypatch):

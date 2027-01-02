@@ -72,7 +72,7 @@ def test_live_talk_premium_only(svc, settings):
     tid = g.post("/app/api/chats/talk").json()["id"]
     with g.websocket_connect(f"/app/api/talk/live?chat={tid}", headers=_ck(g)) as ws:
         m = json.loads(ws.receive_text())
-    assert "Premium" in m["error"]
+    assert "Pro" in m["error"]
     with pytest.raises(WebSocketDisconnect):
         with owner.websocket_connect("/app/api/talk/live?chat=1", headers={**_ck(owner), "origin": "https://evil.example"}) as ws:
             ws.receive_text()

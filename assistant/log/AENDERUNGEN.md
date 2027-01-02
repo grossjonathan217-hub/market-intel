@@ -6,11 +6,17 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.71** (`app/web/sw.js`). Tests: 464 grün (`python -m pytest -q`).
+- App-Version: **v2.72** (`app/web/sw.js`). Tests: 468 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.72 Nur noch ein Pro
+- Überall nur noch Kostenlos und Pro: „Pro & Pro“, „Premium“ und „Schüler-Pro“ sind weg (App, Mails, Chat, AGB)
+- Ein Schild und eine Farbe: alles App-Blau statt Gold und Silber
+- App-Symbol: Gold und Silber gehören beide zu Pro
+- Chat nennt den richtigen Preis (20 €, Schüler 14 €) statt 10 €
 
 ### 02.01.2027 – v2.71 Neue Symbole überall + alles sofort da
 - Flächen-Symbole in der ganzen App (eine zentrale Liste, Emojis in Knöpfen/Zeilen werden automatisch ersetzt, aktiver Tab gefüllt)

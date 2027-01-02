@@ -169,3 +169,19 @@ def test_design_kennt_symbol_pruefung():
     js = (root / "design.js").read_text(encoding="utf-8")
     for art in ("Emoji statt Linien-Symbol", "zu klein", "Linie zu dünn", "zu blass"):
         assert art in js
+
+
+def test_nur_ein_pro():
+    """Es gibt nur Kostenlos und Pro: kein „Premium“ und kein doppeltes „Pro & Pro“ in sichtbaren Texten."""
+    import premium_rest as P
+    web = open(os.path.join(P.ROOT, "app/web/index.html"), encoding="utf-8").read()
+    assert P.app(os.path.join(P.ROOT, "app/web/index.html")) == []
+    assert "tf-prem" not in web and "utag gold" not in web          # nur ein Schild, eine Farbe
+    assert P.main() == 0
+
+
+def test_premium_rest_findet_altes(tmp_path):
+    import premium_rest as P
+    f = tmp_path / "x.py"
+    f.write_text('"""Premium im Docstring"""\nA = "Nur mit Premium."\nB = "Pro & Pro"  # Premium\n', encoding="utf-8")
+    assert [n for n, _ in P.server(str(f))] == [2, 3]

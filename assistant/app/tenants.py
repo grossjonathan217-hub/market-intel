@@ -23,6 +23,7 @@ import os
 import re
 import secrets
 import shutil
+import time
 from collections import OrderedDict
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -84,7 +85,7 @@ USAGES = {
     "schueler": {"name": "Schüler", "hide": set()},
     "beruf": {"name": "Berufstätig", "hide": {"stundenplan"}},
     "privat": {"name": "Privatperson", "hide": {"stundenplan"}},
-    "premium": {"name": "Premium", "hide": set()},
+    "premium": {"name": "Pro", "hide": set()},
 }
 USAGE_KEY = "usage"
 
@@ -112,11 +113,11 @@ PRO_EXTRAS: dict[str, dict] = {
     "geraete": {"name": "Alle Geräte aus der Home-App", "tools": set()},
 }
 PRO_PLANS = {
-    "schueler": {"name": "Schüler-Pro", "extras": ["routinen", "hintergrund", "morgenbrief", "tagesplan", "ziele",
+    "schueler": {"name": "Pro", "extras": ["routinen", "hintergrund", "morgenbrief", "tagesplan", "ziele",
                                                   "schulweg", "listen", "monatsbericht", "geraete"]},
-    "beruf": {"name": "Berufstätig-Pro", "extras": ["morgenbrief", "hintergrund", "beobachten", "tagesplan", "abos",
+    "beruf": {"name": "Pro", "extras": ["morgenbrief", "hintergrund", "beobachten", "tagesplan", "abos",
                                                     "listen", "monatsbericht", "geraete"]},
-    "privat": {"name": "Privat-Pro", "extras": ["routinen", "beobachten", "morgenbrief", "abos", "listen",
+    "privat": {"name": "Pro", "extras": ["routinen", "beobachten", "morgenbrief", "abos", "listen",
                                                 "monatsbericht", "geraete"]},
 }
 # Familien-Abos: Premium für mehrere Konten. Das Hauptkonto bezahlt und verschickt Einladungslinks; jeder Link gilt
@@ -612,8 +613,13 @@ class Tenants:
         self.deleted.add(folder)
         self.loaded.pop(folder, None)
         d = self.path(folder)
-        if os.path.isdir(d):
-            shutil.rmtree(d)
+        for _ in range(20):  # schreibt gerade noch ein Hintergrund-Dienst hinein, sonst „Ordner nicht leer“
+            shutil.rmtree(d, ignore_errors=True)
+            if not os.path.isdir(d):
+                break
+            time.sleep(0.02)
+        else:
+            shutil.rmtree(d)  # geht wirklich nicht: Fehler melden statt so zu tun, als wäre alles gelöscht
         b = os.path.join(self.root.settings.data_dir, "backups", "users", folder)
         for _ in range(3):  # auch die Sicherungen dieses Kontos (Datenschutz) – nochmal, falls gerade eine Sicherung lief
             if not os.path.isdir(b):

@@ -647,8 +647,8 @@ class ToolRunner:
             if name in guest_denied(self.svc):
                 from .tenants import PREMIUM_TOOLS
                 if name in PREMIUM_TOOLS:
-                    return {"error": "Das ist eine Premium-Funktion (Abo- und Fristen-Wächter, Tagesplan, Rückwärts "
-                                     "planen). Sag freundlich, dass es sie mit Premium gibt – in der App auf „Heute“ "
+                    return {"error": "Das ist eine Pro-Funktion (Abo- und Fristen-Wächter, Tagesplan, Rückwärts "
+                                     "planen). Sag freundlich, dass es sie mit Pro gibt – in der App auf „Heute“ "
                                      "oder im Profil."}
                 return {"error": "Diese Funktion ist in diesem Konto (noch) nicht freigeschaltet. Freischalten geht "
                                  "in der App unter „Einrichtung“ → „Funktionen freischalten“."}
@@ -1035,7 +1035,7 @@ class ToolRunner:
     def _home_ok(self) -> dict | None:
         if links.home_level(self._root(), self.svc):
             return None
-        return {"error": "Apple Home ist in diesem Konto noch nicht freigeschaltet (gibt es mit Premium). Sag das "
+        return {"error": "Apple Home ist in diesem Konto noch nicht freigeschaltet (gibt es mit Pro). Sag das "
                          "freundlich – keine Anleitung."}
 
     async def t_home_actions(self) -> dict:
@@ -1072,7 +1072,7 @@ class ToolRunner:
         if err := self._home_ok():
             return err
         if links.home_level(self._root(), self.svc) != "voll":
-            return {"error": links.SCHEDULE_PREMIUM, "hinweis": "Sag das freundlich und nenne Premium."}
+            return {"error": links.SCHEDULE_PREMIUM, "hinweis": "Sag das freundlich und nenne Pro."}
         return links.schedule_home_action(self.svc, name, time, days or "taeglich")
 
     async def t_request_integration(self, name: str, purpose: str | None = None) -> dict:
@@ -1858,7 +1858,7 @@ class ToolRunner:
         return {"listen": [{"name": x["name"], "art": L.KINDS[x["kind"]][1], "offen": x["open"],
                             "mit": [m["name"] for m in x["members"]]} for x in L.overview(root, me)
                            if not kind or x["kind"] == kind],
-                "hinweis": "Neue Listen legt man in der App unter „Listen“ an (Premium oder Privat-Pro)."}
+                "hinweis": "Neue Listen legt man in der App unter „Listen“ an (mit Pro)."}
 
     async def t_add_recipe_to_list(self, dish: str, list_name: str | None = None) -> dict:
         from . import rezepte

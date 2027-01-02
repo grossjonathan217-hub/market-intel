@@ -49,7 +49,7 @@ def test_today_tier_fields_and_tarife(svc, settings):
     owner, _ = _owner(svc, settings)
     f = _account(owner, "v@example.org", "schueler", "free")
     d = f.get("/app/api/today").json()
-    assert d["tier"] == "free" and d["pro_preview"]["price"] == "7"          # Schülerpreis im Pro-Hinweis
+    assert d["tier"] == "free" and d["pro_preview"]["price"] == "14"         # Schülerpreis im Pro-Hinweis
     T = f.get("/app/api/tarife").json()
     assert "schulweg" in T["plans"]["schueler"] and "abos" in T["plans"]["beruf"]
     assert T["price"]["schueler"] == {"pro": "7", "premium": "14", "year": "149,52"}

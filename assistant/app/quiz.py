@@ -36,7 +36,7 @@ ANREDE = {"w": "weiblich (sie)", "m": "männlich (er)", "d": "divers"}
 SOURCES = {"tiktok": "📱 TikTok", "instagram": "📸 Instagram", "freunde": "🧑‍🤝‍🧑 Freunde", "schule": "🏫 Schule",
            "anderes": "✨ Anderes"}
 PAYER = {"selbst": "zahlt selbst", "eltern": "Eltern zahlen", "teilen": "teilen", "kostenlos": "nur kostenlos"}
-PLAN_NAMES = {"familie": "Familien-Abo", "premium": "Premium", "pro": "Pro", "free": "Kostenlos"}
+PLAN_NAMES = {"familie": "Familien-Abo", "premium": "Pro", "pro": "Pro", "free": "Kostenlos"}
 
 
 def clean(raw) -> dict:

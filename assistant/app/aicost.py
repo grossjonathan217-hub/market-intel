@@ -14,7 +14,7 @@ PRICES = [("gpt-5-mini", 0.25, 2.00), ("gpt-5", 1.25, 10.00), ("tts", 0.50, 10.0
 USD_EUR = 0.92
 CACHE_FACTOR = 0.10  # zwischengespeicherte Eingabe kostet bei OpenAI (GPT-5 mini) und Gemini rund 10 %
 KEY = "ai_cost:"
-TIERS = {"free": "Kostenlos", "pro": "Pro", "premium": "Premium", "admin": "Admin (du)"}
+TIERS = {"free": "Kostenlos", "pro": "Altes Pro-Paket", "premium": "Pro", "admin": "Admin (du)"}
 
 
 def price(model: str) -> tuple[float, float]:

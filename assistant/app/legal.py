@@ -1,4 +1,4 @@
-"""Rechtstexte für Premium: Impressum, AGB, Widerrufsbelehrung (mit Muster-Widerrufsformular).
+"""Rechtstexte für Pro: Impressum, AGB, Widerrufsbelehrung (mit Muster-Widerrufsformular).
 
 Die Anbieter-Angaben (Name, Anschrift, E-Mail, Kleinunternehmer ja/nein) trägt der Admin in der App ein.
 Ohne vollständige Angaben bietet die App keine Bezahlung an.
@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2027-01-02"
+AGB_VERSION = "2027-01-02 (Fassung 2)"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -81,55 +81,46 @@ def agb(root) -> str:
     name = html.escape(p["name"] or "der Anbieter")
     body = f"""<p class="muted">Stand: {AGB_VERSION}</p>{_who(root)}
 <h2>§ 1 Geltungsbereich und Vertragspartner</h2>
-<p>Diese Allgemeinen Geschäftsbedingungen gelten für die kostenpflichtigen Abonnements „YPA Premium“,
-„YPA Familie“ und „YPA Familie Plus“ (zusammen „Familien-Abo“) sowie
-„Schüler-Pro“, „Berufstätig-Pro“ und „Privat-Pro“ (zusammen „Pro“) der App „Your Personal Assistant“ (YPA).
+<p>Diese Allgemeinen Geschäftsbedingungen gelten für die kostenpflichtigen Abonnements „YPA Pro“ (nachfolgend „Pro“)
+sowie „YPA Familie“ und „YPA Familie Plus“ (zusammen „Familien-Abo“) der App „Your Personal Assistant“ (YPA).
 Vertragspartner ist {name} (nachfolgend „Anbieter“).</p>
 <h2>§ 2 Leistungen</h2>
-<p>YPA Premium schaltet im eigenen Konto alle Funktionen des Assistenten frei und hebt das tägliche
-Nachrichtenlimit auf. Pro erweitert das beim Konto gewählte kostenlose Modul (Schüler, Berufstätig oder Privat):
-kein tägliches Nachrichtenlimit, ein leistungsstärkeres KI-Modell für schwierige Aufgaben,
-Vorrang im E-Mail-Support vor Nutzern ohne Abonnement (aber nach Premium) sowie drei in der App beschriebene Zusatzfunktionen
-des jeweiligen Moduls. Der Assistent nutzt künstliche Intelligenz ({ai_name()}). Antworten können
+<p>Pro schaltet im eigenen Konto alle Funktionen des Assistenten frei und hebt das tägliche
+Nachrichtenlimit auf; für schwierige Aufgaben wird ein leistungsstärkeres KI-Modell genutzt. Der Assistent nutzt künstliche Intelligenz ({ai_name()}). Antworten können
 unvollständig oder falsch sein und ersetzen keine fachliche Beratung (z. B. medizinisch, rechtlich, finanziell).
 Für Mängel gelten die gesetzlichen Rechte für digitale Produkte (§§ 327 ff. BGB); der Anbieter stellt die dafür
 nötigen Aktualisierungen bereit.
 Der Anbieter bemüht sich um eine hohe Verfügbarkeit, schuldet aber keine ununterbrochene Erreichbarkeit;
 Wartung, Störungen bei Drittanbietern und höhere Gewalt bleiben vorbehalten.</p>
-<p>Das Familien-Abo schaltet Premium für das Konto des Kunden (Hauptkonto) und bis zu drei (Familie) bzw. fünf
+<p>Das Familien-Abo schaltet Pro für das Konto des Kunden (Hauptkonto) und bis zu drei (Familie) bzw. fünf
 (Familie Plus) weitere Konten frei. Das Hauptkonto lädt weitere Personen über Einladungslinks ein; jeder Link gilt
 für genau eine Anmeldung und ist danach verbraucht. Jedes Konto bleibt getrennt und privat – das Hauptkonto sieht
 keine Inhalte der anderen Konten. Vertragspartner und Zahlungspflichtiger ist allein der Kunde des Hauptkontos.
-Endet das Familien-Abo oder entfernt das Hauptkonto ein Mitglied, endet Premium für das betroffene Konto; seine
+Endet das Familien-Abo oder entfernt das Hauptkonto ein Mitglied, endet Pro für das betroffene Konto; seine
 Daten bleiben erhalten.</p>
 <h2>§ 2a Support und individuelle Einrichtungen</h2>
-<p>Premium-Kunden können Wünsche, Vorschläge und Anfragen zu individuellen Einrichtungen direkt aus der App an
+<p>Pro-Kunden können Wünsche, Vorschläge und Anfragen zu individuellen Einrichtungen direkt aus der App an
 den Anbieter senden. Diese Anfragen werden vor Anfragen anderer Nutzer bearbeitet. Ziel ist eine erste Antwort
 innerhalb von 30 Minuten; dies ist ein Serviceziel und keine garantierte Reaktionszeit (z. B. nachts, an Sonn-
 und Feiertagen, bei Krankheit oder Urlaub kann es länger dauern). Ein Anspruch auf Umsetzung bestimmter
 Einrichtungen oder Funktionen besteht nicht; der Anbieter prüft Machbarkeit, Sicherheit und Aufwand und teilt
-das Ergebnis mit. Pro-Kunden und Nutzer ohne Abonnement erreichen den Support per E-Mail an die im Impressum
-genannte Adresse. Anfragen von Pro-Kunden (erkennbar an der E-Mail-Adresse ihres Kontos) werden nach
-Premium-Anfragen und vor Anfragen von Nutzern ohne Abonnement bearbeitet; eine bestimmte Antwortzeit ist damit
-nicht verbunden.</p>
+das Ergebnis mit. Nutzer ohne Abonnement erreichen den Support per E-Mail an die im Impressum
+genannte Adresse; eine bestimmte Antwortzeit ist damit nicht verbunden.</p>
 <h2>§ 3 Kostenloser Test</h2>
-<p>Premium kann einmalig 7 Tage kostenlos getestet werden. Der Test endet automatisch und geht nicht von
+<p>Pro kann einmalig 7 Tage kostenlos getestet werden. Der Test endet automatisch und geht nicht von
 selbst in ein kostenpflichtiges Abonnement über. Bestellt der Kunde während des Tests ausdrücklich das
 Abonnement („Zahlungspflichtig abonnieren“), beginnt es am Ende des Tests; die erste Abbuchung (erster Monat)
 erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
 <h2>§ 4 Vertragsschluss</h2>
-<p>Die Darstellung von Premium und Pro in der App ist kein bindendes Angebot. Mit dem Klick auf „Zahlungspflichtig
+<p>Die Darstellung der Abonnements in der App ist kein bindendes Angebot. Mit dem Klick auf „Zahlungspflichtig
 abonnieren“ und der anschließenden Bestätigung der Zahlung bei PayPal gibt der Kunde ein verbindliches Angebot
 ab. Der Vertrag kommt zustande, wenn das Abonnement in der App freigeschaltet wird.</p>
 <h2>§ 5 Preise und Zahlung</h2>
-<p>Premium kostet 20,00 € pro Monat oder als Jahresabo 213,60 € für 12 Monate, Familie 40,00 € pro Monat,
-Familie Plus 50,00 € pro Monat, Pro 10,00 € pro Monat; eine Einrichtungsgebühr fällt nicht an. Wer in der App
-das Modul „Schüler“ nutzt, zahlt für Pro und Premium 30 % weniger (Pro 7,00 € pro Monat, Premium 14,00 € pro Monat
-oder 149,52 € für 12 Monate); für Familien-Abos gilt kein Schülerpreis. Beim Monatsabo wird der erste Monat
+<p>Pro kostet 20,00 € pro Monat oder als Jahresabo 213,60 € für 12 Monate, Familie 40,00 € pro Monat,
+Familie Plus 50,00 € pro Monat; eine Einrichtungsgebühr fällt nicht an. Wer in der App
+das Modul „Schüler“ nutzt, zahlt für Pro 30 % weniger (14,00 € pro Monat oder 149,52 € für 12 Monate); für Familien-Abos gilt kein Schülerpreis. Beim Monatsabo wird der erste Monat
 sofort fällig, danach jeweils der Monatsbeitrag im Voraus für jeden weiteren Monat. Beim Jahresabo wird der
 Betrag für 12 Monate sofort im Voraus fällig.
-Wechselt der Kunde während eines laufenden Pro-Monats zu Premium, endet Pro sofort und der nicht genutzte Teil des
-bezahlten Pro-Monats wird taggenau auf den ersten Premium-Monat angerechnet.
 {html.escape(price_note(root))} Bezahlt wird über ein in der App hinterlegtes Zahlungsmittel (PayPal-Konto,
 Visa oder Mastercard; abgewickelt über PayPal). Mit dem Abschluss ermächtigt der Kunde den Anbieter, den
 Monatsbeitrag jeweils am Fälligkeitstag von seinem als Standard gewählten Zahlungsmittel abzubuchen. Beim
@@ -140,7 +131,7 @@ danach endet das Abonnement.</p>
 <p>Das Jahresabo läuft 12 Monate und endet danach automatisch, ohne dass es gekündigt werden muss; es verlängert
 sich nicht von selbst. Der Anbieter erinnert den Kunden etwa 14 Tage vor dem Ende. Der Kunde kann es in den letzten
 30 Tagen vorab um weitere 12 Monate verlängern, die nahtlos anschließen. Eine vorzeitige Kündigung des Jahresabos
-ist möglich, beendet aber nur die Laufzeit nicht früher: Premium bleibt bis zum Ende der 12 Monate aktiv, und der
+ist möglich, beendet aber nur die Laufzeit nicht früher: Pro bleibt bis zum Ende der 12 Monate aktiv, und der
 im Voraus gezahlte Betrag wird nach Ablauf der Widerrufsfrist nicht – auch nicht anteilig – erstattet, soweit
 gesetzlich nichts anderes gilt.</p>
 <p>Das Monatsabo läuft auf unbestimmte Zeit und ist jederzeit zum Ende des laufenden bezahlten Monats kündbar –
@@ -230,7 +221,7 @@ Widerrufsrecht bei vollständiger Vertragserfüllung durch uns verlieren.</p>
 <h2>Muster-Widerrufsformular</h2>
 <div class="box">(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden
 Sie es zurück.)<br><br>An: {who}<br><br>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen
-Vertrag über die Erbringung der folgenden Dienstleistung: YPA-Abonnement (Premium, Pro, Familie oder Familie Plus)<br>Bestellt am (*):<br>Name des/der
+Vertrag über die Erbringung der folgenden Dienstleistung: YPA-Abonnement (Pro, Familie oder Familie Plus)<br>Bestellt am (*):<br>Name des/der
 Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Kontos:<br>Datum:<br><br>
 (*) Unzutreffendes streichen.</div>"""
     return _page("Widerrufsbelehrung", body)
@@ -312,7 +303,7 @@ Datenschutz genügt eine E-Mail an die oben genannte Adresse.</p>
 <h2>2. Kurz gesagt</h2>
 <ul><li>Jedes Konto hat einen eigenen, getrennten Datentresor. Kein anderer Nutzer kann deine Daten sehen.</li>
 <li>Der Betreiber liest keine Chats, To-dos oder Notizen; in der Verwaltung sieht er nur Name, E-Mail,
-Registrierungs- und Nutzungsdatum, gewählte Nutzungsart und den Premium-Status.</li>
+Registrierungs- und Nutzungsdatum, gewählte Nutzungsart und den Pro-Status.</li>
 <li>Vor der Registrierung stellen wir ein paar freiwillige Kennenlern-Fragen (z. B. Ansprache, wofür du YPA nutzen
 möchtest, wer bezahlen würde, wie du von uns erfahren hast). Daraus berechnen wir eine Tarif-Empfehlung und eine
 interne Einschätzung, die nur der Betreiber sieht und die bestimmt, ob ein Konto sofort oder nach wenigen Minuten
@@ -380,13 +371,13 @@ du nicht bei jeder Funktion neu gefragt wirst, merkt sich nur dein Gerät die le
 verwendet wird sie höchstens 1 Stunde lang). Solange du Heute, Wetter oder „A nach B“ geöffnet hast, wird sie etwa alle
 2 Minuten aktualisiert. Du wählst beim ersten Mal „Immer erlauben“, „Nur dieses Mal“ oder „Nicht erlauben“ und
 kannst das unter Ich › Datenschutz & Konto › Standort oder im Wetter unter „Orte“ (Lupe) jederzeit ändern. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
-<p>Die Finanz-Übersicht (Premium) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
+<p>Die Finanz-Übersicht (Pro) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
 zu einer Bank. Schickst du ein Foto eines Belegs oder einen Screenshot einer Überweisung, wird das Bild wie jede
 Chat-Nachricht von der KI (Google Gemini) ausgelesen. Artikelpreise aus deinen Belegen merkt sich die App
 in deinem Tresor, um Preise zu schätzen. Tippst du bei einer Wunschliste auf „Assistent fragen“, sucht die KI im
 Hintergrund im Internet nach Preisen; dafür werden nur die Namen der Wünsche verwendet.</p>
 
-<h2>9. Bezahlung (Premium)</h2>
+<h2>9. Bezahlung (Pro)</h2>
 <p>Zahlungen wickelt PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, ab – als eigener Verantwortlicher.
 Kartendaten gibst du nur bei PayPal ein; wir erhalten sie nie. Hinterlegst du ein Zahlungsmittel, speichert
 PayPal es für uns; wir speichern nur eine Kennung, die Kartenmarke, die letzten 4 Ziffern und das Ablaufdatum

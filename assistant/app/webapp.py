@@ -939,7 +939,7 @@ BILLING_RETRIES = 3             # so viele Tage hintereinander wird eine fällig
 CONSENTS_KEY = "pay_consents"   # Nachweis der Zustimmungen (Zeit, Text-Version) je Konto
 CONSENT_TEXTS = {
     "agb": "Ich habe die AGB gelesen und stimme ihnen zu.",
-    "waiver": ("Ich verlange ausdrücklich, dass das gewählte Paket (YPA Premium bzw. Pro) sofort nach der Zahlung – "
+    "waiver": ("Ich verlange ausdrücklich, dass das gewählte Paket (YPA Pro bzw. Familien-Abo) sofort nach der Zahlung – "
                "bei einer Bestellung im Gratis-Test mit dessen Ende – beginnt. Mir ist bekannt, dass "
                "mein Widerrufsrecht damit erlischt bzw. ich bei einem Widerruf Wertersatz für die bereits genutzte "
                "Zeit zahle."),
@@ -1896,7 +1896,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             asyncio.create_task(mail_to(pmail, f"{name} nutzt jetzt YPA", (
                 f"Hallo,\n\n{name} hat gerade ein Konto bei YPA – Your Personal Assistant erstellt und dich als "
                 "Elternteil angegeben.\n\nYPA ist ein KI-Assistent für Schule und Alltag. Die Nutzung ist kostenlos. "
-                f"Möchte {name} Pro oder Premium, bekommst du einen Link per E-Mail: Abschließen und bezahlen "
+                f"Möchte {name} Pro, bekommst du einen Link per E-Mail: Abschließen und bezahlen "
                 f"kannst nur du – {name} selbst kann nichts kaufen.\n\n"
                 "Das warst nicht du bzw. kennst du das Konto nicht? Antworte nicht auf diese E-Mail, sondern schreib uns "
                 "über das Impressum der App.\n\nDein YPA-Team")))
@@ -1929,7 +1929,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                     hsvc.store.note("konto", f"👨‍👩‍👧 *{name.split(' ')[0]}* ist deiner Familie beigetreten. "
                                              "Der Einladungslink ist damit verbraucht.")
                 res = welcome(request, uid, name)
-                gsvc.store.add_message("model", "💎 Du bist über ein Familien-Abo dabei – du hast Premium mit allen "
+                gsvc.store.add_message("model", "💎 Du bist über ein Familien-Abo dabei – du hast Pro mit allen "
                                                 "Funktionen und ohne Tageslimit. Deine Daten bleiben trotzdem nur "
                                                 "deine: Niemand aus der Familie sieht deine Chats oder To-dos.")
                 return res
@@ -2318,10 +2318,10 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         level = tier(root, svc)
         prio = level == "premium"
         if kind in PREMIUM_ONLY_KINDS and not prio:
-            raise HTTPException(403, "Individuelle Einrichtungen gibt es mit Premium.")
+            raise HTTPException(403, "Individuelle Einrichtungen gibt es mit Pro.")
         if not prio and legal.complete(root) and not viewing(request):  # Kostenlos & Pro: Support per E-Mail
             raise HTTPException(403, f"Schreib uns bitte per E-Mail an {legal.provider(root)['email']} – "
-                                     "direkt in der App geht das mit Premium.")
+                                     "direkt in der App geht das mit Pro.")
         text = str(form.get("text") or "").strip()[:4000]
         if len(text) < 5:
             raise HTTPException(400, "Beschreib dein Anliegen bitte kurz (ein, zwei Sätze).")
@@ -2358,16 +2358,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         who = user_row(uid)["name"]
         inner = getattr(root.wa, "_inner", root.wa)
         if prio:
-            note = (f"💎 *PREMIUM – bitte innerhalb von {PRIORITY_REPLY_MIN} Min. antworten:* "
+            note = (f"💎 *PRO – bitte innerhalb von {PRIORITY_REPLY_MIN} Min. antworten:* "
                     f"{FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten (steht ganz oben).")
             asyncio.create_task(remind_priority(fid, who))
         elif level == "pro":
-            note = (f"🚀 *PRO-Anfrage (Vorrang nach Premium):* {FEEDBACK_KINDS[kind]} – in der App unter "
+            note = (f"🚀 *PRO-Anfrage:* {FEEDBACK_KINDS[kind]} – in der App unter "
                     "Administrator → Nachrichten.")
         else:
             note = f"📬 Neue Nachricht: {FEEDBACK_KINDS[kind]} – in der App unter Administrator → Nachrichten."
         asyncio.create_task(inner.send(note))
-        asyncio.create_task(push_all(root, note.replace("*", ""), "Premium-Anfrage" if prio else
+        asyncio.create_task(push_all(root, note.replace("*", ""), "Pro-Anfrage" if prio else
                                      "Pro-Anfrage" if level == "pro" else "Neue Nutzer-Nachricht"))
         return {"ok": True, "id": fid, "priority": prio, "level": level}
 
@@ -2377,9 +2377,9 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         rows = root.store.query("SELECT reply FROM app_feedback WHERE id = ?", (fid,))
         if rows and not rows[0]["reply"]:
             inner = getattr(root.wa, "_inner", root.wa)
-            txt = f"⏰ Eine Premium-Anfrage ist seit {PRIORITY_REMIND_MIN} Min. offen – noch {PRIORITY_REPLY_MIN - PRIORITY_REMIND_MIN} Min."
+            txt = f"⏰ Eine Pro-Anfrage ist seit {PRIORITY_REMIND_MIN} Min. offen – noch {PRIORITY_REPLY_MIN - PRIORITY_REMIND_MIN} Min."
             await inner.send(txt)
-            await push_all(root, txt, "Premium wartet")
+            await push_all(root, txt, "Pro wartet")
 
     def premium_uids() -> set[int]:
         if tenants is None:
@@ -2798,7 +2798,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not mf or mf not in family_members(root, folder_of_svc(svc)):
             raise HTTPException(404, "Dieses Mitglied gibt es nicht.")
         family_kick(mf, "👨‍👩‍👧 Du bist nicht mehr im Familien-Abo. Deine Daten bleiben erhalten. Wähle ein "
-                        "kostenloses Modul oder hol dir Premium selbst – im Profil.")
+                        "kostenloses Modul oder hol dir Pro selbst – im Profil.")
         return family_view(uid, svc)
 
     @app.post("/app/api/family/leave")
@@ -2820,13 +2820,13 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     def premium_only(svc):
         from . import premium
         if not premium.has(root, svc):
-            raise HTTPException(403, "Das gibt es mit Premium.")
+            raise HTTPException(403, "Das gibt es mit Pro.")
 
     def feature_only(svc, key: str):
         """Premium oder Pro mit dieser Funktion im Modul-Paket (siehe tenants.PRO_PLANS)."""
         from . import premium
         if not premium.feature(root, svc, key):
-            raise HTTPException(403, "Das gibt es mit Pro oder Premium.")
+            raise HTTPException(403, "Das gibt es mit Pro.")
 
     @app.get("/app/api/premium/features")
     async def premium_features(request: Request):
@@ -2851,7 +2851,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Morgenbrief jetzt ansehen (ohne KI, nur aus den eigenen Diensten)."""
         _, svc, _ = ctx(request)
         if "morgenbrief" not in _extras(svc):
-            raise HTTPException(403, "Der Morgenbrief ist in Premium enthalten.")
+            raise HTTPException(403, "Der Morgenbrief ist in Pro enthalten.")
         from . import pro
         return {"text": await pro.guest_brief(svc)}
 
@@ -2859,7 +2859,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     async def brief_set(request: Request):
         _, svc, _ = ctx(request)
         if "morgenbrief" not in _extras(svc):
-            raise HTTPException(403, "Der Morgenbrief ist in Premium enthalten.")
+            raise HTTPException(403, "Der Morgenbrief ist in Pro enthalten.")
         from . import pro
         try:
             return {"ok": True, **pro.set_brief_prefs(svc, await request.json())}
@@ -3010,8 +3010,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 kind = c.get("kind", "frei")
                 if not premium.can_share_lists(root, svc):
                     if kind not in premium.list_rights(root, svc, L, me)["can_add"]:
-                        raise HTTPException(403, "Ohne Premium gibt es je eine Einkaufs- und eine Wunschliste. "
-                                                 "Weitere eigene Listen gehen mit Premium.")
+                        raise HTTPException(403, "Ohne Pro gibt es je eine Einkaufs- und eine Wunschliste. "
+                                                 "Weitere eigene Listen gehen mit Pro.")
                     c = {"name": L.KINDS[kind][1]}  # Name fest – umbenennen geht mit Premium
                 return {"ok": True, "list": L.create(root, me, c.get("name", ""), kind, c.get("budget"), c.get("for_name"))}
             if "join" in data:
@@ -3021,7 +3021,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 return {"ok": True, "list": r}
             lid = int(data.get("id") or 0)
             if ("rename" in data or data.get("invite")) and not premium_lists(svc):
-                raise HTTPException(403, "Umbenennen und andere einladen geht mit Pro oder Premium.")
+                raise HTTPException(403, "Umbenennen und andere einladen geht mit Pro.")
             if "rename" in data:
                 L.rename(root, lid, me, data["rename"])
             elif "notify" in data:
@@ -3543,7 +3543,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         await ws.accept()
         err = None
         if not premium.has(root, svc) or (tenants is not None and premium_locked(root, svc)):
-            err = "Das Gespräch gibt es mit Premium."
+            err = "Das Gespräch gibt es mit Pro."
         elif chat not in svc.store.talk_chats():
             err = "Gespräch nicht gefunden."
         elif talklive.minutes_left(svc) <= 0:
@@ -3880,14 +3880,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import PRO_EXTRAS, PRO_PLANS, pro_extras, tier
         full = premium.has(root, svc)
         ex = set() if full or tenants is None else pro_extras(root, svc)
-        # Für die App: Tarif + Pro-Funktionen (für Schilder „ab Pro“/„Premium“ und den Hinweis für Kostenlos)
+        # Für die App: Tarif + Pro-Funktionen (für das Schild „Pro“ und den Hinweis für Kostenlos)
         out["tier"] = "admin" if not svc.guest else tier(root, svc)
         out["extras"] = sorted(PRO_EXTRAS) if full else sorted(ex)
         if out["tier"] == "free":
             plan = PRO_PLANS.get(svc.store.get("usage") or "", {})
             out["pro_preview"] = {"name": plan.get("name", "Pro"),
                                   "items": [PRO_EXTRAS[k]["name"] for k in plan.get("extras", [])],
-                                  "price": my_prices(svc)["pro"]}
+                                  "price": my_prices(svc)["premium"]}
         if full or ex & {"tagesplan", "abos", "ziele"}:
             out["prem"] = premium_today(svc, out, None if full else ex)
             try:  # Balken „Läuft für dich“ ganz unten auf Heute: nur zählen, keine KI
@@ -4559,7 +4559,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         body = await request.json()
         val = str(body.get("usage") or "")
         if val not in USAGES or (val == "privat" and usage(svc) != "privat"):   # Privat gibt es für neue Konten nicht mehr
-            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Premium.")
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Pro.")
         from .tenants import is_premium, is_pro
         # Anmeldung: Modul vor dem Kauf noch ändern können (Zurück im letzten Schritt) – nur in den ersten 24 h, ohne Abo
         onb = svc.store.get(ONB_PICK_KEY)
@@ -4638,16 +4638,16 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder_of_svc(svc)] = e
         root.store.set(PREMIUM_KEY, allp)
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send("💎 *Premium-Anfrage* eingegangen. Nach der Zahlung in der App "
+        asyncio.create_task(inner.send("💎 *Pro-Anfrage* eingegangen. Nach der Zahlung in der App "
                                        "freischalten: Profil → Administrator → Konto antippen."))
-        asyncio.create_task(push_all(root, "Neue Premium-Anfrage.", "Premium-Anfrage", "/app/#admin"))
+        asyncio.create_task(push_all(root, "Neue Pro-Anfrage.", "Pro-Anfrage", "/app/#admin"))
 
     @app.post("/app/api/premium/trial")
     async def premium_trial(request: Request):
-        """Premium 7 Tage kostenlos testen – einmal pro Konto und E-Mail-Adresse. Danach endet es von selbst."""
+        """Pro 7 Tage kostenlos testen – einmal pro Konto und E-Mail-Adresse. Danach endet es von selbst."""
         uid, svc, _ = ctx(request)
         if not svc.guest:
-            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+            raise HTTPException(400, "Das Admin-Konto braucht kein Pro.")
         return start_trial(uid, svc)
 
     def start_trial(uid: int, svc: Services) -> dict:
@@ -4661,15 +4661,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         folder = folder_of_svc(svc)
         cur = premium_info(root, folder)
         if cur["active"]:
-            raise HTTPException(409, "Premium ist bei dir schon aktiv.")
+            raise HTTPException(409, "Pro ist bei dir schon aktiv.")
         from .tenants import pro_info
         if pro_info(root, folder)["active"]:
-            raise HTTPException(409, "Du hast schon Pro – du kannst direkt zu Premium wechseln, dein Pro-Rest wird "
-                                     "angerechnet.")
+            raise HTTPException(409, "Du hast schon ein Pro-Paket – beim Bestellen wird der Rest angerechnet.")
         mail_h = _h((user_row(uid)["email"] or "").strip().lower())[:24]
         used = root.store.get(TRIAL_USED_KEY) or []
         if cur["trial_used"] or mail_h in used:
-            raise HTTPException(409, "Den kostenlosen Test hast du schon genutzt. Premium kannst du jederzeit anfragen.")
+            raise HTTPException(409, "Den kostenlosen Test hast du schon genutzt. Pro kannst du jederzeit anfragen.")
         allp = root.store.get(PREMIUM_KEY) or {}
         e = allp.get(folder) or {}
         until = (root.now().date() + timedelta(days=TRIAL_DAYS)).isoformat()
@@ -4677,12 +4676,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         allp[folder] = e
         root.store.set(PREMIUM_KEY, allp)
         root.store.set(TRIAL_USED_KEY, [*used, mail_h][-5000:])
-        svc.store.note("konto", f"💎 Dein kostenloser Premium-Test läuft bis "
+        svc.store.note("konto", f"💎 Dein kostenloser Pro-Test läuft bis "
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')}: alle Funktionen, kein "
-                                       "Tageslimit. Danach endet er automatisch – zum Weiternutzen kostet Premium "
+                                       "Tageslimit. Danach endet er automatisch – zum Weiternutzen kostet Pro "
                                        "20 € / Monat. Ohne deine Bestellung wird nichts abgebucht.")
         inner = getattr(root.wa, "_inner", root.wa)
-        asyncio.create_task(inner.send("💎 Ein Konto testet Premium 7 Tage kostenlos (bis "
+        asyncio.create_task(inner.send("💎 Ein Konto testet Pro 7 Tage kostenlos (bis "
                                        f"{date.fromisoformat(until).strftime('%d.%m.%Y')})."))
         tenants.reload(folder)
         return {"ok": True, "premium": premium_info(root, folder)}
@@ -4712,7 +4711,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Premium anfragen (der Admin schaltet nach der Zahlung frei)."""
         uid, svc, _ = ctx(request)
         if not svc.guest:
-            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+            raise HTTPException(400, "Das Admin-Konto braucht kein Pro.")
         premium_request(uid, svc)
         return {"ok": True}
 
@@ -4746,7 +4745,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             e.setdefault("since", today.isoformat())
             e.pop("requested", None)
             gsvc, _ = tenants.get(uid)
-            gsvc.store.note("konto", "💎 Premium ist aktiv – alle Funktionen, kein Tageslimit. "
+            gsvc.store.note("konto", "💎 Pro ist aktiv – alle Funktionen, kein Tageslimit. "
                                             f"Gültig bis {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.")
             tenants.reload(folder)
         allp[folder] = e
@@ -4810,7 +4809,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         d = await request.json()
         module, tier = str(d.get("module") or ""), str(d.get("tier") or "free")
         if module not in PRO_PLANS or tier not in VIEW_TIERS:
-            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privat und Kostenlos, Pro oder Premium.")
+            raise HTTPException(400, "Bitte wähle Schüler, Berufstätig oder Privat und Kostenlos oder Pro.")
         if d.get("reset"):
             for r in root.store.query("SELECT id, folder FROM app_users WHERE test = ?", (module,)):
                 allp = root.store.get(PREMIUM_KEY) or {}
@@ -4874,8 +4873,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                                          "(Schüler, Berufstätig oder Privat) gewählt.")
             prem = premium_info(root, folder)
             if prem["active"] and not prem["trial"]:
-                raise HTTPException(400, "Dieses Konto hat Premium – darin ist Pro schon enthalten. "
-                                         "Erst Premium beenden, dann Pro freischalten.")
+                raise HTTPException(400, "Dieses Konto hat schon Pro – darin ist alles enthalten.")
             cur = pro_info(root, folder)
             start = date.fromisoformat(cur["until"]) if cur["active"] else today
             y, m = (start.year + (start.month // 12), start.month % 12 + 1)
@@ -4931,7 +4929,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if plan in FAMILY_PLANS:
             return "YPA " + FAMILY_PLANS[plan]["name"]
         if plan != "pro":
-            return "YPA Premium"
+            return "YPA Pro"
         if isinstance(folder_or_svc, str):
             if tenants is None:
                 return "YPA Pro"
@@ -5113,7 +5111,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(409, "Du bist schon in einer Familie. Verlass sie zuerst, um selbst ein "
                                      "Familien-Abo abzuschließen.")
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
-            raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
+            raise HTTPException(400, "Das alte Pro-Paket gibt es nur für Schüler, Berufstätig und Privat – YPA Pro enthält schon alles.")
         allp = root.store.get(PREMIUM_KEY) or {}
         e = allp.get(folder) or {}
         if e.get("sub_id") and not e.get("cancelled") and not e.get("free_upgrade"):
@@ -5170,14 +5168,14 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Zustimmungen VOR der Zahlung festhalten (Zeitpunkt + genauer Wortlaut) – Nachweis für den Fall eines Streits."""
         uid, svc, _ = ctx(request)
         if not svc.guest:
-            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+            raise HTTPException(400, "Das Admin-Konto braucht kein Pro.")
         data = await request.json()
         if not all(data.get(k) is True for k in CONSENT_TEXTS):
             raise HTTPException(400, "Bitte alle drei Punkte bestätigen.")
         from .tenants import FAMILY_PLANS
         plan = data.get("plan") if data.get("plan") in ("pro", *FAMILY_PLANS) else "premium"
         if not age_status(root, uid)["adult"]:
-            raise HTTPException(403, "Premium kaufen ist erst ab 18 Jahren möglich.")
+            raise HTTPException(403, "Pro kaufen ist erst ab 18 Jahren möglich.")
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
         from .tenants import folder_of_svc
@@ -5208,12 +5206,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         """Nach der Zahlung: Abo direkt bei PayPal prüfen und Premium bis zum nächsten Abbuchungstag freischalten."""
         uid, svc, _ = ctx(request)
         if not svc.guest:
-            raise HTTPException(400, "Das Admin-Konto braucht kein Premium.")
+            raise HTTPException(400, "Das Admin-Konto braucht kein Pro.")
         from .tenants import folder_of_svc, premium_info
         folder = folder_of_svc(svc)
         sub_id = str((await request.json()).get("subscription_id") or "").strip()
         if not age_status(root, uid)["adult"]:
-            raise HTTPException(403, "Premium kaufen ist erst ab 18 Jahren möglich.")
+            raise HTTPException(403, "Pro kaufen ist erst ab 18 Jahren möglich.")
         if not re.match(r"^I-[A-Z0-9]{6,40}$", sub_id):
             raise HTTPException(400, "Ungültige Abo-Nummer.")
         c = last_consent(folder)
@@ -5241,19 +5239,19 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             tenants.reload(folder)
         if first:
             svc.store.note("konto", (
-                "💎 *Danke! Premium ist aktiv.*\n"
+                "💎 *Danke! Pro ist aktiv.*\n"
                 f"Abo-Nummer: {sub_id}\nBezahlt: {paypal.MONTHLY} € erster Monat\n"
                 f"Nächste Abbuchung: {date.fromisoformat(until).strftime('%d.%m.%Y')} ({paypal.MONTHLY} €)\n"
                 f"Zugestimmt am {c['at'][:16].replace('T', ' ')}: AGB (Stand {c['agb_version']}), sofortiger Beginn "
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
                 "Kündigen jederzeit zum Monatsende: Profil → Rechtliches → „Verträge hier kündigen“.\n"
                 "AGB: /agb · Widerrufsbelehrung: /widerruf"))
-            await send_receipt(uid, "Premium", sub_id, "YPA Premium: erster Monat", str(paypal.MONTHLY).replace(".", ","),
+            await send_receipt(uid, "Pro", sub_id, "YPA Pro: erster Monat", str(paypal.MONTHLY).replace(".", ","),
                                "PayPal", f"Nächste Abbuchung am {date.fromisoformat(until).strftime('%d.%m.%Y')}: "
                                f"{str(paypal.MONTHLY).replace('.', ',')} €, danach monatlich.", "Abo-Nummer")
             inner = getattr(root.wa, "_inner", root.wa)
-            asyncio.create_task(inner.send(f"💶 *Neues Premium-Abo* bezahlt ({sub_id})."))
-            asyncio.create_task(push_all(root, "Neues Premium-Abo bezahlt.", "Neues Abo", "/app/#admin"))
+            asyncio.create_task(inner.send(f"💶 *Neues Pro-Abo* bezahlt ({sub_id})."))
+            asyncio.create_task(push_all(root, "Neues Pro-Abo bezahlt.", "Neues Abo", "/app/#admin"))
         return {"ok": True, "premium": premium_info(root, folder)}
 
     # ---- Hinterlegte Zahlungsmittel und eigene Abbuchung ----
@@ -5293,7 +5291,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if not svc.guest:
             raise HTTPException(400, "Das Admin-Konto bezahlt nichts.")
         if not parent and not age_status(root, uid)["adult"]:
-            raise HTTPException(403, "Zahlungsmittel und Premium-Kauf gibt es erst ab 18 Jahren.")
+            raise HTTPException(403, "Zahlungsmittel und Pro-Kauf gibt es erst ab 18 Jahren.")
         if not (paypal.ready(root) and legal.complete(root)):
             raise HTTPException(503, "Die Bezahlung ist noch nicht eingerichtet.")
         from .tenants import folder_of_svc
@@ -5416,8 +5414,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(404, "Dieses Zahlungsmittel gibt es nicht.")
         e = pay_entry(folder)
         if e.get("billing") == "vault" and not e.get("cancelled") and len(ms) == 1:
-            raise HTTPException(409, "Dein Premium-Abo wird von diesem Zahlungsmittel abgebucht. Füge zuerst ein "
-                                     "anderes hinzu oder kündige Premium.")
+            raise HTTPException(409, "Dein Pro-Abo wird von diesem Zahlungsmittel abgebucht. Füge zuerst ein "
+                                     "anderes hinzu oder kündige Pro.")
         await paypal.delete_token(root, mid)
         rest = [m for m in ms if m["id"] != mid]
         methods_store(folder, rest)
@@ -5481,7 +5479,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         from .tenants import FAMILY_PLANS, family_head
         plan = data.get("plan") if data.get("plan") in ("pro", *FAMILY_PLANS) else "premium"
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
-            raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
+            raise HTTPException(400, "Das alte Pro-Paket gibt es nur für Schüler, Berufstätig und Privat – YPA Pro enthält schon alles.")
         if plan in FAMILY_PLANS and family_head(root, folder):
             raise HTTPException(409, "Du bist schon in einer Familie. Verlass sie zuerst, um selbst ein "
                                      "Familien-Abo abzuschließen.")
@@ -5499,18 +5497,17 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         if renew:
             open_sub = False
         if plan == "premium" and prem["active"] and open_sub and cycle == "jahr":
-            raise HTTPException(409, "Du hast Premium schon monatlich abonniert. Kündige das Monatsabo – wenn es "
+            raise HTTPException(409, "Du hast Pro schon monatlich abonniert. Kündige das Monatsabo – wenn es "
                                      "abgelaufen ist, kannst du das Jahresabo abschließen.")
         if plan == "premium" and prem["active"] and open_sub:
-            raise HTTPException(409, "Du hast Premium schon abonniert.")
+            raise HTTPException(409, "Du hast Pro schon abonniert.")
         if plan in FAMILY_PLANS and open_sub:
             raise HTTPException(409, "Du hast schon ein Abo. Zum Wechseln aufs Familien-Abo schreib uns kurz über "
                                      "Profil → Nachricht ans Entwickler-Team – wir rechnen den Rest an.")
         if plan == "pro" and pro["active"] and open_sub:
             raise HTTPException(409, "Du hast Pro schon abonniert.")
         if plan == "pro" and prem["active"] and not prem["trial"]:
-            raise HTTPException(409, "Premium enthält schon alles aus Pro. Kündige Premium, wenn du später zu Pro "
-                                     "wechseln möchtest.")
+            raise HTTPException(409, "Du hast schon Pro – darin ist alles enthalten.")
         ms = methods_of(folder)
         m = next((x for x in ms if x["id"] == mid), None)
         if not m:
@@ -5537,7 +5534,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 e.pop(k, None)
             pay_store(folder, e)
             svc.store.note("konto", (
-                "💎 *Premium bestellt.*\n"
+                "💎 *Pro bestellt.*\n"
                 f"Vertragsnummer: {number}\nDein Gratis-Test läuft bis {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')}. "
                 f"An diesem Tag werden {price} € ({period}) von {method_label(m)} abgebucht"
                 + (", das Jahresabo endet nach 12 Monaten von selbst.\n" if yearly else f", danach monatlich {price} €.\n") +
@@ -5545,12 +5542,12 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 "mit Kenntnis vom Erlöschen des Widerrufsrechts.\n"
                 "Kündigen jederzeit – auch vor der ersten Abbuchung: Profil → Rechtliches → „Verträge hier kündigen“."))
             if mail:
-                await send_receipt(uid, "Premium", number, "YPA Premium – bestellt im Gratis-Test", "0,00 € heute",
+                await send_receipt(uid, "Pro", number, "YPA Pro – bestellt im Gratis-Test", "0,00 € heute",
                                    method_label(m), f"Erste Abbuchung am {date.fromisoformat(prem['until']).strftime('%d.%m.%Y')} "
                                    f"(Ende des Gratis-Tests): {price.replace('.', ',')} €"
                                    + (" für 12 Monate." if yearly else ", danach monatlich."), "Abo-Nummer")
             inner = getattr(root.wa, "_inner", root.wa)
-            asyncio.create_task(inner.send(f"💶 *Premium bestellt* nach dem Test ({number})."))
+            asyncio.create_task(inner.send(f"💶 *Pro bestellt* nach dem Test ({number})."))
             return {"ok": True, "premium": premium_info(root, folder), "number": number, "first_due": prem["until"]}
         # Wechsel Pro -> Premium: bezahlte, ungenutzte Pro-Tage werden angerechnet
         credit = 0.0
@@ -5641,7 +5638,7 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             if tenants is not None:
                 gsvc, _ = tenants.get(uid)
                 msg = (f"📅 *Dein {name.removeprefix('YPA ')}-Jahr ist zu Ende.* Es wurde nichts abgebucht. "
-                       "Weitermachen: Profil → Premium → Jahresabo oder monatlich.")
+                       "Weitermachen: Profil → Pro → Jahresabo oder monatlich.")
                 gsvc.store.note("konto", msg)
                 await push_all(gsvc, msg, "Jahresabo beendet")
                 tenants.reload(folder)
@@ -5740,8 +5737,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         pay_store(folder, e)
         if tenants is not None:
             gsvc, _ = tenants.get(uid)
-            msg = (f"📅 *Dein Premium-Jahr endet am {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.* "
-                   "Es verlängert sich nicht von selbst. Verlängern: Profil → Premium → Jahresabo – das neue Jahr "
+            msg = (f"📅 *Dein Pro-Jahr endet am {date.fromisoformat(e['until']).strftime('%d.%m.%Y')}.* "
+                   "Es verlängert sich nicht von selbst. Verlängern: Profil → Pro → Jahresabo – das neue Jahr "
                    "schließt nahtlos an.")
             gsvc.store.note("konto", msg)
             await push_all(gsvc, msg, "Jahresabo endet bald")
@@ -6178,7 +6175,7 @@ Deine E-Mail-Adresse wird dann gelöscht.</p><form method="post" action="/wartel
         e = _html.escape
         sel = lambda k: "checked" if v.get("art", "ordentlich") == k else ""  # noqa: E731
         return legal._page("Verträge hier kündigen", f"""
-<p>Hier kündigst du dein Abo <b>YPA Premium</b> – ohne Anmeldung. Wir brauchen nur Angaben, um deinen Vertrag
+<p>Hier kündigst du dein Abo <b>YPA Pro</b> – ohne Anmeldung. Wir brauchen nur Angaben, um deinen Vertrag
 zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
 <form method="post" action="/kuendigen" class="box">
 <p><label>Dein Name<br><input name="name" required maxlength="80" value="{e(v.get('name', ''))}" style="width:100%;padding:10px;font-size:16px"></label></p>
@@ -6254,13 +6251,13 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
                                            "zugeordnet werden konnte – bitte in der App prüfen (Administrator)."))
         e_ = _html.escape
         until = (done or {}).get("until")
-        lines = [f"Eingang: {e_(at[:16].replace('T', ' '))} Uhr", "Vertrag: YPA Premium",
+        lines = [f"Eingang: {e_(at[:16].replace('T', ' '))} Uhr", "Vertrag: YPA Pro",
                  f"Name: {e_(rec['name'])}", f"E-Mail: {e_(rec['email'])}", f"Art: {e_(rec['art'])} Kündigung",
                  "Zeitpunkt: zum nächstmöglichen Zeitpunkt"]
         if done:
             lines.append(f"Abo-Nummer: {e_(done.get('sub_id', ''))}")
             lines.append("Status: <b>gekündigt</b> – es wird nichts mehr abgebucht." +
-                         (f" Premium bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
+                         (f" Pro bleibt bis {date.fromisoformat(until).strftime('%d.%m.%Y')} aktiv." if until else ""))
         else:
             lines.append("Status: <b>eingegangen</b> – deine Kündigung ist wirksam zugegangen. Wir ordnen sie "
                          "deinem Vertrag zu und bestätigen sie dir umgehend.")
@@ -6283,7 +6280,7 @@ zu finden.</p>{f'<p style="color:#ff3b30"><b>{e(err)}</b></p>' if err else ""}
 <p><button type="submit" style="width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#d70015;color:#fff">Widerruf bestätigen</button></p></form>
 <p><a href="/widerrufen">Angaben ändern</a></p>""")
         return legal._page("Vertrag widerrufen", f"""
-<p>Hier widerrufst du deinen Vertrag über ein YPA-Abonnement (Premium, Pro oder Familie) innerhalb der
+<p>Hier widerrufst du deinen Vertrag über ein YPA-Abonnement (Pro oder Familie) innerhalb der
 Widerrufsfrist von 14 Tagen – ohne Anmeldung und ohne Angabe von Gründen. Du bekommst eine Eingangsbestätigung
 per E-Mail. Nach dem Widerruf erhältst du dein Geld zurück, abzüglich des Wertersatzes für die Tage, an denen das
 Abo auf deinen Wunsch schon lief (siehe <a href="/widerruf">Widerrufsbelehrung</a>).</p>
@@ -6598,7 +6595,7 @@ werden.</label></p>
         data = await request.json()
         plan = "pro" if data.get("plan") == "pro" else "premium"
         if plan == "pro" and (svc.store.get(USAGE_KEY) or "") not in PRO_PLANS:
-            raise HTTPException(400, "Pro gibt es für Schüler, Berufstätig und Privat – Premium enthält schon alles.")
+            raise HTTPException(400, "Das alte Pro-Paket gibt es nur für Schüler, Berufstätig und Privat – YPA Pro enthält schon alles.")
         stored = age_rec(root, uid).get("pmail") or ""
         given = str(data.get("email") or "").strip().lower()
         if stored and given and given != stored:
@@ -6656,7 +6653,7 @@ werden.</label></p>
         root.store.set(PARENT_PAY_KEY, allt)  # alte Links gelten nicht mehr
         asyncio.create_task(mail_to(new, f"Du bist jetzt als Elternteil für {name} eingetragen", (
             f"Hallo,\n\n{name} nutzt YPA – Your Personal Assistant und hat dich als Elternteil eingetragen. "
-            f"Möchte {name} Pro oder Premium, bekommst du einen Link per E-Mail: Abschließen und bezahlen kannst nur "
+            f"Möchte {name} Pro, bekommst du einen Link per E-Mail: Abschließen und bezahlen kannst nur "
             "du.\n\nKennst du das Konto nicht? Schreib uns über das Impressum der App.\n\nDein YPA-Team")))
         return {"ok": True, "email": new}
 

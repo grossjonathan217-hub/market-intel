@@ -6,15 +6,15 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 
 <!-- STAND:START – wird von assistant/dev/stand.py automatisch geschrieben, nicht von Hand ändern -->
 ## Aktueller Stand (automatisch)
-- App-Version: **v2.71** (`assistant/app/web/sw.js`)
-- Tests: 464 grün
+- App-Version: **v2.72** (`assistant/app/web/sw.js`)
+- Tests: 468 grün
 - Arbeits-Branch (läuft auf dem Server): `claude/busy-feynman-xxgifi`
 - Letzte Änderungen (neueste zuerst):
+  - 02.01.2027 – v2.72 Nur noch ein Pro
   - 02.01.2027 – v2.71 Neue Symbole überall + alles sofort da
   - 02.01.2027 – v2.70 Tarif-Auswahl nach der Anmeldung
   - 02.01.2027 – v2.69 Spenden-Knopf führt wieder zur Spendenseite
   - 02.01.2027 – v2.68 Standort aktualisiert sich selbst
-  - 02.01.2027 – v2.67 Ich: Pro und Tarife in einer Karte
 - Ganze Liste: `assistant/log/AENDERUNGEN.md` · Offene Punkte: `assistant/OFFEN.md`
 <!-- STAND:END -->
 
@@ -28,7 +28,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - Alles liegt im Ordner `assistant/`. Der Ordner `src/` und die Dateien im Hauptordner gehören zu einem älteren Projekt – nicht anfassen.
 - Überblick, wo was liegt: `assistant/log/VERZEICHNIS.md`. Wichtigste Dateien:
   - `assistant/app/web/index.html` – die **ganze** Oberfläche in einer Datei (sehr groß, nicht ganz lesen, sondern suchen).
-  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.71"`).
+  - `assistant/app/web/sw.js` – App-Version (`CACHE = "ypa-v2.72"`).
   - `assistant/app/webapp.py` – alle Endpunkte `/app/api/...` (in `create_app`, Hilfsfunktion `ctx(request)` → `(uid, svc, assistant)`).
   - `assistant/app/tools.py` – Werkzeuge der KI (`t_<name>`), `assistant/app/tenants.py` – Konten und Funktionen pro Konto.
 - Konten: Admin (Besitzer) und Nutzer („Gäste“) mit Stufen Kostenlos / Pro / Premium. Jedes Konto hat einen eigenen verschlüsselten Speicher (`svc.store`).
@@ -61,6 +61,7 @@ deshalb gelten hier dieselben Regeln. Ändert sich eine Regel, hier **und** in `
 - `python dev/fertig.py "Titel" "Punkt" … [--ui] [--tests N]` – Version erhöhen, Protokoll-Eintrag und Stand in dieser Datei in einem Schritt.
 - `python dev/kapazitaet.py [--sek N]` Wie viele Leute die App gleichzeitig nutzen können: liest Plätze, Schlange und Tageslimits aus dem Code (ohne Start, ohne KI).
 - `python dev/erreichbar.py <start> ziel…` Kommt man von einer Seite zu einer Funktion? (Weg oder „NICHT erreichbar“; `~text` = Code mit diesem Text) · `-v name` wer ruft das auf · `-z zeile` in welcher Funktion. Seiten: Einrichtung (Gast) = `renderGuestSetup,aboutBar,loadMyLinks`, Profil = `renderMore`, Heute = `renderToday`.
+  - `python dev/premium_rest.py` Findet sichtbare Texte mit dem alten Tarif-Modell („Premium“, „Pro & Pro“). Es gibt nur **Kostenlos** und **Pro** (intern heißt Pro im Code weiter `premium`), ein Schild `<span class="pill tf-pro">Pro</span>`, immer App-Blau.
   - `python dev/tarife.py` Was darf welcher Tarif (kostenlos/Pro/Premium) in welchem Modul (Schüler/Beruf/Privat)? Tabelle aus der echten Server-Logik · `python dev/tarife.py app [wort]` = alle Stellen in der App, die nach Tarif sperren oder „Premium“ zeigen.
   - `python dev/zurueck.py [guest|owner|free|pro] [muster | heute|einrichtung|cockpit|profil|listen]` Prüft alle Zurück-Pfeile: öffnet jede Seite/jedes Blatt (bzw. alles, was man auf einem Tab antippen kann), tippt auf ‹ und meldet nur, was nicht zugeht oder verdeckt ist. Startet den Test-Server selbst.
   - `python dev/tempo.py [guest|owner|free|pro] [seite …] [--kalender 1.5] [--netz 120]` Wie schnell sind die Seiten da? Misst in Millisekunden bis zum echten Inhalt, mit langsamem Netz und langsamer iCloud (startet den Test-Server selbst). Regel: neue Seiten laden über `api()`; Adressen in `FAST_LS`/`FAST_MEM` (index.html) zeigen sofort den letzten Stand – wer auf ein Ergebnis wartet, nimmt `{net: 1}`.

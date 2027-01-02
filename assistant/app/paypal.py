@@ -126,10 +126,10 @@ async def connect(root, client_id: str, sec: str, mode: str) -> dict:
     mode = "live" if mode == "live" else "sandbox"
     creds = (client_id.strip(), sec.strip(), mode)
     product = await _call(root, "POST", "/v1/catalogs/products", {
-        "name": "YPA Premium", "description": "Your Personal Assistant – Premium", "type": "SERVICE",
+        "name": "YPA Pro", "description": "Your Personal Assistant – Pro", "type": "SERVICE",
         "category": "SOFTWARE"}, creds=creds)
     plan = await _call(root, "POST", "/v1/billing/plans", {
-        "product_id": product["id"], "name": "YPA Premium (20 € / Monat)",
+        "product_id": product["id"], "name": "YPA Pro (20 € / Monat)",
         "description": "Alle Funktionen, kein Tageslimit. Monatlich kündbar.",
         "billing_cycles": [{"frequency": {"interval_unit": "MONTH", "interval_count": 1}, "tenure_type": "REGULAR",
                             "sequence": 1, "total_cycles": 0,
@@ -205,7 +205,7 @@ async def setup_token(root, kind: str, customer_id: str | None, return_url: str)
     if kind == "card":
         src = {"card": {"verification_method": "SCA_WHEN_REQUIRED", "experience_context": ctx}}
     else:
-        src = {"paypal": {"description": "YPA Premium – monatliche Abbuchung", "usage_type": "MERCHANT",
+        src = {"paypal": {"description": "YPA Pro – monatliche Abbuchung", "usage_type": "MERCHANT",
                           "customer_type": "CONSUMER", "permit_multiple_payment_tokens": True,
                           "experience_context": ctx}}
     body = {"payment_source": src, **({"customer": {"id": customer_id}} if customer_id else {})}
