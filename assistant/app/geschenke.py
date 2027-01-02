@@ -50,6 +50,10 @@ async def upcoming(svc, now: datetime | None = None, fresh: bool = False) -> lis
         fresh_enough = not fresh and c.get("at") and now - datetime.fromisoformat(c["at"]) < timedelta(hours=6)
     except ValueError:
         fresh_enough = False
+    if not fresh_enough and not fresh and c.get("list") is not None and c.get("at"):
+        from . import schnell  # sofort der letzte Stand, der Kalender wird im Hintergrund neu gelesen
+        schnell.refresh(svc, "gifts", lambda: upcoming(svc, now, fresh=True))
+        fresh_enough = True
     if not fresh_enough:
         events = await _events(svc, now.date(), DAYS) or []
         seen, lst = set(), []

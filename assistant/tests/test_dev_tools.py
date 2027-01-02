@@ -114,6 +114,14 @@ window.dNone = () => { toast("x"); }"""
     assert Z.openers(html, "csh") == ["cSheet"]
 
 
+def test_tempo_table_marks_slow_pages():
+    import tempo
+    out = tempo.tabelle({"listen": {"erst": 20, "wieder": 10}, "kalender": {"erst": 1600, "wieder": -1}, "_fehler": ["kaputt"]})
+    assert out[1].startswith("kalender") and "1600✗" in out[1] and "–" in out[1]
+    assert "✗ langsam: kalender" in out and out[-1] == "JS-Fehler: kaputt"
+    assert "✓ alles schnell" in tempo.tabelle({"a": {"erst": 5, "wieder": 5}})
+
+
 def test_farben_finds_apple_blue(tmp_path):
     import farben
     f = tmp_path / "a.css"; f.write_text(".a{color:#007aff}.b{color:#1a3aa8}.c{background:rgba(10,132,255,.5)}\n")

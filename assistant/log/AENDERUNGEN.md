@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.70** (`app/web/sw.js`). Tests: 459 grün (`python -m pytest -q`).
+- App-Version: **v2.71** (`app/web/sw.js`). Tests: 464 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.71 Neue Symbole überall + alles sofort da
+- Flächen-Symbole in der ganzen App (eine zentrale Liste, Emojis in Knöpfen/Zeilen werden automatisch ersetzt, aktiver Tab gefüllt)
+- Kalender sofort: Monate werden auf Server und Handy gemerkt und im Hintergrund aufgefrischt; iCloud-Kalender gleichzeitig abgefragt
+- Fast alle Seiten zeigen sofort den letzten Stand, laden still nach und werden vorgeladen (FAST_LS/FAST_MEM)
+- Heute, Postfach und Geschenke warten nicht mehr auf iCloud/Gmail
+- Datenschutz-Text: Zwischenspeicher auf dem Gerät; Werkzeug dev/tempo.py misst Ladezeiten
 
 ### 02.01.2027 – v2.70 Tarif-Auswahl nach der Anmeldung
 - Neue Seite: Kostenlos und Pro nebeneinander, monatlich oder jährlich; erscheint, bis man sich entschieden hat

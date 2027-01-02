@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import re
 import time as _time
 import logging
@@ -173,10 +174,14 @@ def _is_auth_error(e: Exception) -> bool:
     return type(e).__name__ == "AuthorizationError" or "Unauthorized" in str(e)
 
 
+CALS_TTL = 600  # Sekunden: so lange gilt die Liste der Kalender
+
+
 class ICloudCalendar:
     def __init__(self, user: str, app_password: str, calendar_name: str, tz: ZoneInfo, url: str = ICLOUD_URL):
         self.user, self.password, self.calendar_name, self.tz, self.url = user, app_password, calendar_name, tz, url
         self._client = None
+        self._cal_cache: tuple[float, list] | None = None  # (Zeit, Kalender) – spart 2+ Abfragen je Aufruf
 
     @property
     def configured(self) -> bool:
@@ -214,6 +219,15 @@ class ICloudCalendar:
             result = list(cals)
         return result
 
+    def _known(self) -> list:
+        """Kalenderliste, 10 Minuten gemerkt (sie ändert sich selten, der Abruf dauert bei iCloud lange)."""
+        c = self._cal_cache
+        if c and _time.monotonic() - c[0] < CALS_TTL:
+            return c[1]
+        cals = self._calendars()
+        self._cal_cache = (_time.monotonic(), cals)
+        return cals
+
     def _target(self, name: str | None = None):
         cals = self._calendars()
         if not cals:
@@ -239,7 +253,7 @@ class ICloudCalendar:
         """Farben der Kalender, wie sie in iCloud eingestellt sind (#RRGGBB)."""
         from caldav.elements.ical import CalendarColor
         out = {}
-        for c in self._calendars():
+        for c in self._known():
             try:
                 col = str(c.get_property(CalendarColor()) or "").strip()
             except Exception:  # noqa: BLE001 – Farbe ist nur schön, nicht nötig
@@ -249,13 +263,23 @@ class ICloudCalendar:
         return out
 
     def _names_sync(self) -> list[str]:
-        return [(c.name or "").strip() for c in self._calendars()]
+        return [(c.name or "").strip() for c in self._known()]
 
     def _list_sync(self, start: datetime, end: datetime) -> list[dict]:
-        out = []
-        for c in self._calendars():
+        def one(c) -> list[dict]:
             objs = c.search(start=start, end=end, event=True, expand=True)
-            out += parse_events([o.data for o in objs], self.tz, c.name or "")
+            return parse_events([o.data for o in objs], self.tz, c.name or "")
+
+        cals, out = self._known(), []
+        try:  # alle Kalender gleichzeitig fragen – dauert so lange wie der langsamste, nicht wie alle zusammen
+            with ThreadPoolExecutor(max_workers=min(6, max(1, len(cals)))) as ex:
+                for part in ex.map(one, cals):
+                    out += part
+        except Exception:  # noqa: BLE001 – Verbindung abgelaufen o. Ä.: einmal frisch und nacheinander
+            log.info("Kalender: gleichzeitiger Abruf fehlgeschlagen, versuche es nacheinander", exc_info=True)
+            self._cal_cache, out = None, []
+            for c in self._known():
+                out += one(c)
         # Nur Termine, die wirklich im Zeitraum liegen
         out = [e for e in out if (e["end"] > start or e["start"] >= start) and e["start"] < end]
         out.sort(key=lambda e: e["start"])

@@ -31,6 +31,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
           const sv = b.querySelector('svg'), t = (b.textContent || '').trim();
           if (!sv) { if (/\p{Extended_Pictographic}/u.test(t)) add('Emoji statt Linien-Symbol', b); continue; }
           const r = sv.getBoundingClientRect(), cs = getComputedStyle(sv);
+          if (!r.width && !r.height) continue;  // ausgeblendet
           if (r.width < 14 || r.height < 14) add('zu klein (unter 14 px)', b);
           const sw = parseFloat(cs.strokeWidth) || 0, filled = cs.fill && cs.fill !== 'none';
           if (!filled && sw > 0 && sw < 1.6 && r.width < 30) add('Linie zu dünn (unter 1.6)', b);

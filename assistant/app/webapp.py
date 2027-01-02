@@ -24,7 +24,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
-from . import alarm, lights, passkey, webpush
+from . import alarm, lights, passkey, schnell, webpush
 from .integrations.gmail import Gmail
 from .integrations.govee import Govee
 from .integrations.icloud_calendar import ICloudCalendar
@@ -248,6 +248,7 @@ def _fresh_enough(svc: Services, key: str, ttl: int) -> bool:
 def calendar_changed(svc: Services) -> None:
     """Nach Änderungen am Kalender (über den Assistenten) „Heute“ sofort neu laden."""
     svc.store.set(EVENTS_KEY, None)
+    schnell.months_changed(svc)
 
 
 WEEKDAYS_DE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
@@ -287,9 +288,10 @@ async def school_day(svc: Services, now: datetime, days: list[dict]) -> dict | N
     return None
 
 
-async def today_data(svc: Services, fresh: bool = False) -> dict:
+async def today_data(svc: Services, fresh: bool = False, quick: bool = False) -> dict:
     """Überblick für „Heute“. Stundenplan (10 Min.) und Kalender (5 Min.) werden zwischengespeichert – das macht
-    die App schnell und spart Anfragen an Untis/iCloud. fresh=True (nach unten ziehen) lädt alles neu."""
+    die App schnell und spart Anfragen an Untis/iCloud. fresh=True (nach unten ziehen) lädt alles neu.
+    quick=True (App): nie auf Untis/iCloud warten – sofort der letzte Stand, out["stale"] = frischer Stand kommt gleich."""
     now = svc.now()
     out: dict = {"now": now.isoformat(timespec="minutes"), "days": []}
     try:
@@ -304,6 +306,12 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
             try:
                 ts_key = f"untis_ts:{d.isoformat()}"
                 use_cache = not fresh and (i > 0 or _fresh_enough(svc, ts_key, TODAY_TTL["lessons"]))
+                if not use_cache and quick and not fresh and svc.store.get(f"untis:{d.isoformat()}") is not None:
+                    async def load_ls(d=d, ts_key=ts_key):
+                        await svc.lessons(d, use_cache=False)
+                        svc.store.set(ts_key, svc.now().isoformat())
+                    schnell.refresh(svc, f"today:ls:{d}", load_ls)
+                    use_cache = out["stale"] = True
                 ls = await svc.lessons(d, use_cache=use_cache)
                 if not use_cache:
                     svc.store.set(ts_key, now.isoformat())
@@ -315,15 +323,31 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
         try:
             start = datetime.combine(now.date(), datetime.min.time(), svc.settings.tz)
             cache = svc.store.get(EVENTS_KEY)
-            if (not fresh and cache and cache.get("day") == now.date().isoformat()
-                    and (now - datetime.fromisoformat(cache["ts"])).total_seconds() < TODAY_TTL["events"]):
+            good = bool(not fresh and cache and cache.get("day") == now.date().isoformat())
+
+            async def load_ev() -> list:
+                got = await svc.calendar.list_events(start, start + timedelta(days=UPCOMING_DAYS))
+                svc.store.set(EVENTS_KEY, {"day": now.date().isoformat(), "ts": now.isoformat(), "events": [
+                    {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in e.items()
+                     if k in ("summary", "all_day", "start", "end", "location")} for e in got]})
+                return got
+            if good and (now - datetime.fromisoformat(cache["ts"])).total_seconds() >= TODAY_TTL["events"]:
+                if quick:
+                    schnell.refresh(svc, "today:ev", load_ev)
+                    out["stale"] = True
+                else:
+                    good = False
+            if good:
                 evs = [{**e, "start": datetime.fromisoformat(e["start"]),
                         "end": datetime.fromisoformat(e["end"]) if e.get("end") else None} for e in cache["events"]]
             else:
-                evs = await svc.calendar.list_events(start, start + timedelta(days=UPCOMING_DAYS))
-                svc.store.set(EVENTS_KEY, {"day": now.date().isoformat(), "ts": now.isoformat(), "events": [
-                    {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in e.items()
-                     if k in ("summary", "all_day", "start", "end", "location")} for e in evs]})
+                task = schnell.refresh(svc, "today:ev", load_ev) if quick and not fresh else None
+                if task is None:
+                    evs = await load_ev()
+                elif (await asyncio.wait([task], timeout=0.3))[0]:
+                    evs = task.result()
+                else:  # dauert länger: „Heute“ schon zeigen, die Termine kommen gleich nach
+                    evs, out["stale"] = [], True
             out["upcoming"] = []
             for e in sorted(evs, key=lambda x: x["start"]):
                 idx = (e["start"].date() - now.date()).days
@@ -347,7 +371,7 @@ async def today_data(svc: Services, fresh: bool = False) -> dict:
     out["homework"] = [{"id": t["id"], "text": t["text"].removeprefix("📝 "), "due": t.get("due")}
                        for t in todos if t.get("kind") == "hausaufgabe"]
     out["notes"] = [{"id": t["id"], "text": t["text"].removeprefix("🗒️ ")} for t in todos if t.get("kind") == "notiz"]
-    out["todos"] = [{"id": t["id"], "text": t["text"], "due": t.get("due"), "time": t.get("due_time")}
+    out["todos"] = [{"id": t["id"], "text": t["text"].removeprefix("🎯 "), "due": t.get("due"), "time": t.get("due_time")}
                     for t in todos if t.get("kind") not in ("hausaufgabe", "notiz")]
     try:
         nxt = await alarm.next_alarm(svc)
@@ -635,7 +659,7 @@ def important_mails(svc: Services, max_age: int = 600) -> dict | None:
 
 def _todo_json(t: dict) -> dict:
     kind = t.get("kind")
-    text = t["text"].removeprefix("📝 ").removeprefix("🗒️ ")
+    text = t["text"].removeprefix("📝 ").removeprefix("🗒️ ").removeprefix("🎯 ")
     return {"id": t["id"], "text": text, "due": t.get("due"), "time": t.get("due_time"), "kind": kind or "todo",
             "done": bool(t.get("done"))}
 
@@ -993,7 +1017,7 @@ def years_old(birth: str, today: date) -> int:
 
 
 MAIL_PIN_KEY = "mail_pinned"   # selbst als wichtig markierte Mails {uid: {from, subject, date}}
-_inbox_cache: dict[str, tuple[float, list]] = {}  # Postfach-Liste kurz merken (schont Gmail und Server)
+_inbox_cache: dict[str, tuple[float, list, str]] = {}  # Postfach-Liste kurz merken (schont Gmail und Server)
 MAIL_DONE_KEY = "mail_done"   # abgehakte wichtige Mails (UIDs) je Tresor
 BDAY_KEY = "birthday_greeted"  # Jahr, in dem schon gratuliert wurde
 
@@ -3833,9 +3857,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             raise HTTPException(502, "Wetter gerade nicht erreichbar")
 
     @app.get("/app/api/today")
-    async def today(request: Request, fresh: int = 0):
+    async def today(request: Request, fresh: int = 0, wait: int = 0):
         uid, svc, _ = ctx(request)
-        out = await today_data(svc, bool(fresh))
+        if wait:  # die App zeigt schon den letzten Stand und holt jetzt den frischen nach
+            await schnell.settle(svc, "today:")
+        out = await today_data(svc, bool(fresh), quick=True)
         if svc.guest:
             out["birthday"] = birthday_greet(root, svc, uid)
             try:  # Morgenbrief oben in „Heute steht an“ (Premium)
@@ -4031,29 +4057,38 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
         return {"ok": True}
 
     @app.get("/app/api/mails/inbox")
-    async def mail_inbox(request: Request, fresh: int = 0):
+    async def mail_inbox(request: Request, fresh: int = 0, wait: int = 0):
         """Das ganze Postfach (neueste 40, nur Kopfzeilen) – zum Durchsehen und als wichtig Markieren."""
         _, svc, _ = ctx(request)
         if not svc.gmail.configured:
             raise HTTPException(400, "Noch kein Postfach verbunden.")
         import time as _t
         key = svc.settings.data_dir
-        hit = _inbox_cache.get(key)
+        hit, stale = _inbox_cache.get(key), False
+        if hit and hit[2] != svc.gmail.user:  # anderes Postfach verbunden
+            hit = None
+
+        async def load_inbox() -> list:
+            got = await asyncio.wait_for(svc.gmail.inbox(40), 40)
+            _inbox_cache[key] = (_t.monotonic(), got, svc.gmail.user)
+            while len(_inbox_cache) > 200:
+                _inbox_cache.pop(next(iter(_inbox_cache)))
+            return got
         if hit and not fresh and _t.monotonic() - hit[0] < 120:
             items = hit[1]
+        elif hit and not fresh and not wait and _t.monotonic() - hit[0] < 3600:  # sofort der letzte Stand
+            schnell.refresh(svc, "inbox", load_inbox)
+            items, stale = hit[1], True
         else:
             try:
-                items = await asyncio.wait_for(svc.gmail.inbox(40), 40)
+                items = await asyncio.shield(schnell.refresh(svc, "inbox", load_inbox))
             except Exception:  # noqa: BLE001
                 log.info("Postfach nicht abrufbar", exc_info=True)
                 raise HTTPException(502, "Postfach gerade nicht erreichbar – bitte gleich nochmal.") from None
-            _inbox_cache[key] = (_t.monotonic(), items)
-            while len(_inbox_cache) > 200:
-                _inbox_cache.pop(next(iter(_inbox_cache)))
         ai = {m["uid"] for m in (svc.store.get("mail_important") or {}).get("list", [])}
         pins, done = svc.store.get(MAIL_PIN_KEY) or {}, set(svc.store.get(MAIL_DONE_KEY) or [])
         clean = lambda f: re.sub(r"\s*<[^>]+>", "", f).strip('" ') or f  # noqa: E731
-        return {"account": svc.gmail.user, "mails": [
+        return {"account": svc.gmail.user, "stale": stale, "mails": [
             {**m, "from": clean(m["from"]), "important": (m["uid"] in ai and m["uid"] not in done) or m["uid"] in pins,
              "pinned": m["uid"] in pins} for m in items]}
 
@@ -6382,37 +6417,34 @@ werden.</label></p>
                         "🔒 Deine Termine bleiben nur in der App – keine Verbindung zu Apple oder Google.")
 
     # ---- Monats-Kalender (Anstehend → Termine) ----
-    cal_cache: dict[tuple, tuple[float, list]] = {}
-
     def cal_ev(e: dict, cols: dict) -> dict:
         return {"date": e["start"].date().isoformat(), "title": e.get("summary", ""), "all_day": e.get("all_day", False),
                 "time": "" if e.get("all_day") else f"{e['start']:%H:%M}", "location": e.get("location") or "",
                 "calendar": e.get("calendar") or "", "color": cols.get((e.get("calendar") or "").strip(), "")}
 
     @app.get("/app/api/calendar/month")
-    async def calendar_month(request: Request, m: str = ""):
+    async def calendar_month(request: Request, m: str = "", wait: int = 0):
         """Termine eines Monats (mit den Tagen davor/danach, die im Raster stehen) samt Kalenderfarben."""
         uid, svc, _ = ctx(request)
         if not re.fullmatch(r"\d{4}-\d{2}", m) or not 1 <= int(m[5:]) <= 12:
             raise HTTPException(400, "Monat bitte als JJJJ-MM.")
         if not svc.calendar.configured:
+            if svc.store.get(schnell.MONTHS_KEY):  # getrennt: gemerkte Termine löschen
+                svc.store.set(schnell.MONTHS_KEY, None)
             return {"connected": False, "events": []}
-        key = (uid, m)  # je Konto getrennt
-        hit = cal_cache.get(key)
-        if hit and root.now().timestamp() - hit[0] < 120:  # Server schonen: 2 Minuten merken
-            return {"connected": True, "events": hit[1]}
         first = datetime(int(m[:4]), int(m[5:]), 1, tzinfo=svc.settings.tz)
         start, end = first - timedelta(days=7), first + timedelta(days=45)
+
+        async def load() -> list:
+            async def colors() -> dict:
+                return await svc.calendar.calendar_colors() if hasattr(svc.calendar, "calendar_colors") else {}
+            evs, cols = await asyncio.gather(svc.calendar.list_events(start, end), colors())
+            return [cal_ev(e, cols) for e in sorted(evs, key=lambda x: x["start"])]
         try:
-            evs = await svc.calendar.list_events(start, end)
-            cols = await svc.calendar.calendar_colors() if hasattr(svc.calendar, "calendar_colors") else {}
+            out, stale = await schnell.month(svc, m, load, bool(wait))
         except Exception as ex:  # noqa: BLE001
             raise HTTPException(503, f"Kalender gerade nicht erreichbar: {str(ex)[:120]}") from None
-        out = [cal_ev(e, cols) for e in sorted(evs, key=lambda x: x["start"])]
-        if len(cal_cache) > 500:
-            cal_cache.clear()
-        cal_cache[key] = (root.now().timestamp(), out)
-        return {"connected": True, "events": out}
+        return {"connected": True, "events": out, "stale": stale}
 
     @app.post("/app/api/calendar/import/start")
     async def calendar_import_start(request: Request):
@@ -6534,8 +6566,8 @@ werden.</label></p>
         except Exception as ex:  # noqa: BLE001
             raise HTTPException(503, f"Der Termin konnte nicht gespeichert werden: {str(ex)[:120]}") from None
         svc.store.set(EVENTS_KEY, None)  # „Heute“ neu laden
-        for k in [k for k in cal_cache if k[0] == uid]:
-            cal_cache.pop(k, None)
+        schnell.months_changed(svc, {"date": day.isoformat(), "title": title, "all_day": not tm, "time": tm, "location": "",
+                                     "calendar": name or "", "color": ""})
         return {"ok": True, "calendar": name}
 
     # ---- Eltern bezahlen für ihr minderjähriges Kind (Link per E-Mail, Vertragspartner sind die Eltern) ----

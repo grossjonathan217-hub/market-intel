@@ -1611,7 +1611,6 @@ html:root:not([data-theme=light]) body.look-free .badge:not(.logo){box-shadow:in
 @media (prefers-reduced-motion:reduce){.wx-fx *{animation:none!important}}
 
 /* Symbole mit Tiefe: geschlossene Flächen leicht gefüllt (zweifarbig), Linien bleiben klar */
-.badge.gl svg :is(rect,circle,ellipse,polygon,path[d$="Z"],path[d$="z"]),i.ig svg :is(rect,circle,ellipse,polygon,path[d$="Z"],path[d$="z"]){fill:currentColor;fill-opacity:.2}
 .badge.gl svg{stroke-width:1.9}
 /* Wetter-Bilder */
 .wxa{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(30,60,120,.2))}
@@ -2003,12 +2002,15 @@ html[data-theme=dark] .wxa{--wsun:#ffc83d;--wmoon:#f2ecd0;--wcl:#e6ebf5;--wrain:
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .wxa{--wsun:#ffc83d;--wmoon:#f2ecd0;--wcl:#e6ebf5;--wrain:#63a9ff;--wbg:#14203f}}
 
 html:root .wxa.v5i{--wsun:#ffc83d;--wmoon:#f6efcf;--wcl:#fff;--wrain:#bcdcff;--wbg:rgba(70,95,135,.55)}  /* Heute: auf dem Himmelsbild */
+i.ig svg{filter:none}i.ig.it{color:inherit;width:1.1em;height:1.1em;vertical-align:-.18em}
+body.noani .sheet,body.noani .sheet-bg{animation:none!important}
+#tabs button .fi,#tabs button.on .li{display:none!important}#tabs button.on .fi{display:block!important}
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
 <body class="d2 d3 on-today">
 <div id="offbanner" role="status" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/><path d="M3 3l18 18"/></svg><div>Kein Internet<small>Neue Sachen werden gesendet, sobald du wieder online bist.</small></div></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="gdefs">
 </defs></svg>
 <header><div class="top"><div class="left"><button type="button" class="havatar hidden" id="havatar" aria-label="Profil" onclick="show('more')"></button><button type="button" class="hbtn hidden" id="hback" aria-label="Zurück" onclick="hBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="button" tabindex="0" aria-label="Über YPA" onclick="ichSub('ueber','Über YPA & Rechtliches')"><svg class="klogo" xmlns="http://www.w3.org/2000/svg" viewBox="90 80 520 520" aria-label="YPA"><defs><radialGradient id="rgK" cx=".5" cy=".5" r=".5"><stop offset=".62" stop-color="#4a8cff" stop-opacity="0"/><stop offset=".8" stop-color="#4a8cff" stop-opacity=".25"/><stop offset="1" stop-color="#4a8cff" stop-opacity="0"/></radialGradient><linearGradient id="riK" x1=".15" y1=".1" x2=".85" y2=".95"><stop offset="0" stop-color="#86c4ff"/><stop offset=".5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="dtK" cx=".42" cy=".4" r=".65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#3f7ff0"/></radialGradient><mask id="crK"><rect x="0" y="0" width="700" height="700" fill="black"/><circle cx="346" cy="348" r="223" fill="white"/><circle cx="379" cy="353" r="190" fill="black"/><polygon points="346,348 600,-60 800,-60 800,405" fill="black"/></mask><filter id="bK" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter><filter id="bK" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs><circle cx="348" cy="348" r="250" fill="url(#rgK)"/><g filter="url(#bK)" opacity=".45"><rect width="700" height="700" fill="#4d8dff" mask="url(#crK)"/></g><rect width="700" height="700" fill="url(#riK)" mask="url(#crK)"/><circle class="kglow" cx="348" cy="350" r="92" fill="#4d8ef5" filter="url(#bK)" opacity=".45"/><circle cx="348" cy="350" r="76" fill="url(#dtK)"/><g class="kstar"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#9cc4ff" filter="url(#bK)" opacity=".9"/><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#7f9fe6"><circle class="ks s1" cx="219" cy="608" r="4.9"/><circle class="ks s1" cx="19" cy="162" r="6.3"/><circle class="ks s1" cx="623" cy="515" r="6.3"/><path class="ks s1" d="M85,241 Q88,260 107,263 Q88,265 85,285 Q82,265 63,263 Q82,260 85,241 Z"/><path class="ks s1" d="M675,216 Q678,235 697,238 Q678,241 675,260 Q672,241 653,238 Q672,235 675,216 Z"/><circle class="ks s1" cx="67" cy="202" r="6.3"/><path class="ks s1" d="M80,234 Q82,248 96,250 Q82,252 80,266 Q78,252 64,250 Q78,248 80,234 Z"/><path class="ks s3" d="M20,242 Q23,262 42,264 Q23,267 20,286 Q18,267 -2,264 Q18,262 20,242 Z"/><circle class="ks s2" cx="491" cy="658" r="6.3"/><path class="ks s1" d="M639,532 Q642,552 661,554 Q642,557 639,576 Q636,557 617,554 Q636,552 639,532 Z"/><path class="ks s2" d="M106,104 Q109,123 128,126 Q109,129 106,148 Q104,129 84,126 Q104,123 106,104 Z"/><path class="ks s2" d="M403,13 Q405,27 419,29 Q405,31 403,45 Q402,31 387,29 Q402,27 403,13 Z"/><circle class="ks s1" cx="236" cy="698" r="6.3"/><path class="ks s3" d="M51,188 Q52,198 63,200 Q52,201 51,212 Q49,201 39,200 Q49,198 51,188 Z"/><circle class="ks s1" cx="23" cy="458" r="4.9"/><path class="ks s1" d="M59,316 Q60,327 71,328 Q60,330 59,340 Q58,330 47,328 Q58,327 59,316 Z"/><circle class="ks s3" cx="641" cy="219" r="4.9"/><path class="ks s2" d="M12,172 Q13,182 24,184 Q13,185 12,196 Q10,185 -0,184 Q10,182 12,172 Z"/><path class="ks s2" d="M233,7 Q236,26 255,29 Q236,31 233,51 Q230,31 211,29 Q230,26 233,7 Z"/><path class="ks s2" d="M603,456 Q605,466 615,468 Q605,469 603,480 Q602,469 591,468 Q602,466 603,456 Z"/><path class="ks s3" d="M257,75 Q259,86 269,87 Q259,89 257,99 Q256,89 245,87 Q256,86 257,75 Z"/></g></svg></span><button type="button" class="hbtn hidden" id="hact" aria-label="Mitteilungen" onclick="hAct()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
@@ -2216,8 +2218,32 @@ const GLYPH_COLOR = {"⏰":"orange","📱":"pink","🗣️":"purple","🌤️":"
 const _gk = (t) => (t||"").replace(/\uFE0F/g, "");
 // v2.60: fehlende Symbole (gleicher Linien-Stil)
 Object.entries({"🔌": "<path d=\"M12 22v-5\"/><path d=\"M9 8V2\"/><path d=\"M15 8V2\"/><path d=\"M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z\"/>", "🪟": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><path d=\"M7.5 13.5l4-4M10 16.5l6.5-6.5\"/>", "🔥": "<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>", "🛟": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/>", "🔎": "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>", "🎙️": "<path d=\"M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><path d=\"M12 19v3\"/>", "⏲️": "<path d=\"M10 2h4M12 14l3-3\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>", "👨‍👩‍👧": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75\"/>", "🧭": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z\"/>"}).forEach(([k, v]) => { if (!GLYPH[k]) GLYPH[k] = v; });
+/* Flächen-Symbole (v2.71), passend zu den Wetter-Symbolen: je Teil ein Buchstabe – f = Fläche, c = Linie ausgespart, k = Fläche ausgespart,
+   l = Linie. [Buchstaben, Teile] = eigene Zeichnung, sonst gelten die Teile aus GLYPH. Die Aussparungen (Masken) liegen zentral in #gdefs. */
+const GLYF = {"▶️":["f","<path d=\"M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z\"/>"],"⏹️":["f","<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"3\"/>"],"📰":["fcc","<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M7 8.5h10M14.5 12.5H17M14.5 16H17\"/><path d=\"M7 12.5h3.5V16H7z\"/>"],"🔊":["fll","<path d=\"M11 5 6.5 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.5l4.5 4z\"/><path d=\"M15 9a4 4 0 0 1 0 6\"/><path d=\"M18 6a8.5 8.5 0 0 1 0 12\"/>"],"🧬":["ll","<path d=\"M7 3c0 7 10 11 10 18M17 3c0 7-10 11-10 18\"/><path d=\"M8 6h8M8 18h8M10.5 9.5h3M10.5 14.5h3\"/>"],"⚗️":["fll","<path d=\"M6.5 16h11l1.8 3a1.4 1.4 0 0 1-1.2 2H5.9a1.4 1.4 0 0 1-1.2-2z\"/><path d=\"M10 3v6.5L4.7 19M14 3v6.5l5.3 9.5\"/><path d=\"M8.5 3h7\"/>"],"🔭":["ffl","<circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M12 12h.01z\"/><path d=\"M12 3.5c2.3 0 4 3.8 4 8.5s-1.7 8.5-4 8.5-4-3.8-4-8.5 1.7-8.5 4-8.5zM4.6 7.7c1.2-2 5.3-1.6 9.4.8s6.6 5.7 5.4 7.8-5.3 1.6-9.4-.8-6.6-5.7-5.4-7.8z\"/>"],"📜":["fc","<path d=\"M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2z\"/><path d=\"M8 8h8M8 12h8M8 16h5\"/>"],"🏛️":["fll","<path d=\"M12 3 3 8v1.5h18V8z\"/><path d=\"M6 13v4M10 13v4M14 13v4M18 13v4\"/><path d=\"M3 21h18\"/>"],"🌍":["fc","<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z\"/>"],"🎵":["ffl","<circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/><path d=\"M9 18V6l11-2.5V16\"/>"],"⚽":["ll","<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"m12 8 3.8 2.8-1.5 4.4H9.7l-1.5-4.4zM12 8V2.7M15.8 10.8l5.2-1.5M14.3 15.2l3.2 4.3M9.7 15.2l-3.2 4.3M8.2 10.8 3 9.3\"/>"],"🧾":["fc","<path d=\"M5 3h14v18l-2.3-1.6L14.3 21 12 19.4 9.7 21l-2.4-1.6L5 21z\"/><path d=\"M9 8h6M9 12h6\"/>"],"🏷️":["fk","<path d=\"M12.5 3H5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 .6 1.4l7 7a2 2 0 0 0 2.8 0l7.5-7.5a2 2 0 0 0 0-2.8l-7-7a2 2 0 0 0-1.4-.6z\"/><circle cx=\"8\" cy=\"8\" r=\"1\"/>"],"🐖":["fkl","<path d=\"M4 11.5C4 8 7.5 5.5 12 5.5c1 0 2 .1 2.9.4L18 4v3.5c1 .8 1.7 1.8 2 3h1.5V15H19.5c-.5.9-1.2 1.6-2 2.2V20H14v-1.5h-3V20H7.5v-2.8C5.3 16 4 14 4 11.5z\"/><circle cx=\"16\" cy=\"11\" r=\".6\"/><path d=\"M9.5 9h3\"/>"],"🕘":["fc","<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M12 6.5V12l3.5 2\"/>"],"🧹":["fl","<path d=\"M9 13h6l2.5 8h-11z\"/><path d=\"M12 3v10\"/>"],"🚶":["fl","<circle cx=\"13\" cy=\"4\" r=\"1.6\"/><path d=\"M9 21l2.5-6 3 2.5V21M11.5 15l1-6-4 2v3M12.5 9l2.5 3h3\"/>"],"💳":"fcc","🅿️":["fcl","<path d=\"M3 7h15a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z\"/><path d=\"M22 14h-5\"/><path d=\"M3 7a2.5 2.5 0 0 1 2.5-3.5H17\"/>"],"🎂":["fcl","<rect x=\"4\" y=\"12.5\" width=\"16\" height=\"8.5\" rx=\"2\"/><path d=\"M3 16.3c1.5 1.4 3 1.4 4.5 0s3-1.4 4.5 0 3 1.4 4.5 0 3-1.4 4.5 0\"/><path d=\"M8 11.5V8.5M12 11.5V8.5M16 11.5V8.5M8 5h.01M12 5h.01M16 5h.01\"/>"],"👪":"fllf","🔞":"fcc","📄":"fcccc","🛠️":"f","🙋":"ffll","🔔":"lf","🎟️":"fccc","🛡️":"fc","💬":"fk","🗑️":["flc","<path d=\"M5 8h14l-1 11.6a2.4 2.4 0 0 1-2.4 2.1H8.4A2.4 2.4 0 0 1 6 19.6z\"/><path d=\"M3.5 5h17M9 4.5V2.8h6v1.7\"/><path d=\"M10 12v5.5M14 12v5.5\"/>"],"🐞":"cflllllllll","📢":"flc","⚡":"f","🔒":"fl","📬":"cf","🌱":"fl","✉️":"cf","📨":"lcf","📱":"fc","💻":"fc","📷":"fkc","⏳":["fl","<path d=\"M6.5 3h11v3c0 2.8-4 4.2-4 6s4 3.2 4 6v3h-11v-3c0-2.8 4-4.2 4-6s-4-3.2-4-6z\"/><path d=\"M5 3h14M5 21h14\"/>"],"⏰":"fcllcc","💡":["fl","<path d=\"M9 17c0-1.5-.7-2.4-1.6-3.4a6.4 6.4 0 1 1 9.2 0c-.9 1-1.6 1.9-1.6 3.4z\"/><path d=\"M10 21.3h4\"/>"],"📍":"fk","🏫":"fll","📅":"llfccccccc","🎨":"fkkkk","🤖":"flf","🧠":["fcc","<path d=\"M12 4.5A3.3 3.3 0 0 0 6 5.8 3.5 3.5 0 0 0 3.3 10 3.5 3.5 0 0 0 4 15.5 3.8 3.8 0 0 0 8.3 20 3.5 3.5 0 0 0 12 18.8 3.5 3.5 0 0 0 15.7 20 3.8 3.8 0 0 0 20 15.5 3.5 3.5 0 0 0 20.7 10 3.5 3.5 0 0 0 18 5.8 3.3 3.3 0 0 0 12 4.5z\"/><path d=\"M12 3v18\"/><path d=\"M6.8 10.5c1.3 0 2.2.8 2.2 2.2M17.2 10.5c-1.3 0-2.2.8-2.2 2.2\"/>"],"🔓":"fl","🔕":["fcll","<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9z\"/><path d=\"M3 3l18 18\" stroke-width=\"6\"/><path d=\"M3.5 3.5l17 17\"/><path d=\"M10.3 21h3.4\"/>"],"🏠":"cf","🚪":"llcfl","🗣️":"llf","📝":["fcl","<rect x=\"3.5\" y=\"3\" width=\"14\" height=\"18.5\" rx=\"3\"/><path d=\"M7.5 8.3h6M7.5 12.5h6M7.5 16.7h3\"/><path d=\"M21 8.5V19\"/>"],"🌤️":"lllllf","📚":"cf","📖":"cccfcc","🛋️":"lflll","🎬":"cffc","🎉":"llllllcclf","🌙":"f","❓":"fcc","⚠️":"fcc","📸":"fk","🍅":"lcf","ok":"fc","🧩":"f","🎤":"llf","💎":"cfc","☀️":"fllllllll","👀":"fk","🚌":["fcff","<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"13\" rx=\"3\"/><path d=\"M2 11.2h20M12 3v8\"/><circle cx=\"8\" cy=\"19.3\" r=\"1.3\"/><circle cx=\"16\" cy=\"19.3\" r=\"1.3\"/>"],"🗓️":"llfccccccc","⚙️":"fk","✨":"ffl","🚀":"ffll","💙":"f","📌":"lf","🔐":"flkc","🎓":"fll","📁":"f","🔑":"fk","✏️":"fc","👤":"ff","🎯":["fc","<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/>"],"😴":"fl","📋":["fcc","<rect x=\"4.5\" y=\"4\" width=\"15\" height=\"17.5\" rx=\"3\"/><path d=\"M8.5 7h7\"/><path d=\"M8.5 12.5h7M8.5 16.8h4\"/>"],"⏱️":"lcf","👥":"ffll","🧰":"flcc","🎁":["fcl","<path d=\"M3.5 8h17v4h-1v7a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-7h-1z\"/><path d=\"M12 7v15M2 12.3h20\"/><path d=\"M12 7S10.8 3 8.3 3a2 2 0 0 0 0 4M12 7s1.2-4 3.7-4a2 2 0 0 1 0 4\"/>"],"📊":"lfff","ℹ️":"fcc","🆔":"fkcc","👑":"fl","⏸️":"ff","🛒":["flff","<path d=\"M6 6.3h15l-1.7 7.7a1.8 1.8 0 0 1-1.8 1.4H8z\"/><path d=\"M2.5 3h2.3l3.2 12.4\"/><circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"17\" cy=\"20\" r=\"1\"/>"],"🚆":"fcclkk","💼":"flc","📐":"fkc","🔌":"lllf","🪟":"fc","🔥":"f","🛟":"fck","🎙️":"fll","⏲️":"lf","👨‍👩‍👧":"lff","🧭":"fk"};
+(() => { let n = 0, defs = ""; const ns = "http://www.w3.org/2000/svg";
+  for (const k in GLYF){ const own = Array.isArray(GLYF[k]), c = own ? GLYF[k][0] : GLYF[k], t = document.createElementNS(ns, "svg"); t.innerHTML = own ? GLYF[k][1] : GLYPH[k] || "";
+    const E = [...t.children].map(e => e.outerHTML.replace(` xmlns="${ns}"`, "")); if (E.length !== c.length) continue;
+    const z = (x) => E.filter((_, i) => c[i] === x).join(""), cut = z("c"), hole = z("k"), id = "gm" + n++;
+    if (cut || hole) defs += `<mask id="${id}" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><path fill="#fff" d="M-2-2h28v28H-2z"/><g fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${cut}<g fill="#000">${hole}</g></g></mask>`;
+    GLYPH[k] = `<g fill="currentColor"${cut || hole ? ` mask="url(#${id})"` : ""}>${z("f")}</g>${z("l")}`; }
+  document.getElementById("gdefs").innerHTML = defs; })();
+GLYPH["🔀"] = GLYPH["🔁"];
+Object.entries({"👁️":"👀","✍️":"✏️","✎":"✏️","📣":"📢","🎒":"🎓","🔧":"🛠️","🏡":"🏠","🔄":"🔁","💤":"😴","🥳":"🎉","🪙":"💶","🖼️":"📷","🌎":"🌍","🎶":"🎵","🏃":"🚶","⬆️":"📤","📗":"📖","📕":"📖"}).forEach(([k, g]) => { GLYPH[k] = GLYPH[g]; });  // gleiche Bedeutung, gleiches Symbol
 const _GL = Object.fromEntries(Object.entries(GLYPH).map(([k,v])=>[_gk(k), [k,v]]));
-const glyphSvg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const glyphSvg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+/* Emojis mitten im Text (Knöpfe, Zeilen, Überschriften) durch dasselbe Symbol ersetzen – Chat-Nachrichten bleiben, wie sie geschrieben wurden */
+const EMO = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu, EMO1 = /\p{Extended_Pictographic}/u;
+const EMO_NO = "input,textarea,select,script,style,svg,[contenteditable],i[data-g],.badge,.cm-emo";
+function emoText(root){
+  if (!EMO1.test(root.textContent || "")) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) if (EMO1.test(w.currentNode.data)) L.push(w.currentNode);
+  L.forEach(t => { const p = t.parentElement; if (!p || p.closest(EMO_NO) || (p.closest("#msgs") && !p.closest("button"))) return;
+    const f = document.createDocumentFragment(); let at = 0, n = 0;
+    for (const m of t.data.matchAll(EMO)){ const g = _GL[m[0] === "✅" ? "ok" : _gk(m[0])], wx = !g && (WXA[m[0]] || WXA[_gk(m[0])]); if (!g && !wx) continue;
+      f.append(t.data.slice(at, m.index)); const i = document.createElement("i"); i.className = "ig it"; i.dataset.g = m[0]; i.setAttribute("aria-hidden", "true"); i.innerHTML = g ? glyphSvg(g[1]) : wxArt(m[0]); f.append(i); at = m.index + m[0].length; n++; }
+    if (n){ f.append(t.data.slice(at)); t.replaceWith(f); } });
+}
 function iconize(root){
   if (!root.querySelectorAll) return;
   root.querySelectorAll(".cell .val, .tbar .val").forEach(v => { const t = v.textContent.trim(); const n = /^\d{1,3}\+?$/.test(t); v.classList.toggle("vnum", n);
@@ -2230,8 +2256,11 @@ function iconize(root){
   const fill = i => { const g = _GL[_gk(i.dataset.g)]; if (g){ i.innerHTML = glyphSvg(g[1]); i.classList.add("ig"); if (i.classList.contains("hero-ig") && SPARK.has(_gk(g[0]))) i.classList.add("spark"); } };
   if (root.matches && root.matches("i[data-g]:not(.ig)")) fill(root);
   root.querySelectorAll("i[data-g]:not(.ig)").forEach(fill);
+  emoText(root);
 }
-new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) iconize(n.parentNode || n); })
+Object.entries({today: "📅", chat: "💬", more: "👤"}).forEach(([v, g]) => { const b = document.querySelector(`#tabs [data-v="${v}"]`), s = b && b.querySelector("svg"); if (!s) return;
+  const f = s.cloneNode(false); f.innerHTML = GLYPH[g]; f.classList.add("fi"); s.classList.add("li"); s.after(f); });
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) iconize(n.parentNode || n); else if (n.nodeType === 3 && n.parentElement && EMO1.test(n.data)) emoText(n.parentElement); })
   .observe(document.documentElement, {childList: true, subtree: true});
 document.addEventListener("DOMContentLoaded", () => iconize(document));
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
@@ -2265,7 +2294,47 @@ function setOffline(v){ if (v === isOffline) return; isOffline = v; document.bod
   clearInterval(offTimer); offTimer = null;
   if (v) offTimer = setInterval(() => { if (navigator.onLine) fetch("/app/api/me", {credentials: "same-origin", cache: "no-store"}).then(r => { if (r.headers.get("X-Offline") !== "1") setOffline(false); }).catch(() => {}); }, 10000);
   else flushOutbox(); }
+/* ---- Sofort da: zuletzt geladene Daten gleich zeigen, frische im Hintergrund holen (v2.71) ----
+   FQ[url] = {s: JSON-Text, t: Zeit, d: Tag, old: nach einer Änderung -> erst frisch laden}. Persönliches (Mails, Konto, Links) nur im Arbeitsspeicher. */
+const FAST_LS = /^\/app\/api\/(lists(\/\d+)?|reminders|notes|gifts|fin|lernen|fokus|chats|docs|monthly(\?month=\d{4}-\d\d)?|learn\/progress|premium\/(brief|routines|watch|saved)|calendar\/(names|month\?m=[\d-]+))$/;
+const FAST_MEM = /^\/app\/api\/(mails\/inbox|ab|links|account|family)$/;
+const FAST_ALL = /^(usage|premium|pro|features|pay|account|family|admin|view|login|logout|settings|birth|parent)$/;  // ändert evtl. alles
+const FQ = {}, FQP = {}; let fastRec = null;
+const fastC = (u) => { let c = FQ[u]; if (!c && FAST_LS.test(u)){ try { c = JSON.parse(localStorage.getItem("ypa-q:f:" + u) || "null"); } catch(_){} if (c) FQ[u] = c; } return c && c.s ? c : null; };
+const fastOld = (path) => { const seg = (x) => x.split("?")[0].split("/")[3], g = seg(path), all = FAST_ALL.test(g);
+  const hit = (u) => all || seg(u) === g || (g === "gifts" && seg(u) === "lists") || (g === "lists" && seg(u) === "gifts");
+  try { Object.keys(localStorage).filter(k => k.startsWith("ypa-q:f:") && hit(k.slice(8))).forEach(k => fastC(k.slice(8))); } catch(_){}
+  Object.keys(FQP).filter(hit).forEach(u => delete FQP[u]);  // laufende Abfrage kennt die Änderung noch nicht
+  Object.keys(FQ).filter(hit).forEach(u => { FQ[u].old = true; if (FAST_LS.test(u)) try { localStorage.setItem("ypa-q:f:" + u, JSON.stringify(FQ[u])); } catch(_){} }); };
+const fastWipe = () => { for (const k in FQ) delete FQ[k]; for (const k in QC) delete QC[k]; for (const k in FQP) delete FQP[k];
+  try { Object.keys(localStorage).filter(k => k.startsWith("ypa-q:")).forEach(k => localStorage.removeItem(k)); } catch(_){} };
+/* Frisch vom Server (gleichzeitige Anfragen werden geteilt); meldet fastNew, wenn sich etwas geändert hat */
+function fastNet(u, wait){
+  if (FQP[u]) return FQP[u];
+  const c0 = fastC(u);
+  const p = FQP[u] = apiNet(u + (wait ? (u.includes("?") ? "&" : "?") + "wait=1" : "")).then(v => {
+    if (FQP[u] === p) delete FQP[u]; else return v;  // inzwischen geändert oder abgemeldet: nichts merken
+    const stale = v && v.stale; if (v && "stale" in v) delete v.stale;
+    const s = JSON.stringify(v === undefined ? null : v), changed = !!(c0 && c0.s !== s);
+    FQ[u] = {s, t: Date.now(), d: isoD(new Date())};
+    if (FAST_LS.test(u)) try { localStorage.setItem("ypa-q:f:" + u, JSON.stringify(FQ[u])); } catch(_){}
+    if (stale && !wait) setTimeout(() => fastNet(u, 1).catch(() => {}), 0);
+    if (changed) setTimeout(() => fastNew(u), 0);
+    return v; }, e => { if (FQP[u] === p) delete FQP[u]; throw e; });
+  return p;
+}
 async function api(path, opts={}){
+  const get = !opts.method || opts.method === "GET";
+  if (!get){ const v = await apiNet(path, opts); fastOld(path); return v; }
+  if (!FAST_LS.test(path) && !FAST_MEM.test(path)) return apiNet(path, opts);
+  if (fastRec) fastRec.add(path);
+  const c = fastC(path);
+  if (c && !opts.net && !c.old && c.d === isoD(new Date())){
+    if (Date.now() - c.t > 1500) fastNet(path).catch(() => {});
+    return JSON.parse(c.s); }
+  try { return await fastNet(path); } catch(e){ if (c && e.message === "offline") return JSON.parse(c.s); throw e; }
+}
+async function apiNet(path, opts={}){
   let r;
   try { r = await fetch(path, {credentials:"same-origin", ...opts}); }
   catch(_){ setOffline(true); throw new Error("offline"); }
@@ -2466,7 +2535,7 @@ window.newChat = async () => { try { await post("/app/api/chats/new"); } catch(e
 
 function showLogin(){
   if (document.querySelector("[data-cinfo]") && $("#view-login").classList.contains("active")) return;  // Code-Feld bleibt oben
-  stopPolling(); try { localStorage.removeItem("ypa-me"); Object.keys(localStorage).filter(k => k.startsWith("ypa-q:")).forEach(k => localStorage.removeItem(k)); } catch(_){} for (const k in QC) delete QC[k]; earlyView = null;
+  stopPolling(); try { localStorage.removeItem("ypa-me"); } catch(_){} fastWipe(); earlyView = null;
   document.body.classList.remove("tier-pro", "tier-premium", "tier-admin");
   $("#tabs").classList.add("hidden"); $("#composer").classList.add("hidden");
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active", el.id==="view-login"));
@@ -2962,6 +3031,9 @@ async function loadToday(fresh){
   if (!d) return;  // keine Antwort (z. B. offline oder abgemeldet): alten Stand stehen lassen
   try { localStorage.setItem(TODAY_KEY, JSON.stringify({d, td})); } catch(_){}
   if (current === "today") await renderToday(d, td);
+  if (d.stale) api("/app/api/today?wait=1").then(async n => { if (!n) return;  // Kalender/Stundenplan waren noch der letzte Stand
+    try { localStorage.setItem(TODAY_KEY, JSON.stringify({d: n, td})); } catch(_){}
+    window._todayD = n; if (current === "today" && !document.querySelector(".sheet-bg")) await renderToday(n, td); }).catch(() => {});
 }
 /* Admin-Überblick auf „Heute“: Konten nach Kostenlos / Pro (alte Pro + Premium zusammen), Fehler und Server-Stand (höchstens jede Minute neu geladen) */
 let admCache = null;
@@ -3233,23 +3305,23 @@ const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August",
 const isoD = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const calDays = () => +(localStorage.getItem("ypa-caldays") || 4);
 const calUp = (up) => { const lim = new Date(); lim.setDate(lim.getDate() + calDays() - 1); return up.filter(e => e.date <= isoD(lim)); };
-async function calEvents(y, m, host){
-  try { const r = await api(`/app/api/calendar/month?m=${y}-${String(m+1).padStart(2,"0")}`);
-    if (host) host.querySelector("[data-cf]").textContent = r.connected ? "" : "Verbinde deinen Kalender unter Einrichtung – dann stehen hier deine Termine.";
-    return r.events || []; }
-  catch(e){ if (host) host.querySelector("[data-cf]").textContent = e.message || "Kalender gerade nicht erreichbar."; return []; }
-}
-const calCache = {};  // Monat -> Promise mit Terminen (schnelles Wischen: Nachbarmonate sind schon geladen)
+const calU = (y, m) => `/app/api/calendar/month?m=${y}-${String(m+1).padStart(2,"0")}`;
+const calBy = (ev) => { const by = {}; (ev || []).forEach(e => (by[e.date] = by[e.date] || []).push(e)); return by; };
+/* Monat: der letzte Stand steht sofort da, der frische kommt über fastNew (calDraw) nach */
+let calDraw = null;
+function calMonthGet(y, m){ const u = calU(y, m), c = fastC(u);
+  if (c){ if (c.old || Date.now() - c.t > 60000) fastNet(u).catch(() => {}); return JSON.parse(c.s); }
+  return null; }
 function calMonth(host){
   const now = new Date(); let y = now.getFullYear(), m = now.getMonth(), busy = false;
   host.innerHTML = `<div class="calm"><div class="calm-h"><b data-t></b><button type="button" data-h hidden>Heute</button><button type="button" data-p aria-label="Voriger Monat">‹</button><button type="button" data-n aria-label="Nächster Monat">›</button></div>
     <div class="calm-wd">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<span>${w}</span>`).join("")}</div><div class="calm-vp"><div class="calm-tr"><div class="calm-g"></div><div class="calm-g"></div><div class="calm-g"></div></div></div></div><p class="foot" data-cf></p>`;
   const vp = host.querySelector(".calm-vp"), tr = host.querySelector(".calm-tr"), P = [...tr.children], t = host.querySelector("[data-t]"), today = isoD(now), got = {};
   const ym = (yy, mm) => { const d = new Date(yy, mm, 1); return [d.getFullYear(), d.getMonth()]; };
-  const load = (yy, mm, cur) => { const k = `${yy}-${mm}`;
-    const c = calCache[k];
-    if (!c || Date.now() - c.t > 120000) calCache[k] = {t: Date.now(), p: calEvents(yy, mm, cur ? host : null).then(ev => { const by = {}; ev.forEach(e => (by[e.date] = by[e.date] || []).push(e)); return by; })};
-    return calCache[k].p.then(by => (got[k] = by)); };
+  const note = (r, err) => { const f = host.querySelector("[data-cf]"); if (f) f.textContent = err || (r && !r.connected ? "Verbinde deinen Kalender unter Einrichtung – dann stehen hier deine Termine." : ""); };
+  const load = (yy, mm, cur) => { const k = `${yy}-${mm}`, r = calMonthGet(yy, mm);
+    if (r){ if (cur) note(r); got[k] = calBy(r.events); return null; }
+    return fastNet(calU(yy, mm)).then(r => { if (cur) note(r); return (got[k] = calBy(r.events)); }, e => { if (cur) note(null, e.message || "Kalender gerade nicht erreichbar."); throw e; }); };
   const grid = (yy, mm, by) => { const first = new Date(yy, mm, 1), start = new Date(yy, mm, 1 - ((first.getDay() + 6) % 7));
     const weeks = Math.ceil(((first.getDay() + 6) % 7 + new Date(yy, mm + 1, 0).getDate()) / 7);
     let h = ""; for (let i = 0; i < weeks * 7; i++){ const d = new Date(start); d.setDate(start.getDate() + i); const k = isoD(d), L = by[k] || [];
@@ -3258,8 +3330,9 @@ function calMonth(host){
   const fit = () => { vp.style.height = P[1].offsetHeight + "px"; };
   const paint = () => { t.innerHTML = `${MONTHS[m]} <span>${y}</span>`; host.querySelector("[data-h]").hidden = y === now.getFullYear() && m === now.getMonth();
     [-1, 0, 1].forEach(o => { const [yy, mm] = ym(y, m + o), k = `${yy}-${mm}`, pane = P[o + 1];
+      const p = got[k] ? null : load(yy, mm, !o);
       pane.dataset.k = k; pane.innerHTML = grid(yy, mm, got[k] || {}); if (!o) host._by = got[k] || {};
-      if (!got[k]) load(yy, mm, !o).then(by => { if (pane.dataset.k === k){ pane.innerHTML = grid(yy, mm, by); if (pane === P[1]){ host._by = by; fit(); } } }).catch(() => {}); });
+      if (p) p.then(by => { if (pane.dataset.k === k){ pane.innerHTML = grid(yy, mm, by); if (pane === P[1]){ host._by = by; fit(); } } }).catch(() => {}); });
     tr.style.transition = "none"; tr.style.transform = "translateX(-33.3333%)"; fit(); };
   const slide = (dir) => { if (busy) return; busy = true;
     tr.style.transition = "transform .34s cubic-bezier(.22,.9,.3,1)"; tr.style.transform = `translateX(${dir > 0 ? "-66.6667%" : "0%"})`;
@@ -3285,7 +3358,10 @@ function calMonth(host){
     const past = c.dataset.d < today;
     const dd = new Date(c.dataset.d + "T12:00"), dl = `${["So","Mo","Di","Mi","Do","Fr","Sa"][dd.getDay()]}, ${dd.getDate()}. ${MONTHS[dd.getMonth()]}`;
     glassBlock(`<div class="t">${esc(dl)}</div>${L.length ? L.map(e => `<div class="calrow${past ? " past" : ""}"><span class="tm">${e.all_day ? "ganztägig" : esc(e.time)}</span><span class="evdot" style="--cc:${esc(e.color || "#3f5fd6")}"></span><span class="ti">${esc(e.title)}<small>${esc(e.calendar || "")}</small></span></div>`).join("") : `<p class="calrow" style="justify-content:center;color:rgba(255,255,255,.6)">Keine Termine</p>`}`); });
-  load(y, m, true).catch(() => {}); paint();
+  paint();
+  calDraw = (u) => { if (!host.isConnected) return;  // frischer Stand eines Monats: nur die betroffene Seite neu zeichnen
+    P.forEach((pane, i) => { const [yy, mm] = ym(y, m + i - 1); if (calU(yy, mm) !== u) return; const r = calMonthGet(yy, mm); if (!r) return;
+      const by = got[`${yy}-${mm}`] = calBy(r.events); pane.innerHTML = grid(yy, mm, by); if (i === 1){ note(r); host._by = by; fit(); } }); };
 }
 window.calSettings = () => { const n = calDays();
   actionBlock("Kalender", [{label: "Termin hinzufügen", run: () => calAdd()},
@@ -3299,7 +3375,6 @@ window.calAdd = () => { sheet("Neuer Termin", `<div class="group"><div class="ce
     if (!title) throw new Error("Bitte gib einen Titel ein.");
     await post("/app/api/calendar/add", {title, date: f.querySelector("[name=d]").value, time: f.querySelector("[name=h]").value, calendar: f.querySelector("[name=c]").value});
     toast("Termin gespeichert ✓"); localStorage.removeItem(TODAY_KEY);
-    for (const k in calCache) delete calCache[k];
     const h = document.querySelector("[data-calm]"); if (h) calMonth(h); loadToday(true); }, "Hinzufügen");
   api("/app/api/calendar/names").then(r => { const sel = [...document.querySelectorAll(".sheet select[name=c]")].pop(); if (!sel) return;
     sel.innerHTML = `<option value="">Standard</option>` + (r.calendars || []).map(c => `<option>${esc(c.name)}</option>`).join(""); }).catch(() => {}); };
@@ -3693,13 +3768,8 @@ async function mtStop(){
 }
 
 /* Cockpit (neues Design): 6 Kacheln mit Stand, „Schnell erreichbar“ als kleine Knöpfe, unten Pro */
-const CK_IC = {planen:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', schule:'<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
-  wetter:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  unterwegs:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2-4M15 21l2-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>',
-  mitschriften:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', wecker:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M19 3l3 3"/>',
-  home:'<path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>', geld:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>', ziel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-  routine:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', brief:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>', auge:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'};
-const ckSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${CK_IC[k] || ""}</svg>`;
+const CK_IC = {planen: "📅", schule: "🎓", wetter: "🌤️", unterwegs: "🚆", mitschriften: "🎤", wecker: "⏰", home: "🏠", geld: "💳", ziel: "🎯", routine: "🔁", brief: "📬", auge: "👀"};
+const ckSvg = (k) => glyphSvg(GLYPH[CK_IC[k]] || "");
 async function renderCockpit(){
   const el = $("#cockpit");
   let c = null; try { c = JSON.parse(localStorage.getItem(TODAY_KEY) || "null"); } catch(_){}
@@ -3741,7 +3811,7 @@ window.notesPage = async () => {
       <p class="foot">Nimm nur auf, wenn alle, die sprechen, einverstanden sind. Die Aufnahme wird sofort abgeschrieben und nicht gespeichert – nur der Text bleibt.</p>`;
     iconize(body);
     body.querySelector("[data-rec]").onclick = async (e) => { e.currentTarget.disabled = true;
-      if (MT.rec){ const id = await mtStop(); try { d = await api("/app/api/notes"); } catch(_){} draw(); if (id) noteView(id); }
+      if (MT.rec){ const id = await mtStop(); try { d = await api("/app/api/notes", {net: 1}); } catch(_){} draw(); if (id) noteView(id); }
       else { await mtStart(); draw(); } };
     body.querySelectorAll("[data-n]").forEach(b => b.onclick = () => noteView(b.dataset.n));
     if (R){ const t = body.querySelector("[data-t]"), bars = [...body.querySelectorAll(".mt-wave i")], buf = R.an ? new Float32Array(R.an.fftSize) : null;
@@ -3749,7 +3819,7 @@ window.notesPage = async () => {
         if (buf){ R.lv = (R.lv || []).concat(Math.min(1, tkRms(R.an, buf) * 6)).slice(-bars.length); bars.forEach((x, i) => { x.style.height = (6 + (R.lv[i - bars.length + R.lv.length] || 0) * 38) + "px"; }); }
         raf = requestAnimationFrame(tick); };
       tick(); }
-    if (N.some(n => n.state === "work")) poll = setTimeout(async () => { try { d = await api("/app/api/notes"); } catch(_){} draw(); }, 4000); };
+    if (N.some(n => n.state === "work")) poll = setTimeout(async () => { try { d = await api("/app/api/notes", {net: 1}); } catch(_){} draw(); }, 4000); };
   draw();
 };
 window.noteView = async (id) => {
@@ -3791,7 +3861,7 @@ window.giftsPage = async (name) => {
   const close = () => { clearTimeout(poll); bg.remove(); };
   bg.querySelector("[data-x]").onclick = close;
   const send = async (ch) => { try { d = await post("/app/api/gifts", {name: GF.name, ...ch}); draw(); } catch(e){ toast(e.message); load(); } };
-  const load = async () => { try { d = await api("/app/api/gifts"); } catch(e){ body.innerHTML = `<div class="card muted" style="margin-top:12px">${esc(e.message)}</div>`; return; }
+  const load = async (net) => { try { d = await api("/app/api/gifts", {net}); } catch(e){ body.innerHTML = `<div class="card muted" style="margin-top:12px">${esc(e.message)}</div>`; return; }
     if (d.locked){ close(); premiumSheet && premiumSheet(); return; } draw(); };
   const draw = () => { clearTimeout(poll); if (!bg.isConnected) return;
     const P = d.people || [];
@@ -3812,7 +3882,7 @@ window.giftsPage = async (name) => {
     const lb = body.querySelector("[data-list]"); if (lb) lb.onclick = () => { close(); openList(p.list); };
     body.querySelector("[data-more]").onclick = () => send({ideas: true});
     body.querySelectorAll(".gf-sw").forEach(gfSwipe(send));
-    if (p.running) poll = setTimeout(load, 3000); };
+    if (p.running) poll = setTimeout(() => load(1), 3000); };
   body.innerHTML = `<div class="card muted" style="margin-top:12px">Lade …</div>`;
   if (name) GF.name = name;
   load();
@@ -4146,7 +4216,7 @@ function abRun(pg, T){
     <button type="button" class="linkbtn" style="display:block;margin:12px auto;color:var(--bad)" onclick="abStop()">Begleitung beenden</button>`;
   pg._step = S; pg._to = T.to_name;
   pg._poll = setInterval(async () => { if (!document.body.contains(pg)) return clearInterval(pg._poll);
-    try { const d = await api("/app/api/ab"); if (d.trip) abRun(pg, d.trip); else { clearInterval(pg._poll); AB.res = null; abDraw(pg); toast("Begleitung beendet ✓"); } } catch(_){} }, 30000);
+    try { const d = await api("/app/api/ab", {net: 1}); if (d.trip) abRun(pg, d.trip); else { clearInterval(pg._poll); AB.res = null; abDraw(pg); toast("Begleitung beendet ✓"); } } catch(_){} }, 30000);
 }
 window.abIn = async (leg) => { try { const r = await post("/app/api/ab/trip", {action: "in", leg}); const pg = abPgTop(); if (pg) abRun(pg, r.trip); toast("Super, ich sag dir Bescheid 👍"); } catch(e){ toast(e.message); } };
 window.abStop = async () => { if (!(await glassAsk("Begleitung beenden?", "Beenden", "Weiter begleiten", true))) return;
@@ -4394,7 +4464,7 @@ window.inboxSheet = async (fresh) => {
   if (!bg){ sheet("Postfach", `<div data-inbox><div class="group"><div class="cell muted">Lade dein Postfach …</div></div></div>`, async () => { loadToday(); }, "Fertig");
     bg = [...document.querySelectorAll(".sheet-bg")].pop(); bg.classList.add("inbox"); }
   const box = bg.querySelector("[data-inbox]");
-  let r; try { r = await api("/app/api/mails/inbox" + (fresh ? "?fresh=1" : "")); }
+  let r; try { r = await api("/app/api/mails/inbox" + (fresh ? "?fresh=1" : "")); if (fresh) fastOld("/app/api/mails"); }
   catch(e){ box.innerHTML = `<div class="tip"><i data-g="⚠️"></i> ${esc(e.message)}</div>`; return; }
   window._inbox = r.mails;
   box.innerHTML = `<p class="foot" style="margin-top:0">Tippe auf den Stern, um eine Mail als <b>wichtig</b> zu markieren – sie erscheint dann auf „Heute“. Nicht markierte Mails stehen nur hier.</p>
@@ -5514,10 +5584,10 @@ window.openList = async (id) => {
     if (!document.body.contains(bg)) { clearInterval(bg._t); return; }
     if (bg !== [...document.querySelectorAll(".sheet-bg")].pop()) return;
     const a = document.activeElement; if (a && bg.contains(a) && a.tagName === "INPUT" && a.value) return;
-    try { const n = await api("/app/api/lists/" + id); if (JSON.stringify(n) !== JSON.stringify(bg._d)){ bg._d = n; drawList(bg, n); } } catch(_){}
+    try { const n = await api("/app/api/lists/" + id, {net: 1}); if (JSON.stringify(n) !== JSON.stringify(bg._d)){ bg._d = n; drawList(bg, n); } } catch(_){}
   }, 8000);
 };
-async function reloadList(bg){ try { const n = await api("/app/api/lists/" + bg.dataset.list); bg._d = n; drawList(bg, n); } catch(e){ toast(e.message); } }
+async function reloadList(bg){ try { const n = await api("/app/api/lists/" + bg.dataset.list, {net: 1}); bg._d = n; drawList(bg, n); } catch(e){ toast(e.message); } }
 function listItemRow(d, it){
   const sub = [];
   if (it.dish) sub.push("für " + esc(it.dish));
@@ -7274,6 +7344,7 @@ function viewBar(){
 }
 window.viewTierSet = k => { viewTier = k; document.querySelectorAll("#seg-vt button").forEach(b=>b.classList.toggle("on", b.dataset.k===k)); };
 async function reloadAs(view){
+  fastWipe();
   localStorage.removeItem(TODAY_KEY); outbox = []; saveOutbox();
   try { await caches.delete("ypa-api"); } catch(_){}
   history.replaceState(null, "", "/app/#" + view); location.reload();
@@ -8115,14 +8186,7 @@ async function renderMoreInner(){
   W.ueber = W.ueber.replace(/<\/div>\s*$/, legalRow + "</div>") || `<div class="group">${legalRow}</div>`;
   window._ichW = W;
   const sb = (x) => esc((x || "").replace(/<[^>]+>/g, " ").replace(/data-sb="([^"]*)"/g, " $1 ") + " " + [...(x || "").matchAll(/data-sb="([^"]*)"/g)].map(m => m[1]).join(" ")).replace(/\s+/g, " ").slice(0, 600);
-  const IC = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-  const I = {set: IC('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
-    spark: IC('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/>'),
-    bell: IC('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
-    moon: IC('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>'),
-    help: IC('<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
-    shield: IC('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
-    book: IC('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>')};
+  const I = Object.fromEntries(Object.entries({set: "⚙️", spark: "✨", bell: "🔔", moon: "🌙", help: "❓", shield: "🛡️", book: "📚"}).map(([k, g]) => [k, glyphSvg(GLYPH[g])]));
   const tile = (ic, t, u, go, words) => `<button type="button" class="ich-t" data-sb="${esc(words || "")}" onclick="${go}"><span class="ich-i">${ic}</span><b>${t}</b><small>${u}</small></button>`;
   const row = (ic, t, go, words) => `<button type="button" class="cell ic ich-r" data-sb="${words}" onclick="${go}"><span class="ich-ri">${ic}</span><span class="grow">${t}</span><span class="chev">›</span></button>`;
   const tiles = true ? `${isGuest ? "" : `<div class="p2-abo prem adm-pro"><div class="grow"><div class="p2-tier">✦ Pro · Administrator</div><div class="small">Alles freigeschaltet · ohne Limit</div></div><button type="button" class="p2-sm" onclick="show('admin','more')">Admin</button></div>`}<div class="ich-g">${tile(I.set, "Einrichtung", "Kalender & Schule", "show('setup','more')", "Einrichtung Verbinden Kalender E-Mail Schule Wohnort Wecker Untis")}${tile(I.spark, "Dein Assistent", "Stimme, Charakter", "ichSub('ass','Dein Assistent')", sb(W.ass))}
@@ -8358,7 +8422,7 @@ function sayDevice(S, text){  // Ersatz: Stimme des Geräts
   speechSynthesis.speak(u); return true; }
 window.sayMsg = (btn) => {
   const mine = window._say && window._say.btn === btn; sayStop(); if (mine) return;   // zweiter Tipp = Stopp
-  const text = btn.parentNode.innerText.replace(/🔊 Vorlesen|⏹ Stopp|… lädt/g, "").trim(); if (!text) return;
+  const text = btn.parentNode.innerText.replace(btn.innerText, "").replace(/🔊 Vorlesen|⏹ Stopp|… lädt/g, "").trim(); if (!text) return;
   const a = window._sayEl || (window._sayEl = new Audio()); a.src = SAY_SILENT; a.play().catch(() => {});   // im Tipp freischalten
   try { if ("speechSynthesis" in window){ const u0 = new SpeechSynthesisUtterance(" "); u0.volume = 0; speechSynthesis.speak(u0); } } catch(_){}
   const S = window._say = {btn, stop: false}; btn.dataset.on = "1"; btn.classList.add("busy"); btn.textContent = "… lädt";
@@ -8469,13 +8533,44 @@ window.loadStatus = async () => { $("#status").textContent = "Prüfe …"; try {
 window.logout = async () => { const lr = await post("/app/api/logout"); if (lr && lr.back) return reloadAs("admin"); localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); showLogin(); };
 
 /* --- Start --- */
-async function freshLogin(){ try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
+async function freshLogin(){ fastWipe(); try { await caches.delete("ypa-api"); } catch(_){} outbox = []; saveOutbox(); lastId = 0; localStorage.removeItem(TODAY_KEY); $("#today").innerHTML = ""; }
 // Andere Tabs im Hintergrund vorbereiten, damit sie beim ersten Antippen sofort da sind
 function prefetchViews(){
   const idle = window.requestIdleCallback || (f => setTimeout(f, 50));
   idle(() => { if (current !== "setup" && !$("#setup").innerHTML) loadSetup().catch(() => {}); });
   setTimeout(() => idle(() => { if (current !== "more" && !$("#more").innerHTML) renderMore().catch(() => {}); }), 700);
 }
+/* Seiten beim ersten Antippen sofort da: die häufigsten nacheinander (nie gleichzeitig) vorladen, höchstens alle 5 Minuten */
+let fastWarmAt = 0;
+async function fastWarm(){
+  if (document.hidden || document.body.classList.contains("busy") || Date.now() - fastWarmAt < 300000 || !navigator.onLine) return;
+  fastWarmAt = Date.now(); const n = new Date(), y = n.getFullYear(), m = n.getMonth(), mo = (k) => { const d = new Date(y, m + k, 1); return calU(d.getFullYear(), d.getMonth()); };
+  (async () => { for (const k of [0, 1, -1]){ const c = fastC(mo(k)); if (!c || c.old || Date.now() - c.t > 300000) await fastNet(mo(k)); } })().catch(() => {});  // eigene Spur: iCloud ist langsam
+  const U = ["/app/api/lists", "/app/api/reminders", "/app/api/notes", "/app/api/lernen", "/app/api/chats", "/app/api/links", "/app/api/ab", "/app/api/fokus", "/app/api/docs", "/app/api/account"];
+  if (isPrem()) U.splice(4, 0, "/app/api/fin", "/app/api/gifts", "/app/api/premium/routines", "/app/api/premium/brief", "/app/api/premium/watch");
+  const ml = (window._todayD || {}).mails; if (ml && !ml.setup) U.push("/app/api/mails/inbox");
+  for (const u of U){ if (document.hidden || $("#tabs").classList.contains("hidden")) return;
+    const c = fastC(u); if (c && !c.old && c.d === isoD(new Date()) && Date.now() - c.t < 300000) continue;
+    try { await fastNet(u); } catch(e){ if (e.message === "offline" || e.message === "login") return; } }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => fastWarm().catch(() => {}), 2500); });
+/* Frische Daten sind anders als gezeigt: die offene Seite neu zeichnen – aber nie, während man sie gerade benutzt */
+function fastNew(u){
+  if (u.includes("/calendar/month")){ if (calDraw) calDraw(u); return; }
+  const top = [...document.querySelectorAll(".sheet-bg")].pop();
+  if (!top){ if (isField(document.activeElement)) return;
+    if (current === "history" && u === "/app/api/chats") loadHistory(); else if (current === "todos" && u === "/app/api/lists") renderTodos(); return; }
+  if (u === "/app/api/lists" && top.querySelector("[data-lists]")) return planLists();
+  if (top._again && top._rec.has(u) && !top._used && !(isField(document.activeElement) && top.contains(document.activeElement))) top._again();
+}
+["notesPage","giftsPage","homePage","docsSheet","familySheet","routinesSheet","watchSheet","briefSheet","savedSheet","progressSheet","remPage","fokusPage","monthReport","privacyPage","finPage","lernPage","abPage","openList","inboxSheet"].forEach(n => { const f = window[n]; if (!f) return;
+  const g = window[n] = async (...a) => { const rec = fastRec = new Set(), old = [...document.querySelectorAll(".sheet-bg")].pop(), t = Date.now();
+    const mark = () => { const bg = [...document.querySelectorAll(".sheet-bg")].pop(); if (!bg || bg === old || bg._again) return;
+      bg._rec = rec; ["click","input"].forEach(ev => bg.addEventListener(ev, () => { bg._used = true; }, true));
+      bg._again = async () => { const q = (b) => [b, b.querySelector(".sheet")].filter(Boolean), y = q(bg).map(e => e.scrollTop);
+        document.body.classList.add("noani"); bg.remove();
+        try { await g(...a); } finally { const nb = [...document.querySelectorAll(".sheet-bg")].pop(); if (nb) q(nb).forEach((e, i) => { e.scrollTop = y[i] || 0; }); setTimeout(() => document.body.classList.remove("noani"), 400); } }; };
+    const p = f(...a); mark(); try { return await p; } finally { mark(); } }; });
 // Sofort-Start: letzte /me-Antwort aus dem Speicher nutzen, frische Daten kommen im Hintergrund
 let earlyView = null;
 function bootEarly(){
@@ -8523,7 +8618,7 @@ async function start(){
   const v = (location.hash||"").slice(1);
   if (!earlyView || current !== earlyView) show(VIEWS.includes(v) && !(v==="admin" && isGuest) ? v : "today");
   earlyView = null;
-  setTimeout(prefetchViews, 1200);
+  setTimeout(prefetchViews, 1200); setTimeout(() => fastWarm().catch(() => {}), 900);
   refreshListsMode().then(() => { if (current === "today") loadToday(); });
   if (localStorage.getItem("ypa-listcode")) setTimeout(listInviteOnStart, 700);
   if (isGuest && localStorage.getItem("ypa-want")) setTimeout(openWant, 900);

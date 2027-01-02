@@ -113,7 +113,7 @@ def test_privacy_mentions_location_in_chat():
     from app import legal
     import inspect
     src = inspect.getsource(legal)
-    assert "Chat-Nachrichten, die nach" in src and legal.PRIVACY_VERSION == "2026-12-25"
+    assert "Chat-Nachrichten, die nach" in src and legal.PRIVACY_VERSION == "2027-01-02"
 
 
 def test_chat_form_location_sets_here(svc, settings, monkeypatch):

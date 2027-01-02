@@ -134,6 +134,15 @@ for d, h, t, c in ((-9, 9, "Mathe-Klausur", "Schule"), (-4, 15, "Friseur", "Priv
 async def _cal_colors():
     return {"Privat": "#34c759", "Sport": "#ff9f0a", "Familie": "#ff2d55", "Schule": "#0a84ff", "Arbeit": "#af52de"}
 svc.calendar.calendar_colors = _cal_colors
+_add_ev = svc.calendar.add_event
+async def _cal_add(summary, start, end=None, *a, **k):  # neue Termine bleiben im Testkalender stehen
+    name = await _add_ev(summary, start, end, *a, **k)
+    full = not hasattr(start, "hour")
+    st = _dt.combine(start, _t(0, 0), s.tz) if full else start
+    svc.calendar.events.append({"uid": f"n{len(svc.calendar.events)}", "summary": summary, "start": st,
+                                "end": end or st + timedelta(days=1), "all_day": full, "calendar": name})
+    return name
+svc.calendar.add_event = _cal_add
 # Wetter + Lernplan: Beispieldaten
 from app.integrations import weather as _wx
 from app import lernen as _ln
@@ -186,6 +195,18 @@ for key, mail in (("free", "frei@example.org"), ("pro", "pro@example.org")):
             owner.post("/app/api/admin/pro", json={"id": xid[0], "action": "month"})
     svc.tenants.get(c.get("/app/api/me").json()["user_id"])[0].llm = FakeLLM()
     extra[key] = dict(c.cookies)
+# Langsames Internet nachspielen (für dev/tempo.py): YPA_LANGSAM=1.5 -> der Kalender braucht je Anfrage 1,5 s
+_slow = float(os.environ.get("YPA_LANGSAM") or 0)
+if _slow:
+    import asyncio as _aio
+    def _bremse(obj, name):
+        f = getattr(obj, name)
+        async def g(*a, **k):
+            await _aio.sleep(_slow)
+            return await f(*a, **k)
+        setattr(obj, name, g)
+    for _n in ("list_events", "calendar_names"):
+        _bremse(svc.calendar, _n)
 cookies = {"owner": dict(owner.cookies), "guest": dict(g.cookies), **extra}
 json.dump(cookies, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cookies.json"), "w"))
 print("cookies", {k: list(v) for k, v in cookies.items()}, flush=True)

@@ -236,7 +236,7 @@ Verbraucher(s):<br>Anschrift des/der Verbraucher(s):<br>E-Mail-Adresse des Konto
     return _page("Widerrufsbelehrung", body)
 
 
-PRIVACY_VERSION = "2026-12-25"
+PRIVACY_VERSION = "2027-01-02"
 
 # Wohin Daten gehen – einmal in der App bestätigen. Kommt ein Empfänger dazu: DATA_ACK_VERSION erhöhen,
 # dann fragt die App alle Nutzer erneut.
@@ -429,7 +429,8 @@ schließen lassen.</p>
 
 <h2>12. Cookies und Speicher im Browser</h2>
 <p>Wir setzen nur ein technisch notwendiges Anmelde-Cookie und speichern App-Einstellungen (z. B. Design)
-im Speicher deines Browsers. Keine Werbe- oder Tracking-Cookies, daher kein Cookie-Banner
+im Speicher deines Browsers. Damit Seiten sofort erscheinen, merkt sich dein Gerät dort außerdem den zuletzt geladenen Stand
+(z. B. Termine, Listen, Mitschriften-Übersicht, Finanzen); beim Abmelden wird er gelöscht. Keine Werbe- oder Tracking-Cookies, daher kein Cookie-Banner
 (§ 25 Abs. 2 TDDDG).</p>
 
 <h2>13. Kinder und Jugendliche</h2>

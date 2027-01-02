@@ -15,7 +15,7 @@ FARBEN = {"mathe": "#3b82f6", "deutsch": "#ef4444", "englisch": "#10b981", "fran
           "geo": "#0d9488", "politik": "#64748b", "informatik": "#0ea5e9", "kunst": "#f43f5e",
           "musik": "#8b5cf6", "religion": "#78716c", "ethik": "#78716c", "wirtschaft": "#16a34a"}
 PALETTE = ["#3b82f6", "#10b981", "#a855f7", "#f59e0b", "#ec4899", "#0ea5e9", "#ef4444", "#14b8a6"]
-EMOJI = {"mathe": "📐", "deutsch": "📖", "englisch": "🇬🇧", "französisch": "🇫🇷", "spanisch": "🇪🇸",
+EMOJI = {"mathe": "📐", "deutsch": "📖", "englisch": "💬", "französisch": "💬", "spanisch": "💬",
          "latein": "🏛️", "bio": "🧬", "biologie": "🧬", "chemie": "⚗️", "physik": "🔭", "geschichte": "📜",
          "erdkunde": "🌍", "geo": "🌍", "politik": "🏛️", "informatik": "💻", "kunst": "🎨", "musik": "🎵"}
 
