@@ -6,11 +6,18 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.69** (`app/web/sw.js`). Tests: 458 grün (`python -m pytest -q`).
+- App-Version: **v2.70** (`app/web/sw.js`). Tests: 459 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.70 Tarif-Auswahl nach der Anmeldung
+- Neue Seite: Kostenlos und Pro nebeneinander, monatlich oder jährlich; erscheint, bis man sich entschieden hat
+- Jahresabo 213,60 € (Schüler 149,52 €) = 11 % gespart; AGB und Zustimmung angepasst, laufende Abos behalten ihren Preis
+- Umfrage und Modul-Wahl ohne das alte „Schüler-Pro“
+- Wetter-Symbole: klare Flächen ohne Verlauf, Tipps ohne Emojis
+- Heute: letzte Reihe bei „Für dich“ füllt die Breite
 
 ### 02.01.2027 – v2.69 Spenden-Knopf führt wieder zur Spendenseite
 - „Teil des Traums werden“: Bestätigen direkt auf der Unterstützer-Seite, dann öffnet ein echter Link die Spendenseite (vorher passierte nichts)

@@ -28,7 +28,7 @@ BASES = {"live": "https://api-m.paypal.com", "sandbox": "https://api-m.sandbox.p
 SETUP_FEE = "0.00"      # keine Einrichtungsgebühr mehr (nur noch für alte PayPal-Abos)
 PRO_MONTHLY = "10.00"
 MONTHLY = "20.00"
-YEARLY = "180.00"        # Premium-Jahresabo (15 € × 12), endet nach 12 Monaten von selbst
+YEARLY = "213.60"        # Pro-Jahresabo: 12 × 20 € minus 11 %, endet nach 12 Monaten von selbst
 STUDENT_OFF = 0.30       # Schülerpreis: 30 % weniger (Modul „Schüler“) – auch aufs Jahresabo
 
 

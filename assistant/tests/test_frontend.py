@@ -40,3 +40,11 @@ def test_spenden_knopf_fuehrt_zur_spendenseite():
     assert "dstep" in page and "donAsk()" in page and "show(" not in page and ".don2" not in page
     ask = s[s.index("window.donAsk"):s.index("window.donSeg")]
     assert 'href="${esc(D.url)}" target="_blank"' in ask  # echter Link, den Safari nicht blockiert
+
+
+def test_tarif_auswahl_nach_der_anmeldung():
+    """Kostenlos und Pro nebeneinander; kommt wieder, bis man sich entschieden hat; Preise kommen vom Server."""
+    s = _src()
+    plan = s[s.index("function planHtml()"):s.index("function openWant()")]
+    assert "P.premium" in plan and "P.year" in plan and "/app/api/premium/trial" in plan
+    assert 'localStorage.setItem("ypa-want", "1")' in s and "showRec(" not in s

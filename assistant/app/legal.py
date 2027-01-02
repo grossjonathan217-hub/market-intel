@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 KEY = "provider"   # {"name", "address", "email", "small_business": bool}
-AGB_VERSION = "2026-12-22"
+AGB_VERSION = "2027-01-02"
 
 CSS = ("body{font-family:-apple-system,system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 18px;"
        "line-height:1.55;background:#f2f2f7;color:#111}@media(prefers-color-scheme:dark){body{background:#000;"
@@ -122,10 +122,10 @@ erfolgt am letzten Testtag. Bis dahin kann er jederzeit kostenlos kündigen.</p>
 abonnieren“ und der anschließenden Bestätigung der Zahlung bei PayPal gibt der Kunde ein verbindliches Angebot
 ab. Der Vertrag kommt zustande, wenn das Abonnement in der App freigeschaltet wird.</p>
 <h2>§ 5 Preise und Zahlung</h2>
-<p>Premium kostet 20,00 € pro Monat oder als Jahresabo 180,00 € für 12 Monate, Familie 40,00 € pro Monat,
+<p>Premium kostet 20,00 € pro Monat oder als Jahresabo 213,60 € für 12 Monate, Familie 40,00 € pro Monat,
 Familie Plus 50,00 € pro Monat, Pro 10,00 € pro Monat; eine Einrichtungsgebühr fällt nicht an. Wer in der App
 das Modul „Schüler“ nutzt, zahlt für Pro und Premium 30 % weniger (Pro 7,00 € pro Monat, Premium 14,00 € pro Monat
-oder 126,00 € für 12 Monate); für Familien-Abos gilt kein Schülerpreis. Beim Monatsabo wird der erste Monat
+oder 149,52 € für 12 Monate); für Familien-Abos gilt kein Schülerpreis. Beim Monatsabo wird der erste Monat
 sofort fällig, danach jeweils der Monatsbeitrag im Voraus für jeden weiteren Monat. Beim Jahresabo wird der
 Betrag für 12 Monate sofort im Voraus fällig.
 Wechselt der Kunde während eines laufenden Pro-Monats zu Premium, endet Pro sofort und der nicht genutzte Teil des

@@ -12,7 +12,7 @@ YPA hat ein neues Kleid bekommen. Alles ist ruhiger, klarer und überwiegend in 
 - **Assistent:** Neuer Start mit Vorschlägen zum Antippen. Oben rechts startest du das Gespräch mit YPA.
 - **Ich:** Tippe oben links auf dein Bild – dort findest du Konto, Tarif und Einrichtung.
 
-**Einfachere Tarife:** Es gibt nur noch **Kostenlos** und **Pro**. Pro enthält alles: 20 € im Monat oder 180 € im Jahr, für Schüler 14 € im Monat.
+**Einfachere Tarife:** Es gibt nur noch **Kostenlos** und **Pro**. Pro enthält alles: 20 € im Monat oder 213,60 € im Jahr (11 % gespart), für Schüler 14 € im Monat.
 
 Schau es dir an: {adresse}
 

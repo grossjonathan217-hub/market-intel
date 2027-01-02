@@ -1537,9 +1537,6 @@ body:has(#view-login.active) header{visibility:hidden}
 #onb #auth-register .foot,#onb #auth-register .muted,#onb #auth-register .consent{color:rgba(255,255,255,.72)!important}
 #onb #auth-register a{color:#9ccfff}#onb #auth-register .btn{background:#fff!important;color:#0b1f63!important;border-radius:30px}
 #onb #auth-register>.linkbtn{display:none}
-#onb .wait{padding:11px 14px;border-radius:16px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);text-align:center;margin-top:4px}
-#onb .plan{background:rgba(255,255,255,.1);border:1.5px solid #9ccfff;border-radius:24px;padding:16px 20px;margin-top:16px;box-shadow:0 0 40px rgba(26,70,212,.35)}
-#onb .plan div{margin:7px 0;font-size:15px}
 .pyr-row .pill.ok,#setup .pill.ok{color:color-mix(in srgb,#22a35a 62%,var(--text,#111))!important}
 .hq{display:flex;justify-content:center;margin:26px 0 10px}.hq.sm{margin:18px 0 6px}
 .qa{width:40px;height:40px;border-radius:50%;border:0;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent));color:#fff;font:700 20px/1 inherit;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.4);cursor:pointer}
@@ -1564,9 +1561,6 @@ body:has(#view-login.active) header{visibility:hidden}
 #onb .ml button.on{background:#fff;color:#0b1f63}#onb .ml .e{font-size:24px}#onb .ml small{display:block;opacity:.75;font-size:13px}
 #onb .chip{display:flex;gap:10px;align-items:center;margin:16px auto 0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:30px;padding:6px 14px;font-size:14px;width:fit-content;color:#fff}
 #onb .chip b{color:#fff}#onb .chip button{background:none;border:0;color:#9ccfff;font:inherit;text-decoration:underline;padding:8px 2px}
-#onb .alt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:10px;padding:12px 16px;border-radius:18px;color:#fff;font:inherit;
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}#onb .alt .g{flex:1}#onb .alt b{display:block;font-size:16px}#onb .alt small{opacity:.7;font-size:13px}
-#onb .alt .p{font-weight:700;font-size:16px;white-space:nowrap}#onb .alt .p small{font-weight:400;font-size:12px}
 body.onb-on #autherr{z-index:200}
 /* Kostenlos: gleicher Aufbau wie Pro/Pro (Glas-Kästen mit feinem Rand, Symbole ohne Rand mit Glanz,
    Ring ums Profilbild) – die eigenen Farben von „Kostenlos“ bleiben. */
@@ -1708,7 +1702,7 @@ body.d2 .view > div > button.back:first-child{display:none!important}  /* Zurüc
 .v5r.now .v5p{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
 .v5r.canc .v5p{background:none;border:2px dashed #e8590c}.v5r.canc small{color:#c2620f}
 .v5bar{display:block;height:3px;border-radius:3px;background:color-mix(in srgb,var(--accent) 15%,transparent);margin-top:6px;overflow:hidden}.v5bar i{display:block;height:100%;background:var(--accent)}
-.v5e{padding:18px;text-align:center;color:var(--muted)}.v5e button{margin-top:8px;border:0;background:none;color:var(--accent);font-weight:650;font-size:15px}
+.v5e{padding:18px;text-align:center;color:var(--muted)}.v5e button{min-height:44px;padding:0 12px;margin:2px 0 -8px;border:0;background:none;color:var(--accent);font-weight:650;font-size:15px}
 .v5s{margin-top:12px}.v5s .hs{display:flex!important;gap:10px;margin:0!important;width:100%}
 .v5s .hs button{flex:1!important;display:flex!important;flex-direction:column!important;gap:2px;max-width:none!important;align-items:flex-start!important;text-align:left;background:var(--card)!important;border-radius:18px!important;padding:12px 14px!important;box-shadow:0 0 0 1px rgba(17,22,42,.04),0 4px 12px rgba(17,22,42,.05)!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero2.v5{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 15%,transparent),transparent)!important}:root:not([data-theme=light]) .v5r.now{background:color-mix(in srgb,var(--accent) 18%,transparent)}:root:not([data-theme=light]) .ck-pro{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent) 22%,transparent))}}
@@ -1980,18 +1974,41 @@ a.dbtn{display:block;text-align:center;text-decoration:none;box-sizing:border-bo
 .dstep .dbtn{width:100%;margin-top:16px;border-radius:14px;padding:15px;font-weight:600;font-size:16px;background:#1537a8;color:#fff}
 .dstep .dlink{display:block;width:100%;min-height:44px;margin-top:6px;background:none;border:0;color:var(--accent);font:inherit;font-size:15px;cursor:pointer}
 
+/* Tarif-Auswahl nach der Anmeldung (v2.70) */
+#planpg{--pt:#0b1a3a;--pm:#5a6a8a;--pl:rgba(20,40,90,.1);--pa:#1b47d6;--pc:#fff;--p2:#e9effc;position:fixed;inset:0;z-index:59;overflow-y:auto;-webkit-overflow-scrolling:touch;color:var(--pt);background:linear-gradient(180deg,#e9efff,#f6f8ff 45%,#eef2ff)}
+html[data-theme=dark] #planpg{--pt:#fff;--pm:#9fb0d4;--pl:rgba(255,255,255,.09);--pa:#8fb0ff;--pc:#0f1a36;--p2:#17244a;background:linear-gradient(180deg,#08112c,#03060f 60%)}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) #planpg{--pt:#fff;--pm:#9fb0d4;--pl:rgba(255,255,255,.09);--pa:#8fb0ff;--pc:#0f1a36;--p2:#17244a;background:linear-gradient(180deg,#08112c,#03060f 60%)}}
+#planpg .pin{min-height:100%;max-width:520px;margin:0 auto;box-sizing:border-box;padding:calc(env(safe-area-inset-top) + 20px) 18px 0;display:flex;flex-direction:column}
+#planpg h1{margin:0;font-size:28px;line-height:1.15;letter-spacing:-.6px;color:var(--pt)}#planpg .psub{margin:7px 0 0;font-size:15px;line-height:1.4;color:var(--pm)}
+#planpg button{font:inherit;cursor:pointer}
+#planpg .pseg{display:flex;gap:4px;margin-top:16px;padding:4px;border-radius:15px;background:var(--p2)}
+#planpg .pseg button{flex:1;min-height:44px;border:0;border-radius:11px;background:none;color:var(--pm);font-size:15px;font-weight:600}#planpg .pseg span{color:var(--pa)}
+#planpg .pseg button.on{background:#2450d8;color:#fff}#planpg .pseg button.on span{color:#fff}
+#planpg .ptab{position:relative;flex:1 0 auto;display:flex;flex-direction:column;margin-top:14px;padding:8px 8px 8px 16px;border-radius:22px;background:var(--pc);box-shadow:0 6px 20px rgba(20,45,110,.07)}
+#planpg .phl{position:absolute;right:8px;top:8px;bottom:8px;width:88px;box-sizing:border-box;border-radius:16px;background:var(--p2);border:2px solid #2a56e0}
+#planpg .prow{position:relative;flex:1 0 auto;min-height:48px;display:flex;align-items:center;border-top:1px solid var(--pl);font-size:15px;line-height:1.25}#planpg .ph{flex:none;min-height:78px;border:0}
+#planpg .pg{flex:1;min-width:0;padding-right:6px}#planpg .pc{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--pm)}#planpg .pc.q{color:var(--pa)}
+#planpg .pc small{font-size:13px;font-weight:600}#planpg .pc b{font-size:15.5px;color:var(--pt)}#planpg .pc span:not(.pno){font-size:14px;font-weight:600;margin-top:2px}#planpg .pc em{font-style:normal;font-size:12px}
+#planpg .pc svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#planpg .pno{width:12px;height:2px;border-radius:2px;background:var(--pm);opacity:.5}
+#planpg .pfam{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;margin-top:12px;padding:0 16px;border:0;border-radius:18px;background:var(--pc);color:var(--pt);font-size:15.5px;font-weight:600;text-align:left}
+#planpg .pfam i{width:20px;height:20px;color:var(--pa)}#planpg .pfam span{flex:1}#planpg .pfam b{color:var(--pm);font-size:20px;font-weight:400}
+#planpg .pend2{position:sticky;bottom:0;margin:0 -18px;padding:14px 18px calc(env(safe-area-inset-bottom) + 8px);background:#f0f4ff}html[data-theme=dark] #planpg .pend2{background:#03060f}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) #planpg .pend2{background:#03060f}}
+#planpg .pgo{display:block;width:100%;min-height:54px;border:0;border-radius:17px;background:var(--g5);color:#fff;font-size:17px;font-weight:600}#planpg .pgo:disabled{opacity:.6}
+#planpg .plk{display:block;width:100%;min-height:46px;border:0;background:none;color:var(--pa);font-size:16px;font-weight:600}
+
+/* Wetter-Symbole (v2.70) */
+.wxa{--wsun:#f5a80a;--wmoon:#7d8fd0;--wcl:#a3b1c8;--wrain:#2f7df0;--wbg:#fff;filter:none!important}
+html[data-theme=dark] .wxa{--wsun:#ffc83d;--wmoon:#f2ecd0;--wcl:#e6ebf5;--wrain:#63a9ff;--wbg:#14203f}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .wxa{--wsun:#ffc83d;--wmoon:#f2ecd0;--wcl:#e6ebf5;--wrain:#63a9ff;--wbg:#14203f}}
+
+html:root .wxa.v5i{--wsun:#ffc83d;--wmoon:#f6efcf;--wcl:#fff;--wrain:#bcdcff;--wbg:rgba(70,95,135,.55)}  /* Heute: auf dem Himmelsbild */
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
 <body class="d2 d3 on-today">
 <div id="offbanner" role="status" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/><path d="M3 3l18 18"/></svg><div>Kein Internet<small>Neue Sachen werden gesendet, sobald du wieder online bist.</small></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<radialGradient id="wxSun" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#ffd24a"/><stop offset="1" stop-color="#ff9f1c"/></radialGradient>
-<linearGradient id="wxMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff8dc"/><stop offset="1" stop-color="#f0cf6e"/></linearGradient>
-<linearGradient id="wxCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe5f2"/></linearGradient>
-<linearGradient id="wxCloudD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d3e1"/><stop offset="1" stop-color="#8e9bb0"/></linearGradient>
-<linearGradient id="wxRain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#183fbf"/></linearGradient>
-<linearGradient id="wxBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe46b"/><stop offset="1" stop-color="#ffab1a"/></linearGradient>
 </defs></svg>
 <header><div class="top"><div class="left"><button type="button" class="havatar hidden" id="havatar" aria-label="Profil" onclick="show('more')"></button><button type="button" class="hbtn hidden" id="hback" aria-label="Zurück" onclick="hBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="hbtn hidden" id="btn-hist" title="Verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div><span class="brand" id="hbrand" role="button" tabindex="0" aria-label="Über YPA" onclick="ichSub('ueber','Über YPA & Rechtliches')"><svg class="klogo" xmlns="http://www.w3.org/2000/svg" viewBox="90 80 520 520" aria-label="YPA"><defs><radialGradient id="rgK" cx=".5" cy=".5" r=".5"><stop offset=".62" stop-color="#4a8cff" stop-opacity="0"/><stop offset=".8" stop-color="#4a8cff" stop-opacity=".25"/><stop offset="1" stop-color="#4a8cff" stop-opacity="0"/></radialGradient><linearGradient id="riK" x1=".15" y1=".1" x2=".85" y2=".95"><stop offset="0" stop-color="#86c4ff"/><stop offset=".5" stop-color="#5d9cf8"/><stop offset="1" stop-color="#3a66e6"/></linearGradient><radialGradient id="dtK" cx=".42" cy=".4" r=".65"><stop offset="0" stop-color="#6eaeff"/><stop offset="1" stop-color="#3f7ff0"/></radialGradient><mask id="crK"><rect x="0" y="0" width="700" height="700" fill="black"/><circle cx="346" cy="348" r="223" fill="white"/><circle cx="379" cy="353" r="190" fill="black"/><polygon points="346,348 600,-60 800,-60 800,405" fill="black"/></mask><filter id="bK" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter><filter id="bK" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs><circle cx="348" cy="348" r="250" fill="url(#rgK)"/><g filter="url(#bK)" opacity=".45"><rect width="700" height="700" fill="#4d8dff" mask="url(#crK)"/></g><rect width="700" height="700" fill="url(#riK)" mask="url(#crK)"/><circle class="kglow" cx="348" cy="350" r="92" fill="#4d8ef5" filter="url(#bK)" opacity=".45"/><circle cx="348" cy="350" r="76" fill="url(#dtK)"/><g class="kstar"><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#9cc4ff" filter="url(#bK)" opacity=".9"/><path d="M497,92 Q510,188 612,200 Q510,212 497,308 Q484,212 384,200 Q484,188 497,92 Z" fill="#a9ccff"/><path d="M497,142 Q505,193 556,200 Q505,207 497,258 Q489,207 438,200 Q489,193 497,142 Z" fill="#fff"/></g><g fill="#7f9fe6"><circle class="ks s1" cx="219" cy="608" r="4.9"/><circle class="ks s1" cx="19" cy="162" r="6.3"/><circle class="ks s1" cx="623" cy="515" r="6.3"/><path class="ks s1" d="M85,241 Q88,260 107,263 Q88,265 85,285 Q82,265 63,263 Q82,260 85,241 Z"/><path class="ks s1" d="M675,216 Q678,235 697,238 Q678,241 675,260 Q672,241 653,238 Q672,235 675,216 Z"/><circle class="ks s1" cx="67" cy="202" r="6.3"/><path class="ks s1" d="M80,234 Q82,248 96,250 Q82,252 80,266 Q78,252 64,250 Q78,248 80,234 Z"/><path class="ks s3" d="M20,242 Q23,262 42,264 Q23,267 20,286 Q18,267 -2,264 Q18,262 20,242 Z"/><circle class="ks s2" cx="491" cy="658" r="6.3"/><path class="ks s1" d="M639,532 Q642,552 661,554 Q642,557 639,576 Q636,557 617,554 Q636,552 639,532 Z"/><path class="ks s2" d="M106,104 Q109,123 128,126 Q109,129 106,148 Q104,129 84,126 Q104,123 106,104 Z"/><path class="ks s2" d="M403,13 Q405,27 419,29 Q405,31 403,45 Q402,31 387,29 Q402,27 403,13 Z"/><circle class="ks s1" cx="236" cy="698" r="6.3"/><path class="ks s3" d="M51,188 Q52,198 63,200 Q52,201 51,212 Q49,201 39,200 Q49,198 51,188 Z"/><circle class="ks s1" cx="23" cy="458" r="4.9"/><path class="ks s1" d="M59,316 Q60,327 71,328 Q60,330 59,340 Q58,330 47,328 Q58,327 59,316 Z"/><circle class="ks s3" cx="641" cy="219" r="4.9"/><path class="ks s2" d="M12,172 Q13,182 24,184 Q13,185 12,196 Q10,185 -0,184 Q10,182 12,172 Z"/><path class="ks s2" d="M233,7 Q236,26 255,29 Q236,31 233,51 Q230,31 211,29 Q230,26 233,7 Z"/><path class="ks s2" d="M603,456 Q605,466 615,468 Q605,469 603,480 Q602,469 591,468 Q602,466 603,456 Z"/><path class="ks s3" d="M257,75 Q259,86 269,87 Q259,89 257,99 Q256,89 245,87 Q256,86 257,75 Z"/></g></svg></span><button type="button" class="hbtn hidden" id="hact" aria-label="Mitteilungen" onclick="hAct()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button></div><div id="quota" class="quota hidden"><span class="qt"></span><span class="qbar"><i></i></span><span class="qchat" id="qchat"></span></div><div id="offline" class="offline-bar">Offline – du siehst gespeicherte Daten. Nachrichten werden gesendet, sobald du wieder Netz hast.</div><div id="busy" class="busy-bar"><i data-g="⚡"></i> Der Server ist gerade stark ausgelastet – Antworten können etwas länger dauern. Es geht nichts verloren.</div></header>
 <main>
@@ -2167,32 +2184,30 @@ Object.assign(GLYPH, {
   "📐": '<path d="M3 21V4l17 17Z"/><path d="M7 17v-4l4 4Z"/><path d="M3 9h2M3 13h2"/>',
 });
 GLYPH["≡"] = GLYPH["☰"]; GLYPH["🔀"] = GLYPH["🔁"];
-/* Wetter: eigenes farbiges Set (Sonne, Mond, Wolken, Regen, Schnee, Gewitter, Nebel) */
+/* Wetter-Symbole (v2.70): klare Flächen ohne Verlauf – eine Wolke, eine Sonne, ein Mond; Farben kommen aus dem CSS (--w…) */
 const WXA = (() => {
-  const sun = (x, y, r) => `<g transform="translate(${x} ${y})"><g stroke="#ffc23d" stroke-width="${r * .22}" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a => `<line x1="0" y1="${-r * 1.45}" x2="0" y2="${-r * 1.9}" transform="rotate(${a})"/>`).join("")}</g><circle r="${r}" fill="url(#wxSun)"/><circle r="${r}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/></g>`;
-  const moon = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M6 -14a15 15 0 1 0 12 22A12 12 0 0 1 6 -14z" fill="url(#wxMoon)"/><circle cx="-4" cy="2" r="2.2" fill="#e7cf86" opacity=".6"/><circle cx="2" cy="9" r="1.5" fill="#e7cf86" opacity=".5"/></g>`;
-  const cloud = (x, y, s, dark) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-14 12h28a10 10 0 0 0 1-19.95 13 13 0 0 0-25.2-2A10.5 10.5 0 0 0-14 12z" fill="url(#${dark ? "wxCloudD" : "wxCloud"})" stroke="${dark ? "#7d8aa1" : "#c2cfe1"}" stroke-width="1"/><path d="M-14 12h28" stroke="${dark ? "#6b7890" : "#b9c7da"}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></g>`;
-  const drops = (n, x0, y, dx) => Array.from({length: n}, (_, i) => `<path d="M${x0 + i * dx} ${y + (i % 2) * 4}l-3 7" stroke="url(#wxRain)" stroke-width="3.2" stroke-linecap="round"/>`).join("");
-  const flakes = (n, x0, y, dx) => Array.from({length: n}, (_, i) => { const cx = x0 + i * dx, cy = y + (i % 2) * 5;
-    return `<g stroke="#6fb1ff" stroke-width="1.8" stroke-linecap="round"><path d="M${cx} ${cy - 4}v8M${cx - 3.5} ${cy - 2}l7 4M${cx - 3.5} ${cy + 2}l7-4"/></g>`; }).join("");
-  const bolt = `<path d="M33 38l-7 12h6l-3 10 10-14h-6l4-8z" fill="url(#wxBolt)" stroke="#e08a00" stroke-width="1" stroke-linejoin="round"/>`;
-  const fog = `<g stroke="#9fb0c4" stroke-width="3.4" stroke-linecap="round"><path d="M12 42h34"/><path d="M18 49h34"/><path d="M14 56h26"/></g>`;
-  const art = {
-    "☀️": sun(32, 32, 12),
-    "🌙": moon(30, 32, 1.15),
-    "🌤️": sun(26, 26, 11) + cloud(38, 40, .8),
-    "⛅": sun(24, 24, 10) + cloud(35, 37, 1),
-    "☁️": cloud(26, 26, .7, true) + cloud(34, 36, 1),
-    "🌫️": cloud(32, 26, .85) + fog,
-    "🌦️": sun(22, 20, 9) + cloud(34, 30, .95) + drops(3, 26, 46, 9),
-    "🌧️": cloud(32, 28, 1.05, true) + drops(4, 20, 44, 9),
-    "⛈️": cloud(32, 26, 1.05, true) + drops(2, 18, 44, 26) + bolt,
-    "🌨️": cloud(32, 28, 1.05) + flakes(3, 20, 50, 12),
-    "❄️": `<g transform="translate(32 32)" fill="none" stroke="#1b49de" stroke-width="3" stroke-linecap="round">${[0,60,120].map(a => `<g transform="rotate(${a})"><path d="M0-20v40"/><path d="M-5-15 0-10 5-15M-5 15 0 10 5 15"/></g>`).join("")}</g>`,
-    "🧊": cloud(32, 28, 1.05) + drops(2, 20, 46, 24) + flakes(1, 32, 50, 0),
+  const g = (x, y, s, d) => `<g transform="translate(${x} ${y}) scale(${s})">${d}</g>`;
+  const SUN = `<circle r="11" fill="var(--wsun)"/><g stroke="var(--wsun)" stroke-width="3.4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a => `<path d="M0-16.5V-21" transform="rotate(${a})"/>`).join("")}</g>`;
+  const C = `<path d="M19 48h27a11 11 0 0 0 1.6-21.9A15.5 15.5 0 0 0 18 23.6 12.3 12.3 0 0 0 19 48z" fill="var(--wcl)"`, CL = C + "/>", CF = C + ` stroke="var(--wbg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round"/>`;
+  const top = g(5, -5, .84, CL);
+  const rain = (xs) => `<g stroke="var(--wrain)" stroke-width="3.4" stroke-linecap="round">${xs.map(x => `<path d="M${x} 47l-2.6 8"/>`).join("")}</g>`;
+  const snow = (xs) => `<g fill="var(--wrain)">${xs.map((x, i) => `<circle cx="${x}" cy="${48 + (i % 2) * 6}" r="2.6"/>`).join("")}</g>`;
+  const bolt = `<path d="M35 38 26 50h6l-3 11 10-14h-6l4-9z" fill="var(--wsun)" stroke="var(--wbg)" stroke-width="2.5" paint-order="stroke" stroke-linejoin="round"/>`;
+  return {
+    "☀️": g(32, 32, 1, SUN),
+    "🌙": `<path d="M41 38.5A17 17 0 1 1 25.5 15 13.5 13.5 0 0 0 41 38.5z" fill="var(--wmoon)" transform="translate(2 1) scale(1.05)"/>`,
+    "🌤️": g(25, 25, .85, SUN) + g(18, 22, .66, CF),
+    "⛅": g(21, 20, .68, SUN) + g(6, 8, .88, CF),
+    "☁️": g(0, -2, 1, CL),
+    "🌫️": g(5, -7, .84, CL) + `<path d="M16 46h32M22 54h20" stroke="var(--wcl)" stroke-width="3.4" stroke-linecap="round"/>`,
+    "🌦️": g(20, 17, .6, SUN) + g(8, 2, .8, CF) + rain([26, 35, 44]),
+    "🌧️": top + rain([22, 32, 42]),
+    "⛈️": top + rain([19, 45]) + bolt,
+    "🌨️": top + snow([22, 32, 42]),
+    "❄️": `<g transform="translate(32 32)" fill="none" stroke="var(--wrain)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${[0,60,120].map(a => `<path transform="rotate(${a})" d="M0-19V19M-5-15 0-10 5-15M-5 15 0 10 5 15"/>`).join("")}</g>`,
+    "🧊": top + rain([22, 42]) + snow([32]),
+    "🌡️": `<path d="M27 38V15a5 5 0 0 1 10 0v23a10 10 0 1 1-10 0z" fill="var(--wcl)"/><circle cx="32" cy="46" r="5.5" fill="var(--wsun)"/>`,
   };
-  art["🌡️"] = `<rect x="27" y="8" width="10" height="34" rx="5" fill="#eef3fa" stroke="#9fb0c4" stroke-width="2"/><circle cx="32" cy="48" r="9" fill="#ff6b5a"/><rect x="30" y="22" width="4" height="22" rx="2" fill="#ff6b5a"/>`;
-  return art;
 })();
 const wxArt = (e, cls) => `<svg viewBox="0 0 64 64" class="wxa ${cls || ""}" aria-hidden="true">${WXA[e] || WXA[(e || "").replace(/\uFE0F/g, "")] || WXA["🌡️"]}</svg>`;
 /* Farben der automatischen Chats (gleiche Optik wie die Symbole überall in der App) */
@@ -2484,7 +2499,7 @@ $("#code").addEventListener("input", e => { if (e.target.value.replace(/\D/g,"")
 const QZ = [   // 4 Fragen: Modul, was oben steht, Tarif-Wunsch, Herkunft
   {k:"taetig", e:"🎒", t:"Was machst du gerade?", s:"Danach richtet sich, was YPA dir zeigt.", o:[["schule","🏫 Schule"],["ausbildung","🎓 Ausbildung / Studium"],["beruf","💼 Beruf"]]},
   {k:"hilfe", multi:true, e:"🎯", t:"Wobei soll YPA dir am meisten helfen?", s:"Mehrere Antworten möglich – das kommt bei dir ganz nach oben.", o:[["termine","📅 Termine"],["lernen","📚 Hausaufgaben & Lernen"],["todos","✅ To-dos & Erinnerungen"],["mails","✉️ E-Mails"],["bahn","🚆 Bus & Bahn"],["zuhause","💡 Licht & Zuhause"]]},
-  {k:"wunsch", e:"💎", t:"Wie viel soll YPA für dich tun?", s:"Du startest immer kostenlos – entscheiden musst du jetzt nichts.", o:[["free","🆓 Das Wichtigste reicht mir"],["pro","🚀 Mehr für mein Modul"],["premium","💎 Alles – das Beste vom Besten"],["familie","👨‍👩‍👧 Für die ganze Familie"]]},
+  {k:"wunsch", e:"💎", t:"Wie viel soll YPA für dich tun?", s:"Du startest immer kostenlos – entscheiden musst du jetzt nichts.", o:[["free","🆓 Das Wichtigste reicht mir"],["premium","💎 Alles, was YPA kann"],["familie","👨‍👩‍👧 Für die ganze Familie"]]},
   {k:"quelle", e:"📣", t:"Wie hast du von uns erfahren?", s:"", o:[["tiktok","📱 TikTok"],["instagram","📸 Instagram"],["freunde","🧑‍🤝‍🧑 Freunde"],["schule","🏫 Schule"],["anderes","✨ Anderes"]]},
 ];
 const ONB_BASE = {schule: "schueler", ausbildung: "schueler", beruf: "beruf"};
@@ -2492,8 +2507,8 @@ const MODS = ["schueler", "beruf"];   // Privatperson gibt es für neue Konten n
 const ONB_TOP = {termine: ["Termine"], lernen: ["Hausaufgaben", "Lernen", "Stundenplan"], todos: ["To-dos", "Erinnerungen"], mails: ["E-Mails"], bahn: ["A nach B"], zuhause: ["Licht"]};
 const ONB_HL = {termine: "📅 Termine", lernen: "📚 Lernen", todos: "✅ To-dos", mails: "✉️ E-Mails", bahn: "🚆 Bus & Bahn", zuhause: "💡 Licht"};
 const onbBaseOf = (a) => ONB_BASE[(a || {}).taetig] || "beruf";
-const onbRec = (a) => { const b = onbBaseOf(a), w = (a || {}).wunsch; return w === "pro" ? b + ":pro" : w === "premium" ? "premium" : w === "familie" ? "familie" : b; };
-const onbPicks = (b) => [b, b + ":pro", ...MODS.filter(x => x !== b).flatMap(x => [x, x + ":pro"]), "premium", "familie"];
+const onbRec = (a) => { const b = onbBaseOf(a), w = (a || {}).wunsch; return w === "pro" || w === "premium" ? "premium" : w === "familie" ? "familie" : b; };
+const onbPicks = (b) => [b, ...MODS.filter(x => x !== b), "premium", "familie"];
 function onbInfo(k){ const [b, pro] = k.split(":"), U = USAGES[b];
   if (k === "premium") return {e: "💎", n: "Pro", s: "Alles drin · 7 Tage kostenlos testen", l: PREMIUM_ITEMS.slice(0, 4)};
   if (k === "familie") return {e: "👨‍👩‍👧", n: "Familie", s: "Pro für die ganze Familie", l: ["Alles aus Pro für jeden", "Familie · 4 Personen oder Familie Plus · 6 Personen", "Jeder hat sein eigenes, privates Konto"]};
@@ -2551,37 +2566,39 @@ function quizRender(keep){
   }
   if (!keep){ el.classList.remove("fade"); void el.offsetWidth; el.classList.add("fade"); el.scrollTop = 0; }
 }
-/* Tarif-Empfehlung nach der Registrierung (auch während das Konto noch freigeschaltet wird) */
-const REC = {
-  familie: {e: "👨‍👩‍👧‍👦", n: "Familien-Abo", l: ["👪 Familie · 4 Personen", "🏡 Familie Plus · 6 Personen", "✨ Alles aus Pro – pro Person nur 10 €"]},
-  premium: {e: "💎", n: "Pro", l: ["✨ YPA meldet sich von selbst", "📸 Foto → Aufgaben", "📁 Dokumente merken & wiederfinden"]},
-  pro: {e: "⭐", n: "Pro", l: ["🚀 Mehr Funktionen für dein Modul"]},
-  free: {e: "🆓", n: "Kostenlos starten", l: ["✅ Erst mal alles kostenlos ausprobieren", "⬆️ Upgraden kannst du jederzeit unter Profil"]},
-};
-const REC_ALT = {familie: ["💎", "Pro", "Alles für dich allein", "", "premium"], premium: ["💎", "Pro", "Alles für dich allein", "", "premium"],
-  pro: ["⭐", "Pro", "Mehr Funktionen für dein Modul", "", "pro"], fam: ["👪", "Familien-Abo", "Ab 4 Personen", "", "familie"]};
-window.showRec = (rec, pending) => {
-  const p = (rec && REC[rec.plan]) ? rec.plan : "free", R = REC[p];
-  const alts = {familie: ["premium", "pro"], premium: ["pro", "fam"], pro: ["premium", "fam"], free: ["pro", "premium"]}[p].map(k => REC_ALT[k]);
-  const el = $("#onb"); document.body.classList.add("onb-on"); el.classList.remove("hidden");
-  el.innerHTML = `${onbStars()}<div class="in">${pending ? `<div class="wait">⏳ Dein Konto wird gerade freigeschaltet – meist in wenigen Minuten.</div>` : ""}
-    <div class="big" style="font-size:56px;margin-top:3vh">${R.e}</div><div class="sub" style="margin-top:6px">Nach deinen Antworten passt am besten</div><h1 style="font-size:32px;margin-top:4px">${R.n}</h1>
-    <div class="plan">${R.l.map(x => `<div>${x}</div>`).join("")}</div>
-    ${alts.map(([e, n, d, pr, k]) => `<button type="button" class="alt" onclick="recPick('${k}', ${pending})"><span>${e}</span><span class="g"><b>${n}</b><small>${d}</small></span><span class="p">${pr} <small>/ Monat</small></span></button>`).join("")}
-    <div class="pills"><button type="button" class="go" onclick="recPick('${p}', ${pending})">${p === "free" ? "Kostenlos loslegen" : esc(R.n) + " wählen"}</button>
-    ${p === "free" ? "" : `<button type="button" class="ghost" onclick="recPick('free', ${pending})">Erst mal kostenlos</button>`}</div></div>`;
-  el.classList.remove("fade"); void el.offsetWidth; el.classList.add("fade"); el.scrollTop = 0;
-};
-window.recPick = (plan, pending) => {
-  $("#onb").classList.add("hidden"); document.body.classList.remove("onb-on");
-  try { if (plan === "free") localStorage.removeItem("ypa-want"); else localStorage.setItem("ypa-want", plan); } catch(_){}
-  if (plan !== "free" && pending) toast("Gemerkt ✓ – sobald dein Konto frei ist, geht es weiter.");
-  if (plan !== "free" && !pending && isGuest && current) openWant();
-};
-function openWant(){
-  const w = localStorage.getItem("ypa-want"); if (!w) return; localStorage.removeItem("ypa-want");
-  const f = {familie: window.familySheet, premium: window.premiumSheet, pro: window.proSheet}[w]; if (f) f();
+/* Tarif-Auswahl nach der Anmeldung (v2.70): Kostenlos und Pro nebeneinander. Kommt einmal, bis man sich entschieden hat. */
+const PLAN_ROWS = [["Antworten der KI", "30 am Tag", "ohne Limit"], ["To-dos, Kalender, Wetter", 1, 1], ["Bahn und Wecker", 1, 1], ["Morgenbrief und Tagesplan", 0, 1],
+  ["Mitschrift und Sprache", 0, 1], ["Foto wird zur Aufgabe", 0, 1], ["Finanzen und Fristen", 0, 1]];
+const num = (v) => parseFloat(String(v).replace(",", "."));
+let planYear = false;
+function planHtml(){
+  const P = PRICES, save = Math.round((1 - num(P.year) / 12 / num(P.premium)) * 100), trial = !(myPremium && myPremium.trial_used);
+  const c = (v, k) => `<div class="pc ${k}">${v === 1 ? `<svg viewBox="0 0 24 24" role="img" aria-label="enthalten"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : v === 0 ? `<span class="pno" role="img" aria-label="nicht enthalten"></span>` : `<small>${v}</small>`}</div>`;
+  return `<div class="pin"><h1>Kostenlos oder Pro?</h1><p class="psub">${P.student ? "Mit Schülerpreis. " : ""}${trial ? "Der Test endet von selbst." : "Beides auf einen Blick."}</p>
+    <div class="pseg"><button type="button" class="${planYear ? "" : "on"}" onclick="planCycle(false)">Monatlich</button><button type="button" class="${planYear ? "on" : ""}" onclick="planCycle(true)">Jährlich <span>−${save} %</span></button></div>
+    <div class="ptab"><div class="phl"></div><div class="prow ph"><div class="pg"></div><div class="pc k"><b>Kostenlos</b><span>0 €</span></div><div class="pc q"><b>Pro</b><span>${esc(planYear ? P.year : P.premium)} €</span><em>${planYear ? "im Jahr" : "im Monat"}</em></div></div>
+      ${PLAN_ROWS.map(([t, a, b]) => `<div class="prow"><div class="pg">${t}</div>${c(a, "k")}${c(b, "q")}</div>`).join("")}</div>
+    <button type="button" class="pfam" onclick="familySheet()"><i data-g="👥"></i><span>Familie ab 40 € im Monat</span><b>›</b></button>
+    <div class="pend2"><button type="button" class="pgo" onclick="planPro(this)">${trial ? "Pro 7 Tage gratis testen" : "Pro bestellen"}</button><button type="button" class="plk" onclick="planFree()">Kostenlos weiter</button></div></div>`;
 }
+window.planPage = () => {
+  if ($("#planpg")) return;
+  if (!isGuest || (myPremium && myPremium.active)){ planDone(); return; }   // hat schon Pro (z. B. Familie)
+  planYear = false;
+  const el = document.createElement("div"); el.id = "planpg"; el.innerHTML = planHtml(); document.body.appendChild(el);
+};
+window.planCycle = (y) => { planYear = y; const el = $("#planpg"), t = el.scrollTop; el.innerHTML = planHtml(); el.scrollTop = t; };
+function planDone(){ const el = $("#planpg"); if (el) el.remove(); onbSet(null); try { localStorage.removeItem("ypa-want"); } catch(_){} }
+window.planFree = () => { planDone(); setTimeout(tourAsk, 600); };
+window.planPro = async (btn) => {
+  try { localStorage.setItem("ypa-cycle", planYear ? "jahr" : "monat"); } catch(_){}   // beim Bestellen gleich richtig vorgewählt
+  if (myPremium && myPremium.trial_used){ planDone(); premiumSheet(); return; }
+  btn.disabled = true;
+  try { const r = await post("/app/api/premium/trial"); myPremium = r.premium; }
+  catch(e){ btn.disabled = false; toast(e.message); return; }
+  planDone(); toast("Pro-Test läuft ✓"); await start(); setTimeout(tourAsk, 800);
+};
+function openWant(){ if (localStorage.getItem("ypa-want")) planPage(); }
 
 /* ===== Hilfe: Tour beim ersten Start + verstecktes „?“ ganz unten auf jeder Seite und in jedem Fenster ===== */
 const HELP = {
@@ -2729,43 +2746,7 @@ function onbTop(o){ if (!o || o.topDone || !(o.hilfe || []).length) return;
   TBL.order = [...new Set(["Heute steht an", "Wetter", ...o.hilfe.flatMap(x => ONB_TOP[x] || []), ...TBL.order])];
   try { localStorage.setItem("ypa-tbl", JSON.stringify(TBL)); } catch(_){} post("/app/api/settings", {today_layout: TBL}).catch(() => {});
   o.topDone = true; onbSet(o); if (current === "today") loadToday(); }
-window.onbBuy = () => {
-  const o = onbGet(); if (!o) return; onbTop(o);
-  if (!/:pro|premium|familie/.test(o.pick)){ onbSet(null); setTimeout(tourAsk, 800); return; }   // kostenlos: fertig
-  document.querySelectorAll(".sheet-bg[data-onb]").forEach(x => x.remove());
-  const I = onbInfo(o.pick), plan = o.pick === "premium" ? "premium" : o.pick === "familie" ? "familie" : "pro";
-  const pg = listPage(`${I.n} kaufen`); pg.dataset.onb = "1";
-  pg.querySelector("[data-x]").onclick = () => { pg.remove(); onbChange(); };
-  const b = pg.querySelector("[data-body]");
-  b.innerHTML = `<div class="group"><div class="cell ic"><span class="badge b-teal">${I.e}</span><div class="grow"><b>${esc(I.n)}</b><div class="small muted">Dein gewähltes Modul · ${plan === "premium" ? "7 Tage kostenlos testen" : "monatlich kündbar"}</div></div></div></div><div data-feat></div><div data-box style="margin-top:12px"></div>`;
-  onbFeat(b.querySelector("[data-feat]"), o.base, plan === "pro" ? "pro" : "premium");
-  checkout(b.querySelector("[data-box]"), () => { onbSet(null); pg.remove(); toast(`${I.n} ist aktiv ✓`); start(); }, plan, "monat",
-    {inline: true, parentDone: true, trial: plan === "premium", before: plan === "premium" ? async () => { if (!(myPremium && (myPremium.trial || myPremium.active))) { try { await post("/app/api/premium/trial"); } catch(_){} } } : null});
-};
-// Kauf-Fenster: was im gewählten Abo drin ist (zusätzlich zu Kostenlos) – 5 sichtbar, Rest aufklappbar
-async function onbFeat(el, mod, tier){
-  let D = window._tarife; if (!D){ try { D = window._tarife = await api("/app/api/tarife"); } catch(_){ return; } }
-  const rows = tfExtra(D, TF_MODS[mod] ? mod : "schueler", tier); if (!rows.length) return;
-  const row = ([e, t, sub], i) => `<div class="cell ic${i >= 5 ? " hidden" : ""}" data-more="${i >= 5 ? 1 : ""}"><span class="badge b-blue">${e}</span><div class="grow">${t}${sub ? `<div class="small muted">${sub}</div>` : ""}</div><span class="tf-ok">✓</span></div>`;
-  el.innerHTML = `<div class="sec">Das ist drin</div><div class="group">${rows.map(row).join("")}</div>${rows.length > 5 ? `<button type="button" class="linkbtn" data-all style="display:block;margin:8px auto 0">Alle ${rows.length} Funktionen ansehen ›</button>` : ""}`;
-  const a = el.querySelector("[data-all]"); if (a) a.onclick = () => { el.querySelectorAll("[data-more]").forEach(x => x.classList.remove("hidden")); a.remove(); };
-}
-// Zurück aus dem Kauf: anderes Modul wählen (Fenster)
-window.onbChange = () => {
-  const o = onbGet(); if (!o) return;
-  const pg = listPage("Modul wählen"); pg.dataset.onb = "1"; let sel = o.pick;
-  pg.querySelector("[data-x]").onclick = () => { pg.remove(); onbBuy(); };
-  const draw = () => { pg.querySelector("[data-body]").innerHTML = `<div class="group">${onbPicks(o.base).map(k => { const I = onbInfo(k);
-      return `<button class="cell ic" data-k="${k}"><span class="badge b-blue">${I.e}</span><div class="grow">${esc(I.n)}<div class="small muted">${esc(I.s)}</div></div>${k === sel ? `<span style="color:var(--accent);font-weight:700">✓</span>` : ""}</button>`; }).join("")}</div>
-    <button class="btn full" data-ok style="margin-top:14px">Auswählen</button>`;
-    pg.querySelectorAll("[data-k]").forEach(x => x.onclick = () => { sel = x.dataset.k; draw(); });
-    pg.querySelector("[data-ok]").onclick = async () => { o.pick = sel; const nb = sel.split(":")[0];
-      if (nb in USAGES && !/premium|familie/.test(sel)) o.base = nb;
-      onbSet(o); pg.remove();
-      if (myUsage !== o.base){ try { await post("/app/api/usage", {usage: o.base, onboarding: true}); } catch(e){ toast(e.message); } await start(); return; }
-      onbBuy(); }; };
-  draw();
-};
+window.onbBuy = () => { const o = onbGet(); if (!o) return; onbTop(o); planPage(); };
 
 let signupApproval = true, pendingTimer = null;
 function showPending(){
@@ -2910,8 +2891,9 @@ async function codeResume(){
 async function afterAuth(kind, r){
   if (kind === "register"){ const qa = quizAnswers() || {}, qp = qz && qz.pick;
     if (qp){ try { localStorage.setItem("ypa-pick", JSON.stringify({pick: qp, base: onbBaseOf(qa), hilfe: qa.hilfe || []})); } catch(_){} }
+    else { try { localStorage.setItem("ypa-want", "1"); } catch(_){} }
     try { localStorage.setItem("ypa-tour-new", "1"); } catch(_){}
-    quizDone(); if (r && r.pending){ showPending(); if (!qp) showRec(r.rec, true); return; } await freshLogin(); start(); if (!qp) showRec(r && r.rec, false); return; }
+    quizDone(); if (r && r.pending){ showPending(); return; } await freshLogin(); start(); return; }
   if (r && r.pending){ showPending(); return; } await freshLogin(); start();
 }
 window.rgAge = () => { const v = $("#rg-birth").value; let u = false;
@@ -3071,6 +3053,7 @@ function tdLayout(){
     grp.appendChild(b); });
   const more = document.createElement("button"); more.type = "button"; more.className = "h6t h6m"; more.setAttribute("onclick", "h5Edit()");
   more.innerHTML = `<span class="h6i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="h6n">Weitere</span>`; grp.appendChild(more);
+  const rest = grp.children.length % 4; if (rest){ grp.style.gridTemplateColumns = "repeat(12,minmax(0,1fr))"; [...grp.children].forEach((e, i, a) => { e.style.gridColumn = "span " + (i >= a.length - rest ? 12 / rest : 3); }); }  // letzte Reihe füllt die Breite
   out.push(head("Für dich"), grp);
   // Kostenlos / Pro deutlich unterscheiden: Schild im Kopf
   if (H2 && !H2.querySelector(".v5chip")){ const c = mk("v5chip"); c.textContent = !isGuest ? "✦ ADMIN" : isPrem() ? "✦ PRO" : "KOSTENLOS"; H2.prepend(c); }
@@ -3375,7 +3358,7 @@ function wxBody(W, label, here){
   const WD = (iso, i) => i === 0 ? "Heute" : new Date(iso + "T12:00").toLocaleDateString("de-DE", {weekday:"short"}).replace(".", "");
   const lo = Math.min(...W.days.map(x => x.lo)), hi = Math.max(...W.days.map(x => x.hi)), span = Math.max(1, hi - lo);
   return `<div class="wx-hero"><div class="wx-o">${here ? `<span class="wx-ha">${WX_HERE}</span>` : ""}${esc(label || W.ort)}</div><div class="wx-t">${W.now}°</div><div class="wx-s">${esc(W.txt.charAt(0).toUpperCase() + W.txt.slice(1))}${W.feel != null ? ` · gefühlt ${W.feel}°` : ""}</div><div class="wx-r">Höchst ${W.hi}° · Tiefst ${W.lo}°</div></div>
-    ${(W.tips || []).length ? `<div class="tip">${W.tips.map(esc).join(" · ")}</div>` : ""}
+    ${(W.tips || []).length ? `<div class="tip">${W.tips.map(t => esc(t.replace(/\s*[\p{Extended_Pictographic}\uFE0F]+\s*$/u, ""))).join(" · ")}</div>` : ""}
     <div class="sec">Stündlich</div><div class="group wx-h">${W.hours.map((x, i) => `<div><span class="small muted">${i ? x.t : "Jetzt"}</span><span class="wx-hi">${wxArt(x.icon)}</span><b>${x.temp}°</b>${x.p >= 30 ? `<span class="wx-p">${x.p} %</span>` : ""}</div>`).join("")}</div>
     <div class="sec">Nächste Tage</div><div class="group">${W.days.map((x, i) => `<div class="cell wx-d"><span class="wx-dn">${WD(x.date, i)}</span><span class="wx-di">${wxArt(x.icon)}</span><span class="small wx-rp">${x.p >= 20 ? x.p + " %" : ""}</span><span class="muted wx-lo">${x.lo}°</span><span class="wx-bar"><i style="left:${(x.lo - lo) / span * 100}%;right:${100 - (x.hi - lo) / span * 100}%"></i></span><b class="wx-up">${x.hi}°</b></div>`).join("")}</div>`;
 }
@@ -6540,7 +6523,7 @@ window.cancelSub = () => { const S = mySub || {}, P = myPremium || {};
     async () => { const r = await post("/app/api/pay/cancel"); myPremium = r.premium; mySub = {...S, cancelled: new Date().toISOString()}; refreshHint();
       alert(r.message ? r.message.replace(/\*/g, "") : "Kündigung bestätigt."); renderMore(); }, "Jetzt kündigen"), 50);
 };
-let PREMIUM_PRICE = "20 € / Monat", PRO_PRICE = "10 € / Monat", PRICES = {premium: "20", pro: "10", year: "180", student: false, off: 30};
+let PREMIUM_PRICE = "20 € / Monat", PRO_PRICE = "10 € / Monat", PRICES = {premium: "20", pro: "10", year: "213,60", student: false, off: 30};
 function setPrices(P){ if (!P) return; PRICES = P; PREMIUM_PRICE = `${P.premium} € / Monat`; PRO_PRICE = `${P.pro} € / Monat`; }
 /* Pro-Erweiterungen der kostenlosen Module: Basis + passende Extras je Modul */
 const PRO_TEXT = {
@@ -6985,16 +6968,16 @@ function showUsage(expired){
   const draw = () => { const isPro = !!sel && sel.endsWith(":pro"), base = sel ? sel.split(":")[0] : null;
     bg.innerHTML = `<div class="usage">
     <h2 style="margin:8px 0 4px">${expired === "unpaid" ? "Warte auf Zahlungsbestätigung zum Freischalten" : expired === "family" ? "Dein Familien-Abo ist beendet" : expired ? "Dein Pro ist abgelaufen" : "Wie möchtest du deinen Assistenten nutzen?"}</h2>
-    <p class="muted" style="margin:0 0 14px">${expired === "unpaid" ? "Bezahle Pro hier – oder nutze eines der Module kostenlos oder als Pro. Dein Konto bleibt erhalten." : expired ? "Wähle, wie es weitergeht – dein Konto und alle Daten bleiben erhalten." : "Je nach Auswahl bekommst du die passenden Funktionen."}</p>
-    <div class="sec" style="margin:4px 0 8px;padding-left:4px">Kostenlos (mit Tageslimit) – oder als Pro</div>
+    <p class="muted" style="margin:0 0 14px">${expired === "unpaid" ? "Bezahle Pro hier – oder nutze dein Modul kostenlos weiter. Dein Konto bleibt erhalten." : expired ? "Wähle, wie es weitergeht – dein Konto und alle Daten bleiben erhalten." : "Je nach Auswahl bekommst du die passenden Funktionen."}</p>
+    <div class="sec" style="margin:4px 0 8px;padding-left:4px">Dein Modul</div>
     ${Object.entries(USAGES).filter(([k,u])=>!u.premium && (MODS.includes(k) || k === myUsage)).map(([k,u])=>`<div class="usage-pair"><button type="button" class="usage-opt${sel===k?" on":""}" onclick="this.closest('.usage-bg')._pick('${k}')">
       <div class="row" style="gap:12px;align-items:center"><span class="badge b-blue${sel===k?" spark":""}">${u.g}</span><div class="grow" style="text-align:left"><b>${u.name}</b><div class="small muted">${u.about}</div></div><span class="radio${sel===k?" on":""}"></span></div>
       <div class="free-price">Kostenlos</div>
       <ul>${u.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></button>
-      ${proCard(k, sel===k+":pro", `this.closest('.usage-bg')._pick('${k}:pro')`)}</div>`).join("")}
-    <div class="sec" style="margin:18px 0 8px;padding-left:4px">Oder alles zusammen – und noch mehr</div>
-    ${premiumCard(sel==="premium", "this.closest('.usage-bg')._pick('premium')")}
-    <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> <b>Wichtig:</b> Schüler oder Berufstätig wird <b>fest mit deinem Konto verknüpft</b> – zwischen beiden kannst du später nicht wechseln. <b>Pro kannst du jederzeit dazubuchen</b>, ohne neues Konto und <b>ohne dass Daten verloren gehen</b>. Wechselst du von Pro zu Pro, endet Pro automatisch (der Rest wird angerechnet). Endet Pro, nutzt du dein Modul kostenlos weiter oder buchst wieder Pro.</div>
+      </div>`).join("")}
+    ${expired ? `<div class="sec" style="margin:18px 0 8px;padding-left:4px">Oder Pro – alles drin</div>
+    ${premiumCard(sel==="premium", "this.closest('.usage-bg')._pick('premium')")}` : ""}
+    <div class="tip" style="margin-top:6px"><i data-g="⚠️"></i> Dein Modul wird <b>fest mit deinem Konto verknüpft</b> und lässt sich später nicht wechseln. <b>Pro kannst du jederzeit dazubuchen</b>, ohne dass Daten verloren gehen.${expired ? "" : " Den Tarif wählst du im nächsten Schritt."}</div>
     ${expired && sel==="premium" ? `<div id="usage-pay" style="margin-top:12px"></div>` : `<button class="btn full" id="usage-ok" style="margin-top:12px" ${sel?"":"disabled"}>${sel==="premium"?TRIAL_TXT:sel?(isPro ? `${USAGES[base].name}-Pro wählen · ${PRO_PRICE}` : `${expired?"Weiter":"Als"} ${expired?"als ":""}${USAGES[base].name} ${expired?"(kostenlos)":"starten"}`):"Bitte auswählen"}</button>`}
     ${expired ? `<div style="text-align:center;margin-top:10px"><button type="button" class="linkbtn" id="lock-out">Abmelden</button><button type="button" class="linkbtn" id="lock-del" style="color:var(--bad)">Konto löschen</button></div>` : ""}
     ${isPro?`<p class="foot" style="text-align:center">Als Nächstes hinterlegst du ein Zahlungsmittel und bestätigst ${USAGES[base].name}-Pro (monatlich kündbar). Brichst du ab, nutzt du ${USAGES[base].name} einfach kostenlos.</p>`:""}
@@ -7012,7 +6995,7 @@ function showUsage(expired){
     ok.onclick = async () => {
       if (!sel || (sel !== "premium" && !confirm(`„${USAGES[base].name}${isPro?"-Pro":""}“ fest mit deinem Konto verknüpfen? Zwischen Schüler und Berufstätig kannst du danach nicht mehr wechseln – Pro kannst du jederzeit dazubuchen.`))) return;
       ok.disabled = true;
-      try { await post("/app/api/usage", {usage: base}); clearInterval(lockTimer); bg.remove(); await start(); if (isPro) setTimeout(() => window.proSheet(), 400); }
+      try { await post("/app/api/usage", {usage: base}); if (!expired) localStorage.setItem("ypa-want", "1"); clearInterval(lockTimer); bg.remove(); await start(); if (isPro) setTimeout(() => window.proSheet(), 400); }
       catch(e){ ok.disabled = false; bg.querySelector("#usage-msg").textContent = e.message; }
     };
   };
@@ -7432,7 +7415,7 @@ window.premiumSheet = async () => {
   }, label);
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   const cbox = sb && sb.querySelector("[data-checkout]");
-  checkout(cbox, (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Pro ist aktiv ✓"); myPremium = r.premium; refreshHint(); }, "premium", (cbox && cbox.dataset.cycle) || "monat");
+  checkout(cbox, (r) => { sb.remove(); toast(r.first_due ? `Bestellt ✓ – erste Abbuchung am ${dateDE(r.first_due)}` : "Danke! Pro ist aktiv ✓"); myPremium = r.premium; refreshHint(); }, "premium", (cbox && cbox.dataset.cycle) || localStorage.getItem("ypa-cycle") || "monat");
 };
 /* --- Familien-Abo: Hauptkonto bezahlt und verschickt Einladungslinks (jeder gilt für genau EINE Anmeldung) --- */
 const FAM_ITEMS = ["<b>Pro für jedes Konto</b> – alle Funktionen, kein Tageslimit", "<b>Gemeinsame Familienlisten</b> – eine Einkaufsliste für alle: wer im Laden ist, hakt ab, alle sehen es sofort", "<b>Aufgaben verteilen</b> – „Müll rausbringen“ an Lea, „Oma anrufen“ an Papa – jeder bekommt eine Mitteilung", "<b>Lieblingsgerichte → Einkaufsliste</b> – Gericht antippen, Zutaten stehen auf der Familienliste, Rezept Schritt für Schritt", "<b>Jeder hat sein eigenes, privates Konto</b> – niemand sieht die Chats oder To-dos der anderen",
@@ -7476,7 +7459,7 @@ window.familySheet = async () => {
     ${LEGAL_LINKS}`, async () => {}, "Fertig");
   const sb = [...document.querySelectorAll(".sheet-bg")].pop();
   const draw = () => { const box = sb.querySelector("[data-checkout]"); if (!box) return;
-    checkout(box, (r) => { sb.remove(); toast(`${F.plans[sel].name} ist aktiv ✓ – jetzt Einladungslinks erstellen`); myPremium = r.premium; refreshHint(); familySheet(); }, sel); };
+    checkout(box, (r) => { sb.remove(); planDone(); toast(`${F.plans[sel].name} ist aktiv ✓ – jetzt Einladungslinks erstellen`); myPremium = r.premium; refreshHint(); familySheet(); }, sel); };
   sb.querySelectorAll("[data-fp]").forEach(el => el.onclick = () => { if (sel === el.dataset.fp) return; sel = el.dataset.fp;
     sb.querySelectorAll("[data-fp]").forEach(x => { x.classList.toggle("on", x.dataset.fp === sel); x.querySelector("input").checked = x.dataset.fp === sel; }); draw(); });
   draw();
