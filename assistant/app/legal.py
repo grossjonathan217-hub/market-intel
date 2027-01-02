@@ -372,11 +372,13 @@ Name, deine E-Mail oder deine IP-Adresse.
 Wenn du es in der App erlaubst, schickt dein Gerät deinen Standort (auf etwa 1 km gerundet) an den Server – beim
 Öffnen von „Heute“ und des Wetters, damit er das Wetter und den Ortsnamen abruft, und bei Chat-Nachrichten, die nach
 dem Ort fragen (z. B. „Wetter“, „hier“, „in der Nähe“, „wie komme ich nach …“). Bei „A nach B“ schickt es ihn auf etwa
-100 m gerundet; der Server fragt damit beim Fahrplandienst die nächste Haltestelle und deine Verbindung ab. Bei solchen Nachrichten geht der
+100 m gerundet; der Server fragt damit beim Fahrplandienst die nächste Haltestelle und deine Verbindung ab. Bei solchen
+Chat-Nachrichten geht der
 gerundete Standort mit dem Ortsnamen zusammen mit der Nachricht an den KI-Anbieter (siehe „Künstliche Intelligenz“),
 nur für diese eine Antwort. Auf dem Server wird der Standort nicht gespeichert und steht nicht im Chatverlauf. Damit
 du nicht bei jeder Funktion neu gefragt wirst, merkt sich nur dein Gerät die letzte Position (auf etwa 100 m gerundet,
-höchstens 6 Stunden lang). Du wählst beim ersten Mal „Immer erlauben“, „Nur dieses Mal“ oder „Nicht erlauben“ und
+verwendet wird sie höchstens 1 Stunde lang). Solange du Heute, Wetter oder „A nach B“ geöffnet hast, wird sie etwa alle
+2 Minuten aktualisiert. Du wählst beim ersten Mal „Immer erlauben“, „Nur dieses Mal“ oder „Nicht erlauben“ und
 kannst das unter Ich › Datenschutz & Konto › Standort oder im Wetter unter „Orte“ (Lupe) jederzeit ändern. Selbst hinzugefügte Orte liegen in deinem Tresor.</p>
 <p>Die Finanz-Übersicht (Premium) – Kontostand, Sparkonten, Buchungen – liegt nur in deinem Tresor; es gibt keine Verbindung
 zu einer Bank. Schickst du ein Foto eines Belegs oder einen Screenshot einer Überweisung, wird das Bild wie jede

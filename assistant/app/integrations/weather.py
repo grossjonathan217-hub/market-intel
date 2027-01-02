@@ -146,7 +146,7 @@ class Weather:
         r = await self.client.get(FORECAST, params={
             "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 5,
             "current": "temperature_2m,apparent_temperature,weather_code,is_day",
-            "hourly": "temperature_2m,weather_code,precipitation_probability",
+            "hourly": "temperature_2m,weather_code,precipitation_probability,is_day",
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
                      "precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
         })
@@ -172,7 +172,8 @@ def build_overview(name: str, data: dict) -> dict:
         p = (H.get("precipitation_probability") or [0])[i] if i < len(H.get("precipitation_probability") or []) else 0
         temp = (H.get("temperature_2m") or [None])[i] if i < len(H.get("temperature_2m") or []) else None
         if len(hours) < 12:
-            hours.append({"t": t[11:13], "icon": WMO.get(c, ("", "🌡️"))[1], "temp": round(temp) if temp is not None else None,
+            dark = i < len(H.get("is_day") or []) and H["is_day"][i] == 0
+            hours.append({"t": t[11:13], "icon": NIGHT[c] if dark and c in NIGHT else WMO.get(c, ("", "🌡️"))[1], "temp": round(temp) if temp is not None else None,
                           "p": p or 0})
         if rain_at is None and len(hours) <= 12 and (p or 0) >= 50 and t[:10] == now_iso[:10]:
             rain_at = t[11:13]

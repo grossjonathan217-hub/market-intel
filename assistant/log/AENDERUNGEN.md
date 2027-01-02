@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.67** (`app/web/sw.js`). Tests: 457 grün (`python -m pytest -q`).
+- App-Version: **v2.68** (`app/web/sw.js`). Tests: 457 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.68 Standort aktualisiert sich selbst
+- Wetter, Heute und „A nach B“: Standort wird beim Öffnen, beim Zurückkehren und alle 2 Minuten neu bestimmt; eine bis zu 6 Stunden alte Position wird nicht mehr verwendet
+- Wetter stündlich: nachts Mond statt Sonne
+- Wetter: Regen-Prozente und Texte bei Nachthimmel lesbar, Temperatur-Balken auf einer Linie
 
 ### 02.01.2027 – v2.67 Ich: Pro und Tarife in einer Karte
 - „Alles freischalten“ und „Alle Tarife vergleichen“ sind jetzt eine schmale Karte (links Pro, rechts „Tarife“)
