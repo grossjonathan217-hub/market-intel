@@ -81,3 +81,64 @@ def test_start_prueft():
     import pytest
     with pytest.raises(ValueError):
         ab.start(_Svc(), {}, "")
+
+
+# --- Start = aktueller Standort (nie still eine fremde Stadt) ---
+def _transit(db_ok: bool):
+    import httpx
+    from app.integrations.db_transport import Transit, Transitous
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        if "transitous" in req.url.host:
+            if "reverse-geocode" in req.url.path:
+                return httpx.Response(200, json=[{"id": "x", "name": "Weit weg", "lat": 50.99, "lon": 7.01},
+                                                 {"id": "y", "name": "Neumarkt", "lat": 50.936, "lon": 6.948}])
+            if "geocode" in req.url.path:
+                return httpx.Response(200, json=[{"type": "STOP", "id": "z", "name": req.url.params["text"], "lat": 1.0, "lon": 2.0}])
+            return httpx.Response(200, json={"itineraries": []})
+        if not db_ok:
+            return httpx.Response(503)
+        if req.url.path.endswith("/nearby"):
+            return httpx.Response(200, json=[{"id": "818001", "name": "Neumarkt, Köln", "distance": 120}])
+        return httpx.Response(200, json={"journeys": []})
+    c = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return Transit("https://db.test", c, Transitous(TZ, c)), seen
+
+
+def test_haltestelle_in_der_naehe_mit_ausweichquelle():
+    t, _ = _transit(True)
+    assert asyncio.run(t.nearby(50.935, 6.947))["id"] == "818001"
+    t, _ = _transit(False)
+    hit = asyncio.run(t.nearby(50.935, 6.947))
+    assert hit["name"] == "Neumarkt" and hit["id"].startswith("geo:50.936")
+    t, _ = _transit(False)
+    assert asyncio.run(t.nearby(40.0, 3.0)) is None  # zu weit weg = keine Haltestelle
+
+
+def test_suche_vom_standort_nimmt_koordinaten():
+    s = _Svc()
+    s.transit, seen = _transit(True)
+    asyncio.run(ab.search(s, "geo:50.935,6.947", "8000207"))
+    assert "geo:" not in str(s.store.get(ab.LAST))  # Standort wird nicht gespeichert
+    assert seen[-1].url.params["from.latitude"] == "50.935" and "from" not in seen[-1].url.params
+    s.transit, seen = _transit(False)  # Bahn-Dienst weg: trotzdem Koordinaten statt Name
+    asyncio.run(ab.search(s, "818001", "Hauptbahnhof, Köln", frm_name="Neumarkt", frm_geo="geo:50.935,6.947"))
+    plan = [r for r in seen if r.url.path.endswith("/plan")][-1]
+    assert plan.url.params["fromPlace"] == "50.935,6.947"
+
+
+def test_eigene_namen_werden_nie_als_ort_gesucht():
+    import pytest
+    s = _Svc()
+    s.store.set("about", {"home1": {"stop": "Linde, Köln"}})
+    s.transit, seen = _transit(False)
+    asyncio.run(ab.search(s, "Linde, Köln", "Hbf, Köln", frm_name="Zuhause"))
+    assert "Zuhause" not in [r.url.params.get("text") for r in seen]
+    ab.add_fav(s, "Training", "123456")
+    with pytest.raises(ValueError):
+        asyncio.run(ab.search(s, "Linde, Köln", "123456", to_name="Training"))
+    ab.add_fav(s, "Training", "123456", stop_name="Sportpark, Köln")
+    asyncio.run(ab.search(s, "Linde, Köln", "123456", to_name="Training"))
+    assert "Sportpark, Köln" in [r.url.params.get("text") for r in seen]

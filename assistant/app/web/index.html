@@ -3349,7 +3349,7 @@ function wxBody(W, label, here){
 const wxLoc = () => localStorage.getItem("ypa-wx-loc") || (sessionStorage.getItem("ypa-wx-loc") === "yes" ? "yes" : null);  // "yes" | "no" | null
 const LOC_C = "ypa-here";
 const locCache = () => { try { return JSON.parse(localStorage.getItem(LOC_C) || "null"); } catch(_){ return null; } };
-const locKeep = (lat, lon) => { const c = {lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3), t: Date.now()}; try { localStorage.setItem(LOC_C, JSON.stringify(c)); } catch(_){} return c; };
+const locKeep = (lat, lon, acc) => { const c = {lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3), acc: Math.round(acc || 0), t: Date.now()}; try { localStorage.setItem(LOC_C, JSON.stringify(c)); } catch(_){} return c; };
 let _locAsking = null;
 function locAllow(){
   const v = wxLoc(); if (v) return Promise.resolve(v);
@@ -3362,23 +3362,23 @@ function locAllow(){
 }
 window.locChoose = () => { localStorage.removeItem("ypa-wx-loc"); sessionStorage.removeItem("ypa-wx-loc"); return locAllow().then(v => { toast(v === "yes" ? "Standort erlaubt ✓" : v === "no" ? "Standort aus" : "Nichts geändert"); if (window._privRe) window._privRe(); }); };
 /* Position holen: frisch gemerkt → sofort; Browser-Erlaubnis da → neu messen; sonst die letzte (bis 6 Std.), statt erneut zu fragen */
-async function locHere(wait, fresh){
+async function locHere(wait, fresh, maxAge = 6 * 3600e3){
   if (wxLoc() !== "yes" || !navigator.geolocation) return null;
-  const c = locCache(), age = c ? Date.now() - c.t : 1e12;
+  const c = locCache(), age = c ? Date.now() - c.t : 1e12, old = c && age < maxAge ? c : null;
   if (c && age < 15 * 60000 && !fresh) return c;
   let perm = "prompt"; try { perm = (await navigator.permissions.query({name: "geolocation"})).state; } catch(_){}
-  if (perm === "denied") return c && age < 6 * 3600e3 ? c : null;
-  if (perm !== "granted" && c && age < 6 * 3600e3 && !fresh) return c;
+  if (perm === "denied") return old;
+  if (perm !== "granted" && old && !fresh) return c;
   return new Promise(res => { let done = false; const fin = v => { if (!done){ done = true; res(v); } };
-    setTimeout(() => fin(c && age < 6 * 3600e3 ? c : null), wait || 8000);
-    navigator.geolocation.getCurrentPosition(p => fin(locKeep(p.coords.latitude, p.coords.longitude)),
-      err => { if (err && err.code === 1 && localStorage.getItem("ypa-wx-loc") !== "yes") sessionStorage.removeItem("ypa-wx-loc"); fin(c && age < 6 * 3600e3 ? c : null); },
-      {enableHighAccuracy: false, maximumAge: 15 * 60000, timeout: wait || 8000}); });
+    setTimeout(() => fin(old), (wait || 8000) + (fresh ? 1000 : 0));
+    navigator.geolocation.getCurrentPosition(p => fin(locKeep(p.coords.latitude, p.coords.longitude, p.coords.accuracy)),
+      err => { if (err && err.code === 1 && localStorage.getItem("ypa-wx-loc") !== "yes") sessionStorage.removeItem("ypa-wx-loc"); fin(old); },
+      {enableHighAccuracy: !!fresh, maximumAge: fresh ? 30000 : 15 * 60000, timeout: wait || 8000}); });
 }
 /* Aktueller Standort (auf ca. 1 km gerundet) für Wetter/Chat */
 let _hereC = null;
 async function hereLoc(wait){ const c = await locHere(wait); return c ? (_hereC = {lat: +c.lat.toFixed(2), lon: +c.lon.toFixed(2), t: c.t}) : null; }
-const LOC_ASK = "Darf YPA deinen Standort für Wetter, Bahn und Fragen zur Umgebung verwenden? Er wird auf etwa 1 km gerundet und nur auf diesem Gerät kurz gemerkt.";
+const LOC_ASK = "Darf YPA deinen Standort für Wetter, Bahn und Fragen zur Umgebung verwenden? Er wird gerundet (Bahn etwa 100 m, sonst etwa 1 km) und nur auf diesem Gerät kurz gemerkt.";
 const LOC_Q = /(wetter|regen|regnet|schnee|gewitter|temperatur|grad\b|\bhier\b|in der n[äa]he|umgebung|wo bin ich|wie komme ich|\bweg nach|route|abfahrt|\bbus\b|\bbahn\b|\bzug\b|haltestelle|apotheke|restaurant|caf[eé]\b|supermarkt|tankstelle|ge[öo]ffnet|öffnungszeit)/i;
 /* Heute: Wetter-Karte zeigt den aktuellen Ort, wenn der Standort erlaubt ist */
 async function todayHereWx(){
@@ -3551,14 +3551,13 @@ const abNow = () => { const d = new Date(); return String(d.getHours()).padStart
 const abWhenTxt = () => { const W = AB.when; if (W.day === "jetzt") return `Abfahrt <b>jetzt</b>`;
   const day = W.day === "heute" ? "heute" : W.day === "morgen" ? "morgen" : dateDE(W.day, {weekday:"short", day:"numeric", month:"numeric"});
   return `${W.arr ? "Ankunft" : "Abfahrt"} <b>${day} ${esc(W.time)}</b>`; };
-const abFromTxt = () => AB.from ? esc(AB.from.name) : AB.locating ? "Standort wird gesucht …" : AB.home ? "Zuhause" : "Start wählen";
 window.abPage = async () => {
   const pg = listPage("A nach B"); pg._ab = true;
   pg.querySelector("[data-body]").innerHTML = LDC;
   let d; try { d = await api("/app/api/ab"); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   AB.places = d.places || []; AB.home = !!d.home;
   api("/app/api/ab/watch").then(w => { AB.watch = w; const p = abPgTop(); if (p && !AB.res && !document.activeElement.closest?.(".abd")) abDraw(p); }).catch(() => {});
-  if (!AB.from || AB.from.auto) AB.from = null;  // automatischer Start wird bei jedem Öffnen neu bestimmt
+  if (!AB.from || AB.from.auto){ AB.from = null; AB.loc = null; AB.res = null; AB.err = ""; }  // automatischer Start wird bei jedem Öffnen neu bestimmt
   if (d.trip) return abRun(pg, d.trip);
   abDraw(pg); abLocate(pg);
 };
@@ -3818,13 +3817,14 @@ function abDraw(pg){
   const keep = (id) => { const e = pg.querySelector("#" + id); return e && document.activeElement === e ? e.value : null; };
   const kf = keep("ab-from"), kt = keep("ab-to");
   pg.querySelector("[data-body]").innerHTML = `<div class="abd">
-    <label class="abd-ro"><span class="abd-dot"></span><div class="grow"><div class="abd-lab">Von</div><input class="abd-in" id="ab-from" placeholder="Haltestelle" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(kf != null ? kf : AB.from ? AB.from.name : "")}" onfocus="abFocus('from',this)" oninput="abSuggest(this,'from')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'from')}"></div>${AB.from && AB.from.loc ? '<span class="abd-loc">📍 Standort</span>' : ""}</label>
+    <label class="abd-ro"><span class="abd-dot"></span><div class="grow"><div class="abd-lab">Von</div><input class="abd-in" id="ab-from" placeholder="${AB.locating ? "Standort wird gesucht …" : "Haltestelle"}" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(kf != null ? kf : AB.from ? AB.from.name : "")}" onfocus="abFocus('from',this)" oninput="abSuggest(this,'from')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'from')}"></div>${AB.from && AB.from.loc ? '<span class="abd-loc">📍 Standort</span>' : ""}</label>
     <div class="ab-sug" data-sug="from"></div>
     <button type="button" class="abd-sw" onclick="abSwap()" aria-label="Start und Ziel tauschen">⇅</button>
     <label class="abd-ro"><span class="abd-dot r"></span><div class="grow"><div class="abd-lab">Wohin</div><input class="abd-in" id="ab-to" placeholder="Wohin fährst du?" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(kt != null ? kt : AB.to ? AB.to.name : "")}" onfocus="abFocus('to',this)" oninput="abSuggest(this,'to')" onkeydown="if(event.key==='Enter'){event.preventDefault();abTyped(this,'to')}"></div></label>
     <div class="ab-sug" data-sug="to"></div>
     <div class="abd-ro abd-tm"><button type="button" class="abd-clock" onclick="abTime()">${esc(abClock())}</button><div class="abd-seg"><button type="button" class="${!now && !W.arr ? "on" : ""}" onclick="abTime(0)">Abfahrt</button><button type="button" class="${!now && W.arr ? "on" : ""}" onclick="abTime(1)">Ankunft</button><button type="button" class="${now ? "on" : ""}" onclick="abNowTime()">Jetzt</button></div></div>
-    ${AB.from ? `<button type="button" class="abd-dep" onclick="abBoard()">🕘 Abfahrten ab ${esc(AB.from.name)}</button>` : ""}
+    ${!AB.from && !AB.locating ? `${AB.locMsg ? `<div class="card muted" style="margin-top:14px">${esc(AB.locMsg)}</div>` : ""}<button type="button" class="abd-dep" onclick="abHere()">📍 Meinen Standort verwenden</button>` : ""}
+    ${AB.from && AB.from.stop !== AB.from.geo ? `<button type="button" class="abd-dep" onclick="abBoard()">🕘 Abfahrten ab ${esc(AB.from.name)}</button>` : ""}
     ${res}${R ? "" : abWays()}</div>`;
   if (kf != null) { const e = pg.querySelector("#ab-from"); e.focus(); e.setSelectionRange(kf.length, kf.length); }
   if (kt != null) { const e = pg.querySelector("#ab-to"); e.focus(); e.setSelectionRange(kt.length, kt.length); }
@@ -3842,13 +3842,13 @@ function abKbBar(){
 window.abFocus = (which, inp) => { abKbWhich = which; setTimeout(() => inp.select(), 0);
   const bar = abKbBar(), P = AB.places || [];
   const chips = P.map((p, i) => `<button type="button" class="abkb-c" data-i="${i}">${esc(p.e)} ${esc(p.name)}</button>`);
-  if (which === "from" && AB.loc) chips.unshift(`<button type="button" class="abkb-c" data-loc="1">📍 Standort</button>`);
+  if (which === "from") chips.unshift(`<button type="button" class="abkb-c" data-loc="1">📍 Standort</button>`);
   if (which === "to") chips.push(`<button type="button" class="abkb-c" data-fav="1">＋ Merken</button>`);
   bar.innerHTML = `<div class="abkb-s">${chips.join("")}</div>`; bar.classList.add("on"); bar._pos();
   bar.onpointerdown = (e) => e.preventDefault();  // Tastatur und Fokus bleiben beim Tippen offen
   bar.onclick = (e) => { const c = e.target.closest(".abkb-c"); if (!c) return;
     if (c.dataset.fav){ abFav(); return; }
-    let v; if (c.dataset.loc) v = AB.loc; else { const p = P[+c.dataset.i]; if (p.fav && abKbWhich === "to" && AB.to && AB.to.stop === p.stop) return abUnfav(+c.dataset.i); v = {stop: p.stop, name: p.name}; }
+    let v; if (c.dataset.loc){ document.activeElement && document.activeElement.blur(); abKbHide(); abHere(); return; } else { const p = P[+c.dataset.i]; if (p.fav && abKbWhich === "to" && AB.to && AB.to.stop === p.stop) return abUnfav(+c.dataset.i); v = {stop: p.stop, name: p.name}; }
     if (abKbWhich === "from") AB.from = v; else AB.to = v;
     document.activeElement && document.activeElement.blur(); abKbHide(); if (AB.to && AB.from) abSearch(); else abDraw(); }; };
 function abKbHide(){ if (abKbEl) abKbEl.classList.remove("on"); }
@@ -3867,17 +3867,29 @@ window.abSugPick = (which, i, btn) => { const box = btn.closest("[data-sug]"), s
 window.abTyped = (inp, which) => { const n = inp.value.trim(); if (!n) return; const v = {stop: n, name: n}; if (which === "from") AB.from = v; else AB.to = v;
   inp.blur(); abKbHide(); if (AB.to && AB.from) abSearch(); else abDraw(); };
 window.abSwap = () => { if (!AB.from && !AB.to) return; const t = AB.from; AB.from = AB.to; AB.to = t; if (AB.from && AB.to) abSearch(); else abDraw(); };
-/* Start automatisch: aktueller Standort → nächste Haltestelle (nur wenn erlaubt; sonst Zuhause) */
-async function abLocate(pg){
-  if (AB.from) return;
-  const home = () => { const h = (AB.places || []).find(p => p.k === "home"); if (h && !AB.from){ AB.from = {stop: h.stop, name: "Zuhause", auto: true}; } AB.locating = false; abDraw(pg); };
-  if (!navigator.geolocation || (await locAllow()) !== "yes"){ home(); return; }
-  AB.locating = true; abDraw(pg);
-  const c = await locHere(20000), pos = c ? {coords: {latitude: c.lat, longitude: c.lon}} : null;
+/* Start = aktueller Standort (derselbe wie beim Wetter). Klappt er nicht, bleibt „Von“ leer – nie still ein anderer Ort. */
+async function abLocate(pg, force){
+  if (AB.from && !force) return;
+  const fail = (msg) => { AB.locating = false; AB.locMsg = msg; abDraw(pg); };
+  if (!navigator.geolocation) return fail("Dieses Gerät kann keinen Standort liefern.");
+  AB.locMsg = ""; if (force) AB.from = null;
+  let ok = await locAllow(); if (ok === "no" && force) { await locChoose(); ok = wxLoc(); }
+  if (ok !== "yes") return fail(ok === "no" ? "Der Standort ist in YPA ausgeschaltet." : "");
+  AB.locating = true; AB.err = ""; abDraw(pg);
+  let perm = ""; try { perm = (await navigator.permissions.query({name: "geolocation"})).state; } catch(_){}
+  // gerade erst (z. B. fürs Wetter) gemessen und das iPhone würde sonst neu fragen → diese Position nehmen
+  const k = locCache(), c = !force && perm !== "granted" && k && Date.now() - k.t < 15 * 60000 ? k : await locHere(15000, true, 15 * 60000);
   if (AB.from){ AB.locating = false; return; }  // du hast inzwischen selbst etwas gewählt
-  if (!pos){ home(); return; }
-  try { const r = await api(`/app/api/ab/nearby?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
-    if (r.stop){ AB.loc = {stop: r.stop.id, name: r.stop.name, loc: true, auto: true}; AB.locating = false; if (!AB.from){ AB.from = AB.loc; if (AB.to) abSearch(); else abDraw(pg); } } else home(); } catch(_){ home(); } }
+  if (!c) return fail("Dein Standort kam nicht an. Erlaube ihn für YPA in den Einstellungen deines Handys.");
+  if (c.acc > 3000) return fail("Dein Standort ist zu ungenau. Schalte am Handy „Genauer Standort“ für YPA ein.");
+  const g = `geo:${c.lat},${c.lon}`;
+  let st = null; try { st = (await api(`/app/api/ab/nearby?lat=${c.lat}&lon=${c.lon}`)).stop; } catch(_){}
+  AB.locating = false;
+  AB.loc = {stop: st ? st.id : g, name: st ? st.name : "Mein Standort", geo: g, loc: true, auto: true};
+  if (AB.from) return;
+  AB.from = AB.loc; if (AB.to) abSearch(); else abDraw(pg);
+}
+window.abHere = () => abLocate(abPgTop(), true);
 window.abBoard = async () => { if (!AB.from) return; const pg = listPage("Abfahrten"); pg.querySelector("[data-body]").innerHTML = LDC;
   let r; try { r = await api("/app/api/ab/departures?stop=" + encodeURIComponent(AB.from.stop)); } catch(e){ pg.querySelector("[data-body]").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   const hm = (iso) => iso ? new Date(iso).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : "";
@@ -3885,17 +3897,18 @@ window.abBoard = async () => { if (!AB.from) return; const pg = listPage("Abfahr
 const PRODUCT_KIND = (p) => ({bus: "bus", tram: "tram", subway: "u", suburban: "s", regional: "re", regionalExpress: "re", national: "ice", nationalExpress: "ice"})[p] || "bus";
 window.abFav = async () => { if (!AB.to) return toast("Wähle zuerst ein Ziel.");
   const name = prompt("Name für dieses Ziel (z. B. Training):", AB.to.name.slice(0, 24)); if (!name) return;
-  try { const r = await post("/app/api/ab/trip", {action: "fav", name, stop: AB.to.stop}); AB.places = r.places; abDraw(); toast("Gemerkt ✓"); } catch(e){ toast(e.message); } };
+  try { const r = await post("/app/api/ab/trip", {action: "fav", name, stop: AB.to.stop, stop_name: AB.to.name}); AB.places = r.places; abDraw(); toast("Gemerkt ✓"); } catch(e){ toast(e.message); } };
 window.abUnfav = async (i) => { const p = AB.places[i]; if (!(await glassAsk(`„${p.name}“ aus der Schnellwahl entfernen?`, "Entfernen", "Abbrechen", true))) return;
   try { const r = await post("/app/api/ab/trip", {action: "unfav", name: p.name}); AB.places = r.places; abDraw(); } catch(e){ toast(e.message); } };
 async function abSearch(){
   if (!AB.to){ abDraw(); return; }
-  if (!AB.from && AB.places.find(p => p.k === "home")){ const h = AB.places.find(p => p.k === "home"); AB.from = {stop: h.stop, name: "Zuhause", auto: true}; }
+  if (!AB.from){ if (!AB.locating) AB.err = "Wähle noch, wo du losfährst."; AB.res = null; abDraw(); return; }
   AB.err = ""; AB.res = "lade"; abDraw();
-  const W = AB.when, home = AB.places.find(p => p.k === "home");
-  const from = AB.from || (home ? {stop: home.stop, name: home.stop} : {stop: "", name: ""});
-  try { const r = await post("/app/api/ab/search", {from: from.stop, from_name: from.name, to: AB.to.stop, to_name: AB.to.name,
+  const W = AB.when;
+  const from = AB.from;
+  try { const r = await post("/app/api/ab/search", {from: from.stop, from_name: from.name, from_geo: from.geo || "", to: AB.to.stop, to_name: AB.to.name,
       time: W.day === "jetzt" ? "" : W.time, day: W.day, arrive: W.arr});
+    if (AB.from !== from) return;  // Start inzwischen geändert
     AB.res = r.journeys || []; } catch(e){ AB.res = null; AB.err = e.message; }
   abDraw();
 }
@@ -5939,7 +5952,7 @@ window.autoLocate = (btn) => {
   if (!navigator.geolocation) { toast("Standort geht auf diesem Gerät nicht"); return; }
   btn.disabled = true; btn.textContent = "Suche …";
   navigator.geolocation.getCurrentPosition(async (p) => {
-    if (wxLoc() === "yes") locKeep(p.coords.latitude, p.coords.longitude);
+    if (wxLoc() === "yes") locKeep(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
     try { const r = await post("/app/api/features/locate", {lat: p.coords.latitude, lon: p.coords.longitude});
       $("#f-wetter-city").value = r.city || ""; $("#f-wetter-stop").value = r.stop || "";
       toast("Gefunden ✓ – prüf kurz und tippe auf „Prüfen & freischalten“"); }

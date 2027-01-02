@@ -371,7 +371,8 @@ Google News, tagesschau.de, Yahoo Finance, OpenLigaDB für Fußball-Ergebnisse).
 Name, deine E-Mail oder deine IP-Adresse.
 Wenn du es in der App erlaubst, schickt dein Gerät deinen Standort (auf etwa 1 km gerundet) an den Server – beim
 Öffnen von „Heute“ und des Wetters, damit er das Wetter und den Ortsnamen abruft, und bei Chat-Nachrichten, die nach
-dem Ort fragen (z. B. „Wetter“, „hier“, „in der Nähe“, „wie komme ich nach …“). Bei solchen Nachrichten geht der
+dem Ort fragen (z. B. „Wetter“, „hier“, „in der Nähe“, „wie komme ich nach …“). Bei „A nach B“ schickt es ihn auf etwa
+100 m gerundet; der Server fragt damit beim Fahrplandienst die nächste Haltestelle und deine Verbindung ab. Bei solchen Nachrichten geht der
 gerundete Standort mit dem Ortsnamen zusammen mit der Nachricht an den KI-Anbieter (siehe „Künstliche Intelligenz“),
 nur für diese eine Antwort. Auf dem Server wird der Standort nicht gespeichert und steht nicht im Chatverlauf. Damit
 du nicht bei jeder Funktion neu gefragt wirst, merkt sich nur dein Gerät die letzte Position (auf etwa 100 m gerundet,

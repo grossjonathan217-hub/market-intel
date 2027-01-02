@@ -4335,9 +4335,11 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
     @app.post("/app/api/ab/search")
     async def ab_search(request: Request):
         from . import ab
+        from .integrations.db_transport import geo
         _, svc, _ = ctx(request)
         data = await request.json()
         when, now = None, svc.now()
+        from_geo = str(data.get("from_geo") or "")
         t, day = str(data.get("time") or ""), str(data.get("day") or "heute")
         if t:
             try:
@@ -4349,7 +4351,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
                 raise HTTPException(400, "Uhrzeit nicht verstanden.") from None
         try:
             return await ab.search(svc, str(data.get("from") or ""), str(data.get("to") or ""), when,
-                                   bool(data.get("arrive")), str(data.get("from_name") or ""), str(data.get("to_name") or ""))
+                                   bool(data.get("arrive")), str(data.get("from_name") or ""), str(data.get("to_name") or ""),
+                                   from_geo if geo(from_geo) else "")
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Exception:  # noqa: BLE001
@@ -4373,7 +4376,8 @@ def mount(app: FastAPI, root: Services, root_assistant) -> None:
             elif act == "in":
                 ab.confirm(svc, int(data.get("leg") or 0), True)
             elif act == "fav":
-                ab.add_fav(svc, str(data.get("name") or ""), str(data.get("stop") or ""), str(data.get("e") or "📍"))
+                ab.add_fav(svc, str(data.get("name") or ""), str(data.get("stop") or ""), str(data.get("e") or "📍"),
+                           str(data.get("stop_name") or ""))
             elif act == "unfav":
                 ab.del_fav(svc, str(data.get("name") or ""))
             else:

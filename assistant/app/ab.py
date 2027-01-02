@@ -98,16 +98,16 @@ def places(svc) -> list[dict]:
     if getattr(s, "school_stop", "") and "school" not in have and s.school_stop not in have:
         out.append({"k": "school", "e": "🏫", "name": "Schule", "stop": s.school_stop})
     for f in svc.store.get(FAVS) or []:
-        out.append({"k": f["stop"], "e": f.get("e") or "📍", "name": f["name"], "stop": f["stop"], "fav": True})
+        out.append({"k": f["stop"], "e": f.get("e") or "📍", "name": f["name"], "stop": f["stop"], "sn": f.get("sn") or "", "fav": True})
     return out
 
 
-def add_fav(svc, name: str, stop: str, emoji: str = "📍") -> None:
+def add_fav(svc, name: str, stop: str, emoji: str = "📍", stop_name: str = "") -> None:
     name, stop = (name or "").strip()[:24], (stop or "").strip()[:80]
     if not name or not stop:
         raise ValueError("Name und Haltestelle angeben.")
     favs = [f for f in (svc.store.get(FAVS) or []) if f["name"].lower() != name.lower()]
-    favs.append({"name": name, "stop": stop, "e": (emoji or "📍")[:4]})
+    favs.append({"name": name, "stop": stop, "e": (emoji or "📍")[:4], "sn": (stop_name or "").strip()[:80]})
     svc.store.set(FAVS, favs[-8:])
 
 
@@ -122,8 +122,23 @@ async def stops(svc, q: str) -> list[dict]:
     return await svc.transit.find_stops(q[:60])
 
 
+def _plain(svc, stop_: str, name: str) -> str:
+    """Suchtext für die Ausweichquelle. Eigene Namen wie „Zuhause“ oder „Training“ sind keine Haltestellen –
+    danach gesucht käme irgendein Ort in einer fremden Stadt heraus."""
+    if not stop_.isdigit():
+        return stop_
+    for p in places(svc):
+        if p["stop"] == stop_ and p["name"] == name:
+            if p.get("sn") and not p["sn"].isdigit():
+                return p["sn"]
+            raise ValueError(f"Der Fahrplan für „{name}“ ist gerade nicht erreichbar. Tippe die Haltestelle mit Stadt ein oder versuch es gleich nochmal.")
+    if not name or name.isdigit():
+        raise ValueError("Der Fahrplan ist gerade nicht erreichbar. Versuch es gleich nochmal.")
+    return name
+
+
 async def search(svc, frm: str, to: str, when: datetime | None = None, arrive: bool = False,
-                 frm_name: str = "", to_name: str = "") -> dict:
+                 frm_name: str = "", to_name: str = "", frm_geo: str = "") -> dict:
     frm, to = (frm or "").strip(), (to or "").strip()
     if not frm:
         from . import about
@@ -136,9 +151,10 @@ async def search(svc, frm: str, to: str, when: datetime | None = None, arrive: b
     except Exception:  # noqa: BLE001 – DB streikt: freie Ausweichquelle, mit Namen statt IDs
         if getattr(T, "fallback", None) is None:
             raise
-        js = await T.fallback.journeys(frm_name or frm, to_name or to, when, arrive, 5)
+        js = await T.fallback.journeys(frm_geo or _plain(svc, frm, frm_name), _plain(svc, to, to_name), when, arrive, 5)
     res = simplify(js, svc.settings.tz)
-    svc.store.set(LAST, {"from": frm, "to": to, "from_name": frm_name, "to_name": to_name})
+    svc.store.set(LAST, {"from": "" if frm.startswith("geo:") else frm, "to": "" if to.startswith("geo:") else to,  # Standort nie speichern
+                          "from_name": frm_name, "to_name": to_name})
     return {"journeys": res}
 
 

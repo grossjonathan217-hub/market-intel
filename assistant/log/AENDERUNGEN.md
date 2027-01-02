@@ -6,11 +6,16 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.65** (`app/web/sw.js`). Tests: 454 grün (`python -m pytest -q`).
+- App-Version: **v2.66** (`app/web/sw.js`). Tests: 457 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.66 A nach B startet am echten Standort
+- Start = aktueller Standort (gleiche Erlaubnis wie beim Wetter), neu gemessen; klappt er nicht, bleibt „Von“ leer mit Grund und Knopf „Meinen Standort verwenden“ – nie mehr still „Zuhause“
+- Fällt der Bahn-Dienst aus, findet Transitous die Haltestelle; gesucht wird mit Koordinaten statt mit Namen wie „Zuhause“
+- Datenschutz-Text ergänzt; der Standort wird auf dem Server nicht gespeichert
 
 ### 01.01.2027 – v2.65 Admin aufgeräumt, kein leerer Platz
 - Heute beim Admin: „✦ ADMIN“ statt „✦ PRO“ in der Wetter-Blase
