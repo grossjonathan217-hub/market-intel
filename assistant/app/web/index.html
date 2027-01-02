@@ -1964,6 +1964,22 @@ html:root body .wxs .wx-rp,html:root body .wxs .wx-p{color:#1b5fd0!important}
 html[data-theme=dark]:root body .wxs .wx-rp,html[data-theme=dark]:root body .wxs .wx-p{color:#7db8ff!important}
 @media (prefers-color-scheme:dark){html:root:not([data-theme=light]) body .wxs .wx-rp,html:root:not([data-theme=light]) body .wxs .wx-p{color:#7db8ff!important}}
 
+/* Unterstützer-Seite (v2.69): Linien dezent, Bestätigen direkt auf der Seite */
+.donpage .dit{border-bottom-color:var(--line)}
+.donpage .dava.p{background:var(--card2);color:var(--accent)}.donpage .dava.p i{width:18px;height:18px}
+.dstep{background:var(--card);border-radius:20px;margin:16px 14px;padding:18px 16px}
+.dstep .dt{font-size:19px;font-weight:700}.dstep .dp{font-size:15px;line-height:1.45;color:var(--muted);margin-top:6px}
+.dstep .dchk{display:flex;gap:12px;align-items:flex-start;background:var(--card2);border-radius:14px;padding:13px;margin-top:12px;font-size:15px;line-height:1.42;cursor:pointer}
+.dstep .dchk input{width:22px;height:22px;flex:none;margin:0;accent-color:#2456e0}
+.dstep .dsm{font-size:13.5px;color:var(--muted);margin:16px 2px 7px}
+.dstep .dseg{display:flex;gap:4px;background:var(--card2);border-radius:13px;padding:4px}
+.dstep .dseg button{flex:1;min-height:44px;border:0;background:none;color:var(--text);border-radius:10px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
+.dstep .dseg button.on{background:#1537a8;color:#fff}
+.dstep .din{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;font:inherit;font-size:16px;color:var(--text);background:var(--card2)}
+a.dbtn{display:block;text-align:center;text-decoration:none;box-sizing:border-box}a.dbtn.off{opacity:.5}
+.dstep .dbtn{width:100%;margin-top:16px;border-radius:14px;padding:15px;font-weight:600;font-size:16px;background:#1537a8;color:#fff}
+.dstep .dlink{display:block;width:100%;min-height:44px;margin-top:6px;background:none;border:0;color:var(--accent);font:inherit;font-size:15px;cursor:pointer}
+
 body{--g5:linear-gradient(135deg,#2a56e0,#142f8f)}body.th-on{--g5:var(--me)}
 </style>
 </head>
@@ -6608,43 +6624,41 @@ async function donCard(){
 }
 window.donHide = () => { localStorage.setItem(DON_HIDE, String(Date.now())); const el = $("#xdon"); if (el) el.remove(); toast("Ausgeblendet – kommt in 30 Tagen wieder"); };
 let donPub = false;
+/* Bestätigen und weiter: auf der Unterstützer-Seite (.dstep) oder im Kasten der Warte-Seite (#xdon-in).
+   Der Weiter-Knopf ist ein echter Link – das iPhone öffnet ihn beim Antippen direkt, nichts kann ihn blockieren. */
+const donBox = () => document.querySelector("#donpage .dstep") || $("#xdon-in");
+const donQ = (s) => { const b = donBox(); return b && b.querySelector(s); };
 window.donAsk = async () => {
-  const D = await donData(); const box = $("#xdon-in"); if (!D || !box) return;
+  let D = await donData(); const box = donBox(); if (!D || !box) return;
+  if (D.ready && !D.url){ try { D = await api("/app/api/donate" + (donPending ? "/pending" : "")); donCache = {t: Date.now(), d: D}; } catch(e){ toast(e.message); return; } }  // noch alter Zwischenspeicher
   donPub = false;
-  box.innerHTML = `<div class="dt">Kurz vorher 💙</div><div class="dp">Schön, dass du helfen möchtest! Bitte bestätige noch kurz:</div>
-    <label class="dchk"><input type="checkbox" id="don-ok" onchange="$('#don-go').disabled=!this.checked"><span>${esc(D.consent)}</span></label>
-    <div class="dsm">Auf der Unterstützer-Seite von YPA möchte ich …</div>
-    <div class="dseg"><button type="button" class="on" data-p="0" onclick="donSeg(false)">🔒 Privat bleiben</button><button type="button" data-p="1" onclick="donSeg(true)">💙 Mit Namen zeigen</button></div>
-    <div id="don-pub" class="hidden"><input class="din" id="don-name" maxlength="30" placeholder="Dein Vorname" value="${esc(myName)}"><input class="din" id="don-greet" maxlength="80" placeholder="Kurzer Gruß (freiwillig)"></div>
-    <button type="button" class="dbtn" id="don-go" disabled onclick="donGo()">Weiter zur Unterstützung</button>
+  if (!D.ready){ box.innerHTML = `<div class="dt">Danke dir!</div><div class="dp">Der Weg zum Unterstützen wird gerade eingerichtet – schau bald nochmal vorbei.</div><button type="button" class="dlink" onclick="donBack()">Zurück</button>`; return; }
+  box.innerHTML = `<div class="dt">Kurz bestätigen</div>
+    <label class="dchk"><input type="checkbox" class="don-ok" onchange="donQ('.don-go').classList.toggle('off',!this.checked)"><span>${esc(D.consent)}</span></label>
+    <div class="dsm">Auf der Unterstützer-Seite möchte ich …</div>
+    <div class="dseg"><button type="button" class="on" data-p="0" onclick="donSeg(false)">Privat bleiben</button><button type="button" data-p="1" onclick="donSeg(true)">Mit Namen zeigen</button></div>
+    <div class="don-pub hidden"><input class="din don-name" maxlength="30" placeholder="Dein Vorname" value="${esc(myName)}"><input class="din don-greet" maxlength="80" placeholder="Kurzer Gruß (freiwillig)"></div>
+    <a class="dbtn don-go off" href="${esc(D.url)}" target="_blank" rel="noopener" onclick="return donGo()">Weiter zur Spendenseite</a>
     <button type="button" class="dlink" onclick="donBack()">Zurück</button>`;
 };
-window.donSeg = (p) => { donPub = p; document.querySelectorAll(".xdon .dseg button").forEach(b => b.classList.toggle("on", b.dataset.p === (p ? "1" : "0"))); $("#don-pub").classList.toggle("hidden", !p); };
-window.donBack = async () => { const D = await donData(); const box = $("#xdon-in"); if (D && box) box.innerHTML = donMain(D); };
-window.donGo = async () => {
-  const btn = $("#don-go"); btn.disabled = true;
-  /* Fenster sofort beim Tippen öffnen – sonst blockiert Safari es nach dem Warten auf den Server */
-  let win = null; if ($("#don-ok").checked) { try { win = window.open("", "_blank"); } catch(_){} }
-  try {
-    const body = {consent: $("#don-ok").checked, public: donPub, name: donPub ? $("#don-name").value : "", greet: donPub ? $("#don-greet").value : ""};
-    let r; if (donPending){ const x = await fetch("/app/api/donate/pending/start", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
-      r = await x.json().catch(() => ({})); if (!x.ok) throw new Error(r.detail || "Gerade nicht möglich – bitte später nochmal."); }
-    else r = await post("/app/api/donate/start", body);
-    const box = $("#xdon-in");
-    if (r.url){
-      let opened = false;
-      if (win && !win.closed){ try { win.opener = null; win.location.href = r.url; opened = true; } catch(_){} }
-      if (!opened){ const w2 = window.open(r.url, "_blank", "noopener"); opened = !!w2; }
-      box.innerHTML = `<div class="dt">Danke dir von Herzen! 💙</div><div class="dp">${opened ? "Die Seite zum Unterstützen hat sich geöffnet." : "Tippe unten, um zur Seite zum Unterstützen zu kommen."} Sobald deine Unterstützung angekommen ist, zählt sie zum Ziel${donPub ? " und du erscheinst auf der Unterstützer-Seite" : " – du bleibst dabei privat"}.</div>
-        <a class="dbtn" href="${esc(r.url)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${opened ? "Seite nochmal öffnen" : "Zur Seite zum Unterstützen"}</a><button type="button" class="dlink" onclick="donBack()">Fertig</button>`;
-    } else { if (win) try { win.close(); } catch(_){}
-      box.innerHTML = `<div class="dt">Danke! 💙</div><div class="dp">${esc(r.message)}</div><button type="button" class="dlink" onclick="donBack()">Zurück</button>`; }
-  } catch(e){ if (win) try { win.close(); } catch(_){} toast(e.message); btn.disabled = false; }
+window.donSeg = (p) => { donPub = p; const b = donBox(); b.querySelectorAll(".dseg button").forEach(x => x.classList.toggle("on", x.dataset.p === (p ? "1" : "0"))); donQ(".don-pub").classList.toggle("hidden", !p); };
+window.donBack = async () => { if ($("#donpage .dstep")){ $("#donpage").remove(); return donPage(); } const D = await donData(); const box = $("#xdon-in"); if (D && box) box.innerHTML = donMain(D); };
+window.donGo = () => {
+  if (!donQ(".don-ok").checked){ toast("Bitte setze zuerst das Häkchen."); return false; }
+  const name = donPub ? donQ(".don-name").value.trim() : "";
+  if (donPub && !name){ toast("Welcher Name soll auf der Seite stehen?"); donQ(".don-name").focus(); return false; }
+  const url = donQ(".don-go").href;
+  // im Hintergrund vormerken – hält das Öffnen nicht auf
+  fetch("/app/api/donate/" + (donPending ? "pending/start" : "start"), {method: "POST", keepalive: true, credentials: "same-origin", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({consent: true, public: donPub, name, greet: donPub ? donQ(".don-greet").value : ""})}).catch(() => {});
+  setTimeout(() => { const box = donBox(); if (box) box.innerHTML = `<div class="dt">Danke dir von Herzen!</div><div class="dp">Sobald deine Unterstützung angekommen ist, zählt sie zum Ziel${donPub ? " und du erscheinst auf dieser Seite" : " – du bleibst dabei privat"}.</div>
+    <a class="dbtn" href="${esc(url)}" target="_blank" rel="noopener">Spendenseite nochmal öffnen</a><button type="button" class="dlink" onclick="donBack()">Fertig</button>`; }, 600);
+  return true;
 };
 window.donPage = async () => {
   const D = await donData(true); if (!D) return;
   const pg = document.createElement("div"); pg.className = "donpage"; pg.id = "donpage";
-  const list = D.supporters.length ? D.supporters.map((s,i) => `<div class="dit"><div class="dava${s.name ? "" : " p"}" style="${s.name ? `background:${DON_COL[i % DON_COL.length]}` : ""}">${s.name ? esc(s.name.slice(0,1).toUpperCase()) : "🔒"}</div>
+  const list = D.supporters.length ? D.supporters.map((s,i) => `<div class="dit"><div class="dava${s.name ? "" : " p"}" style="${s.name ? `background:${DON_COL[i % DON_COL.length]}` : ""}">${s.name ? esc(s.name.slice(0,1).toUpperCase()) : `<i data-g="🔒"></i>`}</div>
       <div class="grow"><b>${s.name ? esc(s.name) : "Privat"}</b><div class="${s.greet ? "dq" : "small muted"}">${s.greet ? `„${esc(s.greet)}“` : s.name ? "hat geholfen 💙" : "möchte anonym bleiben"}</div></div><span class="small muted">${s.date ? esc(dateDE(s.date, {day:"numeric", month:"short"})) : ""}</span></div>`).join("")
     : `<div class="dit"><div class="grow muted" style="text-align:center;padding:14px 0">Hier ist noch Platz – vielleicht bist du die erste Person? 💙</div></div>`;
   pg.innerHTML = `<div class="dhero"><button type="button" class="dback" onclick="$('#donpage').remove()" aria-label="Zurück">${BACK_SVG}Zurück</button>
@@ -6652,7 +6666,7 @@ window.donPage = async () => {
     ${D.percent !== null ? `<div class="dbar"><i style="width:${D.percent}%"></i></div><div class="dm"><span>${D.percent} % erreicht</span><span>Ziel: größerer Server</span></div>` : ""}</div>
     <div class="dlist">${list}</div>
     <div class="dfoot"><div class="dhint">Freiwillig und in jeder Höhe. Danke, dass du da bist!</div>
-    <button type="button" class="dcta" onclick="donFromPage()">✨ Teil des Traums werden</button>
+    <button type="button" class="dcta" onclick="donFromPage()">Teil des Traums werden</button>
     <div class="dlegal">Freiwillige Unterstützung ohne Gegenleistung. Sie ist keine Beteiligung an YPA und gibt keine Rechte an der App.</div></div>`;
   document.body.appendChild(pg);
 };
@@ -6666,27 +6680,10 @@ window.aboutPage = async () => {
     ${D.enabled ? `<div class="dfoot"><button type="button" class="dcta" onclick="$('#donpage').remove();donPage()">💙 Unsere Unterstützer</button></div>` : ""}`;
   document.body.appendChild(pg);
 };
-/* Heute: der dezente Knopf bleibt stehen, beim Antippen klappt der Spendenblock darunter auf */
-window.donOpen = async (ask) => {
-  const D = await donData(); if (!D || !D.enabled) return toast("Unterstützen ist gerade nicht möglich.");
-  let box = $("#xdon");
-  if (box && !ask){ box.remove(); return; }  // zweites Antippen: Block wieder zu
-  if (!box){ const b = document.querySelector(".don2"); if (!b) return;
-    b.insertAdjacentHTML("afterend", `<div class="xdon" id="xdon"><div id="xdon-in">${donMain(D)}</div></div>`); }
-  box = $("#xdon"); box.scrollIntoView({behavior: "smooth", block: "center"});
-  if (ask) donAsk();
-};
+/* „Teil des Traums werden“: bestätigen gleich hier auf der Seite, kein Umweg über Heute */
 window.donFromPage = async () => {
-  const pg = $("#donpage"); if (pg) pg.remove();
-  if (donPending){ const b = $("#xdon"); if (b) b.scrollIntoView({behavior:"smooth", block:"center"}); donAsk(); return; }
-  localStorage.removeItem(DON_HIDE);
-  if (document.body.classList.contains("d2")){
-    if (current !== "today") show("today"); else await loadToday();
-    for (let i = 0; i < 30 && !document.querySelector(".don2, #xdon"); i++) await new Promise(r => setTimeout(r, 100));
-    return donOpen(true); }
-  if (current !== "today") show("today"); else await loadToday();
-  for (let i = 0; i < 30 && !$("#xdon-in"); i++) await new Promise(r => setTimeout(r, 100));
-  scrollTo({top: 0, behavior: "smooth"}); donAsk();
+  const pg = $("#donpage"), l = pg && pg.querySelector(".dlist"); if (!l) return;
+  pg.querySelector(".dfoot").remove(); l.outerHTML = `<div class="dstep"></div>`; pg.scrollTop = 0; await donAsk();
 };
 window.adminWaitlist = async () => {
   let d; try { d = await api("/app/api/admin/waitlist"); } catch(e){ toast(e.message); return; }

@@ -82,7 +82,8 @@ def public_view(root) -> dict:
     sup = [{"name": x["name"] if x.get("public") and x.get("name") else None,
             "greet": x.get("greet") if x.get("public") else "",
             "date": (x.get("confirmed") or x.get("created") or "")[:10]} for x in ok]
-    return {"enabled": cfg["enabled"], "ready": bool(cfg["url"]), "about": cfg["about"], "goal": cfg["goal"],
+    return {"enabled": cfg["enabled"], "ready": bool(cfg["url"]), "url": cfg["url"] if cfg["enabled"] else "",
+            "about": cfg["about"], "goal": cfg["goal"],
             "story": cfg["story"], "percent": percent(cfg), "count": len(sup), "supporters": sup[:200], "consent": CONSENT_TEXT}
 
 

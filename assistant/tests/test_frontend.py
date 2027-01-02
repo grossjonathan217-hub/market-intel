@@ -31,3 +31,12 @@ def test_admin_braucht_dich_oeffnet_das_richtige():
     assert "adminErrors()" in needs and "adminFeedback()" in needs and "textContent.includes" not in needs
     inbox = html[html.index("async function adminInbox("):html.index("window.adminFeedbackOpen")]
     assert "/app/api/admin/errors" in inbox and "/app/api/admin/feedback" in inbox
+
+
+def test_spenden_knopf_fuehrt_zur_spendenseite():
+    """„Teil des Traums werden“ suchte einen Knopf auf „Heute“, den es nicht mehr gab – es passierte nichts."""
+    s = _src()
+    page = s[s.index("window.donFromPage"):s.index("window.adminWaitlist")]
+    assert "dstep" in page and "donAsk()" in page and "show(" not in page and ".don2" not in page
+    ask = s[s.index("window.donAsk"):s.index("window.donSeg")]
+    assert 'href="${esc(D.url)}" target="_blank"' in ask  # echter Link, den Safari nicht blockiert

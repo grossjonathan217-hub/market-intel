@@ -1187,6 +1187,7 @@ def test_donate_needs_consent_privacy_and_admin_confirmation(svc, settings):
     assert owner.post("/app/api/admin/donate", json={"config": {"url": "https://x.example/ypa", "goal_eur": "500",
                                                                  "raised_eur": "125,50"}}).json()["ok"]
     assert g.get("/app/api/donate").json()["percent"] == 25
+    assert g.get("/app/api/donate").json()["url"] == "https://x.example/ypa"  # echter Link zum Antippen
     # Öffentlich nur mit Namen; privat ist Standard
     assert g.post("/app/api/donate/start", json={"consent": True, "public": True, "name": " "}).status_code == 400
     r = g.post("/app/api/donate/start", json={"consent": True, "public": True, "name": "Lea", "greet": "Weiter so!"}).json()
@@ -1209,7 +1210,8 @@ def test_donate_needs_consent_privacy_and_admin_confirmation(svc, settings):
     assert all(s["name"] is None for s in g.get("/app/api/donate").json()["supporters"])
     # Ausschalten
     owner.post("/app/api/admin/donate", json={"config": {"enabled": False}})
-    assert not g.get("/app/api/donate").json()["enabled"]
+    aus = g.get("/app/api/donate").json()
+    assert not aus["enabled"] and aus["url"] == ""
     assert g.post("/app/api/donate/start", json={"consent": True}).status_code == 400
 
 

@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.68** (`app/web/sw.js`). Tests: 457 grün (`python -m pytest -q`).
+- App-Version: **v2.69** (`app/web/sw.js`). Tests: 458 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.69 Spenden-Knopf führt wieder zur Spendenseite
+- „Teil des Traums werden“: Bestätigen direkt auf der Unterstützer-Seite, dann öffnet ein echter Link die Spendenseite (vorher passierte nichts)
+- Unterstützer-Seite: Linien-Symbol statt Emoji, dezente Trennlinien im dunklen Design
 
 ### 02.01.2027 – v2.68 Standort aktualisiert sich selbst
 - Wetter, Heute und „A nach B“: Standort wird beim Öffnen, beim Zurückkehren und alle 2 Minuten neu bestimmt; eine bis zu 6 Stunden alte Position wird nicht mehr verwendet
