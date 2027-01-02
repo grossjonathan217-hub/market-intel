@@ -6,11 +6,15 @@ Kurz halten: Mehr als 10 Sitzungen → die ältesten nach `ARCHIV.md` verschiebe
 Öffentliches Repo: keine Namen, E-Mails, Server-Adressen, Links mit Codes oder Zugangsdaten eintragen.
 
 ## Aktueller Stand
-- App-Version: **v2.66** (`app/web/sw.js`). Tests: 457 grün (`python -m pytest -q`).
+- App-Version: **v2.67** (`app/web/sw.js`). Tests: 457 grün (`python -m pytest -q`).
 - Arbeits-Branch: `claude/busy-feynman-xxgifi`.
 - Fehlerprüfung: 3× täglich automatisch (offene Issues mit Label `auto-fehler`).
 
 ## Sitzungen
+
+### 02.01.2027 – v2.67 Ich: Pro und Tarife in einer Karte
+- „Alles freischalten“ und „Alle Tarife vergleichen“ sind jetzt eine schmale Karte (links Pro, rechts „Tarife“)
+- Bei Pro-Nutzern steht „Tarife vergleichen“ in der blauen Karte statt darunter
 
 ### 02.01.2027 – v2.66 A nach B startet am echten Standort
 - Start = aktueller Standort (gleiche Erlaubnis wie beim Wetter), neu gemessen; klappt er nicht, bleibt „Von“ leer mit Grund und Knopf „Meinen Standort verwenden“ – nie mehr still „Zuhause“
